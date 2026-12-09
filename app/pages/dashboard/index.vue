@@ -21,11 +21,45 @@ const { displayName, user } = useUserProfile();
 const { $firestore } = useNuxtApp();
 
 const steamId = computed(() => String(user.value?.steamId || "").trim());
+const youtubeChannelId = computed(() =>
+  String(user.value?.youtubeChannelId || "").trim()
+);
+const youtubeLinked = computed(() => youtubeChannelId.value.startsWith("UC"));
+
 const steamLive = ref<{
   game: string | null;
   persona: string;
   avatar: string;
 } | null>(null);
+
+const youtubeDash = ref<{
+  title: string;
+  thumb: string | null;
+  customUrl: string | null;
+  subs: string | null;
+  views: string | null;
+  videos: string | null;
+  hiddenSubs: boolean;
+} | null>(null);
+
+function formatDashCount(raw?: string | number | null) {
+  if (raw == null || raw === "") return "—";
+  const n = typeof raw === "number" ? raw : Number(String(raw));
+  if (!Number.isFinite(n)) return "—";
+  if (n >= 1_000_000) {
+    const m = n / 1_000_000;
+    return m >= 10
+      ? `${Math.round(m)}M`
+      : `${m.toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (n >= 1000) {
+    const k = n / 1000;
+    return k >= 10
+      ? `${Math.round(k)}K`
+      : `${k.toFixed(1).replace(/\.0$/, "")}K`;
+  }
+  return n.toLocaleString("tr-TR");
+}
 
 async function loadSteamLive() {
   if (!/^\d{17}$/.test(steamId.value)) {
@@ -48,6 +82,64 @@ async function loadSteamLive() {
     };
   } catch {
     steamLive.value = null;
+  }
+}
+
+async function loadYoutubeDash() {
+  if (!youtubeLinked.value) {
+    youtubeDash.value = null;
+    return;
+  }
+  try {
+    const res = await $fetch<{
+      data?: {
+        title?: string | null;
+        thumb?: string | null;
+        customUrl?: string | null;
+        statistics?: {
+          subscriberCount?: string;
+          viewCount?: string;
+          videoCount?: string;
+          hiddenSubscriberCount?: boolean;
+        } | null;
+      } | null;
+    }>("/api/youtube/channel-stats", {
+      query: { channelId: youtubeChannelId.value },
+    });
+    const d = res?.data;
+    const s = d?.statistics;
+    youtubeDash.value = {
+      title:
+        d?.title ||
+        String(user.value?.youtubeTitle || "YouTube"),
+      thumb: d?.thumb || String(user.value?.youtubeThumb || "") || null,
+      customUrl:
+        d?.customUrl ||
+        String(user.value?.youtubeCustomUrl || "") ||
+        null,
+      subs: s?.hiddenSubscriberCount
+        ? null
+        : s?.subscriberCount ||
+          String(user.value?.youtubeSubscriberCount || "") ||
+          null,
+      views:
+        s?.viewCount || String(user.value?.youtubeViewCount || "") || null,
+      videos:
+        s?.videoCount || String(user.value?.youtubeVideoCount || "") || null,
+      hiddenSubs: Boolean(s?.hiddenSubscriberCount),
+    };
+  } catch {
+    youtubeDash.value = youtubeLinked.value
+      ? {
+          title: String(user.value?.youtubeTitle || "YouTube"),
+          thumb: String(user.value?.youtubeThumb || "") || null,
+          customUrl: String(user.value?.youtubeCustomUrl || "") || null,
+          subs: String(user.value?.youtubeSubscriberCount || "") || null,
+          views: String(user.value?.youtubeViewCount || "") || null,
+          videos: String(user.value?.youtubeVideoCount || "") || null,
+          hiddenSubs: false,
+        }
+      : null;
   }
 }
 
@@ -125,8 +217,10 @@ async function loadCounts() {
 onMounted(() => {
   loadCounts();
   loadSteamLive();
+  loadYoutubeDash();
 });
 watch(steamId, () => loadSteamLive());
+watch(youtubeChannelId, () => loadYoutubeDash());
 </script>
 
 <template>
@@ -144,31 +238,77 @@ watch(steamId, () => loadSteamLive());
       <PanelSpotlight />
     </div>
 
-    <NuxtLink
-      v-if="steamLive"
-      to="/dashboard/platforms/steam"
-      class="dash-steam-live"
-      :class="{ 'dash-steam-live--on': !!steamLive.game }"
-    >
-      <img
-        v-if="steamLive.avatar"
-        :src="steamLive.avatar"
-        alt=""
-        class="dash-steam-live__av"
-      />
-      <div class="dash-steam-live__body">
-        <small>{{ tx("panel.steam.dashLiveTitle") }}</small>
-        <strong v-if="steamLive.game">
-          <span class="dash-steam-live__dot" />
-          {{ steamLive.game }}
-        </strong>
-        <strong v-else>{{ tx("panel.steam.dashLiveIdle") }}</strong>
-      </div>
-      <span class="dash-steam-live__cta">
-        {{ tx("panel.steam.dashLiveCta") }}
-        <v-icon icon="mdi-chevron-right" size="18" />
-      </span>
-    </NuxtLink>
+    <div v-if="steamLive || youtubeDash" class="dash-platform-row">
+      <NuxtLink
+        v-if="steamLive"
+        to="/dashboard/platforms/steam"
+        class="dash-steam-live"
+        :class="{ 'dash-steam-live--on': !!steamLive.game }"
+      >
+        <img
+          v-if="steamLive.avatar"
+          :src="steamLive.avatar"
+          alt=""
+          class="dash-steam-live__av"
+          referrerpolicy="no-referrer"
+        />
+        <div class="dash-steam-live__body">
+          <small>{{ tx("panel.steam.dashLiveTitle") }}</small>
+          <strong v-if="steamLive.game">
+            <span class="dash-steam-live__dot" />
+            {{ steamLive.game }}
+          </strong>
+          <strong v-else>{{ tx("panel.steam.dashLiveIdle") }}</strong>
+        </div>
+        <span class="dash-steam-live__cta">
+          {{ tx("panel.steam.dashLiveCta") }}
+          <v-icon icon="mdi-chevron-right" size="18" />
+        </span>
+      </NuxtLink>
+
+      <NuxtLink
+        v-if="youtubeDash"
+        to="/dashboard/platforms/youtube"
+        class="dash-yt"
+      >
+        <img
+          v-if="youtubeDash.thumb"
+          :src="youtubeDash.thumb"
+          alt=""
+          class="dash-yt__av"
+          referrerpolicy="no-referrer"
+        />
+        <span v-else class="dash-yt__av dash-yt__av--fallback" aria-hidden="true">
+          <v-icon icon="mdi-youtube" size="20" />
+        </span>
+        <div class="dash-yt__body">
+          <small>{{ tx("panel.youtube.dashTitle") }}</small>
+          <strong>{{ youtubeDash.title }}</strong>
+          <div class="dash-yt__stats">
+            <span>
+              <v-icon icon="mdi-account-multiple" size="14" />
+              {{
+                youtubeDash.hiddenSubs
+                  ? tx("panel.youtube.subsHidden")
+                  : formatDashCount(youtubeDash.subs)
+              }}
+            </span>
+            <span>
+              <v-icon icon="mdi-eye" size="14" />
+              {{ formatDashCount(youtubeDash.views) }}
+            </span>
+            <span>
+              <v-icon icon="mdi-play-box-multiple" size="14" />
+              {{ formatDashCount(youtubeDash.videos) }}
+            </span>
+          </div>
+        </div>
+        <span class="dash-yt__cta">
+          {{ tx("panel.youtube.dashCta") }}
+          <v-icon icon="mdi-chevron-right" size="18" />
+        </span>
+      </NuxtLink>
+    </div>
 
     <h2 class="dash-home__section">{{ tx("panel.home.highlights") }}</h2>
     <PanelHomeHighlights />
@@ -242,8 +382,21 @@ watch(steamId, () => loadSteamLive());
   margin-top: 1.25rem;
 }
 
-.dash-steam-live {
+.dash-platform-row {
   margin-top: 1rem;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@media (max-width: 800px) {
+  .dash-platform-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.dash-steam-live {
+  margin-top: 0;
   display: flex;
   align-items: center;
   gap: 0.75rem;
@@ -297,6 +450,87 @@ watch(steamId, () => loadSteamLive());
   font-size: 0.82rem;
   font-weight: 700;
   color: var(--panel-accent, #69f0ae);
+}
+
+.dash-yt {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 82, 82, 0.28);
+  background:
+    radial-gradient(ellipse 80% 120% at 0% 0%, rgba(255, 82, 82, 0.14), transparent 55%),
+    var(--panel-card, #0c1220);
+  text-decoration: none;
+  color: inherit;
+  box-shadow: var(--panel-card-shadow, none);
+}
+
+.dash-yt__av {
+  width: 42px;
+  height: 42px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.dash-yt__av--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(255, 82, 82, 0.18);
+  color: #ff8a80;
+}
+
+.dash-yt__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-yt__body small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #ff8a80;
+}
+
+.dash-yt__body strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-yt__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.dash-yt__stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.dash-yt__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #ff8a80;
+  flex-shrink: 0;
 }
 
 .dash-home__section {

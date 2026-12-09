@@ -1,12 +1,20 @@
 User-agent: *
 Allow: /
+Allow: /hakkimizda
+Allow: /top-9
+Allow: /auth/login
+Allow: /auth/register
+Allow: /top-10/
 
+Disallow: /basla
 Disallow: /dashboard
 Disallow: /dashboard/
 Disallow: /admin
 Disallow: /admin/
 Disallow: /admin-login
-Disallow: /auth/
+Disallow: /auth/forgot-password
+Disallow: /auth/reset-password
 Disallow: /profile/
+Disallow: /game-detail/
 
 Sitemap: https://www.npmrungame.com/sitemap.xml

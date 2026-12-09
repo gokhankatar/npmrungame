@@ -299,6 +299,7 @@ import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import { isAbortError } from "~/utils/isAbortError";
 import { shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
+import { openGameDetail } from "~/utils/openGameDetail";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
@@ -475,7 +476,8 @@ const addGameToDb = async () => {
 };
 
 const handleRowClick = (item: any) => {
-  console.log("Game clicked:", item);
+  if (bulkDeleteMode.value) return;
+  openGameDetail(item);
 };
 
 const openCompleteDialog = (game: any) => {

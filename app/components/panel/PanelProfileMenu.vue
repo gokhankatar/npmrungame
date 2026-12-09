@@ -30,7 +30,7 @@ async function logout() {
   try {
     await signOut($auth);
     _store.clearUser();
-    await navigateTo("/auth/login");
+    await navigateTo("/");
   } finally {
     loggingOut.value = false;
   }
@@ -39,6 +39,11 @@ async function logout() {
 function goAccount() {
   open.value = false;
   navigateTo("/dashboard/account");
+}
+
+function goHome() {
+  open.value = false;
+  navigateTo("/");
 }
 </script>
 
@@ -79,6 +84,11 @@ function goAccount() {
         <button type="button" class="ppm__item" role="menuitem" @click="goAccount">
           <v-icon icon="mdi-account-cog-outline" size="18" />
           <span>{{ tx("panel.profile.account") }}</span>
+        </button>
+
+        <button type="button" class="ppm__item" role="menuitem" @click="goHome">
+          <v-icon icon="mdi-home-outline" size="18" />
+          <span>{{ tx("panel.profile.home") }}</span>
         </button>
 
         <button

@@ -16,7 +16,7 @@
             class="text-caption text-lg-subtitle-2 default-title-letter text-grey-lighten-1"
             style="line-height: 1rem"
           >
-            npmrungame, en yeni AAA oyunlardan gizli indie hazine oyunlara kadar, 4K
+            npmrungame, en yeni AAA oyunlardan gizli indie hazinelere kadar,
             videolar ve detaylı oyun deneyimleri sunan oyun kanalıdır.
           </p>
 

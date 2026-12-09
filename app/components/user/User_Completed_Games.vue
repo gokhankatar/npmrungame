@@ -8,16 +8,22 @@
       </div>
 
       <div class="d-flex align-center flex-wrap justify-end ga-2">
+        <PanelListSearch
+          v-if="games.length || listSearch || isLoading"
+          v-model="listSearch"
+          :placeholder="tx('panel.listSearch.placeholder')"
+          :aria-label="tx('panel.listSearch.aria')"
+        />
         <PanelListSort
           v-if="games.length || isLoading"
           v-model="sortMode"
         />
         <PanelListActions
-          :games="games"
+          :games="filteredGames"
           title="Bitirdiğim Oyunlar"
           file-name="bitirdigim-oyunlar"
           :editing="bulkDeleteMode"
-          :edit-disabled="!games.length"
+          :edit-disabled="!filteredGames.length"
           @add="isAddGame = true"
           @edit="toggleBulkMode"
         />
@@ -25,15 +31,31 @@
     </v-col>
 
     <v-col cols="12" lg="10">
+      <SteamCompletedSuggestions
+        :completed-games="games"
+        @added="getGames"
+      />
+
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
         :selected-count="selectedCount"
-        :total-count="games.length"
-        @select-all="selectAll(games)"
+        :total-count="filteredGames.length"
+        @select-all="selectAll(filteredGames)"
         @clear="clearSelection"
         @delete="bulkConfirmOpen = true"
         @cancel="exitBulkMode"
       />
+
+      <p
+        v-if="listSearch.trim() && !isLoading && games.length"
+        class="completed-search-hint"
+      >
+        {{
+          tx("panel.listSearch.hint")
+            .replace("{n}", String(filteredGames.length))
+            .replace("{total}", String(games.length))
+        }}
+      </p>
 
       <PanelEmptyState
         v-if="!isLoading && games.length === 0"
@@ -45,7 +67,16 @@
         @primary-action="isAddGame = true"
       />
 
-      <template v-else>
+      <PanelEmptyState
+        v-else-if="!isLoading && listSearch.trim() && filteredGames.length === 0"
+        icon="mdi-magnify"
+        :title="tx('panel.listSearch.emptyTitle')"
+        :description="tx('panel.listSearch.emptyBody')"
+        :primary-action-text="tx('panel.listSearch.clear')"
+        @primary-action="listSearch = ''"
+      />
+
+      <template v-else-if="filteredGames.length || isLoading">
         <Game_Card
           v-if="viewMode === 'card'"
           :loading="isLoading"
@@ -127,10 +158,14 @@ import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue
 import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelListPagination from "~/components/panel/PanelListPagination.vue";
+import PanelListSearch from "~/components/panel/PanelListSearch.vue";
 import PanelListSort, {
   type PanelSortMode,
 } from "~/components/panel/PanelListSort.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import SteamCompletedSuggestions from "~/components/panel/SteamCompletedSuggestions.vue";
+import { openGameDetail } from "~/utils/openGameDetail";
+import { normalizeGameName } from "~/utils/steamMatch";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import {
@@ -173,9 +208,21 @@ const isAddingToDb = ref(false);
 const games = ref<any[]>([]);
 const sortMode = ref<PanelSortMode>("added");
 const viewMode = ref<"card" | "list" | "table">("card");
+const listSearch = ref("");
 const searchGameText = ref<string>("");
 const searchResults = ref<any[]>([]);
 const selectedGamesAfterResearch = ref<any[]>([]);
+
+const filteredGames = computed(() => {
+  const q = normalizeGameName(listSearch.value);
+  if (!q) return games.value;
+  return games.value.filter((g) => {
+    const name = normalizeGameName(String(g?.name || ""));
+    if (name.includes(q)) return true;
+    const year = String(g?.released || g?.releaseDate || "").slice(0, 4);
+    return year && year.includes(listSearch.value.trim());
+  });
+});
 
 const {
   page,
@@ -183,7 +230,7 @@ const {
   pageCount,
   paginatedItems,
   totalCount,
-} = usePanelListPagination(games);
+} = usePanelListPagination(filteredGames);
 
 function releaseSortKey(g: any) {
   const raw = g?.released || g?.releaseDate || "";
@@ -208,6 +255,10 @@ function applySort(list: any[] = games.value) {
 
 watch(sortMode, () => {
   applySort();
+  page.value = 1;
+});
+
+watch(listSearch, () => {
   page.value = 1;
 });
 
@@ -313,8 +364,8 @@ const addGameToDb = async () => {
 };
 
 const handleRowClick = (item: any) => {
-  // Navigate to game detail or show dialog
-  console.log("Game clicked:", item);
+  if (bulkDeleteMode.value) return;
+  openGameDetail(item);
 };
 
 const handleDeleteGame = async (game: any) => {
@@ -359,4 +410,10 @@ onMounted(() => {
 <style scoped>
 @import "~/assets/css/main.css";
 
+.completed-search-hint {
+  margin: 0 0 0.75rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
 </style>

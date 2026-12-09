@@ -1,13 +1,16 @@
 <script setup lang="ts">
 import type { NuxtError } from "#app";
 import { useAppLocale } from "~/composables/useAppLocale";
+import store from "~/store/store";
 
 const props = defineProps<{ error: NuxtError }>();
 
 const { tx } = useAppLocale();
+const _store = store();
 
 const isNotFound = computed(() => Number(props.error?.statusCode) === 404);
 const code = computed(() => Number(props.error?.statusCode) || 500);
+const isLoggedIn = computed(() => Boolean(_store.user?.uid));
 
 const title = computed(() =>
   isNotFound.value ? tx("error.notFound.title") : tx("error.generic.title")
@@ -26,6 +29,10 @@ function goHome() {
   clearError({ redirect: "/" });
 }
 
+function goPanel() {
+  clearError({ redirect: "/dashboard" });
+}
+
 function goBack() {
   if (import.meta.client && window.history.length > 1) {
     clearError();
@@ -35,267 +42,566 @@ function goBack() {
   goHome();
 }
 
-/** Mini geometric field — same language as loading screen */
-const GRID = 5;
-const mid = (GRID - 1) / 2;
-const maxDist = Math.hypot(mid, mid) || 1;
-const dots = Array.from({ length: GRID * GRID }, (_, index) => {
-  const x = index % GRID;
-  const y = Math.floor(index / GRID);
-  const dist = Math.hypot(x - mid, y - mid) / maxDist;
-  const closeness = 1 - dist;
-  return {
-    id: `${x}-${y}`,
-    scale: (0.4 + closeness * 1.1).toFixed(3),
-    fade: (0.25 + closeness * 0.75).toFixed(3),
-    delay: `${(dist * 0.55).toFixed(3)}s`,
-  };
-});
+const quickLinks = computed(() => [
+  { to: "/top-9", label: tx("error.link.top9"), icon: "mdi-view-grid" },
+  { to: "/rehber", label: tx("error.link.guides"), icon: "mdi-book-open-page-variant-outline" },
+  { to: "/hakkimizda", label: tx("error.link.about"), icon: "mdi-information-outline" },
+]);
 </script>
 
 <template>
-  <div
-    class="error-page relative flex min-h-screen flex-col overflow-hidden bg-bg font-sans text-white"
-  >
-    <header
-      class="relative z-20 flex items-center justify-between px-5 pt-5 sm:px-8"
-    >
-      <NuxtLink
-        to="/"
-        class="inline-flex items-center gap-2 text-sm font-medium text-white/80 transition hover:text-white"
-        @click.prevent="goHome"
-      >
-        <img
-          src="~/assets/img/logo_fixed.webp"
-          alt="npmrungame"
-          class="h-9 w-9 rounded-xl object-contain"
-        />
-        <span class="hidden sm:inline">npmrungame</span>
-      </NuxtLink>
-      <CommonAppPreferences variant="dropdown" />
-    </header>
+  <div class="err" :class="{ 'err--soft': !isNotFound }">
+    <div class="err__bg" aria-hidden="true">
+      <img
+        src="/media/misc/auth-bg.jpg"
+        alt=""
+        class="err__bg-img"
+        width="1920"
+        height="1080"
+      />
+      <div class="err__veil" />
+      <div class="err__glow err__glow--a" />
+      <div class="err__glow err__glow--b" />
+      <div class="err__scan" />
+    </div>
 
-    <main
-      class="relative z-10 flex flex-1 flex-col items-center justify-center px-6 py-10 text-center"
-    >
-      <span
-        class="error-page__ghost pointer-events-none absolute left-1/2 top-[42%] -translate-x-1/2 -translate-y-1/2 select-none whitespace-nowrap font-black leading-none tracking-tighter"
-        aria-hidden="true"
-      >
-        {{ code }}
-      </span>
-
-      <div class="relative flex max-w-lg flex-col items-center">
-        <span
-          class="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary/10 px-3.5 py-1.5 text-xs font-bold uppercase tracking-[0.18em] text-primary"
-        >
-          <span
-            class="h-1.5 w-1.5 animate-pulse rounded-full bg-primary"
-            aria-hidden="true"
-          />
-          {{ tx("error.badge") }} · {{ code }}
-        </span>
-
-        <div class="error-page__field mt-6" aria-hidden="true">
-          <span
-            v-for="dot in dots"
-            :key="dot.id"
-            class="error-page__dot"
-            :style="{
-              animationDelay: dot.delay,
-              '--scale': dot.scale,
-              '--fade': dot.fade,
-            }"
-          />
+    <main class="err__main">
+      <section class="err__stage" aria-labelledby="err-title">
+        <div class="err__visual" aria-hidden="true">
+          <span class="err__code">{{ code }}</span>
+          <span class="err__ring err__ring--outer" />
+          <span class="err__ring err__ring--inner" />
+          <span class="err__pulse" />
         </div>
 
-        <h1 class="mt-5 text-3xl font-bold tracking-tight sm:text-4xl">
-          {{ title }}
-        </h1>
-        <p
-          class="mt-3 max-w-md text-sm leading-relaxed text-white/65 sm:text-base"
-        >
-          {{ description }}
-        </p>
-        <p
-          v-if="error.statusMessage && !isNotFound"
-          class="mt-2 max-w-md truncate text-xs text-white/40"
-        >
-          {{ error.statusMessage }}
-        </p>
+        <div class="err__copy">
+          <p class="err__eyebrow">
+            <span class="err__dot" aria-hidden="true" />
+            {{ isNotFound ? tx("error.badge") : tx("error.badgeGeneric") }}
+          </p>
 
-        <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <button
-            type="button"
-            class="inline-flex items-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-bg shadow-lg shadow-primary/20 transition hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-bg"
-            @click="goHome"
+          <h1 id="err-title" class="err__title">
+            {{ title }}
+          </h1>
+
+          <p class="err__lead">
+            {{ description }}
+          </p>
+
+          <p
+            v-if="error.statusMessage && !isNotFound"
+            class="err__detail"
           >
-            <svg
-              class="h-4 w-4 shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke-width="1.8"
-              stroke="currentColor"
-              aria-hidden="true"
+            {{ error.statusMessage }}
+          </p>
+
+          <div class="err__cta">
+            <button type="button" class="err__btn err__btn--primary" @click="goHome">
+              <v-icon icon="mdi-home-outline" size="20" />
+              <span>{{ tx("error.home") }}</span>
+            </button>
+
+            <button
+              v-if="isLoggedIn"
+              type="button"
+              class="err__btn err__btn--soft"
+              @click="goPanel"
             >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"
-              />
-            </svg>
-            {{ tx("error.home") }}
-          </button>
-          <button
-            type="button"
-            class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-white/85 shadow-sm backdrop-blur transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-primary/40"
-            @click="goBack"
-          >
-            <svg
-              class="h-4 w-4 shrink-0"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke-width="1.8"
-              stroke="currentColor"
-              aria-hidden="true"
+              <v-icon icon="mdi-view-dashboard-outline" size="20" />
+              <span>{{ tx("error.panel") }}</span>
+            </button>
+
+            <button type="button" class="err__btn err__btn--ghost" @click="goBack">
+              <v-icon icon="mdi-arrow-left" size="18" />
+              <span>{{ tx("error.back") }}</span>
+            </button>
+          </div>
+
+          <nav v-if="isNotFound" class="err__quick" :aria-label="tx('error.quickLabel')">
+            <button
+              v-for="link in quickLinks"
+              :key="link.to"
+              type="button"
+              class="err__chip"
+              @click="clearError({ redirect: link.to })"
             >
-              <path
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18"
-              />
-            </svg>
-            {{ tx("error.back") }}
-          </button>
+              <v-icon :icon="link.icon" size="16" />
+              {{ link.label }}
+            </button>
+          </nav>
         </div>
-      </div>
+      </section>
     </main>
 
-    <footer
-      class="relative z-10 pb-6 text-center text-xs text-white/35"
-    >
-      npmrungame · {{ code }}
+    <footer class="err__foot">
+      <span>npmrungame</span>
+      <span aria-hidden="true">·</span>
+      <span>{{ code }}</span>
     </footer>
   </div>
 </template>
 
 <style scoped>
-.error-page {
+.err {
+  --err-ink: #eef3f8;
+  --err-muted: rgba(238, 243, 248, 0.68);
+  --err-accent: #34d399;
+  --err-accent-2: #10b981;
+  --err-warm: #fbbf24;
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
   min-height: 100vh;
   min-height: 100dvh;
-  --pattern-line: rgb(105 240 174 / 0.1);
-  --pattern-line-soft: rgb(148 163 184 / 0.1);
-  --pattern-accent: rgb(105 240 174 / 0.05);
-  --pattern-dot: rgb(105 240 174 / 0.22);
-  --pattern-dot-soft: rgb(148 163 184 / 0.14);
-}
-
-.error-page::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    repeating-linear-gradient(
-      45deg,
-      var(--pattern-line) 0 1px,
-      transparent 1px 14px
-    ),
-    repeating-linear-gradient(
-      -45deg,
-      var(--pattern-line-soft) 0 1px,
-      transparent 1px 14px
-    ),
-    radial-gradient(
-      ellipse 80% 60% at 20% 80%,
-      rgb(105 240 174 / 0.08),
-      transparent 55%
-    ),
-    radial-gradient(
-      ellipse 70% 50% at 90% 10%,
-      rgb(33 150 243 / 0.08),
-      transparent 50%
-    );
-}
-
-.error-page::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background-image:
-    radial-gradient(circle at 50% 50%, var(--pattern-dot) 0.65px, transparent 0.85px),
-    radial-gradient(
-      circle at 50% 50%,
-      var(--pattern-dot-soft) 0.5px,
-      transparent 0.7px
-    );
-  background-size: 12px 12px, 24px 24px;
-  background-position: 0 0, 6px 6px;
-  -webkit-mask-image: radial-gradient(
-    ellipse 90% 80% at 50% 40%,
-    #000 0%,
-    #000 30%,
-    transparent 75%
-  );
-  mask-image: radial-gradient(
-    ellipse 90% 80% at 50% 40%,
-    #000 0%,
-    #000 30%,
-    transparent 75%
-  );
-}
-
-.error-page__ghost {
-  font-size: clamp(11rem, 38vw, 26rem);
-  color: transparent;
-  -webkit-text-stroke: 1.5px rgb(105 240 174 / 0.14);
-  animation: error-ghost-float 7s ease-in-out infinite;
-}
-
-.error-page__field {
   display: grid;
-  grid-template-columns: repeat(5, 0.55rem);
+  place-items: center;
+  color: var(--err-ink);
+  font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
+  overflow: hidden;
+}
+
+.err__bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.err__bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+  filter: saturate(1.08) contrast(1.08) brightness(0.72);
+  animation: err-bg-drift 22s ease-in-out infinite alternate;
+}
+
+.err__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      115deg,
+      rgb(6 10 18 / 0.92) 0%,
+      rgb(6 10 18 / 0.78) 42%,
+      rgb(6 10 18 / 0.88) 100%
+    ),
+    radial-gradient(
+      ellipse 70% 55% at 78% 35%,
+      rgb(16 185 129 / 0.22),
+      transparent 58%
+    ),
+    radial-gradient(
+      ellipse 50% 40% at 12% 85%,
+      rgb(251 191 36 / 0.1),
+      transparent 55%
+    );
+}
+
+.err__glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(40px);
+  opacity: 0.55;
+}
+
+.err__glow--a {
+  width: min(42vw, 28rem);
+  height: min(42vw, 28rem);
+  right: 8%;
+  top: 18%;
+  background: rgb(52 211 153 / 0.28);
+  animation: err-glow 8s ease-in-out infinite;
+}
+
+.err__glow--b {
+  width: min(34vw, 22rem);
+  height: min(34vw, 22rem);
+  left: 6%;
+  bottom: 12%;
+  background: rgb(56 189 248 / 0.16);
+  animation: err-glow 10s ease-in-out infinite reverse;
+}
+
+.err__scan {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    180deg,
+    transparent 0 3px,
+    rgb(255 255 255 / 0.015) 3px 4px
+  );
+  opacity: 0.35;
+  mask-image: linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent);
+}
+
+.err__main,
+.err__foot {
+  position: relative;
+  z-index: 1;
+}
+
+.err__main {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-height: 100%;
+  padding: 1.5rem 1.25rem 3.25rem;
+  box-sizing: border-box;
+}
+
+.err__stage {
+  width: min(920px, 100%);
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: clamp(1rem, 3vw, 1.75rem);
+}
+
+.err__visual {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(100%, 22rem);
+  min-height: clamp(11rem, 32vw, 18rem);
+  isolation: isolate;
+  margin: 0 auto;
+}
+
+.err__code {
+  position: relative;
+  z-index: 2;
+  font-size: clamp(6.5rem, 18vw, 11.5rem);
+  font-weight: 950;
+  line-height: 0.85;
+  letter-spacing: -0.08em;
+  background: linear-gradient(
+    180deg,
+    #fff 10%,
+    rgb(185 246 202 / 0.92) 48%,
+    rgb(52 211 153 / 0.55) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  text-shadow: 0 18px 50px rgb(16 185 129 / 0.18);
+  animation: err-code-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.err__ring {
+  position: absolute;
+  border-radius: 50%;
+  border: 1px solid rgb(52 211 153 / 0.28);
+  pointer-events: none;
+}
+
+.err__ring--outer {
+  width: min(88%, 22rem);
+  aspect-ratio: 1;
+  animation: err-spin 28s linear infinite;
+  border-style: dashed;
+  border-color: rgb(52 211 153 / 0.35);
+}
+
+.err__ring--inner {
+  width: min(62%, 15rem);
+  aspect-ratio: 1;
+  border-color: rgb(251 191 36 / 0.28);
+  animation: err-spin 18s linear infinite reverse;
+}
+
+.err__pulse {
+  position: absolute;
+  width: min(34%, 7.5rem);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(52 211 153 / 0.35),
+    transparent 70%
+  );
+  animation: err-pulse 2.8s ease-in-out infinite;
+}
+
+.err__copy {
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  animation: err-copy-in 0.85s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
+}
+
+.err__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0.35rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgb(52 211 153 / 0.35);
+  background: rgb(52 211 153 / 0.1);
+  color: #a7f3d0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+.err__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: var(--err-accent);
+  box-shadow: 0 0 0 0 rgb(52 211 153 / 0.55);
+  animation: err-dot 1.8s ease-out infinite;
+}
+
+.err__title {
+  margin: 1rem 0 0;
+  font-size: clamp(2rem, 4.6vw, 3.35rem);
+  font-weight: 950;
+  letter-spacing: -0.045em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.err__lead {
+  margin: 0.9rem 0 0;
+  color: var(--err-muted);
+  font-size: 1.02rem;
+  line-height: 1.55;
+  max-width: 30rem;
+  text-wrap: pretty;
+}
+
+.err__detail {
+  margin: 0.55rem 0 0;
+  color: rgb(252 165 165 / 0.85);
+  font-size: 0.82rem;
+  word-break: break-word;
+}
+
+.err__cta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: 0.55rem;
+  margin-top: 1.55rem;
 }
 
-.error-page__dot {
-  width: 0.55rem;
-  height: 0.55rem;
-  border-radius: 9999px;
-  background: #69f0ae;
-  opacity: calc(var(--fade) * 0.85);
-  transform: scale(var(--scale));
-  animation: error-dot-pulse 1.8s ease-in-out infinite;
-  box-shadow: 0 0 10px rgb(105 240 174 / 0.35);
+.err__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 1.1rem;
+  border-radius: 0.9rem;
+  border: 1px solid transparent;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    border-color 0.18s ease,
+    box-shadow 0.18s ease;
 }
 
-@keyframes error-ghost-float {
+.err__btn:hover {
+  transform: translateY(-1px);
+}
+
+.err__btn--primary {
+  color: #062816;
+  background: linear-gradient(135deg, #6ee7b7, #34d399 55%, #10b981);
+  box-shadow:
+    0 10px 28px rgb(16 185 129 / 0.28),
+    inset 0 1px 0 rgb(255 255 255 / 0.35);
+}
+
+.err__btn--primary:hover {
+  box-shadow: 0 14px 34px rgb(16 185 129 / 0.38);
+}
+
+.err__btn--soft {
+  color: #e8f4fc;
+  background: rgb(102 192 244 / 0.12);
+  border-color: rgb(102 192 244 / 0.32);
+}
+
+.err__btn--ghost {
+  color: rgb(238 243 248 / 0.88);
+  background: rgb(255 255 255 / 0.04);
+  border-color: rgb(255 255 255 / 0.12);
+}
+
+.err__btn--ghost:hover,
+.err__btn--soft:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+
+.err__quick {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.45rem;
+  margin-top: 1.35rem;
+}
+
+.err__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(255 255 255 / 0.04);
+  color: rgb(238 243 248 / 0.82);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.err__chip:hover {
+  border-color: rgb(52 211 153 / 0.4);
+  background: rgb(52 211 153 / 0.1);
+  color: #fff;
+}
+
+.err__foot {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0 1.25rem 1.4rem;
+  color: rgb(238 243 248 / 0.38);
+  font-size: 0.78rem;
+  font-weight: 650;
+  pointer-events: none;
+}
+
+@keyframes err-bg-drift {
+  from {
+    transform: scale(1.06) translate3d(0, 0, 0);
+  }
+  to {
+    transform: scale(1.1) translate3d(-1.2%, 0.8%, 0);
+  }
+}
+
+@keyframes err-glow {
   0%,
   100% {
-    transform: translate(-50%, -50%) translateY(0);
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.45;
   }
   50% {
-    transform: translate(-50%, -50%) translateY(-10px);
+    transform: translate3d(2%, -3%, 0) scale(1.08);
+    opacity: 0.7;
   }
 }
 
-@keyframes error-dot-pulse {
+@keyframes err-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes err-pulse {
   0%,
   100% {
-    opacity: calc(var(--fade) * 0.55);
-    transform: scale(calc(var(--scale) * 0.85));
+    transform: scale(0.92);
+    opacity: 0.45;
   }
   50% {
-    opacity: calc(var(--fade) * 1);
-    transform: scale(var(--scale));
+    transform: scale(1.12);
+    opacity: 0.85;
+  }
+}
+
+@keyframes err-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgb(52 211 153 / 0.5);
+  }
+  70% {
+    box-shadow: 0 0 0 0.55rem rgb(52 211 153 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(52 211 153 / 0);
+  }
+}
+
+@keyframes err-code-in {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes err-copy-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (min-width: 900px) {
+  .err__stage {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    text-align: left;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(1.75rem, 4vw, 3rem);
+  }
+
+  .err__copy {
+    align-items: flex-start;
+    text-align: left;
+  }
+
+  .err__cta,
+  .err__quick {
+    justify-content: flex-start;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .error-page__ghost,
-  .error-page__dot {
-    animation: none;
+  .err__bg-img,
+  .err__glow,
+  .err__ring,
+  .err__pulse,
+  .err__dot,
+  .err__code,
+  .err__copy {
+    animation: none !important;
   }
 }
 </style>

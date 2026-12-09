@@ -8,10 +8,7 @@ definePageMeta({
 
 const { tx } = useAppLocale();
 
-useSeoMeta({
-  title: () => `${tx("auth.submit.login")} | npmrungame`,
-  description: () => tx("auth.login.subtitle"),
-});
+/* Title/description: useSiteSeo + STATIC_ROUTE_SEO (/auth/login) */
 
 const email = ref("");
 const password = ref("");
@@ -180,6 +177,9 @@ async function onGoogle() {
     <p class="auth-form__footer">
       {{ tx("auth.noAccount") }}
       <NuxtLink to="/auth/register">{{ tx("auth.goRegister") }}</NuxtLink>
+    </p>
+    <p class="auth-form__footer auth-form__footer--home">
+      <NuxtLink to="/">← {{ tx("auth.goHome") }}</NuxtLink>
     </p>
   </div>
 </template>

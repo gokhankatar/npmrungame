@@ -1,7 +1,7 @@
 /**
- * Panel-first giriş:
- * - `/` → girişliyse dashboard, değilse login
- * - `/dashboard/**` korumalı
+ * Panel koruması:
+ * - `/dashboard/**` giriş gerektirir
+ * - `/` herkese açık (girişli kullanıcı da anasayfayı görebilir)
  * - auth sayfaları guest middleware ile yönetilir
  */
 const AUTH_ONLY_PREFIXES = ["/dashboard"];
@@ -12,12 +12,6 @@ export default defineNuxtRouteMiddleware(async (to) => {
   const needsAuth = AUTH_ONLY_PREFIXES.some(
     (p) => to.path === p || to.path.startsWith(`${p}/`)
   );
-
-  if (to.path === "/" || to.path === "") {
-    const { waitForAuth } = useAuthReady();
-    const uid = await waitForAuth();
-    return navigateTo(uid ? "/dashboard" : "/auth/login", { replace: true });
-  }
 
   if (!needsAuth) return;
 

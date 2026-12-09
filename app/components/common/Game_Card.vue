@@ -43,12 +43,21 @@
       >
         <div class="game-card-image-wrapper">
           <v-img
-            :src="resolveGameCardImage(item)"
+            :src="cardImageSrc(item)"
             class="game-card-img"
             cover
             position="center center"
+            @error="onCardImageError(item)"
           />
           <div class="game-card-overlay" aria-hidden="true" />
+          <div
+            v-if="showImageFallback(item)"
+            class="game-card-img-fallback"
+            aria-hidden="true"
+          >
+            <span>{{ (item.name || "?").charAt(0).toUpperCase() }}</span>
+            <small>{{ item.name }}</small>
+          </div>
 
           <div
             v-if="bulkDeleteMode"
@@ -230,7 +239,7 @@ import {
   formatGameYearAndGenres,
   getMetacriticBadge,
   getUniquePlatformIcons,
-  resolveGameCardImage,
+  resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
 import { playNotesCount } from "~/composables/core/playNotes";
 
@@ -293,6 +302,35 @@ const metacriticBadge = (item: any) => getMetacriticBadge(item?.metacritic);
 
 const isItemSelected = (item: any) => props.isSelected?.(item) ?? false;
 
+const imgFailIndex = ref<Record<string, number>>({});
+
+function cardKey(item: any) {
+  return String(item?.firestoreId || item?.id || item?.steamAppId || item?.name || "");
+}
+
+function cardImageSrc(item: any) {
+  const candidates = resolveGameCardImageCandidates(item);
+  const idx = imgFailIndex.value[cardKey(item)] || 0;
+  return candidates[Math.min(idx, candidates.length - 1)] || candidates[0] || "";
+}
+
+function onCardImageError(item: any) {
+  const key = cardKey(item);
+  const candidates = resolveGameCardImageCandidates(item);
+  const cur = imgFailIndex.value[key] || 0;
+  if (cur < candidates.length - 1) {
+    imgFailIndex.value = { ...imgFailIndex.value, [key]: cur + 1 };
+  } else {
+    imgFailIndex.value = { ...imgFailIndex.value, [key]: candidates.length };
+  }
+}
+
+function showImageFallback(item: any) {
+  const key = cardKey(item);
+  const candidates = resolveGameCardImageCandidates(item);
+  return (imgFailIndex.value[key] || 0) >= candidates.length;
+}
+
 const handleCardClick = (item: any) => {
   if (props.bulkDeleteMode) {
     props.onToggleSelect?.(item);
@@ -322,6 +360,47 @@ const handleCardClick = (item: any) => {
   overflow: hidden;
   border-radius: 10px;
   background: #0a0e14;
+}
+
+.game-card-img-fallback {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.85rem;
+  text-align: center;
+  background:
+    radial-gradient(ellipse 70% 50% at 50% 30%, rgba(105, 240, 174, 0.16), transparent 60%),
+    linear-gradient(160deg, #121a28, #0a0e14 70%);
+}
+
+.game-card-img-fallback span {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.85rem;
+  background: rgba(105, 240, 174, 0.14);
+  border: 1px solid rgba(105, 240, 174, 0.28);
+  color: #69f0ae;
+  font-size: 1.25rem;
+  font-weight: 900;
+}
+
+.game-card-img-fallback small {
+  color: #cbd5e1;
+  font-size: 0.78rem;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .game-card-image-wrapper::before {

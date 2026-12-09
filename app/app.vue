@@ -1,12 +1,15 @@
 <script lang="ts" setup>
+import Site_JsonLd from "~/components/seo/Site_JsonLd.vue";
 import { useAppTheme } from "~/composables/useAppTheme";
 
 const { theme } = useAppTheme();
 const route = useRoute();
+const nuxtError = useError();
 
-/** Admin + auth + dashboard: full-bleed (v-main sarmalayıcısı yok) */
+/** Admin + auth + dashboard + marketing bare pages: full-bleed */
 const isBareLayout = computed(
   () =>
+    !!nuxtError.value ||
     route.meta.layout === "admin" ||
     route.meta.layout === "auth" ||
     route.meta.layout === "panel" ||
@@ -16,7 +19,12 @@ const isBareLayout = computed(
     route.path.startsWith("/auth") ||
     route.path.startsWith("/dashboard") ||
     route.path.startsWith("/top-10") ||
-    route.path.startsWith("/game-detail")
+    route.path.startsWith("/top-9") ||
+    route.path.startsWith("/hakkimizda") ||
+    route.path.startsWith("/rehber") ||
+    route.path.startsWith("/basla") ||
+    route.path.startsWith("/game-detail") ||
+    route.path === "/"
 );
 
 useSiteSeo();
@@ -24,6 +32,7 @@ useSiteSeo();
 
 <template>
   <v-app :theme="theme || 'dark'">
+    <Site_JsonLd />
     <NuxtLayout v-if="isBareLayout">
       <NuxtPage />
     </NuxtLayout>

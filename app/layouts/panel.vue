@@ -119,6 +119,14 @@ watch(
       <div class="panel-appbar__spacer" aria-hidden="true" />
 
       <div class="panel-appbar__right">
+        <NuxtLink
+          to="/"
+          class="panel-icon-btn"
+          :aria-label="tx('panel.profile.home')"
+          :title="tx('panel.profile.home')"
+        >
+          <v-icon icon="mdi-home-outline" size="20" />
+        </NuxtLink>
         <CommonAppPreferences variant="dropdown" />
         <PanelProfileMenu />
       </div>
@@ -236,7 +244,7 @@ watch(
 
       <div class="panel-sidebar__foot">
         <p class="panel-sidebar__version" title="npmrungame v1.0.0">
-          v1.0.0
+          v1.2.0
         </p>
       </div>
     </aside>
@@ -348,6 +356,7 @@ watch(
   border-radius: 0.65rem;
   background: transparent;
   color: var(--panel-text);
+  text-decoration: none;
   cursor: pointer;
 }
 

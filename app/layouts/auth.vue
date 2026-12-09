@@ -25,6 +25,10 @@ const { theme } = useAppTheme();
 
     <div class="auth-shell">
       <div class="auth-prefs">
+        <NuxtLink to="/" class="auth-home">
+          <v-icon icon="mdi-arrow-left" size="16" />
+          {{ tx("auth.goHome") }}
+        </NuxtLink>
         <CommonAppPreferences variant="dropdown" />
       </div>
 
@@ -154,8 +158,24 @@ const { theme } = useAppTheme();
   z-index: 30;
   display: flex;
   flex-shrink: 0;
-  justify-content: flex-end;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
   padding: 0.75rem 1rem 0;
+}
+
+.auth-home {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  color: rgba(255, 255, 255, 0.72);
+  text-decoration: none;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.auth-home:hover {
+  color: #69f0ae;
 }
 
 .auth-main {

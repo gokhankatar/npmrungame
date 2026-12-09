@@ -655,6 +655,10 @@ onMounted(() => {
       </section>
 
       <p v-if="errorMsg" class="steam-msg steam-msg--err">{{ errorMsg }}</p>
+      <p class="steam-privacy-hint">
+        {{ tx("panel.steam.privacyGuideHint") }}
+        <NuxtLink to="/rehber/steam-gizlilik">{{ tx("panel.steam.privacyGuide") }} →</NuxtLink>
+      </p>
       <div class="steam-tabs" role="tablist">
         <button
           type="button"
@@ -1334,6 +1338,23 @@ onMounted(() => {
   background: color-mix(in srgb, #dc2626 12%, var(--panel-card, #fff));
   color: #b91c1c;
   border: 1px solid color-mix(in srgb, #dc2626 28%, transparent);
+}
+.steam-privacy-hint {
+  margin: 0.35rem 0 0.85rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--panel-muted, #64748b);
+}
+.steam-privacy-hint a {
+  color: #1a9fff;
+  font-weight: 750;
+  text-decoration: none;
+}
+:global(.panel-shell[data-theme="dark"] .steam-privacy-hint) {
+  color: #94a3b8;
+}
+:global(.panel-shell[data-theme="dark"] .steam-privacy-hint a) {
+  color: #66c0f4;
 }
 .steam-tabs {
   display: flex;

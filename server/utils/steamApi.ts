@@ -73,12 +73,17 @@ export function steamIconUrl(appId: number | string, hash?: string | null) {
  * Kart kapak adayları (sırayla dene).
  * Not: 2024+ bazı oyunlarda klasik header.jpg yok; store `header_image` (hash’li) gerekir.
  */
+export function steamLibraryPortraitUrl(appId: number | string) {
+  return `${STEAM_CDN}/${appId}/library_600x900.jpg`;
+}
+
 export function steamCoverCandidates(
   appId: number | string,
   opts?: { iconHash?: string | null; storeHeaderUrl?: string | null }
 ) {
   const list = [
     opts?.storeHeaderUrl || "",
+    steamLibraryPortraitUrl(appId),
     steamHeaderUrl(appId),
     steamLibraryHeroUrl(appId),
     steamCapsuleUrl(appId),

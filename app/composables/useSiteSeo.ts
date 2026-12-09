@@ -21,7 +21,11 @@ export const applySiteSeo = (options: SiteSeoOptions) => {
   const pageUrl = buildPageUrl(path);
   const image = options.image ?? DEFAULT_OG_IMAGE;
   const imageAlt = options.imageAlt ?? OG_IMAGE_ALT;
-  const robots = options.robots ?? (options.noIndex ? "noindex, nofollow" : "index, follow");
+  const robots =
+    options.robots ??
+    (options.noIndex
+      ? "noindex, nofollow"
+      : "index, follow, max-image-preview:large, max-snippet:-1");
 
   useSeoMeta({
     title: options.title,

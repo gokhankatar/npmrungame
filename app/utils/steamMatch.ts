@@ -42,7 +42,40 @@ export function normalizeGameName(name: string) {
     .trim();
 }
 
-/** Basit isim eşleşmesi (tam / içerir) */
+const NAME_STOP = new Set([
+  "the",
+  "a",
+  "an",
+  "of",
+  "and",
+  "or",
+  "to",
+  "edition",
+  "remake",
+  "remaster",
+  "remastered",
+  "definitive",
+  "enhanced",
+  "deluxe",
+  "ultimate",
+  "complete",
+  "goty",
+  "hd",
+  "vr",
+  "game",
+  "year",
+]);
+
+/** Sayı / edition kelimeleri atılmış anlamlı tokenler */
+export function significantNameTokens(name: string): string[] {
+  return normalizeGameName(name)
+    .split(/\s+/)
+    .filter(
+      (t) => t.length >= 3 && !NAME_STOP.has(t) && !/^\d+$/.test(t)
+    );
+}
+
+/** Basit isim eşleşmesi (tam / içerir / alt başlık) */
 export function namesLikelyMatch(a: string, b: string) {
   const na = normalizeGameName(a);
   const nb = normalizeGameName(b);
@@ -51,6 +84,26 @@ export function namesLikelyMatch(a: string, b: string) {
   if (na.length >= 5 && nb.length >= 5 && (na.includes(nb) || nb.includes(na))) {
     return true;
   }
+
+  // "Resident Evil 9: Requiem" ↔ "Resident Evil Requiem"
+  const ta = significantNameTokens(a);
+  const tb = significantNameTokens(b);
+  if (ta.length < 2 || tb.length < 2) return false;
+
+  const setB = new Set(tb);
+  const shared = ta.filter((t) => setB.has(t));
+  const unionSize = new Set([...ta, ...tb]).size;
+  const jaccard = shared.length / Math.max(1, unionSize);
+
+  const lastA = ta[ta.length - 1]!;
+  const lastB = tb[tb.length - 1]!;
+  // Ortak alt başlık (requiem, village, …) + en az 2 ortak token
+  if (lastA === lastB && lastA.length >= 5 && shared.length >= 2) {
+    return true;
+  }
+  // Yüksek örtüşme (franchise numarası farkı)
+  if (jaccard >= 0.75 && shared.length >= 3) return true;
+
   return false;
 }
 

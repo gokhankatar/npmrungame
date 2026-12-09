@@ -65,6 +65,12 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-steam",
       },
       {
+        title: "YouTube",
+        titleKey: "panel.nav.platforms.youtube",
+        to: "/dashboard/platforms/youtube",
+        icon: "mdi-youtube",
+      },
+      {
         title: "Epic Games",
         titleKey: "panel.nav.platforms.epic",
         to: "/dashboard/platforms/epic",
@@ -77,6 +83,12 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-sony-playstation",
       },
     ],
+  },
+  {
+    title: "Rehber",
+    titleKey: "panel.nav.guides",
+    to: "/rehber",
+    icon: "mdi-book-open-page-variant-outline",
   },
   {
     title: "Admin",

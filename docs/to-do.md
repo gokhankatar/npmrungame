@@ -1,0 +1,1 @@
+bi ara oynayacaklarım ksımında ona tıkladıgımda steamdekı ıstek listemdekı oyunlarda cıksın. manuelde keleyblelım

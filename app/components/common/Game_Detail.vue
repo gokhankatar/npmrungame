@@ -10,8 +10,12 @@
       <div class="gd-hero__top">
         <button type="button" class="gd-back" @click="goBackToDiscover">
           <v-icon icon="mdi-arrow-left" size="18" />
-          <span>Panele dön</span>
+          <span>Geri</span>
         </button>
+        <NuxtLink to="/dashboard" class="gd-back gd-back--soft">
+          <v-icon icon="mdi-view-dashboard-outline" size="18" />
+          <span>Panel</span>
+        </NuxtLink>
       </div>
 
       <div class="gd-hero__stage">
@@ -23,6 +27,14 @@
               <v-skeleton-loader type="chip" width="40%" class="bg-transparent mb-2" />
               <v-skeleton-loader type="text" width="70%" class="bg-transparent" />
             </div>
+          </div>
+        </template>
+
+        <template v-else-if="loadFailed && !game">
+          <div class="gd-hero__empty">
+            <v-icon icon="mdi-ghost-outline" size="42" />
+            <h1 class="gd-title">Oyun detayı bulunamadı</h1>
+            <p class="gd-byline">Listeye dönüp başka bir oyun dene.</p>
           </div>
         </template>
 
@@ -432,6 +444,10 @@ import { addDoc, collection, getDocs, query, where } from "firebase/firestore";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import warningImg from "~/assets/img/warning_anim.gif";
 import { useGameCollectionStatus } from "~/composables/data/useGameCollectionStatus";
+import {
+  clearGameDetailSeed,
+  readGameDetailSeed,
+} from "~/utils/openGameDetail";
 import Animated_Text from "./Animated_Text.vue";
 
 const STORE_ICONS: Record<string, string> = {
@@ -448,18 +464,29 @@ const route = useRoute();
 const router = useRouter();
 const display = useDisplay();
 
+function asNumericId(value: unknown): number | null {
+  if (typeof value === "number" && value > 0) return value;
+  const s = String(value ?? "").trim();
+  if (/^\d+$/.test(s)) return Number(s);
+  return null;
+}
+
 /** Store veya URL'den oyun id (spotlight `/game-detail/123` gibi) */
 const resolvedGameId = computed(() => {
-  const fromStore = _store.active_detailed_game?.id;
-  if (fromStore != null && fromStore !== "") return fromStore;
+  const fromStore = asNumericId(_store.active_detailed_game?.id);
+  if (fromStore != null) return fromStore;
   const param = route.params._game;
   const raw = Array.isArray(param) ? param[0] : param;
-  if (raw != null && /^\d+$/.test(String(raw))) return Number(raw);
-  return null;
+  return asNumericId(raw);
 });
 
+const seed = ref(readGameDetailSeed());
+
 const resolvedGameName = computed(
-  () => _store.active_detailed_game?.name || null
+  () =>
+    _store.active_detailed_game?.name ||
+    seed.value?.name ||
+    null
 );
 
 const isSmallScreen = computed(() => display.smAndDown.value);
@@ -468,8 +495,23 @@ const isGettingGame = ref(false);
 const isGettingScreenshots = ref(false);
 const isOpenImgDetail = ref(false);
 const isRecommendingGame = ref(false);
+const loadFailed = ref(false);
 
-const game = ref<any | null>(null);
+const game = ref<any | null>(
+  seed.value
+    ? {
+        id: seed.value.id,
+        name: seed.value.name,
+        cover_image: seed.value.cover_image,
+        background_image: seed.value.background_image,
+        released: seed.value.released,
+        metacritic: seed.value.metacritic,
+        genres: seed.value.genres || [],
+        platforms: seed.value.platforms || seed.value.parent_platforms || [],
+        playtime: seed.value.playtime,
+      }
+    : null
+);
 const imgArr = ref<any[]>([]);
 const galleryIndex = ref(0);
 
@@ -661,30 +703,37 @@ const getGameScreenshots = async () => {
 
 const getGamesById = async () => {
   const id = resolvedGameId.value;
-  if (!id && !resolvedGameName.value) {
+  const name = resolvedGameName.value;
+  if (!id && !name) {
     console.warn("[game-detail] missing game id/name");
+    loadFailed.value = true;
     return;
   }
 
   if (id != null) {
-    _store.setActiveDetailedGame(
-      id,
-      resolvedGameName.value || String(id)
-    );
+    _store.setActiveDetailedGame(id, name || String(id));
   }
 
   try {
-    isGettingGame.value = true;
+    isGettingGame.value = !game.value;
+    loadFailed.value = false;
     await getGameScreenshots();
     const res = await axios.get("/api/game-details", {
       params: {
-        id,
-        name: resolvedGameName.value,
+        id: id ?? undefined,
+        name: name || undefined,
       },
     });
-    game.value = res.data;
+    if (res?.data) {
+      game.value = {
+        ...game.value,
+        ...res.data,
+      };
+      clearGameDetailSeed();
+    }
   } catch (err: any) {
     console.error("Error fetching game:", err.message);
+    if (!game.value) loadFailed.value = true;
   } finally {
     isGettingGame.value = false;
   }

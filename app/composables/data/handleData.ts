@@ -85,13 +85,50 @@ export const formatGameReleaseYear = (item: any): string => {
   return d ? String(d.getFullYear()) : "TBA";
 };
 
+const GAME_CARD_FALLBACK =
+  "https://f4.bcbits.com/img/0016409163_71.jpg";
+
+function steamAppIdFromItem(item: any): number | null {
+  const n = Number(item?.steamAppId || item?.steam_appid || item?.appId || 0);
+  if (n > 0) return n;
+  const fromId = String(item?.id || "");
+  const m = fromId.match(/^steam_(\d+)$/);
+  return m ? Number(m[1]) : null;
+}
+
+/** Kart görseli adayları (dikey kapak → header → fallback) */
+export const resolveGameCardImageCandidates = (item: any): string[] => {
+  const steamId = steamAppIdFromItem(item);
+  const list = [
+    item?.cover_image,
+    item?.background_image,
+    item?.headerUrl,
+    item?.header_image,
+    steamId
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamId}/library_600x900.jpg`
+      : "",
+    steamId
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/library_600x900.jpg`
+      : "",
+    steamId
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamId}/library_hero.jpg`
+      : "",
+    steamId
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/header.jpg`
+      : "",
+    steamId
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/capsule_616x353.jpg`
+      : "",
+    GAME_CARD_FALLBACK,
+  ]
+    .map((u) => String(u || "").trim())
+    .filter(Boolean);
+  return [...new Set(list)];
+};
+
 /** Dikey kart için poster; yoksa hero görseli */
 export const resolveGameCardImage = (item: any): string => {
-  return (
-    item?.cover_image ||
-    item?.background_image ||
-    "https://f4.bcbits.com/img/0016409163_71.jpg"
-  );
+  return resolveGameCardImageCandidates(item)[0] || GAME_CARD_FALLBACK;
 };
 
 export const formatGameYearAndGenres = (item: {

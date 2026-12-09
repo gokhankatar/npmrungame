@@ -15,6 +15,8 @@ export default defineNuxtConfig({
     twitch_client_secret: process.env.TWITCH_CLIENT_SECRET,
     youtube_api_key: process.env.YOUTUBE_API_KEY,
     youtube_channel_id: process.env.YOUTUBE_CHANNEL_ID,
+    youtube_oauth_client_id: process.env.YOUTUBE_OAUTH_CLIENT_ID,
+    youtube_oauth_client_secret: process.env.YOUTUBE_OAUTH_CLIENT_SECRET,
     adminPassw: process.env.ADMIN_PASSWORD_KEY,
     mail: process.env.MAIL,
     mail_password: process.env.MAIL_PASSWORD,
@@ -32,50 +34,56 @@ export default defineNuxtConfig({
       htmlAttrs: { lang: "tr" },
       charset: "utf-8",
       viewport: "width=device-width, initial-scale=1",
-      title: "npmrungame | 4K Oyun Kanalı & Kişisel Oyun Paneli",
+      title: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
       meta: [
         {
           name: "description",
           content:
-            "Türkçe 4K oyun kanalı ve kişisel oyun paneli: bitirdiğim oyunlar, radar, Top 10, blog ve 800.000+ oyuna keşfet. Kayıt ol, kendi listenini kur.",
+            "En yeni AAA çıkışları, bitirdiğin oyunlar, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş. npmrungame.",
         },
-        { name: "robots", content: "index, follow" },
+        { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
         { name: "theme-color", content: "#0D1421" },
+        { name: "googlebot", content: "index, follow, max-image-preview:large" },
         { property: "og:site_name", content: "npmrungame" },
         { property: "og:locale", content: "tr_TR" },
         { property: "og:type", content: "website" },
         {
           property: "og:title",
-          content: "npmrungame | 4K Oyun Kanalı & Oyun Kütüphanesi",
+          content: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
         },
         {
           property: "og:description",
           content:
-            "Türkçe 4K oyun kanalı: bitirdiğim oyunlar, radar, öneriler, blog ve keşfet.",
+            "En yeni AAA çıkışları, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş.",
         },
         { property: "og:url", content: "https://www.npmrungame.com" },
         { property: "og:image", content: "https://www.npmrungame.com/og-image.png" },
         { property: "og:image:secure_url", content: "https://www.npmrungame.com/og-image.png" },
+        { property: "og:image:type", content: "image/png" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         {
           property: "og:image:alt",
-          content: "npmrungame — 4K oyun kanalı ve oyun kütüphanesi",
+          content: "npmrungame — kişisel oyun paneli, Top 9 ve en yeni AAA oyunlar",
         },
         { name: "twitter:card", content: "summary_large_image" },
         {
           name: "twitter:title",
-          content: "npmrungame | 4K Oyun Kanalı & Oyun Kütüphanesi",
+          content: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
         },
         {
           name: "twitter:description",
           content:
-            "Türkçe 4K oyun kanalı: bitirdiğim oyunlar, radar, öneriler, blog ve keşfet.",
+            "En yeni AAA çıkışları, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş.",
         },
         { name: "twitter:image", content: "https://www.npmrungame.com/og-image.png" },
       ],
       link: [
         { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
+        {
+          rel: "apple-touch-icon",
+          href: "/media/brand/channel-avatar.jpg",
+        },
         { rel: "canonical", href: "https://www.npmrungame.com" },
         {
           rel: "stylesheet",

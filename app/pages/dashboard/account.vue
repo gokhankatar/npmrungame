@@ -42,6 +42,9 @@ const localError = ref("");
 
 const steamId = computed(() => String(user.value?.steamId || "").trim());
 const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
+const steamAutoAddCompleted = computed(() =>
+  Boolean(user.value?.steamAutoAddCompleted)
+);
 const steamBusy = ref(false);
 const steamSummary = ref<{
   personaname?: string;
@@ -50,6 +53,12 @@ const steamSummary = ref<{
   personastate?: number;
 } | null>(null);
 const steamSummaryError = ref("");
+
+const youtubeChannelId = computed(() =>
+  String(user.value?.youtubeChannelId || "").trim()
+);
+const youtubeLinked = computed(() => youtubeChannelId.value.startsWith("UC"));
+const youtubeBusy = ref(false);
 
 watch(
   user,
@@ -91,6 +100,85 @@ watch(
 
 function connectSteam() {
   startSteamOpenIdLink("/auth/steam/callback");
+}
+
+async function onSteamAutoAddChange(e: Event) {
+  const uid = user.value?.uid;
+  if (!uid || !$firestore) return;
+  const checked = Boolean((e.target as HTMLInputElement)?.checked);
+  steamBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    await updateDoc(doc($firestore, "registered_users", uid), {
+      steamAutoAddCompleted: checked,
+      updatedAt: serverTimestamp(),
+    });
+    _store.setUser({
+      ..._store.user,
+      steamAutoAddCompleted: checked,
+    });
+    okMsg.value = checked
+      ? tx("panel.account.steam.autoAddOn")
+      : tx("panel.account.steam.autoAddOff");
+  } catch {
+    localError.value = tx("panel.account.steam.autoAddFail");
+  } finally {
+    steamBusy.value = false;
+  }
+}
+
+function connectYoutube() {
+  const uid = user.value?.uid;
+  if (!uid) return;
+  window.location.href = `/api/youtube/oauth/start?uid=${encodeURIComponent(uid)}`;
+}
+
+async function disconnectYoutube() {
+  const uid = user.value?.uid;
+  if (!uid || !$firestore || !youtubeLinked.value) return;
+
+  youtubeBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    await updateDoc(doc($firestore, "registered_users", uid), {
+      youtubeChannelId: deleteField(),
+      youtubeTitle: deleteField(),
+      youtubeCustomUrl: deleteField(),
+      youtubeThumb: deleteField(),
+      youtubeSubscriberCount: deleteField(),
+      youtubeViewCount: deleteField(),
+      youtubeVideoCount: deleteField(),
+      youtubeAccessToken: deleteField(),
+      youtubeRefreshToken: deleteField(),
+      youtubeTokenExpiresAt: deleteField(),
+      youtubeLinkedAt: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+    const next = { ...user.value } as Record<string, unknown>;
+    for (const k of [
+      "youtubeChannelId",
+      "youtubeTitle",
+      "youtubeCustomUrl",
+      "youtubeThumb",
+      "youtubeSubscriberCount",
+      "youtubeViewCount",
+      "youtubeVideoCount",
+      "youtubeAccessToken",
+      "youtubeRefreshToken",
+      "youtubeTokenExpiresAt",
+      "youtubeLinkedAt",
+    ]) {
+      delete next[k];
+    }
+    _store.setUser(next);
+    okMsg.value = tx("panel.account.youtube.unlinked");
+  } catch (err: any) {
+    localError.value = err?.message || tx("panel.account.youtube.unlinkFail");
+  } finally {
+    youtubeBusy.value = false;
+  }
 }
 
 async function disconnectSteam() {
@@ -255,7 +343,11 @@ async function onSave() {
 
     <section class="account-card">
       <h2 class="account-card__title">{{ tx("panel.account.platforms") }}</h2>
-      <p class="account-platforms__lead">{{ tx("panel.account.steam.desc") }}</p>
+      <p class="account-platforms__lead">{{ tx("panel.account.platformsLead") }}</p>
+      <p class="account-platforms__guide">
+        {{ tx("panel.steam.privacyGuideHint") }}
+        <NuxtLink to="/rehber/steam-gizlilik">{{ tx("panel.steam.privacyGuide") }}</NuxtLink>
+      </p>
 
       <article class="account-platform">
         <div class="account-platform__head">
@@ -303,6 +395,19 @@ async function onSave() {
           <p v-if="steamSummaryError" class="account-msg account-msg--err">
             {{ steamSummaryError }}
           </p>
+          <label class="account-steam-auto">
+            <input
+              type="checkbox"
+              :checked="steamAutoAddCompleted"
+              :disabled="steamBusy"
+              @change="onSteamAutoAddChange"
+            />
+            <span>
+              <strong>{{ tx("panel.account.steam.autoAdd") }}</strong>
+              <small>{{ tx("panel.account.steam.autoAddHint") }}</small>
+            </span>
+          </label>
+
           <div class="account-platform__actions">
             <button
               type="button"
@@ -323,6 +428,86 @@ async function onSave() {
           >
             <v-icon icon="mdi-steam" size="18" />
             {{ tx("panel.account.steam.connect") }}
+          </button>
+        </div>
+      </article>
+
+      <article class="account-platform account-platform--yt">
+        <div class="account-platform__head">
+          <span class="account-platform__icon account-platform__icon--yt" aria-hidden="true">
+            <v-icon icon="mdi-youtube" size="22" />
+          </span>
+          <div class="account-platform__meta">
+            <strong>{{ tx("panel.account.youtube.title") }}</strong>
+            <small
+              :class="
+                youtubeLinked
+                  ? 'account-platform__badge account-platform__badge--on'
+                  : 'account-platform__badge'
+              "
+            >
+              {{
+                youtubeLinked
+                  ? tx("panel.account.youtube.connected")
+                  : tx("panel.account.youtube.notConnected")
+              }}
+            </small>
+          </div>
+        </div>
+
+        <template v-if="youtubeLinked">
+          <div v-if="user?.youtubeThumb" class="account-yt-row">
+            <img
+              :src="user.youtubeThumb"
+              alt=""
+              class="account-yt-av"
+              referrerpolicy="no-referrer"
+            />
+            <div>
+              <strong>{{ user.youtubeTitle || "YouTube" }}</strong>
+              <small v-if="user.youtubeCustomUrl">{{ user.youtubeCustomUrl }}</small>
+            </div>
+          </div>
+          <dl class="account-platform__facts">
+            <div>
+              <dt>{{ tx("panel.account.youtube.channelId") }}</dt>
+              <dd>{{ youtubeChannelId }}</dd>
+            </div>
+            <div v-if="user?.youtubeSubscriberCount">
+              <dt>{{ tx("panel.account.youtube.subs") }}</dt>
+              <dd>{{ user.youtubeSubscriberCount }}</dd>
+            </div>
+            <div v-if="user?.youtubeViewCount">
+              <dt>{{ tx("panel.account.youtube.views") }}</dt>
+              <dd>{{ user.youtubeViewCount }}</dd>
+            </div>
+          </dl>
+          <div class="account-platform__actions">
+            <NuxtLink
+              to="/dashboard/platforms/youtube"
+              class="account-btn account-btn--yt-link"
+            >
+              {{ tx("panel.account.youtube.openHub") }}
+            </NuxtLink>
+            <button
+              type="button"
+              class="account-btn account-btn--ghost"
+              :disabled="youtubeBusy"
+              @click="disconnectYoutube"
+            >
+              {{ tx("panel.account.youtube.disconnect") }}
+            </button>
+          </div>
+        </template>
+
+        <div v-else class="account-platform__actions">
+          <button
+            type="button"
+            class="account-btn account-btn--youtube"
+            @click="connectYoutube"
+          >
+            <v-icon icon="mdi-youtube" size="18" />
+            {{ tx("panel.account.youtube.connect") }}
           </button>
         </div>
       </article>
@@ -527,10 +712,23 @@ async function onSave() {
 }
 
 .account-platforms__lead {
-  margin: -0.35rem 0 1rem;
+  margin: -0.35rem 0 0.45rem;
   font-size: 0.82rem;
   line-height: 1.45;
   color: var(--panel-muted, #94a3b8);
+}
+
+.account-platforms__guide {
+  margin: 0 0 1rem;
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: #94a3b8;
+}
+
+.account-platforms__guide a {
+  color: #66c0f4;
+  font-weight: 750;
+  text-decoration: none;
 }
 
 .account-platform {
@@ -614,10 +812,74 @@ async function onSave() {
   word-break: break-all;
 }
 
+.account-steam-auto {
+  display: flex;
+  gap: 0.65rem;
+  align-items: flex-start;
+  margin-top: 0.85rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  cursor: pointer;
+}
+
+.account-steam-auto input {
+  margin-top: 0.2rem;
+  accent-color: #66c0f4;
+}
+
+.account-steam-auto strong {
+  display: block;
+  font-size: 0.86rem;
+  font-weight: 750;
+}
+
+.account-steam-auto small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.76rem;
+  line-height: 1.4;
+}
+
 .account-platform__actions {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+}
+
+.account-platform--yt {
+  margin-top: 0.85rem;
+}
+
+.account-platform__icon--yt {
+  background: rgba(255, 82, 82, 0.14) !important;
+  color: #ff8a80 !important;
+}
+
+.account-yt-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.account-yt-av {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+.account-yt-row strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.account-yt-row small {
+  color: #94a3b8;
+  font-size: 0.8rem;
 }
 
 .account-btn--steam {
@@ -629,6 +891,29 @@ async function onSave() {
 .account-btn--steam:hover:not(:disabled) {
   background: #2a475e;
   color: #fff;
+}
+
+.account-btn--youtube {
+  background: #ff5252;
+  border-color: rgba(255, 255, 255, 0.2);
+  color: #fff;
+}
+
+.account-btn--youtube:hover:not(:disabled) {
+  background: #e53935;
+}
+
+.account-btn--yt-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  background: rgba(255, 82, 82, 0.14);
+  border: 1px solid rgba(255, 82, 82, 0.35);
+  color: #ff8a80;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  font-size: 0.85rem;
 }
 
 .sr-only {

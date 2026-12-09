@@ -6,7 +6,7 @@ export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 export const OG_IMAGE_ALT =
-  "npmrungame — kişisel oyun paneli ve Top 9 listeleri";
+  "npmrungame — kişisel oyun paneli, Top 9 ve en yeni AAA oyunlar";
 
 export type SiteSeoOptions = {
   title: string;
@@ -23,39 +23,70 @@ export type SiteSeoOptions = {
 export type RouteSeoEntry = SiteSeoOptions & { path: string };
 
 const DEFAULT_HOME: SiteSeoOptions = {
-  title: "npmrungame | Kişisel Oyun Paneli",
+  title: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
   description:
-    "Oyunlarını takip et: oynadıkların, bitirdiklerin, radarın ve Top 9 listelerin — hepsi kişisel panelinde.",
+    "En yeni AAA çıkışları, bitirdiğin oyunlar, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş. npmrungame.",
   path: "/",
 };
 
-/** Statik sayfalar — panel-first */
+/** Statik sayfalar — Google sitelink adayları (indexable) */
 export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
   DEFAULT_HOME,
   {
-    path: "/top-10",
-    title: "Top 9 Listeni Oluştur | npmrungame",
+    path: "/hakkimizda",
+    title: "Hakkımızda | npmrungame",
     description:
-      "En sevdiğin 9 oyunu seç, 3×3 ekran görünümünde paylaş. Kendi Top 9 oyun listeni oluştur — npmrungame.",
+      "npmrungame hakkında: kişisel oyun paneli, Steam özeti, Top 9 listeleri ve en yeni AAA oyunlar.",
   },
   {
-    path: "/dashboard",
-    title: "Panel | npmrungame",
-    description: "Kişisel oyun paneli.",
+    path: "/rehber",
+    title: "Rehberler | npmrungame",
+    description:
+      "npmrungame paneli rehberleri: Steam gizlilik, istek listesi ve başarımların görünmesi.",
+  },
+  {
+    path: "/rehber/steam-gizlilik",
+    title: "Steam gizlilik ayarları rehberi | npmrungame",
+    description:
+      "Steam istek listesi ve başarımların npmrungame’de görünmesi için Game details ve Wishlist’i Public yap — adım adım rehber.",
+  },
+  {
+    path: "/top-9",
+    title: "Top 9 Oyun Listesi Oluştur | npmrungame",
+    description:
+      "En sevdiğin 9 oyunu 3×3 karede seç, görsel üret ve paylaş. npmrungame Top 9 stüdyosu.",
+  },
+  {
+    path: "/basla",
+    title: "Başla | npmrungame",
+    description: "npmrungame paneline başla — kayıt ol veya giriş yap.",
     noIndex: true,
     robots: "noindex, nofollow",
   },
   {
     path: "/auth/login",
     title: "Giriş | npmrungame",
-    description: "npmrungame paneline giriş yap.",
-    noIndex: true,
-    robots: "noindex, nofollow",
+    description:
+      "npmrungame paneline giriş yap — oynadıkların, bitirdiklerin, radarın ve Steam özetin seni bekliyor.",
   },
   {
     path: "/auth/register",
     title: "Kayıt ol | npmrungame",
-    description: "npmrungame paneline kayıt ol.",
+    description:
+      "Ücretsiz npmrungame hesabı aç: oyun listelerini kur, Top 9 oluştur, Steam bağla.",
+  },
+  {
+    path: "/top-10",
+    title: "Top 9 Stüdyosu | npmrungame",
+    description:
+      "Kendi Top 9 oyun listeni oluştur ve paylaş — npmrungame paneli.",
+    noIndex: true,
+    robots: "noindex, nofollow",
+  },
+  {
+    path: "/dashboard",
+    title: "Panel | npmrungame",
+    description: "Kişisel oyun paneli.",
     noIndex: true,
     robots: "noindex, nofollow",
   },
@@ -75,8 +106,15 @@ export const resolveStaticRouteSeo = (path: string): SiteSeoOptions | null => {
   if (path.startsWith("/admin")) {
     return { ...ADMIN_NOINDEX, path };
   }
-  if (path.startsWith("/auth/") || path.startsWith("/dashboard")) {
+  if (path.startsWith("/dashboard")) {
     return { ...ADMIN_NOINDEX, title: "Panel | npmrungame", path };
+  }
+  if (
+    path.startsWith("/auth/") &&
+    path !== "/auth/login" &&
+    path !== "/auth/register"
+  ) {
+    return { ...ADMIN_NOINDEX, title: "Hesap | npmrungame", path };
   }
 
   const exact = STATIC_ROUTE_SEO.find((r) => r.path === path);

@@ -240,6 +240,7 @@ import {
 import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import { isAbortError } from "~/utils/isAbortError";
 import { getGameTimestampMs, isFinishedThisYear } from "~/utils/gameYear";
+import { openGameDetail } from "~/utils/openGameDetail";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
 import {
   DEFAULT_YEARLY_GAME_GOAL,
@@ -448,7 +449,8 @@ const addGameToDb = async () => {
 };
 
 const handleRowClick = (item: any) => {
-  console.log("Game clicked:", item);
+  if (bulkDeleteMode.value) return;
+  openGameDetail(item);
 };
 
 const handleDeleteGame = async (game: any) => {

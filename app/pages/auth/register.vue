@@ -13,10 +13,7 @@ definePageMeta({
 
 const { tx } = useAppLocale();
 
-useSeoMeta({
-  title: () => `${tx("auth.submit.register")} | npmrungame`,
-  description: () => tx("auth.register.subtitle"),
-});
+/* Title/description: useSiteSeo + STATIC_ROUTE_SEO (/auth/register) */
 
 const username = ref("");
 const email = ref("");

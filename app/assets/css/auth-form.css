@@ -401,6 +401,10 @@
   text-decoration: underline;
 }
 
+.auth-form__footer--home {
+  margin-top: 0.75rem;
+}
+
 @keyframes auth-form-spin {
   to {
     transform: rotate(360deg);

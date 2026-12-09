@@ -114,7 +114,7 @@ import {
   getTop10ShareUrl,
   incrementTop10ViewCount,
 } from "~/composables/useTop10";
-import { buildPageUrl } from "~/utils/siteSeo";
+import { buildPageUrl, DEFAULT_OG_IMAGE } from "~/utils/siteSeo";
 
 definePageMeta({
   layout: "bare",
@@ -123,6 +123,7 @@ definePageMeta({
 const route = useRoute();
 const { $firestore } = useNuxtApp();
 const display = useDisplay();
+const { setPageSeo } = useSiteSeo();
 
 const smallScreen = computed(() => display.smAndDown.value);
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -132,23 +133,37 @@ const isLoading = ref(true);
 const snackbar = ref(false);
 const viewCounted = ref(false);
 
-const pageTitle = computed(() =>
-  list.value ? `${list.value.title} | npmrungame Top 9` : "Top 9 | npmrungame"
+watch(
+  list,
+  (value) => {
+    if (!value) {
+      setPageSeo({
+        title: "Top 9 Listesi | npmrungame",
+        description: "npmrungame Top 9 oyun listesi.",
+        path: `/top-10/${slug.value}`,
+        image: DEFAULT_OG_IMAGE,
+      });
+      return;
+    }
+    const names = value.games
+      .slice(0, 3)
+      .map((g) => g.name)
+      .join(", ");
+    const cover =
+      value.games.find((g) => g.cover_image || g.background_image)
+        ?.cover_image ||
+      value.games.find((g) => g.background_image)?.background_image ||
+      DEFAULT_OG_IMAGE;
+    setPageSeo({
+      title: `${value.title} | npmrungame Top 9`,
+      description: `${value.username} listesi: ${names} ve daha fazlası. Kendi Top 9'unu oluştur.`,
+      path: `/top-10/${slug.value}`,
+      image: String(cover),
+      imageAlt: `${value.title} — Top 9 oyun listesi`,
+    });
+  },
+  { immediate: true }
 );
-
-const pageDescription = computed(() => {
-  if (!list.value) return "npmrungame Top 9 oyun listesi.";
-  const names = list.value.games
-    .slice(0, 3)
-    .map((g) => g.name)
-    .join(", ");
-  return `${list.value.username} listesi: ${names} ve daha fazlası. Kendi Top 9'unu oluştur.`;
-});
-
-useHead(() => ({
-  title: pageTitle.value,
-  meta: [{ name: "description", content: pageDescription.value }],
-}));
 
 const shareUrl = computed(() => buildPageUrl(`/top-10/${slug.value}`));
 

@@ -12,27 +12,44 @@ export type NavSchemaItem = {
   description?: string;
 };
 
-/** Panel-first sitelink adayları */
+/** Google sitelink adayları — crawlable, anlamlı iç linkler */
 export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
   {
     name: "Anasayfa",
     path: "/",
-    description: "npmrungame kişisel oyun paneli.",
+    description:
+      "npmrungame kişisel oyun paneli ve en yeni AAA oyunlar anasayfası.",
   },
   {
-    name: "Panele Giriş",
+    name: "Hakkımızda",
+    path: "/hakkimizda",
+    description: "npmrungame paneli, kanal ve özellikler hakkında.",
+  },
+  {
+    name: "Rehberler",
+    path: "/rehber",
+    description: "Steam gizlilik ve panel kullanım rehberleri.",
+  },
+  {
+    name: "Steam gizlilik",
+    path: "/rehber/steam-gizlilik",
+    description:
+      "İstek listesi ve başarımlar için Steam gizlilik ayarları rehberi.",
+  },
+  {
+    name: "Top 9",
+    path: "/top-9",
+    description: "En sevdiğin 9 oyunu seç, görsel üret ve paylaş.",
+  },
+  {
+    name: "Giriş",
     path: "/auth/login",
     description: "Kişisel oyun takip paneline giriş yap.",
   },
   {
     name: "Kayıt ol",
     path: "/auth/register",
-    description: "Hesap oluştur ve kütüphaneni kur.",
-  },
-  {
-    name: "Top 9",
-    path: "/top-10",
-    description: "En sevdiğin 9 oyunu seç ve paylaş.",
+    description: "Ücretsiz hesap oluştur ve kütüphaneni kur.",
   },
 ];
 
@@ -60,13 +77,13 @@ export const buildSiteSchemaGraph = () => {
         url: SITE_URL,
         logo: {
           "@type": "ImageObject",
-          url: DEFAULT_OG_IMAGE,
-          width: 1200,
-          height: 630,
+          url: `${SITE_URL}/media/brand/channel-avatar.jpg`,
+          width: 512,
+          height: 512,
         },
         image: DEFAULT_OG_IMAGE,
         description:
-          "Kişisel oyun takip paneli: bitirilen oyunlar, radar, backlog ve Top 9 listeleri.",
+          "Kişisel oyun takip paneli ve en yeni AAA oyunlar: bitirilen oyunlar, radar, backlog, Steam özeti ve Top 9.",
         sameAs,
       },
       {
@@ -76,29 +93,35 @@ export const buildSiteSchemaGraph = () => {
         name: SITE_NAME,
         alternateName: "npm run game",
         description:
-          "Kişisel oyun paneli: oynadıkların, bitirdiklerin, radarın ve Top 9 listelerin.",
+          "Kişisel oyun paneli: oynadıkların, bitirdiklerin, radarın, Steam hub ve Top 9 listelerin.",
         inLanguage: ["tr-TR", "en"],
         publisher: { "@id": `${SITE_URL}/#organization` },
+        potentialAction: {
+          "@type": "ReadAction",
+          target: SITE_URL,
+        },
       },
       {
         "@type": "ItemList",
         "@id": `${SITE_URL}/#main-navigation`,
         name: "npmrungame ana menü",
-        description: "Panel girişi, kayıt ve Top 9.",
+        description: "Anasayfa, hakkımızda, Top 9, giriş ve kayıt.",
         numberOfItems: MAIN_NAV_SCHEMA.length,
         itemListElement: itemListElements,
       },
-      ...MAIN_NAV_SCHEMA.filter((i) => i.path !== "/auth/login").map(
-        (item) => ({
-          "@type": "WebPage",
-          "@id": `${buildPageUrl(item.path)}#webpage`,
-          url: buildPageUrl(item.path),
-          name: item.name,
-          description: item.description,
-          isPartOf: { "@id": `${SITE_URL}/#website` },
-          about: { "@id": `${SITE_URL}/#organization` },
-        })
-      ),
+      ...MAIN_NAV_SCHEMA.map((item) => ({
+        "@type": "WebPage",
+        "@id": `${buildPageUrl(item.path)}#webpage`,
+        url: buildPageUrl(item.path),
+        name: item.name,
+        description: item.description,
+        isPartOf: { "@id": `${SITE_URL}/#website` },
+        about: { "@id": `${SITE_URL}/#organization` },
+        primaryImageOfPage: {
+          "@type": "ImageObject",
+          url: DEFAULT_OG_IMAGE,
+        },
+      })),
     ],
   };
 };
