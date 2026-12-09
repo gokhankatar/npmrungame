@@ -1,1 +1,4 @@
-bi ara oynayacaklarım ksımında ona tıkladıgımda steamdekı ıstek listemdekı oyunlarda cıksın. manuelde keleyblelım
+# Yapılacaklar (kısa indeks)
+
+- [ ] **Cache / kuyruk / Redis / Docker** — her girişte canlı API; kalıcı cache yok. Plan: [`infra-cache-queue.md`](./infra-cache-queue.md)
+- Epic / Nintendo — ilgili platform docs

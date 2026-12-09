@@ -11,6 +11,7 @@ type WishItem = {
   priority: number;
   added: number;
   headerUrl: string;
+  coverUrls?: string[];
   discountPct: number;
 };
 
@@ -39,6 +40,40 @@ const toPlayGames = ref<any[]>([]);
 
 const steamId = computed(() => String(_store.user?.steamId || "").trim());
 const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
+
+const coverFailIndex = ref<Record<number, number>>({});
+const coverGaveUp = ref<Record<number, boolean>>({});
+
+function coverCandidates(s: WishItem) {
+  return [
+    ...(s.coverUrls || []),
+    s.headerUrl,
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${s.appId}/header.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/header.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/capsule_616x353.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/capsule_231x87.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/library_hero.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/library_600x900.jpg`,
+  ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
+}
+
+function coverSrc(s: WishItem) {
+  if (coverGaveUp.value[s.appId]) return "";
+  const list = coverCandidates(s);
+  if (!list.length) return "";
+  const idx = coverFailIndex.value[s.appId] || 0;
+  return list[Math.min(idx, list.length - 1)] || "";
+}
+
+function onCoverError(s: WishItem) {
+  const list = coverCandidates(s);
+  const cur = coverFailIndex.value[s.appId] || 0;
+  if (cur < list.length - 1) {
+    coverFailIndex.value = { ...coverFailIndex.value, [s.appId]: cur + 1 };
+  } else {
+    coverGaveUp.value = { ...coverGaveUp.value, [s.appId]: true };
+  }
+}
 
 function dismissKey(uid: string) {
   return `steam_wishlist_radar_dismissed_${uid}`;
@@ -223,6 +258,8 @@ async function loadSuggestions() {
         !alreadyListed(s)
     );
     suggestions.value = items.slice(0, 16);
+    coverFailIndex.value = {};
+    coverGaveUp.value = {};
 
     if (!res?.success && res?.message && !items.length) {
       errorMsg.value = res.message;
@@ -322,15 +359,19 @@ watch(
 
       <ul v-else-if="visible.length" class="sws__list">
         <li v-for="s in visible" :key="s.appId" class="sws__item">
-          <img
-            :src="
-              s.headerUrl ||
-              `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/header.jpg`
-            "
-            :alt="s.name"
-            class="sws__cover"
-            loading="lazy"
-          />
+          <div class="sws__cover-wrap" aria-hidden="true">
+            <img
+              v-if="coverSrc(s)"
+              :src="coverSrc(s)"
+              :alt="s.name"
+              class="sws__cover"
+              loading="lazy"
+              @error="onCoverError(s)"
+            />
+            <span v-else class="sws__cover-ph">
+              <v-icon icon="mdi-gamepad-variant-outline" size="22" />
+            </span>
+          </div>
           <div class="sws__meta">
             <strong>{{ s.name }}</strong>
             <span>{{ tx("panel.steamWishSuggest.fromWishlist") }}</span>
@@ -529,12 +570,28 @@ watch(
   border: 1px solid rgba(255, 255, 255, 0.06);
 }
 
-.sws__cover {
+.sws__cover-wrap {
   width: 7.5rem;
   height: 3.5rem;
-  object-fit: cover;
-  border-radius: 0.45rem;
   flex-shrink: 0;
+  border-radius: 0.45rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.sws__cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.sws__cover-ph {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #64748b;
 }
 
 .sws__meta {

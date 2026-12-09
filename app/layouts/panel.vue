@@ -3,6 +3,7 @@ import { panelNavItems } from "~/utils/panelNav";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useAppTheme } from "~/composables/useAppTheme";
 import { useUserProfile } from "~/composables/useUserProfile";
+import { usePanelStreak } from "~/composables/usePanelStreak";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import store from "~/store/store";
@@ -14,6 +15,7 @@ const { tx } = useAppLocale();
 const { theme } = useAppTheme();
 const route = useRoute();
 const { displayName, avatarSrc, user } = useUserProfile();
+const { touchPanelVisit } = usePanelStreak();
 const userEmail = computed(() => String(user.value?.email || "").trim());
 const userInitials = computed(() => {
   const n = displayName.value.trim();
@@ -79,7 +81,15 @@ onMounted(() => {
   } catch {
     rail.value = false;
   }
+  touchPanelVisit();
 });
+
+watch(
+  () => _store.user?.uid,
+  (uid) => {
+    if (uid) touchPanelVisit();
+  }
+);
 
 watch(
   () => route.path,

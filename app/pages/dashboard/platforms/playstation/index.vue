@@ -1,0 +1,1527 @@
+<script setup lang="ts">
+import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import { useAppLocale } from "~/composables/useAppLocale";
+import { usePsnAuth } from "~/composables/usePsnAuth";
+import {
+  clearPortraitCoverFit,
+  syncPortraitCoverFit,
+} from "~/utils/portraitCoverFit";
+
+definePageMeta({
+  layout: "panel",
+  ssr: false,
+  middleware: "auth",
+});
+
+const { tx } = useAppLocale();
+const {
+  user,
+  linked,
+  authBody,
+  persistRefreshed,
+} = usePsnAuth();
+
+useSeoMeta({
+  title: () => `${tx("panel.psn.title")} | npmrungame`,
+  robots: "noindex, nofollow",
+});
+
+type TabKey = "trophies" | "played";
+type HubFilter = "" | "over100" | "PS5" | "PS4";
+type SortKey = "progress" | "hours" | "recent";
+const tab = ref<TabKey>("trophies");
+const loading = ref(false);
+const errorMsg = ref("");
+const search = ref("");
+const hubFilter = ref<HubFilter>("");
+const sortBy = ref<SortKey>("recent");
+const sortMenuOpen = ref(false);
+const sortRoot = ref<HTMLElement | null>(null);
+
+type TrophyTitleRow = {
+  npCommunicationId: string;
+  npServiceName: string;
+  name: string;
+  iconUrl: string | null;
+  platform: string;
+  progress: number;
+  definedTrophies: {
+    bronze: number;
+    silver: number;
+    gold: number;
+    platinum: number;
+  };
+  earnedTrophies: {
+    bronze: number;
+    silver: number;
+    gold: number;
+    platinum: number;
+  };
+  lastUpdatedDateTime: string | null;
+};
+
+type PlayedRow = {
+  titleId: string;
+  name: string;
+  imageUrl: string | null;
+  category: string | null;
+  platform?: string | null;
+  lastPlayedDateTime: string | null;
+  playDuration: string | null;
+  playCount?: number | null;
+};
+
+const trophyTitles = ref<TrophyTitleRow[]>([]);
+const played = ref<PlayedRow[]>([]);
+
+const onlineId = computed(() => String(user.value?.psnOnlineId || "").trim());
+const avatarUrl = computed(() => String(user.value?.psnAvatarUrl || "").trim());
+const trophyLevel = computed(() => Number(user.value?.psnTrophyLevel || 0));
+const isPlus = computed(() => Boolean(user.value?.psnIsPlus));
+const trophiesEarned = computed(() => {
+  const t = user.value?.psnEarnedTrophies as
+    | { bronze?: number; silver?: number; gold?: number; platinum?: number }
+    | undefined;
+  return {
+    bronze: Number(t?.bronze || 0),
+    silver: Number(t?.silver || 0),
+    gold: Number(t?.gold || 0),
+    platinum: Number(t?.platinum || 0),
+  };
+});
+
+/** ISO-8601 duration → saat (örn. PT228H56M33S) */
+function playDurationHours(raw: string | null | undefined) {
+  const s = String(raw || "").trim();
+  if (!s) return 0;
+  // P1DT12H30M15S / PT228H56M33S
+  const m = s.match(
+    /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+  );
+  if (!m) return 0;
+  const days = Number(m[1] || 0);
+  const h = Number(m[2] || 0);
+  const min = Number(m[3] || 0);
+  const sec = Number(m[4] || 0);
+  return days * 24 + h + min / 60 + sec / 3600;
+}
+
+function formatHours(hours: number) {
+  if (!hours || hours < 0.05) return "";
+  if (hours < 1) return `${Math.round(hours * 60)} dk`;
+  const rounded = hours >= 100 ? Math.round(hours) : Math.round(hours * 10) / 10;
+  return tx("panel.psn.hoursShort").replace("{h}", String(rounded));
+}
+
+const psnCardCoverFit = {
+  mediaSelector: ".psn-card__media",
+  imgBaseClass: "psn-card__img",
+  bleedClass: "psn-card__img--bleed",
+  fgClass: "psn-card__img--fg",
+  mediaWideClass: "psn-card__media--wide",
+} as const;
+
+function onPsnCoverLoad(e: Event) {
+  syncPortraitCoverFit(e.target as HTMLImageElement, psnCardCoverFit);
+}
+
+function onPsnCoverError(e: Event) {
+  clearPortraitCoverFit(e.target as HTMLImageElement, psnCardCoverFit);
+}
+
+const totalPlayHours = computed(() =>
+  played.value.reduce((sum, g) => sum + playDurationHours(g.playDuration), 0)
+);
+
+const bannerCover = computed(
+  () =>
+    played.value[0]?.imageUrl ||
+    trophyTitles.value[0]?.iconUrl ||
+    avatarUrl.value ||
+    ""
+);
+
+function normGameName(name: string) {
+  return String(name || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[®©™]/g, "")
+    // II / III / IV → rakam (Alan Wake II ↔ Alan Wake 2)
+    .replace(/\biv\b/g, "4")
+    .replace(/\biii\b/g, "3")
+    .replace(/\bii\b/g, "2")
+    .replace(/\b(digital|deluxe|ultimate|standard|complete|game of the year|goty|remastered|remake|edition|ps4|ps5)\b/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function nameTokens(name: string) {
+  return normGameName(name)
+    .split(" ")
+    .filter((t) => t.length > 1);
+}
+
+/** İki PSN adı aynı oyunu mu? (kupa listesi ↔ oynananlar) */
+function namesLikelySame(a: string, b: string) {
+  const na = normGameName(a);
+  const nb = normGameName(b);
+  if (!na || !nb) return false;
+  if (na === nb) return true;
+  if (na.includes(nb) || nb.includes(na)) return true;
+  const ta = nameTokens(a);
+  const tb = nameTokens(b);
+  if (!ta.length || !tb.length) return false;
+  const [short, long] = ta.length <= tb.length ? [ta, tb] : [tb, ta];
+  const longSet = new Set(long);
+  const hit = short.filter((t) => longSet.has(t)).length;
+  return hit >= Math.max(2, Math.ceil(short.length * 0.8));
+}
+
+/** Oyun adı → oynama saati (PSN played listesinden) */
+const hoursByGameName = computed(() => {
+  const map = new Map<string, number>();
+  for (const g of played.value) {
+    const key = normGameName(g.name);
+    if (!key) continue;
+    const h = playDurationHours(g.playDuration);
+    if (h <= 0) continue;
+    map.set(key, Math.max(map.get(key) || 0, h));
+  }
+  return map;
+});
+
+function hoursForTitle(name: string) {
+  const key = normGameName(name);
+  if (!key) return 0;
+  if (hoursByGameName.value.has(key)) return hoursByGameName.value.get(key)!;
+  for (const [k, h] of hoursByGameName.value) {
+    if (k.includes(key) || key.includes(k)) return h;
+  }
+  // Token eşleşmesi (isim farkı / ® / II vs 2)
+  for (const g of played.value) {
+    const h = playDurationHours(g.playDuration);
+    if (h <= 0) continue;
+    if (namesLikelySame(name, g.name)) return h;
+  }
+  return 0;
+}
+
+const progressByGameName = computed(() => {
+  const map = new Map<string, number>();
+  for (const g of trophyTitles.value) {
+    const key = normGameName(g.name);
+    if (!key) continue;
+    map.set(key, Math.max(map.get(key) || 0, Number(g.progress || 0)));
+  }
+  return map;
+});
+
+function progressForTitle(name: string) {
+  const key = normGameName(name);
+  if (!key) return 0;
+  if (progressByGameName.value.has(key)) {
+    return progressByGameName.value.get(key)!;
+  }
+  for (const [k, p] of progressByGameName.value) {
+    if (k.includes(key) || key.includes(k)) return p;
+  }
+  return 0;
+}
+
+const recentByGameName = computed(() => {
+  const map = new Map<string, number>();
+  for (const g of played.value) {
+    const key = normGameName(g.name);
+    if (!key || !g.lastPlayedDateTime) continue;
+    const ts = new Date(g.lastPlayedDateTime).getTime();
+    if (Number.isNaN(ts)) continue;
+    map.set(key, Math.max(map.get(key) || 0, ts));
+  }
+  return map;
+});
+
+function recentTsForTitle(name: string) {
+  const key = normGameName(name);
+  if (!key) return 0;
+  if (recentByGameName.value.has(key)) {
+    return recentByGameName.value.get(key)!;
+  }
+  for (const [k, ts] of recentByGameName.value) {
+    if (k.includes(key) || key.includes(k)) return ts;
+  }
+  return 0;
+}
+
+function dateTs(iso: string | null | undefined) {
+  if (!iso) return 0;
+  const ts = new Date(iso).getTime();
+  return Number.isNaN(ts) ? 0 : ts;
+}
+
+const sortOptions = computed(() => [
+  {
+    value: "progress" as const,
+    label: tx("panel.psn.sortProgress"),
+    icon: "mdi-trophy-outline",
+  },
+  {
+    value: "hours" as const,
+    label: tx("panel.psn.sortHours"),
+    icon: "mdi-clock-outline",
+  },
+  {
+    value: "recent" as const,
+    label: tx("panel.psn.sortRecent"),
+    icon: "mdi-history",
+  },
+]);
+
+const sortLabel = computed(
+  () => sortOptions.value.find((o) => o.value === sortBy.value)?.label || ""
+);
+
+function pickSort(value: SortKey) {
+  sortBy.value = value;
+  sortMenuOpen.value = false;
+}
+
+function onSortDocClick(e: MouseEvent) {
+  if (!sortMenuOpen.value || !sortRoot.value) return;
+  if (!sortRoot.value.contains(e.target as Node)) sortMenuOpen.value = false;
+}
+
+onMounted(() => document.addEventListener("click", onSortDocClick));
+onBeforeUnmount(() => document.removeEventListener("click", onSortDocClick));
+
+function matchesPlatform(
+  raw: string | null | undefined,
+  target: "PS5" | "PS4"
+) {
+  const s = String(raw || "")
+    .toUpperCase()
+    .replace(/[^A-Z0-9]/g, "");
+  if (!s) return false;
+  return s.includes(target);
+}
+
+function playedPlatformRaw(g: PlayedRow) {
+  return g.platform || g.category || "";
+}
+
+function categoryLabel(raw: string | null | undefined) {
+  const key = String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[\s-]+/g, "_");
+  if (!key) return "";
+  if (
+    key === "ps5_native_game" ||
+    key === "ps5_game" ||
+    key.includes("ps5_native")
+  ) {
+    return tx("panel.psn.catPs5Native");
+  }
+  if (key === "ps4_game" || key === "ps4_native_game") {
+    return tx("panel.psn.catPs4");
+  }
+  if (key.includes("ps4") && key.includes("ps5")) {
+    return tx("panel.psn.catPs4Ps5");
+  }
+  if (key.includes("ps5")) return tx("panel.psn.catPs5");
+  if (key.includes("ps4")) return tx("panel.psn.catPs4");
+  return String(raw || "").replace(/_/g, " ");
+}
+
+function setHubFilter(next: Exclude<HubFilter, "">) {
+  hubFilter.value = hubFilter.value === next ? "" : next;
+}
+
+function clearHubFilter() {
+  hubFilter.value = "";
+}
+
+const hasHubFilter = computed(() => hubFilter.value !== "");
+
+const over100hCount = computed(() => {
+  if (tab.value === "played") {
+    return played.value.filter((g) => playDurationHours(g.playDuration) >= 100)
+      .length;
+  }
+  return trophyTitles.value.filter((g) => hoursForTitle(g.name) >= 100).length;
+});
+
+const ps5Count = computed(() => {
+  if (tab.value === "played") {
+    return played.value.filter((g) =>
+      matchesPlatform(playedPlatformRaw(g), "PS5")
+    ).length;
+  }
+  return trophyTitles.value.filter((g) => matchesPlatform(g.platform, "PS5"))
+    .length;
+});
+
+const ps4Count = computed(() => {
+  if (tab.value === "played") {
+    return played.value.filter((g) =>
+      matchesPlatform(playedPlatformRaw(g), "PS4")
+    ).length;
+  }
+  return trophyTitles.value.filter((g) => matchesPlatform(g.platform, "PS4"))
+    .length;
+});
+
+const showPsnFilters = computed(
+  () => over100hCount.value > 0 || ps5Count.value > 0 || ps4Count.value > 0
+);
+
+const filteredTrophies = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  const f = hubFilter.value;
+  let list = trophyTitles.value.filter((t) => {
+    if (q && !t.name.toLowerCase().includes(q)) return false;
+    if (f === "over100" && hoursForTitle(t.name) < 100) return false;
+    if ((f === "PS5" || f === "PS4") && !matchesPlatform(t.platform, f)) {
+      return false;
+    }
+    return true;
+  });
+  return list.sort((a, b) => {
+    if (sortBy.value === "hours") {
+      const dh = hoursForTitle(b.name) - hoursForTitle(a.name);
+      if (dh !== 0) return dh;
+    } else if (sortBy.value === "recent") {
+      const ra = Math.max(
+        recentTsForTitle(a.name),
+        dateTs(a.lastUpdatedDateTime)
+      );
+      const rb = Math.max(
+        recentTsForTitle(b.name),
+        dateTs(b.lastUpdatedDateTime)
+      );
+      if (rb !== ra) return rb - ra;
+    } else {
+      const dp = Number(b.progress || 0) - Number(a.progress || 0);
+      if (dp !== 0) return dp;
+    }
+    return dateTs(b.lastUpdatedDateTime) - dateTs(a.lastUpdatedDateTime);
+  });
+});
+
+const filteredPlayed = computed(() => {
+  const q = search.value.trim().toLowerCase();
+  const f = hubFilter.value;
+  let list = played.value.filter((t) => {
+    if (q && !t.name.toLowerCase().includes(q)) return false;
+    if (f === "over100" && playDurationHours(t.playDuration) < 100) {
+      return false;
+    }
+    if (
+      (f === "PS5" || f === "PS4") &&
+      !matchesPlatform(playedPlatformRaw(t), f)
+    ) {
+      return false;
+    }
+    return true;
+  });
+  return list.sort((a, b) => {
+    if (sortBy.value === "progress") {
+      const dp = progressForTitle(b.name) - progressForTitle(a.name);
+      if (dp !== 0) return dp;
+    } else if (sortBy.value === "recent") {
+      return dateTs(b.lastPlayedDateTime) - dateTs(a.lastPlayedDateTime);
+    }
+    return (
+      playDurationHours(b.playDuration) - playDurationHours(a.playDuration)
+    );
+  });
+});
+
+function formatDate(iso: string | null) {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "";
+  return d.toLocaleDateString("tr-TR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+async function loadHub() {
+  if (!linked.value || !authBody().accessToken) {
+    trophyTitles.value = [];
+    played.value = [];
+    return;
+  }
+  loading.value = true;
+  errorMsg.value = "";
+  try {
+    const [titlesRes, playedRes] = await Promise.all([
+      $fetch<{
+        success: boolean;
+        data?: { titles?: TrophyTitleRow[] };
+        refreshedToken?: any;
+      }>("/api/psn/titles", {
+        method: "POST",
+        body: { ...authBody(), limit: 200 },
+      }),
+      $fetch<{
+        success: boolean;
+        data?: { titles?: PlayedRow[] };
+        refreshedToken?: any;
+      }>("/api/psn/played", {
+        method: "POST",
+        body: { ...authBody(), limit: 200 },
+      }),
+    ]);
+
+    await persistRefreshed(titlesRes.refreshedToken || playedRes.refreshedToken);
+    trophyTitles.value = titlesRes.data?.titles || [];
+    played.value = playedRes.data?.titles || [];
+  } catch (e: any) {
+    errorMsg.value =
+      e?.data?.message || e?.message || tx("panel.psn.loadFail");
+    trophyTitles.value = [];
+    played.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+watch(
+  linked,
+  (ok) => {
+    if (ok) loadHub();
+  },
+  { immediate: true }
+);
+</script>
+
+<template>
+  <div class="psn-hub">
+    <header class="psn-hub__head">
+      <div>
+        <PanelPageTitle :text="tx('panel.psn.title')" />
+        <p class="psn-hub__sub">{{ tx("panel.psn.subtitle") }}</p>
+      </div>
+      <button
+        v-if="linked"
+        type="button"
+        class="psn-btn"
+        :disabled="loading"
+        @click="loadHub"
+      >
+        <v-icon icon="mdi-refresh" size="18" />
+        {{ tx("panel.psn.refresh") }}
+      </button>
+    </header>
+
+    <PanelEmptyState
+      v-if="!linked"
+      icon="mdi-sony-playstation"
+      :title="tx('panel.psn.connectTitle')"
+      :description="tx('panel.psn.connectBody')"
+      :primary-action-text="tx('panel.psn.openAccount')"
+      @primary-action="navigateTo('/dashboard/account')"
+    />
+
+    <template v-else>
+      <section class="psn-banner">
+        <div class="psn-banner__bg" aria-hidden="true">
+          <img v-if="bannerCover" :src="bannerCover" alt="" />
+          <div class="psn-banner__veil" />
+        </div>
+
+        <div class="psn-banner__body">
+          <div class="psn-banner__identity">
+            <img
+              v-if="avatarUrl"
+              :src="avatarUrl"
+              alt=""
+              class="psn-banner__av"
+              referrerpolicy="no-referrer"
+            />
+            <span v-else class="psn-banner__av psn-banner__av--fb">
+              <v-icon icon="mdi-sony-playstation" size="36" />
+            </span>
+            <div class="psn-banner__who">
+              <div class="psn-banner__name-row">
+                <strong>{{ onlineId }}</strong>
+                <span v-if="isPlus" class="psn-banner__plus">{{
+                  tx("panel.psn.plus")
+                }}</span>
+              </div>
+              <p v-if="trophyLevel">
+                {{ tx("panel.psn.trophyLevel") }} · {{ trophyLevel }}
+              </p>
+            </div>
+          </div>
+
+          <div class="psn-banner__stats">
+            <div>
+              <em>{{
+                formatHours(totalPlayHours) ||
+                (loading ? "…" : "—")
+              }}</em>
+              <span>{{ tx("panel.psn.totalHours") }}</span>
+            </div>
+            <div>
+              <em>{{ played.length || trophyTitles.length || 0 }}</em>
+              <span>{{ tx("panel.psn.gamesLabel") }}</span>
+            </div>
+            <div>
+              <em>{{ trophyLevel || "—" }}</em>
+              <span>{{ tx("panel.psn.trophyLevel") }}</span>
+            </div>
+          </div>
+
+          <div class="psn-banner__trophies" aria-label="Kupa sayıları">
+            <div class="psn-tstat psn-tstat--pt">
+              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ trophiesEarned.platinum }}</em>
+                <span>{{ tx("panel.psn.trophyPlatinum") }}</span>
+              </div>
+            </div>
+            <div class="psn-tstat psn-tstat--g">
+              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ trophiesEarned.gold }}</em>
+                <span>{{ tx("panel.psn.trophyGold") }}</span>
+              </div>
+            </div>
+            <div class="psn-tstat psn-tstat--s">
+              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ trophiesEarned.silver }}</em>
+                <span>{{ tx("panel.psn.trophySilver") }}</span>
+              </div>
+            </div>
+            <div class="psn-tstat psn-tstat--b">
+              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ trophiesEarned.bronze }}</em>
+                <span>{{ tx("panel.psn.trophyBronze") }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p v-if="errorMsg" class="psn-err">{{ errorMsg }}</p>
+
+      <div class="psn-tabs" role="tablist">
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="tab === 'trophies'"
+          :class="{ 'psn-tabs__btn--on': tab === 'trophies' }"
+          @click="tab = 'trophies'"
+        >
+          {{ tx("panel.psn.tabTrophies") }}
+          <em>{{ trophyTitles.length }}</em>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          :aria-selected="tab === 'played'"
+          :class="{ 'psn-tabs__btn--on': tab === 'played' }"
+          @click="tab = 'played'"
+        >
+          {{ tx("panel.psn.tabPlayed") }}
+          <em>{{ played.length }}</em>
+        </button>
+      </div>
+
+      <div v-if="showPsnFilters" class="psn-filters">
+        <button
+          v-if="over100hCount > 0"
+          type="button"
+          class="psn-chip psn-chip--hours"
+          :class="{ 'psn-chip--on': hubFilter === 'over100' }"
+          :aria-pressed="hubFilter === 'over100'"
+          @click="setHubFilter('over100')"
+        >
+          <v-icon
+            :icon="hubFilter === 'over100' ? 'mdi-check-circle' : 'mdi-clock-outline'"
+            size="16"
+          />
+          {{
+            tx("panel.psn.filterOver100").replace(
+              "{n}",
+              String(over100hCount)
+            )
+          }}
+        </button>
+        <button
+          v-if="ps5Count > 0"
+          type="button"
+          class="psn-chip"
+          :class="{ 'psn-chip--on': hubFilter === 'PS5' }"
+          :aria-pressed="hubFilter === 'PS5'"
+          @click="setHubFilter('PS5')"
+        >
+          <v-icon
+            :icon="hubFilter === 'PS5' ? 'mdi-check-circle' : 'mdi-sony-playstation'"
+            size="16"
+          />
+          {{ tx("panel.psn.filterPs5").replace("{n}", String(ps5Count)) }}
+        </button>
+        <button
+          v-if="ps4Count > 0"
+          type="button"
+          class="psn-chip"
+          :class="{ 'psn-chip--on': hubFilter === 'PS4' }"
+          :aria-pressed="hubFilter === 'PS4'"
+          @click="setHubFilter('PS4')"
+        >
+          <v-icon
+            :icon="hubFilter === 'PS4' ? 'mdi-check-circle' : 'mdi-sony-playstation'"
+            size="16"
+          />
+          {{ tx("panel.psn.filterPs4").replace("{n}", String(ps4Count)) }}
+        </button>
+        <button
+          v-if="hasHubFilter"
+          type="button"
+          class="psn-chip psn-chip--clear"
+          @click="clearHubFilter"
+        >
+          <v-icon icon="mdi-filter-off-outline" size="16" />
+          {{ tx("panel.psn.clearFilters") }}
+        </button>
+      </div>
+
+      <div class="psn-toolbar">
+        <label class="psn-search">
+          <v-icon icon="mdi-magnify" size="18" />
+          <input
+            v-model="search"
+            type="search"
+            :placeholder="tx('panel.psn.search')"
+          />
+        </label>
+
+        <div ref="sortRoot" class="psn-sort">
+          <button
+            type="button"
+            class="psn-sort__btn"
+            :aria-expanded="sortMenuOpen"
+            :aria-label="tx('panel.psn.sortLabel')"
+            @click="sortMenuOpen = !sortMenuOpen"
+          >
+            <v-icon icon="mdi-sort" size="16" />
+            <span class="psn-sort__label">{{ sortLabel }}</span>
+            <v-icon
+              :icon="sortMenuOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+              size="18"
+            />
+          </button>
+          <ul v-if="sortMenuOpen" class="psn-sort__menu" role="listbox">
+            <li v-for="opt in sortOptions" :key="opt.value">
+              <button
+                type="button"
+                class="psn-sort__opt"
+                :class="{ 'psn-sort__opt--on': sortBy === opt.value }"
+                role="option"
+                :aria-selected="sortBy === opt.value"
+                @click="pickSort(opt.value)"
+              >
+                <v-icon :icon="opt.icon" size="16" />
+                {{ opt.label }}
+                <v-icon
+                  v-if="sortBy === opt.value"
+                  class="psn-sort__check"
+                  icon="mdi-check"
+                  size="16"
+                />
+              </button>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div v-if="loading" class="psn-loading">
+        <v-progress-circular indeterminate size="28" width="2" color="#0070d1" />
+        <span>{{ tx("panel.psn.loading") }}</span>
+      </div>
+
+      <ul v-else-if="tab === 'trophies'" class="psn-grid">
+        <li v-if="!filteredTrophies.length" class="psn-empty">
+          {{ tx("panel.psn.emptyTrophies") }}
+        </li>
+        <li v-for="g in filteredTrophies" :key="g.npCommunicationId">
+          <NuxtLink
+            class="psn-card"
+            :to="{
+              path: `/dashboard/platforms/playstation/games/${encodeURIComponent(g.npCommunicationId)}`,
+              query: {
+                name: g.name,
+                service: g.npServiceName,
+                platform: g.platform,
+              },
+            }"
+          >
+            <div class="psn-card__media">
+              <img
+                v-if="g.iconUrl"
+                :src="g.iconUrl"
+                :alt="g.name"
+                class="psn-card__img"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                @load="onPsnCoverLoad"
+                @error="onPsnCoverError"
+              />
+              <div v-else class="psn-card__ph">
+                <v-icon icon="mdi-trophy-outline" size="28" />
+              </div>
+            </div>
+            <div class="psn-card__body">
+              <strong :title="g.name">{{ g.name }}</strong>
+              <span>
+                %{{ g.progress }}
+                <template v-if="g.platform"> · {{ g.platform }}</template>
+              </span>
+              <div class="psn-card__hours-slot">
+                <span
+                  v-if="formatHours(hoursForTitle(g.name))"
+                  class="psn-hours-chip"
+                >
+                  <v-icon icon="mdi-clock-outline" size="14" />
+                  {{ formatHours(hoursForTitle(g.name)) }}
+                </span>
+              </div>
+              <div class="psn-card__bar">
+                <i :style="{ width: `${Math.min(100, g.progress)}%` }" />
+              </div>
+              <small v-if="g.lastUpdatedDateTime">
+                {{ formatDate(g.lastUpdatedDateTime) }}
+              </small>
+            </div>
+          </NuxtLink>
+        </li>
+      </ul>
+
+      <ul v-else class="psn-grid">
+        <li v-if="!filteredPlayed.length" class="psn-empty">
+          {{ tx("panel.psn.emptyPlayed") }}
+        </li>
+        <li v-for="g in filteredPlayed" :key="g.titleId">
+          <article class="psn-card psn-card--static">
+            <div class="psn-card__media">
+              <img
+                v-if="g.imageUrl"
+                :src="g.imageUrl"
+                :alt="g.name"
+                class="psn-card__img"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                @load="onPsnCoverLoad"
+                @error="onPsnCoverError"
+              />
+              <div v-else class="psn-card__ph">
+                <v-icon icon="mdi-gamepad-variant-outline" size="28" />
+              </div>
+            </div>
+            <div class="psn-card__body">
+              <strong :title="g.name">{{ g.name }}</strong>
+              <span v-if="categoryLabel(g.category)">{{
+                categoryLabel(g.category)
+              }}</span>
+              <div class="psn-card__hours-slot">
+                <span
+                  v-if="formatHours(playDurationHours(g.playDuration))"
+                  class="psn-hours-chip"
+                >
+                  <v-icon icon="mdi-clock-outline" size="14" />
+                  {{ formatHours(playDurationHours(g.playDuration)) }}
+                </span>
+              </div>
+              <small v-if="g.lastPlayedDateTime">
+                {{ formatDate(g.lastPlayedDateTime) }}
+              </small>
+            </div>
+          </article>
+        </li>
+      </ul>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.psn-hub {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0.5rem 0 2rem;
+}
+
+.psn-hub__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.psn-hub__sub {
+  margin: 0.35rem 0 0;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.88rem;
+}
+
+.psn-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.3rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(0, 112, 209, 0.4);
+  background: rgba(0, 112, 209, 0.12);
+  color: #7ec8ff;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.psn-banner {
+  position: relative;
+  overflow: hidden;
+  margin-bottom: 1.1rem;
+  border-radius: 1.25rem;
+  border: 1px solid rgba(0, 112, 209, 0.35);
+  min-height: 11.5rem;
+  isolation: isolate;
+}
+
+.psn-banner__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.psn-banner__bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.06);
+  filter: saturate(1.1);
+}
+
+.psn-banner__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      115deg,
+      rgb(6 10 20 / 0.92) 0%,
+      rgb(6 10 20 / 0.78) 48%,
+      rgb(6 10 20 / 0.55) 100%
+    ),
+    radial-gradient(
+      ellipse 55% 80% at 100% 0%,
+      rgba(0, 112, 209, 0.35),
+      transparent 55%
+    );
+}
+
+.psn-banner__body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem 1.25rem;
+  padding: 1.25rem 1.3rem 1.15rem;
+}
+
+.psn-banner__identity {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.psn-banner__av {
+  width: 5.25rem;
+  height: 5.25rem;
+  border-radius: 1.05rem;
+  object-fit: cover;
+  border: 2px solid rgba(126, 200, 255, 0.45);
+  box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
+  flex-shrink: 0;
+}
+
+.psn-banner__av--fb {
+  display: grid;
+  place-items: center;
+  background: rgba(0, 112, 209, 0.25);
+  color: #7ec8ff;
+}
+
+.psn-banner__name-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.psn-banner__who strong {
+  display: block;
+  font-size: 1.45rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: #f8fafc;
+}
+
+.psn-banner__plus {
+  display: inline-flex;
+  align-items: center;
+  min-height: 1.45rem;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffd54f, #ffb300);
+  color: #1a1200;
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.psn-banner__who p {
+  margin: 0.25rem 0 0;
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.psn-banner__stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(5.5rem, 1fr));
+  gap: 0.55rem;
+  min-width: min(100%, 22rem);
+}
+
+.psn-banner__trophies {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+  margin-top: 0.15rem;
+}
+
+.psn-tstat {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.55rem 0.65rem 0.55rem 0.55rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 12, 22, 0.55);
+  backdrop-filter: blur(8px);
+  text-align: left;
+}
+
+.psn-tstat__ico {
+  flex-shrink: 0;
+  opacity: 0.95;
+}
+
+.psn-tstat__txt {
+  min-width: 0;
+}
+
+.psn-tstat em {
+  display: block;
+  font-style: normal;
+  font-size: 1.15rem;
+  font-weight: 900;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+}
+
+.psn-tstat span {
+  display: block;
+  margin-top: 0.12rem;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  opacity: 0.9;
+}
+
+.psn-tstat--pt,
+.psn-tstat--pt .psn-tstat__ico {
+  color: #e8e8e8;
+}
+.psn-tstat--g,
+.psn-tstat--g .psn-tstat__ico {
+  color: #ffd700;
+}
+.psn-tstat--s,
+.psn-tstat--s .psn-tstat__ico {
+  color: #c0c0c0;
+}
+.psn-tstat--b,
+.psn-tstat--b .psn-tstat__ico {
+  color: #cd7f32;
+}
+
+.psn-banner__stats div {
+  padding: 0.65rem 0.7rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 12, 22, 0.55);
+  backdrop-filter: blur(8px);
+}
+
+.psn-banner__stats em {
+  display: block;
+  font-style: normal;
+  font-size: 1.2rem;
+  font-weight: 900;
+  color: #7ec8ff;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+}
+
+.psn-banner__stats span {
+  display: block;
+  margin-top: 0.25rem;
+  color: #94a3b8;
+  font-size: 0.68rem;
+  font-weight: 700;
+}
+
+@media (max-width: 720px) {
+  .psn-banner__stats {
+    width: 100%;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .psn-banner__av {
+    width: 4.25rem;
+    height: 4.25rem;
+  }
+
+  .psn-banner__who strong {
+    font-size: 1.2rem;
+  }
+}
+
+.psn-err {
+  color: #f87171;
+  font-size: 0.85rem;
+  font-weight: 650;
+}
+
+.psn-tabs {
+  display: inline-flex;
+  gap: 0.3rem;
+  margin: 0.75rem 0 0.45rem;
+  padding: 0.2rem;
+  border-radius: 0.8rem;
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.psn-tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border: 0;
+  border-radius: 0.6rem;
+  padding: 0.4rem 0.8rem;
+  background: transparent;
+  color: #94a3b8;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.psn-tabs__btn--on {
+  background: rgba(0, 112, 209, 0.2) !important;
+  color: #9fd4ff !important;
+}
+
+.psn-tabs em {
+  font-style: normal;
+  opacity: 0.75;
+}
+
+.psn-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.55rem;
+}
+
+.psn-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(15, 23, 42, 0.55);
+  color: #94a3b8;
+  font-size: 0.76rem;
+  font-weight: 750;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  opacity: 0.88;
+  transition:
+    transform 0.12s ease,
+    background 0.12s ease,
+    border-color 0.12s ease,
+    box-shadow 0.12s ease,
+    color 0.12s ease,
+    opacity 0.12s ease;
+}
+
+.psn-chip:hover {
+  transform: translateY(-1px);
+  opacity: 1;
+  border-color: rgba(148, 163, 184, 0.45);
+  color: #cbd5e1;
+}
+
+.psn-chip--hours:not(.psn-chip--on) {
+  border-color: rgba(251, 191, 36, 0.22);
+  color: #d6b56a;
+}
+
+.psn-chip--on {
+  opacity: 1;
+  border-color: #0070d1;
+  background: linear-gradient(180deg, #0b7ad8 0%, #005bab 100%);
+  color: #fff;
+  box-shadow:
+    0 0 0 2px rgba(102, 192, 244, 0.45),
+    0 8px 18px rgba(0, 112, 209, 0.35);
+}
+
+.psn-chip--hours.psn-chip--on {
+  border-color: #f59e0b;
+  background: linear-gradient(180deg, #fbbf24 0%, #d97706 100%);
+  color: #1c1406;
+  box-shadow:
+    0 0 0 2px rgba(251, 191, 36, 0.45),
+    0 8px 18px rgba(245, 158, 11, 0.32);
+}
+
+.psn-chip--clear {
+  border-color: rgba(248, 113, 113, 0.4);
+  background: rgba(127, 29, 29, 0.28);
+  color: #fca5a5;
+  opacity: 1;
+}
+
+.psn-chip--clear:hover {
+  border-color: rgba(248, 113, 113, 0.65);
+  background: rgba(153, 27, 27, 0.4);
+  color: #fecaca;
+}
+
+.psn-toolbar {
+  display: flex;
+  align-items: stretch;
+  gap: 0.55rem;
+  margin-bottom: 0.9rem;
+}
+
+.psn-search {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex: 1;
+  min-width: 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  background: var(--panel-card, #0c1220);
+  color: #94a3b8;
+}
+
+.psn-search input {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.psn-sort {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.psn-sort__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  height: 100%;
+  min-height: 2.55rem;
+  min-width: 11rem;
+  padding: 0 0.75rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  background: var(--panel-card, #0c1220);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.psn-sort__label {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.psn-sort__menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  min-width: 100%;
+  margin: 0;
+  padding: 0.35rem;
+  list-style: none;
+  border-radius: 0.85rem;
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.12));
+  background: var(--panel-card, #0c1220);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+}
+
+.psn-sort__opt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 0.6rem;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+  cursor: pointer;
+  text-align: left;
+}
+
+.psn-sort__opt:hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.psn-sort__opt--on {
+  background: rgba(0, 112, 209, 0.18);
+  color: #9fd4ff;
+}
+
+.psn-sort__check {
+  margin-left: auto;
+  color: #66c0f4;
+}
+
+@media (max-width: 640px) {
+  .psn-toolbar {
+    flex-direction: column;
+  }
+
+  .psn-sort__btn {
+    width: 100%;
+  }
+}
+
+.psn-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+.psn-grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0.75rem;
+  align-items: stretch;
+}
+
+.psn-grid > li {
+  display: flex;
+  min-height: 0;
+}
+
+.psn-empty {
+  grid-column: 1 / -1;
+  color: #94a3b8;
+  font-size: 0.88rem;
+}
+
+.psn-card {
+  display: flex;
+  align-items: stretch;
+  gap: 0.75rem;
+  width: 100%;
+  height: 100%;
+  min-height: 7.25rem;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  background: var(--panel-card, #0c1220);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.psn-card:not(.psn-card--static):hover {
+  border-color: rgba(0, 112, 209, 0.45);
+  transform: translateY(-1px);
+}
+
+.psn-card__media {
+  position: relative;
+  isolation: isolate;
+  width: 5rem;
+  flex: 0 0 5rem;
+  align-self: stretch;
+  overflow: hidden;
+  background: #05080c;
+  line-height: 0;
+}
+
+.psn-card__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+  object-fit: cover;
+  object-position: center 18%;
+}
+
+.psn-card__media--wide {
+  background: #05080c;
+}
+
+.psn-card__img--bleed {
+  inset: -22%;
+  width: auto;
+  height: auto;
+  min-width: 144%;
+  min-height: 144%;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(14px) brightness(0.4) saturate(1.05);
+  z-index: 0;
+}
+
+.psn-card__img--fg {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  width: 88%;
+  height: auto;
+  max-height: 58%;
+  object-fit: contain;
+  object-position: center;
+  transform: translate(-50%, -50%);
+  border-radius: 6px;
+  box-shadow:
+    0 8px 20px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(255, 255, 255, 0.08);
+  filter: brightness(0.95) contrast(1.04);
+  z-index: 1;
+}
+
+.psn-card__ph {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(0, 112, 209, 0.12);
+  color: #7ec8ff;
+}
+
+.psn-card__body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  flex: 1;
+  padding: 0.7rem 0.75rem 0.7rem 0;
+}
+
+.psn-card__body strong {
+  display: block;
+  font-size: 0.88rem;
+  line-height: 1.25;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.psn-card__body span,
+.psn-card__body small {
+  display: block;
+  margin-top: 0.2rem;
+  color: #94a3b8;
+  font-size: 0.72rem;
+}
+
+.psn-card__hours-slot {
+  display: flex;
+  align-items: center;
+  min-height: 1.95rem;
+  margin-top: 0.28rem;
+}
+
+.psn-hours-chip {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 0.28rem;
+  width: fit-content;
+  margin-top: 0 !important;
+  min-height: 1.55rem;
+  padding: 0.15rem 0.55rem 0.15rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(126, 200, 255, 0.35);
+  background: rgba(0, 112, 209, 0.16);
+  color: #9fd4ff !important;
+  font-size: 0.72rem !important;
+  font-weight: 750;
+}
+
+.psn-card__bar {
+  margin-top: 0.45rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.psn-card__bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #0070d1, #66c0f4);
+}
+</style>

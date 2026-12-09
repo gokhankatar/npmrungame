@@ -21,6 +21,12 @@
     <v-col cols="12" lg="10">
       <SteamWishlistSuggestions :radar-games="games" />
 
+      <OwnerRadarSuggest
+        :empty="!isLoading && games.length === 0"
+        :loading-user-list="isLoading"
+        @added="getGames"
+      />
+
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
         :selected-count="selectedCount"
@@ -100,6 +106,9 @@ import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelRadarList from "~/components/panel/PanelRadarList.vue";
 import SteamWishlistSuggestions from "~/components/panel/SteamWishlistSuggestions.vue";
+import OwnerRadarSuggest from "~/components/panel/OwnerRadarSuggest.vue";
+import { resolveGameCardImage } from "~/composables/data/handleData";
+import { logPanelActivity } from "~/utils/panelActivity";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import {
@@ -262,10 +271,18 @@ const addGameToDb = async () => {
       "upcoming_games"
     );
 
+    const isPublic = Boolean(_store.user?.activityPublic);
     for (const game of selectedGamesAfterResearch.value) {
       await addDoc(gamesCol, {
         ...game,
         createdAt: serverTimestamp(),
+      });
+      await logPanelActivity($firestore, _store.user.uid, {
+        type: "radar_add",
+        title: "Radara eklendi",
+        gameName: game.name,
+        cover: resolveGameCardImage(game) || null,
+        isPublic,
       });
     }
 

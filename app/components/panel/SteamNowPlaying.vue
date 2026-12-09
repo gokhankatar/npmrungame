@@ -1,0 +1,1101 @@
+<script setup lang="ts">
+import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
+import { useAppLocale } from "~/composables/useAppLocale";
+import { resolveGameCardImage } from "~/composables/data/handleData";
+import { gamesCollection } from "~/utils/channelOwnerGames";
+import { getGameTimestampMs } from "~/utils/gameYear";
+import { logPanelActivity } from "~/utils/panelActivity";
+import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
+import store from "~/store/store";
+
+type RecentGame = {
+  appId: number;
+  name: string;
+  playtime2WeeksMin: number;
+  playtimeForeverMin: number;
+  headerUrl: string;
+  coverUrls?: string[];
+};
+
+type DisplayRecent = {
+  key: string;
+  name: string;
+  appId: number | null;
+  playtime2WeeksMin: number;
+  headerUrl: string;
+  coverUrls?: string[];
+  listCover: string;
+  source: "steam" | "list" | "completed";
+  raw?: any;
+};
+
+const props = defineProps<{
+  /** Steam canlı yoksa tek elle eklenen “şu an oynuyorum” oyunu (full banner) */
+  fallbackGame?: any | null;
+  /** Şu an oynadıklarım listesi — son 5’i Steam + liste ile tamamla */
+  listGames?: any[];
+}>();
+
+const emit = defineEmits<{
+  openFallback: [game: any];
+  openListGame: [game: any];
+  notes: [game: any];
+  complete: [game: any];
+  remove: [game: any];
+  addedToPlaying: [];
+}>();
+
+const { tx } = useAppLocale();
+const _store = store();
+const { $firestore } = useNuxtApp();
+
+const loading = ref(false);
+const errorMsg = ref("");
+const addingPlayingKey = ref<string | null>(null);
+const nowPlaying = ref<{
+  name: string;
+  appId: number | null;
+} | null>(null);
+const recent = ref<RecentGame[]>([]);
+/** Bitirdiklerim — Steam recent azsa son 5’i doldurmak için */
+const completedRecent = ref<any[]>([]);
+
+const steamId = computed(() => String(_store.user?.steamId || "").trim());
+const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
+
+const coverFailIndex = ref<Record<string, number>>({});
+
+function coverCandidates(
+  appId: number | null,
+  urls?: string[],
+  header?: string,
+  listCover?: string
+) {
+  return [
+    listCover || "",
+    ...(urls || []),
+    header || "",
+    appId
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`
+      : "",
+    appId
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/capsule_616x353.jpg`
+      : "",
+    appId
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
+      : "",
+    appId
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`
+      : "",
+    appId
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_hero.jpg`
+      : "",
+  ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
+}
+
+function coverSrc(
+  key: string,
+  appId: number | null,
+  urls?: string[],
+  header?: string,
+  listCover?: string
+) {
+  const list = coverCandidates(appId, urls, header, listCover);
+  if (!list.length) return "";
+  const idx = coverFailIndex.value[key] || 0;
+  return list[Math.min(idx, list.length - 1)] || "";
+}
+
+function onCoverError(
+  key: string,
+  appId: number | null,
+  urls?: string[],
+  header?: string,
+  listCover?: string
+) {
+  const list = coverCandidates(appId, urls, header, listCover);
+  const cur = coverFailIndex.value[key] || 0;
+  if (cur < list.length - 1) {
+    coverFailIndex.value = { ...coverFailIndex.value, [key]: cur + 1 };
+  }
+}
+
+function formatHours(min: number) {
+  if (!min) return "";
+  const h = Math.round(min / 60);
+  if (h < 1) return `${min} dk`;
+  return `${h} sa`;
+}
+
+function normName(name: string) {
+  return String(name || "")
+    .toLowerCase()
+    .replace(/[^a-z0-9ğüşıöç]+/gi, " ")
+    .trim();
+}
+
+function listAppId(g: any): number | null {
+  const n = Number(g?.steamAppId || g?.appId || 0);
+  return n > 0 ? n : null;
+}
+
+const nowCover = computed(() => {
+  const id = nowPlaying.value?.appId;
+  if (!id) return { urls: undefined as string[] | undefined, header: "" };
+  const hit = recent.value.find((g) => g.appId === id);
+  return {
+    urls: hit?.coverUrls,
+    header: hit?.headerUrl || "",
+  };
+});
+
+const RECENT_SLOT_COUNT = 5;
+
+/** Steam recent + şu an listesi → her zaman en fazla 5 */
+const recentDisplay = computed(() => {
+  const out: DisplayRecent[] = [];
+  const seen = new Set<string>();
+
+  // Sadece Steam’de anlık oynananı recent’ten çıkar (banner listedeki oyun recent’e girebilir → 5’e tamamlama)
+  const skipName = normName(nowPlaying.value?.name || "");
+  const skipId = nowPlaying.value?.appId || null;
+
+  function mark(appId: number | null, name: string) {
+    if (appId) seen.add(`id:${appId}`);
+    const n = normName(name);
+    if (n) seen.add(`n:${n}`);
+  }
+
+  function isSeen(appId: number | null, name: string) {
+    if (appId && seen.has(`id:${appId}`)) return true;
+    const n = normName(name);
+    return Boolean(n && seen.has(`n:${n}`));
+  }
+
+  function isLiveNow(appId: number | null, name: string) {
+    if (skipId && appId && appId === skipId) return true;
+    const n = normName(name);
+    return Boolean(skipName && n && n === skipName);
+  }
+
+  for (const g of recent.value) {
+    if (out.length >= RECENT_SLOT_COUNT) break;
+    if (isLiveNow(g.appId, g.name) || isSeen(g.appId, g.name)) continue;
+    out.push({
+      key: `steam-${g.appId}`,
+      name: g.name,
+      appId: g.appId,
+      playtime2WeeksMin: g.playtime2WeeksMin || 0,
+      headerUrl: g.headerUrl || "",
+      coverUrls: g.coverUrls,
+      listCover: "",
+      source: "steam",
+    });
+    mark(g.appId, g.name);
+  }
+
+  for (const g of props.listGames || []) {
+    if (out.length >= RECENT_SLOT_COUNT) break;
+    const name = String(g?.name || "").trim();
+    if (!name) continue;
+    const appId = listAppId(g);
+    if (isLiveNow(appId, name) || isSeen(appId, name)) continue;
+    out.push({
+      key: `list-${g.firestoreId || g.id || name}`,
+      name,
+      appId,
+      playtime2WeeksMin: 0,
+      headerUrl: "",
+      coverUrls: [],
+      listCover: resolveGameCardImage(g) || "",
+      source: "list",
+      raw: g,
+    });
+    mark(appId, name);
+  }
+
+  // Steam + şu an listesi yetmezse bitirdiklerinden tamamla
+  for (const g of completedRecent.value) {
+    if (out.length >= RECENT_SLOT_COUNT) break;
+    const name = String(g?.name || "").trim();
+    if (!name) continue;
+    const appId = listAppId(g);
+    if (isLiveNow(appId, name) || isSeen(appId, name)) continue;
+    out.push({
+      key: `done-${g.firestoreId || g.id || name}`,
+      name,
+      appId,
+      playtime2WeeksMin: 0,
+      headerUrl: "",
+      coverUrls: [],
+      listCover: resolveGameCardImage(g) || "",
+      source: "completed",
+      raw: g,
+    });
+    mark(appId, name);
+  }
+
+  return out;
+});
+
+const heroMode = computed<"steam" | "fallback" | null>(() => {
+  if (nowPlaying.value) return "steam";
+  if (props.fallbackGame) return "fallback";
+  return null;
+});
+
+const fallbackCover = computed(() =>
+  props.fallbackGame ? resolveGameCardImage(props.fallbackGame) || "" : ""
+);
+
+const showRecent = computed(
+  () => loading.value || recentDisplay.value.length > 0
+);
+
+const showPanel = computed(
+  () =>
+    heroMode.value !== null ||
+    showRecent.value ||
+    (steamLinked.value && (loading.value || errorMsg.value))
+);
+
+async function loadCompletedFill() {
+  const uid = _store.user?.uid;
+  if (!uid || !$firestore) {
+    completedRecent.value = [];
+    return;
+  }
+  try {
+    const snap = await getDocs(
+      gamesCollection($firestore, uid, "completed_games")
+    );
+    completedRecent.value = snap.docs
+      .map((d) => ({ firestoreId: d.id, ...d.data() }))
+      .sort(
+        (a, b) => (getGameTimestampMs(b) ?? 0) - (getGameTimestampMs(a) ?? 0)
+      )
+      .slice(0, RECENT_SLOT_COUNT + 3);
+  } catch {
+    completedRecent.value = [];
+  }
+}
+
+async function load() {
+  if (!steamLinked.value) {
+    nowPlaying.value = null;
+    recent.value = [];
+    await loadCompletedFill();
+    return;
+  }
+  loading.value = true;
+  errorMsg.value = "";
+  coverFailIndex.value = {};
+
+  try {
+    const [sumRes, recentRes] = await Promise.all([
+      $fetch<{
+        data?: {
+          gameextrainfo?: string;
+          gameid?: string;
+        } | null;
+      }>("/api/steam/player-summary", {
+        query: { steamId: steamId.value },
+      }),
+      $fetch<{
+        data?: { games?: RecentGame[] };
+      }>("/api/steam/recently-played", {
+        query: { steamId: steamId.value },
+      }),
+      loadCompletedFill(),
+    ]);
+
+    recent.value = recentRes?.data?.games || [];
+
+    const info = String(sumRes?.data?.gameextrainfo || "").trim();
+    let gid = Number(sumRes?.data?.gameid || 0) || null;
+    if (info && !gid) {
+      const hit = recent.value.find(
+        (g) => g.name.toLowerCase() === info.toLowerCase()
+      );
+      if (hit) gid = hit.appId;
+    }
+    nowPlaying.value = info
+      ? { name: info, appId: gid && gid > 0 ? gid : null }
+      : null;
+  } catch (e: any) {
+    errorMsg.value =
+      e?.data?.message || e?.message || tx("panel.steamNow.loadFail");
+    nowPlaying.value = null;
+    recent.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+function alreadyInPlaying(name: string, appId: number | null) {
+  return (props.listGames || []).some((g) => {
+    const gApp = extractSteamAppId(g) || Number(g?.steamAppId || 0) || null;
+    if (appId && gApp && Number(gApp) === appId) return true;
+    if (g?.name && namesLikelyMatch(String(g.name), name)) return true;
+    return false;
+  });
+}
+
+const canAddLive = computed(() => {
+  const n = nowPlaying.value;
+  if (!n?.name) return false;
+  return !alreadyInPlaying(n.name, n.appId);
+});
+
+async function addSteamToPlaying(opts: {
+  key: string;
+  name: string;
+  appId: number | null;
+  headerUrl?: string;
+  coverUrls?: string[];
+}) {
+  const uid = _store.user?.uid;
+  if (!uid || !$firestore || addingPlayingKey.value) return;
+  if (alreadyInPlaying(opts.name, opts.appId)) return;
+
+  addingPlayingKey.value = opts.key;
+  errorMsg.value = "";
+  try {
+    const cover =
+      opts.headerUrl ||
+      opts.coverUrls?.[0] ||
+      (opts.appId
+        ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${opts.appId}/header.jpg`
+        : "");
+    const payload = {
+      id: opts.appId ? `steam_${opts.appId}` : undefined,
+      name: opts.name,
+      steamAppId: opts.appId || null,
+      cover_image: cover,
+      background_image: cover,
+      headerUrl: cover,
+      source: "steam_now_playing",
+      createdAt: serverTimestamp(),
+    };
+    await addDoc(gamesCollection($firestore, uid, "current_games"), payload);
+    await logPanelActivity($firestore, uid, {
+      type: "playing_add",
+      title: "Şu an oynadıklarıma eklendi",
+      gameName: opts.name,
+      cover,
+      isPublic: Boolean(_store.user?.activityPublic),
+    });
+    emit("addedToPlaying");
+  } catch (e: any) {
+    errorMsg.value = e?.message || tx("panel.steamNow.addFail");
+  } finally {
+    addingPlayingKey.value = null;
+  }
+}
+
+watch(
+  steamLinked,
+  () => {
+    load();
+  },
+  { immediate: true }
+);
+</script>
+
+<template>
+  <div v-if="showPanel" class="snp">
+    <!-- Hero: Steam canlı veya tek elle eklenen oyun -->
+    <article
+      v-if="heroMode === 'steam' && nowPlaying"
+      class="snp-hero snp-hero--live"
+    >
+      <div class="snp-hero__media">
+        <img
+          v-if="
+            coverSrc('now', nowPlaying.appId, nowCover.urls, nowCover.header)
+          "
+          :src="
+            coverSrc('now', nowPlaying.appId, nowCover.urls, nowCover.header)
+          "
+          :alt="nowPlaying.name"
+          @error="
+            onCoverError('now', nowPlaying.appId, nowCover.urls, nowCover.header)
+          "
+        />
+        <div v-else class="snp-hero__ph">
+          <v-icon icon="mdi-controller" size="48" />
+        </div>
+        <div class="snp-hero__veil" />
+      </div>
+      <div class="snp-hero__body">
+        <p class="snp-hero__eyebrow">
+          <span class="snp-hero__dot" />
+          {{ tx("panel.steamNow.playingNow") }}
+        </p>
+        <h2 class="snp-hero__title">{{ nowPlaying.name }}</h2>
+        <p class="snp-hero__sub">{{ tx("panel.steamNow.live") }}</p>
+        <div class="snp-hero__cta-row">
+          <button
+            v-if="canAddLive"
+            type="button"
+            class="snp-hero__link snp-hero__link--add"
+            :disabled="addingPlayingKey === 'live'"
+            @click.stop="
+              addSteamToPlaying({
+                key: 'live',
+                name: nowPlaying.name,
+                appId: nowPlaying.appId,
+                headerUrl: nowCover.header,
+                coverUrls: nowCover.urls,
+              })
+            "
+          >
+            <v-icon icon="mdi-playlist-plus" size="16" />
+            {{
+              addingPlayingKey === "live"
+                ? tx("panel.steamNow.adding")
+                : tx("panel.steamNow.addPlaying")
+            }}
+          </button>
+          <a
+            v-if="nowPlaying.appId"
+            class="snp-hero__link"
+            :href="`https://store.steampowered.com/app/${nowPlaying.appId}`"
+            target="_blank"
+            rel="noopener noreferrer"
+            @click.stop
+          >
+            Steam
+            <v-icon icon="mdi-open-in-new" size="16" />
+          </a>
+        </div>
+      </div>
+    </article>
+
+    <article
+      v-else-if="heroMode === 'fallback' && fallbackGame"
+      class="snp-hero snp-hero--list"
+      role="button"
+      tabindex="0"
+      @click="emit('openFallback', fallbackGame)"
+      @keydown.enter="emit('openFallback', fallbackGame)"
+    >
+      <div class="snp-hero__media">
+        <img
+          v-if="fallbackCover"
+          :src="fallbackCover"
+          :alt="fallbackGame.name"
+        />
+        <div v-else class="snp-hero__ph">
+          <v-icon icon="mdi-gamepad-variant" size="48" />
+        </div>
+        <div class="snp-hero__veil" />
+      </div>
+      <div class="snp-hero__body">
+        <p class="snp-hero__eyebrow">{{ tx("panel.steamNow.listPlaying") }}</p>
+        <h2 class="snp-hero__title">{{ fallbackGame.name }}</h2>
+        <p class="snp-hero__sub">{{ tx("panel.steamNow.listPlayingHint") }}</p>
+      </div>
+      <div class="snp-hero__actions" @click.stop @keydown.stop>
+        <button
+          type="button"
+          class="snp-hero__btn"
+          @click="emit('notes', fallbackGame)"
+        >
+          <v-icon icon="mdi-note-text-outline" size="18" />
+          {{ tx("panel.playing.notes") }}
+        </button>
+        <button
+          type="button"
+          class="snp-hero__btn snp-hero__btn--ok"
+          @click="emit('complete', fallbackGame)"
+        >
+          <v-icon icon="mdi-check-circle-outline" size="18" />
+          {{ tx("panel.playing.complete") }}
+        </button>
+        <button
+          type="button"
+          class="snp-hero__btn snp-hero__btn--danger"
+          @click="emit('remove', fallbackGame)"
+        >
+          <v-icon icon="mdi-close" size="18" />
+          {{ tx("panel.playing.remove") }}
+        </button>
+      </div>
+    </article>
+
+    <div
+      v-else-if="steamLinked && !loading && !nowPlaying"
+      class="snp-idle"
+    >
+      <v-icon icon="mdi-sleep" size="18" />
+      <span>{{ tx("panel.steamNow.idle") }}</span>
+    </div>
+
+    <p v-if="errorMsg" class="snp-err">{{ errorMsg }}</p>
+
+    <!-- Son oynadıklarım -->
+    <section v-if="showRecent" class="snp-recent">
+      <header class="snp-recent__head">
+        <div>
+          <p class="snp-recent__eyebrow">{{ tx("panel.steamNow.recent") }}</p>
+          <p class="snp-recent__lead">{{ tx("panel.steamNow.recentLead") }}</p>
+        </div>
+        <button
+          type="button"
+          class="snp-recent__refresh"
+          :disabled="loading"
+          :title="tx('panel.steamNow.refresh')"
+          @click="load"
+        >
+          <v-icon icon="mdi-refresh" size="18" />
+        </button>
+      </header>
+
+      <div v-if="loading && !recentDisplay.length" class="snp-loading">
+        <v-progress-circular indeterminate size="22" width="2" color="#66c0f4" />
+        <span>{{ tx("panel.steamNow.loading") }}</span>
+      </div>
+
+      <ul v-else class="snp-recent__grid">
+        <li v-for="g in recentDisplay" :key="g.key" class="snp-recent__card">
+          <a
+            v-if="g.appId && g.source === 'steam'"
+            :href="`https://store.steampowered.com/app/${g.appId}`"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="snp-recent__art"
+          >
+            <img
+              v-if="
+                coverSrc(
+                  g.key,
+                  g.appId,
+                  g.coverUrls,
+                  g.headerUrl,
+                  g.listCover
+                )
+              "
+              :src="
+                coverSrc(
+                  g.key,
+                  g.appId,
+                  g.coverUrls,
+                  g.headerUrl,
+                  g.listCover
+                )
+              "
+              :alt="g.name"
+              loading="lazy"
+              @error="
+                onCoverError(
+                  g.key,
+                  g.appId,
+                  g.coverUrls,
+                  g.headerUrl,
+                  g.listCover
+                )
+              "
+            />
+            <span v-else class="snp-recent__ph">
+              <v-icon icon="mdi-gamepad-variant-outline" size="22" />
+            </span>
+          </a>
+          <button
+            v-else
+            type="button"
+            class="snp-recent__art snp-recent__art--btn"
+            @click="g.raw && emit('openListGame', g.raw)"
+          >
+            <img
+              v-if="
+                coverSrc(
+                  g.key,
+                  g.appId,
+                  g.coverUrls,
+                  g.headerUrl,
+                  g.listCover
+                )
+              "
+              :src="
+                coverSrc(
+                  g.key,
+                  g.appId,
+                  g.coverUrls,
+                  g.headerUrl,
+                  g.listCover
+                )
+              "
+              :alt="g.name"
+              loading="lazy"
+              @error="
+                onCoverError(
+                  g.key,
+                  g.appId,
+                  g.coverUrls,
+                  g.headerUrl,
+                  g.listCover
+                )
+              "
+            />
+            <span v-else class="snp-recent__ph">
+              <v-icon icon="mdi-gamepad-variant-outline" size="22" />
+            </span>
+          </button>
+          <div class="snp-recent__meta">
+            <strong>{{ g.name }}</strong>
+            <span v-if="g.playtime2WeeksMin">
+              {{
+                tx("panel.steamNow.twoWeeks").replace(
+                  "{h}",
+                  formatHours(g.playtime2WeeksMin)
+                )
+              }}
+            </span>
+            <span v-else-if="g.source === 'list'">
+              {{ tx("panel.steamNow.fromList") }}
+            </span>
+            <span v-else-if="g.source === 'completed'">
+              {{ tx("panel.steamNow.fromCompleted") }}
+            </span>
+            <button
+              v-if="
+                g.source === 'steam' &&
+                !alreadyInPlaying(g.name, g.appId)
+              "
+              type="button"
+              class="snp-recent__add"
+              :disabled="addingPlayingKey === g.key"
+              @click="
+                addSteamToPlaying({
+                  key: g.key,
+                  name: g.name,
+                  appId: g.appId,
+                  headerUrl: g.headerUrl,
+                  coverUrls: g.coverUrls,
+                })
+              "
+            >
+              <v-icon icon="mdi-playlist-plus" size="15" />
+              {{
+                addingPlayingKey === g.key
+                  ? tx("panel.steamNow.adding")
+                  : tx("panel.steamNow.addPlaying")
+              }}
+            </button>
+          </div>
+        </li>
+      </ul>
+    </section>
+  </div>
+</template>
+
+<style scoped>
+.snp {
+  margin: 0 0 1.25rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.snp-hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: flex-end;
+  min-height: 12.5rem;
+  height: clamp(12.5rem, 24vw, 15.5rem);
+  border-radius: 1rem;
+  overflow: hidden;
+  border: 1px solid rgba(105, 240, 174, 0.28);
+  background: #0a101c;
+}
+
+.snp-hero--list {
+  cursor: pointer;
+  border-color: rgba(105, 240, 174, 0.35);
+}
+
+.snp-hero--list:hover {
+  border-color: rgba(105, 240, 174, 0.55);
+}
+
+.snp-hero--list:hover .snp-hero__media img {
+  transform: scale(1.03);
+}
+
+.snp-hero--live {
+  border-color: rgba(102, 192, 244, 0.4);
+}
+
+.snp-hero__media {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #111827;
+}
+
+.snp-hero__media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 20%;
+  display: block;
+  transform: scale(1.02);
+  transition: transform 0.45s ease;
+}
+
+.snp-hero__veil {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background:
+    linear-gradient(
+      105deg,
+      rgb(6 10 18 / 0.22) 0%,
+      rgb(6 10 18 / 0.55) 42%,
+      rgb(6 10 18 / 0.88) 100%
+    ),
+    linear-gradient(
+      180deg,
+      transparent 20%,
+      rgb(6 10 18 / 0.55) 70%,
+      rgb(6 10 18 / 0.92) 100%
+    );
+}
+
+.snp-hero__ph {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #64748b;
+}
+
+.snp-hero__body {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.2rem;
+  width: 100%;
+  max-width: 36rem;
+  padding: 1.25rem 1.35rem 1.2rem;
+  padding-right: 12rem;
+}
+
+@media (max-width: 720px) {
+  .snp-hero__body {
+    padding-right: 1.15rem;
+    padding-bottom: 3.6rem;
+  }
+}
+
+.snp-hero__actions {
+  position: absolute;
+  right: 0.85rem;
+  bottom: 0.85rem;
+  z-index: 3;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  max-width: calc(100% - 1.5rem);
+}
+
+.snp-hero__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.2rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgb(8 12 20 / 0.72);
+  backdrop-filter: blur(8px);
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.snp-hero__btn--ok {
+  border-color: rgba(105, 240, 174, 0.45);
+  background: rgb(16 40 28 / 0.78);
+  color: #b9f6ca;
+}
+
+.snp-hero__btn--danger {
+  border-color: rgba(239, 154, 154, 0.4);
+  background: rgb(40 16 16 / 0.78);
+  color: #ef9a9a;
+}
+
+.snp-hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: #9ad8f5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.snp-hero--list .snp-hero__eyebrow {
+  color: #69f0ae;
+}
+
+.snp-hero__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #34d399;
+  box-shadow: 0 0 0 0 rgb(52 211 153 / 0.5);
+  animation: snp-pulse 1.8s ease-out infinite;
+}
+
+.snp-hero__title {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.2rem, 2.4vw, 1.55rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
+}
+
+.snp-hero__sub {
+  margin: 0;
+  color: rgb(226 232 240 / 0.88);
+  font-size: 0.8rem;
+  text-shadow: 0 1px 10px rgb(0 0 0 / 0.4);
+}
+
+.snp-hero__cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.45rem;
+}
+
+.snp-hero__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  padding: 0.4rem 0.75rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(102, 192, 244, 0.35);
+  background: rgba(102, 192, 244, 0.12);
+  color: #c7e8f8;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.snp-hero__link--add {
+  border-color: rgba(105, 240, 174, 0.45);
+  background: rgba(105, 240, 174, 0.16);
+  color: #b9f6ca;
+}
+
+.snp-hero__link:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.snp-recent__add {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+  min-height: 1.9rem;
+  padding: 0.25rem 0.55rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(105, 240, 174, 0.35);
+  background: rgba(105, 240, 174, 0.1);
+  color: #b9f6ca;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.snp-recent__add:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.snp-idle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 0.85rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+.snp-err {
+  margin: 0;
+  color: #ef9a9a;
+  font-size: 0.82rem;
+}
+
+.snp-recent {
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(102, 192, 244, 0.22);
+  background: rgba(12, 18, 32, 0.72);
+}
+
+.snp-recent__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.snp-recent__eyebrow {
+  margin: 0;
+  color: #9ad8f5;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.snp-recent__lead {
+  margin: 0.2rem 0 0;
+  color: #94a3b8;
+  font-size: 0.8rem;
+}
+
+.snp-recent__refresh {
+  display: inline-flex;
+  width: 2.1rem;
+  height: 2.1rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+  color: #cbd5e1;
+  cursor: pointer;
+}
+
+.snp-recent__refresh:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.snp-loading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+
+.snp-recent__grid {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.65rem;
+}
+
+@media (max-width: 1100px) {
+  .snp-recent__grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .snp-recent__grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 420px) {
+  .snp-recent__grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.snp-recent__card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.snp-recent__art {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.65rem;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.snp-recent__art--btn {
+  width: 100%;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  cursor: pointer;
+}
+
+.snp-recent__art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.snp-recent__ph {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #64748b;
+}
+
+.snp-recent__meta strong {
+  display: block;
+  color: #e8eef7;
+  font-size: 0.86rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+
+.snp-recent__meta span {
+  display: block;
+  margin-top: 0.15rem;
+  color: #94a3b8;
+  font-size: 0.74rem;
+}
+
+@keyframes snp-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(52 211 153 / 0.45);
+  }
+  70% {
+    box-shadow: 0 0 0 0.45rem rgb(52 211 153 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(52 211 153 / 0);
+  }
+}
+</style>

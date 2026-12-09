@@ -1,34 +1,71 @@
-# PlayStation (PSN) — hedefler
+# PlayStation (PSN) — entegrasyon
 
 ## Amaç
 
-Oyuncunun PSN kimliğini panele bağlamak; mümkün olduğunda trophy / “şu an oynuyor” benzeri sinyaller.
+Oyuncunun PSN hesabını panele bağlamak; oynanan oyunlar ve kupa (trophy) ilerlemesini göstermek.
+
+## Durum (2026-03-09)
+
+MVP **bağlı**: NPSSO → `psn-api` access/refresh token; hub’da kupalar + oynananlar; oyun detayında trophy listesi.
 
 ## Kullanıcı hikayeleri
 
-- Oyuncu Hesap’tan PSN Online ID veya hesap bağlama akışı başlatır.
-- Owner Oyuncular’da PSN rozeti görür.
-- İdeal: son trophy / şu an oynanan (PSN activity) görünür.
+- Oyuncu **Hesap → PlayStation**’dan NPSSO yapıştırarak bağlar / kaldırır.
+- **Platformlar → PlayStation** hub’ında kupa listesi ve son oynananlar.
+- Oyuna tıklayınca kazanılan / eksik kupalar.
 
-## Teknik engeller
+## Teknik
 
-- Sony’nin tüketici panelleri için açık **PSN library / trophies public API’si yok**.
-- Eski / gayriresmi PSN API’leri sık kırılır, hesap banı ve ToS riski vardır.
-- Bazı 3. parti aggregator’lar ücretli / sınırlıdır.
+Sony tüketici OAuth sunmuyor. Resmi olmayan ama yaygın [`psn-api`](https://www.npmjs.com/package/psn-api) kullanılır:
 
-## MVP kriterleri (hedef)
+1. Kullanıcı playstation.com’da oturum açar
+2. Aynı tarayıcıda `https://ca.account.sony.com/api/v1/ssocookie` → `{ "npsso": "..." }`
+3. Client NPSSO’yu **yalnızca bir kez** `/api/psn/link`’e gönderir
+4. Sunucu access + refresh token üretir; **NPSSO saklanmaz**
+5. Token’lar `registered_users` üzerinde (YouTube modeli):
+   - `psnOnlineId`, `psnAccountId`, `psnAvatarUrl`, `psnIsPlus`
+   - `psnTrophyLevel`, `psnTrophyProgress`, `psnEarnedTrophies`
+   - `psnAccessToken`, `psnRefreshToken`, `psnTokenExpiresAt`, …
 
-- [ ] Manuel PSN Online ID alanı (`registered_users.psnOnlineId`)
-- [ ] Oyuncular’da PSN rozeti
-- [ ] Resmi partner API veya güvenilir 3. parti bulunursa trophy özeti
-- [ ] Gizlilik: kullanıcı PSN’yi public yapmadan veri çekilmez uyarısı
+### API
 
-## Out of scope (şimdi)
+| Route | Ne yapar |
+| --- | --- |
+| `POST /api/psn/link` | NPSSO → token + profil |
+| `POST /api/psn/titles` | `getUserTitles` (kupa progress) |
+| `POST /api/psn/played` | `getUserPlayedGames` |
+| `POST /api/psn/title-trophies` | Başlık kupaları + earned |
 
-- Otomatik PSN kütüphane sync
-- Gayriresmi PSN login / NPSSO token toplama
-- PS Store fiyat / kütüphane değeri
+### UI
+
+- Hesap: [`app/pages/dashboard/account.vue`](../app/pages/dashboard/account.vue)
+- Hub: [`app/pages/dashboard/platforms/playstation/index.vue`](../app/pages/dashboard/platforms/playstation/index.vue)
+- Oyun: [`.../playstation/games/[npCommunicationId].vue`](../app/pages/dashboard/platforms/playstation/games/[npCommunicationId].vue)
+- Auth helper: [`app/composables/usePsnAuth.ts`](../app/composables/usePsnAuth.ts)
+- Server: [`server/utils/psnApi.ts`](../server/utils/psnApi.ts)
+
+## UX notu
+
+Kullanıcıya **NPSSO / ssocookie** demiyoruz. Hesap’ta 3 adımlı sihirbaz:
+1. PlayStation’da oturum aç  
+2. “Bağlantı kodunu aç” (arka planda ssocookie)  
+3. Yapıştır → JSON veya ham kod ayıklanır  
+
+**Neden tek tık OAuth yok?** Sony tüketici panelleri için resmi OAuth vermiyor; tarayıcı CORS’u ile başka siteden cookie okunamaz. Masaüstü uygulama ileride cookie’yi lokal okuyabilir (ayrı plan).
+
+## Riskler / gizlilik
+
+- Gayriresmi API → Sony ToS / token kırılma riski
+- Bağlantı kodu (NPSSO) ≈ şifre; sunucuda tutulmaz, bir kez exchange
+- Kullanıcı istediği an bağlantıyı kaldırır
+
+## Bilinçli ertelenen
+
+- Owner Oyuncular’da PSN rozeti / canlı presence
+- Panel listelerine “PSN’den ekle” (Steam suggest benzeri)
+- Trophy rarity global stats paneli
+- Public profilde PSN vitrini
 
 ## Masaüstü notu
 
-PSN verisi bulutta tutulduğu için masaüstü ekstra avantaj sağlamaz; aynı sunucu API sözleşmesi kullanılır.
+PSN verisi bulutta; masaüstü ekstra avantaj sağlamaz.

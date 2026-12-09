@@ -238,6 +238,10 @@ watch(youtubeChannelId, () => loadYoutubeDash());
       <PanelSpotlight />
     </div>
 
+    <PanelPeriodSummary />
+    <PanelGoalsStreak />
+    <PanelActivityFeed />
+
     <div v-if="steamLive || youtubeDash" class="dash-platform-row">
       <NuxtLink
         v-if="steamLive"

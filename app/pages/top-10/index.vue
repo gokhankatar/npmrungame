@@ -290,6 +290,7 @@ import {
   saveUserTop10List,
 } from "~/composables/useTop10";
 import store from "~/store/store";
+import { logPanelActivity } from "~/utils/panelActivity";
 
 definePageMeta({
   layout: "panel",
@@ -508,6 +509,12 @@ const handleSave = async () => {
     saveMessage.value = canShare.value
       ? "Liste kaydedildi! Paylaşım linkini kopyalayabilirsin."
       : `Taslak kaydedildi. ${TOP10_MAX_GAMES} oyun tamamlayınca paylaşım açılır.`;
+    await logPanelActivity($firestore, currentUser.value.uid, {
+      type: "top9_update",
+      title: "Top 9 güncellendi",
+      gameName: normalizeTitle(listTitle.value) || previewTitle.value,
+      isPublic: Boolean(_store.user?.activityPublic) || canShare.value,
+    });
   } catch (e) {
     console.error("Top10 save:", e);
     saveMessageOk.value = false;

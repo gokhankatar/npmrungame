@@ -1,6 +1,8 @@
 import {
+  fetchSteamStoreHeader,
   fetchSteamStorePrices,
   requireSteamId,
+  steamCoverCandidates,
   steamGet,
   steamHeaderUrl,
 } from "../../utils/steamApi";
@@ -11,6 +13,7 @@ type WishlistRow = {
   priority: number;
   added: number;
   headerUrl: string;
+  coverUrls: string[];
   reviewScore: number | null;
   discountPct: number;
 };
@@ -60,14 +63,42 @@ export default defineEventHandler(async (event) => {
     }).catch(() => []);
     const byId = new Map(prices.map((p) => [p.appId, p]));
 
+    // Browse’da kapaksız kalanlar (duyuru / henüz çıkmamış) — appdetails header
+    const needHeader = sorted
+      .filter((it) => {
+        const h = byId.get(it.appId)?.headerUrl;
+        return !h;
+      })
+      .slice(0, 24);
+
+    const headerById = new Map<number, string>();
+    for (let i = 0; i < needHeader.length; i += 4) {
+      const batch = needHeader.slice(i, i + 4);
+      const rows = await Promise.all(
+        batch.map(async (it) => {
+          const url = await fetchSteamStoreHeader(it.appId);
+          return url ? ([it.appId, url] as const) : null;
+        })
+      );
+      for (const row of rows) {
+        if (row) headerById.set(row[0], row[1]);
+      }
+    }
+
     const items: WishlistRow[] = sorted.map((it) => {
       const meta = byId.get(it.appId);
+      const storeHeader =
+        meta?.headerUrl || headerById.get(it.appId) || null;
+      const coverUrls = steamCoverCandidates(it.appId, {
+        storeHeaderUrl: storeHeader,
+      });
       return {
         appId: it.appId,
         name: meta?.name || `App ${it.appId}`,
         priority: it.priority,
         added: it.added,
-        headerUrl: meta?.headerUrl || steamHeaderUrl(it.appId),
+        headerUrl: storeHeader || coverUrls[0] || steamHeaderUrl(it.appId),
+        coverUrls,
         reviewScore: null,
         discountPct: meta?.discountPct || 0,
       };

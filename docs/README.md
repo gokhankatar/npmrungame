@@ -4,9 +4,9 @@ npmrungame panelinde oyuncu platform hesaplarını bağlama ve canlı durum gös
 
 ## Öncelik sırası
 
-1. **Steam** — OpenID bağlama + Web API (şu an oynuyor) — **aktif**
-2. **Epic Games** — resmi kütüphane API’si yok; hedefler [`epic-games.md`](./epic-games.md)
-3. **PlayStation (PSN)** — tüketici API’si yok; hedefler [`playstation.md`](./playstation.md)
+1. **Steam** — OpenID bağlama + Web API — **aktif**
+2. **PlayStation (PSN)** — `psn-api` + NPSSO — **aktif (MVP)** · [`playstation.md`](./playstation.md)
+3. **Epic Games** — resmi kütüphane API’si yok; hedefler [`epic-games.md`](./epic-games.md)
 4. **Nintendo** — resmi tüketici API’si yok; hedefler [`nintendo.md`](./nintendo.md)
 
 ## Dokümanlar
@@ -14,9 +14,10 @@ npmrungame panelinde oyuncu platform hesaplarını bağlama ve canlı durum gös
 | Dosya | Durum |
 |-------|--------|
 | [steam.md](./steam.md) | Hub MVP ✅ · light pane fix (Kütüphane/Başarımlar) |
+| [playstation.md](./playstation.md) | NPSSO bağlama + kupalar / oynananlar MVP ✅ |
 | [epic-games.md](./epic-games.md) | Hedef / araştırma |
-| [playstation.md](./playstation.md) | Hedef / araştırma |
 | [nintendo.md](./nintendo.md) | Hedef / araştırma |
+| [infra-cache-queue.md](./infra-cache-queue.md) | Cache / kuyruk / Redis / Docker — **plan** |
 
 ## Ortak ilkeler
 
@@ -31,4 +32,4 @@ npmrungame panelinde oyuncu platform hesaplarını bağlama ve canlı durum gös
 STEAM_WEB_API_KEY=
 ```
 
-Epic / PSN / Nintendo için henüz env anahtarı yok (kod yok).
+Epic / Nintendo için henüz env anahtarı yok. PSN: kullanıcı NPSSO’su (sunucuda saklanmaz; access/refresh token user doc’ta).

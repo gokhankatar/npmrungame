@@ -176,6 +176,8 @@ import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import { isAbortError } from "~/utils/isAbortError";
 import { getGameTimestampMs, shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
+import { resolveGameCardImage } from "~/composables/data/handleData";
+import { logPanelActivity } from "~/utils/panelActivity";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
@@ -339,6 +341,7 @@ const addGameToDb = async () => {
       ? gamesCollection($firestore, _store.user.uid, "target_2026_games")
       : null;
 
+    const isPublic = Boolean(_store.user?.activityPublic);
     for (const game of selectedGamesAfterResearch.value) {
       const payload = {
         ...game,
@@ -349,6 +352,13 @@ const addGameToDb = async () => {
       if (yearCol) {
         await addDoc(yearCol, payload);
       }
+      await logPanelActivity($firestore, _store.user.uid, {
+        type: "completed",
+        title: "Oyun bitirildi",
+        gameName: game.name,
+        cover: resolveGameCardImage(game) || null,
+        isPublic,
+      });
     }
 
     selectedGamesAfterResearch.value = [];

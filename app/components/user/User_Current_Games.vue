@@ -19,6 +19,17 @@
     </v-col>
 
     <v-col cols="12" lg="10">
+      <SteamNowPlaying
+        :fallback-game="soloPlayingBanner"
+        :list-games="games"
+        @open-fallback="handleRowClick"
+        @open-list-game="handleRowClick"
+        @notes="openNotesDialog"
+        @complete="openCompleteDialog"
+        @remove="openRemoveDialog"
+        @added-to-playing="getGames"
+      />
+
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
         :selected-count="selectedCount"
@@ -39,7 +50,7 @@
         @primary-action="isAddGame = true"
       />
 
-      <template v-else>
+      <template v-else-if="!soloPlayingBanner || bulkDeleteMode">
         <Game_Card
           v-if="viewMode === 'card'"
           :loading="isLoading"
@@ -287,10 +298,12 @@ import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vu
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import SteamNowPlaying from "~/components/panel/SteamNowPlaying.vue";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
+import { logPanelActivity } from "~/utils/panelActivity";
 import {
   batchDeleteUserListGames,
   usePanelBulkEdit,
@@ -357,6 +370,11 @@ const {
   paginatedItems,
   totalCount,
 } = usePanelListPagination(games);
+
+/** Tek oyun → üstte full banner; grid’de tekrar etme */
+const soloPlayingBanner = computed(() =>
+  !isLoading.value && games.value.length === 1 ? games.value[0] : null
+);
 
 const showToast = (game: any, msg: string) => {
   if (toastTimer) clearTimeout(toastTimer);
@@ -456,10 +474,18 @@ const addGameToDb = async () => {
       "current_games"
     );
 
+    const isPublic = Boolean(_store.user?.activityPublic);
     for (const game of selectedGamesAfterResearch.value) {
       await addDoc(gamesCol, {
         ...game,
         createdAt: serverTimestamp(),
+      });
+      await logPanelActivity($firestore, _store.user.uid, {
+        type: "playing_add",
+        title: "Şu an oynadıklarıma eklendi",
+        gameName: game.name,
+        cover: resolveGameCardImage(game) || null,
+        isPublic,
       });
     }
 
@@ -557,6 +583,13 @@ const confirmCompleteGame = async () => {
       );
     }
     await deleteDoc(gameDoc($firestore, uid, "current_games", firestoreId));
+    await logPanelActivity($firestore, uid, {
+      type: "completed",
+      title: "Oyun bitirildi",
+      gameName: game.name,
+      cover: resolveGameCardImage(game) || null,
+      isPublic: Boolean(_store.user?.activityPublic),
+    });
 
     completeDialog.value = false;
     const snapshot = { ...game };
@@ -764,4 +797,5 @@ onMounted(() => {
   margin-top: 1.25rem;
   width: 100%;
 }
+
 </style>

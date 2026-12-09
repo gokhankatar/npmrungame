@@ -250,6 +250,8 @@ import { isAbortError } from "~/utils/isAbortError";
 import { getGameTimestampMs, isFinishedThisYear } from "~/utils/gameYear";
 import { openGameDetail } from "~/utils/openGameDetail";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
+import { resolveGameCardImage } from "~/composables/data/handleData";
+import { logPanelActivity } from "~/utils/panelActivity";
 import {
   DEFAULT_YEARLY_GAME_GOAL,
   MAX_YEARLY_GAME_GOAL,
@@ -434,6 +436,7 @@ const addGameToDb = async () => {
       "completed_games"
     );
 
+    const isPublic = Boolean(_store.user?.activityPublic);
     for (const game of selectedGamesAfterResearch.value) {
       const payload = {
         ...game,
@@ -442,6 +445,13 @@ const addGameToDb = async () => {
       // Bu yıl bitenler + genel bitirdiklerim (her oyuncu)
       await addDoc(yearCol, payload);
       await addDoc(completedCol, payload);
+      await logPanelActivity($firestore, _store.user.uid, {
+        type: "year_add",
+        title: "Bu yıl listesine eklendi",
+        gameName: game.name,
+        cover: resolveGameCardImage(game) || null,
+        isPublic,
+      });
     }
 
     selectedGamesAfterResearch.value = [];

@@ -81,12 +81,14 @@ export function steamCoverCandidates(
   appId: number | string,
   opts?: { iconHash?: string | null; storeHeaderUrl?: string | null }
 ) {
+  // Önce yatay (header/hero) — recent/wishlist kartları 16:9; portrait sonda
   const list = [
     opts?.storeHeaderUrl || "",
-    steamLibraryPortraitUrl(appId),
     steamHeaderUrl(appId),
     steamLibraryHeroUrl(appId),
     steamCapsuleUrl(appId),
+    `${STEAM_CDN}/${appId}/capsule_616x353.jpg`,
+    steamLibraryPortraitUrl(appId),
     steamIconUrl(appId, opts?.iconHash) || "",
   ].filter(Boolean);
   return [...new Set(list)];

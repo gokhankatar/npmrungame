@@ -1,6 +1,10 @@
 import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import store from "~/store/store";
 import {
+  clampMonthlyGameGoal,
+  resolveMonthlyGameGoal,
+} from "~/utils/monthlyGoal";
+import {
   clampYearlyGameGoal,
   resolveYearlyGameGoal,
 } from "~/utils/yearlyGoal";
@@ -12,6 +16,8 @@ export type UserProfilePatch = {
   avatarUrl?: string | null;
   username?: string;
   yearlyGameGoal?: number;
+  monthlyGameGoal?: number;
+  activityPublic?: boolean;
 };
 
 const AVATAR_BUCKET = "npmrungame_avatars";
@@ -44,6 +50,14 @@ export function useUserProfile() {
     resolveYearlyGameGoal(user.value?.yearlyGameGoal)
   );
 
+  const monthlyGameGoal = computed(() =>
+    resolveMonthlyGameGoal(user.value?.monthlyGameGoal)
+  );
+
+  const activityPublic = computed(() =>
+    Boolean(user.value?.activityPublic)
+  );
+
   async function patchProfile(patch: UserProfilePatch) {
     const uid = user.value?.uid;
     if (!uid || !$firestore) throw new Error("Oturum bulunamadı");
@@ -62,6 +76,12 @@ export function useUserProfile() {
       if (patch.yearlyGameGoal !== undefined) {
         payload.yearlyGameGoal = clampYearlyGameGoal(patch.yearlyGameGoal);
       }
+      if (patch.monthlyGameGoal !== undefined) {
+        payload.monthlyGameGoal = clampMonthlyGameGoal(patch.monthlyGameGoal);
+      }
+      if (patch.activityPublic !== undefined) {
+        payload.activityPublic = Boolean(patch.activityPublic);
+      }
       if (patch.avatarUrl === null) payload.avatarUrl = deleteField();
       else if (patch.avatarUrl !== undefined) payload.avatarUrl = patch.avatarUrl;
 
@@ -77,6 +97,12 @@ export function useUserProfile() {
       if (patch.username !== undefined) nextUser.username = payload.username;
       if (patch.yearlyGameGoal !== undefined) {
         nextUser.yearlyGameGoal = payload.yearlyGameGoal;
+      }
+      if (patch.monthlyGameGoal !== undefined) {
+        nextUser.monthlyGameGoal = payload.monthlyGameGoal;
+      }
+      if (patch.activityPublic !== undefined) {
+        nextUser.activityPublic = payload.activityPublic;
       }
       if (patch.avatarUrl === null) delete nextUser.avatarUrl;
       else if (patch.avatarUrl !== undefined) nextUser.avatarUrl = patch.avatarUrl;
@@ -140,6 +166,8 @@ export function useUserProfile() {
     displayName,
     avatarSrc,
     yearlyGameGoal,
+    monthlyGameGoal,
+    activityPublic,
     saving,
     uploading,
     error,

@@ -22,6 +22,7 @@
     "nuxt-swiper": "^2.0.1",
     "pinia": "^3.0.3",
     "pinia-plugin-persistedstate": "^4.5.0",
+    "psn-api": "^2.18.1",
     "three": "^0.181.2",
     "vanta": "^0.5.24",
     "vue": "^3.5.22",

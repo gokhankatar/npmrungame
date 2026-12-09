@@ -1,4 +1,5 @@
 import {
+  fetchSteamStoreHeader,
   requireSteamId,
   steamCoverCandidates,
   steamGet,
@@ -27,19 +28,42 @@ export default defineEventHandler(async (event) => {
       { steamid: steamId, count: 12 }
     );
 
-    const games = (data.response?.games || []).map((g) => {
-      const iconUrl = steamIconUrl(g.appid, g.img_icon_url);
-      const coverUrls = steamCoverCandidates(g.appid, {
+    const raw = data.response?.games || [];
+
+    // Yeni oyunlarda klasik CDN header.jpg yok — store’dan hash’li kapak (ilk 8)
+    const headerById = new Map<number, string>();
+    const needHeader = raw.slice(0, 8);
+    for (let i = 0; i < needHeader.length; i += 4) {
+      const batch = needHeader.slice(i, i + 4);
+      const rows = await Promise.all(
+        batch.map(async (g) => {
+          const id = Number(g.appid || 0);
+          if (!id) return null;
+          const url = await fetchSteamStoreHeader(id);
+          return url ? ([id, url] as const) : null;
+        })
+      );
+      for (const row of rows) {
+        if (row) headerById.set(row[0], row[1]);
+      }
+    }
+
+    const games = raw.map((g) => {
+      const appId = Number(g.appid || 0);
+      const iconUrl = steamIconUrl(appId, g.img_icon_url);
+      const storeHeader = headerById.get(appId) || null;
+      const coverUrls = steamCoverCandidates(appId, {
         iconHash: g.img_icon_url,
+        storeHeaderUrl: storeHeader,
       });
       return {
-        appId: g.appid,
-        name: g.name || `App ${g.appid}`,
+        appId,
+        name: g.name || `App ${appId}`,
         playtime2WeeksMin: g.playtime_2weeks || 0,
         playtimeForeverMin: g.playtime_forever || 0,
         iconUrl,
-        capsuleUrl: coverUrls[2] || coverUrls[0] || "",
-        headerUrl: coverUrls[0] || "",
+        capsuleUrl: coverUrls[1] || coverUrls[0] || "",
+        headerUrl: storeHeader || coverUrls[0] || "",
         coverUrls,
       };
     });
