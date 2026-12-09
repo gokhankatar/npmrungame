@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addDoc, serverTimestamp } from "firebase/firestore";
+import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
@@ -24,10 +24,20 @@ type Suggestion = {
   coverUrls?: string[];
 };
 
-const props = defineProps<{
-  /** Bitirdiklerim listesi — eşleşme / exclude */
-  completedGames: any[];
-}>();
+const props = withDefaults(
+  defineProps<{
+    /** Bu sayfadaki liste — eşleşme / exclude (Bitirdiklerim veya Bu yıl) */
+    completedGames: any[];
+    /** Hesap ayarı açık olsa bile otomatik ekleme (bu yıl sayfasında kapalı) */
+    autoAddEnabled?: boolean;
+    /** year: metin “bu yıla ekle”; completed: bitirdiklerime */
+    variant?: "completed" | "year";
+  }>(),
+  {
+    autoAddEnabled: true,
+    variant: "completed",
+  }
+);
 
 const emit = defineEmits<{
   added: [];
@@ -46,13 +56,39 @@ const dismissed = ref<Set<number>>(new Set());
 const panelHidden = ref(false);
 const scanned = ref(0);
 const autoRan = ref(false);
+/** Firestore’daki bitirdiklerim + bu yıl (çift öneri / çift yazma engeli) */
+const remoteCompleted = ref<any[]>([]);
+const remoteYear = ref<any[]>([]);
 
 const steamId = computed(() =>
   String(_store.user?.steamId || "").trim()
 );
 const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
 const autoAdd = computed(
-  () => Boolean(_store.user?.steamAutoAddCompleted)
+  () =>
+    props.autoAddEnabled !== false &&
+    Boolean(_store.user?.steamAutoAddCompleted)
+);
+
+const titleText = computed(() =>
+  props.variant === "year"
+    ? tx("panel.steamSuggest.titleYear")
+    : tx("panel.steamSuggest.title")
+);
+const subtitleText = computed(() =>
+  props.variant === "year"
+    ? tx("panel.steamSuggest.subtitleYear")
+    : tx("panel.steamSuggest.subtitle")
+);
+const addOneText = computed(() =>
+  props.variant === "year"
+    ? tx("panel.steamSuggest.addOneYear")
+    : tx("panel.steamSuggest.addOne")
+);
+const addAllText = computed(() =>
+  props.variant === "year"
+    ? tx("panel.steamSuggest.addAllYear")
+    : tx("panel.steamSuggest.addAll")
 );
 
 const visible = computed(() =>
@@ -125,23 +161,60 @@ function savePanelHidden(uid: string) {
   localStorage.setItem(panelHiddenKey(uid), panelHidden.value ? "1" : "0");
 }
 
+function gameMatchesSuggestion(g: any, s: Suggestion) {
+  const app = extractSteamAppId(g) || Number(g?.steamAppId || 0) || null;
+  if (app && Number(app) === s.appId) return true;
+  if (g?.name && namesLikelyMatch(String(g.name), s.name)) return true;
+  return false;
+}
+
+function inList(list: any[], s: Suggestion) {
+  return list.some((g) => gameMatchesSuggestion(g, s));
+}
+
+/** completed: her iki liste; year: sadece bu yıl — bitirdiklerimde olup yılda olmayanlar da önerilir */
+function excludeGamesForSuggest() {
+  if (props.variant === "year") {
+    return [...props.completedGames, ...remoteYear.value];
+  }
+  return [
+    ...props.completedGames,
+    ...remoteCompleted.value,
+    ...remoteYear.value,
+  ];
+}
+
 function alreadyCompleted(s: Suggestion) {
-  return props.completedGames.some((g) => {
-    const app = extractSteamAppId(g) || Number(g?.steamAppId || 0) || null;
-    if (app && Number(app) === s.appId) return true;
-    if (g?.name && namesLikelyMatch(String(g.name), s.name)) return true;
-    return false;
-  });
+  return excludeGamesForSuggest().some((g) => gameMatchesSuggestion(g, s));
 }
 
 function excludeAppIds() {
   const ids = new Set<number>();
-  for (const g of props.completedGames) {
+  for (const g of excludeGamesForSuggest()) {
     const app = extractSteamAppId(g) || Number(g?.steamAppId || 0) || 0;
     if (app > 0) ids.add(app);
   }
   for (const id of dismissed.value) ids.add(id);
   return [...ids];
+}
+
+async function loadLinkedLists(uid: string) {
+  if (!$firestore) {
+    remoteCompleted.value = [];
+    remoteYear.value = [];
+    return;
+  }
+  try {
+    const [completedSnap, yearSnap] = await Promise.all([
+      getDocs(gamesCollection($firestore, uid, "completed_games")),
+      getDocs(gamesCollection($firestore, uid, "target_2026_games")),
+    ]);
+    remoteCompleted.value = completedSnap.docs.map((d) => d.data());
+    remoteYear.value = yearSnap.docs.map((d) => d.data());
+  } catch {
+    remoteCompleted.value = [];
+    remoteYear.value = [];
+  }
 }
 
 function reasonLabel(s: Suggestion) {
@@ -193,12 +266,40 @@ async function persistSuggestion(s: Suggestion) {
   }
 
   const payload = toPayload(s);
-  await addDoc(gamesCollection($firestore, uid, "completed_games"), payload);
-  if (shouldMirrorToThisYearList()) {
-    await addDoc(
-      gamesCollection($firestore, uid, "target_2026_games"),
-      payload
-    );
+  const hasCompleted = inList(remoteCompleted.value, s);
+  const hasYear = inList(remoteYear.value, s);
+
+  if (props.variant === "year") {
+    // Sadece Ekle ile: önce bu yıl, yoksa bitirdiklerim
+    if (!hasYear) {
+      await addDoc(
+        gamesCollection($firestore, uid, "target_2026_games"),
+        payload
+      );
+      remoteYear.value = [...remoteYear.value, payload];
+    }
+    if (!hasCompleted) {
+      await addDoc(
+        gamesCollection($firestore, uid, "completed_games"),
+        payload
+      );
+      remoteCompleted.value = [...remoteCompleted.value, payload];
+    }
+  } else {
+    if (!hasCompleted) {
+      await addDoc(
+        gamesCollection($firestore, uid, "completed_games"),
+        payload
+      );
+      remoteCompleted.value = [...remoteCompleted.value, payload];
+    }
+    if (shouldMirrorToThisYearList() && !hasYear) {
+      await addDoc(
+        gamesCollection($firestore, uid, "target_2026_games"),
+        payload
+      );
+      remoteYear.value = [...remoteYear.value, payload];
+    }
   }
   removeSuggestion(s.appId);
   return true;
@@ -271,6 +372,7 @@ async function loadSuggestions() {
   errorMsg.value = "";
   loadDismissed(uid);
   loadPanelHidden(uid);
+  await loadLinkedLists(uid);
 
   try {
     const res = await $fetch<{
@@ -359,8 +461,8 @@ watch(
         <div class="scs__title">
           <v-icon icon="mdi-steam" size="20" />
           <div>
-            <strong>{{ tx("panel.steamSuggest.title") }}</strong>
-            <p>{{ tx("panel.steamSuggest.subtitle") }}</p>
+            <strong>{{ titleText }}</strong>
+            <p>{{ subtitleText }}</p>
           </div>
         </div>
         <div class="scs__actions">
@@ -383,7 +485,7 @@ watch(
             {{
               addingAll
                 ? tx("panel.steamSuggest.adding")
-                : tx("panel.steamSuggest.addAll")
+                : addAllText
             }}
           </button>
           <button
@@ -434,7 +536,7 @@ watch(
               {{
                 addingId === s.appId
                   ? tx("panel.steamSuggest.adding")
-                  : tx("panel.steamSuggest.addOne")
+                  : addOneText
               }}
             </button>
             <button

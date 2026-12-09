@@ -1,17 +1,11 @@
-type YtSearchItem = {
-  id?: { videoId?: string };
-  snippet?: {
-    title?: string;
-    description?: string;
-    publishedAt?: string;
-    thumbnails?: {
-      medium?: { url?: string };
-      high?: { url?: string };
-      maxres?: { url?: string };
-    };
-  };
-};
+import {
+  fetchChannelHub,
+  throwYoutubeUpstreamError,
+  ytCacheGet,
+  ytCacheSet,
+} from "../utils/youtubeApi";
 
+/** search.list kullanmaz — hub uploads playlist üzerinden (düşük kota). */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
   const apiKey = String(config.youtube_api_key || "").trim();
@@ -25,6 +19,8 @@ export default defineEventHandler(async (event) => {
     12,
     Math.max(1, Number(q.maxResults) || 6)
   );
+  const fresh =
+    q.fresh === "1" || q.fresh === "true" || q.fresh === true;
 
   if (!channelId || !apiKey) {
     throw createError({
@@ -34,54 +30,34 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  const thinKey = `yt:videos:${channelId}:${order}:${maxResults}`;
+  if (!fresh) {
+    const cached = ytCacheGet<{ success: true; videos: unknown[] }>(thinKey);
+    if (cached) return cached;
+  }
+
   try {
-    const data = await $fetch<{ items?: YtSearchItem[] }>(
-      "https://www.googleapis.com/youtube/v3/search",
-      {
-        params: {
-          part: "snippet",
-          channelId,
-          order,
-          type: "video",
-          maxResults,
-          key: apiKey,
-        },
-        timeout: 12_000,
-      }
-    );
-
-    const videos = (data.items || [])
-      .map((item) => {
-        const id = String(item.id?.videoId || "").trim();
-        if (!id) return null;
-        const sn = item.snippet || {};
-        const thumb =
-          sn.thumbnails?.maxres?.url ||
-          sn.thumbnails?.high?.url ||
-          sn.thumbnails?.medium?.url ||
-          `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
-        return {
-          id,
-          title: String(sn.title || "Video").trim(),
-          description: String(sn.description || "").trim(),
-          publishedAt: sn.publishedAt || null,
-          thumb,
-          url: `https://www.youtube.com/watch?v=${id}`,
-        };
-      })
-      .filter(Boolean);
-
-    return { success: true, videos };
-  } catch (error: any) {
-    throw createError({
-      statusCode: error?.statusCode || 502,
-      statusMessage: "YouTube videoları alınamadı",
-      data: {
-        message:
-          error?.data?.error?.message ||
-          error?.message ||
-          "Trend videolar yüklenemedi.",
-      },
+    const hub = await fetchChannelHub({
+      apiKey,
+      channelId,
+      listSize: maxResults,
+      fresh: Boolean(fresh),
     });
+    const videos = (
+      order === "date" ? hub.recentVideos : hub.popularVideos
+    ).map((v) => ({
+      id: v.id,
+      title: v.title,
+      description: "",
+      publishedAt: v.publishedAt,
+      thumb: v.thumb,
+      url: v.url,
+    }));
+    const payload = { success: true as const, videos };
+    ytCacheSet(thinKey, payload);
+    return payload;
+  } catch (error: any) {
+    if (error?.statusCode && error?.data) throw error;
+    throwYoutubeUpstreamError(error, "YouTube videoları alınamadı");
   }
 });

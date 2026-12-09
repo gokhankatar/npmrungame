@@ -19,6 +19,8 @@
     </v-col>
 
     <v-col cols="12" lg="10">
+      <SteamWishlistSuggestions :radar-games="games" />
+
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
         :selected-count="selectedCount"
@@ -97,6 +99,7 @@ import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelRadarList from "~/components/panel/PanelRadarList.vue";
+import SteamWishlistSuggestions from "~/components/panel/SteamWishlistSuggestions.vue";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import {

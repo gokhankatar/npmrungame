@@ -364,40 +364,43 @@ async function saveTodaySnapshot(payload: {
   }
 }
 
-async function loadAll() {
+async function loadAll(opts?: { fresh?: boolean }) {
   if (!linked.value) return;
   loading.value = true;
   errorMsg.value = "";
   try {
-    const [statsRes, popularRes, recentRes, insightsRes] = await Promise.all([
-      $fetch<{ data?: ChannelStats }>("/api/youtube/channel-stats", {
-        query: { channelId: channelId.value },
-      }),
-      $fetch<{ videos?: YtVideo[] }>("/api/youtube-videos", {
-        query: { channelId: channelId.value, maxResults: 9, order: "viewCount" },
-      }),
-      $fetch<{ videos?: YtVideo[] }>("/api/youtube-videos", {
-        query: { channelId: channelId.value, maxResults: 9, order: "date" },
-      }),
-      $fetch<{ data?: ChannelInsights | null }>("/api/youtube/channel-insights", {
-        query: { channelId: channelId.value, recent: 10 },
-      }),
-    ]);
+    // Tek istek ≈ 3 kota (eski 4 paralel search ~300 kota → günlük 429)
+    const hubRes = await $fetch<{
+      data?: {
+        channel?: ChannelStats;
+        insights?: ChannelInsights | null;
+        popularVideos?: YtVideo[];
+        recentVideos?: YtVideo[];
+      };
+    }>("/api/youtube/channel-hub", {
+      query: {
+        channelId: channelId.value,
+        maxResults: 9,
+        ...(opts?.fresh ? { fresh: "1" } : {}),
+      },
+    });
+
+    const hub = hubRes.data;
     avatarBroken.value = false;
-    channel.value = statsRes.data || {
+    channel.value = hub?.channel || {
       channelId: channelId.value,
       title: user.value?.youtubeTitle,
       thumb: user.value?.youtubeThumb,
       customUrl: user.value?.youtubeCustomUrl,
     };
-    insights.value = insightsRes.data || null;
-    if (videoTab.value === "recent") {
-      videos.value = recentRes.videos || [];
-    } else {
-      videos.value = popularRes.videos || [];
-    }
-    (loadAll as any)._popular = popularRes.videos || [];
-    (loadAll as any)._recent = recentRes.videos || [];
+    insights.value = hub?.insights || null;
+
+    const popular = hub?.popularVideos || [];
+    const recent = hub?.recentVideos || [];
+    (loadAll as any)._popular = popular;
+    (loadAll as any)._recent = recent;
+    videos.value =
+      videoTab.value === "recent" ? recent : popular;
 
     const st = insights.value?.statistics;
     if (st) {
@@ -411,8 +414,22 @@ async function loadAll() {
       await loadSnapshots();
     }
   } catch (e: any) {
-    errorMsg.value =
-      e?.data?.message || e?.message || tx("panel.youtube.loadFail");
+    const code = e?.data?.code || "";
+    const status = Number(e?.statusCode || e?.status || 0);
+    const raw = String(e?.data?.message || e?.message || "");
+    const isQuota =
+      code === "youtube_quota" ||
+      status === 429 ||
+      raw.toLowerCase().includes("quota");
+    const isMissingChannel =
+      code === "youtube_channel_missing" ||
+      status === 422 ||
+      raw.toLowerCase().includes("channelid");
+    errorMsg.value = isQuota
+      ? tx("panel.youtube.quotaFail")
+      : isMissingChannel
+        ? tx("panel.youtube.channelMissing")
+        : e?.data?.message || e?.message || tx("panel.youtube.loadFail");
   } finally {
     loading.value = false;
   }
@@ -475,7 +492,7 @@ async function loadFollowing(force = false) {
 
 function refreshHub() {
   if (hubTab.value === "following") loadFollowing(true);
-  else loadAll();
+  else loadAll({ fresh: true });
 }
 
 watch(hubTab, (tab) => {

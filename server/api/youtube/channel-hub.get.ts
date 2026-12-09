@@ -1,0 +1,46 @@
+import {
+  fetchChannelHub,
+  throwYoutubeUpstreamError,
+} from "../../utils/youtubeApi";
+
+/** Tek istek: kanal + insights + popüler/son videolar (search.list yok ≈ 3 kota). */
+export default defineEventHandler(async (event) => {
+  const config = useRuntimeConfig();
+  const apiKey = String(config.youtube_api_key || "").trim();
+  const q = getQuery(event);
+  const channelId = String(q.channelId || "").trim();
+  const fresh =
+    q.fresh === "1" || q.fresh === "true" || q.fresh === true;
+  const listSize = Math.min(12, Math.max(4, Number(q.maxResults) || 9));
+
+  if (!apiKey) {
+    throw createError({
+      statusCode: 500,
+      statusMessage: "YOUTUBE_API_KEY eksik",
+    });
+  }
+  if (!channelId.startsWith("UC") || channelId.length < 10) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Geçersiz channelId",
+    });
+  }
+
+  try {
+    const data = await fetchChannelHub({
+      apiKey,
+      channelId,
+      listSize,
+      fresh: Boolean(fresh),
+    });
+    return { success: true, data };
+  } catch (error: any) {
+    if (error?.statusCode && error?.data?.code === "youtube_quota") {
+      throw error;
+    }
+    if (error?.statusCode && error?.statusMessage) {
+      throw error;
+    }
+    throwYoutubeUpstreamError(error, "YouTube kanal hub alınamadı");
+  }
+});

@@ -65,6 +65,13 @@
         </div>
       </article>
 
+      <SteamCompletedSuggestions
+        :completed-games="games"
+        :auto-add-enabled="false"
+        variant="year"
+        @added="getGames"
+      />
+
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
         :selected-count="selectedCount"
@@ -230,6 +237,7 @@ import PanelListSort, {
   type PanelSortMode,
 } from "~/components/panel/PanelListSort.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import SteamCompletedSuggestions from "~/components/panel/SteamCompletedSuggestions.vue";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";

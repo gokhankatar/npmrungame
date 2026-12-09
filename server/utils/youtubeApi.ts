@@ -1,0 +1,375 @@
+/** YouTube Data API yardımcıları — kota dostu (search.list ≈ 100 birim). */
+
+type CacheEntry<T> = { expires: number; value: T };
+
+const memoryCache = new Map<string, CacheEntry<unknown>>();
+
+export const YT_HUB_CACHE_TTL_MS = 15 * 60 * 1000;
+
+export function ytCacheGet<T>(key: string): T | null {
+  const hit = memoryCache.get(key);
+  if (!hit) return null;
+  if (Date.now() > hit.expires) {
+    memoryCache.delete(key);
+    return null;
+  }
+  return hit.value as T;
+}
+
+export function ytCacheSet<T>(
+  key: string,
+  value: T,
+  ttlMs = YT_HUB_CACHE_TTL_MS
+) {
+  memoryCache.set(key, { expires: Date.now() + ttlMs, value });
+}
+
+export function ytCacheClear(prefix?: string) {
+  if (!prefix) {
+    memoryCache.clear();
+    return;
+  }
+  for (const key of memoryCache.keys()) {
+    if (key.startsWith(prefix)) memoryCache.delete(key);
+  }
+}
+
+export function isYoutubeQuotaError(error: any): boolean {
+  const status = Number(error?.statusCode || error?.status || 0);
+  const reason = String(
+    error?.data?.error?.errors?.[0]?.reason ||
+      error?.data?.error?.status ||
+      ""
+  ).toLowerCase();
+  const msg = String(
+    error?.data?.error?.message || error?.message || ""
+  ).toLowerCase();
+
+  if (status === 429) return true;
+  if (reason.includes("quota") || reason.includes("rate")) return true;
+  if (msg.includes("quota") || msg.includes("rate limit")) return true;
+  return false;
+}
+
+export function throwYoutubeUpstreamError(
+  error: any,
+  fallbackStatusMessage: string
+): never {
+  if (isYoutubeQuotaError(error)) {
+    throw createError({
+      statusCode: 429,
+      statusMessage: "YouTube API kotası doldu",
+      data: {
+        message:
+          "YouTube günlük API kotası doldu. Birkaç saat sonra veya yarın tekrar dene. (search.list çok kota yer — hub artık uploads playlist kullanıyor.)",
+        code: "youtube_quota",
+      },
+    });
+  }
+
+  throw createError({
+    statusCode: Number(error?.statusCode || error?.status || 502) || 502,
+    statusMessage: fallbackStatusMessage,
+    data: {
+      message:
+        error?.data?.error?.message ||
+        error?.message ||
+        fallbackStatusMessage,
+    },
+  });
+}
+
+function num(v: unknown) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+}
+
+function ratio(a: number, b: number) {
+  if (!b) return null;
+  return a / b;
+}
+
+export type YtHubVideo = {
+  id: string;
+  title: string;
+  thumb: string;
+  url: string;
+  publishedAt: string | null;
+  viewCount: number;
+  likeCount: number | null;
+  commentCount: number | null;
+};
+
+export type YtChannelHub = {
+  channel: {
+    channelId: string;
+    title: string | null;
+    customUrl: string | null;
+    description: string | null;
+    thumb: string | null;
+    url: string;
+    statistics: {
+      subscriberCount?: string;
+      viewCount?: string;
+      videoCount?: string;
+      hiddenSubscriberCount?: boolean;
+    } | null;
+  };
+  insights: {
+    channelAgeDays: number | null;
+    statistics: {
+      subscriberCount: number | null;
+      hiddenSubscriberCount: boolean;
+      viewCount: number;
+      videoCount: number;
+    };
+    ratios: {
+      viewsPerSubscriber: number | null;
+      viewsPerVideo: number | null;
+      subscribersPerVideo: number | null;
+      viewsPerDay: number | null;
+      subscribersPerDay: number | null;
+      recentAvgViews: number | null;
+      recentViewsShare: number | null;
+    };
+    recentVideos: YtHubVideo[];
+  };
+  popularVideos: YtHubVideo[];
+  recentVideos: YtHubVideo[];
+  cached: boolean;
+  scanned: number;
+};
+
+/**
+ * Tek istekte kanal + son yüklemeler + popüler (view sıralı).
+ * Kota: channels(1) + playlistItems(1) + videos(1) ≈ 3 birim (search yok).
+ */
+export async function fetchChannelHub(opts: {
+  apiKey: string;
+  channelId: string;
+  poolSize?: number;
+  listSize?: number;
+  fresh?: boolean;
+}): Promise<YtChannelHub> {
+  const channelId = opts.channelId;
+  const poolSize = Math.min(50, Math.max(12, opts.poolSize || 40));
+  const listSize = Math.min(12, Math.max(4, opts.listSize || 9));
+  const cacheKey = `yt:hub:${channelId}:${poolSize}:${listSize}`;
+
+  if (!opts.fresh) {
+    const cached = ytCacheGet<YtChannelHub>(cacheKey);
+    if (cached) return { ...cached, cached: true };
+  }
+
+  const channelRes = await $fetch<{
+    items?: Array<{
+      id?: string;
+      snippet?: {
+        title?: string;
+        customUrl?: string;
+        description?: string;
+        publishedAt?: string;
+        thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
+      };
+      statistics?: Record<string, string | boolean>;
+      contentDetails?: {
+        relatedPlaylists?: { uploads?: string };
+      };
+    }>;
+  }>("https://www.googleapis.com/youtube/v3/channels", {
+    query: {
+      part: "snippet,statistics,contentDetails",
+      id: channelId,
+      key: opts.apiKey,
+    },
+    timeout: 12_000,
+  });
+
+  const ch = channelRes.items?.[0];
+  if (!ch?.id) {
+    // 404 kullanma — istemci "Page not found: /api/..." sanıyor
+    throw createError({
+      statusCode: 422,
+      statusMessage: "YouTube kanalı bulunamadı",
+      data: {
+        message:
+          "Bu channelId ile kanal bulunamadı. Hesap → YouTube’u yeniden bağla (ID yanlış/eski olabilir).",
+        code: "youtube_channel_missing",
+      },
+    });
+  }
+
+  const uploadsId = String(
+    ch.contentDetails?.relatedPlaylists?.uploads || ""
+  ).trim();
+  if (!uploadsId) {
+    throw createError({
+      statusCode: 502,
+      statusMessage: "Uploads playlist yok",
+      data: { message: "Kanalın yükleme listesi alınamadı." },
+    });
+  }
+
+  const playlistRes = await $fetch<{
+    items?: Array<{
+      contentDetails?: { videoId?: string };
+      snippet?: { publishedAt?: string };
+    }>;
+  }>("https://www.googleapis.com/youtube/v3/playlistItems", {
+    query: {
+      part: "contentDetails,snippet",
+      playlistId: uploadsId,
+      maxResults: poolSize,
+      key: opts.apiKey,
+    },
+    timeout: 12_000,
+  });
+
+  const videoIds = (playlistRes.items || [])
+    .map((i) => String(i.contentDetails?.videoId || "").trim())
+    .filter(Boolean);
+
+  let pool: YtHubVideo[] = [];
+  if (videoIds.length) {
+    const vRes = await $fetch<{
+      items?: Array<{
+        id?: string;
+        snippet?: {
+          title?: string;
+          publishedAt?: string;
+          thumbnails?: { medium?: { url?: string }; high?: { url?: string } };
+        };
+        statistics?: {
+          viewCount?: string;
+          likeCount?: string;
+          commentCount?: string;
+        };
+      }>;
+    }>("https://www.googleapis.com/youtube/v3/videos", {
+      query: {
+        part: "snippet,statistics",
+        id: videoIds.join(","),
+        key: opts.apiKey,
+      },
+      timeout: 12_000,
+    });
+
+    pool = (vRes.items || []).map((v) => {
+      const id = String(v.id || "");
+      return {
+        id,
+        title: String(v.snippet?.title || "Video"),
+        thumb:
+          v.snippet?.thumbnails?.high?.url ||
+          v.snippet?.thumbnails?.medium?.url ||
+          `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
+        url: `https://www.youtube.com/watch?v=${id}`,
+        publishedAt: v.snippet?.publishedAt || null,
+        viewCount: num(v.statistics?.viewCount),
+        likeCount: v.statistics?.likeCount
+          ? num(v.statistics.likeCount)
+          : null,
+        commentCount: v.statistics?.commentCount
+          ? num(v.statistics.commentCount)
+          : null,
+      };
+    });
+  }
+
+  const recentVideos = [...pool]
+    .sort((a, b) => {
+      const ta = a.publishedAt ? Date.parse(a.publishedAt) : 0;
+      const tb = b.publishedAt ? Date.parse(b.publishedAt) : 0;
+      return tb - ta;
+    })
+    .slice(0, listSize);
+
+  const popularVideos = [...pool]
+    .sort((a, b) => b.viewCount - a.viewCount)
+    .slice(0, listSize);
+
+  const stats = ch.statistics || {};
+  const subs = stats.hiddenSubscriberCount
+    ? null
+    : num(stats.subscriberCount);
+  const views = num(stats.viewCount);
+  const videos = num(stats.videoCount);
+
+  const recentForInsights = recentVideos.slice(0, 10);
+  const recentViewsSum = recentForInsights.reduce(
+    (a, v) => a + v.viewCount,
+    0
+  );
+  const recentAvgViews = recentForInsights.length
+    ? recentViewsSum / recentForInsights.length
+    : null;
+
+  const channelAgeDays = (() => {
+    const raw = ch.snippet?.publishedAt;
+    if (!raw) return null;
+    const t = Date.parse(raw);
+    if (!Number.isFinite(t)) return null;
+    return Math.max(1, Math.round((Date.now() - t) / 86_400_000));
+  })();
+
+  const customUrl = ch.snippet?.customUrl || null;
+  const hub: YtChannelHub = {
+    channel: {
+      channelId: ch.id,
+      title: ch.snippet?.title || null,
+      customUrl,
+      description: ch.snippet?.description || null,
+      thumb:
+        ch.snippet?.thumbnails?.high?.url ||
+        ch.snippet?.thumbnails?.medium?.url ||
+        null,
+      url: customUrl
+        ? `https://www.youtube.com/${customUrl}`
+        : `https://www.youtube.com/channel/${ch.id}`,
+      statistics: {
+        subscriberCount:
+          stats.subscriberCount != null
+            ? String(stats.subscriberCount)
+            : undefined,
+        viewCount:
+          stats.viewCount != null ? String(stats.viewCount) : undefined,
+        videoCount:
+          stats.videoCount != null ? String(stats.videoCount) : undefined,
+        hiddenSubscriberCount: Boolean(stats.hiddenSubscriberCount),
+      },
+    },
+    insights: {
+      channelAgeDays,
+      statistics: {
+        subscriberCount: subs,
+        hiddenSubscriberCount: Boolean(stats.hiddenSubscriberCount),
+        viewCount: views,
+        videoCount: videos,
+      },
+      ratios: {
+        viewsPerSubscriber: ratio(views, subs || 0),
+        viewsPerVideo: ratio(views, videos),
+        subscribersPerVideo: ratio(subs || 0, videos),
+        viewsPerDay:
+          channelAgeDays != null ? ratio(views, channelAgeDays) : null,
+        subscribersPerDay:
+          channelAgeDays != null && subs != null
+            ? ratio(subs, channelAgeDays)
+            : null,
+        recentAvgViews,
+        recentViewsShare:
+          views > 0 && recentForInsights.length
+            ? (recentViewsSum / views) * 100
+            : null,
+      },
+      recentVideos: recentForInsights,
+    },
+    popularVideos,
+    recentVideos,
+    cached: false,
+    scanned: pool.length,
+  };
+
+  ytCacheSet(cacheKey, { ...hub, cached: true });
+  return hub;
+}

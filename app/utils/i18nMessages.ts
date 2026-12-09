@@ -141,8 +141,28 @@ export const messages: Record<Locale, Dict> = {
     "panel.steamSuggest.title": "Steam’den bitirme önerileri",
     "panel.steamSuggest.subtitle":
       "Şunları bitirdin gibi görünüyor — istersen Bitirdiklerime tek tıkla ekle.",
+    "panel.steamSuggest.titleYear": "Steam’den bu yıla öneriler",
+    "panel.steamSuggest.subtitleYear":
+      "Son oynadığın / başarımlı oyunlar — sadece Ekle dersen bu yıla (ve Bitirdiklerime) eklenir. Otomatik eklenmez.",
     "panel.steamSuggest.addOne": "Ekle",
+    "panel.steamSuggest.addOneYear": "Bu yıla ekle",
     "panel.steamSuggest.addAll": "Hepsini ekle",
+    "panel.steamSuggest.addAllYear": "Hepsini bu yıla ekle",
+    "panel.steamWishSuggest.title": "Steam istek listesi önerileri",
+    "panel.steamWishSuggest.subtitle":
+      "İstek listendekiler — Ekle dersen Bir ara oynayacaklarıma eklenir. Otomatik eklenmez.",
+    "panel.steamWishSuggest.addOne": "Bir ara listesine ekle",
+    "panel.steamWishSuggest.addAll": "Hepsini ekle",
+    "panel.steamWishSuggest.adding": "Ekleniyor…",
+    "panel.steamWishSuggest.remove": "Kaldır",
+    "panel.steamWishSuggest.hide": "Gizle",
+    "panel.steamWishSuggest.showAgain": "Steam istek listesinde oyunlar var",
+    "panel.steamWishSuggest.scanning": "İstek listesi yükleniyor…",
+    "panel.steamWishSuggest.empty": "Eklenecek istek listesi oyunu yok.",
+    "panel.steamWishSuggest.rescan": "Tekrar tara",
+    "panel.steamWishSuggest.loadFail": "İstek listesi alınamadı",
+    "panel.steamWishSuggest.addFail": "Listeye eklenemedi",
+    "panel.steamWishSuggest.fromWishlist": "Steam istek listesinden",
     "panel.steamSuggest.adding": "Ekleniyor…",
     "panel.steamSuggest.remove": "Kaldır",
     "panel.steamSuggest.removeHint":
@@ -180,6 +200,10 @@ export const messages: Record<Locale, Dict> = {
     "panel.youtube.refresh": "Yenile",
     "panel.youtube.loading": "YouTube yükleniyor…",
     "panel.youtube.loadFail": "YouTube verisi alınamadı",
+    "panel.youtube.quotaFail":
+      "YouTube günlük API kotası doldu. Birkaç saat sonra veya yarın tekrar dene.",
+    "panel.youtube.channelMissing":
+      "Bağlı YouTube kanalı bulunamadı. Hesap’tan YouTube’u kaldırıp yeniden bağla.",
     "panel.youtube.subs": "Abone",
     "panel.youtube.subsHidden": "Gizli",
     "panel.youtube.views": "İzlenme",
@@ -623,8 +647,28 @@ export const messages: Record<Locale, Dict> = {
     "panel.steamSuggest.title": "Steam completion suggestions",
     "panel.steamSuggest.subtitle":
       "These look finished — add them to Completed with one click.",
+    "panel.steamSuggest.titleYear": "Steam suggestions for this year",
+    "panel.steamSuggest.subtitleYear":
+      "Recently played / high-achievement games — only added when you click Add. Nothing is auto-added.",
     "panel.steamSuggest.addOne": "Add",
+    "panel.steamSuggest.addOneYear": "Add to this year",
     "panel.steamSuggest.addAll": "Add all",
+    "panel.steamSuggest.addAllYear": "Add all to this year",
+    "panel.steamWishSuggest.title": "Steam wishlist suggestions",
+    "panel.steamWishSuggest.subtitle":
+      "From your wishlist — Add puts them on To-play. Nothing is auto-added.",
+    "panel.steamWishSuggest.addOne": "Add to to-play",
+    "panel.steamWishSuggest.addAll": "Add all",
+    "panel.steamWishSuggest.adding": "Adding…",
+    "panel.steamWishSuggest.remove": "Remove",
+    "panel.steamWishSuggest.hide": "Hide",
+    "panel.steamWishSuggest.showAgain": "Wishlist games available",
+    "panel.steamWishSuggest.scanning": "Loading wishlist…",
+    "panel.steamWishSuggest.empty": "No wishlist games left to add.",
+    "panel.steamWishSuggest.rescan": "Scan again",
+    "panel.steamWishSuggest.loadFail": "Could not load wishlist",
+    "panel.steamWishSuggest.addFail": "Could not add to list",
+    "panel.steamWishSuggest.fromWishlist": "From Steam wishlist",
     "panel.steamSuggest.adding": "Adding…",
     "panel.steamSuggest.remove": "Remove",
     "panel.steamSuggest.removeHint":
@@ -662,6 +706,10 @@ export const messages: Record<Locale, Dict> = {
     "panel.youtube.refresh": "Refresh",
     "panel.youtube.loading": "Loading YouTube…",
     "panel.youtube.loadFail": "Could not load YouTube data",
+    "panel.youtube.quotaFail":
+      "YouTube daily API quota is exhausted. Try again in a few hours or tomorrow.",
+    "panel.youtube.channelMissing":
+      "Connected YouTube channel was not found. Disconnect and reconnect YouTube in Account.",
     "panel.youtube.subs": "Subscribers",
     "panel.youtube.subsHidden": "Hidden",
     "panel.youtube.views": "Views",

@@ -1,7 +1,16 @@
+import {
+  throwYoutubeUpstreamError,
+  ytCacheGet,
+  ytCacheSet,
+} from "../../utils/youtubeApi";
+
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
   const apiKey = String(config.youtube_api_key || "").trim();
-  const channelId = String(getQuery(event).channelId || "").trim();
+  const q = getQuery(event);
+  const channelId = String(q.channelId || "").trim();
+  const fresh =
+    q.fresh === "1" || q.fresh === "true" || q.fresh === true;
 
   if (!apiKey) {
     throw createError({
@@ -14,6 +23,12 @@ export default defineEventHandler(async (event) => {
       statusCode: 400,
       statusMessage: "Geçersiz channelId",
     });
+  }
+
+  const cacheKey = `yt:stats:${channelId}`;
+  if (!fresh) {
+    const cached = ytCacheGet<{ success: true; data: unknown }>(cacheKey);
+    if (cached) return cached;
   }
 
   try {
@@ -29,7 +44,7 @@ export default defineEventHandler(async (event) => {
         statistics?: Record<string, string | boolean>;
       }>;
     }>("https://www.googleapis.com/youtube/v3/channels", {
-      params: {
+      query: {
         part: "snippet,statistics",
         id: channelId,
         key: apiKey,
@@ -42,8 +57,8 @@ export default defineEventHandler(async (event) => {
       return { success: true, data: null };
     }
 
-    return {
-      success: true,
+    const payload = {
+      success: true as const,
       data: {
         channelId: item.id,
         title: item.snippet?.title || null,
@@ -59,13 +74,12 @@ export default defineEventHandler(async (event) => {
           : `https://www.youtube.com/channel/${item.id}`,
       },
     };
+    ytCacheSet(cacheKey, payload);
+    return payload;
   } catch (error: any) {
-    throw createError({
-      statusCode: error?.statusCode || 502,
-      statusMessage: "YouTube kanal istatistikleri alınamadı",
-      data: {
-        message: error?.data?.error?.message || error?.message,
-      },
-    });
+    throwYoutubeUpstreamError(
+      error,
+      "YouTube kanal istatistikleri alınamadı"
+    );
   }
 });
