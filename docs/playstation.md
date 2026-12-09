@@ -59,6 +59,15 @@ Kullanıcıya **NPSSO / ssocookie** demiyoruz. Hesap’ta 3 adımlı sihirbaz:
 - Bağlantı kodu (NPSSO) ≈ şifre; sunucuda tutulmaz, bir kez exchange
 - Kullanıcı istediği an bağlantıyı kaldırır
 
+## Oyuncu kartı (PNG)
+
+Hub’da **Oyuncu kartı hazırla** / özet’te **Yıl kartı**:
+- Bu yıl saat + oyun + (PSN) tarihli kupalar
+- 0–100 skor: **250+ saat → en az 80**; kalan 20 oyun/kupa/platin
+- S/A/B/C/D notu → paylaşılabilir PNG
+
+Saat yine lifetime-on-touched-titles tahmini (Sony/Steam yıllık saat vermiyor).
+
 ## Bilinçli ertelenen
 
 - Owner Oyuncular’da PSN rozeti / canlı presence

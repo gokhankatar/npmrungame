@@ -1,0 +1,88 @@
+/** Steam / PSN: bu yıl dokunulan oyunların lifetime saat tahmini */
+
+export type PlatformYearSlice = {
+  hoursApprox: number;
+  gamesTouched: number;
+};
+
+export type PlatformYearLeader = "steam" | "psn" | "tie" | "none";
+
+export function calendarYearBounds(year = new Date().getFullYear()) {
+  const startMs = new Date(year, 0, 1).getTime();
+  const endMs = new Date(year + 1, 0, 1).getTime();
+  return {
+    year,
+    startMs,
+    endMs,
+    startSec: Math.floor(startMs / 1000),
+    endSec: Math.floor(endMs / 1000),
+  };
+}
+
+/** ISO-8601 duration → saat (PT228H / P1DT12H…) */
+export function parsePlayDurationHours(raw: string | null | undefined) {
+  const s = String(raw || "").trim();
+  if (!s) return 0;
+  const m = s.match(
+    /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+  );
+  if (!m) return 0;
+  const days = Number(m[1] || 0);
+  const h = Number(m[2] || 0);
+  const min = Number(m[3] || 0);
+  const sec = Number(m[4] || 0);
+  return days * 24 + h + min / 60 + sec / 3600;
+}
+
+export function steamYearTouch(
+  games: Array<{
+    playtimeForeverMin?: number;
+    lastPlayed?: number;
+  }>,
+  year = new Date().getFullYear()
+): PlatformYearSlice {
+  const { startSec, endSec } = calendarYearBounds(year);
+  const touched = games.filter((g) => {
+    const lp = Number(g.lastPlayed || 0);
+    return lp >= startSec && lp < endSec;
+  });
+  const hoursApprox = Math.round(
+    touched.reduce((s, g) => s + Number(g.playtimeForeverMin || 0), 0) / 60
+  );
+  return { hoursApprox, gamesTouched: touched.length };
+}
+
+export function psnYearTouch(
+  titles: Array<{
+    playDuration?: string | null;
+    lastPlayedDateTime?: string | null;
+  }>,
+  year = new Date().getFullYear()
+): PlatformYearSlice {
+  const { startMs, endMs } = calendarYearBounds(year);
+  const touched = titles.filter((t) => {
+    const iso = String(t.lastPlayedDateTime || "").trim();
+    if (!iso) return false;
+    const ms = new Date(iso).getTime();
+    return Number.isFinite(ms) && ms >= startMs && ms < endMs;
+  });
+  const hoursApprox = Math.round(
+    touched.reduce((s, t) => s + parsePlayDurationHours(t.playDuration), 0)
+  );
+  return { hoursApprox, gamesTouched: touched.length };
+}
+
+export function pickPlatformYearLeader(
+  steam: PlatformYearSlice,
+  psn: PlatformYearSlice
+): PlatformYearLeader {
+  const s = steam.hoursApprox;
+  const p = psn.hoursApprox;
+  if (s <= 0 && p <= 0) {
+    if (steam.gamesTouched <= 0 && psn.gamesTouched <= 0) return "none";
+    if (steam.gamesTouched === psn.gamesTouched) return "tie";
+    return steam.gamesTouched > psn.gamesTouched ? "steam" : "psn";
+  }
+  if (s === p) return "tie";
+  return s > p ? "steam" : "psn";
+}

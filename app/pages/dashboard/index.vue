@@ -214,6 +214,16 @@ async function loadCounts() {
   }
 }
 
+type YearCardShareMode = "download" | "x" | "whatsapp" | "instagram";
+
+const periodSummaryRef = ref<{
+  buildYearCard?: (mode?: YearCardShareMode) => Promise<void> | void;
+} | null>(null);
+
+function triggerYearCard(mode: YearCardShareMode = "download") {
+  periodSummaryRef.value?.buildYearCard?.(mode);
+}
+
 onMounted(() => {
   loadCounts();
   loadSteamLive();
@@ -226,19 +236,104 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 <template>
   <div class="dash-home">
     <header class="dash-home__head">
-      <p class="dash-home__eyebrow">{{ tx("panel.home.eyebrow") }}</p>
-      <h1 class="dash-home__title">
-        {{ tx("panel.home.title") }}
-        <span v-if="displayName"> · {{ displayName }}</span>
-      </h1>
-      <p class="dash-home__sub">{{ tx("panel.home.subtitle") }}</p>
+      <div class="dash-home__head-row">
+        <div class="dash-home__intro">
+          <p class="dash-home__eyebrow">{{ tx("panel.home.eyebrow") }}</p>
+          <h1 class="dash-home__title">
+            {{ tx("panel.home.title") }}
+            <span v-if="displayName"> · {{ displayName }}</span>
+          </h1>
+          <p class="dash-home__sub">{{ tx("panel.home.subtitle") }}</p>
+        </div>
+        <v-menu location="bottom end" :offset="10">
+          <template #activator="{ props: menuProps }">
+            <button
+              v-bind="menuProps"
+              type="button"
+              class="dash-home__share-btn"
+            >
+              <span class="dash-home__share-btn__glow" aria-hidden="true" />
+              <span class="dash-home__share-btn__icon" aria-hidden="true">
+                <v-icon icon="mdi-card-account-details-outline" size="20" />
+              </span>
+              <span class="dash-home__share-btn__copy">
+                <small>{{ new Date().getFullYear() }}</small>
+                <strong>{{ tx("panel.home.yearCardBtn") }}</strong>
+              </span>
+              <v-icon
+                class="dash-home__share-btn__chev"
+                icon="mdi-chevron-down"
+                size="18"
+              />
+            </button>
+          </template>
+          <v-list
+            density="comfortable"
+            class="dash-home__share-menu"
+            min-width="248"
+          >
+            <v-list-item
+              class="dash-home__share-item"
+              @click="triggerYearCard('download')"
+            >
+              <template #prepend>
+                <span class="dash-home__share-ico dash-home__share-ico--dl">
+                  <v-icon icon="mdi-download" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardDownload")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="dash-home__share-item"
+              @click="triggerYearCard('x')"
+            >
+              <template #prepend>
+                <span class="dash-home__share-ico dash-home__share-ico--x">
+                  <v-icon icon="mdi-twitter" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareX")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="dash-home__share-item"
+              @click="triggerYearCard('whatsapp')"
+            >
+              <template #prepend>
+                <span class="dash-home__share-ico dash-home__share-ico--wa">
+                  <v-icon icon="mdi-whatsapp" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareWa")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="dash-home__share-item"
+              @click="triggerYearCard('instagram')"
+            >
+              <template #prepend>
+                <span class="dash-home__share-ico dash-home__share-ico--ig">
+                  <v-icon icon="mdi-instagram" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareIg")
+              }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+      </div>
     </header>
 
     <div class="dash-home__spotlight">
       <PanelSpotlight />
     </div>
 
-    <PanelPeriodSummary />
+    <PanelPeriodSummary ref="periodSummaryRef" />
     <PanelGoalsStreak />
     <PanelActivityFeed />
 
@@ -358,6 +453,19 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   padding: 0.35rem 0.35rem 2rem;
 }
 
+.dash-home__head-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 1.25rem;
+  flex-wrap: wrap;
+}
+
+.dash-home__intro {
+  min-width: 0;
+  flex: 1 1 16rem;
+}
+
 .dash-home__eyebrow {
   margin: 0;
   font-size: 0.7rem;
@@ -376,10 +484,175 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 
 .dash-home__sub {
   margin: 0.45rem 0 0;
-  max-width: 38rem;
+  max-width: 44rem;
   font-size: 0.9rem;
   line-height: 1.5;
   color: var(--panel-muted, #94a3b8);
+}
+
+.dash-home__share-btn {
+  --share-accent: #69f0ae;
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.2rem;
+  min-height: 3.05rem;
+  padding: 0.45rem 0.85rem 0.45rem 0.5rem;
+  border: 1px solid rgba(105, 240, 174, 0.42);
+  border-radius: 1rem;
+  background:
+    linear-gradient(135deg, rgba(105, 240, 174, 0.18), rgba(79, 195, 247, 0.08) 55%, rgba(12, 18, 32, 0.92)),
+    #0a1220;
+  color: #ecfdf5;
+  box-shadow:
+    0 0 0 1px rgba(105, 240, 174, 0.08) inset,
+    0 12px 28px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+
+.dash-home__share-btn:hover {
+  border-color: rgba(105, 240, 174, 0.72);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1px rgba(105, 240, 174, 0.14) inset,
+    0 16px 34px rgba(0, 0, 0, 0.34),
+    0 0 28px rgba(105, 240, 174, 0.16);
+}
+
+.dash-home__share-btn:active {
+  transform: translateY(0);
+}
+
+.dash-home__share-btn__glow {
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 70%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(105, 240, 174, 0.28),
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 0;
+  animation: dash-share-glow 3.2s ease-in-out infinite;
+}
+
+.dash-home__share-btn__icon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(160deg, #69f0ae, #1de9b6 55%, #00bfa5);
+  color: #04120a;
+  box-shadow: 0 6px 16px rgba(105, 240, 174, 0.35);
+}
+
+.dash-home__share-btn__copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  min-width: 0;
+  text-align: left;
+}
+
+.dash-home__share-btn__copy small {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(185, 246, 202, 0.78);
+}
+
+.dash-home__share-btn__copy strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+
+.dash-home__share-btn__chev {
+  position: relative;
+  z-index: 1;
+  color: rgba(185, 246, 202, 0.85);
+  opacity: 0.9;
+}
+
+.dash-home__share-menu {
+  margin-top: 0.15rem;
+  padding: 0.35rem !important;
+  border: 1px solid rgba(105, 240, 174, 0.18) !important;
+  border-radius: 0.95rem !important;
+  background:
+    linear-gradient(180deg, rgba(105, 240, 174, 0.06), transparent 40%),
+    #0b1220 !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+}
+
+.dash-home__share-item {
+  border-radius: 0.7rem !important;
+  min-height: 2.55rem !important;
+}
+
+.dash-home__share-item :deep(.v-list-item-title) {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.dash-home__share-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  margin-inline-end: 0.55rem;
+  border-radius: 0.55rem;
+  color: #ecfdf5;
+}
+
+.dash-home__share-ico--dl {
+  background: rgba(105, 240, 174, 0.18);
+  color: #69f0ae;
+}
+
+.dash-home__share-ico--x {
+  background: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+
+.dash-home__share-ico--wa {
+  background: rgba(37, 211, 102, 0.18);
+  color: #25d366;
+}
+
+.dash-home__share-ico--ig {
+  background: rgba(225, 48, 108, 0.18);
+  color: #f77737;
+}
+
+@keyframes dash-share-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(4px);
+  }
 }
 
 .dash-home__spotlight {

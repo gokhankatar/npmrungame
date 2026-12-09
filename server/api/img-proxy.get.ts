@@ -1,12 +1,24 @@
 /**
  * Uzak kapak görsellerini same-origin proxy’ler.
- * html-to-image / canvas için CORS engelini aşar (RAWG vb.).
+ * html-to-image / canvas için CORS engelini aşar (RAWG / PSN vb.).
  */
 const ALLOWED_HOSTS = new Set([
   "media.rawg.io",
   "images.igdb.com",
   "img.igdb.com",
 ]);
+
+function hostAllowed(hostname: string) {
+  const h = String(hostname || "").toLowerCase();
+  if (!h) return false;
+  if (ALLOWED_HOSTS.has(h)) return true;
+  return (
+    h === "playstation.com" ||
+    h.endsWith(".playstation.com") ||
+    h === "playstation.net" ||
+    h.endsWith(".playstation.net")
+  );
+}
 
 export default defineEventHandler(async (event) => {
   const q = getQuery(event);
@@ -25,7 +37,7 @@ export default defineEventHandler(async (event) => {
   if (!["http:", "https:"].includes(target.protocol)) {
     throw createError({ statusCode: 400, statusMessage: "invalid protocol" });
   }
-  if (!ALLOWED_HOSTS.has(target.hostname)) {
+  if (!hostAllowed(target.hostname)) {
     throw createError({ statusCode: 403, statusMessage: "host not allowed" });
   }
 

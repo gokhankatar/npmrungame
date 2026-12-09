@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { toPng } from "html-to-image";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -7,6 +8,14 @@ import {
   clearPortraitCoverFit,
   syncPortraitCoverFit,
 } from "~/utils/portraitCoverFit";
+import {
+  calendarYearBounds,
+  psnYearTouch,
+} from "~/utils/platformYearTouch";
+import {
+  scorePsnYear,
+  type YearTrophyCounts,
+} from "~/utils/psnYearScore";
 
 definePageMeta({
   layout: "panel",
@@ -498,6 +507,237 @@ watch(
   },
   { immediate: true }
 );
+
+const cardYear = computed(() => new Date().getFullYear());
+const yearPlay = computed(() => psnYearTouch(played.value, cardYear.value));
+
+const yearTrophies = ref<YearTrophyCounts>({
+  bronze: 0,
+  silver: 0,
+  gold: 0,
+  platinum: 0,
+});
+const yearTrophiesReady = ref(false);
+const cardBuilding = ref(false);
+const cardScanProgress = ref("");
+const cardExportRef = ref<HTMLElement | null>(null);
+/** Export’ta CORS yok: proxy → data URL */
+const cardCoverDataUrl = ref("");
+const cardAvatarDataUrl = ref("");
+
+async function remoteToDataUrl(url: string) {
+  const u = String(url || "").trim();
+  if (!u) return "";
+  if (u.startsWith("data:") || u.startsWith("/media/")) return u;
+  const proxy = `/api/img-proxy?url=${encodeURIComponent(u)}`;
+  try {
+    const res = await fetch(proxy);
+    if (!res.ok) return "";
+    const blob = await res.blob();
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return "";
+  }
+}
+
+function waitImg(el: HTMLImageElement | null) {
+  if (!el) return Promise.resolve();
+  if (el.complete && el.naturalWidth) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const done = () => resolve();
+    el.addEventListener("load", done, { once: true });
+    el.addEventListener("error", done, { once: true });
+    setTimeout(done, 2500);
+  });
+}
+
+const yearScore = computed(() =>
+  scorePsnYear({
+    yearHours: yearPlay.value.hoursApprox,
+    gamesTouched: yearPlay.value.gamesTouched,
+    trophies: yearTrophies.value,
+  })
+);
+
+const yearTrophyTotal = computed(
+  () =>
+    yearTrophies.value.bronze +
+    yearTrophies.value.silver +
+    yearTrophies.value.gold +
+    yearTrophies.value.platinum
+);
+
+const yearScoreGradeLabel = computed(() => {
+  const g = yearScore.value.grade;
+  if (g === "S") return tx("panel.psn.cardGradeS");
+  if (g === "A") return tx("panel.psn.cardGradeA");
+  if (g === "B") return tx("panel.psn.cardGradeB");
+  if (g === "C") return tx("panel.psn.cardGradeC");
+  return tx("panel.psn.cardGradeD");
+});
+
+const cardHoursLine = computed(() =>
+  tx("panel.psn.cardLineHours")
+    .replace("{h}", String(yearPlay.value.hoursApprox))
+    .replace("{y}", String(cardYear.value))
+);
+
+const cardGamesLine = computed(() =>
+  tx("panel.psn.cardLineGames")
+    .replace("{n}", String(yearPlay.value.gamesTouched))
+    .replace("{y}", String(cardYear.value))
+);
+
+const cardTrophiesLine = computed(() =>
+  tx("panel.psn.cardLineTrophies")
+    .replace("{n}", String(yearTrophyTotal.value))
+    .replace("{y}", String(cardYear.value))
+);
+
+function emptyYearTrophies(): YearTrophyCounts {
+  return { bronze: 0, silver: 0, gold: 0, platinum: 0 };
+}
+
+/** Bu yıl kazanılan kupalar — lastUpdated bu yılda olan başlıklardan earnedDateTime tarar */
+async function scanYearTrophies() {
+  const { startMs, endMs } = calendarYearBounds(cardYear.value);
+  const candidates = [...trophyTitles.value]
+    .filter((t) => {
+      if (!t.lastUpdatedDateTime) return false;
+      const ms = new Date(t.lastUpdatedDateTime).getTime();
+      return Number.isFinite(ms) && ms >= startMs && ms < endMs;
+    })
+    .sort((a, b) => {
+      const ta = a.lastUpdatedDateTime
+        ? new Date(a.lastUpdatedDateTime).getTime()
+        : 0;
+      const tb = b.lastUpdatedDateTime
+        ? new Date(b.lastUpdatedDateTime).getTime()
+        : 0;
+      return tb - ta;
+    })
+    .slice(0, 28);
+
+  const counts = emptyYearTrophies();
+  if (!candidates.length) {
+    yearTrophies.value = counts;
+    yearTrophiesReady.value = true;
+    return counts;
+  }
+
+  let done = 0;
+  const total = candidates.length;
+  const queue = [...candidates];
+  const concurrency = 3;
+
+  async function worker() {
+    while (queue.length) {
+      const title = queue.shift();
+      if (!title) return;
+      try {
+        const res = await $fetch<{
+          success: boolean;
+          data?: {
+            trophies?: Array<{
+              earned?: boolean;
+              earnedDateTime?: string | null;
+              trophyType?: string;
+            }>;
+          };
+          refreshedToken?: any;
+        }>("/api/psn/title-trophies", {
+          method: "POST",
+          body: {
+            ...authBody(),
+            npCommunicationId: title.npCommunicationId,
+            npServiceName: title.npServiceName,
+          },
+        });
+        await persistRefreshed(res.refreshedToken);
+        for (const t of res.data?.trophies || []) {
+          if (!t.earned || !t.earnedDateTime) continue;
+          const ms = new Date(t.earnedDateTime).getTime();
+          if (!Number.isFinite(ms) || ms < startMs || ms >= endMs) continue;
+          const typ = String(t.trophyType || "").toLowerCase();
+          if (typ === "platinum") counts.platinum += 1;
+          else if (typ === "gold") counts.gold += 1;
+          else if (typ === "silver") counts.silver += 1;
+          else counts.bronze += 1;
+        }
+      } catch {
+        /* tek başlık hatası kartı bozmasın */
+      } finally {
+        done += 1;
+        cardScanProgress.value = `${done}/${total}`;
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, total) }, () => worker())
+  );
+  yearTrophies.value = { ...counts };
+  yearTrophiesReady.value = true;
+  return counts;
+}
+
+async function buildPlayerCard() {
+  if (cardBuilding.value || !linked.value) return;
+  cardBuilding.value = true;
+  cardScanProgress.value = "";
+  yearTrophiesReady.value = false;
+  cardCoverDataUrl.value = "";
+  cardAvatarDataUrl.value = "";
+  try {
+    await scanYearTrophies();
+    cardScanProgress.value = tx("panel.psn.cardBuilding");
+    const [cover, avatar] = await Promise.all([
+      remoteToDataUrl(bannerCover.value),
+      remoteToDataUrl(avatarUrl.value),
+    ]);
+    cardCoverDataUrl.value = cover;
+    cardAvatarDataUrl.value = avatar;
+    await nextTick();
+    const root = cardExportRef.value;
+    if (!root) return;
+    const imgs = Array.from(root.querySelectorAll("img"));
+    await Promise.all(imgs.map((img) => waitImg(img)));
+    await new Promise((r) => setTimeout(r, 60));
+
+    // Google Fonts cssRules CORS patlıyor → skipFonts; yükseklik içeriğe göre
+    const rect = root.getBoundingClientRect();
+    const exportH = Math.max(520, Math.ceil(rect.height));
+    const dataUrl = await toPng(root, {
+      cacheBust: true,
+      pixelRatio: 2,
+      width: 720,
+      height: exportH,
+      backgroundColor: "#050a14",
+      style: { transform: "none", left: "0", top: "0" },
+      skipFonts: true,
+      filter: (node) => {
+        if (!(node instanceof HTMLElement)) return true;
+        return node.tagName !== "LINK";
+      },
+    });
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    a.download = `npmrungame-psn-${cardYear.value}-${onlineId.value || "player"}.png`;
+    a.click();
+  } catch (e) {
+    console.warn("[psn] player card failed", e);
+  } finally {
+    cardBuilding.value = false;
+    cardScanProgress.value = "";
+    cardCoverDataUrl.value = "";
+    cardAvatarDataUrl.value = "";
+  }
+}
 </script>
 
 <template>
@@ -507,16 +747,42 @@ watch(
         <PanelPageTitle :text="tx('panel.psn.title')" />
         <p class="psn-hub__sub">{{ tx("panel.psn.subtitle") }}</p>
       </div>
-      <button
-        v-if="linked"
-        type="button"
-        class="psn-btn"
-        :disabled="loading"
-        @click="loadHub"
-      >
-        <v-icon icon="mdi-refresh" size="18" />
-        {{ tx("panel.psn.refresh") }}
-      </button>
+      <div v-if="linked" class="psn-hub__actions">
+        <button
+          type="button"
+          class="psn-btn psn-btn--card"
+          :disabled="loading || cardBuilding"
+          @click="buildPlayerCard"
+        >
+          <v-progress-circular
+            v-if="cardBuilding"
+            indeterminate
+            size="16"
+            width="2"
+            color="#7ec8ff"
+          />
+          <v-icon v-else icon="mdi-card-account-details-outline" size="18" />
+          {{
+            cardBuilding
+              ? cardScanProgress
+                ? tx("panel.psn.cardScanning").replace(
+                    "{p}",
+                    cardScanProgress
+                  )
+                : tx("panel.psn.cardBuilding")
+              : tx("panel.psn.cardPrepare")
+          }}
+        </button>
+        <button
+          type="button"
+          class="psn-btn"
+          :disabled="loading || cardBuilding"
+          @click="loadHub"
+        >
+          <v-icon icon="mdi-refresh" size="18" />
+          {{ tx("panel.psn.refresh") }}
+        </button>
+      </div>
     </header>
 
     <PanelEmptyState
@@ -562,6 +828,7 @@ watch(
 
           <div class="psn-banner__stats">
             <div>
+              <v-icon icon="mdi-clock-outline" size="16" class="psn-banner__stat-ico" />
               <em>{{
                 formatHours(totalPlayHours) ||
                 (loading ? "…" : "—")
@@ -569,10 +836,12 @@ watch(
               <span>{{ tx("panel.psn.totalHours") }}</span>
             </div>
             <div>
+              <v-icon icon="mdi-gamepad-variant-outline" size="16" class="psn-banner__stat-ico" />
               <em>{{ played.length || trophyTitles.length || 0 }}</em>
               <span>{{ tx("panel.psn.gamesLabel") }}</span>
             </div>
             <div>
+              <v-icon icon="mdi-trophy-outline" size="16" class="psn-banner__stat-ico" />
               <em>{{ trophyLevel || "—" }}</em>
               <span>{{ tx("panel.psn.trophyLevel") }}</span>
             </div>
@@ -612,6 +881,94 @@ watch(
       </section>
 
       <p v-if="errorMsg" class="psn-err">{{ errorMsg }}</p>
+
+      <!-- PNG export: gizli, içerik yüksekliğinde oyuncu kartı -->
+      <div class="psn-card-export-wrap" aria-hidden="true">
+        <div ref="cardExportRef" class="psn-year-card">
+          <div class="psn-year-card__bg" aria-hidden="true">
+            <img v-if="cardCoverDataUrl" :src="cardCoverDataUrl" alt="" />
+            <div class="psn-year-card__veil" />
+          </div>
+          <div class="psn-year-card__inner">
+            <header class="psn-year-card__brand">
+              <img src="/media/brand/channel-avatar.jpg" alt="" />
+              <span>npmrungame</span>
+            </header>
+
+            <div class="psn-year-card__who">
+              <img
+                v-if="cardAvatarDataUrl"
+                :src="cardAvatarDataUrl"
+                alt=""
+              />
+              <div v-else class="psn-year-card__avfb">PS</div>
+              <div>
+                <strong>{{ onlineId || "PlayStation" }}</strong>
+                <p>
+                  {{
+                    tx("panel.psn.cardYearLine").replace(
+                      "{y}",
+                      String(cardYear)
+                    )
+                  }}
+                  <template v-if="isPlus"> · PS Plus</template>
+                </p>
+              </div>
+            </div>
+
+            <div class="psn-year-card__score">
+              <div class="psn-year-card__score-row">
+                <div class="psn-year-card__score-num">
+                  <em>{{ yearScore.score }}</em>
+                  <span>/100</span>
+                </div>
+                <div
+                  class="psn-year-card__grade"
+                  :data-grade="yearScore.grade"
+                >
+                  {{ yearScore.grade }} · {{ yearScoreGradeLabel }}
+                </div>
+              </div>
+              <p>{{ tx("panel.psn.cardScoreLabel") }}</p>
+              <small>{{ tx("panel.psn.cardScoreHow") }}</small>
+            </div>
+
+            <ul class="psn-year-card__lines">
+              <li>{{ cardHoursLine }}</li>
+              <li>{{ cardGamesLine }}</li>
+              <li>{{ cardTrophiesLine }}</li>
+            </ul>
+
+            <div class="psn-year-card__cups">
+              <span class="pt"
+                ><i />{{ yearTrophies.platinum }}
+                {{ tx("panel.psn.trophyPlatinum") }}</span
+              >
+              <span class="g"
+                ><i />{{ yearTrophies.gold }}
+                {{ tx("panel.psn.trophyGold") }}</span
+              >
+              <span class="s"
+                ><i />{{ yearTrophies.silver }}
+                {{ tx("panel.psn.trophySilver") }}</span
+              >
+              <span class="b"
+                ><i />{{ yearTrophies.bronze }}
+                {{ tx("panel.psn.trophyBronze") }}</span
+              >
+            </div>
+
+            <p class="psn-year-card__hint">
+              {{ tx("panel.psn.cardHint") }}
+            </p>
+
+            <footer class="psn-year-card__foot">
+              <span>npmrungame.com</span>
+              <span>{{ tx("panel.psn.cardTag") }}</span>
+            </footer>
+          </div>
+        </div>
+      </div>
 
       <div class="psn-tabs" role="tablist">
         <button
@@ -874,6 +1231,12 @@ watch(
   font-size: 0.88rem;
 }
 
+.psn-hub__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
 .psn-btn {
   display: inline-flex;
   align-items: center;
@@ -888,6 +1251,296 @@ watch(
   font-size: 0.82rem;
   font-weight: 750;
   cursor: pointer;
+}
+
+.psn-btn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.psn-btn--card {
+  border-color: rgba(105, 240, 174, 0.4);
+  background: rgba(105, 240, 174, 0.1);
+  color: #b9f6ca;
+}
+
+.psn-card-export-wrap {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 720px;
+  pointer-events: none;
+  opacity: 1;
+}
+
+.psn-year-card {
+  position: relative;
+  width: 720px;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+  color: #f1f5f9;
+  isolation: isolate;
+  background: #050a14;
+  font-family:
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+}
+
+.psn-year-card__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.psn-year-card__bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08);
+  filter: saturate(1.1);
+}
+
+.psn-year-card__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      165deg,
+      rgb(5 10 20 / 0.55) 0%,
+      rgb(5 10 20 / 0.84) 45%,
+      rgb(5 10 20 / 0.96) 100%
+    ),
+    radial-gradient(
+      ellipse 70% 50% at 85% 8%,
+      rgba(0, 112, 209, 0.35),
+      transparent 55%
+    );
+}
+
+.psn-year-card__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  box-sizing: border-box;
+  height: auto;
+  padding: 1.35rem 1.5rem 1.2rem;
+}
+
+.psn-year-card__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: #9fd4ff;
+}
+
+.psn-year-card__brand img {
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+
+.psn-year-card__who {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.psn-year-card__who img,
+.psn-year-card__avfb {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1rem;
+  object-fit: cover;
+  border: 2px solid rgba(126, 200, 255, 0.45);
+  flex-shrink: 0;
+}
+
+.psn-year-card__avfb {
+  display: grid;
+  place-items: center;
+  background: rgba(0, 112, 209, 0.25);
+  color: #7ec8ff;
+}
+
+.psn-year-card__who strong {
+  display: block;
+  font-size: 1.45rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.psn-year-card__who p {
+  margin: 0.2rem 0 0;
+  color: #94a3b8;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.psn-year-card__score {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(105, 240, 174, 0.35);
+  background: rgba(8, 20, 16, 0.55);
+}
+
+.psn-year-card__score-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 0.85rem;
+}
+
+.psn-year-card__score-num {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.psn-year-card__score-num em {
+  font-style: normal;
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #b9f6ca;
+}
+
+.psn-year-card__score-num span {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.psn-year-card__grade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  background: rgba(105, 240, 174, 0.18);
+  color: #69f0ae;
+}
+
+.psn-year-card__grade[data-grade="S"] {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fbbf24;
+}
+.psn-year-card__grade[data-grade="A"] {
+  color: #69f0ae;
+}
+.psn-year-card__grade[data-grade="B"] {
+  color: #7ec8ff;
+}
+.psn-year-card__grade[data-grade="C"],
+.psn-year-card__grade[data-grade="D"] {
+  color: #94a3b8;
+}
+
+.psn-year-card__score p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.psn-year-card__score small {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.psn-year-card__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.psn-year-card__lines li {
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 12, 22, 0.55);
+  color: #e2e8f0;
+  font-size: 0.92rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.psn-year-card__cups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.psn-year-card__cups span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 12, 22, 0.5);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.psn-year-card__cups i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.psn-year-card__cups .pt {
+  color: #e8e8e8;
+}
+.psn-year-card__cups .g {
+  color: #ffd700;
+}
+.psn-year-card__cups .s {
+  color: #c0c0c0;
+}
+.psn-year-card__cups .b {
+  color: #cd7f32;
+}
+
+.psn-year-card__hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.psn-year-card__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.15rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 
 .psn-banner {
@@ -1080,6 +1733,13 @@ watch(
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(8, 12, 22, 0.55);
   backdrop-filter: blur(8px);
+}
+
+.psn-banner__stat-ico {
+  display: block;
+  margin-bottom: 0.3rem;
+  color: #7ec8ff;
+  opacity: 0.9;
 }
 
 .psn-banner__stats em {
