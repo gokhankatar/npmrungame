@@ -72,6 +72,26 @@ export default defineEventHandler(async (event) => {
     const completionPct = total ? Math.round((unlocked / total) * 100) : 0;
     const isComplete = total > 0 && unlocked === total;
 
+    const yearQ = Number(query.year);
+    const year =
+      Number.isFinite(yearQ) && yearQ >= 2000 && yearQ <= 2100
+        ? Math.floor(yearQ)
+        : 0;
+    let unlockedThisYear = 0;
+    let lastUnlockThisYear = 0;
+    if (year > 0) {
+      const startSec = Math.floor(new Date(year, 0, 1).getTime() / 1000);
+      const endSec = Math.floor(new Date(year + 1, 0, 1).getTime() / 1000);
+      for (const a of raw) {
+        if (a.achieved !== 1) continue;
+        const u = Number(a.unlocktime || 0);
+        if (u >= startSec && u < endSec) {
+          unlockedThisYear += 1;
+          if (u > lastUnlockThisYear) lastUnlockThisYear = u;
+        }
+      }
+    }
+
     if (summaryOnly) {
       return {
         success: true,
@@ -81,6 +101,8 @@ export default defineEventHandler(async (event) => {
           total,
           completionPct,
           isComplete,
+          unlockedThisYear,
+          lastUnlockThisYear,
           achievements: [],
         },
       };

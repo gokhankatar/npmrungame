@@ -43,11 +43,47 @@ const trophies = ref<TrophyRow[]>([]);
 const progressPct = ref(0);
 const earnedCounts = ref({ bronze: 0, silver: 0, gold: 0, platinum: 0 });
 const filter = ref<"all" | "earned" | "missing">("all");
+const medalFilter = ref<"platinum" | "gold" | "silver" | "bronze" | null>(
+  null
+);
+const trophySearch = ref("");
+
+const typeCounts = computed(() => {
+  const c = { bronze: 0, silver: 0, gold: 0, platinum: 0 };
+  for (const t of trophies.value) {
+    const typ = String(t.trophyType || "").toLowerCase();
+    if (typ === "platinum") c.platinum += 1;
+    else if (typ === "gold") c.gold += 1;
+    else if (typ === "silver") c.silver += 1;
+    else if (typ === "bronze") c.bronze += 1;
+  }
+  return c;
+});
+
+function toggleMedal(type: "platinum" | "gold" | "silver" | "bronze") {
+  medalFilter.value = medalFilter.value === type ? null : type;
+}
 
 const visible = computed(() => {
-  if (filter.value === "earned") return trophies.value.filter((t) => t.earned);
-  if (filter.value === "missing") return trophies.value.filter((t) => !t.earned);
-  return trophies.value;
+  const q = trophySearch.value.trim().toLocaleLowerCase("tr");
+  return trophies.value.filter((t) => {
+    if (filter.value === "earned" && !t.earned) return false;
+    if (filter.value === "missing" && t.earned) return false;
+    if (
+      medalFilter.value &&
+      String(t.trophyType || "").toLowerCase() !== medalFilter.value
+    ) {
+      return false;
+    }
+    if (!q) return true;
+    const name = String(t.trophyName || "").toLocaleLowerCase("tr");
+    const detail = String(t.trophyDetail || "").toLocaleLowerCase("tr");
+    const hiddenLabel = tx("panel.psn.hiddenTrophy").toLocaleLowerCase("tr");
+    if (t.trophyHidden && !t.earned) {
+      return hiddenLabel.includes(q) || name.includes(q) || detail.includes(q);
+    }
+    return name.includes(q) || detail.includes(q);
+  });
 });
 
 function typeColor(t: string) {
@@ -125,60 +161,99 @@ watch(
         </span>
         <span class="psn-meta-chip">
           <v-icon icon="mdi-percent-outline" size="15" />
-          %{{ progressPct }}
+          {{ progressPct }}%
         </span>
       </div>
-      <div class="psn-game__tstats" aria-label="Kupa sayıları">
-        <span class="psn-tchip psn-tchip--pt">
+      <div class="psn-game__tstats" role="group" :aria-label="tx('panel.psn.medalFilters')">
+        <button
+          type="button"
+          class="psn-tchip psn-tchip--pt"
+          :class="{ on: medalFilter === 'platinum' }"
+          :aria-pressed="medalFilter === 'platinum'"
+          @click="toggleMedal('platinum')"
+        >
           <v-icon icon="mdi-trophy" size="15" />
           <strong>{{ earnedCounts.platinum }}</strong>
           <em>{{ tx("panel.psn.trophyPlatinum") }}</em>
-        </span>
-        <span class="psn-tchip psn-tchip--g">
+          <small>/{{ typeCounts.platinum }}</small>
+        </button>
+        <button
+          type="button"
+          class="psn-tchip psn-tchip--g"
+          :class="{ on: medalFilter === 'gold' }"
+          :aria-pressed="medalFilter === 'gold'"
+          @click="toggleMedal('gold')"
+        >
           <v-icon icon="mdi-trophy" size="15" />
           <strong>{{ earnedCounts.gold }}</strong>
           <em>{{ tx("panel.psn.trophyGold") }}</em>
-        </span>
-        <span class="psn-tchip psn-tchip--s">
+          <small>/{{ typeCounts.gold }}</small>
+        </button>
+        <button
+          type="button"
+          class="psn-tchip psn-tchip--s"
+          :class="{ on: medalFilter === 'silver' }"
+          :aria-pressed="medalFilter === 'silver'"
+          @click="toggleMedal('silver')"
+        >
           <v-icon icon="mdi-trophy" size="15" />
           <strong>{{ earnedCounts.silver }}</strong>
           <em>{{ tx("panel.psn.trophySilver") }}</em>
-        </span>
-        <span class="psn-tchip psn-tchip--b">
+          <small>/{{ typeCounts.silver }}</small>
+        </button>
+        <button
+          type="button"
+          class="psn-tchip psn-tchip--b"
+          :class="{ on: medalFilter === 'bronze' }"
+          :aria-pressed="medalFilter === 'bronze'"
+          @click="toggleMedal('bronze')"
+        >
           <v-icon icon="mdi-trophy" size="15" />
           <strong>{{ earnedCounts.bronze }}</strong>
           <em>{{ tx("panel.psn.trophyBronze") }}</em>
-        </span>
+          <small>/{{ typeCounts.bronze }}</small>
+        </button>
       </div>
     </header>
 
     <p v-if="errorMsg" class="psn-game__err">{{ errorMsg }}</p>
 
-    <div class="psn-game__filters">
-      <button
-        type="button"
-        :class="{ on: filter === 'all' }"
-        @click="filter = 'all'"
-      >
-        <v-icon icon="mdi-view-list-outline" size="16" />
-        {{ tx("panel.psn.filterAll") }}
-      </button>
-      <button
-        type="button"
-        :class="{ on: filter === 'earned' }"
-        @click="filter = 'earned'"
-      >
-        <v-icon icon="mdi-check-circle-outline" size="16" />
-        {{ tx("panel.psn.filterEarned") }}
-      </button>
-      <button
-        type="button"
-        :class="{ on: filter === 'missing' }"
-        @click="filter = 'missing'"
-      >
-        <v-icon icon="mdi-lock-outline" size="16" />
-        {{ tx("panel.psn.filterMissing") }}
-      </button>
+    <div class="psn-game__toolbar">
+      <div class="psn-game__filters">
+        <button
+          type="button"
+          :class="{ on: filter === 'all' }"
+          @click="filter = 'all'"
+        >
+          <v-icon icon="mdi-view-list-outline" size="16" />
+          {{ tx("panel.psn.filterAll") }}
+        </button>
+        <button
+          type="button"
+          :class="{ on: filter === 'earned' }"
+          @click="filter = 'earned'"
+        >
+          <v-icon icon="mdi-check-circle-outline" size="16" />
+          {{ tx("panel.psn.filterEarned") }}
+        </button>
+        <button
+          type="button"
+          :class="{ on: filter === 'missing' }"
+          @click="filter = 'missing'"
+        >
+          <v-icon icon="mdi-lock-outline" size="16" />
+          {{ tx("panel.psn.filterMissing") }}
+        </button>
+      </div>
+      <label class="psn-game__search">
+        <v-icon icon="mdi-magnify" size="18" />
+        <input
+          v-model="trophySearch"
+          type="search"
+          :placeholder="tx('panel.psn.trophySearch')"
+          autocomplete="off"
+        />
+      </label>
     </div>
 
     <div v-if="loading" class="psn-game__loading">
@@ -284,8 +359,16 @@ watch(
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.12);
   background: rgba(8, 12, 22, 0.55);
+  color: inherit;
+  font: inherit;
   font-size: 0.74rem;
   font-weight: 750;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    box-shadow 0.12s ease,
+    background 0.12s ease,
+    transform 0.12s ease;
 }
 
 .psn-tchip strong {
@@ -296,6 +379,12 @@ watch(
 .psn-tchip em {
   font-style: normal;
   opacity: 0.88;
+}
+
+.psn-tchip small {
+  opacity: 0.55;
+  font-size: 0.68rem;
+  font-weight: 700;
 }
 
 .psn-tchip--pt {
@@ -317,16 +406,76 @@ watch(
   background: rgba(205, 127, 50, 0.08);
 }
 
+.psn-tchip.on {
+  box-shadow: 0 0 0 2px rgba(105, 240, 174, 0.35);
+  transform: translateY(-1px);
+}
+
+.psn-tchip--pt.on {
+  border-color: rgba(232, 232, 232, 0.7);
+  background: rgba(232, 232, 232, 0.14);
+}
+.psn-tchip--g.on {
+  border-color: rgba(255, 215, 0, 0.75);
+  background: rgba(255, 215, 0, 0.18);
+}
+.psn-tchip--s.on {
+  border-color: rgba(192, 192, 192, 0.7);
+  background: rgba(192, 192, 192, 0.16);
+}
+.psn-tchip--b.on {
+  border-color: rgba(205, 127, 50, 0.75);
+  background: rgba(205, 127, 50, 0.18);
+}
+
 .psn-game__err {
   color: #f87171;
   font-weight: 650;
+}
+
+.psn-game__toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem 0.85rem;
+  margin: 0.9rem 0;
 }
 
 .psn-game__filters {
   display: flex;
   flex-wrap: wrap;
   gap: 0.4rem;
-  margin: 0.9rem 0;
+}
+
+.psn-game__search {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex: 1 1 14rem;
+  max-width: 22rem;
+  min-height: 2.35rem;
+  padding: 0.35rem 0.75rem 0.35rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid rgba(126, 200, 255, 0.28);
+  background: rgba(8, 12, 22, 0.65);
+  color: #9fd4ff;
+}
+
+.psn-game__search input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: #e2e8f0;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.psn-game__search input::placeholder {
+  color: #64748b;
 }
 
 .psn-game__filters button {

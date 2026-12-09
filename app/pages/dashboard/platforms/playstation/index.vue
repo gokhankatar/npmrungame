@@ -218,12 +218,48 @@ function hoursForTitle(name: string) {
   return 0;
 }
 
+/** Kupa adedi oranı — detay sayfası ile aynı (Sony progress ağırlıklıdır, uyuşmaz) */
+function trophyCountProgress(g: {
+  progress?: number;
+  definedTrophies?: {
+    bronze?: number;
+    silver?: number;
+    gold?: number;
+    platinum?: number;
+  };
+  earnedTrophies?: {
+    bronze?: number;
+    silver?: number;
+    gold?: number;
+    platinum?: number;
+  };
+}) {
+  const d = g.definedTrophies;
+  const e = g.earnedTrophies;
+  if (d && e) {
+    const total =
+      Number(d.bronze || 0) +
+      Number(d.silver || 0) +
+      Number(d.gold || 0) +
+      Number(d.platinum || 0);
+    if (total > 0) {
+      const earned =
+        Number(e.bronze || 0) +
+        Number(e.silver || 0) +
+        Number(e.gold || 0) +
+        Number(e.platinum || 0);
+      return Math.round((earned / total) * 100);
+    }
+  }
+  return Math.max(0, Math.min(100, Math.round(Number(g.progress || 0))));
+}
+
 const progressByGameName = computed(() => {
   const map = new Map<string, number>();
   for (const g of trophyTitles.value) {
     const key = normGameName(g.name);
     if (!key) continue;
-    map.set(key, Math.max(map.get(key) || 0, Number(g.progress || 0)));
+    map.set(key, Math.max(map.get(key) || 0, trophyCountProgress(g)));
   }
   return map;
 });
@@ -412,7 +448,7 @@ const filteredTrophies = computed(() => {
       );
       if (rb !== ra) return rb - ra;
     } else {
-      const dp = Number(b.progress || 0) - Number(a.progress || 0);
+      const dp = trophyCountProgress(b) - trophyCountProgress(a);
       if (dp !== 0) return dp;
     }
     return dateTs(b.lastUpdatedDateTime) - dateTs(a.lastUpdatedDateTime);
@@ -1140,7 +1176,7 @@ async function buildPlayerCard() {
             <div class="psn-card__body">
               <strong :title="g.name">{{ g.name }}</strong>
               <span>
-                %{{ g.progress }}
+                %{{ trophyCountProgress(g) }}
                 <template v-if="g.platform"> · {{ g.platform }}</template>
               </span>
               <div class="psn-card__hours-slot">
@@ -1153,7 +1189,11 @@ async function buildPlayerCard() {
                 </span>
               </div>
               <div class="psn-card__bar">
-                <i :style="{ width: `${Math.min(100, g.progress)}%` }" />
+                <i
+                  :style="{
+                    width: `${Math.min(100, trophyCountProgress(g))}%`,
+                  }"
+                />
               </div>
               <small v-if="g.lastUpdatedDateTime">
                 {{ formatDate(g.lastUpdatedDateTime) }}

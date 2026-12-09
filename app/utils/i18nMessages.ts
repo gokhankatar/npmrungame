@@ -222,10 +222,16 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.yearCardGames": "Bu yıl {n} oyun oynamışsın.",
     "panel.summary.yearCardTrophies":
       "Bu yıl PlayStation’da {n} başarım almışsın.",
+    "panel.summary.yearCardSteamAch":
+      "Bu yıl Steam’de {n} başarım açmışsın.",
     "panel.summary.yearCardNoPsnTrophies":
       "PlayStation kupaları için hesabını bağla.",
+    "panel.summary.yearCardNoPlatforms":
+      "Saat ve başarım için Steam veya PlayStation bağla.",
     "panel.summary.yearCardHint":
       "Saat tahmini: bu yıl oynadığın oyunların toplam (ömür boyu) saati. PlayStation başarımları bu yılın tarihli kupaları.",
+    "panel.summary.yearCardHintSteam":
+      "Saat tahmini: bu yıl oynadığın Steam oyunlarının toplam (ömür boyu) saati. Başarımlar bu yılın unlock tarihine göre.",
     "panel.summary.yearCardTag": "npmrungame yıl kartı",
     "panel.activity.title": "Aktivite",
     "panel.activity.lead": "Bitirme, radar, Top 9 ve liste eklemelerin",
@@ -361,6 +367,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.psn.filterAll": "Tümü",
     "panel.psn.filterEarned": "Kazanılan",
     "panel.psn.filterMissing": "Eksik",
+    "panel.psn.medalFilters": "Madalya filtreleri",
+    "panel.psn.trophySearch": "Başarım adı ara…",
     "panel.psn.filterOver100": "100+ sa · {n}",
     "panel.psn.filterPs5": "PS5 · {n}",
     "panel.psn.filterPs4": "PS4 · {n}",
@@ -940,10 +948,16 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.yearCardGames": "You played {n} games this year.",
     "panel.summary.yearCardTrophies":
       "You earned {n} PlayStation trophies this year.",
+    "panel.summary.yearCardSteamAch":
+      "You unlocked {n} Steam achievements this year.",
     "panel.summary.yearCardNoPsnTrophies":
       "Link your PlayStation account for trophies.",
+    "panel.summary.yearCardNoPlatforms":
+      "Link Steam or PlayStation for hours and achievements.",
     "panel.summary.yearCardHint":
       "Hours estimate: lifetime total on titles you played this year. PlayStation trophies use this year’s earn dates.",
+    "panel.summary.yearCardHintSteam":
+      "Hours estimate: lifetime total on Steam titles you played this year. Achievements use this year’s unlock dates.",
     "panel.summary.yearCardTag": "npmrungame year card",
     "panel.activity.title": "Activity",
     "panel.activity.lead": "Finishes, radar, Top 9, and list adds",
@@ -1079,6 +1093,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.psn.filterAll": "All",
     "panel.psn.filterEarned": "Earned",
     "panel.psn.filterMissing": "Missing",
+    "panel.psn.medalFilters": "Medal filters",
+    "panel.psn.trophySearch": "Search trophy name…",
     "panel.psn.filterOver100": "100+ h · {n}",
     "panel.psn.filterPs5": "PS5 · {n}",
     "panel.psn.filterPs4": "PS4 · {n}",

@@ -34,7 +34,7 @@ const _store = store();
 const { tx } = useAppLocale();
 const { displayName, yearlyGameGoal, avatarSrc } = useUserProfile();
 const { streakDays } = usePanelStreak();
-const { steamLinked, loadOwnedGames } = useSteamHub();
+const { steamId, steamLinked, loadOwnedGames } = useSteamHub();
 const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
 
 const period = ref<"week" | "month">("week");
@@ -311,6 +311,8 @@ const yearCardExportRef = ref<HTMLElement | null>(null);
 const yearCardCoverDataUrl = ref("");
 const yearCardAvatarDataUrl = ref("");
 const yearCardTrophies = ref<YearTrophyCounts>(emptyYearTrophies());
+/** Steam: bu yıl unlock + %100 tamamlanan oyun (kartta “platin”) */
+const yearCardSteamAch = ref({ unlocked: 0, platinums: 0 });
 
 const YEAR_CARD_RENDER_MS = 3500;
 const YEAR_CARD_TITLE_MS = 1100;
@@ -408,13 +410,25 @@ const yearCardTrophyTotal = computed(
     yearCardTrophies.value.gold +
     yearCardTrophies.value.platinum
 );
+const yearCardSteamAchTotal = computed(
+  () => yearCardSteamAch.value.unlocked
+);
+/** Skor: PSN kupaları + Steam unlock’ları (bronze) + Steam %100 (platin) */
+const yearCardScoreTrophies = computed((): YearTrophyCounts => ({
+  bronze:
+    yearCardTrophies.value.bronze + yearCardSteamAch.value.unlocked,
+  silver: yearCardTrophies.value.silver,
+  gold: yearCardTrophies.value.gold,
+  platinum:
+    yearCardTrophies.value.platinum + yearCardSteamAch.value.platinums,
+}));
 const yearCardScore = computed(() =>
   scoreCombinedYear({
     steamHours: steamYear.value.hoursApprox,
     steamGames: steamYear.value.gamesTouched,
     psnHours: psnYear.value.hoursApprox,
     psnGames: psnYear.value.gamesTouched,
-    trophies: yearCardTrophies.value,
+    trophies: yearCardScoreTrophies.value,
   })
 );
 const yearCardGradeLabel = computed(() => {
@@ -455,6 +469,77 @@ function waitImg(el: HTMLImageElement | null) {
     el.addEventListener("error", done, { once: true });
     setTimeout(done, 2500);
   });
+}
+
+async function scanSteamYearAchievementsForCard() {
+  yearCardSteamAch.value = { unlocked: 0, platinums: 0 };
+  if (!steamLinked.value || !steamId.value) return;
+
+  const data = await loadOwnedGames();
+  const games = data?.games || [];
+  const { startSec, endSec } = calendarYearBounds(yearCardYear.value);
+  const candidates = [...games]
+    .filter((g) => {
+      const lp = Number(g.lastPlayed || 0);
+      return lp >= startSec && lp < endSec;
+    })
+    .sort(
+      (a, b) =>
+        Number(b.playtimeForeverMin || 0) - Number(a.playtimeForeverMin || 0)
+    )
+    .slice(0, 28);
+
+  if (!candidates.length) return;
+
+  let unlocked = 0;
+  let platinums = 0;
+  let done = 0;
+  const total = candidates.length;
+  setYearCardScanProgress(0, total);
+  const queue = [...candidates];
+
+  async function worker() {
+    while (queue.length) {
+      const g = queue.shift();
+      if (!g) return;
+      try {
+        const res = await $fetch<{
+          success: boolean;
+          data?: {
+            unlockedThisYear?: number;
+            isComplete?: boolean;
+            lastUnlockThisYear?: number;
+          } | null;
+        }>("/api/steam/player-achievements", {
+          query: {
+            steamId: steamId.value,
+            appId: g.appId,
+            summary: "1",
+            year: yearCardYear.value,
+          },
+        });
+        if (res?.success && res.data) {
+          unlocked += Number(res.data.unlockedThisYear || 0);
+          if (
+            res.data.isComplete &&
+            Number(res.data.lastUnlockThisYear || 0) >= startSec
+          ) {
+            platinums += 1;
+          }
+        }
+      } catch {
+        /* ignore */
+      } finally {
+        done += 1;
+        setYearCardScanProgress(done, total);
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(YEAR_CARD_WORKERS, total) }, () => worker())
+  );
+  yearCardSteamAch.value = { unlocked, platinums };
 }
 
 async function scanPsnYearTrophiesForCard() {
@@ -664,12 +749,20 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
   yearCardCoverDataUrl.value = "";
   yearCardAvatarDataUrl.value = "";
   yearCardTrophies.value = emptyYearTrophies();
-  startYearCardProgress(psnLinked.value ? 20 : 0);
+  yearCardSteamAch.value = { unlocked: 0, platinums: 0 };
+  const scanHint =
+    (psnLinked.value ? 16 : 0) + (steamLinked.value ? 16 : 0);
+  startYearCardProgress(scanHint || 0);
   try {
     if (psnLinked.value) {
       yearCardScanProgress.value = "";
       await scanPsnYearTrophiesForCard();
-    } else {
+    }
+    if (steamLinked.value) {
+      yearCardScanProgress.value = "";
+      await scanSteamYearAchievementsForCard();
+    }
+    if (!psnLinked.value && !steamLinked.value) {
       yearCardProgress.value = Math.max(yearCardProgress.value, 30);
     }
     beginYearCardRenderProgress();
@@ -715,6 +808,7 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
     yearCardScanTotal.value = 0;
     yearCardCoverDataUrl.value = "";
     yearCardAvatarDataUrl.value = "";
+    yearCardSteamAch.value = { unlocked: 0, platinums: 0 };
   }
 }
 
@@ -1120,11 +1214,21 @@ async function shareCard() {
                 )
               }}
             </li>
-            <li v-else>{{ tx("panel.summary.yearCardNoPsnTrophies") }}</li>
+            <li v-if="steamLinked">
+              {{
+                tx("panel.summary.yearCardSteamAch").replace(
+                  "{n}",
+                  String(yearCardSteamAchTotal)
+                )
+              }}
+            </li>
+            <li v-if="!psnLinked && !steamLinked">
+              {{ tx("panel.summary.yearCardNoPlatforms") }}
+            </li>
           </ul>
 
           <div class="pps-year-card__split">
-            <div>
+            <div v-if="steamLinked">
               <span>
                 <em class="pps-year-card__badge pps-year-card__badge--steam"
                   >S</em
@@ -1136,7 +1240,7 @@ async function shareCard() {
                 {{ tx("panel.summary.platformYearHours") }}</strong
               >
             </div>
-            <div>
+            <div v-if="psnLinked">
               <span>
                 <em class="pps-year-card__badge pps-year-card__badge--psn"
                   >PS</em
@@ -1169,8 +1273,28 @@ async function shareCard() {
             >
           </div>
 
+          <div
+            v-else-if="steamLinked"
+            class="pps-year-card__cups pps-year-card__cups--steam"
+          >
+            <span class="pt"
+              >{{ yearCardSteamAch.platinums }}
+              {{ tx("panel.steam.platinum") }}</span
+            >
+            <span class="b"
+              >{{ yearCardSteamAch.unlocked }}
+              {{ tx("panel.steam.achievements") }}</span
+            >
+          </div>
+
           <p class="pps-year-card__hint">
-            {{ tx("panel.summary.yearCardHint") }}
+            {{
+              psnLinked
+                ? tx("panel.summary.yearCardHint")
+                : steamLinked
+                  ? tx("panel.summary.yearCardHintSteam")
+                  : tx("panel.summary.yearCardHint")
+            }}
           </p>
           <footer class="pps-year-card__foot">
             <span>npmrungame.com</span>
