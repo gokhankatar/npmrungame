@@ -10,6 +10,10 @@ import {
   isChannelOwner,
   type UserGameListKey,
 } from "~/utils/channelOwnerGames";
+import {
+  normalizeAppRole,
+  type AppUserRole,
+} from "~/utils/userRoles";
 import { resolveYearlyGameGoal } from "~/utils/yearlyGoal";
 
 export type PlayerListCounts = {
@@ -36,6 +40,10 @@ export type PlayerOverviewRow = {
   photoURL: string | null;
   steamId: string | null;
   isOwner: boolean;
+  /** user | manager — owner için yok sayılır */
+  role: AppUserRole;
+  /** Firestore doc id (rol güncellemesi için) */
+  firestoreId: string;
   createdAtMs: number | null;
   /** Yıllık bitirme hedefi (registered_users.yearlyGameGoal) */
   yearlyGameGoal: number;
@@ -73,9 +81,7 @@ function normalizePlayerEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-type PlayerBaseRow = Omit<PlayerOverviewRow, "counts" | "totalGames"> & {
-  firestoreId: string;
-};
+type PlayerBaseRow = Omit<PlayerOverviewRow, "counts" | "totalGames">;
 
 /** Eski auto-id + uid-doc çiftlerini tek satıra indir */
 function pickPreferredPlayer(a: PlayerBaseRow, b: PlayerBaseRow): PlayerBaseRow {
@@ -91,10 +97,13 @@ function pickPreferredPlayer(a: PlayerBaseRow, b: PlayerBaseRow): PlayerBaseRow 
       winner = aTs >= bTs ? a : b;
     }
   }
-  // steamId / hedef hangi dokümanda varsa koru
+  // steamId / hedef / rol hangi dokümanda varsa koru
   let next = winner;
   if (!next.steamId && (a.steamId || b.steamId)) {
     next = { ...next, steamId: a.steamId || b.steamId };
+  }
+  if (a.role === "manager" || b.role === "manager") {
+    next = { ...next, role: "manager" };
   }
   // Daha spesifik (non-default) hedef tercih et
   if (a.yearlyGameGoal !== b.yearlyGameGoal) {
@@ -168,6 +177,7 @@ export async function fetchOwnerPlayerOverview(
       photoURL: (data.photoURL as string) || (data.avatarUrl as string) || null,
       steamId: /^\d{17}$/.test(rawSteam) ? rawSteam : null,
       isOwner: isChannelOwner(uid) || uid === CHANNEL_OWNER_UID,
+      role: normalizeAppRole(data.role),
       createdAtMs: createdAtMs(data),
       yearlyGameGoal: resolveYearlyGameGoal(data.yearlyGameGoal),
     };
@@ -184,6 +194,7 @@ export async function fetchOwnerPlayerOverview(
       photoURL: null,
       steamId: null,
       isOwner: true,
+      role: "user",
       createdAtMs: null,
       yearlyGameGoal: resolveYearlyGameGoal(undefined),
     });
@@ -218,9 +229,7 @@ export async function fetchOwnerPlayerOverview(
     byEmail.set(email, prev ? pickPreferredCounted(prev, row) : row);
   }
 
-  const withCounts: PlayerOverviewRow[] = [...byEmail.values(), ...noEmail].map(
-    ({ firestoreId: _id, ...rest }) => rest
-  );
+  const withCounts: PlayerOverviewRow[] = [...byEmail.values(), ...noEmail];
 
   return withCounts.sort((a, b) => {
     if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;

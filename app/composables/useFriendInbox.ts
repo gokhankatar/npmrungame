@@ -1,0 +1,432 @@
+import {
+  collection,
+  doc,
+  getDoc,
+  getDocs,
+  serverTimestamp,
+  setDoc,
+  type Firestore,
+} from "firebase/firestore";
+import { useAuthReady } from "~/composables/useAuthReady";
+import store from "~/store/store";
+import {
+  friendNotifRef,
+  friendProfileLabel,
+  friendProfilePhoto,
+  writeFriendAccept,
+  writeFriendRemove,
+  writeFriendRequest,
+} from "~/utils/friendSocial";
+
+export type FriendNotifType =
+  | "friend_request"
+  | "friend_accepted"
+  | "role_manager"
+  | "role_user";
+
+export type FriendNotification = {
+  id: string;
+  type: FriendNotifType;
+  fromUid: string;
+  fromName: string;
+  fromPhoto: string | null;
+  read: boolean;
+  createdAtMs: number;
+  isTest?: boolean;
+};
+
+export type FriendSocialRow = {
+  otherUid: string;
+  status: "pending" | "accepted";
+  initiatedBy: string;
+  direction: "in" | "out" | "friends";
+  otherName: string;
+  otherPhoto: string | null;
+};
+
+/** Arka plan: seyrek. Dropdown açıkken biraz daha sık. Sekme gizliyse dur. */
+const POLL_IDLE_MS = 20_000;
+const POLL_OPEN_MS = 8_000;
+
+const notifications = ref<FriendNotification[]>([]);
+const socialRows = ref<FriendSocialRow[]>([]);
+const loading = ref(false);
+const lastPollAt = ref<number | null>(null);
+const pollError = ref("");
+const busyUid = ref<string | null>(null);
+const open = ref(false);
+
+let timer: ReturnType<typeof setTimeout> | null = null;
+let subscribers = 0;
+let refreshing = false;
+let visibilityBound = false;
+
+function currentPollMs() {
+  if (import.meta.client && document.hidden) return null;
+  return open.value ? POLL_OPEN_MS : POLL_IDLE_MS;
+}
+
+function clearPollTimer() {
+  if (timer) {
+    clearTimeout(timer);
+    timer = null;
+  }
+}
+
+export function useFriendInbox() {
+  const { $firestore } = useNuxtApp();
+  const { waitForAuth } = useAuthReady();
+  const _store = store();
+
+  const unreadCount = computed(
+    () => notifications.value.filter((n) => !n.read).length
+  );
+
+  const incomingRequests = computed(() =>
+    socialRows.value.filter((r) => r.direction === "in")
+  );
+
+  const outgoingRequests = computed(() =>
+    socialRows.value.filter((r) => r.direction === "out")
+  );
+
+  const friends = computed(() =>
+    socialRows.value.filter((r) => r.direction === "friends")
+  );
+
+  async function resolveUid() {
+    const fromStore = String(_store.user?.uid || "").trim();
+    if (fromStore) return fromStore;
+    return (await waitForAuth()) || null;
+  }
+
+  function meLabel() {
+    const me = _store.user as Record<string, any> | null;
+    return {
+      name: friendProfileLabel(me, "Oyuncu"),
+      photo: friendProfilePhoto(me),
+    };
+  }
+
+  async function loadProfile(
+    firestore: Firestore,
+    uid: string
+  ): Promise<{ name: string; photo: string | null }> {
+    try {
+      const snap = await getDoc(doc(firestore, "registered_users", uid));
+      const data = snap.exists()
+        ? (snap.data() as Record<string, any>)
+        : undefined;
+      return {
+        name: friendProfileLabel(data, "Oyuncu"),
+        photo: friendProfilePhoto(data),
+      };
+    } catch {
+      return { name: "Oyuncu", photo: null };
+    }
+  }
+
+  async function refresh() {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) {
+      notifications.value = [];
+      socialRows.value = [];
+      return;
+    }
+    if (refreshing) return;
+    refreshing = true;
+    loading.value = true;
+    pollError.value = "";
+    try {
+      const [socialSnap, notifSnap] = await Promise.all([
+        getDocs(collection(firestore, "registered_users", uid, "social")),
+        getDocs(
+          collection(firestore, "registered_users", uid, "notifications")
+        ).catch(() => null),
+      ]);
+
+      const rows: FriendSocialRow[] = [];
+      for (const d of socialSnap.docs) {
+        const data = d.data() as Record<string, any>;
+        const status = String(data.status || "");
+        if (status !== "pending" && status !== "accepted") continue;
+        const initiatedBy = String(data.initiatedBy || "").trim();
+        const otherUid = d.id;
+        let direction: FriendSocialRow["direction"] = "friends";
+        if (status === "pending") {
+          direction = initiatedBy === uid ? "out" : "in";
+        }
+        let name = String(
+          data.fromDisplayName || data.otherDisplayName || ""
+        ).trim();
+        let photo =
+          (data.fromPhotoURL as string) ||
+          (data.otherPhotoURL as string) ||
+          null;
+        if (!name) {
+          const p = await loadProfile(firestore, otherUid);
+          name = p.name;
+          photo = photo || p.photo;
+        }
+        rows.push({
+          otherUid,
+          status: status as "pending" | "accepted",
+          initiatedBy,
+          direction,
+          otherName: name || "Oyuncu",
+          otherPhoto: photo,
+        });
+      }
+      socialRows.value = rows.sort((a, b) =>
+        a.otherName.localeCompare(b.otherName, "tr")
+      );
+
+      const notifs: FriendNotification[] = [];
+      if (notifSnap) {
+        for (const d of notifSnap.docs) {
+          const data = d.data() as Record<string, any>;
+          const type = String(data.type || "") as FriendNotifType;
+          if (
+            type !== "friend_request" &&
+            type !== "friend_accepted" &&
+            type !== "role_manager" &&
+            type !== "role_user"
+          ) {
+            continue;
+          }
+          const createdAt = data.createdAt;
+          const createdAtMs =
+            typeof createdAt?.toMillis === "function"
+              ? createdAt.toMillis()
+              : Number(data.createdAtMs || Date.now());
+          notifs.push({
+            id: d.id,
+            type,
+            fromUid: String(data.fromUid || "").trim(),
+            fromName: String(data.fromName || "Oyuncu"),
+            fromPhoto: (data.fromPhoto as string) || null,
+            read: Boolean(data.read),
+            createdAtMs,
+            isTest: Boolean(data.isTest),
+          });
+        }
+      }
+
+      for (const row of rows.filter((r) => r.direction === "in")) {
+        const id = `friend_request_${row.otherUid}`;
+        if (!notifs.some((n) => n.id === id || n.fromUid === row.otherUid)) {
+          notifs.push({
+            id,
+            type: "friend_request",
+            fromUid: row.otherUid,
+            fromName: row.otherName,
+            fromPhoto: row.otherPhoto,
+            read: false,
+            createdAtMs: Date.now(),
+          });
+        }
+      }
+
+      notifications.value = notifs.sort((a, b) => b.createdAtMs - a.createdAtMs);
+      lastPollAt.value = Date.now();
+    } catch (e: any) {
+      pollError.value = e?.message || "Bildirimler alınamadı";
+    } finally {
+      loading.value = false;
+      refreshing = false;
+    }
+  }
+
+  async function sendFriendRequest(otherUid: string) {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    await writeFriendRequest(firestore, uid, otherUid, meLabel());
+    await refresh();
+  }
+
+  async function acceptFriend(otherUid: string) {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    busyUid.value = otherUid;
+    try {
+      await writeFriendAccept(firestore, uid, otherUid, meLabel());
+      await refresh();
+    } finally {
+      busyUid.value = null;
+    }
+  }
+
+  async function declineFriend(otherUid: string) {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    busyUid.value = otherUid;
+    try {
+      await writeFriendRemove(firestore, uid, otherUid);
+      await refresh();
+    } finally {
+      busyUid.value = null;
+    }
+  }
+
+  async function markRead(id: string) {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    const row = notifications.value.find((n) => n.id === id);
+    if (row) row.read = true;
+    await setDoc(
+      friendNotifRef(firestore, uid, id),
+      { read: true },
+      { merge: true }
+    ).catch(() => null);
+  }
+
+  async function markAllRead() {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    await Promise.all(
+      notifications.value
+        .filter((n) => !n.read)
+        .map(async (n) => {
+          n.read = true;
+          await setDoc(
+            friendNotifRef(firestore, uid, n.id),
+            { read: true },
+            { merge: true }
+          ).catch(() => null);
+        })
+    );
+  }
+
+  async function createTestNotification() {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    const id = `friend_request_test_${Date.now()}`;
+    await setDoc(friendNotifRef(firestore, uid, id), {
+      type: "friend_request",
+      fromUid: "test_user",
+      fromName: "Test Oyuncu",
+      fromPhoto: meLabel().photo,
+      read: false,
+      createdAt: serverTimestamp(),
+      createdAtMs: Date.now(),
+      isTest: true,
+    });
+    await refresh();
+  }
+
+  async function dismissNotification(id: string) {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    const { deleteDoc } = await import("firebase/firestore");
+    await deleteDoc(friendNotifRef(firestore, uid, id)).catch(() => null);
+    notifications.value = notifications.value.filter((n) => n.id !== id);
+  }
+
+  async function deleteAllNotifications() {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    const { deleteDoc } = await import("firebase/firestore");
+    const ids = notifications.value.map((n) => n.id);
+    await Promise.all(
+      ids.map((id) =>
+        deleteDoc(friendNotifRef(firestore, uid, id)).catch(() => null)
+      )
+    );
+    notifications.value = [];
+  }
+
+  function scheduleNextPoll() {
+    clearPollTimer();
+    if (subscribers <= 0) return;
+    const ms = currentPollMs();
+    if (ms == null) return; // sekme gizli — visibility ile devam
+    timer = setTimeout(async () => {
+      timer = null;
+      if (subscribers <= 0) return;
+      if (!document.hidden) await refresh();
+      scheduleNextPoll();
+    }, ms);
+  }
+
+  function startPolling() {
+    if (!import.meta.client) return;
+    subscribers += 1;
+    if (subscribers > 1) return;
+    void refresh().finally(() => scheduleNextPoll());
+
+    if (!visibilityBound) {
+      visibilityBound = true;
+      document.addEventListener("visibilitychange", onVisibility);
+    }
+  }
+
+  function stopPolling() {
+    subscribers = Math.max(0, subscribers - 1);
+    if (subscribers > 0) return;
+    clearPollTimer();
+  }
+
+  function onVisibility() {
+    if (subscribers <= 0) return;
+    if (document.hidden) {
+      clearPollTimer();
+      return;
+    }
+    void refresh().finally(() => scheduleNextPoll());
+  }
+
+  onMounted(() => startPolling());
+  onUnmounted(() => stopPolling());
+
+  watch(open, () => {
+    if (subscribers <= 0) return;
+    clearPollTimer();
+    if (open.value) void refresh();
+    scheduleNextPoll();
+  });
+
+  watch(
+    () => _store.user?.uid,
+    (uid) => {
+      if (uid) void refresh();
+      else {
+        notifications.value = [];
+        socialRows.value = [];
+      }
+    }
+  );
+
+  return {
+    notifications,
+    socialRows,
+    incomingRequests,
+    outgoingRequests,
+    friends,
+    unreadCount,
+    loading,
+    lastPollAt,
+    pollError,
+    busyUid,
+    open,
+    refresh,
+    sendFriendRequest,
+    acceptFriend,
+    declineFriend,
+    markRead,
+    markAllRead,
+    createTestNotification,
+    dismissNotification,
+    deleteAllNotifications,
+    startPolling,
+    stopPolling,
+  };
+}

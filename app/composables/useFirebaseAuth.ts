@@ -228,6 +228,7 @@ export function useFirebaseAuth() {
         uid: user.uid,
         username: finalUsername,
         email: normalized,
+        role: "user",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };

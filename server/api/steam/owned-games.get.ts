@@ -1,4 +1,4 @@
-import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
+import { cached, cacheDel, cacheKeys, wantsFresh } from "../../utils/cache";
 import {
   requireSteamId,
   steamCoverCandidates,
@@ -77,6 +77,11 @@ export default defineEventHandler(async (event) => {
       },
       { fresh }
     );
+
+    // Boş kütüphaneyi uzun süre cache’leme (geçici privacy / API boş cevabı)
+    if (!data?.data?.games?.length) {
+      await cacheDel(cacheKeys.steamOwned(steamId));
+    }
 
     setHeader(event, "X-Cache", cache);
     return data;

@@ -300,3 +300,139 @@ export async function fetchSteamStorePrice(
   const rows = await fetchSteamStorePrices([appId], opts);
   return rows[0] || null;
 }
+
+function normalizeSteamSearchName(name: string) {
+  return String(name || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/™|®|©/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+/** Store search → en yakın appId (PSN isimlerinden fiyat tahmini için) */
+export async function searchSteamStoreAppId(
+  term: string,
+  opts?: { cc?: string }
+): Promise<number | null> {
+  const q = String(term || "").trim();
+  if (q.length < 2) return null;
+  const cc = (opts?.cc || "TR").toUpperCase().slice(0, 2);
+  try {
+    const data = await $fetch<{
+      items?: Array<{ id?: number; type?: string; name?: string }>;
+    }>("https://store.steampowered.com/api/storesearch/", {
+      params: { term: q, cc, l: "turkish" },
+      timeout: 8_000,
+      headers: STEAM_STORE_HEADERS,
+    });
+    const items = (data?.items || []).filter(
+      (i) => i.type === "app" && Number(i.id) > 0
+    );
+    if (!items.length) return null;
+    const nq = normalizeSteamSearchName(q);
+    const exact = items.find(
+      (i) => normalizeSteamSearchName(String(i.name || "")) === nq
+    );
+    if (exact?.id) return Number(exact.id);
+    const contains = items.find((i) => {
+      const n = normalizeSteamSearchName(String(i.name || ""));
+      return n.includes(nq) || nq.includes(n);
+    });
+    if (contains?.id) return Number(contains.id);
+    return Number(items[0].id);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Oyun adlarından Steam TR fiyat tahmini (PSN kütüphane değeri vb.).
+ * Max 24 isim; concurrency sınırlı.
+ */
+export async function estimateSteamPricesByNames(
+  names: string[],
+  opts?: { cc?: string; concurrency?: number }
+): Promise<{
+  currency: string;
+  items: Array<{
+    query: string;
+    appId: number | null;
+    name: string | null;
+    final: number | null;
+    initial: number | null;
+    currency: string | null;
+  }>;
+  priced: number;
+  scanned: number;
+  totalFinal: number;
+  totalInitial: number;
+}> {
+  const cc = (opts?.cc || "TR").toUpperCase().slice(0, 2);
+  const unique = [
+    ...new Set(
+      names
+        .map((n) => String(n || "").trim())
+        .filter((n) => n.length >= 2)
+    ),
+  ].slice(0, 24);
+
+  const concurrency = Math.max(1, Math.min(opts?.concurrency || 3, 4));
+  const resolved: Array<{ query: string; appId: number | null }> = [];
+  const queue = [...unique];
+
+  async function worker() {
+    while (queue.length) {
+      const query = queue.shift();
+      if (!query) return;
+      const appId = await searchSteamStoreAppId(query, { cc });
+      resolved.push({ query, appId });
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, unique.length || 1) }, () =>
+      worker()
+    )
+  );
+
+  const appIds = [
+    ...new Set(resolved.map((r) => r.appId).filter((id): id is number => !!id)),
+  ];
+  const prices = appIds.length
+    ? await fetchSteamStorePrices(appIds, { cc, concurrency: 5 })
+    : [];
+  const byApp = new Map(prices.map((p) => [p.appId, p]));
+
+  let totalFinal = 0;
+  let totalInitial = 0;
+  let priced = 0;
+  const items = resolved.map((r) => {
+    const row = r.appId != null ? byApp.get(r.appId) : undefined;
+    const final = row?.final ?? null;
+    const initial = row?.initial ?? final;
+    if (final != null) {
+      priced += 1;
+      totalFinal += final;
+      totalInitial += initial ?? final;
+    }
+    return {
+      query: r.query,
+      appId: r.appId,
+      name: row?.name ?? null,
+      final,
+      initial,
+      currency: row?.currency ?? null,
+    };
+  });
+
+  return {
+    currency: prices.find((p) => p.currency)?.currency || cc,
+    items,
+    priced,
+    scanned: unique.length,
+    totalFinal,
+    totalInitial,
+  };
+}

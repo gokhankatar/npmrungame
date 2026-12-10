@@ -2,6 +2,7 @@
 import { toPng } from "html-to-image";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { usePsnAuth } from "~/composables/usePsnAuth";
 import {
@@ -612,6 +613,37 @@ const yearTrophyTotal = computed(
     yearTrophies.value.platinum
 );
 
+const cardTradingStats = computed(() => [
+  {
+    code: "HRS",
+    value: Math.round(totalPlayHours.value || 0),
+  },
+  {
+    code: "YRH",
+    value: yearPlay.value.hoursApprox,
+  },
+  {
+    code: "TRO",
+    value:
+      trophiesEarned.value.bronze +
+      trophiesEarned.value.silver +
+      trophiesEarned.value.gold +
+      trophiesEarned.value.platinum,
+  },
+  {
+    code: "PLT",
+    value: Number(trophiesEarned.value.platinum || 0),
+  },
+  {
+    code: "GMS",
+    value: yearPlay.value.gamesTouched,
+  },
+  {
+    code: "LVL",
+    value: trophyLevel.value || "—",
+  },
+]);
+
 const yearScoreGradeLabel = computed(() => {
   const g = yearScore.value.grade;
   if (g === "S") return tx("panel.psn.cardGradeS");
@@ -726,7 +758,79 @@ async function scanYearTrophies() {
   return counts;
 }
 
-async function buildPlayerCard() {
+type PlayerCardShareMode = "download" | "x" | "whatsapp" | "instagram";
+
+function psnCardFileName() {
+  return `npmrungame-psn-${cardYear.value}-${onlineId.value || "player"}.png`;
+}
+
+function downloadPlayerCardPng(dataUrl: string) {
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = psnCardFileName();
+  a.click();
+}
+
+async function deliverPlayerCard(
+  dataUrl: string,
+  mode: PlayerCardShareMode
+) {
+  const shareText = tx("panel.psn.cardShareText").replace(
+    "{y}",
+    String(cardYear.value)
+  );
+  const site = "https://npmrungame.com";
+
+  if (mode === "download") {
+    downloadPlayerCardPng(dataUrl);
+    return;
+  }
+
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const file = new File([blob], psnCardFileName(), { type: "image/png" });
+    const canFiles =
+      typeof navigator !== "undefined" &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [file] });
+    if (
+      canFiles &&
+      (mode === "whatsapp" || mode === "instagram") &&
+      typeof navigator.share === "function"
+    ) {
+      await navigator.share({
+        files: [file],
+        text: shareText,
+        title: "npmrungame",
+      });
+      return;
+    }
+  } catch {
+    /* fall through */
+  }
+
+  downloadPlayerCardPng(dataUrl);
+
+  if (mode === "x") {
+    const q = new URLSearchParams({ text: shareText, url: site });
+    window.open(
+      `https://twitter.com/intent/tweet?${q.toString()}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    return;
+  }
+  if (mode === "whatsapp") {
+    const q = new URLSearchParams({ text: `${shareText}\n${site}` });
+    window.open(`https://wa.me/?${q.toString()}`, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (mode === "instagram") {
+    window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
+  }
+}
+
+async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   if (cardBuilding.value || !linked.value) return;
   cardBuilding.value = true;
   cardScanProgress.value = "";
@@ -741,7 +845,7 @@ async function buildPlayerCard() {
       remoteToDataUrl(avatarUrl.value),
     ]);
     cardCoverDataUrl.value = cover;
-    cardAvatarDataUrl.value = avatar;
+    cardAvatarDataUrl.value = avatar || cover || "";
     await nextTick();
     const root = cardExportRef.value;
     if (!root) return;
@@ -751,13 +855,13 @@ async function buildPlayerCard() {
 
     // Google Fonts cssRules CORS patlıyor → skipFonts; yükseklik içeriğe göre
     const rect = root.getBoundingClientRect();
-    const exportH = Math.max(520, Math.ceil(rect.height));
+    const exportH = Math.max(760, Math.ceil(rect.height));
     const dataUrl = await toPng(root, {
       cacheBust: true,
       pixelRatio: 2,
-      width: 720,
+      width: 540,
       height: exportH,
-      backgroundColor: "#050a14",
+      backgroundColor: "#071018",
       style: { transform: "none", left: "0", top: "0" },
       skipFonts: true,
       filter: (node) => {
@@ -765,10 +869,7 @@ async function buildPlayerCard() {
         return node.tagName !== "LINK";
       },
     });
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    a.download = `npmrungame-psn-${cardYear.value}-${onlineId.value || "player"}.png`;
-    a.click();
+    await deliverPlayerCard(dataUrl, mode);
   } catch (e) {
     console.warn("[psn] player card failed", e);
   } finally {
@@ -788,31 +889,111 @@ async function buildPlayerCard() {
         <p class="psn-hub__sub">{{ tx("panel.psn.subtitle") }}</p>
       </div>
       <div v-if="linked" class="psn-hub__actions">
-        <button
-          type="button"
-          class="psn-btn psn-btn--card"
+        <v-menu
+          location="bottom end"
+          :offset="10"
           :disabled="loading || cardBuilding"
-          @click="buildPlayerCard"
         >
-          <v-progress-circular
-            v-if="cardBuilding"
-            indeterminate
-            size="16"
-            width="2"
-            color="#7ec8ff"
-          />
-          <v-icon v-else icon="mdi-card-account-details-outline" size="18" />
-          {{
-            cardBuilding
-              ? cardScanProgress
-                ? tx("panel.psn.cardScanning").replace(
-                    "{p}",
-                    cardScanProgress
-                  )
-                : tx("panel.psn.cardBuilding")
-              : tx("panel.psn.cardPrepare")
-          }}
-        </button>
+          <template #activator="{ props: menuProps }">
+            <button
+              v-bind="menuProps"
+              type="button"
+              class="psn-share-btn"
+              :disabled="loading || cardBuilding"
+            >
+              <span class="psn-share-btn__glow" aria-hidden="true" />
+              <span class="psn-share-btn__icon" aria-hidden="true">
+                <v-progress-circular
+                  v-if="cardBuilding"
+                  indeterminate
+                  size="18"
+                  width="2"
+                  color="#031018"
+                />
+                <v-icon
+                  v-else
+                  icon="mdi-card-account-details-outline"
+                  size="20"
+                />
+              </span>
+              <span class="psn-share-btn__copy">
+                <small>{{ cardYear }}</small>
+                <strong>
+                  {{
+                    cardBuilding
+                      ? cardScanProgress
+                        ? tx("panel.psn.cardScanning").replace(
+                            "{p}",
+                            cardScanProgress
+                          )
+                        : tx("panel.psn.cardBuilding")
+                      : tx("panel.psn.cardBtn")
+                  }}
+                </strong>
+              </span>
+              <v-icon
+                class="psn-share-btn__chev"
+                icon="mdi-chevron-down"
+                size="18"
+              />
+            </button>
+          </template>
+          <v-list
+            density="comfortable"
+            class="psn-share-menu"
+            min-width="248"
+          >
+            <v-list-item
+              class="psn-share-item"
+              @click="buildPlayerCard('download')"
+            >
+              <template #prepend>
+                <span class="psn-share-ico psn-share-ico--dl">
+                  <v-icon icon="mdi-download" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardDownload")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item class="psn-share-item" @click="buildPlayerCard('x')">
+              <template #prepend>
+                <span class="psn-share-ico psn-share-ico--x">
+                  <v-icon icon="mdi-twitter" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareX")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="psn-share-item"
+              @click="buildPlayerCard('whatsapp')"
+            >
+              <template #prepend>
+                <span class="psn-share-ico psn-share-ico--wa">
+                  <v-icon icon="mdi-whatsapp" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareWa")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="psn-share-item"
+              @click="buildPlayerCard('instagram')"
+            >
+              <template #prepend>
+                <span class="psn-share-ico psn-share-ico--ig">
+                  <v-icon icon="mdi-instagram" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareIg")
+              }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
         <button
           type="button"
           class="psn-btn"
@@ -922,91 +1103,21 @@ async function buildPlayerCard() {
 
       <p v-if="errorMsg" class="psn-err">{{ errorMsg }}</p>
 
-      <!-- PNG export: gizli, içerik yüksekliğinde oyuncu kartı -->
+      <!-- PNG export: FIFA tarzı oyuncu kartı -->
       <div class="psn-card-export-wrap" aria-hidden="true">
-        <div ref="cardExportRef" class="psn-year-card">
-          <div class="psn-year-card__bg" aria-hidden="true">
-            <img v-if="cardCoverDataUrl" :src="cardCoverDataUrl" alt="" />
-            <div class="psn-year-card__veil" />
-          </div>
-          <div class="psn-year-card__inner">
-            <header class="psn-year-card__brand">
-              <img src="/media/brand/channel-avatar.jpg" alt="" />
-              <span>npmrungame</span>
-            </header>
-
-            <div class="psn-year-card__who">
-              <img
-                v-if="cardAvatarDataUrl"
-                :src="cardAvatarDataUrl"
-                alt=""
-              />
-              <div v-else class="psn-year-card__avfb">PS</div>
-              <div>
-                <strong>{{ onlineId || "PlayStation" }}</strong>
-                <p>
-                  {{
-                    tx("panel.psn.cardYearLine").replace(
-                      "{y}",
-                      String(cardYear)
-                    )
-                  }}
-                  <template v-if="isPlus"> · PS Plus</template>
-                </p>
-              </div>
-            </div>
-
-            <div class="psn-year-card__score">
-              <div class="psn-year-card__score-row">
-                <div class="psn-year-card__score-num">
-                  <em>{{ yearScore.score }}</em>
-                  <span>/100</span>
-                </div>
-                <div
-                  class="psn-year-card__grade"
-                  :data-grade="yearScore.grade"
-                >
-                  {{ yearScore.grade }} · {{ yearScoreGradeLabel }}
-                </div>
-              </div>
-              <p>{{ tx("panel.psn.cardScoreLabel") }}</p>
-              <small>{{ tx("panel.psn.cardScoreHow") }}</small>
-            </div>
-
-            <ul class="psn-year-card__lines">
-              <li>{{ cardHoursLine }}</li>
-              <li>{{ cardGamesLine }}</li>
-              <li>{{ cardTrophiesLine }}</li>
-            </ul>
-
-            <div class="psn-year-card__cups">
-              <span class="pt"
-                ><i />{{ yearTrophies.platinum }}
-                {{ tx("panel.psn.trophyPlatinum") }}</span
-              >
-              <span class="g"
-                ><i />{{ yearTrophies.gold }}
-                {{ tx("panel.psn.trophyGold") }}</span
-              >
-              <span class="s"
-                ><i />{{ yearTrophies.silver }}
-                {{ tx("panel.psn.trophySilver") }}</span
-              >
-              <span class="b"
-                ><i />{{ yearTrophies.bronze }}
-                {{ tx("panel.psn.trophyBronze") }}</span
-              >
-            </div>
-
-            <p class="psn-year-card__hint">
-              {{ tx("panel.psn.cardHint") }}
-            </p>
-
-            <footer class="psn-year-card__foot">
-              <span>npmrungame.com</span>
-              <span>{{ tx("panel.psn.cardTag") }}</span>
-            </footer>
-          </div>
+        <div ref="cardExportRef">
+          <PanelPlayerTradingCard
+            platform="psn"
+            :persona="onlineId || 'PlayStation'"
+            :year="cardYear"
+            :rating="yearScore.score"
+            :grade="yearScore.grade"
+            :grade-label="yearScoreGradeLabel"
+            :avatar-url="cardAvatarDataUrl"
+            :cover-url="cardCoverDataUrl"
+            :stats="cardTradingStats"
+            :tag-line="tx('panel.psn.cardTag')"
+          />
         </div>
       </div>
 
@@ -1302,17 +1413,162 @@ async function buildPlayerCard() {
   cursor: default;
 }
 
-.psn-btn--card {
-  border-color: rgba(105, 240, 174, 0.4);
-  background: rgba(105, 240, 174, 0.1);
-  color: #b9f6ca;
+.psn-share-btn {
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.05rem;
+  padding: 0.45rem 0.85rem 0.45rem 0.5rem;
+  border: 1px solid rgba(94, 179, 255, 0.45);
+  border-radius: 1rem;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(0, 112, 209, 0.28),
+      rgba(94, 179, 255, 0.1) 55%,
+      rgba(7, 16, 28, 0.95)
+    ),
+    #071018;
+  color: #e8f4ff;
+  box-shadow:
+    0 0 0 1px rgba(94, 179, 255, 0.08) inset,
+    0 12px 28px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.psn-share-btn:hover:not(:disabled) {
+  border-color: rgba(94, 179, 255, 0.75);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1px rgba(94, 179, 255, 0.14) inset,
+    0 16px 34px rgba(0, 0, 0, 0.34),
+    0 0 28px rgba(0, 112, 209, 0.22);
+}
+.psn-share-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.psn-share-btn__glow {
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 70%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(94, 179, 255, 0.3),
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 0;
+  animation: psn-share-glow 3.2s ease-in-out infinite;
+}
+.psn-share-btn__icon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(160deg, #7ec8ff, #3aa0ff 55%, #0070d1);
+  color: #031018;
+  box-shadow: 0 6px 16px rgba(0, 112, 209, 0.4);
+}
+.psn-share-btn__copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  min-width: 0;
+  text-align: left;
+}
+.psn-share-btn__copy small {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(158, 210, 255, 0.82);
+}
+.psn-share-btn__copy strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.psn-share-btn__chev {
+  position: relative;
+  z-index: 1;
+  color: rgba(158, 210, 255, 0.9);
+}
+.psn-share-menu {
+  margin-top: 0.15rem;
+  padding: 0.35rem !important;
+  border: 1px solid rgba(94, 179, 255, 0.2) !important;
+  border-radius: 0.95rem !important;
+  background:
+    linear-gradient(180deg, rgba(0, 112, 209, 0.1), transparent 40%),
+    #071018 !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+}
+.psn-share-item {
+  border-radius: 0.7rem !important;
+  min-height: 2.55rem !important;
+}
+.psn-share-item :deep(.v-list-item-title) {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.psn-share-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  margin-inline-end: 0.55rem;
+  border-radius: 0.55rem;
+  color: #e8f4ff;
+}
+.psn-share-ico--dl {
+  background: rgba(94, 179, 255, 0.18);
+  color: #7ec8ff;
+}
+.psn-share-ico--x {
+  background: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+.psn-share-ico--wa {
+  background: rgba(37, 211, 102, 0.18);
+  color: #25d366;
+}
+.psn-share-ico--ig {
+  background: rgba(225, 48, 108, 0.18);
+  color: #f77737;
+}
+@keyframes psn-share-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(4px);
+  }
 }
 
 .psn-card-export-wrap {
   position: fixed;
   left: -10000px;
   top: 0;
-  width: 720px;
+  width: 540px;
   pointer-events: none;
   opacity: 1;
 }

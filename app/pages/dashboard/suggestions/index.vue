@@ -1,0 +1,678 @@
+<script setup lang="ts">
+import {
+  addDoc,
+  collection,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  updateDoc,
+  doc,
+} from "firebase/firestore";
+import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import store from "~/store/store";
+import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { canAccessAdminArea, isAppManager } from "~/utils/userRoles";
+import { useAppLocale } from "~/composables/useAppLocale";
+import { useUserProfile } from "~/composables/useUserProfile";
+
+definePageMeta({
+  layout: "panel",
+  ssr: false,
+  middleware: "auth",
+});
+
+const { tx } = useAppLocale();
+const { displayName } = useUserProfile();
+const _store = store();
+const { $firestore } = useNuxtApp();
+const router = useRouter();
+
+const isOwner = computed(() => isChannelOwner(_store.user?.uid));
+const isManager = computed(() =>
+  isAppManager(_store.user?.uid, _store.user?.role)
+);
+
+useSeoMeta({
+  title: () =>
+    `${
+      isOwner.value
+        ? tx("panel.suggestions.inboxTitle")
+        : tx("panel.suggestions.formTitle")
+    } | npmrungame`,
+  robots: "noindex, nofollow",
+});
+
+type SuggestionRow = {
+  id: string;
+  uid: string;
+  displayName: string;
+  email: string;
+  text: string;
+  status: "new" | "read";
+  createdAtMs: number | null;
+};
+
+const loading = ref(true);
+const saving = ref(false);
+const errorMsg = ref("");
+const okMsg = ref("");
+const draft = ref("");
+const items = ref<SuggestionRow[]>([]);
+
+async function guard() {
+  const uid = _store.user?.uid;
+  if (!uid || !canAccessAdminArea(uid, _store.user?.role)) {
+    await router.replace("/dashboard");
+    return false;
+  }
+  return true;
+}
+
+async function loadInbox() {
+  if (!$firestore || !isOwner.value) return;
+  loading.value = true;
+  errorMsg.value = "";
+  try {
+    const snap = await getDocs(
+      query(
+        collection($firestore, "dev_suggestions"),
+        orderBy("createdAt", "desc"),
+        limit(100)
+      )
+    );
+    items.value = snap.docs.map((d) => {
+      const data = d.data() as Record<string, any>;
+      const createdAtMs =
+        data.createdAt?.toMillis?.() ??
+        (data.createdAt?.seconds != null
+          ? data.createdAt.seconds * 1000
+          : null);
+      return {
+        id: d.id,
+        uid: String(data.uid || ""),
+        displayName: String(data.displayName || "Oyuncu"),
+        email: String(data.email || ""),
+        text: String(data.text || ""),
+        status: data.status === "read" ? "read" : "new",
+        createdAtMs: typeof createdAtMs === "number" ? createdAtMs : null,
+      };
+    });
+  } catch (e: any) {
+    errorMsg.value =
+      e?.message ||
+      "Öneriler alınamadı. Firestore’da dev_suggestions koleksiyonu / index gerekebilir.";
+    items.value = [];
+  } finally {
+    loading.value = false;
+  }
+}
+
+async function submitSuggestion() {
+  const text = draft.value.trim();
+  if (!text || !$firestore || !_store.user?.uid) return;
+  if (text.length < 8) {
+    errorMsg.value = tx("panel.suggestions.tooShort");
+    return;
+  }
+  saving.value = true;
+  errorMsg.value = "";
+  okMsg.value = "";
+  try {
+    await addDoc(collection($firestore, "dev_suggestions"), {
+      uid: _store.user.uid,
+      displayName: displayName.value,
+      email: String(_store.user.email || ""),
+      text,
+      status: "new",
+      createdAt: serverTimestamp(),
+    });
+    draft.value = "";
+    okMsg.value = tx("panel.suggestions.sent");
+  } catch (e: any) {
+    errorMsg.value = e?.message || "Öneri gönderilemedi.";
+  } finally {
+    saving.value = false;
+  }
+}
+
+async function markRead(row: SuggestionRow) {
+  if (!$firestore || row.status === "read") return;
+  try {
+    await updateDoc(doc($firestore, "dev_suggestions", row.id), {
+      status: "read",
+      readAt: serverTimestamp(),
+    });
+    row.status = "read";
+  } catch {
+    /* ignore */
+  }
+}
+
+function formatWhen(ms: number | null) {
+  if (ms == null) return "—";
+  return new Date(ms).toLocaleString("tr-TR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+watch(
+  () => _store.user?.uid,
+  async (uid) => {
+    if (!uid) return;
+    if (!(await guard())) return;
+    if (isOwner.value) await loadInbox();
+    else loading.value = false;
+  },
+  { immediate: true }
+);
+</script>
+
+<template>
+  <div class="sug">
+    <header class="sug__head">
+      <div>
+        <PanelPageTitle
+          :text="
+            isOwner
+              ? tx('panel.suggestions.inboxTitle')
+              : tx('panel.suggestions.formTitle')
+          "
+        />
+        <p class="sug__sub">
+          {{
+            isOwner
+              ? tx("panel.suggestions.inboxLead")
+              : tx("panel.suggestions.formLead")
+          }}
+        </p>
+      </div>
+      <button
+        v-if="isOwner"
+        type="button"
+        class="sug__refresh"
+        :disabled="loading"
+        @click="loadInbox"
+      >
+        <v-icon icon="mdi-refresh" size="18" />
+        {{ tx("panel.suggestions.refresh") }}
+      </button>
+    </header>
+
+    <p v-if="errorMsg" class="sug__err">{{ errorMsg }}</p>
+    <p v-if="okMsg" class="sug__ok">{{ okMsg }}</p>
+
+    <!-- Yönetici formu -->
+    <section v-if="isManager" class="sug__form-card">
+      <label class="sug__label" for="sug-text">{{
+        tx("panel.suggestions.textareaLabel")
+      }}</label>
+      <textarea
+        id="sug-text"
+        v-model="draft"
+        class="sug__textarea"
+        rows="7"
+        maxlength="4000"
+        :placeholder="tx('panel.suggestions.placeholder')"
+      />
+      <div class="sug__form-foot">
+        <span class="sug__count">{{ draft.trim().length }} / 4000</span>
+        <button
+          type="button"
+          class="sug__send"
+          :disabled="saving || draft.trim().length < 8"
+          @click="submitSuggestion"
+        >
+          <v-progress-circular
+            v-if="saving"
+            indeterminate
+            size="16"
+            width="2"
+            color="#04120a"
+          />
+          <v-icon v-else icon="mdi-send" size="16" />
+          {{ tx("panel.suggestions.send") }}
+        </button>
+      </div>
+    </section>
+
+    <!-- Owner inbox -->
+    <template v-if="isOwner">
+      <div v-if="loading" class="sug__loading">
+        <v-progress-circular
+          indeterminate
+          color="success"
+          size="32"
+          width="3"
+        />
+        <span>{{ tx("panel.suggestions.loading") }}</span>
+      </div>
+      <div v-else-if="!items.length" class="sug__empty" role="status">
+        <div class="sug__empty-art" aria-hidden="true">
+          <svg
+            class="sug__empty-svg"
+            viewBox="0 0 280 160"
+            fill="none"
+            xmlns="http://www.w3.org/2000/svg"
+          >
+            <ellipse cx="140" cy="142" rx="78" ry="8" fill="currentColor" opacity="0.08" />
+            <path
+              d="M48 118c18-22 38-34 62-34 12 0 22 4 30 10"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              opacity="0.22"
+            />
+            <path
+              d="M210 108c12 8 22 22 28 34"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              opacity="0.18"
+            />
+            <path
+              d="M38 98c6-14 4-24-2-32M36 78l-8-4m10 2l2-9"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              opacity="0.28"
+            />
+            <path
+              d="M236 86c8-10 6-20 0-28M236 70l8-3m-8 5l-1-8"
+              stroke="currentColor"
+              stroke-width="1.6"
+              stroke-linecap="round"
+              opacity="0.28"
+            />
+            <rect
+              x="92"
+              y="48"
+              width="96"
+              height="72"
+              rx="14"
+              fill="currentColor"
+              fill-opacity="0.06"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-opacity="0.35"
+            />
+            <path
+              d="M92 68h96"
+              stroke="currentColor"
+              stroke-width="2"
+              opacity="0.28"
+            />
+            <path
+              d="M110 48v20l30 14 30-14V48"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linejoin="round"
+              opacity="0.55"
+            />
+            <circle cx="140" cy="92" r="14" fill="currentColor" opacity="0.1" />
+            <path
+              d="M140 82v8m0 4.5v.5m-6-6.5a6 6 0 1 1 12 0c0 2.2-1.2 3.4-3 4.6-.9.6-1.5 1.4-1.5 2.4"
+              stroke="var(--panel-accent, #69f0ae)"
+              stroke-width="2.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+            <circle
+              cx="198"
+              cy="42"
+              r="3"
+              fill="var(--panel-accent, #69f0ae)"
+              opacity="0.7"
+            />
+            <circle cx="78" cy="56" r="2.2" fill="currentColor" opacity="0.35" />
+            <circle
+              cx="214"
+              cy="74"
+              r="2"
+              fill="var(--panel-accent, #69f0ae)"
+              opacity="0.45"
+            />
+          </svg>
+        </div>
+        <h2 class="sug__empty-title">
+          {{ tx("panel.suggestions.emptyTitle") }}
+        </h2>
+        <p class="sug__empty-lead">
+          {{ tx("panel.suggestions.emptyLead") }}
+        </p>
+        <button
+          type="button"
+          class="sug__empty-btn"
+          :disabled="loading"
+          @click="loadInbox"
+        >
+          <v-icon icon="mdi-refresh" size="16" />
+          {{ tx("panel.suggestions.refresh") }}
+        </button>
+      </div>
+      <ul v-else class="sug__list">
+        <li
+          v-for="row in items"
+          :key="row.id"
+          class="sug__item"
+          :class="{ 'sug__item--new': row.status === 'new' }"
+        >
+          <div class="sug__item-head">
+            <div>
+              <strong>{{ row.displayName }}</strong>
+              <small>{{ row.email || row.uid }}</small>
+            </div>
+            <div class="sug__item-meta">
+              <span
+                class="sug__status"
+                :data-status="row.status"
+              >
+                {{
+                  row.status === "new"
+                    ? tx("panel.suggestions.statusNew")
+                    : tx("panel.suggestions.statusRead")
+                }}
+              </span>
+              <time>{{ formatWhen(row.createdAtMs) }}</time>
+            </div>
+          </div>
+          <p class="sug__text">{{ row.text }}</p>
+          <button
+            v-if="row.status === 'new'"
+            type="button"
+            class="sug__mark"
+            @click="markRead(row)"
+          >
+            {{ tx("panel.suggestions.markRead") }}
+          </button>
+        </li>
+      </ul>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.sug__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.15rem;
+}
+
+.sug__sub {
+  margin: 0.4rem 0 0;
+  max-width: 40rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.9rem;
+  line-height: 1.45;
+}
+
+.sug__refresh,
+.sug__send,
+.sug__mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent);
+  color: var(--panel-accent, #69f0ae);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.sug__refresh:disabled,
+.sug__send:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sug__err {
+  margin: 0 0 0.85rem;
+  color: #fca5a5;
+  font-weight: 650;
+}
+
+.sug__ok {
+  margin: 0 0 0.85rem;
+  color: var(--panel-accent, #69f0ae);
+  font-weight: 700;
+}
+
+.sug__form-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  padding: 1.15rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(251, 191, 36, 0.1), transparent 55%),
+    var(--panel-card, #0c1220);
+}
+
+.sug__label {
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+
+.sug__textarea {
+  width: 100%;
+  resize: vertical;
+  min-height: 9rem;
+  padding: 0.85rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.2));
+  background: var(--panel-soft, #1a2333);
+  color: var(--panel-text, #e8eef7);
+  font: inherit;
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+
+.sug__textarea:focus {
+  outline: 2px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
+  outline-offset: 1px;
+}
+
+.sug__form-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.sug__count {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.sug__send {
+  background: var(--panel-accent, #69f0ae);
+  border-color: transparent;
+  color: var(--panel-accent-ink, #04120a);
+}
+
+.sug__loading {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 8rem;
+  color: var(--panel-muted, #94a3b8);
+  font-weight: 650;
+}
+
+.sug__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 0.65rem;
+  min-height: min(52vh, 28rem);
+  margin-top: 0.35rem;
+  padding: 2.25rem 1.5rem 2.5rem;
+  border-radius: 1.15rem;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
+  background:
+    radial-gradient(
+      70% 55% at 50% 18%,
+      color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent),
+      transparent 70%
+    ),
+    var(--panel-card, #0c1220);
+  color: var(--panel-muted, #94a3b8);
+}
+
+.sug__empty-art {
+  display: grid;
+  place-items: center;
+  width: min(100%, 18rem);
+  margin-bottom: 0.35rem;
+  color: #64748b;
+}
+
+.sug__empty-svg {
+  width: 100%;
+  height: auto;
+  max-width: 17.5rem;
+}
+
+.sug__empty-title {
+  margin: 0;
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.35rem, 3.2vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--panel-text, #e8eef7);
+}
+
+.sug__empty-lead {
+  margin: 0;
+  max-width: 26rem;
+  font-size: 0.92rem;
+  line-height: 1.55;
+  font-weight: 550;
+  color: var(--panel-muted, #8b949e);
+}
+
+.sug__empty-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.55rem;
+  min-height: 2.25rem;
+  padding: 0.4rem 0.9rem;
+  border-radius: 0.75rem;
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 38%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent);
+  color: var(--panel-accent, #69f0ae);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.sug__empty-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.sug__empty-btn:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 18%, transparent);
+}
+
+.sug__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.sug__item {
+  padding: 1rem 1.1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-card, #0c1220);
+}
+
+.sug__item--new {
+  border-color: rgba(251, 191, 36, 0.35);
+  background:
+    radial-gradient(100% 80% at 0% 0%, rgba(251, 191, 36, 0.08), transparent 50%),
+    var(--panel-card, #0c1220);
+}
+
+.sug__item-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.sug__item-head strong {
+  display: block;
+  font-size: 0.95rem;
+}
+
+.sug__item-head small {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.78rem;
+}
+
+.sug__item-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+
+.sug__item-meta time {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.75rem;
+}
+
+.sug__status {
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.sug__status[data-status="new"] {
+  background: rgba(251, 191, 36, 0.16);
+  color: #fbbf24;
+}
+
+.sug__status[data-status="read"] {
+  background: rgba(148, 163, 184, 0.14);
+  color: #94a3b8;
+}
+
+.sug__text {
+  margin: 0.75rem 0 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+  font-size: 0.92rem;
+}
+
+.sug__mark {
+  margin-top: 0.85rem;
+}
+</style>

@@ -76,6 +76,26 @@ function ratio(a: number, b: number) {
   return a / b;
 }
 
+/** ISO-8601 duration (PT#H#M#S) → saniye */
+export function parseYtDurationSec(raw: string | null | undefined): number {
+  const s = String(raw || "").trim();
+  if (!s) return 0;
+  const m = s.match(/^PT(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?$/i);
+  if (!m) return 0;
+  return (
+    Number(m[1] || 0) * 3600 +
+    Number(m[2] || 0) * 60 +
+    Number(m[3] || 0)
+  );
+}
+
+/** YouTube Shorts genelde ≤60 sn (dikey format API’de yok — süre ile ayırıyoruz) */
+export function isYtShort(durationSec: number, title?: string) {
+  if (durationSec > 0 && durationSec <= 60) return true;
+  const t = String(title || "").toLowerCase();
+  return t.includes("#shorts") || t.includes("#short");
+}
+
 export type YtHubVideo = {
   id: string;
   title: string;
@@ -85,6 +105,8 @@ export type YtHubVideo = {
   viewCount: number;
   likeCount: number | null;
   commentCount: number | null;
+  durationSec: number;
+  isShort: boolean;
 };
 
 export type YtChannelHub = {
@@ -122,6 +144,7 @@ export type YtChannelHub = {
     recentVideos: YtHubVideo[];
   };
   popularVideos: YtHubVideo[];
+  popularShorts: YtHubVideo[];
   recentVideos: YtHubVideo[];
   cached: boolean;
   scanned: number;
@@ -141,7 +164,7 @@ export async function fetchChannelHub(opts: {
   const channelId = opts.channelId;
   const poolSize = Math.min(50, Math.max(12, opts.poolSize || 40));
   const listSize = Math.min(12, Math.max(4, opts.listSize || 9));
-  const cacheKey = `yt:hub:${channelId}:${poolSize}:${listSize}`;
+  const cacheKey = `yt:hub:v3:${channelId}:${poolSize}:${listSize}`;
 
   if (!opts.fresh) {
     const cached = await ytCacheGet<YtChannelHub>(cacheKey);
@@ -156,7 +179,11 @@ export async function fetchChannelHub(opts: {
         customUrl?: string;
         description?: string;
         publishedAt?: string;
-        thumbnails?: { high?: { url?: string }; medium?: { url?: string } };
+        thumbnails?: {
+          high?: { url?: string };
+          medium?: { url?: string };
+          default?: { url?: string };
+        };
       };
       statistics?: Record<string, string | boolean>;
       contentDetails?: {
@@ -231,10 +258,11 @@ export async function fetchChannelHub(opts: {
           likeCount?: string;
           commentCount?: string;
         };
+        contentDetails?: { duration?: string };
       }>;
     }>("https://www.googleapis.com/youtube/v3/videos", {
       query: {
-        part: "snippet,statistics",
+        part: "snippet,statistics,contentDetails",
         id: videoIds.join(","),
         key: opts.apiKey,
       },
@@ -243,14 +271,19 @@ export async function fetchChannelHub(opts: {
 
     pool = (vRes.items || []).map((v) => {
       const id = String(v.id || "");
+      const title = String(v.snippet?.title || "Video");
+      const durationSec = parseYtDurationSec(v.contentDetails?.duration);
+      const short = isYtShort(durationSec, title);
       return {
         id,
-        title: String(v.snippet?.title || "Video"),
+        title,
         thumb:
           v.snippet?.thumbnails?.high?.url ||
           v.snippet?.thumbnails?.medium?.url ||
           `https://i.ytimg.com/vi/${id}/hqdefault.jpg`,
-        url: `https://www.youtube.com/watch?v=${id}`,
+        url: short
+          ? `https://www.youtube.com/shorts/${id}`
+          : `https://www.youtube.com/watch?v=${id}`,
         publishedAt: v.snippet?.publishedAt || null,
         viewCount: num(v.statistics?.viewCount),
         likeCount: v.statistics?.likeCount
@@ -259,6 +292,8 @@ export async function fetchChannelHub(opts: {
         commentCount: v.statistics?.commentCount
           ? num(v.statistics.commentCount)
           : null,
+        durationSec,
+        isShort: short,
       };
     });
   }
@@ -271,7 +306,14 @@ export async function fetchChannelHub(opts: {
     })
     .slice(0, listSize);
 
-  const popularVideos = [...pool]
+  const longForm = pool.filter((v) => !v.isShort);
+  const shortsPool = pool.filter((v) => v.isShort);
+
+  const popularVideos = [...longForm]
+    .sort((a, b) => b.viewCount - a.viewCount)
+    .slice(0, listSize);
+
+  const popularShorts = [...shortsPool]
     .sort((a, b) => b.viewCount - a.viewCount)
     .slice(0, listSize);
 
@@ -306,10 +348,17 @@ export async function fetchChannelHub(opts: {
       title: ch.snippet?.title || null,
       customUrl,
       description: ch.snippet?.description || null,
-      thumb:
-        ch.snippet?.thumbnails?.high?.url ||
-        ch.snippet?.thumbnails?.medium?.url ||
-        null,
+      thumb: (() => {
+        const raw =
+          ch.snippet?.thumbnails?.medium?.url ||
+          ch.snippet?.thumbnails?.high?.url ||
+          ch.snippet?.thumbnails?.default?.url ||
+          "";
+        // ggpht localhost’ta referrer ile 403 olabiliyor; googleusercontent daha stabil
+        return raw
+          ? raw.replace("yt3.ggpht.com", "yt3.googleusercontent.com")
+          : null;
+      })(),
       url: customUrl
         ? `https://www.youtube.com/${customUrl}`
         : `https://www.youtube.com/channel/${ch.id}`,
@@ -352,6 +401,7 @@ export async function fetchChannelHub(opts: {
       recentVideos: recentForInsights,
     },
     popularVideos,
+    popularShorts,
     recentVideos,
     cached: false,
     scanned: pool.length,

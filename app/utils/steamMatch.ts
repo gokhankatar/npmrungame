@@ -107,19 +107,37 @@ export function namesLikelyMatch(a: string, b: string) {
   return false;
 }
 
+export function normalizeMoneyCurrency(currency = "TRY") {
+  const c = String(currency || "TRY").toUpperCase();
+  if (c === "TR" || c === "TL" || c === "TRY") return "TRY";
+  if (c === "US" || c === "USD") return "USD";
+  return c;
+}
+
+/** ₺ / $ / kod — tutarın yanında gösterilecek para birimi işareti */
+export function moneyCurrencyGlyph(currency = "TRY") {
+  const c = normalizeMoneyCurrency(currency);
+  if (c === "TRY") return "₺";
+  if (c === "USD") return "$";
+  if (c === "EUR") return "€";
+  if (c === "GBP") return "£";
+  return c;
+}
+
 export function formatSteamMoney(
   cents: number | null | undefined,
   currency = "TRY"
 ) {
   if (cents == null || !Number.isFinite(cents)) return "—";
   const value = cents / 100;
+  const code = normalizeMoneyCurrency(currency);
   try {
     return new Intl.NumberFormat("tr-TR", {
       style: "currency",
-      currency: currency === "TR" ? "TRY" : currency,
+      currency: code,
       maximumFractionDigits: value >= 100 ? 0 : 2,
     }).format(value);
   } catch {
-    return `${value.toFixed(2)} ${currency}`;
+    return `${moneyCurrencyGlyph(code)}${value.toFixed(2)}`;
   }
 }

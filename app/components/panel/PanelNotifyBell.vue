@@ -1,0 +1,561 @@
+<script setup lang="ts">
+import { useAppLocale } from "~/composables/useAppLocale";
+import { useFriendInbox } from "~/composables/useFriendInbox";
+
+withDefaults(
+  defineProps<{
+    /** compact = sadece ikon (panel appbar); bar = keşfet nav */
+    variant?: "compact" | "bar";
+  }>(),
+  { variant: "compact" }
+);
+
+const { tx } = useAppLocale();
+const {
+  notifications,
+  unreadCount,
+  loading,
+  pollError,
+  busyUid,
+  open,
+  refresh,
+  acceptFriend,
+  declineFriend,
+  markRead,
+  markAllRead,
+  dismissNotification,
+} = useFriendInbox();
+
+const root = ref<HTMLElement | null>(null);
+
+function onDocumentClick(e: MouseEvent) {
+  if (!root.value?.contains(e.target as Node)) open.value = false;
+}
+
+onMounted(() => document.addEventListener("click", onDocumentClick));
+onUnmounted(() => document.removeEventListener("click", onDocumentClick));
+
+async function onAccept(fromUid: string, notifId: string) {
+  if (fromUid === "test_user") {
+    await dismissNotification(notifId);
+    return;
+  }
+  await acceptFriend(fromUid);
+  await markRead(notifId);
+}
+
+async function onDecline(fromUid: string, notifId: string) {
+  if (fromUid === "test_user") {
+    await dismissNotification(notifId);
+    return;
+  }
+  await declineFriend(fromUid);
+}
+
+async function onOpenToggle() {
+  open.value = !open.value;
+  if (open.value) await refresh();
+}
+
+async function onDismissAccepted(id: string) {
+  await markRead(id);
+  await dismissNotification(id);
+}
+</script>
+
+<template>
+  <div
+    ref="root"
+    class="pnb"
+    :class="{ 'pnb--bar': variant === 'bar' }"
+  >
+    <button
+      type="button"
+      class="pnb__trigger"
+      :class="{ 'pnb__trigger--open': open }"
+      :aria-expanded="open"
+      :aria-label="tx('panel.notify.title')"
+      :title="tx('panel.notify.title')"
+      @click="onOpenToggle"
+    >
+      <v-icon icon="mdi-bell-outline" size="20" />
+      <span v-if="unreadCount > 0" class="pnb__badge">{{
+        unreadCount > 9 ? "9+" : unreadCount
+      }}</span>
+    </button>
+
+    <Transition name="pnb-pop">
+      <div v-if="open" class="pnb__menu" role="dialog" :aria-label="tx('panel.notify.title')">
+        <div class="pnb__head">
+          <div>
+            <strong>{{ tx("panel.notify.title") }}</strong>
+          </div>
+          <div class="pnb__head-actions">
+            <button
+              type="button"
+              class="pnb__ghost"
+              :disabled="loading"
+              @click="refresh"
+            >
+              {{ tx("panel.notify.refresh") }}
+            </button>
+            <button
+              v-if="unreadCount"
+              type="button"
+              class="pnb__ghost"
+              @click="markAllRead"
+            >
+              {{ tx("panel.notify.markAll") }}
+            </button>
+          </div>
+        </div>
+
+        <p v-if="pollError" class="pnb__err">{{ pollError }}</p>
+
+        <ul v-if="notifications.length" class="pnb__list">
+          <li
+            v-for="n in notifications"
+            :key="n.id"
+            class="pnb__item"
+            :class="{ 'pnb__item--unread': !n.read }"
+          >
+            <span
+              v-if="!n.read"
+              class="pnb__unread"
+              :title="tx('panel.notify.unread')"
+              aria-label="Okunmadı"
+            />
+            <div class="pnb__av-wrap">
+              <img
+                v-if="n.fromPhoto"
+                :src="n.fromPhoto"
+                alt=""
+                class="pnb__av"
+              />
+              <span v-else class="pnb__av pnb__av--fb">{{
+                n.fromName.slice(0, 1)
+              }}</span>
+            </div>
+            <div class="pnb__body">
+              <p v-if="n.type === 'friend_request'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.friendRequest") }}
+                <em v-if="n.isTest"> (test)</em>
+              </p>
+              <p v-else-if="n.type === 'role_manager'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.roleManager") }}
+              </p>
+              <p v-else-if="n.type === 'role_user'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.roleUser") }}
+              </p>
+              <p v-else>
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.friendAccepted") }}
+              </p>
+              <div v-if="n.type === 'friend_request'" class="pnb__actions">
+                <button
+                  type="button"
+                  class="pnb__btn pnb__btn--ok"
+                  :disabled="busyUid === n.fromUid"
+                  @click="onAccept(n.fromUid, n.id)"
+                >
+                  <v-icon icon="mdi-check" size="15" />
+                  {{ tx("panel.notify.accept") }}
+                </button>
+                <button
+                  type="button"
+                  class="pnb__btn"
+                  :disabled="busyUid === n.fromUid"
+                  @click="onDecline(n.fromUid, n.id)"
+                >
+                  <v-icon
+                    :icon="n.isTest ? 'mdi-close' : 'mdi-account-remove-outline'"
+                    size="15"
+                  />
+                  {{
+                    n.isTest
+                      ? tx("panel.notify.dismiss")
+                      : tx("panel.notify.decline")
+                  }}
+                </button>
+              </div>
+              <div v-else class="pnb__actions">
+                <button
+                  type="button"
+                  class="pnb__btn"
+                  @click="onDismissAccepted(n.id)"
+                >
+                  <v-icon icon="mdi-close" size="15" />
+                  {{ tx("panel.notify.dismiss") }}
+                </button>
+              </div>
+            </div>
+          </li>
+        </ul>
+
+        <div v-else class="pnb__empty" role="status">
+          <div class="pnb__empty-visual" aria-hidden="true">
+            <span class="pnb__empty-ring" />
+            <v-icon icon="mdi-bell-sleep-outline" size="34" />
+          </div>
+          <strong>{{ tx("panel.notify.emptyTitle") }}</strong>
+          <p>{{ tx("panel.notify.emptyLead") }}</p>
+          <NuxtLink
+            class="pnb__empty-link"
+            to="/kesfet"
+            @click="open = false"
+          >
+            <v-icon icon="mdi-compass-outline" size="15" />
+            Keşfet’e git
+          </NuxtLink>
+        </div>
+
+        <NuxtLink
+          v-if="notifications.length"
+          class="pnb__center-link"
+          to="/dashboard/notifications"
+          @click="open = false"
+        >
+          <v-icon icon="mdi-bell-ring-outline" size="16" />
+          {{ tx("panel.notify.openCenter") }}
+        </NuxtLink>
+      </div>
+    </Transition>
+  </div>
+</template>
+
+<style scoped>
+.pnb {
+  position: relative;
+}
+
+.pnb__trigger {
+  position: relative;
+  display: inline-flex;
+  width: 2.25rem;
+  height: 2.25rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
+  border-radius: 0.65rem;
+  background: transparent;
+  color: var(--panel-text, #e8eef7);
+  cursor: pointer;
+}
+
+.pnb--bar .pnb__trigger {
+  border-color: rgba(148, 163, 184, 0.28);
+  color: #e8eef7;
+}
+
+.pnb__trigger--open,
+.pnb__trigger:hover {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.pnb__badge {
+  position: absolute;
+  top: -0.25rem;
+  right: -0.25rem;
+  min-width: 1.05rem;
+  height: 1.05rem;
+  padding: 0 0.25rem;
+  border-radius: 999px;
+  background: var(--panel-accent, #69f0ae);
+  color: #052e1c;
+  font-size: 0.62rem;
+  font-weight: 900;
+  line-height: 1.05rem;
+  text-align: center;
+}
+
+.pnb__menu {
+  position: absolute;
+  top: calc(100% + 0.45rem);
+  right: 0;
+  z-index: 80;
+  width: min(22.5rem, calc(100vw - 1.5rem));
+  max-height: min(28rem, 70vh);
+  overflow: auto;
+  padding: 0.85rem;
+  border-radius: 1rem;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-card, #0c1220);
+  box-shadow: var(--panel-card-shadow, 0 18px 40px rgba(0, 0, 0, 0.18));
+  color: var(--panel-text, #e8eef7);
+}
+
+.pnb__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.pnb__head strong {
+  display: block;
+  font-size: 0.95rem;
+  color: var(--panel-text, #e8eef7);
+}
+
+.pnb__head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  justify-content: flex-end;
+}
+
+.pnb__ghost {
+  border: 0;
+  background: transparent;
+  color: var(--panel-muted, #94a3b8);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+  padding: 0.2rem 0.35rem;
+}
+
+.pnb__ghost--accent {
+  color: var(--panel-accent, #69f0ae);
+}
+
+.pnb__ghost:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.pnb__err {
+  margin: 0.55rem 0 0;
+  color: #dc2626;
+  font-size: 0.78rem;
+}
+
+.pnb__list {
+  list-style: none;
+  margin: 0.75rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.pnb__item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.35rem minmax(0, 1fr);
+  gap: 0.65rem;
+  padding: 0.65rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.12));
+  background: var(--panel-soft, #1a2333);
+}
+
+.pnb__item--unread {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 8%, var(--panel-soft, #1a2333));
+}
+
+.pnb__av {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.12));
+}
+
+.pnb__av--fb {
+  display: grid;
+  place-items: center;
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 16%, transparent);
+  color: var(--panel-accent, #69f0ae);
+  font-weight: 800;
+}
+
+.pnb__body p {
+  margin: 0;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  color: var(--panel-text, #e8eef7);
+}
+
+.pnb__body em {
+  font-style: normal;
+  color: var(--panel-muted, #64748b);
+}
+
+.pnb__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.5rem;
+}
+
+.pnb__av-wrap {
+  position: relative;
+  width: 2.35rem;
+  height: 2.35rem;
+}
+
+.pnb__unread {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background: #3b82f6;
+  box-shadow:
+    0 0 0 3px rgba(59, 130, 246, 0.2),
+    0 0 0 2px var(--panel-card, #0c1220);
+  pointer-events: none;
+}
+
+.pnb__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.28rem;
+  min-height: 1.85rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 0.55rem;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.16));
+  background: var(--panel-card, #0c1220);
+  color: var(--panel-text, #e8eef7);
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.pnb__center-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-top: 0.75rem;
+  padding: 0.45rem 0.65rem;
+  border-radius: 0.65rem;
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 35%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent);
+  color: var(--panel-accent, #69f0ae);
+  text-decoration: none;
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.pnb__center-link:hover {
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 16%, transparent);
+}
+
+.pnb__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.pnb__btn--ok {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.pnb__empty {
+  margin: 0.85rem 0 0.15rem;
+  padding: 1.35rem 0.85rem 1.15rem;
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  border-radius: 0.95rem;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.12));
+  background:
+    radial-gradient(
+      80% 80% at 50% 0%,
+      color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent),
+      transparent 60%
+    ),
+    var(--panel-soft, #1a2333);
+}
+
+.pnb__empty-visual {
+  position: relative;
+  width: 3.6rem;
+  height: 3.6rem;
+  display: grid;
+  place-items: center;
+  margin-bottom: 0.35rem;
+  color: var(--panel-accent, #69f0ae);
+}
+
+.pnb__empty-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 30%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent);
+  animation: pnb-soft 2.4s ease-in-out infinite;
+}
+
+.pnb__empty-visual .v-icon {
+  position: relative;
+  z-index: 1;
+}
+
+.pnb__empty strong {
+  color: var(--panel-text, #e8eef7);
+  font-size: 0.92rem;
+  font-weight: 850;
+}
+
+.pnb__empty p {
+  margin: 0;
+  max-width: 15rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.78rem;
+  line-height: 1.45;
+  font-weight: 600;
+}
+
+.pnb__empty-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.45rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  text-decoration: none;
+  font-size: 0.76rem;
+  font-weight: 750;
+  color: var(--panel-accent, #69f0ae);
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 35%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent);
+}
+
+.pnb__empty-link:hover {
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 16%, transparent);
+}
+
+@keyframes pnb-soft {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.7;
+  }
+}
+
+.pnb-pop-enter-active,
+.pnb-pop-leave-active {
+  transition: opacity 0.14s ease, transform 0.14s ease;
+}
+
+.pnb-pop-enter-from,
+.pnb-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+</style>

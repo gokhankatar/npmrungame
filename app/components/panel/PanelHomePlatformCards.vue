@@ -1,0 +1,2061 @@
+<script setup lang="ts">
+import { useAppLocale } from "~/composables/useAppLocale";
+import { useUserProfile } from "~/composables/useUserProfile";
+import { usePsnAuth } from "~/composables/usePsnAuth";
+import { useSteamHub } from "~/composables/useSteamHub";
+import { useSteamInsights } from "~/composables/useSteamInsights";
+import {
+  formatSteamMoney,
+  moneyCurrencyGlyph,
+} from "~/utils/steamMatch";
+
+const { tx } = useAppLocale();
+const { user } = useUserProfile();
+const psn = usePsnAuth();
+const steamHub = useSteamHub();
+const {
+  libraryValue,
+  libraryValueDisplay,
+  libraryValueStats,
+  loadLibraryValue,
+  setDisplayCurrency,
+} = useSteamInsights();
+
+const steamLinked = computed(() =>
+  /^\d{17}$/.test(String(user.value?.steamId || ""))
+);
+const psnLinked = computed(() => psn.linked.value);
+const youtubeChannelId = computed(() =>
+  String(user.value?.youtubeChannelId || "").trim()
+);
+const youtubeLinked = computed(() => youtubeChannelId.value.startsWith("UC"));
+
+const showSteamCard = computed(() => steamLinked.value);
+const showPsnCard = computed(() => psnLinked.value);
+const showYtCard = computed(() => youtubeLinked.value);
+
+/** Kart genişlikleri: Steam+PSN → half + YT full; Steam+YT → half; PSN+YT → half */
+const layoutKind = computed(() => {
+  const s = showSteamCard.value;
+  const p = showPsnCard.value;
+  const y = showYtCard.value;
+  if (s && p) return "steam-psn" as const;
+  if (s && y && !p) return "steam-yt" as const;
+  if (p && y && !s) return "psn-yt" as const;
+  return "stack" as const;
+});
+
+const steamColClass = computed(() => {
+  const k = layoutKind.value;
+  if (k === "steam-psn" || k === "steam-yt") return "phpc-card--half";
+  return "phpc-card--full";
+});
+const psnColClass = computed(() => {
+  const k = layoutKind.value;
+  if (k === "steam-psn" || k === "psn-yt") return "phpc-card--half";
+  return "phpc-card--full";
+});
+const ytColClass = computed(() => {
+  const k = layoutKind.value;
+  if (k === "steam-yt" || k === "psn-yt") return "phpc-card--half";
+  if (showYtCard.value && (showSteamCard.value || showPsnCard.value)) {
+    return "phpc-card--full phpc-card--yt-wide";
+  }
+  return showYtCard.value ? "phpc-card--full" : "";
+});
+
+const ytIsWide = computed(() => ytColClass.value.includes("phpc-card--yt-wide"));
+
+/** Steam + PSN birlikte → değer / saat karşılaştırması */
+const showSteamPsnCompare = computed(
+  () => showSteamCard.value && showPsnCard.value
+);
+
+const compareCurrency = ref<"TRY" | "USD">("TRY");
+
+/* ── Steam ── */
+const steamLoading = ref(false);
+const steamBooted = ref(false);
+const steamError = ref(false);
+const steamProfile = ref<{
+  personaname?: string;
+  avatarfull?: string | null;
+  avatarmedium?: string | null;
+} | null>(null);
+
+const steamBusy = computed(
+  () =>
+    steamLinked.value &&
+    (!steamBooted.value || steamLoading.value || libraryValue.value.loading)
+);
+
+const steamAvatar = computed(
+  () =>
+    steamProfile.value?.avatarfull ||
+    steamProfile.value?.avatarmedium ||
+    ""
+);
+const steamPersona = computed(
+  () => String(steamProfile.value?.personaname || "").trim()
+);
+
+async function loadSteamProfile() {
+  const steamId = String(user.value?.steamId || "").trim();
+  if (!/^\d{17}$/.test(steamId)) {
+    steamProfile.value = null;
+    return;
+  }
+  try {
+    const res = await $fetch<{
+      success?: boolean;
+      data?: {
+        personaname?: string;
+        avatarfull?: string;
+        avatarmedium?: string;
+      } | null;
+    }>("/api/steam/player-summary", {
+      query: { steamId },
+    });
+    steamProfile.value = res?.data || null;
+  } catch {
+    steamProfile.value = null;
+  }
+}
+
+async function loadSteamValue(opts?: { force?: boolean }) {
+  if (!steamLinked.value) return;
+  const force = Boolean(opts?.force);
+  if (
+    !force &&
+    libraryValue.value.totalFinalTry != null &&
+    libraryValue.value.pricedCount > 0
+  ) {
+    steamBooted.value = true;
+    steamError.value = false;
+    return;
+  }
+  steamLoading.value = true;
+  steamError.value = false;
+  try {
+    let owned = await steamHub.loadOwnedGames(
+      force || !steamHub.library.value.length
+    );
+    let games = owned?.games?.length
+      ? owned.games
+      : steamHub.library.value.slice();
+    if (!games.length) {
+      owned = await steamHub.loadOwnedGames(true);
+      games = owned?.games?.length
+        ? owned.games
+        : steamHub.library.value.slice();
+    }
+    if (games.length) {
+      await loadLibraryValue(games);
+      steamError.value =
+        libraryValue.value.totalFinalTry == null &&
+        libraryValue.value.pricedCount === 0;
+    } else {
+      steamError.value = true;
+    }
+  } catch (err) {
+    console.warn("[steam] library value load failed", err);
+    steamError.value = true;
+  } finally {
+    steamLoading.value = false;
+    steamBooted.value = true;
+  }
+}
+
+/* ── PSN ── */
+const psnLoading = ref(false);
+const psnBooted = ref(false);
+const psnBusy = computed(
+  () =>
+    psnLinked.value &&
+    (!psnBooted.value || psnLoading.value)
+);
+const psnHours = ref(0);
+const psnGames = ref(0);
+const psnDisplayCurrency = ref<"TRY" | "USD">("TRY");
+const psnValue = ref<{
+  totalFinalTry: number | null;
+  totalInitialTry: number | null;
+  priced: number;
+  scanned: number;
+  usdTryRate: number | null;
+}>({
+  totalFinalTry: null,
+  totalInitialTry: null,
+  priced: 0,
+  scanned: 0,
+  usdTryRate: null,
+});
+
+const psnOnlineId = computed(() =>
+  String(user.value?.psnOnlineId || "").trim()
+);
+const psnAvatar = computed(() =>
+  String(user.value?.psnAvatarUrl || "").trim()
+);
+const psnLevel = computed(() => Number(user.value?.psnTrophyLevel || 0));
+const psnTrophies = computed(() => {
+  const t = user.value?.psnEarnedTrophies as
+    | { bronze?: number; silver?: number; gold?: number; platinum?: number }
+    | undefined;
+  return {
+    bronze: Number(t?.bronze || 0),
+    silver: Number(t?.silver || 0),
+    gold: Number(t?.gold || 0),
+    platinum: Number(t?.platinum || 0),
+  };
+});
+const psnTrophyTotal = computed(
+  () =>
+    psnTrophies.value.bronze +
+    psnTrophies.value.silver +
+    psnTrophies.value.gold +
+    psnTrophies.value.platinum
+);
+
+function playDurationHours(raw: string | null | undefined) {
+  const s = String(raw || "").trim();
+  if (!s) return 0;
+  const m = s.match(
+    /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+  );
+  if (!m) return 0;
+  return (
+    Number(m[1] || 0) * 24 +
+    Number(m[2] || 0) +
+    Number(m[3] || 0) / 60 +
+    Number(m[4] || 0) / 3600
+  );
+}
+
+function toTryCents(
+  cents: number,
+  currency: string | null | undefined,
+  usdTry: number | null
+) {
+  const c = (currency || "TRY").toUpperCase();
+  if (c === "TRY" || c === "TL") return cents;
+  if ((c === "USD" || c === "US") && usdTry && usdTry > 0) {
+    return Math.round(cents * usdTry);
+  }
+  return cents;
+}
+
+function psnDisplayCents(tryCents: number | null) {
+  if (tryCents == null)
+    return { cents: null as number | null, currency: psnDisplayCurrency.value };
+  if (psnDisplayCurrency.value === "USD") {
+    const rate = psnValue.value.usdTryRate;
+    if (!rate || rate <= 0)
+      return { cents: null as number | null, currency: "USD" as const };
+    return { cents: Math.round(tryCents / rate), currency: "USD" as const };
+  }
+  return { cents: tryCents, currency: "TRY" as const };
+}
+
+const psnValueDisplay = computed(() =>
+  psnDisplayCents(psnValue.value.totalFinalTry)
+);
+const psnValueAvg = computed(() => {
+  const d = psnValueDisplay.value;
+  if (d.cents == null || !psnValue.value.priced) return null;
+  return Math.round(d.cents / psnValue.value.priced);
+});
+
+async function loadPsnLib() {
+  if (!psnLinked.value || !psn.accessToken.value) {
+    psnHours.value = 0;
+    psnGames.value = 0;
+    return;
+  }
+  psnLoading.value = true;
+  try {
+    const res = await $fetch<{
+      success?: boolean;
+      data?: {
+        titles?: Array<{
+          name?: string;
+          playDuration?: string | null;
+        }>;
+      } | null;
+      refreshedToken?: {
+        accessToken: string;
+        refreshToken: string;
+        expiresAt: number;
+        refreshTokenExpiresAt?: number;
+      } | null;
+    }>("/api/psn/played", {
+      method: "POST",
+      body: { ...psn.authBody(), limit: 200 },
+    });
+    if (res?.refreshedToken) await psn.persistRefreshed(res.refreshedToken);
+    const titles = res?.data?.titles || [];
+    psnGames.value = titles.length;
+    psnHours.value = Math.round(
+      titles.reduce((sum, g) => sum + playDurationHours(g.playDuration), 0)
+    );
+
+    const topNames = [...titles]
+      .map((g) => ({
+        name: String(g.name || "").trim(),
+        hours: playDurationHours(g.playDuration),
+      }))
+      .filter((g) => g.name)
+      .sort((a, b) => b.hours - a.hours)
+      .slice(0, 24)
+      .map((g) => g.name);
+
+    const [est, fx] = await Promise.all([
+      topNames.length
+        ? $fetch<{
+            success?: boolean;
+            data?: {
+              currency?: string;
+              priced?: number;
+              scanned?: number;
+              totalFinal?: number;
+              totalInitial?: number;
+              items?: Array<{
+                final?: number | null;
+                initial?: number | null;
+                currency?: string | null;
+              }>;
+            };
+          }>("/api/steam/estimate-by-names", {
+            method: "POST",
+            body: { names: topNames, cc: "TR" },
+          })
+        : Promise.resolve(null),
+      $fetch<{ success?: boolean; data?: { rate?: number } | null }>(
+        "/api/fx/usd-try"
+      ).catch(() => null),
+    ]);
+
+    const usdTry =
+      fx?.success && fx.data?.rate ? Number(fx.data.rate) : null;
+    const items = est?.data?.items || [];
+    let totalFinalTry = 0;
+    let totalInitialTry = 0;
+    let priced = 0;
+    for (const row of items) {
+      if (row.final == null) continue;
+      priced += 1;
+      const cur = row.currency || est?.data?.currency || "TRY";
+      totalFinalTry += toTryCents(row.final, cur, usdTry);
+      totalInitialTry += toTryCents(
+        row.initial ?? row.final,
+        cur,
+        usdTry
+      );
+    }
+
+    psnValue.value = {
+      totalFinalTry: priced ? totalFinalTry : null,
+      totalInitialTry: priced ? totalInitialTry : null,
+      priced,
+      scanned: Number(est?.data?.scanned || topNames.length),
+      usdTryRate: usdTry,
+    };
+  } catch {
+    psnHours.value = 0;
+    psnGames.value = 0;
+    psnValue.value = {
+      totalFinalTry: null,
+      totalInitialTry: null,
+      priced: 0,
+      scanned: 0,
+      usdTryRate: null,
+    };
+  } finally {
+    psnLoading.value = false;
+    psnBooted.value = true;
+  }
+}
+
+/* ── YouTube ── */
+type YtRecentVideo = {
+  id: string;
+  title: string;
+  thumb: string;
+  viewCount: number;
+};
+
+const youtubeDash = ref<{
+  title: string;
+  thumb: string | null;
+  customUrl: string | null;
+  subs: string | null;
+  views: string | null;
+  videos: string | null;
+  hiddenSubs: boolean;
+  recentAvgViews: number | null;
+  recent: YtRecentVideo[];
+} | null>(null);
+const ytLoading = ref(false);
+const ytBooted = ref(false);
+const ytBusy = computed(
+  () =>
+    youtubeLinked.value &&
+    (!ytBooted.value || ytLoading.value)
+);
+
+function formatCount(raw?: string | number | null) {
+  if (raw == null || raw === "") return "—";
+  const n = typeof raw === "number" ? raw : Number(String(raw));
+  if (!Number.isFinite(n)) return "—";
+  if (n >= 1_000_000) {
+    const m = n / 1_000_000;
+    return m >= 10
+      ? `${Math.round(m)}M`
+      : `${m.toFixed(1).replace(/\.0$/, "")}M`;
+  }
+  if (n >= 1000) {
+    const k = n / 1000;
+    return k >= 10
+      ? `${Math.round(k)}K`
+      : `${k.toFixed(1).replace(/\.0$/, "")}K`;
+  }
+  return n.toLocaleString("tr-TR");
+}
+
+async function loadYoutube() {
+  if (!youtubeLinked.value) {
+    youtubeDash.value = null;
+    return;
+  }
+  ytLoading.value = true;
+  try {
+    const res = await $fetch<{
+      data?: {
+        title?: string | null;
+        thumb?: string | null;
+        customUrl?: string | null;
+        statistics?: {
+          subscriberCount?: number | string | null;
+          viewCount?: number | string | null;
+          videoCount?: number | string | null;
+          hiddenSubscriberCount?: boolean;
+        } | null;
+        ratios?: {
+          recentAvgViews?: number | null;
+        } | null;
+        recentVideos?: Array<{
+          id?: string;
+          title?: string;
+          thumb?: string;
+          viewCount?: number;
+        }>;
+      } | null;
+    }>("/api/youtube/channel-insights", {
+      query: { channelId: youtubeChannelId.value, recent: 8 },
+    });
+    const d = res?.data;
+    const s = d?.statistics;
+    const recent = (d?.recentVideos || [])
+      .filter((v) => v?.id && v?.title)
+      .slice(0, 6)
+      .map((v) => ({
+        id: String(v.id),
+        title: String(v.title || ""),
+        thumb: String(v.thumb || ""),
+        viewCount: Number(v.viewCount || 0),
+      }));
+    youtubeDash.value = {
+      title: d?.title || String(user.value?.youtubeTitle || "YouTube"),
+      thumb: d?.thumb || String(user.value?.youtubeThumb || "") || null,
+      customUrl:
+        d?.customUrl || String(user.value?.youtubeCustomUrl || "") || null,
+      subs: s?.hiddenSubscriberCount
+        ? null
+        : s?.subscriberCount != null
+          ? String(s.subscriberCount)
+          : String(user.value?.youtubeSubscriberCount || "") || null,
+      views:
+        s?.viewCount != null
+          ? String(s.viewCount)
+          : String(user.value?.youtubeViewCount || "") || null,
+      videos:
+        s?.videoCount != null
+          ? String(s.videoCount)
+          : String(user.value?.youtubeVideoCount || "") || null,
+      hiddenSubs: Boolean(s?.hiddenSubscriberCount),
+      recentAvgViews:
+        d?.ratios?.recentAvgViews != null
+          ? Math.round(Number(d.ratios.recentAvgViews))
+          : null,
+      recent,
+    };
+  } catch {
+    youtubeDash.value = {
+      title: String(user.value?.youtubeTitle || "YouTube"),
+      thumb: String(user.value?.youtubeThumb || "") || null,
+      customUrl: String(user.value?.youtubeCustomUrl || "") || null,
+      subs: String(user.value?.youtubeSubscriberCount || "") || null,
+      views: String(user.value?.youtubeViewCount || "") || null,
+      videos: String(user.value?.youtubeVideoCount || "") || null,
+      hiddenSubs: false,
+      recentAvgViews: null,
+      recent: [],
+    };
+  } finally {
+    ytLoading.value = false;
+    ytBooted.value = true;
+  }
+}
+
+const ytRecentShown = computed(() => {
+  const list = youtubeDash.value?.recent || [];
+  return ytIsWide.value ? list.slice(0, 6) : list.slice(0, 3);
+});
+
+const steamCardTo = computed(() =>
+  steamLinked.value
+    ? "/dashboard/platforms/steam?tab=insights"
+    : "/dashboard/account"
+);
+const psnCardTo = computed(() =>
+  psnLinked.value
+    ? "/dashboard/platforms/playstation"
+    : "/dashboard/account"
+);
+const ytCardTo = computed(() =>
+  youtubeLinked.value
+    ? "/dashboard/platforms/youtube"
+    : "/dashboard/account"
+);
+
+const steamHoursTotal = computed(() =>
+  Math.round(Number(steamHub.totalPlaytimeMin.value || 0) / 60)
+);
+
+const psnHoursTotal = computed(() => Number(psnHours.value || 0));
+
+const hoursCompareTotal = computed(
+  () => steamHoursTotal.value + psnHoursTotal.value
+);
+
+const steamHoursPct = computed(() => {
+  const t = hoursCompareTotal.value;
+  if (!t) return 50;
+  return Math.round((steamHoursTotal.value / t) * 100);
+});
+
+const psnHoursPct = computed(() => {
+  const t = hoursCompareTotal.value;
+  if (!t) return 50;
+  return Math.max(0, 100 - steamHoursPct.value);
+});
+
+const steamValueTryCents = computed(() => libraryValue.value.totalFinalTry);
+
+const psnValueTryCents = computed(() => psnValue.value.totalFinalTry);
+
+const compareFxRate = computed(
+  () =>
+    libraryValue.value.usdTryRate ||
+    psnValue.value.usdTryRate ||
+    null
+);
+
+function compareCents(tryCents: number | null) {
+  if (tryCents == null) return null;
+  if (compareCurrency.value === "USD") {
+    const rate = compareFxRate.value;
+    if (!rate || rate <= 0) return null;
+    return Math.round(tryCents / rate);
+  }
+  return tryCents;
+}
+
+const steamCompareCents = computed(() =>
+  compareCents(steamValueTryCents.value)
+);
+const psnCompareCents = computed(() => compareCents(psnValueTryCents.value));
+
+const valueCompareTotal = computed(() => {
+  const a = steamCompareCents.value || 0;
+  const b = psnCompareCents.value || 0;
+  return a + b;
+});
+
+const steamValuePct = computed(() => {
+  const t = valueCompareTotal.value;
+  if (!t) return 50;
+  return Math.round(((steamCompareCents.value || 0) / t) * 100);
+});
+
+const psnValuePct = computed(() => {
+  const t = valueCompareTotal.value;
+  if (!t) return 50;
+  return Math.max(0, 100 - steamValuePct.value);
+});
+
+const hoursLeader = computed(() => {
+  if (steamHoursTotal.value === psnHoursTotal.value) return "tie" as const;
+  return steamHoursTotal.value > psnHoursTotal.value
+    ? ("steam" as const)
+    : ("psn" as const);
+});
+
+const valueLeader = computed(() => {
+  const a = steamCompareCents.value;
+  const b = psnCompareCents.value;
+  if (a == null && b == null) return "tie" as const;
+  if (a == null) return "psn" as const;
+  if (b == null) return "steam" as const;
+  if (a === b) return "tie" as const;
+  return a > b ? ("steam" as const) : ("psn" as const);
+});
+
+const compareBusy = computed(
+  () =>
+    showSteamPsnCompare.value &&
+    (steamBusy.value || psnBusy.value)
+);
+
+watch(
+  steamLinked,
+  (v) => {
+    if (v) {
+      steamBooted.value = false;
+      loadSteamProfile();
+      loadSteamValue();
+    } else {
+      steamBooted.value = false;
+      steamError.value = false;
+      steamProfile.value = null;
+    }
+  },
+  { immediate: true }
+);
+watch(
+  psnLinked,
+  (v) => {
+    if (v) {
+      psnBooted.value = false;
+      loadPsnLib();
+    } else {
+      psnBooted.value = false;
+    }
+  },
+  { immediate: true }
+);
+watch(
+  youtubeLinked,
+  (v) => {
+    if (v) {
+      ytBooted.value = false;
+      loadYoutube();
+    } else {
+      youtubeDash.value = null;
+      ytBooted.value = false;
+    }
+  },
+  { immediate: true }
+);
+</script>
+
+<template>
+  <section class="phpc">
+
+    <div
+      class="phpc__grid"
+      :class="{
+        'phpc__grid--pair':
+          layoutKind === 'steam-yt' ||
+          layoutKind === 'psn-yt' ||
+          layoutKind === 'steam-psn',
+      }"
+    >
+      <!-- Steam -->
+      <NuxtLink
+        v-if="showSteamCard"
+        :to="steamCardTo"
+        class="phpc-card phpc-card--steam"
+        :class="steamColClass"
+      >
+        <div class="phpc-card__head">
+          <div class="phpc-card__title">
+            <span class="phpc-card__ico">
+              <v-icon icon="mdi-steam" size="18" />
+            </span>
+            <div>
+              <h3>{{ tx("panel.steam.valueTitle") }}</h3>
+              <p>{{ tx("panel.steam.valueHint") }}</p>
+            </div>
+          </div>
+          <div class="phpc-card__head-end">
+            <div
+              class="phpc-fx"
+              role="group"
+              :aria-label="tx('panel.steam.valueFx')"
+              @click.prevent
+            >
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{
+                  'phpc-fx__btn--on': libraryValue.displayCurrency === 'TRY',
+                }"
+                @click.stop.prevent="setDisplayCurrency('TRY')"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
+                TRY
+              </button>
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{
+                  'phpc-fx__btn--on': libraryValue.displayCurrency === 'USD',
+                }"
+                :disabled="!libraryValue.usdTryRate"
+                @click.stop.prevent="setDisplayCurrency('USD')"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">$</span>
+                USD
+              </button>
+            </div>
+            <img
+              v-if="steamAvatar"
+              :src="steamAvatar"
+              alt=""
+              class="phpc-card__av"
+              referrerpolicy="no-referrer"
+            />
+            <span
+              v-else
+              class="phpc-card__av phpc-card__av--steam-fb"
+              aria-hidden="true"
+            >
+              <v-icon icon="mdi-steam" size="18" />
+            </span>
+          </div>
+        </div>
+
+        <div
+          v-if="steamBusy"
+          class="phpc-skel"
+          aria-busy="true"
+          aria-label="Loading"
+        >
+          <span class="phpc-skel__shine" />
+          <i class="phpc-skel__big" />
+          <div class="phpc-skel__pills"><i /><i /><i /></div>
+          <div class="phpc-skel__chips"><i /><i /></div>
+        </div>
+        <template v-else>
+          <p class="phpc-card__big phpc-card__big--steam">
+            <template
+              v-if="steamError && libraryValueDisplay.cents == null"
+            >
+              {{ tx("panel.steam.valueEmpty") }}
+            </template>
+            <template v-else>
+              <span class="phpc-money-glyph" aria-hidden="true">{{
+                moneyCurrencyGlyph(libraryValueDisplay.currency)
+              }}</span>
+              {{
+                formatSteamMoney(
+                  libraryValueDisplay.cents,
+                  libraryValueDisplay.currency
+                ).replace(/^[^\d−-]+/, "")
+              }}
+            </template>
+          </p>
+          <p v-if="steamPersona" class="phpc-card__persona">
+            {{ steamPersona }}
+          </p>
+          <ul class="phpc-stats">
+            <li v-if="libraryValueStats.avgCents != null">
+              <span>{{ tx("panel.steam.valueAvg") }}</span>
+              <strong>
+                {{
+                  formatSteamMoney(
+                    libraryValueStats.avgCents,
+                    libraryValueStats.currency
+                  )
+                }}
+              </strong>
+            </li>
+            <li v-if="libraryValueStats.listCents != null">
+              <span>{{ tx("panel.steam.valueList") }}</span>
+              <strong>
+                {{
+                  formatSteamMoney(
+                    libraryValueStats.listCents,
+                    libraryValueStats.currency
+                  )
+                }}
+              </strong>
+            </li>
+            <li
+              v-if="libraryValueStats.saveCents != null"
+              class="phpc-stats__save"
+            >
+              <span>{{ tx("panel.steam.valueSave") }}</span>
+              <strong>
+                −{{
+                  formatSteamMoney(
+                    libraryValueStats.saveCents,
+                    libraryValueStats.currency
+                  )
+                }}
+              </strong>
+            </li>
+          </ul>
+          <div class="phpc-chips">
+            <span>
+              {{
+                tx("panel.steam.valueMeta")
+                  .replace("{n}", String(libraryValue.pricedCount))
+                  .replace("{t}", String(libraryValue.scannedCount))
+              }}
+            </span>
+            <span
+              v-if="libraryValueStats.sampleNote"
+              class="phpc-chips__accent"
+            >
+              {{
+                tx("panel.steam.valueSample").replace(
+                  "{n}",
+                  String(libraryValue.scannedCount)
+                )
+              }}
+            </span>
+            <button
+              v-if="steamError"
+              type="button"
+              class="phpc-chips__retry"
+              @click.stop.prevent="loadSteamValue({ force: true })"
+            >
+              {{ tx("panel.home.demoRetry") }}
+            </button>
+            <span v-if="steamError" class="phpc-chips__hint">
+              {{ tx("panel.steam.valueEmptyHint") }}
+            </span>
+          </div>
+        </template>
+      </NuxtLink>
+
+      <!-- PlayStation -->
+      <NuxtLink
+        v-if="showPsnCard"
+        :to="psnCardTo"
+        class="phpc-card phpc-card--psn"
+        :class="psnColClass"
+      >
+        <div class="phpc-card__head">
+          <div class="phpc-card__title">
+            <span class="phpc-card__ico phpc-card__ico--psn">
+              <v-icon icon="mdi-sony-playstation" size="18" />
+            </span>
+            <div>
+              <h3>{{ tx("panel.psn.libTitle") }}</h3>
+              <p>{{ tx("panel.psn.libHint") }}</p>
+            </div>
+          </div>
+          <div class="phpc-card__head-end">
+            <div
+              class="phpc-fx"
+              role="group"
+              :aria-label="tx('panel.steam.valueFx')"
+              @click.prevent
+            >
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{ 'phpc-fx__btn--on': psnDisplayCurrency === 'TRY' }"
+                @click.stop.prevent="psnDisplayCurrency = 'TRY'"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
+                TRY
+              </button>
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{ 'phpc-fx__btn--on': psnDisplayCurrency === 'USD' }"
+                :disabled="!psnValue.usdTryRate"
+                @click.stop.prevent="psnDisplayCurrency = 'USD'"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">$</span>
+                USD
+              </button>
+            </div>
+            <img
+              v-if="psnAvatar"
+              :src="psnAvatar"
+              alt=""
+              class="phpc-card__av"
+              referrerpolicy="no-referrer"
+            />
+            <span
+              v-else
+              class="phpc-card__av phpc-card__av--psn-fb"
+              aria-hidden="true"
+            >
+              <v-icon icon="mdi-sony-playstation" size="18" />
+            </span>
+          </div>
+        </div>
+
+        <div
+          v-if="psnBusy"
+          class="phpc-skel"
+          aria-busy="true"
+          aria-label="Loading"
+        >
+          <span class="phpc-skel__shine" />
+          <i class="phpc-skel__big" />
+          <i class="phpc-skel__line" />
+          <div class="phpc-skel__pills"><i /><i /><i /><i /></div>
+          <div class="phpc-skel__chips"><i /><i /></div>
+        </div>
+        <template v-else>
+          <p class="phpc-card__big phpc-card__big--psn">
+            <template v-if="psnValueDisplay.cents == null">—</template>
+            <template v-else>
+              <span class="phpc-money-glyph" aria-hidden="true">{{
+                moneyCurrencyGlyph(psnValueDisplay.currency)
+              }}</span>
+              {{
+                formatSteamMoney(
+                  psnValueDisplay.cents,
+                  psnValueDisplay.currency
+                ).replace(/^[^\d−-]+/, "")
+              }}
+            </template>
+          </p>
+          <p class="phpc-card__persona">
+            {{ psnOnlineId }}
+            <template v-if="psnHours">
+              · {{ tx("panel.psn.hoursShort").replace("{h}", String(psnHours)) }}
+            </template>
+          </p>
+          <ul class="phpc-stats">
+            <li v-if="psnValueAvg != null">
+              <span>{{ tx("panel.steam.valueAvg") }}</span>
+              <strong>
+                {{ formatSteamMoney(psnValueAvg, psnValueDisplay.currency) }}
+              </strong>
+            </li>
+            <li>
+              <span>{{ tx("panel.psn.libGames") }}</span>
+              <strong>{{ psnGames }}</strong>
+            </li>
+            <li>
+              <span>{{ tx("panel.psn.libTrophies") }}</span>
+              <strong>{{ psnTrophyTotal }}</strong>
+            </li>
+            <li>
+              <span>{{ tx("panel.psn.libPlat") }}</span>
+              <strong>{{ psnTrophies.platinum }}</strong>
+            </li>
+            <li v-if="psnLevel">
+              <span>{{ tx("panel.psn.libLevel") }}</span>
+              <strong>{{ psnLevel }}</strong>
+            </li>
+          </ul>
+          <div class="phpc-chips">
+            <span>
+              {{
+                tx("panel.psn.libValueMeta")
+                  .replace("{n}", String(psnValue.priced))
+                  .replace("{t}", String(psnValue.scanned))
+              }}
+            </span>
+            <span class="phpc-chips__accent">
+              {{ tx("panel.psn.libValueSample") }}
+            </span>
+          </div>
+        </template>
+      </NuxtLink>
+
+      <!-- YouTube -->
+      <NuxtLink
+        v-if="showYtCard"
+        :to="ytCardTo"
+        class="phpc-card phpc-card--yt"
+        :class="ytColClass"
+      >
+        <div class="phpc-card__head">
+          <div class="phpc-card__title">
+            <span class="phpc-card__ico phpc-card__ico--yt">
+              <v-icon icon="mdi-youtube" size="18" />
+            </span>
+            <div>
+              <h3>{{ tx("panel.youtube.cardTitle") }}</h3>
+              <p>{{ tx("panel.youtube.cardHint") }}</p>
+            </div>
+          </div>
+          <img
+            v-if="youtubeDash?.thumb"
+            :src="youtubeDash.thumb"
+            alt=""
+            class="phpc-card__av"
+            referrerpolicy="no-referrer"
+          />
+          <span
+            v-else
+            class="phpc-card__av phpc-card__av--fb"
+            aria-hidden="true"
+          >
+            <v-icon icon="mdi-youtube" size="18" />
+          </span>
+        </div>
+
+        <div
+          v-if="ytBusy"
+          class="phpc-skel"
+          aria-busy="true"
+          aria-label="Loading"
+        >
+          <span class="phpc-skel__shine" />
+          <i class="phpc-skel__big" />
+          <i class="phpc-skel__line" />
+          <div class="phpc-skel__pills"><i /><i /><i /></div>
+          <div class="phpc-skel__chips"><i /><i /><i /></div>
+        </div>
+        <template v-else-if="youtubeDash">
+          <p class="phpc-card__big phpc-card__big--yt">
+            {{
+              youtubeDash.hiddenSubs
+                ? tx("panel.youtube.subsHidden")
+                : formatCount(youtubeDash.subs)
+            }}
+          </p>
+          <p class="phpc-card__persona">
+            {{ youtubeDash.title }}
+            <template v-if="youtubeDash.customUrl">
+              · {{ youtubeDash.customUrl }}
+            </template>
+          </p>
+          <ul class="phpc-stats">
+            <li>
+              <span>{{ tx("panel.youtube.cardSubs") }}</span>
+              <strong>
+                {{
+                  youtubeDash.hiddenSubs
+                    ? "—"
+                    : formatCount(youtubeDash.subs)
+                }}
+              </strong>
+            </li>
+            <li>
+              <span>{{ tx("panel.youtube.cardViews") }}</span>
+              <strong>{{ formatCount(youtubeDash.views) }}</strong>
+            </li>
+            <li>
+              <span>{{ tx("panel.youtube.cardVideos") }}</span>
+              <strong>{{ formatCount(youtubeDash.videos) }}</strong>
+            </li>
+          </ul>
+          <div v-if="ytRecentShown.length" class="phpc-yt-recent">
+            <p class="phpc-yt-recent__label">
+              {{ tx("panel.youtube.recentPerfTitle") }}
+            </p>
+            <ul
+              class="phpc-yt-recent__list"
+              :class="{ 'phpc-yt-recent__list--wide': ytIsWide }"
+            >
+              <li v-for="v in ytRecentShown" :key="v.id">
+                <img
+                  v-if="v.thumb"
+                  :src="v.thumb"
+                  alt=""
+                  class="phpc-yt-recent__thumb"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                />
+                <span
+                  v-else
+                  class="phpc-yt-recent__thumb phpc-yt-recent__thumb--fb"
+                />
+                <span class="phpc-yt-recent__title">{{ v.title }}</span>
+                <strong>{{ formatCount(v.viewCount) }}</strong>
+              </li>
+            </ul>
+          </div>
+          <div class="phpc-chips">
+            <span
+              v-if="youtubeDash.recentAvgViews != null"
+              class="phpc-chips__accent"
+            >
+              {{
+                tx("panel.youtube.cardRecentAvg").replace(
+                  "{n}",
+                  formatCount(youtubeDash.recentAvgViews)
+                )
+              }}
+            </span>
+            <span v-else>{{ tx("panel.youtube.cardHint") }}</span>
+          </div>
+        </template>
+      </NuxtLink>
+    </div>
+
+    <!-- Steam ↔ PlayStation karşılaştırma -->
+    <article
+      v-if="showSteamPsnCompare"
+      class="phpc-cmp"
+      
+    >
+      <header class="phpc-cmp__head">
+        <div class="phpc-cmp__title">
+          <span class="phpc-cmp__ico" aria-hidden="true">
+            <v-icon icon="mdi-compare-horizontal" size="18" />
+          </span>
+          <div>
+            <h3>{{ tx("panel.home.compareTitle") }}</h3>
+            <p>{{ tx("panel.home.compareLead") }}</p>
+          </div>
+        </div>
+        <div
+          class="phpc-fx"
+          role="group"
+          :aria-label="tx('panel.steam.valueFx')"
+        >
+          <button
+            type="button"
+            class="phpc-fx__btn"
+            :class="{ 'phpc-fx__btn--on': compareCurrency === 'TRY' }"
+            @click="compareCurrency = 'TRY'"
+          >
+            <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
+            TRY
+          </button>
+          <button
+            type="button"
+            class="phpc-fx__btn"
+            :class="{ 'phpc-fx__btn--on': compareCurrency === 'USD' }"
+            :disabled="!compareFxRate"
+            @click="compareCurrency = 'USD'"
+          >
+            <span class="phpc-fx__glyph" aria-hidden="true">$</span>
+            USD
+          </button>
+        </div>
+      </header>
+
+      <div v-if="compareBusy" class="phpc-skel" aria-busy="true">
+        <span class="phpc-skel__shine" />
+        <i class="phpc-skel__line" />
+        <i class="phpc-skel__big" style="height: 0.85rem; width: 100%" />
+        <i class="phpc-skel__line" />
+        <i class="phpc-skel__big" style="height: 0.85rem; width: 100%" />
+      </div>
+
+      <template v-else>
+        <section class="phpc-cmp__block">
+          <div class="phpc-cmp__block-head">
+            <strong>{{ tx("panel.home.compareValue") }}</strong>
+            <span class="phpc-cmp__leader" :data-lead="valueLeader">
+              {{
+                valueLeader === "tie"
+                  ? tx("panel.home.compareTie")
+                  : valueLeader === "steam"
+                    ? tx("panel.home.compareSteamLead")
+                    : tx("panel.home.comparePsnLead")
+              }}
+            </span>
+          </div>
+          <div class="phpc-cmp__sides">
+            <div
+              class="phpc-cmp__side phpc-cmp__side--steam"
+              :class="{ 'phpc-cmp__side--win': valueLeader === 'steam' }"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon icon="mdi-steam" size="16" />
+                Steam
+              </span>
+              <strong>
+                {{
+                  formatSteamMoney(steamCompareCents, compareCurrency)
+                }}
+              </strong>
+              <em>%{{ steamValuePct }}</em>
+            </div>
+            <div
+              class="phpc-cmp__side phpc-cmp__side--psn"
+              :class="{ 'phpc-cmp__side--win': valueLeader === 'psn' }"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon icon="mdi-sony-playstation" size="16" />
+                PlayStation
+              </span>
+              <strong>
+                {{ formatSteamMoney(psnCompareCents, compareCurrency) }}
+              </strong>
+              <em>%{{ psnValuePct }}</em>
+            </div>
+          </div>
+          <div class="phpc-cmp__bar" aria-hidden="true">
+            <i
+              class="phpc-cmp__bar-steam"
+              :style="{ width: `${steamValuePct}%` }"
+            />
+            <i
+              class="phpc-cmp__bar-psn"
+              :style="{ width: `${psnValuePct}%` }"
+            />
+          </div>
+          <div class="phpc-cmp__legend">
+            <span class="phpc-cmp__legend--steam"
+              ><i />Steam %{{ steamValuePct }}</span
+            >
+            <span class="phpc-cmp__legend--psn"
+              ><i />PlayStation %{{ psnValuePct }}</span
+            >
+          </div>
+        </section>
+
+        <section class="phpc-cmp__block">
+          <div class="phpc-cmp__block-head">
+            <strong>{{ tx("panel.home.compareHours") }}</strong>
+            <span class="phpc-cmp__leader" :data-lead="hoursLeader">
+              {{
+                hoursLeader === "tie"
+                  ? tx("panel.home.compareTie")
+                  : hoursLeader === "steam"
+                    ? tx("panel.home.compareSteamLead")
+                    : tx("panel.home.comparePsnLead")
+              }}
+            </span>
+          </div>
+          <div class="phpc-cmp__sides">
+            <div
+              class="phpc-cmp__side phpc-cmp__side--steam"
+              :class="{ 'phpc-cmp__side--win': hoursLeader === 'steam' }"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon icon="mdi-steam" size="16" />
+                Steam
+              </span>
+              <strong>
+                {{ steamHoursTotal.toLocaleString("tr-TR") }}
+                <small>{{ tx("panel.home.compareHoursUnit") }}</small>
+              </strong>
+              <em>%{{ steamHoursPct }}</em>
+            </div>
+            <div
+              class="phpc-cmp__side phpc-cmp__side--psn"
+              :class="{ 'phpc-cmp__side--win': hoursLeader === 'psn' }"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon icon="mdi-sony-playstation" size="16" />
+                PlayStation
+              </span>
+              <strong>
+                {{ psnHoursTotal.toLocaleString("tr-TR") }}
+                <small>{{ tx("panel.home.compareHoursUnit") }}</small>
+              </strong>
+              <em>%{{ psnHoursPct }}</em>
+            </div>
+          </div>
+          <div class="phpc-cmp__bar" aria-hidden="true">
+            <i
+              class="phpc-cmp__bar-steam"
+              :style="{ width: `${steamHoursPct}%` }"
+            />
+            <i
+              class="phpc-cmp__bar-psn"
+              :style="{ width: `${psnHoursPct}%` }"
+            />
+          </div>
+          <div class="phpc-cmp__legend">
+            <span class="phpc-cmp__legend--steam"
+              ><i />Steam %{{ steamHoursPct }}</span
+            >
+            <strong class="phpc-cmp__total">
+              <v-icon icon="mdi-clock-outline" size="14" />
+              {{ hoursCompareTotal.toLocaleString("tr-TR") }}
+              {{ tx("panel.home.compareHoursUnit") }}
+            </strong>
+            <span class="phpc-cmp__legend--psn"
+              ><i />PlayStation %{{ psnHoursPct }}</span
+            >
+          </div>
+        </section>
+
+        <p class="phpc-cmp__hint">{{ tx("panel.home.compareHint") }}</p>
+      </template>
+    </article>
+  </section>
+</template>
+
+<style scoped>
+.phpc {
+  margin-top: 1.15rem;
+}
+
+.phpc-chips__retry {
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent);
+  color: var(--panel-accent, #69f0ae);
+  border-radius: 999px;
+  padding: 0.3rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.phpc-skel {
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  margin-top: 0.35rem;
+  min-height: 7.5rem;
+}
+
+.phpc-skel__shine {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent) 48%,
+    transparent 72%
+  );
+  background-size: 220% 100%;
+  animation: phpc-skel-shine 1.35s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.phpc-skel i {
+  display: block;
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--panel-soft, #1a2333) 80%, #334155);
+}
+
+.phpc-skel__big {
+  width: min(70%, 11rem);
+  height: 2.6rem;
+  border-radius: 0.7rem !important;
+}
+
+.phpc-skel__line {
+  width: 55%;
+  height: 0.85rem;
+}
+
+.phpc-skel__pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.phpc-skel__pills i {
+  width: 5.2rem;
+  height: 1.7rem;
+  border-radius: 999px !important;
+}
+
+.phpc-skel__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.phpc-skel__chips i {
+  width: 7rem;
+  height: 1.4rem;
+  border-radius: 999px !important;
+}
+
+@keyframes phpc-skel-shine {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+.phpc__grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.85rem;
+}
+
+@media (min-width: 900px) {
+  .phpc__grid--pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .phpc-card--half {
+    grid-column: span 1;
+  }
+
+  .phpc-card--full {
+    grid-column: 1 / -1;
+  }
+}
+
+.phpc-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-height: 14.5rem;
+  padding: 1.1rem 1.15rem 1.15rem;
+  border-radius: 16px;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.12));
+  background: var(--panel-card, #0c1220);
+  text-decoration: none;
+  color: inherit;
+  box-shadow: var(--panel-card-shadow, none);
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.phpc-card:hover {
+  transform: translateY(-1px);
+}
+
+.phpc-card--steam {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 28%, transparent);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.phpc-card--psn {
+  border-color: rgba(94, 179, 255, 0.35);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(0, 112, 209, 0.22),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.phpc-card--yt {
+  border-color: rgba(255, 82, 82, 0.32);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(255, 82, 82, 0.16),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.phpc-card--yt-wide {
+  min-height: 16.5rem;
+}
+
+.phpc-card__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.65rem;
+}
+
+.phpc-card__title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.phpc-card__title h3 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
+.phpc-card__title p {
+  margin: 0.25rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: var(--panel-muted, #94a3b8);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.phpc-card__ico {
+  display: inline-flex;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: var(--panel-icon-bg, rgb(16 185 129 / 0.12));
+  color: var(--panel-accent, #69f0ae);
+  border: 1px solid var(--panel-icon-border, rgb(16 185 129 / 0.28));
+}
+
+.phpc-card__ico--psn {
+  background: rgba(0, 112, 209, 0.18);
+  color: #5eb3ff;
+  border-color: rgba(94, 179, 255, 0.35);
+}
+
+.phpc-card__ico--yt {
+  background: rgba(255, 82, 82, 0.16);
+  color: #ff8a80;
+  border-color: rgba(255, 82, 82, 0.3);
+}
+
+.phpc-card__head-end {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.phpc-card__av {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
+.phpc-card__av--fb,
+.phpc-card__av--steam-fb,
+.phpc-card__av--psn-fb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.phpc-card__av--fb {
+  background: rgba(255, 82, 82, 0.18);
+  color: #ff8a80;
+}
+
+.phpc-card__av--steam-fb {
+  background: rgba(102, 192, 244, 0.18);
+  color: #66c0f4;
+}
+
+.phpc-card__av--psn-fb {
+  background: rgba(94, 179, 255, 0.18);
+  color: #5eb3ff;
+}
+
+.phpc-card__big {
+  margin: 0.35rem 0 0;
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(2.4rem, 6vw, 3.6rem);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.95;
+  font-variant-numeric: tabular-nums;
+}
+
+.phpc-money-glyph {
+  margin-right: 0.08em;
+  font-size: 0.72em;
+  font-weight: 800;
+  opacity: 0.92;
+}
+
+.phpc-card__big--steam {
+  color: var(--panel-accent, #69f0ae);
+}
+
+.phpc-card__big--psn {
+  color: #5eb3ff;
+}
+
+.phpc-card__big--yt {
+  color: #ff8a80;
+}
+
+.phpc-card__persona {
+  margin: 0;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phpc-stats {
+  list-style: none;
+  margin: 0.35rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.phpc-stats li {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.35rem;
+  padding: 0.32rem 0.6rem;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
+  background: color-mix(in srgb, var(--panel-soft, #1a2333) 70%, transparent);
+}
+
+.phpc-stats span {
+  font-size: 0.62rem;
+  font-weight: 750;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-stats strong {
+  font-size: 0.82rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--panel-text, #e8eef7);
+}
+
+.phpc-stats__save strong {
+  color: var(--panel-accent, #69f0ae);
+}
+
+.phpc-yt-recent {
+  margin-top: 0.15rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.phpc-yt-recent__label {
+  margin: 0;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-yt-recent__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.phpc-yt-recent__list--wide {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.55rem;
+}
+
+.phpc-yt-recent__list li {
+  display: grid;
+  grid-template-columns: 2.4rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.phpc-yt-recent__list--wide li {
+  grid-template-columns: 5.5rem minmax(0, 1fr) auto;
+  padding: 0.4rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgba(255, 82, 82, 0.16);
+  background: rgba(255, 82, 82, 0.05);
+}
+
+.phpc-yt-recent__thumb {
+  width: 2.4rem;
+  height: 1.35rem;
+  border-radius: 0.3rem;
+  object-fit: cover;
+  background: #1a2333;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.phpc-yt-recent__list--wide .phpc-yt-recent__thumb {
+  width: 5.5rem;
+  height: 3.1rem;
+  border-radius: 0.45rem;
+}
+
+.phpc-yt-recent__thumb--fb {
+  display: block;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 82, 82, 0.35),
+    rgba(255, 82, 82, 0.08)
+  );
+}
+
+.phpc-yt-recent__title {
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: var(--panel-text, #e8eef7);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.phpc-yt-recent__list--wide .phpc-yt-recent__title {
+  font-size: 0.8rem;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.phpc-yt-recent__list strong {
+  font-size: 0.72rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: #ff8a80;
+}
+
+.phpc-chips {
+  margin-top: auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding-top: 0.35rem;
+}
+
+.phpc-chips span {
+  display: inline-flex;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
+  background: color-mix(in srgb, var(--panel-soft, #1a2333) 55%, transparent);
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.7rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.phpc-chips__accent {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent) !important;
+  color: var(--panel-accent, #69f0ae) !important;
+}
+
+.phpc-chips__hint {
+  flex-basis: 100%;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--panel-muted, #94a3b8) !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  font-weight: 650 !important;
+}
+
+.phpc-fx {
+  display: inline-flex;
+  padding: 0.12rem;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-soft, #1a2333);
+  gap: 0.08rem;
+  flex-shrink: 0;
+}
+
+.phpc-fx__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  border: 0;
+  background: transparent;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  padding: 0.26rem 0.5rem;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.phpc-fx__glyph {
+  font-size: 0.85em;
+  font-weight: 900;
+}
+
+.phpc-fx__btn--on {
+  background: var(--panel-accent, #69f0ae);
+  color: var(--panel-accent-ink, #062015);
+}
+
+.phpc-fx__btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.phpc-cmp {
+  margin-top: 0.85rem;
+  padding: 1.15rem 1.2rem 1.25rem;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #a78bfa 28%, transparent);
+  background:
+    radial-gradient(
+      100% 80% at 0% 0%,
+      rgba(102, 192, 244, 0.1),
+      transparent 45%
+    ),
+    radial-gradient(
+      90% 70% at 100% 0%,
+      rgba(0, 112, 209, 0.14),
+      transparent 50%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.phpc-cmp__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 1rem;
+}
+
+.phpc-cmp__title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.65rem;
+  min-width: 0;
+}
+
+.phpc-cmp__title h3 {
+  margin: 0;
+  font-size: 0.98rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+.phpc-cmp__title p {
+  margin: 0.25rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-cmp__ico {
+  display: inline-flex;
+  width: 2.15rem;
+  height: 2.15rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: rgba(167, 139, 250, 0.16);
+  color: #c4b5fd;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+}
+
+.phpc-cmp__block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.phpc-cmp__block + .phpc-cmp__block {
+  margin-top: 1.15rem;
+  padding-top: 1.05rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.phpc-cmp__block-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.phpc-cmp__block-head strong {
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.phpc-cmp__leader {
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #94a3b8;
+}
+
+.phpc-cmp__leader[data-lead="steam"] {
+  border-color: rgba(102, 192, 244, 0.45);
+  background: rgba(102, 192, 244, 0.12);
+  color: #66c0f4;
+}
+
+.phpc-cmp__leader[data-lead="psn"] {
+  border-color: rgba(94, 179, 255, 0.45);
+  background: rgba(0, 112, 209, 0.16);
+  color: #5eb3ff;
+}
+
+.phpc-cmp__leader[data-lead="tie"] {
+  border-color: rgba(167, 139, 250, 0.4);
+  background: rgba(167, 139, 250, 0.12);
+  color: #c4b5fd;
+}
+
+.phpc-cmp__sides {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+}
+
+.phpc-cmp__side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: color-mix(in srgb, var(--panel-soft, #1a2333) 70%, transparent);
+}
+
+.phpc-cmp__side--win {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 35%, transparent);
+}
+
+.phpc-cmp__side--steam.phpc-cmp__side--win {
+  border-color: rgba(102, 192, 244, 0.45);
+  background: rgba(102, 192, 244, 0.08);
+}
+
+.phpc-cmp__side--psn.phpc-cmp__side--win {
+  border-color: rgba(94, 179, 255, 0.45);
+  background: rgba(0, 112, 209, 0.1);
+}
+
+.phpc-cmp__plat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-cmp__side strong {
+  font-size: clamp(1.15rem, 3vw, 1.45rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  color: var(--panel-text, #e8eef7);
+}
+
+.phpc-cmp__side strong small {
+  margin-left: 0.2rem;
+  font-size: 0.65em;
+  font-weight: 750;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-cmp__side em {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--panel-muted, #64748b);
+}
+
+.phpc-cmp__side--steam strong {
+  color: #66c0f4;
+}
+
+.phpc-cmp__side--psn strong {
+  color: #5eb3ff;
+}
+
+.phpc-cmp__bar {
+  display: flex;
+  height: 0.78rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.phpc-cmp__bar i {
+  display: block;
+  height: 100%;
+  min-width: 0;
+  transition: width 0.35s ease;
+}
+
+.phpc-cmp__bar-steam {
+  background: linear-gradient(90deg, #1b2838, #66c0f4);
+}
+
+.phpc-cmp__bar-psn {
+  background: linear-gradient(90deg, #0070d1, #5eb3ff);
+}
+
+.phpc-cmp__legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 750;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-cmp__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.phpc-cmp__legend i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+}
+
+.phpc-cmp__legend--steam i {
+  background: #66c0f4;
+}
+
+.phpc-cmp__legend--psn i {
+  background: #5eb3ff;
+}
+
+.phpc-cmp__total {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: var(--panel-text, #e2e8f0);
+  font-weight: 850;
+}
+
+.phpc-cmp__hint {
+  margin: 0.95rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--panel-muted, #64748b);
+}
+
+@media (max-width: 640px) {
+  .phpc-cmp__sides {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

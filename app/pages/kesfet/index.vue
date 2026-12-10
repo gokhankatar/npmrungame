@@ -1,0 +1,1648 @@
+<script setup lang="ts">
+import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
+import { useDiscoverSocial } from "~/composables/useDiscoverSocial";
+import { useFriendInbox } from "~/composables/useFriendInbox";
+
+definePageMeta({
+  layout: false,
+});
+
+useSeoMeta({
+  title: "Keşfet · npmrungame",
+  description:
+    "npmrungame’deki oyuncuları keşfet — kim ne oynuyor, kim ne bitirdi, arkadaş ekle.",
+  robots: "index, follow",
+});
+
+const {
+  loading,
+  errorMsg,
+  meUid,
+  players,
+  feed,
+  liveNow,
+  friendRequestsIn,
+  achievements,
+  completedCount,
+  loadDiscover,
+  sendFriendRequest,
+  acceptFriend,
+  removeFriend,
+} = useDiscoverSocial();
+
+const busyUid = ref<string | null>(null);
+const toast = ref("");
+const { refresh: refreshInbox } = useFriendInbox();
+
+const liveCount = computed(() => liveNow.value.length);
+const playerCount = computed(() => players.value.length);
+const trophyHunterCount = computed(
+  () => achievements.value.filter((a) => a.kind === "psn_level").length
+);
+
+function feedLabel(type: string) {
+  if (type === "steam_live") return "Canlı";
+  if (type === "playing") return "Oynuyor";
+  return "Bitirdi";
+}
+
+function feedLine(item: { type: string; gameName: string }) {
+  if (item.type === "steam_live") return "Steam’de şu an oynuyor";
+  if (item.type === "playing") return "Aktif listesinde";
+  return "Bitirmiş görünüyor";
+}
+
+function showToast(msg: string) {
+  toast.value = msg;
+  window.setTimeout(() => {
+    if (toast.value === msg) toast.value = "";
+  }, 2400);
+}
+
+async function onFriendAction(
+  uid: string,
+  action: "add" | "accept" | "cancel"
+) {
+  if (!meUid.value) {
+    await navigateTo("/basla");
+    return;
+  }
+  busyUid.value = uid;
+  try {
+    if (action === "add") {
+      await sendFriendRequest(uid);
+      await refreshInbox();
+      showToast("Arkadaşlık isteği gönderildi");
+    } else if (action === "accept") {
+      await acceptFriend(uid);
+      await refreshInbox();
+      showToast("Artık arkadaşsınız");
+    } else {
+      await removeFriend(uid);
+      await refreshInbox();
+      showToast("İstek kaldırıldı");
+    }
+  } catch {
+    showToast("İşlem başarısız — giriş yapıp tekrar dene");
+  } finally {
+    busyUid.value = null;
+  }
+}
+
+onMounted(() => {
+  loadDiscover();
+});
+</script>
+
+<template>
+  <div class="disc">
+    <div class="disc__bg" aria-hidden="true">
+      <img
+        src="/media/misc/auth-bg.jpg"
+        alt=""
+        class="disc__bg-img"
+        width="1920"
+        height="1080"
+      />
+      <div class="disc__veil" />
+      <div class="disc__glow disc__glow--a" />
+      <div class="disc__glow disc__glow--b" />
+    </div>
+
+    <header class="disc__nav">
+      <NuxtLink to="/" class="disc__brand" aria-label="npmrungame anasayfa">
+        <img
+          src="/media/brand/channel-avatar.jpg"
+          alt=""
+          class="disc__logo"
+          width="40"
+          height="40"
+        />
+        <span class="disc__brand-text">
+          <strong>npmrungame</strong>
+          <small>sosyal keşif</small>
+        </span>
+      </NuxtLink>
+      <nav class="disc__nav-links" aria-label="Keşfet menü">
+        <PanelNotifyBell v-if="meUid" variant="bar" />
+        <NuxtLink to="/">Anasayfa</NuxtLink>
+        <NuxtLink v-if="meUid" to="/dashboard" class="disc__nav-panel"
+          >Panele dön</NuxtLink
+        >
+        <NuxtLink v-else to="/basla" class="disc__cta-sm">Başla</NuxtLink>
+      </nav>
+    </header>
+
+    <main class="disc__main">
+      <header class="disc__hero">
+        <div class="disc__hero-banner">
+          <div class="disc__hero-copy">
+            <p class="disc__eyebrow">
+              <v-icon icon="mdi-compass-outline" size="15" />
+              Sosyal keşif
+            </p>
+            <h1 class="disc__title">
+              <span class="disc__title-brand">npmrungame</span>
+              <span class="disc__title-main">Keşfet</span>
+            </h1>
+            <p class="disc__lead">
+              Canlı oturumlar, bitirme anları ve başarımlar — topluluğun nabzı
+              buradan. Beğendiğini arkadaş ekle.
+            </p>
+            <div v-if="!loading && !errorMsg" class="disc__hero-meta">
+              <span
+                v-if="liveCount"
+                class="disc__meta-pill disc__meta-pill--live"
+              >
+                <span class="disc__live-dot" />
+                {{ liveCount }} canlı
+              </span>
+              <span class="disc__meta-pill">{{ playerCount }} oyuncu</span>
+              <span v-if="feed.length" class="disc__meta-pill"
+                >{{ feed.length }} hareket</span
+              >
+              <span v-if="completedCount" class="disc__meta-pill disc__meta-pill--gold">
+                {{ completedCount }} bitirme
+              </span>
+            </div>
+          </div>
+          <div class="disc__hero-panels" aria-hidden="true">
+            <div class="disc__hero-panel disc__hero-panel--live">
+              <v-icon icon="mdi-access-point" size="22" />
+              <strong>{{ liveCount || "—" }}</strong>
+              <span>Canlı</span>
+            </div>
+            <div class="disc__hero-panel disc__hero-panel--done">
+              <v-icon icon="mdi-flag-checkered" size="22" />
+              <strong>{{ completedCount || "—" }}</strong>
+              <span>Bitirme</span>
+            </div>
+            <div class="disc__hero-panel disc__hero-panel--trophy">
+              <v-icon icon="mdi-trophy-outline" size="22" />
+              <strong>{{ trophyHunterCount || achievements.length || "—" }}</strong>
+              <span>Başarım</span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <p v-if="toast" class="disc__toast" role="status">{{ toast }}</p>
+
+      <div v-if="loading" class="disc__state">
+        <v-progress-circular
+          indeterminate
+          color="#34d399"
+          size="34"
+          width="3"
+        />
+        <span>Oyuncular yükleniyor…</span>
+      </div>
+      <p v-else-if="errorMsg" class="disc__state disc__state--err">
+        {{ errorMsg }}
+      </p>
+
+      <template v-else>
+        <section
+          v-if="friendRequestsIn.length"
+          class="disc__section disc__section--req"
+          aria-labelledby="disc-req"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-req" class="disc__h2">
+              <v-icon icon="mdi-account-multiple-plus-outline" size="20" />
+              Gelen istekler
+            </h2>
+          </div>
+          <div class="disc__req-row">
+            <article
+              v-for="p in friendRequestsIn"
+              :key="`req-${p.uid}`"
+              class="disc__req"
+            >
+              <img
+                v-if="p.photoURL"
+                :src="p.photoURL"
+                alt=""
+                class="disc__av disc__av--lg"
+              />
+              <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                p.displayName.slice(0, 1)
+              }}</span>
+              <div class="disc__req-meta">
+                <strong>{{ p.displayName }}</strong>
+                <span>Seni arkadaş eklemek istiyor</span>
+              </div>
+              <div class="disc__req-actions">
+                <button
+                  type="button"
+                  class="disc__btn disc__btn--ok disc__btn--sm"
+                  :disabled="busyUid === p.uid"
+                  @click="onFriendAction(p.uid, 'accept')"
+                >
+                  <v-icon icon="mdi-check" size="15" />
+                  Kabul et
+                </button>
+                <button
+                  type="button"
+                  class="disc__btn disc__btn--sm"
+                  :disabled="busyUid === p.uid"
+                  @click="onFriendAction(p.uid, 'cancel')"
+                >
+                  <v-icon icon="mdi-close" size="15" />
+                  Reddet
+                </button>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section
+          v-if="liveNow.length"
+          class="disc__section"
+          aria-labelledby="disc-live"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-live" class="disc__h2">
+              <span class="disc__live-dot" aria-hidden="true" />
+              Şu an canlıda
+            </h2>
+            <p class="disc__section-lead">Steam’de aktif görünenler</p>
+          </div>
+          <div class="disc__live-rail">
+            <article
+              v-for="(p, i) in liveNow"
+              :key="`live-${p.uid}`"
+              class="disc__live"
+              :style="{ '--i': i }"
+            >
+              <div class="disc__live-av">
+                <img
+                  v-if="p.photoURL"
+                  :src="p.photoURL"
+                  alt=""
+                  class="disc__av disc__av--xl"
+                />
+                <span v-else class="disc__av disc__av--xl disc__av--fb">{{
+                  p.displayName.slice(0, 1)
+                }}</span>
+                <span class="disc__live-ring" aria-hidden="true" />
+              </div>
+              <div class="disc__live-copy">
+                <strong>{{ p.displayName }}</strong>
+                <p>{{ p.playingNow }}</p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section
+          class="disc__section disc__section--feed"
+          aria-labelledby="disc-feed"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-feed" class="disc__h2">Akış</h2>
+          </div>
+          <div v-if="feed.length" class="disc__feed">
+            <article
+              v-for="(item, i) in feed"
+              :key="item.id"
+              class="disc__feed-card"
+              :data-type="item.type"
+              :style="{ '--i': i }"
+            >
+              <div
+                class="disc__feed-banner"
+                :style="
+                  item.cover
+                    ? { backgroundImage: `url(${item.cover})` }
+                    : undefined
+                "
+              >
+                <div class="disc__feed-veil" />
+                <span class="disc__chip" :data-type="item.type">{{
+                  feedLabel(item.type)
+                }}</span>
+                <div class="disc__feed-banner-body">
+                  <div class="disc__feed-who">
+                    <img
+                      v-if="item.photoURL"
+                      :src="item.photoURL"
+                      alt=""
+                      class="disc__av disc__av--sm"
+                    />
+                    <span v-else class="disc__av disc__av--sm disc__av--fb">{{
+                      item.displayName.slice(0, 1)
+                    }}</span>
+                    <strong>{{ item.displayName }}</strong>
+                  </div>
+                  <p class="disc__feed-kicker">{{ feedLine(item) }}</p>
+                  <h3 class="disc__feed-game">{{ item.gameName }}</h3>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div v-else class="disc__empty-card">
+            <v-icon icon="mdi-timeline-clock-outline" size="36" />
+            <strong>Henüz hareket yok</strong>
+            <span>Oyuncular liste ekledikçe akış dolacak.</span>
+          </div>
+        </section>
+
+        <section
+          class="disc__section disc__section--ach"
+          aria-labelledby="disc-ach"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-ach" class="disc__h2">
+              <v-icon icon="mdi-trophy-variant-outline" size="22" />
+              Başarımlar &amp; bitirmeler
+            </h2>
+          </div>
+          <div v-if="achievements.length" class="disc__ach-grid">
+            <article
+              v-for="(a, i) in achievements"
+              :key="a.id"
+              class="disc__ach-card"
+              :data-kind="a.kind"
+              :style="{ '--i': i }"
+            >
+              <div
+                class="disc__ach-banner"
+                :style="
+                  a.cover ? { backgroundImage: `url(${a.cover})` } : undefined
+                "
+              >
+                <div class="disc__ach-veil" />
+                <span class="disc__ach-badge">
+                  <v-icon
+                    :icon="
+                      a.kind === 'psn_level'
+                        ? 'mdi-sony-playstation'
+                        : 'mdi-trophy'
+                    "
+                    size="14"
+                  />
+                  {{ a.kind === "psn_level" ? "Başarım" : "Bitirme" }}
+                </span>
+                <div class="disc__ach-body">
+                  <div class="disc__feed-who">
+                    <img
+                      v-if="a.photoURL"
+                      :src="a.photoURL"
+                      alt=""
+                      class="disc__av disc__av--sm"
+                    />
+                    <span v-else class="disc__av disc__av--sm disc__av--fb">{{
+                      a.displayName.slice(0, 1)
+                    }}</span>
+                    <strong>{{ a.displayName }}</strong>
+                  </div>
+                  <p class="disc__ach-social">
+                    <template v-if="a.kind === 'psn_level'">
+                      Bu oyuncu
+                      <em>{{ a.title }}</em>
+                    </template>
+                    <template v-else>
+                      Bu oyuncu <em>{{ a.subtitle.toLowerCase() }}</em>
+                    </template>
+                  </p>
+                  <h3 v-if="a.kind === 'completed'">{{ a.title }}</h3>
+                  <p v-if="a.kind === 'psn_level'" class="disc__ach-sub">
+                    {{ a.subtitle }}
+                  </p>
+                </div>
+              </div>
+            </article>
+          </div>
+          <div v-else class="disc__empty-card">
+            <v-icon icon="mdi-trophy-outline" size="36" />
+            <strong>Başarım henüz yok</strong>
+            <span
+              >PSN bağlayanlar veya bitirme ekleyenler burada görünür.</span
+            >
+          </div>
+        </section>
+
+        <section
+          class="disc__section disc__section--players"
+          aria-labelledby="disc-players"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-players" class="disc__h2">Oyuncular</h2>
+            <p class="disc__section-lead">Profiller, durumlar ve başarımlar</p>
+          </div>
+          <div v-if="players.length" class="disc__grid">
+            <article
+              v-for="(p, i) in players"
+              :key="p.uid"
+              class="disc__card"
+              :class="{ 'disc__card--live': !!p.playingNow }"
+              :style="{ '--i': i }"
+            >
+              <div
+                v-if="p.currentGames[0]?.cover || p.completedGames[0]?.cover"
+                class="disc__card-banner"
+                :style="{
+                  backgroundImage: `url(${
+                    p.currentGames[0]?.cover || p.completedGames[0]?.cover
+                  })`,
+                }"
+              />
+              <div class="disc__card-head">
+                <img
+                  v-if="p.photoURL"
+                  :src="p.photoURL"
+                  alt=""
+                  class="disc__av disc__av--lg"
+                />
+                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                  p.displayName.slice(0, 1)
+                }}</span>
+                <div class="disc__card-who">
+                  <strong>{{ p.displayName }}</strong>
+                  <span
+                    v-if="p.steamId || p.psnOnlineId || p.youtubeChannelId"
+                    class="disc__plats"
+                  >
+                    <v-icon v-if="p.steamId" icon="mdi-steam" size="14" />
+                    <v-icon
+                      v-if="p.psnOnlineId"
+                      icon="mdi-sony-playstation"
+                      size="14"
+                    />
+                    <v-icon
+                      v-if="p.youtubeChannelId"
+                      icon="mdi-youtube"
+                      size="14"
+                    />
+                    <template v-if="p.psnOnlineId">{{ p.psnOnlineId }}</template>
+                  </span>
+                  <span v-else class="disc__plats">@{{ p.username }}</span>
+                </div>
+              </div>
+
+              <p v-if="p.playingNow" class="disc__now">
+                <span class="disc__live-dot" />
+                {{ p.playingNow }}
+              </p>
+
+              <div
+                v-if="p.psnTrophyLevel || p.completedGames.length"
+                class="disc__card-stats"
+              >
+                <span v-if="p.psnTrophyLevel">
+                  <v-icon icon="mdi-trophy-outline" size="13" />
+                  Lv {{ p.psnTrophyLevel }}
+                </span>
+                <span v-if="p.completedGames.length">
+                  <v-icon icon="mdi-flag-checkered" size="13" />
+                  {{ p.completedGames.length }}+ bitirme
+                </span>
+              </div>
+
+              <div
+                v-if="p.currentGames.length || p.completedGames.length"
+                class="disc__thumbs"
+              >
+                <img
+                  v-for="g in [...p.currentGames, ...p.completedGames].slice(
+                    0,
+                    4
+                  )"
+                  :key="`${p.uid}-${g.id}`"
+                  :src="g.cover"
+                  :alt="g.name"
+                  :title="g.name"
+                  loading="lazy"
+                />
+              </div>
+
+              <div class="disc__card-actions">
+                <button
+                  v-if="p.friendStatus === 'none'"
+                  type="button"
+                  class="disc__btn disc__btn--ok"
+                  :disabled="busyUid === p.uid"
+                  @click="onFriendAction(p.uid, 'add')"
+                >
+                  <v-icon icon="mdi-account-plus-outline" size="16" />
+                  Arkadaş ekle
+                </button>
+                <button
+                  v-else-if="p.friendStatus === 'pending_out'"
+                  type="button"
+                  class="disc__btn"
+                  :disabled="busyUid === p.uid"
+                  @click="onFriendAction(p.uid, 'cancel')"
+                >
+                  İstek gönderildi
+                </button>
+                <button
+                  v-else-if="p.friendStatus === 'pending_in'"
+                  type="button"
+                  class="disc__btn disc__btn--ok"
+                  :disabled="busyUid === p.uid"
+                  @click="onFriendAction(p.uid, 'accept')"
+                >
+                  <v-icon icon="mdi-check" size="16" />
+                  İsteği kabul et
+                </button>
+                <button
+                  v-else
+                  type="button"
+                  class="disc__btn disc__btn--friends"
+                  :disabled="busyUid === p.uid"
+                  @click="onFriendAction(p.uid, 'cancel')"
+                >
+                  <v-icon icon="mdi-account-check" size="16" />
+                  Arkadaşlar
+                </button>
+              </div>
+            </article>
+          </div>
+          <div v-else class="disc__empty-card">
+            <v-icon icon="mdi-account-search-outline" size="36" />
+            <strong>Başka oyuncu yok</strong>
+            <span>Platform bağlı oyuncular burada görünür.</span>
+          </div>
+        </section>
+      </template>
+
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.disc {
+  --disc-ink: #e8eef7;
+  --disc-muted: #8b97a8;
+  --disc-faint: #5b6778;
+  --disc-line: rgba(148, 163, 184, 0.16);
+  --disc-accent: #34d399;
+  --disc-accent-soft: #6ee7b7;
+  --disc-card: rgba(8, 12, 20, 0.78);
+  position: relative;
+  min-height: 100vh;
+  color: var(--disc-ink);
+  background: #04070d;
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+}
+
+.disc__bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.disc__bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.22;
+  filter: saturate(0.7) contrast(1.05);
+  transform: scale(1.04);
+}
+
+.disc__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 7, 13, 0.35) 0%, #04070d 78%),
+    radial-gradient(80% 50% at 12% -10%, rgba(52, 211, 153, 0.18), transparent 55%),
+    radial-gradient(60% 40% at 92% 8%, rgba(56, 189, 248, 0.12), transparent 50%);
+}
+
+.disc__glow {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.35;
+  animation: disc-drift 14s ease-in-out infinite alternate;
+}
+
+.disc__glow--a {
+  width: 28rem;
+  height: 18rem;
+  top: -4rem;
+  left: -6rem;
+  background: rgba(52, 211, 153, 0.35);
+}
+
+.disc__glow--b {
+  width: 22rem;
+  height: 16rem;
+  top: 10%;
+  right: -5rem;
+  background: rgba(56, 189, 248, 0.22);
+  animation-delay: -4s;
+}
+
+@keyframes disc-drift {
+  from {
+    transform: translate3d(0, 0, 0);
+  }
+  to {
+    transform: translate3d(2rem, 1.2rem, 0);
+  }
+}
+
+.disc__nav,
+.disc__main {
+  position: relative;
+  z-index: 1;
+}
+
+.disc__nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem;
+}
+
+.disc__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  color: inherit;
+  text-decoration: none;
+}
+
+.disc__logo {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.12);
+}
+
+.disc__brand-text {
+  display: grid;
+  gap: 0.05rem;
+  line-height: 1.1;
+}
+
+.disc__brand-text strong {
+  font-size: 0.98rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+
+.disc__brand-text small {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--disc-accent);
+}
+
+.disc__nav-links {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.disc__nav-links a {
+  color: var(--disc-muted);
+  text-decoration: none;
+  font-size: 0.86rem;
+  font-weight: 700;
+  transition: color 0.15s ease;
+}
+
+.disc__nav-links a:hover {
+  color: var(--disc-ink);
+}
+
+.disc__nav-panel {
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--disc-line);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.disc__cta-sm {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--disc-accent-soft) !important;
+}
+
+.disc__main {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 0.35rem 1.25rem 4rem;
+}
+
+.disc__hero {
+  margin-bottom: 1.35rem;
+  animation: disc-rise 0.55s ease both;
+}
+
+.disc__hero-banner {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 0.85fr);
+  gap: 1.5rem;
+  align-items: stretch;
+  padding: 1.6rem 1.5rem 1.7rem;
+  border-radius: 1.6rem;
+  border: 1px solid rgba(52, 211, 153, 0.22);
+  background:
+    linear-gradient(135deg, rgba(8, 24, 18, 0.92), rgba(6, 10, 18, 0.88)),
+    radial-gradient(90% 80% at 0% 0%, rgba(52, 211, 153, 0.22), transparent 55%),
+    radial-gradient(70% 60% at 100% 100%, rgba(56, 189, 248, 0.12), transparent 50%);
+  box-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+  position: relative;
+}
+
+.disc__hero-banner::after {
+  content: "";
+  position: absolute;
+  inset: auto -10% -40% 40%;
+  height: 70%;
+  background: radial-gradient(
+    closest-side,
+    rgba(52, 211, 153, 0.18),
+    transparent 70%
+  );
+  pointer-events: none;
+}
+
+@media (max-width: 860px) {
+  .disc__hero-banner {
+    grid-template-columns: 1fr;
+    padding: 1.35rem 1.15rem 1.4rem;
+  }
+}
+
+.disc__hero-copy {
+  position: relative;
+  z-index: 1;
+}
+
+.disc__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 850;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--disc-accent);
+}
+
+.disc__title {
+  margin: 0.55rem 0 0;
+  display: grid;
+  gap: 0.1rem;
+}
+
+.disc__title-brand {
+  font-size: clamp(1.05rem, 2.4vw, 1.35rem);
+  font-weight: 850;
+  letter-spacing: -0.04em;
+  color: var(--disc-accent-soft);
+}
+
+.disc__title-main {
+  font-size: clamp(2.8rem, 9vw, 5rem);
+  font-weight: 900;
+  letter-spacing: -0.06em;
+  line-height: 0.92;
+  background: linear-gradient(180deg, #fff 20%, #a7f3d0 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.disc__lead {
+  margin: 0.95rem 0 0;
+  max-width: 36rem;
+  color: var(--disc-muted);
+  font-size: 1.02rem;
+  line-height: 1.55;
+  font-weight: 550;
+}
+
+.disc__hero-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 1.1rem;
+}
+
+.disc__meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--disc-line);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--disc-muted);
+  font-size: 0.75rem;
+  font-weight: 750;
+}
+
+.disc__meta-pill--live {
+  border-color: rgba(52, 211, 153, 0.35);
+  color: var(--disc-accent-soft);
+  background: rgba(52, 211, 153, 0.08);
+}
+
+.disc__meta-pill--gold {
+  border-color: rgba(251, 191, 36, 0.35);
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.08);
+}
+
+.disc__hero-panels {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.65rem;
+  align-content: center;
+}
+
+@media (max-width: 860px) {
+  .disc__hero-panels {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.disc__hero-panel {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  padding: 1rem 0.55rem;
+  border-radius: 1.05rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.28);
+  text-align: center;
+}
+
+.disc__hero-panel strong {
+  font-size: 1.35rem;
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.disc__hero-panel span {
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--disc-faint);
+}
+
+.disc__hero-panel--live {
+  color: var(--disc-accent-soft);
+  border-color: rgba(52, 211, 153, 0.28);
+  background: rgba(52, 211, 153, 0.1);
+}
+
+.disc__hero-panel--done {
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.28);
+  background: rgba(59, 130, 246, 0.1);
+}
+
+.disc__hero-panel--trophy {
+  color: #fbbf24;
+  border-color: rgba(251, 191, 36, 0.3);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.disc__toast {
+  position: sticky;
+  top: 0.75rem;
+  z-index: 5;
+  width: fit-content;
+  margin: 0 0 1rem;
+  padding: 0.55rem 0.95rem;
+  border-radius: 999px;
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  color: #bbf7d0;
+  font-size: 0.85rem;
+  font-weight: 750;
+  animation: disc-rise 0.25s ease both;
+}
+
+.disc__state {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-height: 12rem;
+  color: var(--disc-muted);
+  font-weight: 700;
+}
+
+.disc__state--err {
+  color: #fca5a5;
+}
+
+.disc__section {
+  margin-top: 2.15rem;
+  animation: disc-rise 0.55s ease both;
+  animation-delay: 0.08s;
+}
+
+.disc__section-head {
+  display: grid;
+  gap: 0.25rem;
+  margin-bottom: 0.85rem;
+}
+
+.disc__h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+
+.disc__section-lead {
+  margin: 0;
+  color: var(--disc-faint);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.disc__live-dot {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 999px;
+  background: var(--disc-accent);
+  box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.18);
+  animation: disc-pulse 1.6s ease-in-out infinite;
+}
+
+@keyframes disc-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.85);
+  }
+}
+
+@keyframes disc-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.disc__live-rail {
+  display: flex;
+  gap: 0.85rem;
+  overflow-x: auto;
+  padding: 0.15rem 0 0.5rem;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: thin;
+}
+
+.disc__live {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  min-width: 16.5rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(52, 211, 153, 0.32);
+  background:
+    radial-gradient(120% 100% at 0% 0%, rgba(52, 211, 153, 0.16), transparent 55%),
+    rgba(6, 18, 14, 0.88);
+  scroll-snap-align: start;
+  animation: disc-rise 0.45s ease both;
+  animation-delay: calc(var(--i, 0) * 0.05s);
+}
+
+.disc__live-av {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.disc__live-ring {
+  position: absolute;
+  inset: -3px;
+  border-radius: 999px;
+  border: 2px solid rgba(52, 211, 153, 0.55);
+  animation: disc-pulse 1.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.disc__live-copy strong {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+
+.disc__live-copy p {
+  margin: 0.25rem 0 0;
+  color: var(--disc-accent-soft);
+  font-size: 0.82rem;
+  font-weight: 750;
+  max-width: 12rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.disc__feed {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 980px) {
+  .disc__feed {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .disc__feed {
+    grid-template-columns: 1fr;
+  }
+}
+
+.disc__feed-card {
+  border-radius: 1.25rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: #0a1018;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+  animation: disc-rise 0.45s ease both;
+  animation-delay: calc(var(--i, 0) * 0.04s);
+}
+
+.disc__feed-card:hover {
+  transform: translateY(-3px);
+  border-color: rgba(52, 211, 153, 0.35);
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+}
+
+.disc__feed-card[data-type="steam_live"] {
+  border-color: rgba(52, 211, 153, 0.32);
+}
+
+.disc__feed-card[data-type="completed"] {
+  border-color: rgba(251, 191, 36, 0.28);
+}
+
+.disc__feed-banner {
+  position: relative;
+  min-height: 12.5rem;
+  padding: 1rem 1.1rem 1.15rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background:
+    radial-gradient(80% 80% at 80% 0%, rgba(52, 211, 153, 0.18), transparent 50%),
+    linear-gradient(160deg, #122033, #0a1018);
+  background-size: cover;
+  background-position: center;
+}
+
+.disc__feed-veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(4, 7, 13, 0.15) 0%, rgba(4, 7, 13, 0.82) 62%, #04070d 100%),
+    linear-gradient(90deg, rgba(4, 7, 13, 0.55), transparent 55%);
+  pointer-events: none;
+}
+
+.disc__feed-banner .disc__chip {
+  position: absolute;
+  top: 0.85rem;
+  right: 0.85rem;
+  z-index: 1;
+  margin: 0;
+}
+
+.disc__feed-banner-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.disc__feed-who {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.disc__feed-who strong {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.disc__feed-kicker {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgba(232, 238, 247, 0.62);
+}
+
+.disc__feed-game {
+  margin: 0;
+  font-size: clamp(1.15rem, 2.4vw, 1.45rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.15;
+  color: #fff;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.disc__chip {
+  display: inline-flex;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  color: var(--disc-muted);
+  background: rgba(4, 7, 13, 0.55);
+  backdrop-filter: blur(6px);
+}
+
+.disc__chip[data-type="steam_live"] {
+  border-color: rgba(52, 211, 153, 0.45);
+  color: var(--disc-accent-soft);
+  background: rgba(52, 211, 153, 0.16);
+}
+
+.disc__chip[data-type="playing"] {
+  border-color: rgba(96, 165, 250, 0.4);
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+}
+
+.disc__chip[data-type="completed"] {
+  border-color: rgba(251, 191, 36, 0.45);
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.14);
+}
+
+.disc__ach-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+@media (max-width: 980px) {
+  .disc__ach-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .disc__ach-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.disc__ach-card {
+  border-radius: 1.2rem;
+  overflow: hidden;
+  border: 1px solid rgba(251, 191, 36, 0.22);
+  background: #0a1018;
+  transition:
+    transform 0.15s ease,
+    border-color 0.15s ease;
+  animation: disc-rise 0.45s ease both;
+  animation-delay: calc(var(--i, 0) * 0.04s);
+}
+
+.disc__ach-card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(251, 191, 36, 0.45);
+}
+
+.disc__ach-card[data-kind="psn_level"] {
+  border-color: rgba(96, 165, 250, 0.28);
+}
+
+.disc__ach-banner {
+  position: relative;
+  min-height: 11rem;
+  padding: 0.95rem 1rem 1.05rem;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  background:
+    radial-gradient(70% 70% at 90% 0%, rgba(251, 191, 36, 0.2), transparent 55%),
+    linear-gradient(160deg, #1a1520, #0a1018);
+  background-size: cover;
+  background-position: center;
+}
+
+.disc__ach-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(4, 7, 13, 0.2) 0%,
+    rgba(4, 7, 13, 0.78) 55%,
+    #04070d 100%
+  );
+  pointer-events: none;
+}
+
+.disc__ach-badge {
+  position: absolute;
+  top: 0.75rem;
+  right: 0.75rem;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.65rem;
+  font-weight: 850;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #fde68a;
+  border: 1px solid rgba(251, 191, 36, 0.4);
+  background: rgba(4, 7, 13, 0.55);
+}
+
+.disc__ach-card[data-kind="psn_level"] .disc__ach-badge {
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.4);
+}
+
+.disc__ach-body {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  gap: 0.3rem;
+}
+
+.disc__ach-social {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 650;
+  line-height: 1.35;
+  color: rgba(232, 238, 247, 0.78);
+}
+
+.disc__ach-social em {
+  font-style: normal;
+  font-weight: 850;
+  color: #fde68a;
+}
+
+.disc__ach-card[data-kind="psn_level"] .disc__ach-social em {
+  color: #93c5fd;
+}
+
+.disc__ach-body h3 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+  color: #fff;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.disc__ach-sub,
+.disc__ach-body > p:not(.disc__ach-social) {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgba(232, 238, 247, 0.62);
+}
+
+.disc__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
+  gap: 1rem;
+}
+
+.disc__card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 1rem;
+  border-radius: 1.2rem;
+  border: 1px solid var(--disc-line);
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(52, 211, 153, 0.1), transparent 55%),
+    var(--disc-card);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+  animation: disc-rise 0.45s ease both;
+  animation-delay: calc(var(--i, 0) * 0.05s);
+}
+
+.disc__card-banner {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4.5rem;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.35;
+  mask-image: linear-gradient(180deg, #000 20%, transparent);
+  pointer-events: none;
+}
+
+.disc__card-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.disc__card-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  background: rgba(251, 191, 36, 0.08);
+  color: #fbbf24;
+  font-size: 0.72rem;
+  font-weight: 750;
+}
+
+.disc__card:hover {
+  transform: translateY(-2px);
+  border-color: rgba(52, 211, 153, 0.3);
+}
+
+.disc__card--live {
+  border-color: rgba(52, 211, 153, 0.4);
+}
+
+.disc__card-head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-top: 0.35rem;
+}
+
+.disc__card-who strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 850;
+}
+
+.disc__plats {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-top: 0.2rem;
+  color: var(--disc-faint);
+  font-size: 0.74rem;
+  font-weight: 650;
+}
+
+.disc__now {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: var(--disc-accent-soft);
+  font-size: 0.82rem;
+  font-weight: 750;
+}
+
+.disc__thumbs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.35rem;
+}
+
+.disc__thumbs img {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  border-radius: 0.4rem;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.disc__card-actions {
+  margin-top: auto;
+  padding-top: 0.15rem;
+}
+
+.disc__av {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  flex-shrink: 0;
+}
+
+.disc__av--xs {
+  width: 1.35rem;
+  height: 1.35rem;
+  font-size: 0.62rem;
+}
+
+.disc__av--sm {
+  width: 1.75rem;
+  height: 1.75rem;
+  font-size: 0.7rem;
+}
+
+.disc__av--lg {
+  width: 2.9rem;
+  height: 2.9rem;
+}
+
+.disc__av--xl {
+  width: 3.15rem;
+  height: 3.15rem;
+}
+
+.disc__av--fb {
+  display: inline-grid;
+  place-items: center;
+  background: rgba(52, 211, 153, 0.16);
+  color: var(--disc-accent-soft);
+  font-weight: 850;
+  text-transform: uppercase;
+}
+
+.disc__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 0.8rem;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(15, 23, 42, 0.65);
+  color: #cbd5e1;
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 780;
+  cursor: pointer;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
+}
+
+.disc__btn:hover:not(:disabled) {
+  border-color: rgba(148, 163, 184, 0.4);
+}
+
+.disc__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.disc__btn--sm {
+  width: auto;
+  min-width: 6.5rem;
+  min-height: 2.1rem;
+  font-size: 0.78rem;
+}
+
+.disc__btn--ok {
+  border-color: rgba(52, 211, 153, 0.45);
+  background: rgba(52, 211, 153, 0.14);
+  color: var(--disc-accent-soft);
+}
+
+.disc__btn--ok:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.22);
+}
+
+.disc__btn--friends {
+  border-color: rgba(96, 165, 250, 0.4);
+  background: rgba(59, 130, 246, 0.14);
+  color: #93c5fd;
+}
+
+.disc__req-row {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.disc__req {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1.05rem;
+  border: 1px solid rgba(251, 191, 36, 0.3);
+  background: rgba(251, 191, 36, 0.07);
+}
+
+.disc__req-meta {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.disc__req-meta strong {
+  display: block;
+  font-weight: 850;
+}
+
+.disc__req-meta span {
+  color: var(--disc-muted);
+  font-size: 0.8rem;
+}
+
+.disc__req-actions {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.disc__empty-card {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.4rem;
+  padding: 2rem 1.25rem;
+  border-radius: 1.15rem;
+  border: 1px dashed var(--disc-line);
+  background: rgba(255, 255, 255, 0.02);
+  color: var(--disc-faint);
+}
+
+.disc__empty-card .v-icon {
+  color: var(--disc-accent);
+  opacity: 0.75;
+  margin-bottom: 0.25rem;
+}
+
+.disc__empty-card strong {
+  color: var(--disc-ink);
+  font-size: 1rem;
+  font-weight: 850;
+}
+
+.disc__empty-card span {
+  font-size: 0.86rem;
+  max-width: 18rem;
+  line-height: 1.45;
+}
+
+@media (max-width: 640px) {
+  .disc__title-main {
+    font-size: 2.55rem;
+  }
+
+  .disc__feed-banner {
+    min-height: 11rem;
+  }
+}
+</style>

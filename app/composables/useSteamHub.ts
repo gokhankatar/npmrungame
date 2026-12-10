@@ -34,6 +34,13 @@ export type SteamAchievementRow = {
 
 export const STEAM_MIN_PLAY_MINUTES = 60;
 
+/** Aynı anda birden fazla owned-games isteğini tekilleştir */
+let ownedGamesInflight: Promise<{
+  games: SteamGame[];
+  gameCount: number;
+  totalPlaytimeMin: number;
+} | null> | null = null;
+
 export function steamHours(min: number) {
   if (!min) return "0";
   const h = min / 60;
@@ -167,24 +174,53 @@ export function useSteamHub() {
 
   async function loadOwnedGames(force = false) {
     if (!steamLinked.value) return null;
-    if (libraryLoaded.value && !force && library.value.length) {
-      return { games: library.value, gameCount: gameCount.value };
+    if (!force && libraryLoaded.value && library.value.length) {
+      return {
+        games: library.value,
+        gameCount: gameCount.value,
+        totalPlaytimeMin: totalPlaytimeMin.value,
+      };
+    }
+    if (!force && ownedGamesInflight) {
+      return ownedGamesInflight;
     }
 
-    const ownedRes = await $fetch<{
-      success: boolean;
-      data: {
-        gameCount: number;
-        totalPlaytimeMin: number;
-        games: SteamGame[];
-      };
-    }>("/api/steam/owned-games", { query: { steamId: steamId.value } });
+    const req = (async () => {
+      const ownedRes = await $fetch<{
+        success: boolean;
+        data: {
+          gameCount: number;
+          totalPlaytimeMin: number;
+          games: SteamGame[];
+        };
+      }>("/api/steam/owned-games", {
+        query: {
+          steamId: steamId.value,
+          ...(force ? { fresh: "1" } : {}),
+        },
+      });
 
-    library.value = ownedRes?.data?.games || [];
-    gameCount.value = ownedRes?.data?.gameCount || library.value.length;
-    totalPlaytimeMin.value = ownedRes?.data?.totalPlaytimeMin || 0;
-    libraryLoaded.value = true;
-    return ownedRes?.data || null;
+      const games = ownedRes?.data?.games || [];
+      library.value = games;
+      gameCount.value = ownedRes?.data?.gameCount || games.length;
+      totalPlaytimeMin.value = ownedRes?.data?.totalPlaytimeMin || 0;
+      // Boş cevap = privacy/API glitch → loaded sayma ki sonraki deneme tekrar çeksin
+      libraryLoaded.value = games.length > 0;
+      return ownedRes?.data
+        ? {
+            games,
+            gameCount: gameCount.value,
+            totalPlaytimeMin: totalPlaytimeMin.value,
+          }
+        : null;
+    })();
+
+    ownedGamesInflight = req;
+    try {
+      return await req;
+    } finally {
+      if (ownedGamesInflight === req) ownedGamesInflight = null;
+    }
   }
 
   async function ensureProgressScan(force = false) {

@@ -12,6 +12,16 @@ import type { PlayerListCounts } from "~/composables/useOwnerPlayerStats";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
 import type { UserGameListKey } from "~/utils/channelOwnerGames";
+import {
+  APP_ROLE_OPTIONS,
+  type AppUserRole,
+} from "~/utils/userRoles";
+import {
+  friendProfileLabel,
+  friendProfilePhoto,
+  writeRoleChangeNotification,
+} from "~/utils/friendSocial";
+import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 
 definePageMeta({
   layout: "panel",
@@ -33,6 +43,66 @@ const lists = ref<PlayerDetailLists | null>(null);
 const counts = ref<PlayerListCounts | null>(null);
 
 const activeTab = ref<UserGameListKey | "steam">("current_games");
+const roleSaving = ref(false);
+const roleMsg = ref("");
+const roleMenuOpen = ref(false);
+
+function roleLabel(role: AppUserRole | string) {
+  return (
+    APP_ROLE_OPTIONS.find((o) => o.value === role)?.labelTr || "Kullanıcı"
+  );
+}
+
+function onRoleDocClick(e: MouseEvent) {
+  const t = e.target as HTMLElement | null;
+  if (!t?.closest(".player-detail__role-dd")) roleMenuOpen.value = false;
+}
+
+onMounted(() => document.addEventListener("click", onRoleDocClick));
+onUnmounted(() => document.removeEventListener("click", onRoleDocClick));
+
+async function setPlayerRole(role: AppUserRole) {
+  roleMenuOpen.value = false;
+  if (
+    !profile.value ||
+    profile.value.isOwner ||
+    !$firestore ||
+    profile.value.role === role ||
+    roleSaving.value
+  ) {
+    return;
+  }
+  roleSaving.value = true;
+  roleMsg.value = "";
+  try {
+    await updateDoc(
+      doc($firestore, "registered_users", profile.value.firestoreId),
+      {
+        role,
+        updatedAt: serverTimestamp(),
+      }
+    );
+    profile.value.role = role;
+
+    const me = _store.user as Record<string, any> | null;
+    const meUid = String(me?.uid || "").trim();
+    if (meUid) {
+      await writeRoleChangeNotification($firestore, profile.value.uid, role, {
+        uid: meUid,
+        name: friendProfileLabel(me, "npmrungame"),
+        photo: friendProfilePhoto(me),
+      });
+    }
+    roleMsg.value =
+      role === "manager"
+        ? "Yönetici yapıldı — kullanıcıya bildirim gitti."
+        : "Rol kullanıcıya düşürüldü — bildirim gitti.";
+  } catch (e: any) {
+    roleMsg.value = e?.message || "Rol güncellenemedi.";
+  } finally {
+    roleSaving.value = false;
+  }
+}
 
 const steamLoading = ref(false);
 const steamError = ref("");
@@ -304,6 +374,81 @@ watch(activeTab, (tab) => {
         </div>
       </header>
 
+      <section
+        v-if="!profile.isOwner"
+        class="player-detail__role-card"
+        aria-labelledby="player-role-title"
+      >
+        <div class="player-detail__role-copy">
+          <h2 id="player-role-title">Yetkilendirme</h2>
+          <p>
+            Yönetici paneline erişim buradan verilir. Değişince kullanıcıya
+            bildirim gider.
+          </p>
+          <p v-if="roleMsg" class="player-detail__role-msg">{{ roleMsg }}</p>
+        </div>
+        <div
+          class="player-detail__role-dd"
+          :class="{
+            'player-detail__role-dd--open': roleMenuOpen,
+            'player-detail__role-dd--manager': profile.role === 'manager',
+          }"
+        >
+          <button
+            type="button"
+            class="player-detail__role-btn"
+            :disabled="roleSaving"
+            :aria-expanded="roleMenuOpen"
+            @click.stop="roleMenuOpen = !roleMenuOpen"
+          >
+            <v-icon
+              :icon="
+                profile.role === 'manager'
+                  ? 'mdi-shield-account-outline'
+                  : 'mdi-account-outline'
+              "
+              size="18"
+            />
+            <span>{{ roleLabel(profile.role) }}</span>
+            <v-icon icon="mdi-chevron-down" size="18" />
+          </button>
+          <div
+            v-if="roleMenuOpen"
+            class="player-detail__role-menu"
+            role="listbox"
+          >
+            <button
+              v-for="opt in APP_ROLE_OPTIONS"
+              :key="opt.value"
+              type="button"
+              class="player-detail__role-opt"
+              :class="{
+                'player-detail__role-opt--on': profile.role === opt.value,
+              }"
+              role="option"
+              :aria-selected="profile.role === opt.value"
+              @click="setPlayerRole(opt.value)"
+            >
+              <v-icon
+                :icon="
+                  opt.value === 'manager'
+                    ? 'mdi-shield-account-outline'
+                    : 'mdi-account-outline'
+                "
+                size="16"
+              />
+              {{ opt.labelTr }}
+              <v-icon
+                v-if="profile.role === opt.value"
+                icon="mdi-check"
+                size="16"
+                class="player-detail__role-check"
+              />
+            </button>
+          </div>
+        </div>
+      </section>
+
       <p v-if="errorMsg" class="player-detail__error">{{ errorMsg }}</p>
 
       <div class="player-detail__tabs" role="tablist">
@@ -504,6 +649,123 @@ watch(activeTab, (tab) => {
     rgba(105, 240, 174, 0.1) 0%,
     rgba(0, 0, 0, 0.4) 55%
   );
+}
+
+.player-detail__role-card {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin: 0 0 1rem;
+  padding: 1rem 1.1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-card, #0c1220);
+}
+
+.player-detail__role-copy h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: var(--panel-text, #e8eef7);
+}
+
+.player-detail__role-copy p {
+  margin: 0.35rem 0 0;
+  max-width: 28rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.player-detail__role-msg {
+  color: var(--panel-accent, #69f0ae) !important;
+  font-weight: 700;
+}
+
+.player-detail__role-dd {
+  position: relative;
+  min-width: 11rem;
+}
+
+.player-detail__role-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 2.4rem;
+  padding: 0.4rem 0.85rem;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.16));
+  background: var(--panel-soft, #1a2333);
+  color: var(--panel-text, #e8eef7);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.player-detail__role-dd--manager .player-detail__role-btn {
+  border-color: color-mix(in srgb, #60a5fa 42%, transparent);
+  background: color-mix(in srgb, #60a5fa 12%, var(--panel-soft, #1a2333));
+  color: #60a5fa;
+}
+
+.player-detail__role-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.player-detail__role-dd--open .player-detail__role-btn .v-icon:last-child {
+  transform: rotate(180deg);
+}
+
+.player-detail__role-menu {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  left: 0;
+  z-index: 5;
+  padding: 0.35rem;
+  border-radius: 0.9rem;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-card, #0c1220);
+  box-shadow: var(--panel-card-shadow, 0 12px 28px rgba(0, 0, 0, 0.28));
+  display: grid;
+  gap: 0.2rem;
+}
+
+.player-detail__role-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  min-height: 2.15rem;
+  padding: 0.4rem 0.6rem;
+  border: 0;
+  border-radius: 0.65rem;
+  background: transparent;
+  color: var(--panel-text, #e8eef7);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+
+.player-detail__role-opt:hover {
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent);
+}
+
+.player-detail__role-opt--on {
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 16%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.player-detail__role-check {
+  margin-left: auto;
 }
 
 .player-detail__avatar {

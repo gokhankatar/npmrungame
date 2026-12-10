@@ -20,6 +20,7 @@ const {
   displayName,
   avatarSrc,
   activityPublic,
+  discoverPrivacy,
   saving,
   uploading,
   error,
@@ -500,6 +501,28 @@ async function onActivityPublicChange(e: Event) {
     privacyBusy.value = false;
   }
 }
+
+type DiscoverPrivacyKey =
+  | "discoverVisible"
+  | "discoverShowLive"
+  | "discoverShowLists"
+  | "discoverShowPlatforms";
+
+async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
+  privacyBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    const checked = Boolean((e.target as HTMLInputElement)?.checked);
+    await patchProfile({ [key]: checked });
+    okMsg.value = tx("panel.account.discover.saved");
+  } catch (err: any) {
+    localError.value =
+      err?.message || error.value || tx("panel.account.saveFail");
+  } finally {
+    privacyBusy.value = false;
+  }
+}
 </script>
 
 <template>
@@ -636,6 +659,60 @@ async function onActivityPublicChange(e: Event) {
         <span>
           <strong>{{ tx("panel.account.activityPublic") }}</strong>
           <small>{{ tx("panel.account.activityPublicHint") }}</small>
+        </span>
+      </label>
+
+      <p class="account-privacy-lead">{{ tx("panel.account.discover.lead") }}</p>
+
+      <label class="account-steam-auto">
+        <input
+          type="checkbox"
+          :checked="discoverPrivacy.visible"
+          :disabled="privacyBusy || saving"
+          @change="onDiscoverPrivacyChange('discoverVisible', $event)"
+        />
+        <span>
+          <strong>{{ tx("panel.account.discover.visible") }}</strong>
+          <small>{{ tx("panel.account.discover.visibleHint") }}</small>
+        </span>
+      </label>
+
+      <label class="account-steam-auto">
+        <input
+          type="checkbox"
+          :checked="discoverPrivacy.showLive"
+          :disabled="privacyBusy || saving || !discoverPrivacy.visible"
+          @change="onDiscoverPrivacyChange('discoverShowLive', $event)"
+        />
+        <span>
+          <strong>{{ tx("panel.account.discover.showLive") }}</strong>
+          <small>{{ tx("panel.account.discover.showLiveHint") }}</small>
+        </span>
+      </label>
+
+      <label class="account-steam-auto">
+        <input
+          type="checkbox"
+          :checked="discoverPrivacy.showLists"
+          :disabled="privacyBusy || saving || !discoverPrivacy.visible"
+          @change="onDiscoverPrivacyChange('discoverShowLists', $event)"
+        />
+        <span>
+          <strong>{{ tx("panel.account.discover.showLists") }}</strong>
+          <small>{{ tx("panel.account.discover.showListsHint") }}</small>
+        </span>
+      </label>
+
+      <label class="account-steam-auto">
+        <input
+          type="checkbox"
+          :checked="discoverPrivacy.showPlatforms"
+          :disabled="privacyBusy || saving || !discoverPrivacy.visible"
+          @change="onDiscoverPrivacyChange('discoverShowPlatforms', $event)"
+        />
+        <span>
+          <strong>{{ tx("panel.account.discover.showPlatforms") }}</strong>
+          <small>{{ tx("panel.account.discover.showPlatformsHint") }}</small>
         </span>
       </label>
     </section>
@@ -1273,6 +1350,13 @@ async function onActivityPublicChange(e: Event) {
 
 .account-platforms__lead {
   margin: -0.35rem 0 0.45rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.account-privacy-lead {
+  margin: 1rem 0 0;
   font-size: 0.82rem;
   line-height: 1.45;
   color: var(--panel-muted, #94a3b8);

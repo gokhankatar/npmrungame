@@ -8,6 +8,10 @@ import {
   clampYearlyGameGoal,
   resolveYearlyGameGoal,
 } from "~/utils/yearlyGoal";
+import {
+  resolveDiscoverPrivacy,
+  type DiscoverPrivacy,
+} from "~/utils/discoverPrivacy";
 
 export type UserProfilePatch = {
   firstName?: string;
@@ -18,6 +22,10 @@ export type UserProfilePatch = {
   yearlyGameGoal?: number;
   monthlyGameGoal?: number;
   activityPublic?: boolean;
+  discoverVisible?: boolean;
+  discoverShowLive?: boolean;
+  discoverShowLists?: boolean;
+  discoverShowPlatforms?: boolean;
 };
 
 const AVATAR_BUCKET = "npmrungame_avatars";
@@ -58,6 +66,10 @@ export function useUserProfile() {
     Boolean(user.value?.activityPublic)
   );
 
+  const discoverPrivacy = computed((): DiscoverPrivacy =>
+    resolveDiscoverPrivacy(user.value as Record<string, any> | null)
+  );
+
   async function patchProfile(patch: UserProfilePatch) {
     const uid = user.value?.uid;
     if (!uid || !$firestore) throw new Error("Oturum bulunamadı");
@@ -82,6 +94,18 @@ export function useUserProfile() {
       if (patch.activityPublic !== undefined) {
         payload.activityPublic = Boolean(patch.activityPublic);
       }
+      if (patch.discoverVisible !== undefined) {
+        payload.discoverVisible = Boolean(patch.discoverVisible);
+      }
+      if (patch.discoverShowLive !== undefined) {
+        payload.discoverShowLive = Boolean(patch.discoverShowLive);
+      }
+      if (patch.discoverShowLists !== undefined) {
+        payload.discoverShowLists = Boolean(patch.discoverShowLists);
+      }
+      if (patch.discoverShowPlatforms !== undefined) {
+        payload.discoverShowPlatforms = Boolean(patch.discoverShowPlatforms);
+      }
       if (patch.avatarUrl === null) payload.avatarUrl = deleteField();
       else if (patch.avatarUrl !== undefined) payload.avatarUrl = patch.avatarUrl;
 
@@ -103,6 +127,18 @@ export function useUserProfile() {
       }
       if (patch.activityPublic !== undefined) {
         nextUser.activityPublic = payload.activityPublic;
+      }
+      if (patch.discoverVisible !== undefined) {
+        nextUser.discoverVisible = payload.discoverVisible;
+      }
+      if (patch.discoverShowLive !== undefined) {
+        nextUser.discoverShowLive = payload.discoverShowLive;
+      }
+      if (patch.discoverShowLists !== undefined) {
+        nextUser.discoverShowLists = payload.discoverShowLists;
+      }
+      if (patch.discoverShowPlatforms !== undefined) {
+        nextUser.discoverShowPlatforms = payload.discoverShowPlatforms;
       }
       if (patch.avatarUrl === null) delete nextUser.avatarUrl;
       else if (patch.avatarUrl !== undefined) nextUser.avatarUrl = patch.avatarUrl;
@@ -168,6 +204,7 @@ export function useUserProfile() {
     yearlyGameGoal,
     monthlyGameGoal,
     activityPublic,
+    discoverPrivacy,
     saving,
     uploading,
     error,

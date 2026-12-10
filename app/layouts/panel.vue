@@ -6,8 +6,10 @@ import { useUserProfile } from "~/composables/useUserProfile";
 import { usePanelStreak } from "~/composables/usePanelStreak";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
+import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { isAppManager } from "~/utils/userRoles";
 
 const RAIL_STORAGE_KEY = "npmrungame.panel.rail";
 
@@ -33,14 +35,25 @@ const rail = ref(false);
 const openGroups = ref<Record<string, boolean>>({});
 
 const visibleNavItems = computed(() => {
-  const owner = isChannelOwner(_store.user?.uid);
+  const uid = _store.user?.uid;
+  const owner = isChannelOwner(uid);
+  const manager = isAppManager(uid, _store.user?.role);
+  const admin = owner || manager;
+
+  function canSee(item: (typeof panelNavItems)[number]) {
+    if (item.ownerOnly && !owner) return false;
+    if (item.managerOnly && !manager) return false;
+    if (item.adminAccess && !admin) return false;
+    return true;
+  }
+
   return panelNavItems
-    .filter((item) => !item.ownerOnly || owner)
+    .filter((item) => canSee(item))
     .map((item) => {
       if (!item.children?.length) return item;
       return {
         ...item,
-        children: item.children.filter((c) => !c.ownerOnly || owner),
+        children: item.children.filter((c) => canSee(c)),
       };
     })
     .filter((item) => !item.children || item.children.length > 0);
@@ -137,6 +150,7 @@ watch(
         >
           <v-icon icon="mdi-home-outline" size="20" />
         </NuxtLink>
+        <PanelNotifyBell />
         <CommonAppPreferences variant="dropdown" />
         <PanelProfileMenu />
       </div>

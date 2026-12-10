@@ -18,16 +18,22 @@ import {
   PLAYER_LIST_LABELS,
   type PlayerListCounts,
 } from "~/composables/useOwnerPlayerStats";
+import {
+  normalizeAppRole,
+  type AppUserRole,
+} from "~/utils/userRoles";
 import { resolveYearlyGameGoal } from "~/utils/yearlyGoal";
 
 export type PlayerDetailProfile = {
   uid: string;
+  firestoreId: string;
   email: string;
   username: string;
   displayName: string;
   photoURL: string | null;
   steamId: string | null;
   isOwner: boolean;
+  role: AppUserRole;
   yearlyGameGoal: number;
   createdAtMs: number | null;
 };
@@ -74,13 +80,17 @@ export async function fetchPlayerProfile(
 ): Promise<PlayerDetailProfile | null> {
   const byId = await getDoc(doc(firestore, "registered_users", uid));
   let data: Record<string, any> | null = byId.exists() ? byId.data() : null;
+  let firestoreId = byId.exists() ? byId.id : uid;
 
   if (!data) {
     try {
       const q = await getDocs(
         query(collection(firestore, "registered_users"), where("uid", "==", uid))
       );
-      if (!q.empty) data = q.docs[0]!.data();
+      if (!q.empty) {
+        data = q.docs[0]!.data();
+        firestoreId = q.docs[0]!.id;
+      }
     } catch {
       /* ignore */
     }
@@ -94,6 +104,7 @@ export async function fetchPlayerProfile(
       username: "npmrungame",
       displayName: "npmrungame",
     };
+    firestoreId = uid;
   }
 
   if (!data && uid !== CHANNEL_OWNER_UID) return null;
@@ -107,6 +118,7 @@ export async function fetchPlayerProfile(
 
   return {
     uid,
+    firestoreId,
     email,
     username,
     displayName: String(data?.displayName || username),
@@ -114,6 +126,7 @@ export async function fetchPlayerProfile(
       (data?.photoURL as string) || (data?.avatarUrl as string) || null,
     steamId: /^\d{17}$/.test(rawSteam) ? rawSteam : null,
     isOwner: isChannelOwner(uid) || uid === CHANNEL_OWNER_UID,
+    role: normalizeAppRole(data?.role),
     yearlyGameGoal: resolveYearlyGameGoal(data?.yearlyGameGoal),
     createdAtMs: data ? createdAtMs(data) : null,
   };

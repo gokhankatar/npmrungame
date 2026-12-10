@@ -187,20 +187,33 @@ export function useSteamInsights() {
   }
 
   async function loadLibraryValue(games: SteamGame[]) {
-    if (!games.length) return;
+    if (!games.length) {
+      libraryValue.value = {
+        ...libraryValue.value,
+        loading: false,
+        totalFinalTry: null,
+        totalInitialTry: null,
+        pricedCount: 0,
+        scannedCount: 0,
+        sampleNote: false,
+      };
+      return;
+    }
     libraryValue.value.loading = true;
+    /** Steam store rate-limit: API max 48 — tam katalog yerine en çok oynananlar */
+    const sample = [...games]
+      .sort((a, b) => b.playtimeForeverMin - a.playtimeForeverMin)
+      .slice(0, 48);
     try {
-      /** Steam store rate-limit: API max 48 — tam katalog yerine en çok oynananlar */
-      const sample = [...games]
-        .sort((a, b) => b.playtimeForeverMin - a.playtimeForeverMin)
-        .slice(0, 48);
       const appIds = sample.map((g) => g.appId).join(",");
 
       const [res, fx] = await Promise.all([
         $fetch<{
           success: boolean;
           data: { currency: string; items: SteamPriceRow[] };
-        }>("/api/steam/store-prices", { query: { appIds, cc: "TR" } }),
+        }>("/api/steam/store-prices", {
+          query: { appIds, cc: "TR" },
+        }),
         $fetch<{
           success: boolean;
           data: { rate: number } | null;
@@ -238,7 +251,15 @@ export function useSteamInsights() {
         sampleNote: games.length > sample.length,
       };
     } catch {
-      libraryValue.value.loading = false;
+      libraryValue.value = {
+        ...libraryValue.value,
+        loading: false,
+        totalFinalTry: null,
+        totalInitialTry: null,
+        pricedCount: 0,
+        scannedCount: sample.length,
+        sampleNote: games.length > sample.length,
+      };
     }
   }
 
@@ -482,6 +503,7 @@ export function useSteamInsights() {
     libraryValueDisplay,
     libraryValueStats,
     setDisplayCurrency,
+    loadLibraryValue,
     yearRecap,
     radarMatch,
     discounts,

@@ -6,6 +6,10 @@ export type PanelNavItem = {
   to?: string;
   /** Sadece kanal sahibi (owner UUID) görür */
   ownerOnly?: boolean;
+  /** Owner veya yönetici (manager) görür */
+  adminAccess?: boolean;
+  /** Yalnızca yönetici (owner değil) */
+  managerOnly?: boolean;
   /** Parent menü — alt öğeler */
   children?: PanelNavItem[];
 };
@@ -16,6 +20,24 @@ export const panelNavItems: PanelNavItem[] = [
     titleKey: "panel.nav.home",
     to: "/dashboard",
     icon: "mdi-view-dashboard-outline",
+  },
+  {
+    title: "Keşfet",
+    titleKey: "panel.nav.discover",
+    to: "/kesfet",
+    icon: "mdi-compass-outline",
+  },
+  {
+    title: "Bildirimler",
+    titleKey: "panel.nav.notifications",
+    to: "/dashboard/notifications",
+    icon: "mdi-bell-outline",
+  },
+  {
+    title: "Arkadaşlarım",
+    titleKey: "panel.nav.friends",
+    to: "/dashboard/friends",
+    icon: "mdi-account-group-outline",
   },
   {
     title: "Şu an oynadıklarım",
@@ -85,22 +107,30 @@ export const panelNavItems: PanelNavItem[] = [
     ],
   },
   {
-    title: "Rehber",
-    titleKey: "panel.nav.guides",
-    to: "/rehber",
-    icon: "mdi-book-open-page-variant-outline",
-  },
-  {
     title: "Admin",
     titleKey: "panel.nav.admin",
     icon: "mdi-shield-account",
-    ownerOnly: true,
+    adminAccess: true,
     children: [
       {
         title: "Dashboard",
         titleKey: "panel.nav.players",
         to: "/dashboard/players",
         icon: "mdi-view-dashboard-variant-outline",
+        ownerOnly: true,
+      },
+      {
+        title: "Geliştirme önerisi",
+        titleKey: "panel.nav.devSuggest",
+        to: "/dashboard/suggestions",
+        icon: "mdi-lightbulb-on-outline",
+        managerOnly: true,
+      },
+      {
+        title: "Geliştirme önerileri",
+        titleKey: "panel.nav.devSuggestInbox",
+        to: "/dashboard/suggestions",
+        icon: "mdi-message-text-outline",
         ownerOnly: true,
       },
     ],

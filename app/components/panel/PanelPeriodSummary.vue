@@ -28,6 +28,7 @@ import {
   parseReleaseDate,
   resolveGameReleaseIso,
 } from "~/utils/upcomingGames";
+import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
@@ -465,9 +466,6 @@ const yearCardTrophyTotal = computed(
     yearCardTrophies.value.gold +
     yearCardTrophies.value.platinum
 );
-const yearCardSteamAchTotal = computed(
-  () => yearCardSteamAch.value.unlocked
-);
 /** Skor: PSN kupaları + Steam unlock’ları (bronze) + Steam %100 (platin) */
 const yearCardScoreTrophies = computed((): YearTrophyCounts => ({
   bronze:
@@ -494,6 +492,36 @@ const yearCardGradeLabel = computed(() => {
   if (g === "C") return tx("panel.psn.cardGradeC");
   return tx("panel.psn.cardGradeD");
 });
+
+/** Özet kartında baskın platform (logo + renk) */
+const yearCardPlatform = computed<"steam" | "psn">(() => {
+  if (steamLinked.value && psnLinked.value) {
+    return platformLeader.value === "psn" ? "psn" : "steam";
+  }
+  if (psnLinked.value && !steamLinked.value) return "psn";
+  return "steam";
+});
+
+const yearCardTradingStats = computed(() => {
+  const plats =
+    yearCardTrophies.value.platinum + yearCardSteamAch.value.platinums;
+  const ach =
+    yearCardSteamAch.value.unlocked + yearCardTrophyTotal.value;
+  return [
+    { code: "HRS", value: yearCardHoursTotal.value },
+    { code: "GMS", value: yearCardGamesTotal.value },
+    { code: "ACH", value: ach },
+    { code: "PLT", value: plats },
+    { code: "STM", value: steamYear.value.hoursApprox },
+    { code: "PSN", value: psnYear.value.hoursApprox },
+  ];
+});
+
+const yearCardTagLine = computed(() =>
+  yearCardPlatform.value === "psn"
+    ? tx("panel.psn.cardTag")
+    : tx("panel.steam.cardTag")
+);
 
 async function remoteToDataUrl(url: string) {
   const u = String(url || "").trim();
@@ -827,7 +855,7 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
       remoteToDataUrl(avatarSrc.value),
     ]);
     yearCardCoverDataUrl.value = cover;
-    yearCardAvatarDataUrl.value = avatar;
+    yearCardAvatarDataUrl.value = avatar || cover || "";
     await nextTick();
     const root = yearCardExportRef.value;
     if (!root) return;
@@ -835,13 +863,13 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
       Array.from(root.querySelectorAll("img")).map((img) => waitImg(img))
     );
     await new Promise((r) => setTimeout(r, 60));
-    const exportH = Math.max(520, Math.ceil(root.getBoundingClientRect().height));
+    const exportH = Math.max(760, Math.ceil(root.getBoundingClientRect().height));
     const dataUrl = await toPng(root, {
       cacheBust: true,
       pixelRatio: 2,
-      width: 720,
+      width: 540,
       height: exportH,
-      backgroundColor: "#05080f",
+      backgroundColor: "#071018",
       style: { transform: "none", left: "0", top: "0" },
       skipFonts: true,
       filter: (node) => {
@@ -1179,165 +1207,19 @@ async function shareCard() {
     </v-dialog>
 
     <div class="pps-year-export-wrap" aria-hidden="true">
-      <div ref="yearCardExportRef" class="pps-year-card">
-        <div class="pps-year-card__bg">
-          <img v-if="yearCardCoverDataUrl" :src="yearCardCoverDataUrl" alt="" />
-          <div class="pps-year-card__veil" />
-        </div>
-        <div class="pps-year-card__inner">
-          <header class="pps-year-card__brand">
-            <img src="/media/brand/channel-avatar.jpg" alt="" />
-            <span>npmrungame</span>
-          </header>
-          <div class="pps-year-card__who">
-            <img
-              v-if="yearCardAvatarDataUrl"
-              :src="yearCardAvatarDataUrl"
-              alt=""
-            />
-            <div v-else class="pps-year-card__avfb">NG</div>
-            <div>
-              <strong>{{ displayName }}</strong>
-              <p>
-                {{
-                  tx("panel.summary.yearCardTitle").replace(
-                    "{y}",
-                    String(yearCardYear)
-                  )
-                }}
-              </p>
-            </div>
-          </div>
-
-          <div class="pps-year-card__score">
-            <div class="pps-year-card__score-row">
-              <div class="pps-year-card__score-num">
-                <em>{{ yearCardScore.score }}</em>
-                <span>/100</span>
-              </div>
-              <div
-                class="pps-year-card__grade"
-                :data-grade="yearCardScore.grade"
-              >
-                {{ yearCardScore.grade }} · {{ yearCardGradeLabel }}
-              </div>
-            </div>
-            <p>{{ tx("panel.summary.yearCardScore") }}</p>
-            <small>{{ tx("panel.summary.yearCardScoreHow") }}</small>
-          </div>
-
-          <ul class="pps-year-card__lines">
-            <li>
-              {{
-                tx("panel.summary.yearCardHours").replace(
-                  "{h}",
-                  String(yearCardHoursTotal)
-                )
-              }}
-            </li>
-            <li>
-              {{
-                tx("panel.summary.yearCardGames").replace(
-                  "{n}",
-                  String(yearCardGamesTotal)
-                )
-              }}
-            </li>
-            <li v-if="psnLinked">
-              {{
-                tx("panel.summary.yearCardTrophies").replace(
-                  "{n}",
-                  String(yearCardTrophyTotal)
-                )
-              }}
-            </li>
-            <li v-if="steamLinked">
-              {{
-                tx("panel.summary.yearCardSteamAch").replace(
-                  "{n}",
-                  String(yearCardSteamAchTotal)
-                )
-              }}
-            </li>
-            <li v-if="!psnLinked && !steamLinked">
-              {{ tx("panel.summary.yearCardNoPlatforms") }}
-            </li>
-          </ul>
-
-          <div class="pps-year-card__split">
-            <div v-if="steamLinked">
-              <span>
-                <em class="pps-year-card__badge pps-year-card__badge--steam"
-                  >S</em
-                >
-                Steam
-              </span>
-              <strong
-                >{{ steamYear.hoursApprox }}
-                {{ tx("panel.summary.platformYearHours") }}</strong
-              >
-            </div>
-            <div v-if="psnLinked">
-              <span>
-                <em class="pps-year-card__badge pps-year-card__badge--psn"
-                  >PS</em
-                >
-                PlayStation
-              </span>
-              <strong
-                >{{ psnYear.hoursApprox }}
-                {{ tx("panel.summary.platformYearHours") }}</strong
-              >
-            </div>
-          </div>
-
-          <div v-if="psnLinked" class="pps-year-card__cups">
-            <span class="pt"
-              >{{ yearCardTrophies.platinum }}
-              {{ tx("panel.psn.trophyPlatinum") }}</span
-            >
-            <span class="g"
-              >{{ yearCardTrophies.gold }}
-              {{ tx("panel.psn.trophyGold") }}</span
-            >
-            <span class="s"
-              >{{ yearCardTrophies.silver }}
-              {{ tx("panel.psn.trophySilver") }}</span
-            >
-            <span class="b"
-              >{{ yearCardTrophies.bronze }}
-              {{ tx("panel.psn.trophyBronze") }}</span
-            >
-          </div>
-
-          <div
-            v-else-if="steamLinked"
-            class="pps-year-card__cups pps-year-card__cups--steam"
-          >
-            <span class="pt"
-              >{{ yearCardSteamAch.platinums }}
-              {{ tx("panel.steam.platinum") }}</span
-            >
-            <span class="b"
-              >{{ yearCardSteamAch.unlocked }}
-              {{ tx("panel.steam.achievements") }}</span
-            >
-          </div>
-
-          <p class="pps-year-card__hint">
-            {{
-              psnLinked
-                ? tx("panel.summary.yearCardHint")
-                : steamLinked
-                  ? tx("panel.summary.yearCardHintSteam")
-                  : tx("panel.summary.yearCardHint")
-            }}
-          </p>
-          <footer class="pps-year-card__foot">
-            <span>npmrungame.com</span>
-            <span>{{ tx("panel.summary.yearCardTag") }}</span>
-          </footer>
-        </div>
+      <div ref="yearCardExportRef">
+        <PanelPlayerTradingCard
+          :platform="yearCardPlatform"
+          :persona="displayName || 'npmrungame'"
+          :year="yearCardYear"
+          :rating="yearCardScore.score"
+          :grade="yearCardScore.grade"
+          :grade-label="yearCardGradeLabel"
+          :avatar-url="yearCardAvatarDataUrl"
+          :cover-url="yearCardCoverDataUrl"
+          :stats="yearCardTradingStats"
+          :tag-line="yearCardTagLine"
+        />
       </div>
     </div>
 
@@ -2038,7 +1920,7 @@ async function shareCard() {
   position: fixed;
   left: -10000px;
   top: 0;
-  width: 720px;
+  width: 540px;
   pointer-events: none;
 }
 

@@ -25,6 +25,22 @@ type RedisLike = {
 
 let redisClient: RedisLike | null | undefined;
 let redisInitFailed = false;
+let redisFailStreak = 0;
+
+function disableRedis(reason: unknown) {
+  if (redisInitFailed) return;
+  redisInitFailed = true;
+  const msg =
+    reason instanceof Error ? reason.message : String(reason || "unknown");
+  console.warn("[cache] redis disabled → memory only:", msg);
+  const client = redisClient as { disconnect?: () => void } | null | undefined;
+  redisClient = null;
+  try {
+    client?.disconnect?.();
+  } catch {
+    /* ignore */
+  }
+}
 
 async function getRedis(): Promise<RedisLike | null> {
   if (redisInitFailed) return null;
@@ -40,19 +56,27 @@ async function getRedis(): Promise<RedisLike | null> {
     const mod = await import("ioredis");
     const Redis = mod.default;
     const client = new Redis(url, {
-      maxRetriesPerRequest: 2,
+      maxRetriesPerRequest: 1,
       enableOfflineQueue: false,
-      connectTimeout: 8_000,
+      connectTimeout: 5_000,
+      retryStrategy(times: number) {
+        if (times > 2) return null;
+        return Math.min(times * 200, 800);
+      },
+      lazyConnect: true,
     });
     client.on("error", (err: Error) => {
       console.warn("[cache] redis error", err?.message || err);
     });
+    client.on("end", () => {
+      if (!redisInitFailed) disableRedis("connection ended");
+    });
+    await client.connect();
     redisClient = client as unknown as RedisLike;
+    redisFailStreak = 0;
     return redisClient;
   } catch (e) {
-    console.warn("[cache] redis init failed", e);
-    redisInitFailed = true;
-    redisClient = null;
+    disableRedis(e);
     return null;
   }
 }
@@ -83,9 +107,12 @@ export async function cacheGet<T = unknown>(key: string): Promise<T | null> {
   if (redis) {
     try {
       const raw = await redis.get(key);
+      redisFailStreak = 0;
       if (raw) return JSON.parse(raw) as T;
     } catch (e) {
+      redisFailStreak += 1;
       console.warn("[cache] get failed", key, e);
+      if (redisFailStreak >= 2) disableRedis(e);
     }
   }
 
@@ -111,8 +138,11 @@ export async function cacheSet(
   try {
     if (ttlSec > 0) await redis.set(key, raw, "EX", ttlSec);
     else await redis.set(key, raw);
+    redisFailStreak = 0;
   } catch (e) {
+    redisFailStreak += 1;
     console.warn("[cache] set failed", key, e);
+    if (redisFailStreak >= 2) disableRedis(e);
   }
 }
 
@@ -224,4 +254,8 @@ export const cacheKeys = {
   psnCompletedSuggest: (subject: string, lang: string) =>
     `psn:completed-suggest:${subject}:${lang}`,
   fxUsdTry: () => `fx:usd-try`,
+  steamEstimateByNames: (cc: string, fingerprint: string) =>
+    `steam:estimate-names:${cc}:${fingerprint}`,
+  steamStorePrices: (cc: string, fingerprint: string) =>
+    `steam:store-prices:${cc}:${fingerprint}`,
 };

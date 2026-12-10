@@ -3,11 +3,16 @@
  * SEO landing — Google sitelink / zengin sonuç için crawlable anasayfa.
  * Girişli kullanıcı da burayı görebilir; panelden dönüş mümkün.
  */
+import { collection, getDocs, type Firestore } from "firebase/firestore";
+import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
+import { CHANNEL_OWNER_UID } from "~/utils/channelOwnerGames";
+
 definePageMeta({
   layout: false,
 });
 
 const { waitForAuth } = useAuthReady();
+const { $firestore } = useNuxtApp();
 const isLoggedIn = ref(false);
 
 type TrendVideo = {
@@ -16,25 +21,70 @@ type TrendVideo = {
   thumb: string;
   url: string;
   publishedAt?: string | null;
+  viewCount?: number;
+  isShort?: boolean;
+  channelId?: string;
+  channelTitle?: string | null;
+  channelThumb?: string | null;
+  source?: "owner" | "community";
 };
 
 const videos = ref<TrendVideo[]>([]);
+const shorts = ref<TrendVideo[]>([]);
 const videosLoading = ref(true);
 const videosError = ref("");
+/** yt3.ggpht bazen referrer yüzünden 403 — kırılanları harf avatara düş */
+const brokenChannelThumbs = reactive<Record<string, boolean>>({});
+
+/** Sitede YouTube bağlı kullanıcı kanallarını topla (owner hariç). */
+async function loadCommunityChannelIds(): Promise<string[]> {
+  const firestore = $firestore as Firestore | undefined;
+  if (!firestore) return [];
+  try {
+    const snap = await getDocs(collection(firestore, "registered_users"));
+    const seen = new Set<string>();
+    const ids: string[] = [];
+    for (const d of snap.docs) {
+      const data = d.data() as Record<string, any>;
+      const rowUid = String(data.uid || d.id).trim();
+      if (!rowUid || rowUid === CHANNEL_OWNER_UID) continue;
+      const privacy = resolveDiscoverPrivacy(data);
+      if (!privacy.visible || !privacy.showPlatforms) continue;
+      const yt = String(data.youtubeChannelId || "").trim();
+      if (!yt.startsWith("UC") || yt.length < 10) continue;
+      if (seen.has(yt)) continue;
+      seen.add(yt);
+      ids.push(yt);
+      if (ids.length >= 6) break;
+    }
+    return ids;
+  } catch {
+    return [];
+  }
+}
 
 async function loadTrendVideos() {
   videosLoading.value = true;
   videosError.value = "";
   try {
-    const res = await $fetch<{ videos?: TrendVideo[] }>(
-      "/api/youtube-videos",
-      { query: { maxResults: 6 } }
-    );
+    const community = await loadCommunityChannelIds();
+    const res = await $fetch<{
+      videos?: TrendVideo[];
+      shorts?: TrendVideo[];
+    }>("/api/youtube-videos", {
+      query: {
+        maxResults: 6,
+        shortsMax: 6,
+        ...(community.length ? { channels: community.join(",") } : {}),
+      },
+    });
     videos.value = res.videos || [];
+    shorts.value = res.shorts || [];
   } catch (e: any) {
     videosError.value =
       e?.data?.message || e?.message || "Videolar yüklenemedi.";
     videos.value = [];
+    shorts.value = [];
   } finally {
     videosLoading.value = false;
   }
@@ -48,17 +98,17 @@ onMounted(async () => {
 
 const features = [
   {
+    title: "Keşfet",
+    text: "Diğer oyuncular kim ne oynuyor, kim ne bitirdi — arkadaş ekle.",
+    to: "/kesfet",
+    icon: "mdi-compass-outline",
+    tone: "green",
+  },
+  {
     title: "Oynuyorum",
     text: "Şu an bitirdiğin / bıraktığın oyunları notlarla takip et.",
     to: "/basla",
     icon: "mdi-gamepad-variant",
-    tone: "green",
-  },
-  {
-    title: "Radar & backlog",
-    text: "Çıkacakları ve sıradakileri tek listede topla.",
-    to: "/basla",
-    icon: "mdi-radar",
     tone: "cyan",
   },
   {
@@ -103,8 +153,8 @@ const features = [
         <span>npmrungame</span>
       </NuxtLink>
       <nav class="land__nav-links" aria-label="Ana menü">
+        <NuxtLink to="/kesfet">Keşfet</NuxtLink>
         <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-        <NuxtLink to="/rehber">Rehber</NuxtLink>
         <NuxtLink to="/top-9">Top 9</NuxtLink>
         <NuxtLink
           v-if="isLoggedIn"
@@ -144,6 +194,10 @@ const features = [
             <span class="land__btn-label">Başla</span>
             <v-icon icon="mdi-arrow-right" size="20" class="land__btn-ico" />
           </NuxtLink>
+          <NuxtLink to="/kesfet" class="land__btn land__btn--ghost">
+            <v-icon icon="mdi-compass-outline" size="18" />
+            <span class="land__btn-label">Keşfet</span>
+          </NuxtLink>
         </div>
       </section>
 
@@ -177,16 +231,11 @@ const features = [
       <section class="land__section" aria-labelledby="land-videos">
         <div class="land__section-head">
           <h2 id="land-videos" class="land__h2">Trend videolar</h2>
-          <a
-            class="land__yt-link"
-            href="https://www.youtube.com/@npmrungame"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <v-icon icon="mdi-youtube" size="18" />
-            Kanala git
-          </a>
         </div>
+        <p class="land__section-lead">
+          npmrungame ve sitede YouTube bağlayanların en çok izlenenleri — eşit
+          platform.
+        </p>
 
         <div v-if="videosLoading" class="land__videos-state">
           <v-progress-circular
@@ -200,39 +249,135 @@ const features = [
         <p v-else-if="videosError" class="land__videos-state">
           {{ videosError }}
         </p>
-        <div v-else class="land__videos">
-          <a
-            v-for="v in videos"
-            :key="v.id"
-            class="land__video"
-            :href="v.url"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <span class="land__video-thumb">
-              <img :src="v.thumb" :alt="v.title" loading="lazy" />
-              <span class="land__video-play" aria-hidden="true">
-                <v-icon icon="mdi-play" size="22" />
+        <template v-else>
+          <div class="land__videos">
+            <a
+              v-for="v in videos"
+              :key="v.id"
+              class="land__video"
+              :href="v.url"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="land__video-thumb">
+                <img :src="v.thumb" :alt="v.title" loading="lazy" />
+                <span class="land__video-play" aria-hidden="true">
+                  <v-icon icon="mdi-play" size="22" />
+                </span>
               </span>
-            </span>
-            <span class="land__video-title">{{ v.title }}</span>
-          </a>
-        </div>
+              <span class="land__video-title">{{ v.title }}</span>
+              <span v-if="v.channelTitle" class="land__video-channel">
+                <img
+                  v-if="v.channelThumb && !brokenChannelThumbs[v.id]"
+                  :src="v.channelThumb"
+                  alt=""
+                  class="land__video-channel-av"
+                  loading="lazy"
+                  referrerpolicy="no-referrer"
+                  @error="brokenChannelThumbs[v.id] = true"
+                />
+                <span
+                  v-else
+                  class="land__video-channel-av land__video-channel-av--fb"
+                  aria-hidden="true"
+                  >{{ v.channelTitle.slice(0, 1) }}</span
+                >
+                <span class="land__video-channel-name">{{
+                  v.channelTitle
+                }}</span>
+              </span>
+            </a>
+          </div>
+
+          <div
+            v-if="shorts.length"
+            class="land__shorts-wrap"
+            aria-labelledby="land-shorts"
+          >
+            <div class="land__section-head land__section-head--tight">
+              <h3 id="land-shorts" class="land__h3">Trend shortslar</h3>
+            </div>
+            <div class="land__shorts">
+              <a
+                v-for="s in shorts"
+                :key="s.id"
+                class="land__short"
+                :href="`https://www.youtube.com/shorts/${s.id}`"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <span class="land__short-thumb">
+                  <img :src="s.thumb" :alt="s.title" loading="lazy" />
+                  <span class="land__short-label">Shorts</span>
+                </span>
+                <span class="land__video-title">{{ s.title }}</span>
+                <span v-if="s.channelTitle" class="land__video-channel">
+                  <img
+                    v-if="s.channelThumb && !brokenChannelThumbs[s.id]"
+                    :src="s.channelThumb"
+                    alt=""
+                    class="land__video-channel-av"
+                    loading="lazy"
+                    referrerpolicy="no-referrer"
+                    @error="brokenChannelThumbs[s.id] = true"
+                  />
+                  <span
+                    v-else
+                    class="land__video-channel-av land__video-channel-av--fb"
+                    aria-hidden="true"
+                    >{{ s.channelTitle.slice(0, 1) }}</span
+                  >
+                  <span class="land__video-channel-name">{{
+                    s.channelTitle
+                  }}</span>
+                </span>
+              </a>
+            </div>
+          </div>
+        </template>
       </section>
     </main>
 
     <footer class="land__foot">
-      <p>
-        © {{ new Date().getFullYear() }} npmrungame ·
-        <NuxtLink to="/rehber">Rehber</NuxtLink>
-        ·
-        <a
-          href="https://www.youtube.com/@npmrungame"
-          target="_blank"
-          rel="noopener noreferrer"
-          >YouTube</a
-        >
-      </p>
+      <div class="land__foot-inner">
+        <div class="land__foot-brand">
+          <NuxtLink to="/" class="land__foot-logo" aria-label="npmrungame anasayfa">
+            <img
+              src="/media/brand/channel-avatar.jpg"
+              alt=""
+              width="44"
+              height="44"
+            />
+            <span>npmrungame</span>
+          </NuxtLink>
+          <p>
+            Kişisel oyun paneli — AAA çıkışları, listeler, Steam ve YouTube tek
+            yerde.
+          </p>
+        </div>
+
+        <div class="land__foot-cols">
+          <div class="land__foot-col">
+            <h4>Keşfet</h4>
+            <NuxtLink to="/kesfet">Oyuncular</NuxtLink>
+            <NuxtLink to="/top-9">Top 9</NuxtLink>
+            <NuxtLink to="/basla">Başla</NuxtLink>
+          </div>
+          <div class="land__foot-col">
+            <h4>Kaynaklar</h4>
+            <NuxtLink to="/rehber">Rehber</NuxtLink>
+            <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
+            <NuxtLink v-if="isLoggedIn" to="/dashboard">Panel</NuxtLink>
+            <NuxtLink v-else to="/basla">Panele gir</NuxtLink>
+          </div>
+        </div>
+      </div>
+
+      <div class="land__foot-bar">
+        <span>© {{ new Date().getFullYear() }} npmrungame</span>
+        <span class="land__foot-bar-dot" aria-hidden="true" />
+        <span>Oyun takip · paylaş · izle</span>
+      </div>
     </footer>
   </div>
 </template>
@@ -394,6 +539,7 @@ main,
 .land__actions {
   display: flex;
   flex-wrap: wrap;
+  gap: 0.85rem;
   margin-top: 1.85rem;
   animation: land-rise 0.7s ease 0.16s both;
 }
@@ -444,6 +590,19 @@ main,
     0 0 0 1px rgba(110, 231, 183, 0.55),
     0 18px 44px rgba(16, 185, 129, 0.48),
     0 6px 14px rgba(0, 0, 0, 0.4);
+}
+
+.land__btn--ghost {
+  gap: 0.45rem;
+  color: #e8eef7;
+  background: rgba(8, 14, 24, 0.55);
+  border-color: rgba(148, 163, 184, 0.35);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+}
+
+.land__btn--ghost:hover {
+  border-color: rgba(52, 211, 153, 0.5);
+  color: #6ee7b7;
 }
 
 .land__btn-glow {
@@ -628,22 +787,15 @@ main,
   flex-wrap: wrap;
 }
 
-.land__yt-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: #ff6b6b;
-  text-decoration: none;
-  font-weight: 700;
-  font-size: 0.9rem;
-  padding: 0.45rem 0.8rem;
-  border-radius: 999px;
-  border: 1px solid rgba(255, 82, 82, 0.35);
-  background: rgba(255, 82, 82, 0.1);
+.land__section-head--tight {
+  margin-top: 2rem;
 }
 
-.land__yt-link:hover {
-  background: rgba(255, 82, 82, 0.18);
+.land__h3 {
+  margin: 0;
+  font-size: clamp(1.1rem, 2.4vw, 1.35rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .land__videos-state {
@@ -731,16 +883,234 @@ main,
   overflow: hidden;
 }
 
-.land__foot {
-  max-width: 1100px;
-  margin: 0 auto;
-  padding: 1rem 1.25rem 2.5rem;
-  color: var(--land-muted);
-  font-size: 0.85rem;
+.land__video-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: -0.15rem;
+  min-width: 0;
 }
 
-.land__foot a {
+.land__video-channel-av {
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.land__video-channel-av--fb {
+  display: inline-grid;
+  place-items: center;
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+  font-size: 0.65rem;
+  font-weight: 800;
+  text-transform: uppercase;
+}
+
+.land__video-channel-name {
+  font-size: 0.78rem;
+  font-weight: 650;
+  color: var(--land-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.land__shorts-wrap {
+  margin-top: 0.25rem;
+}
+
+.land__shorts {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+
+@media (max-width: 1100px) {
+  .land__shorts {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 720px) {
+  .land__shorts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 480px) {
+  .land__shorts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.land__short {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.15s ease;
+}
+
+.land__short:hover {
+  transform: translateY(-2px);
+}
+
+.land__short-thumb {
+  position: relative;
+  display: block;
+  aspect-ratio: 9 / 16;
+  border-radius: 0.85rem;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.35);
+}
+
+.land__short-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.land__short-label {
+  position: absolute;
+  bottom: 0.4rem;
+  left: 0.4rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0.15rem 0.4rem;
+  border-radius: 0.35rem;
+  color: #fff;
+  background: rgba(255, 0, 0, 0.82);
+}
+
+.land__foot {
+  margin-top: 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  background:
+    linear-gradient(180deg, transparent, rgba(5, 10, 18, 0.55) 30%),
+    radial-gradient(
+      ellipse 70% 80% at 15% 100%,
+      rgba(16, 185, 129, 0.12),
+      transparent 55%
+    );
+}
+
+.land__foot-inner {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 2.75rem 1.25rem 1.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  gap: 2.5rem 3rem;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .land__foot-inner {
+    grid-template-columns: 1fr;
+    gap: 2rem;
+    padding-top: 2.25rem;
+  }
+}
+
+.land__foot-brand {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  max-width: 22rem;
+}
+
+.land__foot-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.65rem;
+  text-decoration: none;
+  color: var(--land-ink);
+  font-weight: 800;
+  font-size: 1.05rem;
+  letter-spacing: -0.03em;
+  width: fit-content;
+}
+
+.land__foot-logo img {
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.7rem;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+}
+
+.land__foot-brand > p {
+  margin: 0;
+  color: var(--land-muted);
+  font-size: 0.9rem;
+  line-height: 1.55;
+}
+
+.land__foot-cols {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.5rem 2rem;
+}
+
+.land__foot-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.land__foot-col h4 {
+  margin: 0 0 0.25rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(232, 238, 247, 0.45);
+}
+
+.land__foot-col a {
+  color: rgba(232, 238, 247, 0.82);
+  text-decoration: none;
+  font-size: 0.92rem;
+  font-weight: 600;
+  width: fit-content;
+  transition:
+    color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.land__foot-col a:hover {
   color: var(--land-accent);
+  transform: translateX(2px);
+}
+
+.land__foot-bar {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1rem 1.25rem 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  color: rgba(232, 238, 247, 0.42);
+  font-size: 0.8rem;
+}
+
+.land__foot-bar-dot {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: rgba(52, 211, 153, 0.55);
 }
 
 @keyframes land-rise {

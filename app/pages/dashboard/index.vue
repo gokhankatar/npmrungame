@@ -17,7 +17,7 @@ definePageMeta({
 
 const { tx } = useAppLocale();
 const _store = store();
-const { displayName, user } = useUserProfile();
+const { user } = useUserProfile();
 const { $firestore } = useNuxtApp();
 
 const steamId = computed(() => String(user.value?.steamId || "").trim());
@@ -237,14 +237,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   <div class="dash-home">
     <header class="dash-home__head">
       <div class="dash-home__head-row">
-        <div class="dash-home__intro">
-          <p class="dash-home__eyebrow">{{ tx("panel.home.eyebrow") }}</p>
-          <h1 class="dash-home__title">
-            {{ tx("panel.home.title") }}
-            <span v-if="displayName"> · {{ displayName }}</span>
-          </h1>
-          <p class="dash-home__sub">{{ tx("panel.home.subtitle") }}</p>
-        </div>
+        <h1 class="dash-home__title">{{ tx("panel.nav.home") }}</h1>
         <v-menu location="bottom end" :offset="10">
           <template #activator="{ props: menuProps }">
             <button
@@ -328,6 +321,10 @@ watch(youtubeChannelId, () => loadYoutubeDash());
         </v-menu>
       </div>
     </header>
+
+    <PanelHomePlatformCards />
+
+    <PanelFriendsCard />
 
     <div class="dash-home__spotlight">
       <PanelSpotlight />
@@ -443,6 +440,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
         </NuxtLink>
       </v-col>
     </v-row>
+
   </div>
 </template>
 
@@ -455,39 +453,17 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 
 .dash-home__head-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 1rem 1.25rem;
   flex-wrap: wrap;
 }
 
-.dash-home__intro {
-  min-width: 0;
-  flex: 1 1 16rem;
-}
-
-.dash-home__eyebrow {
-  margin: 0;
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.16em;
-  text-transform: uppercase;
-  color: #69f0ae;
-}
-
 .dash-home__title {
-  margin: 0.4rem 0 0;
+  margin: 0;
   font-size: clamp(1.35rem, 2.5vw, 1.85rem);
   font-weight: 750;
   letter-spacing: -0.02em;
-}
-
-.dash-home__sub {
-  margin: 0.45rem 0 0;
-  max-width: 44rem;
-  font-size: 0.9rem;
-  line-height: 1.5;
-  color: var(--panel-muted, #94a3b8);
 }
 
 .dash-home__share-btn {
@@ -498,7 +474,6 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   display: inline-flex;
   align-items: center;
   gap: 0.7rem;
-  margin-top: 0.2rem;
   min-height: 3.05rem;
   padding: 0.45rem 0.85rem 0.45rem 0.5rem;
   border: 1px solid rgba(105, 240, 174, 0.42);

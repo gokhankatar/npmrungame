@@ -194,6 +194,17 @@ function formatJoined(ms: number | null) {
   });
 }
 
+function roleLabel(role: string) {
+  if (role === "manager") return "Yönetici";
+  return "Kullanıcı";
+}
+
+function roleIcon(role: string, isOwner = false) {
+  if (isOwner) return "mdi-crown-outline";
+  if (role === "manager") return "mdi-shield-account-outline";
+  return "mdi-account-outline";
+}
+
 /** Bozuk / erişilemeyen Google avatar URL’leri için harf fallback */
 const brokenAvatars = ref<Record<string, boolean>>({});
 
@@ -583,6 +594,7 @@ async function confirmBanBulkDelete() {
             <tr>
               <th v-if="bulkDeleteMode" class="owner-players__th-check" />
               <th>Oyuncu</th>
+              <th>Rol</th>
               <th>Steam</th>
               <th>Oynuyor</th>
               <th>Bitirdi</th>
@@ -639,10 +651,28 @@ async function confirmBanBulkDelete() {
                     <strong>
                       {{ p.displayName || p.username }}
                       <span v-if="p.isOwner" class="owner-players__badge">owner</span>
+                      <span
+                        v-else-if="p.role === 'manager'"
+                        class="owner-players__badge owner-players__badge--mgr"
+                      >
+                        yönetici
+                      </span>
                     </strong>
                     <small>{{ p.email || p.uid }}</small>
                   </div>
                 </div>
+              </td>
+              <td class="owner-players__td-role">
+                <span
+                  class="owner-players__role-pill"
+                  :data-role="p.isOwner ? 'owner' : p.role"
+                >
+                  <v-icon
+                    :icon="roleIcon(p.role, p.isOwner)"
+                    size="14"
+                  />
+                  {{ p.isOwner ? "Owner" : roleLabel(p.role) }}
+                </span>
               </td>
               <td>
                 <div v-if="p.steamId" class="owner-players__steam">
@@ -1495,6 +1525,40 @@ async function confirmBanBulkDelete() {
   background: rgb(105 240 174 / 0.18);
   color: var(--panel-accent, #69f0ae);
   vertical-align: middle;
+}
+
+.owner-players__badge--mgr {
+  background: rgba(96, 165, 250, 0.18);
+  color: #93c5fd;
+}
+
+.owner-players__td-role {
+  min-width: 7rem;
+}
+
+.owner-players__role-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-soft, #1a2333);
+  color: var(--panel-muted, #94a3b8);
+}
+
+.owner-players__role-pill[data-role="owner"] {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.owner-players__role-pill[data-role="manager"] {
+  border-color: color-mix(in srgb, #60a5fa 40%, transparent);
+  background: color-mix(in srgb, #60a5fa 12%, transparent);
+  color: #60a5fa;
 }
 
 .owner-players__total {

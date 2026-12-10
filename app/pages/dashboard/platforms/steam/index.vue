@@ -3,6 +3,7 @@ import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import SteamAchievementsPanel from "~/components/panel/SteamAchievementsPanel.vue";
 import SteamGameSkeleton from "~/components/panel/SteamGameSkeleton.vue";
 import SteamInsightsPanel from "~/components/panel/SteamInsightsPanel.vue";
@@ -154,6 +155,7 @@ function toggleUnderOneHourFilter() {
 const summary = ref<{
   personaname?: string;
   avatarfull?: string;
+  avatarmedium?: string;
   gameextrainfo?: string;
   personastate?: number;
   gameid?: string;
@@ -596,6 +598,48 @@ const cardPersona = computed(
   () => summary.value?.personaname || tx("panel.steam.title")
 );
 
+const cardLifetimeHours = computed(() =>
+  Math.round((totalPlaytimeMin.value || 0) / 60)
+);
+
+const cardLifetimePlatinums = computed(() => platinumCount.value || 0);
+
+const cardTradingStats = computed(() => [
+  {
+    code: "HRS",
+    value: cardLifetimeHours.value,
+    hint: tx("panel.steam.cardStatHours"),
+  },
+  {
+    code: "YRH",
+    value: yearPlay.value.hoursApprox,
+    hint: tx("panel.steam.cardStatYearHours"),
+  },
+  {
+    code: "ACH",
+    value: cardSteamAch.value.unlocked,
+    hint: tx("panel.steam.cardStatAch"),
+  },
+  {
+    code: "PLT",
+    value: Math.max(
+      cardSteamAch.value.platinums,
+      cardLifetimePlatinums.value
+    ),
+    hint: tx("panel.steam.cardStatPlat"),
+  },
+  {
+    code: "GMS",
+    value: yearPlay.value.gamesTouched,
+    hint: tx("panel.steam.cardStatGames"),
+  },
+  {
+    code: "LIB",
+    value: gameCount.value,
+    hint: tx("panel.steam.cardStatLib"),
+  },
+]);
+
 async function remoteToDataUrl(url: string) {
   const u = String(url || "").trim();
   if (!u) return "";
@@ -633,7 +677,8 @@ async function scanSteamYearAchievementsForCard() {
   const candidates = [...library.value]
     .filter((g) => {
       const lp = Number(g.lastPlayed || 0);
-      return lp >= startSec && lp < endSec;
+      if (lp >= startSec && lp < endSec) return true;
+      return Number(g.playtime2WeeksMin || 0) > 0;
     })
     .sort(
       (a, b) =>
@@ -658,6 +703,7 @@ async function scanSteamYearAchievementsForCard() {
         const res = await $fetch<{
           success: boolean;
           data?: {
+            unlocked?: number;
             unlockedThisYear?: number;
             isComplete?: boolean;
             lastUnlockThisYear?: number;
@@ -671,11 +717,11 @@ async function scanSteamYearAchievementsForCard() {
           },
         });
         if (res?.success && res.data) {
-          unlocked += Number(res.data.unlockedThisYear || 0);
-          if (
-            res.data.isComplete &&
-            Number(res.data.lastUnlockThisYear || 0) >= startSec
-          ) {
+          // Kartta toplam başarım: ömür boyu unlocked (yoksa bu yıl)
+          unlocked += Number(
+            res.data.unlocked ?? res.data.unlockedThisYear ?? 0
+          );
+          if (res.data.isComplete) {
             platinums += 1;
           }
         }
@@ -694,7 +740,83 @@ async function scanSteamYearAchievementsForCard() {
   cardSteamAch.value = { unlocked, platinums };
 }
 
-async function buildPlayerCard() {
+type PlayerCardShareMode = "download" | "x" | "whatsapp" | "instagram";
+
+function steamCardFileName() {
+  const slug = String(cardPersona.value || "player")
+    .replace(/[^\w\-]+/g, "-")
+    .replace(/^-|-$/g, "")
+    .slice(0, 40);
+  return `npmrungame-steam-${cardYear.value}-${slug || "player"}.png`;
+}
+
+function downloadPlayerCardPng(dataUrl: string) {
+  const a = document.createElement("a");
+  a.href = dataUrl;
+  a.download = steamCardFileName();
+  a.click();
+}
+
+async function deliverPlayerCard(
+  dataUrl: string,
+  mode: PlayerCardShareMode
+) {
+  const shareText = tx("panel.steam.cardShareText").replace(
+    "{y}",
+    String(cardYear.value)
+  );
+  const site = "https://npmrungame.com";
+
+  if (mode === "download") {
+    downloadPlayerCardPng(dataUrl);
+    return;
+  }
+
+  try {
+    const blob = await (await fetch(dataUrl)).blob();
+    const file = new File([blob], steamCardFileName(), { type: "image/png" });
+    const canFiles =
+      typeof navigator !== "undefined" &&
+      typeof navigator.canShare === "function" &&
+      navigator.canShare({ files: [file] });
+    if (
+      canFiles &&
+      (mode === "whatsapp" || mode === "instagram") &&
+      typeof navigator.share === "function"
+    ) {
+      await navigator.share({
+        files: [file],
+        text: shareText,
+        title: "npmrungame",
+      });
+      return;
+    }
+  } catch {
+    /* fall through */
+  }
+
+  downloadPlayerCardPng(dataUrl);
+
+  if (mode === "x") {
+    const q = new URLSearchParams({ text: shareText, url: site });
+    window.open(
+      `https://twitter.com/intent/tweet?${q.toString()}`,
+      "_blank",
+      "noopener,noreferrer"
+    );
+    return;
+  }
+  if (mode === "whatsapp") {
+    const q = new URLSearchParams({ text: `${shareText}\n${site}` });
+    window.open(`https://wa.me/?${q.toString()}`, "_blank", "noopener,noreferrer");
+    return;
+  }
+  if (mode === "instagram") {
+    window.open("https://www.instagram.com/", "_blank", "noopener,noreferrer");
+  }
+}
+
+async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   if (cardBuilding.value || !steamLinked.value) return;
   cardBuilding.value = true;
   cardScanProgress.value = "";
@@ -705,12 +827,16 @@ async function buildPlayerCard() {
     if (!library.value.length) await loadAll();
     await scanSteamYearAchievementsForCard();
     cardScanProgress.value = tx("panel.steam.cardBuilding");
-    const [cover, avatar] = await Promise.all([
+    const avatarCandidates = [
+      String(summary.value?.avatarfull || ""),
+      String(summary.value?.avatarmedium || ""),
+    ].filter(Boolean);
+    const [cover, ...avatars] = await Promise.all([
       remoteToDataUrl(bannerBg.value),
-      remoteToDataUrl(String(summary.value?.avatarfull || "")),
+      ...avatarCandidates.map((u) => remoteToDataUrl(u)),
     ]);
     cardCoverDataUrl.value = cover;
-    cardAvatarDataUrl.value = avatar;
+    cardAvatarDataUrl.value = avatars.find((u) => !!u) || cover || "";
     await nextTick();
     const root = cardExportRef.value;
     if (!root) return;
@@ -718,13 +844,13 @@ async function buildPlayerCard() {
       Array.from(root.querySelectorAll("img")).map((img) => waitImg(img))
     );
     await new Promise((r) => setTimeout(r, 60));
-    const exportH = Math.max(520, Math.ceil(root.getBoundingClientRect().height));
+    const exportH = Math.max(760, Math.ceil(root.getBoundingClientRect().height));
     const dataUrl = await toPng(root, {
       cacheBust: true,
       pixelRatio: 2,
-      width: 720,
+      width: 540,
       height: exportH,
-      backgroundColor: "#0b141c",
+      backgroundColor: "#071018",
       style: { transform: "none", left: "0", top: "0" },
       skipFonts: true,
       filter: (node) => {
@@ -732,14 +858,7 @@ async function buildPlayerCard() {
         return node.tagName !== "LINK";
       },
     });
-    const a = document.createElement("a");
-    a.href = dataUrl;
-    const slug = String(cardPersona.value || "player")
-      .replace(/[^\w\-]+/g, "-")
-      .replace(/^-|-$/g, "")
-      .slice(0, 40);
-    a.download = `npmrungame-steam-${cardYear.value}-${slug || "player"}.png`;
-    a.click();
+    await deliverPlayerCard(dataUrl, mode);
   } catch (e) {
     console.warn("[steam] player card failed", e);
     Sentry.captureException(e, { tags: { feature: "steam-player-card" } });
@@ -766,31 +885,114 @@ async function buildPlayerCard() {
         <p class="steam-hub__sub">{{ tx("panel.steam.subtitle") }}</p>
       </div>
       <div v-if="steamLinked" class="steam-hub__actions">
-        <button
-          type="button"
-          class="steam-btn steam-btn--card"
+        <v-menu
+          location="bottom end"
+          :offset="10"
           :disabled="loading || cardBuilding"
-          @click="buildPlayerCard"
         >
-          <v-progress-circular
-            v-if="cardBuilding"
-            indeterminate
-            size="16"
-            width="2"
-            color="#69f0ae"
-          />
-          <v-icon v-else icon="mdi-card-account-details-outline" size="18" />
-          {{
-            cardBuilding
-              ? cardScanProgress
-                ? tx("panel.steam.cardScanning").replace(
-                    "{p}",
-                    cardScanProgress
-                  )
-                : tx("panel.steam.cardBuilding")
-              : tx("panel.steam.cardPrepare")
-          }}
-        </button>
+          <template #activator="{ props: menuProps }">
+            <button
+              v-bind="menuProps"
+              type="button"
+              class="steam-share-btn"
+              :disabled="loading || cardBuilding"
+            >
+              <span class="steam-share-btn__glow" aria-hidden="true" />
+              <span class="steam-share-btn__icon" aria-hidden="true">
+                <v-progress-circular
+                  v-if="cardBuilding"
+                  indeterminate
+                  size="18"
+                  width="2"
+                  color="#04120a"
+                />
+                <v-icon
+                  v-else
+                  icon="mdi-card-account-details-outline"
+                  size="20"
+                />
+              </span>
+              <span class="steam-share-btn__copy">
+                <small>{{ cardYear }}</small>
+                <strong>
+                  {{
+                    cardBuilding
+                      ? cardScanProgress
+                        ? tx("panel.steam.cardScanning").replace(
+                            "{p}",
+                            cardScanProgress
+                          )
+                        : tx("panel.steam.cardBuilding")
+                      : tx("panel.steam.cardBtn")
+                  }}
+                </strong>
+              </span>
+              <v-icon
+                class="steam-share-btn__chev"
+                icon="mdi-chevron-down"
+                size="18"
+              />
+            </button>
+          </template>
+          <v-list
+            density="comfortable"
+            class="steam-share-menu"
+            min-width="248"
+          >
+            <v-list-item
+              class="steam-share-item"
+              @click="buildPlayerCard('download')"
+            >
+              <template #prepend>
+                <span class="steam-share-ico steam-share-ico--dl">
+                  <v-icon icon="mdi-download" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardDownload")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="steam-share-item"
+              @click="buildPlayerCard('x')"
+            >
+              <template #prepend>
+                <span class="steam-share-ico steam-share-ico--x">
+                  <v-icon icon="mdi-twitter" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareX")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="steam-share-item"
+              @click="buildPlayerCard('whatsapp')"
+            >
+              <template #prepend>
+                <span class="steam-share-ico steam-share-ico--wa">
+                  <v-icon icon="mdi-whatsapp" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareWa")
+              }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item
+              class="steam-share-item"
+              @click="buildPlayerCard('instagram')"
+            >
+              <template #prepend>
+                <span class="steam-share-ico steam-share-ico--ig">
+                  <v-icon icon="mdi-instagram" size="18" />
+                </span>
+              </template>
+              <v-list-item-title>{{
+                tx("panel.home.yearCardShareIg")
+              }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
         <button
           type="button"
           class="steam-btn"
@@ -808,102 +1010,19 @@ async function buildPlayerCard() {
       class="steam-card-export-wrap"
       aria-hidden="true"
     >
-      <div ref="cardExportRef" class="steam-year-card">
-        <div class="steam-year-card__bg" aria-hidden="true">
-          <img v-if="cardCoverDataUrl" :src="cardCoverDataUrl" alt="" />
-          <div class="steam-year-card__veil" />
-        </div>
-        <div class="steam-year-card__inner">
-          <header class="steam-year-card__brand">
-            <img src="/media/brand/channel-avatar.jpg" alt="" />
-            <span>npmrungame</span>
-          </header>
-
-          <div class="steam-year-card__who">
-            <img
-              v-if="cardAvatarDataUrl"
-              :src="cardAvatarDataUrl"
-              alt=""
-            />
-            <div v-else class="steam-year-card__avfb">S</div>
-            <div>
-              <strong>{{ cardPersona }}</strong>
-              <p>
-                {{
-                  tx("panel.steam.cardYearLine").replace(
-                    "{y}",
-                    String(cardYear)
-                  )
-                }}
-              </p>
-            </div>
-          </div>
-
-          <div class="steam-year-card__score">
-            <div class="steam-year-card__score-row">
-              <div class="steam-year-card__score-num">
-                <em>{{ yearScore.score }}</em>
-                <span>/100</span>
-              </div>
-              <div
-                class="steam-year-card__grade"
-                :data-grade="yearScore.grade"
-              >
-                {{ yearScore.grade }} · {{ yearScoreGradeLabel }}
-              </div>
-            </div>
-            <p>{{ tx("panel.steam.cardScoreLabel") }}</p>
-            <small>{{ tx("panel.steam.cardScoreHow") }}</small>
-          </div>
-
-          <ul class="steam-year-card__lines">
-            <li>
-              {{
-                tx("panel.steam.cardLineHours")
-                  .replace("{h}", String(yearPlay.hoursApprox))
-                  .replace("{y}", String(cardYear))
-              }}
-            </li>
-            <li>
-              {{
-                tx("panel.steam.cardLineGames")
-                  .replace("{n}", String(yearPlay.gamesTouched))
-                  .replace("{y}", String(cardYear))
-              }}
-            </li>
-            <li>
-              {{
-                tx("panel.steam.cardLineAch")
-                  .replace("{n}", String(cardSteamAch.unlocked))
-                  .replace("{y}", String(cardYear))
-              }}
-            </li>
-          </ul>
-
-          <div class="steam-year-card__cups">
-            <span class="pt"
-              >{{ cardSteamAch.platinums }}
-              {{ tx("panel.steam.platinum") }}</span
-            >
-            <span class="b"
-              >{{ cardSteamAch.unlocked }}
-              {{ tx("panel.steam.achievements") }}</span
-            >
-            <span class="lib"
-              >{{ gameCount }}
-              {{ tx("panel.steam.library") }}</span
-            >
-          </div>
-
-          <p class="steam-year-card__hint">
-            {{ tx("panel.steam.cardHint") }}
-          </p>
-
-          <footer class="steam-year-card__foot">
-            <span>npmrungame.com</span>
-            <span>{{ tx("panel.steam.cardTag") }}</span>
-          </footer>
-        </div>
+      <div ref="cardExportRef">
+        <PanelPlayerTradingCard
+          platform="steam"
+          :persona="cardPersona"
+          :year="cardYear"
+          :rating="yearScore.score"
+          :grade="yearScore.grade"
+          :grade-label="yearScoreGradeLabel"
+          :avatar-url="cardAvatarDataUrl"
+          :cover-url="cardCoverDataUrl"
+          :stats="cardTradingStats"
+          :tag-line="tx('panel.steam.cardTag')"
+        />
       </div>
     </div>
 
@@ -1432,10 +1551,155 @@ async function buildPlayerCard() {
   opacity: 0.55;
   cursor: not-allowed;
 }
-.steam-btn--card {
-  border-color: rgba(105, 240, 174, 0.45);
-  background: rgba(105, 240, 174, 0.12);
-  color: #b9f6ca;
+.steam-share-btn {
+  position: relative;
+  isolation: isolate;
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.05rem;
+  padding: 0.45rem 0.85rem 0.45rem 0.5rem;
+  border: 1px solid rgba(105, 240, 174, 0.42);
+  border-radius: 1rem;
+  background:
+    linear-gradient(
+      135deg,
+      rgba(105, 240, 174, 0.18),
+      rgba(79, 195, 247, 0.08) 55%,
+      rgba(12, 18, 32, 0.92)
+    ),
+    #0a1220;
+  color: #ecfdf5;
+  box-shadow:
+    0 0 0 1px rgba(105, 240, 174, 0.08) inset,
+    0 12px 28px rgba(0, 0, 0, 0.28);
+  cursor: pointer;
+  overflow: hidden;
+  transition:
+    border-color 0.2s ease,
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
+}
+.steam-share-btn:hover:not(:disabled) {
+  border-color: rgba(105, 240, 174, 0.72);
+  transform: translateY(-1px);
+  box-shadow:
+    0 0 0 1px rgba(105, 240, 174, 0.14) inset,
+    0 16px 34px rgba(0, 0, 0, 0.34),
+    0 0 28px rgba(105, 240, 174, 0.16);
+}
+.steam-share-btn:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+.steam-share-btn__glow {
+  position: absolute;
+  inset: -40% -20% auto;
+  height: 70%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(105, 240, 174, 0.28),
+    transparent 70%
+  );
+  pointer-events: none;
+  z-index: 0;
+  animation: steam-share-glow 3.2s ease-in-out infinite;
+}
+.steam-share-btn__icon {
+  position: relative;
+  z-index: 1;
+  display: inline-grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.75rem;
+  background: linear-gradient(160deg, #69f0ae, #1de9b6 55%, #00bfa5);
+  color: #04120a;
+  box-shadow: 0 6px 16px rgba(105, 240, 174, 0.35);
+}
+.steam-share-btn__copy {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.05rem;
+  min-width: 0;
+  text-align: left;
+}
+.steam-share-btn__copy small {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: rgba(185, 246, 202, 0.78);
+}
+.steam-share-btn__copy strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+  white-space: nowrap;
+}
+.steam-share-btn__chev {
+  position: relative;
+  z-index: 1;
+  color: rgba(185, 246, 202, 0.85);
+}
+.steam-share-menu {
+  margin-top: 0.15rem;
+  padding: 0.35rem !important;
+  border: 1px solid rgba(105, 240, 174, 0.18) !important;
+  border-radius: 0.95rem !important;
+  background:
+    linear-gradient(180deg, rgba(105, 240, 174, 0.06), transparent 40%),
+    #0b1220 !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+}
+.steam-share-item {
+  border-radius: 0.7rem !important;
+  min-height: 2.55rem !important;
+}
+.steam-share-item :deep(.v-list-item-title) {
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.steam-share-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  margin-inline-end: 0.55rem;
+  border-radius: 0.55rem;
+  color: #ecfdf5;
+}
+.steam-share-ico--dl {
+  background: rgba(105, 240, 174, 0.18);
+  color: #69f0ae;
+}
+.steam-share-ico--x {
+  background: rgba(148, 163, 184, 0.18);
+  color: #e2e8f0;
+}
+.steam-share-ico--wa {
+  background: rgba(37, 211, 102, 0.18);
+  color: #25d366;
+}
+.steam-share-ico--ig {
+  background: rgba(225, 48, 108, 0.18);
+  color: #f77737;
+}
+@keyframes steam-share-glow {
+  0%,
+  100% {
+    opacity: 0.55;
+    transform: translateY(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateY(4px);
+  }
 }
 .steam-btn--primary {
   background: var(--panel-accent, #059669);
@@ -2727,7 +2991,7 @@ async function buildPlayerCard() {
   position: fixed;
   left: -10000px;
   top: 0;
-  width: 720px;
+  width: 540px;
   pointer-events: none;
   opacity: 1;
 }

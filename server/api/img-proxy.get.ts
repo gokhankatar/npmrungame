@@ -6,6 +6,13 @@ const ALLOWED_HOSTS = new Set([
   "media.rawg.io",
   "images.igdb.com",
   "img.igdb.com",
+  "avatars.steamstatic.com",
+  "avatar.steamstatic.com",
+  "cdn.cloudflare.steamstatic.com",
+  "shared.cloudflare.steamstatic.com",
+  "steamcdn-a.akamaihd.net",
+  "steamuserimages-a.akamaihd.net",
+  "cdn.akamai.steamstatic.com",
 ]);
 
 function hostAllowed(hostname: string) {
@@ -16,7 +23,15 @@ function hostAllowed(hostname: string) {
     h === "playstation.com" ||
     h.endsWith(".playstation.com") ||
     h === "playstation.net" ||
-    h.endsWith(".playstation.net")
+    h.endsWith(".playstation.net") ||
+    h === "steamstatic.com" ||
+    h.endsWith(".steamstatic.com") ||
+    h === "steamcommunity.com" ||
+    h.endsWith(".steamcommunity.com") ||
+    h.endsWith(".akamaihd.net") ||
+    h.endsWith(".ytimg.com") ||
+    h === "i.ytimg.com" ||
+    h.endsWith(".googleusercontent.com")
   );
 }
 
