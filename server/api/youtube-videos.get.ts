@@ -32,8 +32,13 @@ export default defineEventHandler(async (event) => {
 
   const thinKey = `yt:videos:${channelId}:${order}:${maxResults}`;
   if (!fresh) {
-    const cached = ytCacheGet<{ success: true; videos: unknown[] }>(thinKey);
-    if (cached) return cached;
+    const hit = await ytCacheGet<{ success: true; videos: unknown[] }>(
+      thinKey
+    );
+    if (hit) {
+      setHeader(event, "X-Cache", "hit");
+      return hit;
+    }
   }
 
   try {
@@ -54,7 +59,8 @@ export default defineEventHandler(async (event) => {
       url: v.url,
     }));
     const payload = { success: true as const, videos };
-    ytCacheSet(thinKey, payload);
+    await ytCacheSet(thinKey, payload);
+    setHeader(event, "X-Cache", fresh ? "bypass" : "miss");
     return payload;
   } catch (error: any) {
     if (error?.statusCode && error?.data) throw error;

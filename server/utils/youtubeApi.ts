@@ -1,37 +1,24 @@
 /** YouTube Data API yardımcıları — kota dostu (search.list ≈ 100 birim). */
 
-type CacheEntry<T> = { expires: number; value: T };
-
-const memoryCache = new Map<string, CacheEntry<unknown>>();
+import { cacheDelPrefix, cacheGet, cacheSet } from "./cache";
 
 export const YT_HUB_CACHE_TTL_MS = 15 * 60 * 1000;
+export const YT_HUB_CACHE_TTL_SEC = Math.round(YT_HUB_CACHE_TTL_MS / 1000);
 
-export function ytCacheGet<T>(key: string): T | null {
-  const hit = memoryCache.get(key);
-  if (!hit) return null;
-  if (Date.now() > hit.expires) {
-    memoryCache.delete(key);
-    return null;
-  }
-  return hit.value as T;
+export async function ytCacheGet<T>(key: string): Promise<T | null> {
+  return cacheGet<T>(key);
 }
 
-export function ytCacheSet<T>(
+export async function ytCacheSet<T>(
   key: string,
   value: T,
   ttlMs = YT_HUB_CACHE_TTL_MS
 ) {
-  memoryCache.set(key, { expires: Date.now() + ttlMs, value });
+  await cacheSet(key, value, Math.max(1, Math.round(ttlMs / 1000)));
 }
 
-export function ytCacheClear(prefix?: string) {
-  if (!prefix) {
-    memoryCache.clear();
-    return;
-  }
-  for (const key of memoryCache.keys()) {
-    if (key.startsWith(prefix)) memoryCache.delete(key);
-  }
+export async function ytCacheClear(prefix?: string) {
+  await cacheDelPrefix(prefix || "yt:");
 }
 
 export function isYoutubeQuotaError(error: any): boolean {
@@ -157,7 +144,7 @@ export async function fetchChannelHub(opts: {
   const cacheKey = `yt:hub:${channelId}:${poolSize}:${listSize}`;
 
   if (!opts.fresh) {
-    const cached = ytCacheGet<YtChannelHub>(cacheKey);
+    const cached = await ytCacheGet<YtChannelHub>(cacheKey);
     if (cached) return { ...cached, cached: true };
   }
 
@@ -370,6 +357,6 @@ export async function fetchChannelHub(opts: {
     scanned: pool.length,
   };
 
-  ytCacheSet(cacheKey, { ...hub, cached: true });
+  await ytCacheSet(cacheKey, { ...hub, cached: true });
   return hub;
 }

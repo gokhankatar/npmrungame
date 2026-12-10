@@ -13,12 +13,12 @@ Site **Vercel**’de. Vercel’de yanında Docker Redis **çalıştırılmaz**.
 
 ## Şu an kodda
 
-- `server/utils/cache.ts` — get/set/del + `cached()`
-- Steam TTL:
-  - `player-summary` → 2 dk
-  - `recently-played` → 3 dk
-  - `owned-games` → 5 dk
-- `?fresh=1` → cache bypass
+- `server/utils/cache.ts` — get/set/del + `cached()` + Redis (`REDIS_URL`)
+- Steam TTL: summary 2dk · recent 3dk · owned 5dk · wishlist 10dk · friends 90sn · completed-suggest 15dk
+- PSN TTL: titles/played 10dk · trophies/wishlist/completed-suggest 15dk (token cache’e yazılmaz)
+- YouTube hub/stats/videos → Redis (15 dk)
+- FX USD/TRY → 1 saat
+- `?fresh=1` / body `fresh` → cache bypass
 - Response header: `X-Cache: hit|miss|bypass`
 
 ## Adım adım — canlı Redis (Upstash)

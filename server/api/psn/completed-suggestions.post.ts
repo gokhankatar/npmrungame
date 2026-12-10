@@ -1,4 +1,10 @@
 import {
+  cached,
+  cacheKeys,
+  psnCacheSubject,
+  wantsFresh,
+} from "../../utils/cache";
+import {
   fetchPsnTitles,
   psnError,
   readPsnTokensFromBody,
@@ -52,16 +58,21 @@ function toUnix(iso: string | null | undefined) {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
 }
 
+const TTL_SEC = 900; // 15 dk — pahalı tarama
+
 export default defineEventHandler(async (event) => {
   const body = await readBody<{
     accessToken?: string;
     refreshToken?: string | null;
     expiresAt?: number | null;
+    onlineId?: string | null;
+    accountId?: string | null;
     lang?: string | null;
     excludeIds?: string[] | string | null;
     excludeNames?: string[] | string | null;
     limit?: number;
     scan?: number;
+    fresh?: boolean | string | number;
   }>(event);
 
   const tokens = readPsnTokensFromBody(body);
@@ -91,107 +102,133 @@ export default defineEventHandler(async (event) => {
 
   const limit = Math.min(24, Math.max(1, Number(body?.limit || 12) || 12));
   const scanCap = Math.min(80, Math.max(12, Number(body?.scan || 60) || 60));
+  const lang = String(body?.lang || "tr");
+  const subject = psnCacheSubject({
+    onlineId: body?.onlineId,
+    accountId: body?.accountId,
+    refreshToken: tokens.refreshToken,
+    accessToken: tokens.accessToken,
+  });
+  const fresh = wantsFresh(body as Record<string, unknown>);
 
   try {
-    const { data, refreshed } = await fetchPsnTitles(tokens, {
-      limit: 200,
-      lang: body?.lang,
-    });
+    let refreshedToken: unknown = null;
+    const { data: scored, cache } = await cached(
+      cacheKeys.psnCompletedSuggest(subject, lang),
+      TTL_SEC,
+      async () => {
+        const { data, refreshed } = await fetchPsnTitles(tokens, {
+          limit: 200,
+          lang: body?.lang,
+        });
+        refreshedToken = refreshed;
 
-    const pool = (data.titles || [])
-      .map((t) => {
-        const defined = trophySum(t.definedTrophies);
-        const earned = trophySum(t.earnedTrophies);
-        const countPct = defined
-          ? Math.round((earned / defined) * 100)
-          : 0;
-        const sonyPct = Math.max(0, Math.min(100, Number(t.progress || 0)));
-        // Kupa adedi + Sony progress — ikisinden yüksek olanı kullan
-        const completionPct = Math.max(countPct, sonyPct);
-        const platinum = Number(t.earnedTrophies?.platinum || 0);
-        const hasPlatinum = platinum > 0;
-        const isComplete = hasPlatinum || completionPct >= 100;
+        const pool = (data.titles || [])
+          .map((t) => {
+            const defined = trophySum(t.definedTrophies);
+            const earned = trophySum(t.earnedTrophies);
+            const countPct = defined
+              ? Math.round((earned / defined) * 100)
+              : 0;
+            const sonyPct = Math.max(
+              0,
+              Math.min(100, Number(t.progress || 0))
+            );
+            const completionPct = Math.max(countPct, sonyPct);
+            const platinum = Number(t.earnedTrophies?.platinum || 0);
+            const hasPlatinum = platinum > 0;
+            const isComplete = hasPlatinum || completionPct >= 100;
+            return {
+              npCommunicationId: String(t.npCommunicationId || ""),
+              name: String(t.name || "").trim(),
+              iconUrl: t.iconUrl || "",
+              platform: t.platform ? String(t.platform) : null,
+              completionPct,
+              unlocked: earned,
+              total: defined,
+              isComplete,
+              hasPlatinum,
+              lastPlayed: toUnix(t.lastUpdatedDateTime),
+              hidden: Boolean(t.hiddenFlag),
+            };
+          })
+          .filter((t) => t.npCommunicationId && t.name && !t.hidden)
+          .filter((t) => t.total > 0 && t.unlocked > 0)
+          .sort(
+            (a, b) =>
+              b.completionPct - a.completionPct ||
+              b.lastPlayed - a.lastPlayed
+          )
+          .slice(0, scanCap);
+
+        const suggestions: PsnCompletedSuggestion[] = [];
+
+        for (const game of pool) {
+          const { score, reasons } = scoreCompletedCandidate({
+            completionPct: game.completionPct,
+            isComplete: game.isComplete,
+            storyUnlocked: game.hasPlatinum,
+            playtimeForeverMin: 0,
+            lastPlayed: game.lastPlayed,
+          });
+
+          if (!game.hasPlatinum && (score < 48 || !reasons.length)) continue;
+
+          let finalScore = score;
+          let finalReasons = reasons;
+          if (game.hasPlatinum && !reasons.includes("perfect")) {
+            finalReasons = ["perfect", ...reasons];
+            finalScore = Math.max(score, 100);
+          }
+
+          const cover = game.iconUrl || "";
+          suggestions.push({
+            platform: "psn",
+            npCommunicationId: game.npCommunicationId,
+            name: game.name,
+            completionPct: game.completionPct,
+            unlocked: game.unlocked,
+            total: game.total,
+            isComplete: game.isComplete,
+            hasPlatinum: game.hasPlatinum,
+            playtimeForeverMin: 0,
+            lastPlayed: game.lastPlayed,
+            storyAchievement: game.hasPlatinum ? "Platinum" : null,
+            reasons: finalReasons,
+            score: finalScore,
+            cover_image: cover,
+            background_image: cover,
+            headerUrl: cover,
+            coverUrls: cover ? [cover] : [],
+            psnPlatform: game.platform,
+          });
+        }
+
+        suggestions.sort(
+          (a, b) => b.score - a.score || b.lastPlayed - a.lastPlayed
+        );
+
         return {
-          npCommunicationId: String(t.npCommunicationId || ""),
-          name: String(t.name || "").trim(),
-          iconUrl: t.iconUrl || "",
-          platform: t.platform ? String(t.platform) : null,
-          completionPct,
-          unlocked: earned,
-          total: defined,
-          isComplete,
-          hasPlatinum,
-          lastPlayed: toUnix(t.lastUpdatedDateTime),
-          hidden: Boolean(t.hiddenFlag),
+          scanned: pool.length,
+          suggestions,
         };
-      })
-      .filter((t) => t.npCommunicationId && t.name && !t.hidden)
-      .filter((t) => !excludeIds.has(t.npCommunicationId))
-      .filter((t) => !excludeNames.has(t.name.toLowerCase()))
-      .filter((t) => t.total > 0 && t.unlocked > 0)
-      .sort(
-        (a, b) =>
-          b.completionPct - a.completionPct ||
-          b.lastPlayed - a.lastPlayed
-      )
-      .slice(0, scanCap);
-
-    const suggestions: PsnCompletedSuggestion[] = [];
-
-    for (const game of pool) {
-      const { score, reasons } = scoreCompletedCandidate({
-        completionPct: game.completionPct,
-        isComplete: game.isComplete,
-        storyUnlocked: game.hasPlatinum,
-        playtimeForeverMin: 0,
-        lastPlayed: game.lastPlayed,
-      });
-
-      // Platin yoksa ve skor eşiğinin altındaysa atla
-      if (!game.hasPlatinum && (score < 48 || !reasons.length)) continue;
-
-      // Platin varsa “perfect” say — skor düşük kalsa bile öner
-      let finalScore = score;
-      let finalReasons = reasons;
-      if (game.hasPlatinum && !reasons.includes("perfect")) {
-        finalReasons = ["perfect", ...reasons];
-        finalScore = Math.max(score, 100);
-      }
-
-      const cover = game.iconUrl || "";
-      suggestions.push({
-        platform: "psn",
-        npCommunicationId: game.npCommunicationId,
-        name: game.name,
-        completionPct: game.completionPct,
-        unlocked: game.unlocked,
-        total: game.total,
-        isComplete: game.isComplete,
-        hasPlatinum: game.hasPlatinum,
-        playtimeForeverMin: 0,
-        lastPlayed: game.lastPlayed,
-        storyAchievement: game.hasPlatinum ? "Platinum" : null,
-        reasons: finalReasons,
-        score: finalScore,
-        cover_image: cover,
-        background_image: cover,
-        headerUrl: cover,
-        coverUrls: cover ? [cover] : [],
-        psnPlatform: game.platform,
-      });
-    }
-
-    suggestions.sort(
-      (a, b) => b.score - a.score || b.lastPlayed - a.lastPlayed
+      },
+      { fresh }
     );
 
+    const suggestions = (scored.suggestions || [])
+      .filter((s) => !excludeIds.has(s.npCommunicationId))
+      .filter((s) => !excludeNames.has(s.name.toLowerCase()))
+      .slice(0, limit);
+
+    setHeader(event, "X-Cache", cache);
     return {
       success: true,
       data: {
-        scanned: pool.length,
-        suggestions: suggestions.slice(0, limit),
+        scanned: scored.scanned,
+        suggestions,
       },
-      refreshedToken: refreshed,
+      refreshedToken: cache === "hit" ? null : refreshedToken,
     };
   } catch (error: any) {
     if (error?.statusCode) throw error;

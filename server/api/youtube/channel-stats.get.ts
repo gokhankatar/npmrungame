@@ -27,8 +27,11 @@ export default defineEventHandler(async (event) => {
 
   const cacheKey = `yt:stats:${channelId}`;
   if (!fresh) {
-    const cached = ytCacheGet<{ success: true; data: unknown }>(cacheKey);
-    if (cached) return cached;
+    const hit = await ytCacheGet<{ success: true; data: unknown }>(cacheKey);
+    if (hit) {
+      setHeader(event, "X-Cache", "hit");
+      return hit;
+    }
   }
 
   try {
@@ -74,7 +77,8 @@ export default defineEventHandler(async (event) => {
           : `https://www.youtube.com/channel/${item.id}`,
       },
     };
-    ytCacheSet(cacheKey, payload);
+    await ytCacheSet(cacheKey, payload, 15 * 60 * 1000);
+    setHeader(event, "X-Cache", fresh ? "bypass" : "miss");
     return payload;
   } catch (error: any) {
     throwYoutubeUpstreamError(

@@ -1,3 +1,4 @@
+import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
 import {
   fetchSteamStoreHeader,
   requireSteamApiKey,
@@ -76,9 +77,12 @@ async function mapPool<T, R>(
   return out;
 }
 
+const TTL_SEC = 900; // 15 dk — achievement tarama pahalı
+
 export default defineEventHandler(async (event) => {
   const query = getQuery(event);
   const steamId = requireSteamId(query.steamId);
+  const fresh = wantsFresh(query as Record<string, unknown>);
 
   const excludeRaw = String(query.excludeAppIds || "").trim();
   const exclude = new Set(
@@ -98,6 +102,10 @@ export default defineEventHandler(async (event) => {
   );
 
   try {
+    const { data: scored, cache } = await cached(
+      cacheKeys.steamCompletedSuggest(steamId),
+      TTL_SEC,
+      async () => {
     const owned = await steamGet<OwnedGamesResponse>(
       "/IPlayerService/GetOwnedGames/v0001/",
       {
@@ -115,7 +123,7 @@ export default defineEventHandler(async (event) => {
         lastPlayed: g.rtime_last_played || 0,
         iconHash: g.img_icon_url || "",
       }))
-      .filter((g) => g.appId > 0 && !exclude.has(g.appId))
+      .filter((g) => g.appId > 0)
       // En az ~45 dk — boş / hiç açılmamışları ele
       .filter((g) => g.playtimeForeverMin >= 45)
       .sort(
@@ -127,9 +135,9 @@ export default defineEventHandler(async (event) => {
 
     if (!pool.length) {
       return {
-        success: true,
-        data: { scanned: 0, suggestions: [] as CompletedSuggestion[] },
-        message: "Taranacak Steam oyunu yok (süre / gizlilik).",
+        scanned: 0,
+        suggestions: [] as CompletedSuggestion[],
+        emptyMessage: "Taranacak Steam oyunu yok (süre / gizlilik).",
       };
     }
 
@@ -261,10 +269,33 @@ export default defineEventHandler(async (event) => {
     suggestions.sort((a, b) => b.score - a.score || b.lastPlayed - a.lastPlayed);
 
     return {
+      scanned: pool.length,
+      suggestions,
+      emptyMessage: null as string | null,
+    };
+      },
+      { fresh }
+    );
+
+    const suggestions = (scored.suggestions || [])
+      .filter((s) => !exclude.has(s.appId))
+      .slice(0, limit);
+
+    setHeader(event, "X-Cache", cache);
+
+    if (!scored.scanned && scored.emptyMessage) {
+      return {
+        success: true,
+        data: { scanned: 0, suggestions: [] as CompletedSuggestion[] },
+        message: scored.emptyMessage,
+      };
+    }
+
+    return {
       success: true,
       data: {
-        scanned: pool.length,
-        suggestions: suggestions.slice(0, limit),
+        scanned: scored.scanned,
+        suggestions,
       },
     };
   } catch (error: any) {

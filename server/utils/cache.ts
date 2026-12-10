@@ -172,8 +172,56 @@ export function wantsFresh(query: Record<string, unknown> | undefined) {
   return v === "1" || v === "true" || v === true;
 }
 
+export function cacheSubjectHash(raw: string) {
+  // Senkron kısa parmak izi — token’ı key’e yazmadan
+  let h = 2166136261;
+  const s = String(raw || "");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return (h >>> 0).toString(16);
+}
+
+/** PSN cache subject: onlineId tercih; yoksa refresh/access parmak izi */
+export function psnCacheSubject(opts: {
+  onlineId?: string | null;
+  accountId?: string | null;
+  refreshToken?: string | null;
+  accessToken?: string | null;
+}) {
+  const online = String(opts.onlineId || "").trim();
+  if (online) return `id:${online.toLowerCase()}`;
+  const account = String(opts.accountId || "").trim();
+  if (account) return `acc:${account}`;
+  const refresh = String(opts.refreshToken || "").trim();
+  if (refresh) return `rt:${cacheSubjectHash(refresh)}`;
+  const access = String(opts.accessToken || "").trim();
+  if (access) return `at:${cacheSubjectHash(access)}`;
+  return "anon";
+}
+
 export const cacheKeys = {
   steamSummary: (steamId: string) => `steam:summary:${steamId}`,
   steamRecent: (steamId: string) => `steam:recent:${steamId}`,
   steamOwned: (steamId: string) => `steam:owned:${steamId}`,
+  steamWishlist: (steamId: string) => `steam:wishlist:${steamId}`,
+  steamFriends: (steamId: string, appId?: string) =>
+    `steam:friends:${steamId}:${appId || "all"}`,
+  steamCompletedSuggest: (steamId: string) =>
+    `steam:completed-suggest:${steamId}`,
+  psnTitles: (subject: string, lang: string, limit: number, offset: number) =>
+    `psn:titles:${subject}:${lang}:${limit}:${offset}`,
+  psnPlayed: (subject: string, lang: string, limit: number, offset: number) =>
+    `psn:played:${subject}:${lang}:${limit}:${offset}`,
+  psnTitleTrophies: (
+    subject: string,
+    npCommunicationId: string,
+    lang: string
+  ) => `psn:trophies:${subject}:${npCommunicationId}:${lang}`,
+  psnWishlist: (subject: string, lang: string) =>
+    `psn:wishlist:${subject}:${lang}`,
+  psnCompletedSuggest: (subject: string, lang: string) =>
+    `psn:completed-suggest:${subject}:${lang}`,
+  fxUsdTry: () => `fx:usd-try`,
 };
