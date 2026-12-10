@@ -52,6 +52,7 @@ const features = [
       </NuxtLink>
       <nav class="about__nav-links" aria-label="Ana menü">
         <NuxtLink to="/rehber">Rehber</NuxtLink>
+        <NuxtLink to="/iletisim">İletişim</NuxtLink>
         <NuxtLink to="/top-9">Top 9</NuxtLink>
         <NuxtLink to="/basla" class="about__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />

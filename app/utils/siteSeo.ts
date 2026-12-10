@@ -39,6 +39,12 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
       "npmrungame hakkında: kişisel oyun paneli, Steam özeti, Top 9 listeleri ve en yeni AAA oyunlar.",
   },
   {
+    path: "/iletisim",
+    title: "İletişim | npmrungame",
+    description:
+      "npmrungame’e yaz — öneri, işbirliği veya soru için iletişim formu.",
+  },
+  {
     path: "/rehber",
     title: "Rehberler | npmrungame",
     description:

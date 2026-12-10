@@ -1,58 +1,92 @@
-import nodemailer from "nodemailer";
+import { createAppMailer } from "../utils/mailer";
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const CONTACT_TO = "npmrungame@gmail.com";
+
+function escapeHtml(raw: string) {
+  return String(raw || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 export default defineEventHandler(async (event) => {
-  const config = useRuntimeConfig();
   const body = await readBody(event);
-  const { name, email, msg } = body;
+  const name = String(body?.name || "").trim();
+  const email = String(body?.email || "")
+    .trim()
+    .toLowerCase();
+  const msg = String(body?.msg || "").trim();
 
-  if (!name || !email || !msg) {
+  if (name.length < 2 || name.length > 80) {
     throw createError({
       statusCode: 400,
-      statusMessage: "Eksik alan",
+      statusMessage: "Invalid name",
+      data: { message: "Geçerli bir isim yaz." },
     });
   }
 
-  const transporter = nodemailer.createTransport({
-    service: "gmail",
-    auth: {
-      user: config.mail,
-      pass: config.mail_password,
-    },
-  });
+  if (!EMAIL_RE.test(email)) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Invalid email",
+      data: { message: "Geçerli bir e-posta yaz." },
+    });
+  }
 
-  await transporter.sendMail({
-    from: `"${name}" <${email}>`,
-    to: config.mail,
-    replyTo: email,
-    subject: `📩 Yeni İletişim Mesajı`,
-    html: `
-  <div style="background:#f4f6f8;padding:30px;font-family:Arial,sans-serif;">
-    <div style="max-width:600px;margin:auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 10px 25px rgba(0,0,0,.08)">
-      
-      <div style="background:linear-gradient(135deg,#22c55e,#16a34a);padding:20px;color:white">
-        <h2 style="margin:0;font-size:22px;">📬 Yeni İletişim Mesajı</h2>
+  if (msg.length < 10 || msg.length > 2000) {
+    throw createError({
+      statusCode: 400,
+      statusMessage: "Invalid message",
+      data: { message: "Mesaj 10–2000 karakter olmalı." },
+    });
+  }
+
+  const { transporter, from } = createAppMailer();
+  const safeName = escapeHtml(name);
+  const safeEmail = escapeHtml(email);
+  const safeMsg = escapeHtml(msg).replace(/\n/g, "<br/>");
+
+  try {
+    await transporter.sendMail({
+      from: `"npmrungame İletişim" <${from}>`,
+      to: CONTACT_TO,
+      replyTo: `"${name.replace(/"/g, "")}" <${email}>`,
+      subject: `İletişim: ${name}`,
+      text: `İsim: ${name}\nEmail: ${email}\n\n${msg}`,
+      html: `
+  <div style="background:#0b1220;padding:28px;font-family:Arial,sans-serif;color:#e8eef7">
+    <div style="max-width:560px;margin:auto;background:#121a2b;border-radius:14px;overflow:hidden;border:1px solid rgba(105,240,174,.25)">
+      <div style="padding:18px 22px;background:linear-gradient(135deg,#22c55e,#16a34a);color:#04140c">
+        <strong style="font-size:16px">npmrungame · yeni iletişim mesajı</strong>
       </div>
-
-      <div style="padding:24px;color:#111827">
-        <p style="margin:0 0 12px;"><strong>👤 İsim:</strong> ${name}</p>
-        <p style="margin:0 0 12px;"><strong>📧 Email:</strong> ${email}</p>
-
-        <hr style="border:none;border-top:1px solid #e5e7eb;margin:20px 0"/>
-
-        <p style="margin:0 0 8px;font-weight:bold;">📝 Mesaj:</p>
-        <div style="background:#f9fafb;padding:16px;border-radius:8px;line-height:1.6;">
-          ${msg.replace(/\n/g, "<br/>")}
+      <div style="padding:22px">
+        <p style="margin:0 0 10px"><strong>İsim:</strong> ${safeName}</p>
+        <p style="margin:0 0 18px"><strong>Email:</strong> ${safeEmail}</p>
+        <div style="background:#0b1220;border:1px solid rgba(148,163,184,.2);border-radius:10px;padding:14px;line-height:1.55;color:#cbd5e1">
+          ${safeMsg}
         </div>
       </div>
-
-      <div style="background:#f3f4f6;padding:12px;text-align:center;font-size:12px;color:#6b7280">
-        Bu mail iletişim formu üzerinden gönderildi.
+      <div style="padding:12px 22px;font-size:12px;color:#94a3b8;border-top:1px solid rgba(148,163,184,.15)">
+        Yanıtlamak için bu mailde “Yanıtla” kullan — reply-to gönderenin adresi.
       </div>
-
     </div>
   </div>
   `,
-  });
+    });
+  } catch (error: any) {
+    throw createError({
+      statusCode: 502,
+      statusMessage: "Mail send failed",
+      data: {
+        message:
+          error?.message ||
+          "Mail gönderilemedi. Biraz sonra tekrar dene.",
+      },
+    });
+  }
 
   return { ok: true };
 });

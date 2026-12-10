@@ -149,6 +149,21 @@ export function useFirebaseAuth() {
       };
       if (userDoc.exists()) userData = { ...userData, ...userDoc.data() };
 
+      try {
+        await setDoc(
+          userDocRef,
+          { lastLoginAt: serverTimestamp(), updatedAt: serverTimestamp() },
+          { merge: true }
+        );
+        userData = {
+          ...userData,
+          lastLoginAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
+      } catch {
+        /* last login yazılamasa giriş devam etsin */
+      }
+
       _store.setUser(userData);
       return userData;
     } catch (e: any) {
@@ -283,15 +298,26 @@ export function useFirebaseAuth() {
           photoURL: user.photoURL,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
+          lastLoginAt: serverTimestamp(),
         };
         await setDoc(userDocRef, newUserData);
         userData = { ...userData, ...newUserData };
       } else {
         userData = { ...userData, ...userDoc.data(), email: email || userDoc.data()?.email };
+        const loginPatch: Record<string, unknown> = {
+          lastLoginAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
         // Eski kayıtlarda email normalize edilmemiş olabilir
         if (email && userDoc.data()?.email !== email) {
-          await setDoc(userDocRef, { email, updatedAt: serverTimestamp() }, { merge: true });
+          loginPatch.email = email;
         }
+        await setDoc(userDocRef, loginPatch, { merge: true });
+        userData = {
+          ...userData,
+          lastLoginAt: new Date().toISOString(),
+          updatedAt: new Date().toISOString(),
+        };
       }
 
       _store.setUser(userData);

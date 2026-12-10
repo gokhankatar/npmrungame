@@ -39,8 +39,9 @@ export function usePsnAuth() {
       accessToken: accessToken.value,
       refreshToken: refreshToken.value,
       expiresAt: expiresAt.value,
-      /** Cache key için (token cache’e yazılmaz) */
+      /** Cache key / presence için (token cache’e yazılmaz) */
       onlineId: String(user.value?.psnOnlineId || "").trim() || null,
+      accountId: String(user.value?.psnAccountId || "").trim() || null,
       /** PSN Accept-Language — panel dili (tr → tr-TR, en → en-US) */
       lang: locale.value === "en" ? "en" : "tr",
     };

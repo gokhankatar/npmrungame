@@ -45,6 +45,8 @@ export type PlayerOverviewRow = {
   /** Firestore doc id (rol güncellemesi için) */
   firestoreId: string;
   createdAtMs: number | null;
+  /** Son giriş / aktivite (lastLoginAt || updatedAt) */
+  lastActiveAtMs: number | null;
   /** Yıllık bitirme hedefi (registered_users.yearlyGameGoal) */
   yearlyGameGoal: number;
   counts: PlayerListCounts;
@@ -68,13 +70,42 @@ export const PLAYER_LIST_LABELS: Record<UserGameListKey, string> = {
   target_2026_games: "Bu yıl",
 };
 
+function firestoreMs(value: unknown): number | null {
+  if (value == null) return null;
+  if (typeof value === "number" && Number.isFinite(value)) {
+    return value < 1e12 ? value * 1000 : value;
+  }
+  if (typeof value === "string") {
+    const n = Date.parse(value);
+    return Number.isFinite(n) ? n : null;
+  }
+  const anyVal = value as { toMillis?: () => number; seconds?: number };
+  if (typeof anyVal.toMillis === "function") {
+    const n = anyVal.toMillis();
+    return Number.isFinite(n) ? n : null;
+  }
+  if (anyVal.seconds != null) {
+    const n = Number(anyVal.seconds) * 1000;
+    return Number.isFinite(n) ? n : null;
+  }
+  return null;
+}
+
 function createdAtMs(data: Record<string, any>): number | null {
-  const ts =
-    data.createdAt?.toMillis?.() ??
-    (data.createdAt?.seconds != null ? data.createdAt.seconds * 1000 : null) ??
-    data.created_time?.toMillis?.() ??
-    (typeof data.created_time === "number" ? data.created_time : null);
-  return typeof ts === "number" && !Number.isNaN(ts) ? ts : null;
+  return (
+    firestoreMs(data.createdAt) ??
+    firestoreMs(data.created_time) ??
+    null
+  );
+}
+
+function lastActiveAtMs(data: Record<string, any>): number | null {
+  return (
+    firestoreMs(data.lastLoginAt) ??
+    firestoreMs(data.lastSignInTime) ??
+    firestoreMs(data.updatedAt) ??
+    null
+  );
 }
 
 function normalizePlayerEmail(email: string) {
@@ -111,6 +142,13 @@ function pickPreferredPlayer(a: PlayerBaseRow, b: PlayerBaseRow): PlayerBaseRow 
     const bCustom = b.yearlyGameGoal !== resolveYearlyGameGoal(undefined);
     if (bCustom && !aCustom) next = { ...next, yearlyGameGoal: b.yearlyGameGoal };
     else if (aCustom && !bCustom) next = { ...next, yearlyGameGoal: a.yearlyGameGoal };
+  }
+  const aActive = a.lastActiveAtMs ?? 0;
+  const bActive = b.lastActiveAtMs ?? 0;
+  if (bActive > aActive) {
+    next = { ...next, lastActiveAtMs: b.lastActiveAtMs };
+  } else if (aActive > (next.lastActiveAtMs ?? 0)) {
+    next = { ...next, lastActiveAtMs: a.lastActiveAtMs };
   }
   return next;
 }
@@ -179,6 +217,7 @@ export async function fetchOwnerPlayerOverview(
       isOwner: isChannelOwner(uid) || uid === CHANNEL_OWNER_UID,
       role: normalizeAppRole(data.role),
       createdAtMs: createdAtMs(data),
+      lastActiveAtMs: lastActiveAtMs(data),
       yearlyGameGoal: resolveYearlyGameGoal(data.yearlyGameGoal),
     };
   });
@@ -196,6 +235,7 @@ export async function fetchOwnerPlayerOverview(
       isOwner: true,
       role: "user",
       createdAtMs: null,
+      lastActiveAtMs: null,
       yearlyGameGoal: resolveYearlyGameGoal(undefined),
     });
   }

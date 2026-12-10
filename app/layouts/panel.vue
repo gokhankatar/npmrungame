@@ -686,8 +686,12 @@ watch(rail, () => {
 .panel-nav__link {
   display: flex;
   align-items: center;
-  gap: 0.65rem;
-  padding: 0.65rem 0.75rem;
+  gap: 0.55rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.65rem 0.7rem;
   border-radius: 0.75rem;
   color: var(--panel-muted);
   text-decoration: none;
@@ -696,7 +700,6 @@ watch(rail, () => {
   transition:
     background-color 0.15s ease,
     color 0.15s ease;
-  white-space: nowrap;
 }
 
 .panel-nav__link:hover {
@@ -710,12 +713,23 @@ watch(rail, () => {
 }
 
 .panel-nav__link--parent {
+  display: flex;
   width: 100%;
   border: 0;
   background: transparent;
   cursor: pointer;
   text-align: left;
   font: inherit;
+  /* summary default rengi ezmesin — link ile aynı muted */
+  color: var(--panel-muted);
+}
+
+.panel-nav__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .panel-nav__icon {
@@ -727,7 +741,9 @@ watch(rail, () => {
 .panel-nav__chevron {
   margin-left: auto;
   opacity: 0.7;
-  flex-shrink: 0;
+  flex: 0 0 auto;
+  width: 1.125rem;
+  height: 1.125rem;
   transition: transform 0.15s ease;
 }
 
@@ -735,10 +751,29 @@ watch(rail, () => {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .panel-nav__group > summary {
   list-style: none;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  color: var(--panel-muted);
+}
+
+.panel-nav__group > summary:hover,
+.panel-nav__link--parent:hover {
+  color: var(--panel-text);
+}
+
+.panel-nav__group > summary.panel-nav__link--active,
+.panel-nav__link--parent.panel-nav__link--active {
+  color: var(--panel-accent);
 }
 
 .panel-nav__group > summary::-webkit-details-marker {

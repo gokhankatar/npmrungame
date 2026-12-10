@@ -367,6 +367,7 @@ const features = [
             <h4>Kaynaklar</h4>
             <NuxtLink to="/rehber">Rehber</NuxtLink>
             <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
+            <NuxtLink to="/iletisim">İletişim</NuxtLink>
             <NuxtLink v-if="isLoggedIn" to="/dashboard">Panel</NuxtLink>
             <NuxtLink v-else to="/basla">Panele gir</NuxtLink>
           </div>

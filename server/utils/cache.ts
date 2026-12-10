@@ -244,6 +244,7 @@ export const cacheKeys = {
     `psn:titles:${subject}:${lang}:${limit}:${offset}`,
   psnPlayed: (subject: string, lang: string, limit: number, offset: number) =>
     `psn:played:${subject}:${lang}:${limit}:${offset}`,
+  psnPresence: (subject: string) => `psn:presence:${subject}`,
   psnTitleTrophies: (
     subject: string,
     npCommunicationId: string,

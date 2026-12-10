@@ -314,6 +314,47 @@ export async function fetchPsnLinkProfile(accessToken: string) {
   };
 }
 
+export async function fetchPsnPresence(
+  opts: PsnStoredTokens,
+  accountIdRaw?: string | null
+) {
+  return withAuthRetry(opts, async (accessToken) => {
+    const auth = { accessToken };
+    let accountId = String(accountIdRaw || "").trim();
+
+    if (!accountId || accountId === "me") {
+      const sum = await getUserTrophyProfileSummary(auth, "me");
+      accountId = String(sum?.accountId || "").trim();
+    }
+    if (!accountId) {
+      throw psnError("PSN accountId alınamadı", 502);
+    }
+
+    const p = await getBasicPresence(auth, accountId);
+    const bp = p?.basicPresence;
+    const game = bp?.gameTitleInfoList?.[0];
+
+    return {
+      accountId,
+      onlineStatus:
+        bp?.primaryPlatformInfo?.onlineStatus || bp?.onlineStatus || null,
+      platform: bp?.primaryPlatformInfo?.platform || bp?.platform || null,
+      availability: bp?.availability || null,
+      game: game
+        ? {
+            npTitleId: String(game.npTitleId || ""),
+            name: String(game.titleName || ""),
+            format: String(game.format || "") || null,
+            launchPlatform: String(game.launchPlatform || "") || null,
+            iconUrl:
+              String(game.conceptIconUrl || game.npTitleIconUrl || "") ||
+              null,
+          }
+        : null,
+    };
+  });
+}
+
 export async function fetchPsnTitles(
   opts: PsnStoredTokens,
   query?: { limit?: number; offset?: number; lang?: string | null }

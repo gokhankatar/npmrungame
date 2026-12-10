@@ -173,7 +173,7 @@
             prepend-icon="mdi-email-outline"
             block
             rounded="lg"
-            @click="handleRouteForResponsive('/contact')"
+            @click="handleRouteForResponsive('/iletisim')"
           />
         </v-col>
         <v-col v-if="_store.isAdmin" cols="6">

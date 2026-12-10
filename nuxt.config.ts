@@ -203,7 +203,7 @@ export default defineNuxtConfig({
     "/about": { redirect: "/dashboard" },
     "/blogs": { redirect: "/dashboard" },
     "/blogs/**": { redirect: "/dashboard" },
-    "/contact": { redirect: "/dashboard" },
+    "/contact": { redirect: "/iletisim" },
     "/recommend-games": { redirect: "/dashboard" },
     "/completed-games": { redirect: "/dashboard/completed" },
     "/radarimdaki-oyunlar": { redirect: "/dashboard/radar" },

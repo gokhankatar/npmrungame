@@ -26,6 +26,11 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
     description: "npmrungame paneli, kanal ve özellikler hakkında.",
   },
   {
+    name: "İletişim",
+    path: "/iletisim",
+    description: "Öneri, işbirliği veya soru için iletişim formu.",
+  },
+  {
     name: "Rehberler",
     path: "/rehber",
     description: "Steam gizlilik ve panel kullanım rehberleri.",

@@ -101,6 +101,20 @@ function typeLabel(t: string) {
   return t;
 }
 
+function canShowTrophyGuide(t: TrophyRow) {
+  if (t.earned) return false;
+  if (t.trophyHidden) return false;
+  return String(t.trophyName || "").trim().length >= 2;
+}
+
+function youtubeGuideUrl(trophyName: string) {
+  const game = gameName.value || "";
+  const q = [game, trophyName, "how to unlock", "trophy guide"]
+    .filter(Boolean)
+    .join(" ");
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
 async function load() {
   if (!linked.value || !authBody().accessToken) {
     loading.value = false;
@@ -288,6 +302,17 @@ watch(locale, () => {
             }}
           </strong>
           <p v-if="!(t.trophyHidden && !t.earned)">{{ t.trophyDetail }}</p>
+          <a
+            v-if="canShowTrophyGuide(t)"
+            class="psn-trophy__yt"
+            :href="youtubeGuideUrl(t.trophyName || '')"
+            target="_blank"
+            rel="noopener noreferrer"
+            :title="tx('panel.home.missedAch.ytTitle')"
+          >
+            <v-icon icon="mdi-youtube" size="15" />
+            {{ tx("panel.home.missedAch.ytCta") }}
+          </a>
           <small>
             <em :style="{ color: typeColor(t.trophyType) }">
               <v-icon icon="mdi-trophy" size="12" />
@@ -571,6 +596,28 @@ watch(locale, () => {
   color: #94a3b8;
   font-size: 0.75rem;
   line-height: 1.35;
+}
+
+.psn-trophy__yt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.4rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
+  background: color-mix(in srgb, #ff0033 10%, transparent);
+  color: #ff8a9b;
+  font-size: 0.7rem;
+  font-weight: 750;
+  text-decoration: none;
+  line-height: 1.2;
+}
+
+.psn-trophy__yt:hover {
+  color: #fff;
+  border-color: color-mix(in srgb, #ff0033 55%, transparent);
+  background: color-mix(in srgb, #ff0033 18%, transparent);
 }
 
 .psn-trophy__body small {

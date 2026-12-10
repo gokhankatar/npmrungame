@@ -884,6 +884,26 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.yearCardIgHint":
       "Kart indirildi — Instagram’a yükleyebilirsin.",
     "panel.home.games": "oyun",
+    "panel.home.missedAch.eyebrowLive": "Şu an oynuyorsun",
+    "panel.home.missedAch.eyebrowRecent": "En son oynadığın",
+    "panel.home.missedAch.eyebrowLibrary": "Kütüphanenden",
+    "panel.home.missedAch.eyebrowPsnLive": "PlayStation · şu an",
+    "panel.home.missedAch.eyebrowPsnRecent": "PlayStation · son kupalar",
+    "panel.home.missedAch.leadLive":
+      "Şu an {game} oynuyorsun — henüz almadığın başarımlar:",
+    "panel.home.missedAch.leadRecent":
+      "En son {game} oynamışsın — henüz almadığın başarımlar:",
+    "panel.home.missedAch.leadLibrary":
+      "{game} — henüz almadığın başarımlar:",
+    "panel.home.missedAch.leadPsnLive":
+      "PlayStation’da {game} oynuyorsun — henüz almadığın kupalar:",
+    "panel.home.missedAch.leadPsnRecent":
+      "PlayStation · {game} — henüz almadığın kupalar:",
+    "panel.home.missedAch.progress": "{u}/{t} başarım açık",
+    "panel.home.missedAch.cta": "Oyuna git",
+    "panel.home.missedAch.loading": "Başarımlar kontrol ediliyor…",
+    "panel.home.missedAch.ytCta": "Nasıl kazanılır",
+    "panel.home.missedAch.ytTitle": "YouTube’da rehber ara",
     "panel.home.collections": "Koleksiyonların",
     "panel.home.platformCards": "Bağlı platformların",
     "panel.home.platformCardsLead":
@@ -1897,6 +1917,26 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.yearCardIgHint":
       "Card downloaded — upload it to Instagram.",
     "panel.home.games": "games",
+    "panel.home.missedAch.eyebrowLive": "Playing now",
+    "panel.home.missedAch.eyebrowRecent": "Last played",
+    "panel.home.missedAch.eyebrowLibrary": "From your library",
+    "panel.home.missedAch.eyebrowPsnLive": "PlayStation · now",
+    "panel.home.missedAch.eyebrowPsnRecent": "PlayStation · recent",
+    "panel.home.missedAch.leadLive":
+      "You're playing {game} — achievements you still haven't unlocked:",
+    "panel.home.missedAch.leadRecent":
+      "You last played {game} — achievements you still haven't unlocked:",
+    "panel.home.missedAch.leadLibrary":
+      "{game} — achievements you still haven't unlocked:",
+    "panel.home.missedAch.leadPsnLive":
+      "You're playing {game} on PlayStation — trophies you still haven't earned:",
+    "panel.home.missedAch.leadPsnRecent":
+      "PlayStation · {game} — trophies you still haven't earned:",
+    "panel.home.missedAch.progress": "{u}/{t} unlocked",
+    "panel.home.missedAch.cta": "Open game",
+    "panel.home.missedAch.loading": "Checking achievements…",
+    "panel.home.missedAch.ytCta": "How to unlock",
+    "panel.home.missedAch.ytTitle": "Search YouTube guides",
     "panel.home.collections": "Your collections",
     "panel.home.platformCards": "Linked platforms",
     "panel.home.platformCardsLead":

@@ -596,13 +596,9 @@ async function confirmBanBulkDelete() {
               <th>Oyuncu</th>
               <th>Rol</th>
               <th>Steam</th>
-              <th>Oynuyor</th>
-              <th>Bitirdi</th>
-              <th>Radar</th>
-              <th>Backlog</th>
-              <th>Bu yıl</th>
               <th>Toplam</th>
               <th>Kayıt</th>
+              <th>Son giriş</th>
               <th class="owner-players__th-actions">İşlem</th>
             </tr>
           </thead>
@@ -698,15 +694,21 @@ async function confirmBanBulkDelete() {
                 </div>
                 <span v-else class="owner-players__steam-muted">—</span>
               </td>
-              <td>{{ p.counts.current_games }}</td>
-              <td>{{ p.counts.completed_games }}</td>
-              <td>{{ p.counts.upcoming_games }}</td>
-              <td>{{ p.counts.to_play_games }}</td>
-              <td>{{ p.counts.target_2026_games }}</td>
               <td>
                 <strong class="owner-players__total">{{ p.totalGames }}</strong>
               </td>
-              <td>{{ formatJoined(p.createdAtMs) }}</td>
+              <td>
+                <span class="owner-players__date-chip">
+                  <v-icon icon="mdi-calendar-plus" size="14" />
+                  {{ formatJoined(p.createdAtMs) }}
+                </span>
+              </td>
+              <td>
+                <span class="owner-players__date-chip owner-players__date-chip--login">
+                  <v-icon icon="mdi-login-variant" size="14" />
+                  {{ formatJoined(p.lastActiveAtMs) }}
+                </span>
+              </td>
               <td class="owner-players__td-actions" @click.stop>
                 <div class="owner-players__actions">
                   <button
@@ -1563,6 +1565,28 @@ async function confirmBanBulkDelete() {
 
 .owner-players__total {
   color: var(--panel-accent, #69f0ae);
+}
+
+.owner-players__date-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: fit-content;
+  max-width: 100%;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-soft, #1a2333);
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.74rem;
+  font-weight: 750;
+  white-space: nowrap;
+}
+
+.owner-players__date-chip--login {
+  border-color: color-mix(in srgb, #60a5fa 35%, transparent);
+  background: color-mix(in srgb, #60a5fa 10%, transparent);
+  color: #93c5fd;
 }
 
 .owner-players__steam {

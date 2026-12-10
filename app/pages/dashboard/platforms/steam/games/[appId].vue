@@ -99,6 +99,22 @@ function isUltraRare(apiName: string) {
   return p != null && p > 0 && p < 5;
 }
 
+function hasKnownAchName(a: SteamAchievementRow) {
+  const name = String(a.displayName || "").trim();
+  if (name.length < 2) return false;
+  // Gizli ve isimsiz (apiName fallback) olanları atla
+  if (a.hidden && (!a.description || name === a.apiName)) return false;
+  return true;
+}
+
+function youtubeGuideUrl(achName: string) {
+  const game = gameName.value || "";
+  const q = [game, achName, "how to unlock", "achievement guide"]
+    .filter(Boolean)
+    .join(" ");
+  return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
 const unlockedCount = computed(
   () => achData.value?.unlocked ?? sorted.value.filter((a) => a.achieved).length
 );
@@ -343,9 +359,20 @@ watch(
             width="56"
             height="56"
           />
-          <div>
+          <div class="sg-row__meta">
             <strong>{{ a.displayName }}</strong>
             <p>{{ a.description || (a.hidden && !a.achieved ? "…" : "") }}</p>
+            <a
+              v-if="!a.achieved && hasKnownAchName(a)"
+              class="sg-yt"
+              :href="youtubeGuideUrl(a.displayName)"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="tx('panel.home.missedAch.ytTitle')"
+            >
+              <v-icon icon="mdi-youtube" size="15" />
+              {{ tx("panel.home.missedAch.ytCta") }}
+            </a>
           </div>
           <span
             v-if="rarityLabel(a.apiName)"
@@ -627,7 +654,7 @@ watch(
   border-color: rgba(245, 215, 110, 0.45);
 }
 .sg-row--off {
-  opacity: 0.5;
+  opacity: 0.78;
   background: #0a1210;
   border-color: transparent;
 }
@@ -637,6 +664,9 @@ watch(
   border-radius: 10px;
   background: #000;
   object-fit: cover;
+}
+.sg-row__meta {
+  min-width: 0;
 }
 .sg-row strong {
   display: block;
@@ -654,8 +684,25 @@ watch(
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.sg-row > div {
-  min-width: 0;
+.sg-yt {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.45rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
+  background: color-mix(in srgb, #ff0033 10%, transparent);
+  color: #ff8a9b;
+  font-size: 0.7rem;
+  font-weight: 750;
+  text-decoration: none;
+  line-height: 1.2;
+}
+.sg-yt:hover {
+  color: #fff;
+  border-color: color-mix(in srgb, #ff0033 55%, transparent);
+  background: color-mix(in srgb, #ff0033 18%, transparent);
 }
 :global(.panel-shell[data-theme="light"] .sg-row) {
   background: #ced5e0;

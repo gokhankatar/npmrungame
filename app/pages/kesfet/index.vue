@@ -900,10 +900,11 @@ onMounted(() => {
 .disc__nav,
 .disc__main {
   position: relative;
-  z-index: 1;
 }
 
+/* Nav, main’den üstte olmalı — bildirim dropdown hero’nun altında kalmasın */
 .disc__nav {
+  z-index: 40;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -912,6 +913,7 @@ onMounted(() => {
   margin: 0 auto;
   padding: 1rem 1.25rem;
 }
+
 
 .disc__brand {
   display: inline-flex;
@@ -987,6 +989,7 @@ onMounted(() => {
 }
 
 .disc__main {
+  z-index: 1;
   max-width: 1180px;
   margin: 0 auto;
   padding: 0.35rem 1.25rem 4rem;

@@ -17,6 +17,10 @@ export const footer_links: Footer_Link[] = [
         path: "/hakkimizda",
       },
       {
+        subtitle: "İletişim",
+        path: "/iletisim",
+      },
+      {
         subtitle: "Rehberler",
         path: "/rehber",
       },
