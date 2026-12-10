@@ -133,6 +133,26 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-message-text-outline",
         ownerOnly: true,
       },
+      {
+        title: "Destek talebi",
+        titleKey: "panel.nav.support",
+        to: "/dashboard/support",
+        icon: "mdi-lifebuoy",
+        managerOnly: true,
+      },
+      {
+        title: "Destek kuyruğu",
+        titleKey: "panel.nav.supportInbox",
+        to: "/dashboard/support",
+        icon: "mdi-headset",
+        ownerOnly: true,
+      },
+      {
+        title: "Yol haritası",
+        titleKey: "panel.nav.roadmap",
+        to: "/dashboard/roadmap",
+        icon: "mdi-map-marker-path",
+      },
     ],
   },
 ];

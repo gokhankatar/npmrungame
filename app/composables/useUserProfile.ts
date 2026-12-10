@@ -29,7 +29,7 @@ export type UserProfilePatch = {
 };
 
 const AVATAR_BUCKET = "npmrungame_avatars";
-const MAX_AVATAR_BYTES = 2.5 * 1024 * 1024;
+const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export function useUserProfile() {
@@ -162,7 +162,7 @@ export function useUserProfile() {
       throw new Error("Sadece JPG, PNG, WEBP veya GIF yükleyebilirsin");
     }
     if (file.size > MAX_AVATAR_BYTES) {
-      throw new Error("Görsel en fazla 2.5 MB olabilir");
+      throw new Error("Görsel en fazla 3 MB olabilir");
     }
 
     error.value = "";
@@ -193,8 +193,28 @@ export function useUserProfile() {
     }
   }
 
+  function avatarPathFromUrl(url: string | null | undefined): string | null {
+    if (!url) return null;
+    const marker = `/object/public/${AVATAR_BUCKET}/`;
+    const i = url.indexOf(marker);
+    if (i === -1) return null;
+    const path = decodeURIComponent(url.slice(i + marker.length).split("?")[0] || "");
+    return path || null;
+  }
+
   async function removeAvatar() {
+    const uid = user.value?.uid;
+    const path = avatarPathFromUrl(avatarSrc.value);
+
     await patchProfile({ avatarUrl: null });
+
+    if ($supabase && path && uid && path.startsWith(`${uid}/`)) {
+      try {
+        await $supabase.storage.from(AVATAR_BUCKET).remove([path]);
+      } catch {
+        /* profil zaten temiz — storage silme opsiyonel */
+      }
+    }
   }
 
   return {

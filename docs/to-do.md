@@ -2,4 +2,4 @@
 
 - [ ] **Cache / kuyruk / Redis / Docker** — her girişte canlı API; kalıcı cache yok. Plan: [`infra-cache-queue.md`](./infra-cache-queue.md)
 - Epic / Nintendo — ilgili platform docs
-- profil sayfasıdna kullanıcı adı kısmında steam kullancıı adı gozukmelı kullancının kanka
+- Ubisoft /EA Games / Xbox apileri var mı varsa platformalra onlarıda ekler baglarız mukemmel olur.

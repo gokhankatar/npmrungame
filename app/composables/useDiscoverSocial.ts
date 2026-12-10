@@ -23,6 +23,11 @@ import {
   writeFriendRequest,
 } from "~/utils/friendSocial";
 import store from "~/store/store";
+import { useAuthReady } from "~/composables/useAuthReady";
+import { resolveGameCardImage } from "~/composables/data/handleData";
+import { fetchDiscoverModSettings } from "~/composables/useDiscoverModeration";
+import { canAccessAdminArea } from "~/utils/userRoles";
+import type { DiscoverModSettings } from "~/utils/managerOps";
 
 export type DiscoverFriendStatus = "none" | "pending_out" | "pending_in" | "friends";
 
@@ -47,6 +52,10 @@ export type DiscoverPlayer = {
   playerCardScore: number | null;
   playerCardGrade: string | null;
   playerCardYear: number | null;
+  modHidden: boolean;
+  modReported: boolean;
+  isFeatured: boolean;
+  isWeekScore: boolean;
 };
 
 export type DiscoverGame = {
@@ -97,17 +106,11 @@ type SocialDoc = {
 };
 
 function mapGame(d: { id: string; data: () => Record<string, any> }): DiscoverGame {
-  const data = d.data();
+  const data = { id: d.id, ...d.data() };
   return {
     id: d.id,
     name: String(data.name || "İsimsiz oyun"),
-    cover:
-      String(
-        data.cover_image ||
-          data.background_image ||
-          data.headerUrl ||
-          ""
-      ) || "https://f4.bcbits.com/img/0016409163_71.jpg",
+    cover: resolveGameCardImage(data),
   };
 }
 
@@ -150,6 +153,10 @@ export function useDiscoverSocial() {
   const meUid = ref<string | null>(null);
   const players = ref<DiscoverPlayer[]>([]);
   const feed = ref<DiscoverFeedItem[]>([]);
+  const modSettings = ref<DiscoverModSettings | null>(null);
+  const canModerate = computed(() =>
+    canAccessAdminArea(_store.user?.uid, _store.user?.role)
+  );
 
   const liveNow = computed(() =>
     players.value.filter((p) => p.playingNow).slice(0, 12)
@@ -252,7 +259,17 @@ export function useDiscoverSocial() {
       const uid = await waitForAuth();
       meUid.value = uid;
 
-      const usersSnap = await getDocs(collection(firestore, "registered_users"));
+      const [usersSnap, discoverMod] = await Promise.all([
+        getDocs(collection(firestore, "registered_users")),
+        fetchDiscoverModSettings(firestore),
+      ]);
+      modSettings.value = discoverMod;
+      const staffView = canAccessAdminArea(
+        uid,
+        _store.user?.role
+      );
+      const hiddenSet = new Set(discoverMod.hiddenUids);
+      const reportedSet = new Set(discoverMod.reports.map((r) => r.uid));
       const socialMap = uid
         ? await loadMySocialMap(firestore, uid)
         : new Map<string, SocialDoc>();
@@ -298,6 +315,9 @@ export function useDiscoverSocial() {
         ) {
           continue;
         }
+
+        // Gizlenenler — public’te yok; yönetici/owner bayrakla görür
+        if (hiddenSet.has(rowUid) && !staffView) continue;
 
         const privacy = resolveDiscoverPrivacy(data);
         if (!privacy.visible) continue;
@@ -432,11 +452,19 @@ export function useDiscoverSocial() {
           playerCardScore: row.playerCardScore,
           playerCardGrade: row.playerCardGrade,
           playerCardYear: row.playerCardYear,
+          modHidden: hiddenSet.has(row.uid),
+          modReported: reportedSet.has(row.uid),
+          isFeatured: discoverMod.featuredUid === row.uid,
+          isWeekScore: discoverMod.weekScoreUid === row.uid,
         };
       });
 
-      // Skor yüksek → düşük (kartı olmayanlar sonda)
+      // Pin’ler üstte, sonra skor yüksek → düşük
       players.value = [...nextPlayers].sort((a, b) => {
+        const pin = (p: DiscoverPlayer) =>
+          p.isFeatured ? 2 : p.isWeekScore ? 1 : 0;
+        const pd = pin(b) - pin(a);
+        if (pd) return pd;
         const sa = a.playerCardScore ?? -1;
         const sb = b.playerCardScore ?? -1;
         if (sa !== sb) return sb - sa;
@@ -574,6 +602,8 @@ export function useDiscoverSocial() {
     friendRequestsIn,
     achievements,
     completedCount,
+    modSettings,
+    canModerate,
     loadDiscover,
     sendFriendRequest,
     acceptFriend,

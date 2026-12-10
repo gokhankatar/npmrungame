@@ -24,6 +24,7 @@ const isBareLayout = computed(
     route.path.startsWith("/rehber") ||
     route.path.startsWith("/basla") ||
     route.path.startsWith("/game-detail") ||
+    route.path.startsWith("/oyuncu") ||
     route.path === "/"
 );
 

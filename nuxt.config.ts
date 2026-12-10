@@ -1,4 +1,19 @@
+import { readFileSync } from "node:fs";
+import { dirname, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import tailwindcss from "@tailwindcss/vite";
+
+const rootDir = dirname(fileURLToPath(import.meta.url));
+const pkgVersion = (() => {
+  try {
+    const pkg = JSON.parse(
+      readFileSync(resolve(rootDir, "package.json"), "utf8")
+    );
+    return String(pkg.version || "1.3.0");
+  } catch {
+    return "1.3.0";
+  }
+})();
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
@@ -37,6 +52,7 @@ export default defineNuxtConfig({
       supabaseKey: process.env.SUPABASE_KEY,
       siteUrl: "https://www.npmrungame.com",
       sentryDsn: process.env.NUXT_PUBLIC_SENTRY_DSN || "",
+      appVersion: pkgVersion,
     },
   },
   app: {

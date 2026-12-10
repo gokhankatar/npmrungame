@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import type { Locale } from "~/utils/i18nMessages";
 import type { ThemePreference } from "~/composables/useAppTheme";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -323,10 +323,13 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 /* —— Inline (sidebar) — dark-first —— */
 .prefs-inline {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
-  gap: 0.5rem;
-  padding: 0.35rem;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  gap: 0.4rem;
+  padding: 0.3rem;
   border-radius: 0.75rem;
   border: 1px solid rgb(255 255 255 / 0.1);
   background: rgb(15 23 42 / 0.65);
@@ -339,7 +342,10 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 
 .prefs-inline__seg {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
+  justify-content: space-evenly;
+  min-width: 0;
   padding: 0.15rem;
   border-radius: 0.5rem;
   background: #1e293b;
@@ -350,16 +356,11 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 }
 
 .prefs-inline__divider {
-  display: none;
+  display: block;
+  flex: 0 0 auto;
   width: 1px;
   height: 1.25rem;
   background: #334155;
-}
-
-@media (min-width: 640px) {
-  .prefs-inline__divider {
-    display: block;
-  }
 }
 
 .prefs-inline[data-theme="light"] .prefs-inline__divider {
@@ -501,7 +502,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   position: absolute;
   top: calc(100% + 0.45rem);
   right: 0;
-  z-index: 70;
+  z-index: 80;
   min-width: 9rem;
   padding: 0.35rem;
   overflow: hidden;

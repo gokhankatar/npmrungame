@@ -29,6 +29,10 @@ const {
   removeAvatar,
 } = useUserProfile();
 const privacyBusy = ref(false);
+/** Yüklenmiş özel avatar — varsa yan butonlar gizlenir, hover ikonları kullanılır */
+const hasCustomAvatar = computed(() =>
+  Boolean(String(user.value?.avatarUrl || "").trim())
+);
 
 useSeoMeta({
   title: () => `${tx("panel.account.title")} | npmrungame`,
@@ -535,27 +539,54 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
     <section class="account-card account-card--avatar">
       <div class="account-avatar-row">
-        <PanelUserAvatar :src="avatarSrc" :name="displayName" :size="88" />
+        <div
+          class="account-avatar-wrap"
+          :class="{ 'account-avatar-wrap--busy': uploading }"
+        >
+          <PanelUserAvatar :src="avatarSrc" :name="displayName" :size="88" />
+          <div class="account-avatar-overlay" aria-hidden="false">
+            <button
+              type="button"
+              class="account-avatar-tool"
+              :disabled="uploading"
+              :title="tx('panel.account.changeAvatar')"
+              :aria-label="tx('panel.account.changeAvatar')"
+              @click="pickFile"
+            >
+              <v-icon
+                :icon="uploading ? 'mdi-loading' : 'mdi-camera-outline'"
+                size="20"
+                :class="{ 'account-avatar-tool__spin': uploading }"
+              />
+            </button>
+            <button
+              v-if="hasCustomAvatar"
+              type="button"
+              class="account-avatar-tool account-avatar-tool--danger"
+              :disabled="uploading || saving"
+              :title="tx('panel.account.removeAvatar')"
+              :aria-label="tx('panel.account.removeAvatar')"
+              @click="onRemoveAvatar"
+            >
+              <v-icon icon="mdi-trash-can-outline" size="20" />
+            </button>
+          </div>
+        </div>
         <div class="account-avatar-copy">
           <h2>{{ displayName }}</h2>
           <p>{{ user?.email }}</p>
-          <div class="account-avatar-actions">
+          <div v-if="!hasCustomAvatar" class="account-avatar-actions">
             <button
               type="button"
               class="account-btn account-btn--primary"
               :disabled="uploading"
               @click="pickFile"
             >
-              {{ uploading ? tx("panel.account.uploading") : tx("panel.account.changeAvatar") }}
-            </button>
-            <button
-              v-if="avatarSrc"
-              type="button"
-              class="account-btn account-btn--ghost"
-              :disabled="uploading || saving"
-              @click="onRemoveAvatar"
-            >
-              {{ tx("panel.account.removeAvatar") }}
+              {{
+                uploading
+                  ? tx("panel.account.uploading")
+                  : tx("panel.account.changeAvatar")
+              }}
             </button>
           </div>
           <p class="account-hint">{{ tx("panel.account.avatarHint") }}</p>
@@ -1155,14 +1186,6 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
     align-items: flex-start;
   }
 
-  .account-avatar-actions {
-    width: 100%;
-  }
-
-  .account-avatar-actions .account-btn {
-    flex: 1 1 auto;
-  }
-
   .account-platform__head {
     flex-wrap: wrap;
   }
@@ -1189,6 +1212,82 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   gap: 1.1rem;
 }
 
+.account-avatar-wrap {
+  position: relative;
+  flex-shrink: 0;
+  width: 88px;
+  height: 88px;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.account-avatar-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  border-radius: inherit;
+  background: rgb(4 7 13 / 0.62);
+  opacity: 0;
+  transition: opacity 0.15s ease;
+  pointer-events: none;
+}
+
+.account-avatar-wrap:hover .account-avatar-overlay,
+.account-avatar-wrap:focus-within .account-avatar-overlay,
+.account-avatar-wrap--busy .account-avatar-overlay {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (hover: none) {
+  .account-avatar-overlay {
+    opacity: 1;
+    pointer-events: auto;
+    background: rgb(4 7 13 / 0.45);
+  }
+}
+
+.account-avatar-tool {
+  display: inline-grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.22);
+  background: rgb(12 18 32 / 0.9);
+  color: #e8eef7;
+  cursor: pointer;
+}
+
+.account-avatar-tool:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 55%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.account-avatar-tool--danger:hover:not(:disabled) {
+  border-color: rgba(252, 165, 165, 0.55);
+  color: #fca5a5;
+}
+
+.account-avatar-tool:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.account-avatar-tool__spin {
+  animation: account-avatar-spin 0.8s linear infinite;
+}
+
+@keyframes account-avatar-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .account-avatar-copy {
   min-width: 0;
   flex: 1;
@@ -1205,7 +1304,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 }
 
 .account-avatar-copy > p {
-  margin: 0.2rem 0 0.75rem;
+  margin: 0.2rem 0 0;
   font-size: 0.82rem;
   color: #94a3b8;
   overflow: hidden;
@@ -1217,6 +1316,11 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
+  margin-top: 0.65rem;
+}
+
+.account-avatar-copy .account-hint {
+  margin-top: 0.55rem;
 }
 
 .account-hint {

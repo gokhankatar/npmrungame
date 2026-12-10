@@ -1,7 +1,14 @@
 <script setup lang="ts">
+import { collection, getDocs, type Firestore } from "firebase/firestore";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
+import { useAuthReady } from "~/composables/useAuthReady";
 import { useFriendInbox } from "~/composables/useFriendInbox";
+import {
+  friendProfileLabel,
+  friendProfilePhoto,
+} from "~/utils/friendSocial";
+import store from "~/store/store";
 
 definePageMeta({
   layout: "panel",
@@ -9,17 +16,30 @@ definePageMeta({
   middleware: "auth",
 });
 
+type SearchHit = {
+  uid: string;
+  name: string;
+  username: string;
+  photo: string | null;
+  status: "none" | "friends" | "out" | "in";
+};
+
 const { tx } = useAppLocale();
+const { $firestore } = useNuxtApp();
+const { waitForAuth } = useAuthReady();
+const _store = store();
 const {
   friends,
   incomingRequests,
   outgoingRequests,
+  socialRows,
   loading,
   busyUid,
   pollError,
   refresh,
   acceptFriend,
   declineFriend,
+  sendFriendRequest,
 } = useFriendInbox();
 
 useSeoMeta({
@@ -27,13 +47,124 @@ useSeoMeta({
   robots: "noindex, nofollow",
 });
 
-async function onRemove(uid: string) {
-  if (!window.confirm(tx("panel.friends.removeConfirm"))) return;
-  await declineFriend(uid);
+const searchQ = ref("");
+const searchBusy = ref(false);
+const searchError = ref("");
+const searchHits = ref<SearchHit[]>([]);
+const catalog = ref<
+  { uid: string; name: string; username: string; photo: string | null; hay: string }[]
+>([]);
+const catalogLoaded = ref(false);
+let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function norm(s: string) {
+  return s
+    .toLocaleLowerCase("tr")
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .trim();
+}
+
+function statusFor(uid: string): SearchHit["status"] {
+  const row = socialRows.value.find((r) => r.otherUid === uid);
+  if (!row) return "none";
+  if (row.direction === "friends") return "friends";
+  if (row.direction === "out") return "out";
+  if (row.direction === "in") return "in";
+  return "none";
+}
+
+async function ensureCatalog() {
+  if (catalogLoaded.value) return;
+  const firestore = $firestore as Firestore | undefined;
+  if (!firestore) return;
+  const me =
+    String(_store.user?.uid || "").trim() || (await waitForAuth()) || "";
+  const snap = await getDocs(collection(firestore, "registered_users"));
+  const rows: typeof catalog.value = [];
+  for (const d of snap.docs) {
+    const data = d.data() as Record<string, any>;
+    const uid = String(data.uid || d.id).trim();
+    if (!uid || (me && uid === me)) continue;
+    const username = String(data.username || "").trim();
+    const name = friendProfileLabel(data, username || "Oyuncu");
+    const email = String(data.email || "").trim();
+    const hay = norm(
+      [name, username, data.firstName, data.lastName, data.displayName, email]
+        .filter(Boolean)
+        .join(" ")
+    );
+    rows.push({
+      uid,
+      name,
+      username: username || email.split("@")[0] || "",
+      photo: friendProfilePhoto(data),
+      hay,
+    });
+  }
+  catalog.value = rows;
+  catalogLoaded.value = true;
+}
+
+function runSearch(qRaw: string) {
+  const q = norm(qRaw);
+  if (q.length < 2) {
+    searchHits.value = [];
+    searchError.value = "";
+    return;
+  }
+  const hits = catalog.value
+    .filter((r) => r.hay.includes(q))
+    .slice(0, 24)
+    .map((r) => ({
+      uid: r.uid,
+      name: r.name,
+      username: r.username,
+      photo: r.photo,
+      status: statusFor(r.uid),
+    }));
+  searchHits.value = hits;
+  searchError.value = hits.length
+    ? ""
+    : tx("panel.friends.searchEmpty");
+}
+
+async function onSearchInput() {
+  searchError.value = "";
+  if (searchTimer) clearTimeout(searchTimer);
+  const q = searchQ.value;
+  if (norm(q).length < 2) {
+    searchHits.value = [];
+    return;
+  }
+  searchTimer = setTimeout(async () => {
+    searchBusy.value = true;
+    try {
+      await ensureCatalog();
+      runSearch(q);
+    } catch (e: any) {
+      searchError.value = e?.message || tx("panel.friends.searchFail");
+      searchHits.value = [];
+    } finally {
+      searchBusy.value = false;
+    }
+  }, 280);
+}
+
+watch(socialRows, () => {
+  if (searchHits.value.length) runSearch(searchQ.value);
+});
+
+async function onAdd(uid: string) {
+  await sendFriendRequest(uid);
 }
 
 onMounted(() => {
   void refresh();
+});
+
+onUnmounted(() => {
+  if (searchTimer) clearTimeout(searchTimer);
 });
 </script>
 
@@ -62,6 +193,89 @@ onMounted(() => {
     </header>
 
     <p v-if="pollError" class="friends__err">{{ pollError }}</p>
+
+    <section class="friends__search" aria-labelledby="friends-search-title">
+      <h2 id="friends-search-title" class="friends__h2">
+        {{ tx("panel.friends.searchTitle") }}
+      </h2>
+      <p class="friends__search-lead">{{ tx("panel.friends.searchLead") }}</p>
+      <label class="friends__search-box">
+        <v-icon icon="mdi-magnify" size="18" class="friends__search-ico" />
+        <input
+          v-model="searchQ"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          :placeholder="tx('panel.friends.searchPlaceholder')"
+          @input="onSearchInput"
+        />
+        <v-progress-circular
+          v-if="searchBusy"
+          indeterminate
+          size="18"
+          width="2"
+          color="success"
+        />
+      </label>
+      <p v-if="searchError && norm(searchQ).length >= 2" class="friends__search-msg">
+        {{ searchError }}
+      </p>
+      <ul v-if="searchHits.length" class="friends__list friends__list--search">
+        <li
+          v-for="h in searchHits"
+          :key="`s-${h.uid}`"
+          class="friends__item"
+        >
+          <img
+            v-if="h.photo"
+            :src="h.photo"
+            alt=""
+            class="friends__av"
+          />
+          <span v-else class="friends__av friends__av--fb">{{
+            h.name.slice(0, 1)
+          }}</span>
+          <div class="friends__meta">
+            <strong>{{ h.name }}</strong>
+            <small v-if="h.username">@{{ h.username }}</small>
+          </div>
+          <div class="friends__actions">
+            <button
+              v-if="h.status === 'none'"
+              type="button"
+              class="friends__btn friends__btn--ok friends__btn--sm"
+              :disabled="busyUid === h.uid"
+              @click="onAdd(h.uid)"
+            >
+              <v-icon icon="mdi-account-plus-outline" size="15" />
+              {{ tx("panel.friends.add") }}
+            </button>
+            <button
+              v-else-if="h.status === 'in'"
+              type="button"
+              class="friends__btn friends__btn--ok friends__btn--sm"
+              :disabled="busyUid === h.uid"
+              @click="acceptFriend(h.uid)"
+            >
+              <v-icon icon="mdi-check" size="15" />
+              {{ tx("panel.friends.accept") }}
+            </button>
+            <button
+              v-else-if="h.status === 'out'"
+              type="button"
+              class="friends__btn friends__btn--sm"
+              :disabled="busyUid === h.uid"
+              @click="declineFriend(h.uid)"
+            >
+              {{ tx("panel.friends.cancel") }}
+            </button>
+            <span v-else class="friends__pill">{{
+              tx("panel.friends.already")
+            }}</span>
+          </div>
+        </li>
+      </ul>
+    </section>
 
     <section
       v-if="incomingRequests.length"
@@ -179,24 +393,26 @@ onMounted(() => {
       </div>
       <ul v-else class="friends__grid">
         <li v-for="f in friends" :key="f.otherUid" class="friends__card">
-          <img
-            v-if="f.otherPhoto"
-            :src="f.otherPhoto"
-            alt=""
-            class="friends__av friends__av--lg"
-          />
-          <span v-else class="friends__av friends__av--lg friends__av--fb">{{
-            f.otherName.slice(0, 1)
-          }}</span>
-          <strong>{{ f.otherName }}</strong>
-          <button
-            type="button"
+          <NuxtLink :to="`/oyuncu/${f.otherUid}`" class="friends__card-link">
+            <img
+              v-if="f.otherPhoto"
+              :src="f.otherPhoto"
+              alt=""
+              class="friends__av friends__av--lg"
+            />
+            <span
+              v-else
+              class="friends__av friends__av--lg friends__av--fb"
+              >{{ f.otherName.slice(0, 1) }}</span
+            >
+            <strong>{{ f.otherName }}</strong>
+          </NuxtLink>
+          <NuxtLink
+            :to="`/oyuncu/${f.otherUid}`"
             class="friends__btn friends__btn--ghost friends__btn--sm"
-            :disabled="busyUid === f.otherUid"
-            @click="onRemove(f.otherUid)"
           >
-            {{ tx("panel.friends.remove") }}
-          </button>
+            Profil
+          </NuxtLink>
         </li>
       </ul>
     </section>
@@ -291,6 +507,93 @@ onMounted(() => {
   color: var(--panel-text, #e8eef7);
 }
 
+.friends__meta small {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.friends__search {
+  margin-top: 0.25rem;
+  margin-bottom: 0.35rem;
+  padding: 1rem 1.05rem 1.1rem;
+  border-radius: 1.05rem;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
+  background:
+    radial-gradient(
+      80% 70% at 0% 0%,
+      color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.friends__search-lead {
+  margin: 0.2rem 0 0.75rem;
+  font-size: 0.84rem;
+  color: var(--panel-muted, #94a3b8);
+  line-height: 1.45;
+}
+
+.friends__search-box {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.65rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.8rem;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.16));
+  background: var(--panel-soft, #1a2333);
+}
+
+.friends__search-ico {
+  color: var(--panel-muted, #94a3b8);
+  flex-shrink: 0;
+}
+
+.friends__search-box input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--panel-text, #e8eef7);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.friends__search-box input::placeholder {
+  color: var(--panel-muted, #94a3b8);
+  opacity: 0.85;
+}
+
+.friends__search-msg {
+  margin: 0.55rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.friends__list--search {
+  margin-top: 0.75rem;
+}
+
+.friends__pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 750;
+  color: var(--panel-accent, #69f0ae);
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 35%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent);
+}
+
 .friends__actions {
   display: flex;
   flex-wrap: wrap;
@@ -316,6 +619,17 @@ onMounted(() => {
   border-radius: 1rem;
   border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
   background: var(--panel-card, #0c1220);
+}
+
+.friends__card-link {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.55rem;
+  text-decoration: none;
+  color: inherit;
+  min-width: 0;
+  width: 100%;
 }
 
 .friends__card strong {

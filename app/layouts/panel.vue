@@ -8,8 +8,14 @@ import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import store from "~/store/store";
+import { formatAppVersionLabel } from "~/utils/appVersion";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
 import { isAppManager } from "~/utils/userRoles";
+
+const runtimeConfig = useRuntimeConfig();
+const appVersionLabel = computed(() =>
+  formatAppVersionLabel(String(runtimeConfig.public.appVersion || "1.3.0"))
+);
 
 const RAIL_STORAGE_KEY = "npmrungame.panel.rail";
 
@@ -31,9 +37,6 @@ const userInitials = computed(() => {
 const _store = store();
 const mobileOpen = ref(false);
 const rail = ref(false);
-/** Açık parent menü titleKey’leri */
-const openGroups = ref<Record<string, boolean>>({});
-
 const visibleNavItems = computed(() => {
   const uid = _store.user?.uid;
   const owner = isChannelOwner(uid);
@@ -69,14 +72,28 @@ function isGroupActive(item: (typeof panelNavItems)[number]) {
   return !!item.children?.some((c) => isActive(c.to));
 }
 
-function isGroupOpen(item: (typeof panelNavItems)[number]) {
-  if (isGroupActive(item)) return true;
-  return !!openGroups.value[item.titleKey];
+/** Aktif alt rota / rail iken ilgili <details> açık kalsın (Vue :open yok — native) */
+function syncOpenNavGroups() {
+  nextTick(() => {
+    document.querySelectorAll<HTMLDetailsElement>(".panel-nav__group").forEach((el) => {
+      if (rail.value) {
+        el.open = true;
+        return;
+      }
+      const activeChild = el.querySelector(
+        ".panel-nav__link--child.panel-nav__link--active"
+      );
+      if (activeChild) el.open = true;
+    });
+  });
 }
 
-function toggleGroup(item: (typeof panelNavItems)[number]) {
-  if (rail.value) return;
-  openGroups.value[item.titleKey] = !isGroupOpen(item);
+function onGroupToggle(ev: Event) {
+  const el = ev.target as HTMLDetailsElement;
+  if (!(el instanceof HTMLDetailsElement) || !el.open) return;
+  nextTick(() => {
+    el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
 }
 
 function toggleRail() {
@@ -95,6 +112,7 @@ onMounted(() => {
     rail.value = false;
   }
   touchPanelVisit();
+  syncOpenNavGroups();
 });
 
 watch(
@@ -108,8 +126,13 @@ watch(
   () => route.path,
   () => {
     mobileOpen.value = false;
+    syncOpenNavGroups();
   }
 );
+
+watch(rail, () => {
+  syncOpenNavGroups();
+});
 </script>
 
 <template>
@@ -211,17 +234,19 @@ watch(
 
       <nav class="panel-nav" :aria-label="tx('panel.navLabel')">
         <template v-for="item in visibleNavItems" :key="item.titleKey">
-          <div v-if="item.children?.length" class="panel-nav__group">
-            <button
-              type="button"
+          <details
+            v-if="item.children?.length"
+            class="panel-nav__group"
+            :class="{
+              'panel-nav__group--rail': rail,
+              'panel-nav__group--active': isGroupActive(item),
+            }"
+            @toggle="onGroupToggle"
+          >
+            <summary
               class="panel-nav__link panel-nav__link--parent"
-              :class="{
-                'panel-nav__link--active': isGroupActive(item),
-                'panel-nav__link--open': isGroupOpen(item),
-              }"
+              :class="{ 'panel-nav__link--active': isGroupActive(item) }"
               :title="tx(item.titleKey)"
-              :aria-expanded="isGroupOpen(item)"
-              @click="toggleGroup(item)"
             >
               <v-icon
                 class="panel-nav__icon"
@@ -231,13 +256,12 @@ watch(
               <span class="panel-nav__label">{{ tx(item.titleKey) }}</span>
               <v-icon
                 class="panel-nav__chevron"
-                :icon="isGroupOpen(item) ? 'mdi-chevron-up' : 'mdi-chevron-down'"
+                icon="mdi-chevron-down"
                 size="18"
               />
-            </button>
+            </summary>
 
             <div
-              v-show="isGroupOpen(item) || rail"
               class="panel-nav__children"
               :class="{ 'panel-nav__children--rail': rail }"
             >
@@ -253,7 +277,7 @@ watch(
                 <span class="panel-nav__label">{{ tx(child.titleKey) }}</span>
               </NuxtLink>
             </div>
-          </div>
+          </details>
 
           <NuxtLink
             v-else-if="item.to"
@@ -272,8 +296,11 @@ watch(
         <div class="panel-sidebar__prefs">
           <CommonAppPreferences variant="inline" />
         </div>
-        <p class="panel-sidebar__version" title="npmrungame v1.0.0">
-          v1.3
+        <p
+          class="panel-sidebar__version"
+          :title="`npmrungame ${appVersionLabel}`"
+        >
+          {{ appVersionLabel }}
         </p>
       </div>
     </aside>
@@ -308,7 +335,8 @@ watch(
   min-height: 100vh;
   min-height: 100dvh;
   max-width: 100%;
-  overflow-x: clip;
+  padding-top: var(--panel-appbar-h);
+  /* overflow-x clip → fixed sidebar / alt menüyü kırpabiliyor; taşmayı main’de kes */
   background: var(--panel-bg);
   color: var(--panel-text);
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
@@ -336,8 +364,10 @@ watch(
 }
 
 .panel-appbar {
-  position: sticky;
+  position: fixed;
   top: 0;
+  left: 0;
+  right: 0;
   z-index: 55;
   display: flex;
   align-items: center;
@@ -353,7 +383,8 @@ watch(
   background: rgb(12 18 32 / 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  overflow: hidden;
+  /* overflow:hidden dropdown menüleri (TR / Sistem / profil) kesiyordu */
+  overflow: visible;
 }
 
 .panel-shell[data-theme="light"] .panel-appbar {
@@ -382,7 +413,7 @@ watch(
   margin: 0;
   justify-content: flex-start;
   order: 0;
-  overflow: hidden;
+  overflow: hidden; /* sadece başlık ellipsis — menüleri etkilemez */
 }
 
 .panel-icon-btn {
@@ -575,13 +606,15 @@ watch(
 
 .panel-sidebar {
   position: fixed;
-  top: var(--panel-appbar-h);
+  top: 0;
   left: 0;
   z-index: 50;
   display: flex;
   width: min(18rem, 88vw);
-  height: calc(100vh - var(--panel-appbar-h));
-  height: calc(100dvh - var(--panel-appbar-h));
+  height: 100vh;
+  height: 100dvh;
+  padding-top: var(--panel-appbar-h);
+  box-sizing: border-box;
   flex-direction: column;
   border-right: 1px solid var(--panel-border);
   background: var(--panel-side);
@@ -695,6 +728,7 @@ watch(
   margin-left: auto;
   opacity: 0.7;
   flex-shrink: 0;
+  transition: transform 0.15s ease;
 }
 
 .panel-nav__group {
@@ -703,11 +737,30 @@ watch(
   gap: 0.15rem;
 }
 
+.panel-nav__group > summary {
+  list-style: none;
+}
+
+.panel-nav__group > summary::-webkit-details-marker {
+  display: none;
+}
+
+.panel-nav__group[open] > summary {
+  color: var(--panel-text);
+  background: rgb(105 240 174 / 0.08);
+}
+
+.panel-nav__group[open] .panel-nav__chevron {
+  transform: rotate(180deg);
+}
+
 .panel-nav__children {
+  position: relative;
+  z-index: 1;
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
-  padding: 0.15rem 0 0.25rem 0.55rem;
+  padding: 0.15rem 0 0.35rem 0.55rem;
   margin-left: 0.55rem;
   border-left: 1px solid rgb(105 240 174 / 0.22);
 }
@@ -747,9 +800,11 @@ watch(
 
 .panel-sidebar__version {
   margin: 0;
+  width: 100%;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;
+  text-align: center;
   text-transform: lowercase;
   color: var(--panel-muted);
   opacity: 0.85;
@@ -815,7 +870,8 @@ watch(
     gap: 0;
   }
 
-  .panel-sidebar--rail .panel-nav__link--parent {
+  .panel-sidebar--rail .panel-nav__link--parent,
+  .panel-sidebar--rail .panel-nav__group > summary {
     display: none;
   }
 

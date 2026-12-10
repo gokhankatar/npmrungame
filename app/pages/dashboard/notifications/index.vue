@@ -265,6 +265,14 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.ncenter {
+  width: 100%;
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.5rem 0.25rem 2rem;
+  box-sizing: border-box;
+}
+
 .ncenter__head {
   display: flex;
   flex-wrap: wrap;

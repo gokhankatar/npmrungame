@@ -16,6 +16,14 @@ import { isChannelOwner } from "~/utils/channelOwnerGames";
 import { canAccessAdminArea, isAppManager } from "~/utils/userRoles";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
+import {
+  normalizeSuggestionKind,
+  normalizeSuggestionPriority,
+  SUGGESTION_KINDS,
+  SUGGESTION_PRIORITIES,
+  type SuggestionKind,
+  type SuggestionPriority,
+} from "~/utils/managerOps";
 
 definePageMeta({
   layout: "panel",
@@ -50,6 +58,8 @@ type SuggestionRow = {
   displayName: string;
   email: string;
   text: string;
+  kind: SuggestionKind;
+  priority: SuggestionPriority;
   status: "new" | "read";
   createdAtMs: number | null;
 };
@@ -59,7 +69,15 @@ const saving = ref(false);
 const errorMsg = ref("");
 const okMsg = ref("");
 const draft = ref("");
+const draftKind = ref<SuggestionKind>("idea");
+const draftPriority = ref<SuggestionPriority>("medium");
 const items = ref<SuggestionRow[]>([]);
+const filterKind = ref<"all" | SuggestionKind>("all");
+
+const filteredItems = computed(() => {
+  if (filterKind.value === "all") return items.value;
+  return items.value.filter((r) => r.kind === filterKind.value);
+});
 
 async function guard() {
   const uid = _store.user?.uid;
@@ -95,6 +113,8 @@ async function loadInbox() {
         displayName: String(data.displayName || "Oyuncu"),
         email: String(data.email || ""),
         text: String(data.text || ""),
+        kind: normalizeSuggestionKind(data.kind),
+        priority: normalizeSuggestionPriority(data.priority),
         status: data.status === "read" ? "read" : "new",
         createdAtMs: typeof createdAtMs === "number" ? createdAtMs : null,
       };
@@ -125,10 +145,14 @@ async function submitSuggestion() {
       displayName: displayName.value,
       email: String(_store.user.email || ""),
       text,
+      kind: draftKind.value,
+      priority: draftPriority.value,
       status: "new",
       createdAt: serverTimestamp(),
     });
     draft.value = "";
+    draftKind.value = "idea";
+    draftPriority.value = "medium";
     okMsg.value = tx("panel.suggestions.sent");
   } catch (e: any) {
     errorMsg.value = e?.message || "Öneri gönderilemedi.";
@@ -209,6 +233,40 @@ watch(
 
     <!-- Yönetici formu -->
     <section v-if="isManager" class="sug__form-card">
+      <div class="sug__tags">
+        <div class="sug__tag-block">
+          <span class="sug__label">{{ tx("panel.suggestions.kindLabel") }}</span>
+          <div class="sug__seg">
+            <button
+              v-for="k in SUGGESTION_KINDS"
+              :key="k"
+              type="button"
+              class="sug__chip"
+              :class="{ 'sug__chip--on': draftKind === k }"
+              @click="draftKind = k"
+            >
+              {{ tx(`panel.suggestions.kind.${k}`) }}
+            </button>
+          </div>
+        </div>
+        <div class="sug__tag-block">
+          <span class="sug__label">{{
+            tx("panel.suggestions.priorityLabel")
+          }}</span>
+          <div class="sug__seg">
+            <button
+              v-for="p in SUGGESTION_PRIORITIES"
+              :key="p"
+              type="button"
+              class="sug__chip"
+              :class="{ 'sug__chip--on': draftPriority === p }"
+              @click="draftPriority = p"
+            >
+              {{ tx(`panel.suggestions.priority.${p}`) }}
+            </button>
+          </div>
+        </div>
+      </div>
       <label class="sug__label" for="sug-text">{{
         tx("panel.suggestions.textareaLabel")
       }}</label>
@@ -355,48 +413,86 @@ watch(
           {{ tx("panel.suggestions.refresh") }}
         </button>
       </div>
-      <ul v-else class="sug__list">
-        <li
-          v-for="row in items"
-          :key="row.id"
-          class="sug__item"
-          :class="{ 'sug__item--new': row.status === 'new' }"
-        >
-          <div class="sug__item-head">
-            <div>
-              <strong>{{ row.displayName }}</strong>
-              <small>{{ row.email || row.uid }}</small>
-            </div>
-            <div class="sug__item-meta">
-              <span
-                class="sug__status"
-                :data-status="row.status"
-              >
-                {{
-                  row.status === "new"
-                    ? tx("panel.suggestions.statusNew")
-                    : tx("panel.suggestions.statusRead")
-                }}
-              </span>
-              <time>{{ formatWhen(row.createdAtMs) }}</time>
-            </div>
-          </div>
-          <p class="sug__text">{{ row.text }}</p>
+      <template v-else>
+        <div class="sug__filters">
           <button
-            v-if="row.status === 'new'"
             type="button"
-            class="sug__mark"
-            @click="markRead(row)"
+            class="sug__chip"
+            :class="{ 'sug__chip--on': filterKind === 'all' }"
+            @click="filterKind = 'all'"
           >
-            {{ tx("panel.suggestions.markRead") }}
+            {{ tx("panel.suggestions.filterAll") }}
           </button>
-        </li>
-      </ul>
+          <button
+            v-for="k in SUGGESTION_KINDS"
+            :key="k"
+            type="button"
+            class="sug__chip"
+            :class="{ 'sug__chip--on': filterKind === k }"
+            @click="filterKind = k"
+          >
+            {{ tx(`panel.suggestions.kind.${k}`) }}
+          </button>
+        </div>
+        <p v-if="!filteredItems.length" class="sug__filter-empty">
+          {{ tx("panel.suggestions.filterEmpty") }}
+        </p>
+        <ul v-else class="sug__list">
+          <li
+            v-for="row in filteredItems"
+            :key="row.id"
+            class="sug__item"
+            :class="{ 'sug__item--new': row.status === 'new' }"
+          >
+            <div class="sug__item-head">
+              <div>
+                <strong>{{ row.displayName }}</strong>
+                <small>{{ row.email || row.uid }}</small>
+                <div class="sug__badges">
+                  <span class="sug__badge" :data-kind="row.kind">{{
+                    tx(`panel.suggestions.kind.${row.kind}`)
+                  }}</span>
+                  <span class="sug__badge" :data-priority="row.priority">{{
+                    tx(`panel.suggestions.priority.${row.priority}`)
+                  }}</span>
+                </div>
+              </div>
+              <div class="sug__item-meta">
+                <span class="sug__status" :data-status="row.status">
+                  {{
+                    row.status === "new"
+                      ? tx("panel.suggestions.statusNew")
+                      : tx("panel.suggestions.statusRead")
+                  }}
+                </span>
+                <time>{{ formatWhen(row.createdAtMs) }}</time>
+              </div>
+            </div>
+            <p class="sug__text">{{ row.text }}</p>
+            <button
+              v-if="row.status === 'new'"
+              type="button"
+              class="sug__mark"
+              @click="markRead(row)"
+            >
+              {{ tx("panel.suggestions.markRead") }}
+            </button>
+          </li>
+        </ul>
+      </template>
     </template>
   </div>
 </template>
 
 <style scoped>
+.sug {
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.5rem 0.25rem 2rem;
+  box-sizing: border-box;
+}
+
 .sug__head {
   display: flex;
   flex-wrap: wrap;
@@ -460,6 +556,111 @@ watch(
   background:
     radial-gradient(120% 90% at 0% 0%, rgba(251, 191, 36, 0.1), transparent 55%),
     var(--panel-card, #0c1220);
+}
+
+.sug__tags {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .sug__tags {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.sug__tag-block {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.sug__seg,
+.sug__filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sug__filters {
+  margin-bottom: 0.85rem;
+}
+
+.sug__filter-empty {
+  margin: 0.5rem 0 0;
+  padding: 1.25rem;
+  border-radius: 0.85rem;
+  border: 1px dashed var(--panel-border, rgb(15 23 42 / 0.2));
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.9rem;
+  font-weight: 650;
+  text-align: center;
+}
+
+.sug__chip {
+  min-height: 2rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.2));
+  background: var(--panel-soft, #1a2333);
+  color: var(--panel-muted, #94a3b8);
+  font: inherit;
+  font-size: 0.76rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.sug__chip--on {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.sug__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.4rem;
+}
+
+.sug__badge {
+  display: inline-flex;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.sug__badge[data-kind="bug"] {
+  color: #fca5a5;
+  border-color: rgba(252, 165, 165, 0.35);
+  background: rgba(252, 165, 165, 0.1);
+}
+
+.sug__badge[data-kind="idea"] {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.35);
+  background: rgba(251, 191, 36, 0.1);
+}
+
+.sug__badge[data-priority="high"] {
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.4);
+  background: rgba(251, 113, 133, 0.12);
+}
+
+.sug__badge[data-priority="medium"] {
+  color: #93c5fd;
+  border-color: rgba(96, 165, 250, 0.35);
+  background: rgba(96, 165, 250, 0.1);
+}
+
+.sug__badge[data-priority="low"] {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.3);
+  background: rgba(148, 163, 184, 0.08);
 }
 
 .sug__label {

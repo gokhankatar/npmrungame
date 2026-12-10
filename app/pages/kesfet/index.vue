@@ -1,7 +1,12 @@
 <script setup lang="ts">
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import { useDiscoverSocial } from "~/composables/useDiscoverSocial";
+import { useDiscoverModeration } from "~/composables/useDiscoverModeration";
 import { useFriendInbox } from "~/composables/useFriendInbox";
+import store from "~/store/store";
+import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { isAppManager } from "~/utils/userRoles";
+import { useUserProfile } from "~/composables/useUserProfile";
 
 definePageMeta({
   layout: false,
@@ -24,11 +29,29 @@ const {
   friendRequestsIn,
   achievements,
   completedCount,
+  canModerate,
   loadDiscover,
   sendFriendRequest,
   acceptFriend,
   removeFriend,
 } = useDiscoverSocial();
+
+const {
+  busy: modBusy,
+  hidePlayer,
+  unhidePlayer,
+  reportPlayer,
+  clearReportsFor,
+  setFeatured,
+  setWeekScore,
+} = useDiscoverModeration();
+
+const _store = store();
+const { displayName } = useUserProfile();
+const isOwner = computed(() => isChannelOwner(_store.user?.uid));
+const isManager = computed(() =>
+  isAppManager(_store.user?.uid, _store.user?.role)
+);
 
 const busyUid = ref<string | null>(null);
 const toast = ref("");
@@ -38,6 +61,13 @@ const liveCount = computed(() => liveNow.value.length);
 const playerCount = computed(() => players.value.length);
 const trophyHunterCount = computed(
   () => achievements.value.filter((a) => a.kind === "psn_level").length
+);
+
+const featuredPlayer = computed(() =>
+  players.value.find((p) => p.isFeatured) || null
+);
+const weekScorePlayer = computed(() =>
+  players.value.find((p) => p.isWeekScore) || null
 );
 
 function feedLabel(type: string) {
@@ -86,6 +116,43 @@ async function onFriendAction(
     showToast("İşlem başarısız — giriş yapıp tekrar dene");
   } finally {
     busyUid.value = null;
+  }
+}
+
+async function onModAction(
+  uid: string,
+  action: "hide" | "unhide" | "report" | "clearReport" | "feature" | "unfeature" | "week" | "unweek"
+) {
+  if (!canModerate.value || !meUid.value) return;
+  try {
+    if (action === "hide") {
+      await hidePlayer(uid);
+      showToast("Oyuncu gizlendi (bayrak)");
+    } else if (action === "unhide") {
+      await unhidePlayer(uid);
+      showToast("Gizlilik kaldırıldı");
+    } else if (action === "report") {
+      await reportPlayer(uid, meUid.value, displayName.value, "");
+      showToast("Bildirim işaretlendi");
+    } else if (action === "clearReport") {
+      await clearReportsFor(uid);
+      showToast("Bildirim temizlendi");
+    } else if (action === "feature") {
+      await setFeatured(uid);
+      showToast("Öne çıkan oyuncu seçildi");
+    } else if (action === "unfeature") {
+      await setFeatured(null);
+      showToast("Öne çıkan kaldırıldı");
+    } else if (action === "week") {
+      await setWeekScore(uid);
+      showToast("Haftanın skoru seçildi");
+    } else if (action === "unweek") {
+      await setWeekScore(null);
+      showToast("Haftanın skoru kaldırıldı");
+    }
+    await loadDiscover();
+  } catch {
+    showToast("Moderasyon kaydı yazılamadı");
   }
 }
 
@@ -424,6 +491,69 @@ onMounted(() => {
         </section>
 
         <section
+          v-if="featuredPlayer || weekScorePlayer"
+          class="disc__section disc__section--pins"
+          aria-labelledby="disc-pins"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-pins" class="disc__h2">Topluluk</h2>
+            <p class="disc__section-lead">
+              Haftanın skoru ve öne çıkan oyuncu
+            </p>
+          </div>
+          <div class="disc__pins">
+            <article
+              v-if="featuredPlayer"
+              class="disc__pin disc__pin--featured"
+            >
+              <span class="disc__pin-tag">Öne çıkan</span>
+              <img
+                v-if="featuredPlayer.photoURL"
+                :src="featuredPlayer.photoURL"
+                alt=""
+                class="disc__av disc__av--lg"
+              />
+              <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                featuredPlayer.displayName.slice(0, 1)
+              }}</span>
+              <div>
+                <strong>{{ featuredPlayer.displayName }}</strong>
+                <p v-if="featuredPlayer.playerCardScore != null">
+                  Skor {{ featuredPlayer.playerCardScore
+                  }}<template v-if="featuredPlayer.playerCardGrade"
+                    >/{{ featuredPlayer.playerCardGrade }}</template
+                  >
+                </p>
+              </div>
+            </article>
+            <article
+              v-if="weekScorePlayer"
+              class="disc__pin disc__pin--week"
+            >
+              <span class="disc__pin-tag">Haftanın skoru</span>
+              <img
+                v-if="weekScorePlayer.photoURL"
+                :src="weekScorePlayer.photoURL"
+                alt=""
+                class="disc__av disc__av--lg"
+              />
+              <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                weekScorePlayer.displayName.slice(0, 1)
+              }}</span>
+              <div>
+                <strong>{{ weekScorePlayer.displayName }}</strong>
+                <p v-if="weekScorePlayer.playerCardScore != null">
+                  Skor {{ weekScorePlayer.playerCardScore
+                  }}<template v-if="weekScorePlayer.playerCardGrade"
+                    >/{{ weekScorePlayer.playerCardGrade }}</template
+                  >
+                </p>
+              </div>
+            </article>
+          </div>
+        </section>
+
+        <section
           class="disc__section disc__section--players"
           aria-labelledby="disc-players"
         >
@@ -438,7 +568,11 @@ onMounted(() => {
               v-for="(p, i) in players"
               :key="p.uid"
               class="disc__card"
-              :class="{ 'disc__card--live': !!p.playingNow }"
+              :class="{
+                'disc__card--live': !!p.playingNow,
+                'disc__card--hidden': p.modHidden,
+                'disc__card--featured': p.isFeatured,
+              }"
               :style="{ '--i': i }"
             >
               <div
@@ -458,6 +592,12 @@ onMounted(() => {
                 <em>#{{ i + 1 }}</em>
                 <strong>{{ p.playerCardScore }}</strong>
                 <span v-if="p.playerCardGrade">{{ p.playerCardGrade }}</span>
+              </div>
+              <div v-if="p.isFeatured || p.isWeekScore || p.modHidden || p.modReported" class="disc__flags">
+                <span v-if="p.isFeatured" class="disc__flag disc__flag--feat">Öne çıkan</span>
+                <span v-if="p.isWeekScore" class="disc__flag disc__flag--week">Haftanın skoru</span>
+                <span v-if="p.modHidden" class="disc__flag disc__flag--hide">Gizli</span>
+                <span v-if="p.modReported" class="disc__flag disc__flag--report">Bildirildi</span>
               </div>
               <div class="disc__card-head">
                 <img
@@ -569,16 +709,103 @@ onMounted(() => {
                   <v-icon icon="mdi-check" size="16" />
                   İsteği kabul et
                 </button>
-                <button
+                <NuxtLink
                   v-else
-                  type="button"
+                  :to="`/oyuncu/${p.uid}`"
                   class="disc__btn disc__btn--friends"
-                  :disabled="busyUid === p.uid"
-                  @click="onFriendAction(p.uid, 'cancel')"
                 >
                   <v-icon icon="mdi-account-check" size="16" />
                   Arkadaşlar
+                </NuxtLink>
+              </div>
+
+              <div
+                v-if="canModerate && (isManager || isOwner)"
+                class="disc__mod"
+              >
+                <button
+                  v-if="!p.modHidden"
+                  type="button"
+                  class="disc__mod-btn"
+                  :disabled="modBusy"
+                  title="Keşfet’ten gizle (bayrak)"
+                  @click="onModAction(p.uid, 'hide')"
+                >
+                  <v-icon icon="mdi-eye-off-outline" size="15" />
+                  Gizle
                 </button>
+                <button
+                  v-else
+                  type="button"
+                  class="disc__mod-btn"
+                  :disabled="modBusy"
+                  @click="onModAction(p.uid, 'unhide')"
+                >
+                  <v-icon icon="mdi-eye-outline" size="15" />
+                  Göster
+                </button>
+                <button
+                  v-if="!p.modReported"
+                  type="button"
+                  class="disc__mod-btn"
+                  :disabled="modBusy"
+                  @click="onModAction(p.uid, 'report')"
+                >
+                  <v-icon icon="mdi-flag-outline" size="15" />
+                  Bildir
+                </button>
+                <button
+                  v-else-if="isOwner"
+                  type="button"
+                  class="disc__mod-btn"
+                  :disabled="modBusy"
+                  @click="onModAction(p.uid, 'clearReport')"
+                >
+                  <v-icon icon="mdi-flag-remove-outline" size="15" />
+                  Bildirimi temizle
+                </button>
+                <template v-if="isOwner">
+                  <button
+                    v-if="!p.isFeatured"
+                    type="button"
+                    class="disc__mod-btn disc__mod-btn--pin"
+                    :disabled="modBusy"
+                    @click="onModAction(p.uid, 'feature')"
+                  >
+                    <v-icon icon="mdi-pin-outline" size="15" />
+                    Öne çıkar
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="disc__mod-btn disc__mod-btn--pin"
+                    :disabled="modBusy"
+                    @click="onModAction(p.uid, 'unfeature')"
+                  >
+                    <v-icon icon="mdi-pin-off-outline" size="15" />
+                    Pin kaldır
+                  </button>
+                  <button
+                    v-if="!p.isWeekScore"
+                    type="button"
+                    class="disc__mod-btn disc__mod-btn--pin"
+                    :disabled="modBusy"
+                    @click="onModAction(p.uid, 'week')"
+                  >
+                    <v-icon icon="mdi-star-outline" size="15" />
+                    Haftanın skoru
+                  </button>
+                  <button
+                    v-else
+                    type="button"
+                    class="disc__mod-btn disc__mod-btn--pin"
+                    :disabled="modBusy"
+                    @click="onModAction(p.uid, 'unweek')"
+                  >
+                    <v-icon icon="mdi-star-off-outline" size="15" />
+                    Skor pin kaldır
+                  </button>
+                </template>
               </div>
             </article>
           </div>
@@ -1540,6 +1767,160 @@ onMounted(() => {
   padding-top: 0.15rem;
 }
 
+.disc__card--hidden {
+  opacity: 0.72;
+  border-style: dashed;
+}
+
+.disc__card--featured {
+  border-color: rgba(251, 191, 36, 0.4);
+}
+
+.disc__flags {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.disc__flag {
+  display: inline-flex;
+  padding: 0.12rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  border: 1px solid transparent;
+}
+
+.disc__flag--feat {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.4);
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.disc__flag--week {
+  color: #a7f3d0;
+  border-color: rgba(52, 211, 153, 0.4);
+  background: rgba(52, 211, 153, 0.12);
+}
+
+.disc__flag--hide {
+  color: #94a3b8;
+  border-color: rgba(148, 163, 184, 0.35);
+  background: rgba(148, 163, 184, 0.1);
+}
+
+.disc__flag--report {
+  color: #fda4af;
+  border-color: rgba(251, 113, 133, 0.4);
+  background: rgba(251, 113, 133, 0.12);
+}
+
+.disc__mod {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  margin-top: 0.35rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+}
+
+.disc__mod-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 1.7rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(8, 12, 20, 0.55);
+  color: var(--disc-muted);
+  font: inherit;
+  font-size: 0.68rem;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.disc__mod-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.disc__mod-btn--pin {
+  color: #fde68a;
+  border-color: rgba(251, 191, 36, 0.3);
+}
+
+.disc__pins {
+  display: grid;
+  gap: 0.75rem;
+}
+
+@media (min-width: 720px) {
+  .disc__pins {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.disc__pin {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 1.35rem 1.1rem 1rem;
+  border-radius: 1.1rem;
+  border: 1px solid var(--disc-line);
+  background: var(--disc-card);
+  backdrop-filter: blur(8px);
+}
+
+.disc__pin--featured {
+  border-color: rgba(251, 191, 36, 0.35);
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(251, 191, 36, 0.12), transparent 55%),
+    var(--disc-card);
+}
+
+.disc__pin--week {
+  border-color: rgba(52, 211, 153, 0.35);
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(52, 211, 153, 0.12), transparent 55%),
+    var(--disc-card);
+}
+
+.disc__pin-tag {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.65rem;
+  font-size: 0.64rem;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+  color: var(--disc-muted);
+}
+
+.disc__pin--featured .disc__pin-tag {
+  color: #fde68a;
+}
+
+.disc__pin--week .disc__pin-tag {
+  color: #a7f3d0;
+}
+
+.disc__pin strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 850;
+}
+
+.disc__pin p {
+  margin: 0.2rem 0 0;
+  color: var(--disc-muted);
+  font-size: 0.78rem;
+  font-weight: 650;
+}
+
 .disc__av {
   width: 2.35rem;
   height: 2.35rem;
@@ -1595,6 +1976,8 @@ onMounted(() => {
   font: inherit;
   font-size: 0.82rem;
   font-weight: 780;
+  text-decoration: none;
+  box-sizing: border-box;
   cursor: pointer;
   transition:
     background 0.15s ease,
