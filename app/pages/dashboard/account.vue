@@ -1095,9 +1095,13 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 <style scoped>
 .account-page {
-  max-width: 44rem;
+  width: 100%;
+  max-width: min(44rem, 100%);
   margin: 0 auto;
-  padding: 0.25rem 0.35rem 2rem;
+  padding: 0.25rem 0 2rem;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: clip;
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -1134,6 +1138,42 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   border: 1px solid var(--panel-card-border, rgb(255 255 255 / 0.08));
   background: var(--panel-card, #0c1220);
   box-shadow: var(--panel-card-shadow, none);
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+@media (max-width: 520px) {
+  .account-card {
+    padding: 1rem 0.9rem;
+    border-radius: 0.95rem;
+  }
+
+  .account-avatar-row {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .account-avatar-actions {
+    width: 100%;
+  }
+
+  .account-avatar-actions .account-btn {
+    flex: 1 1 auto;
+  }
+
+  .account-platform__head {
+    flex-wrap: wrap;
+  }
+
+  .account-platform__actions {
+    width: 100%;
+  }
+
+  .account-platform__actions .account-btn {
+    width: 100%;
+  }
 }
 
 .account-card__title {
@@ -1152,18 +1192,25 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 .account-avatar-copy {
   min-width: 0;
   flex: 1;
+  max-width: 100%;
 }
 
 .account-avatar-copy h2 {
   margin: 0;
   font-size: 1.05rem;
   font-weight: 800;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-avatar-copy > p {
   margin: 0.2rem 0 0.75rem;
   font-size: 0.82rem;
   color: #94a3b8;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .account-avatar-actions {
@@ -1207,9 +1254,13 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   font-size: 0.78rem;
   font-weight: 700;
   color: var(--panel-muted, #94a3b8);
+  min-width: 0;
 }
 
 .account-field input {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.12));
   border-radius: 0.75rem;
   background: var(--panel-soft, rgb(0 0 0 / 0.25));

@@ -116,16 +116,23 @@ function goHome() {
   align-items: center;
   gap: 0.55rem;
   max-width: 16rem;
-  padding: 0.25rem 0.45rem 0.25rem 0.25rem;
+  padding: 0.2rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
   border-radius: 999px;
   background: rgb(255 255 255 / 0.03);
   color: inherit;
   font: inherit;
   cursor: pointer;
+  flex-shrink: 0;
   transition:
     background 0.15s ease,
     border-color 0.15s ease;
+}
+
+@media (min-width: 720px) {
+  .ppm__trigger {
+    padding: 0.25rem 0.45rem 0.25rem 0.25rem;
+  }
 }
 
 .ppm__trigger:hover {

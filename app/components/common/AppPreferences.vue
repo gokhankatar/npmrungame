@@ -428,7 +428,8 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 0.5rem;
+  gap: 0.3rem;
+  flex-shrink: 0;
 }
 
 .prefs-dd__wrap {
@@ -438,21 +439,35 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 .prefs-dd__trigger {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
-  min-height: 2.25rem;
-  padding: 0 0.75rem;
+  gap: 0.35rem;
+  min-height: 2.05rem;
+  min-width: 2.05rem;
+  padding: 0 0.45rem;
   border-radius: 0.55rem;
   border: 1px solid rgb(255 255 255 / 0.14);
   background: rgb(15 23 42 / 0.55);
   color: #e8eef7;
   font: inherit;
-  font-size: 0.875rem;
+  font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
   transition:
     border-color 0.15s ease,
     background 0.15s ease,
     color 0.15s ease;
+}
+
+@media (min-width: 640px) {
+  .prefs-dd {
+    gap: 0.5rem;
+  }
+
+  .prefs-dd__trigger {
+    min-height: 2.25rem;
+    padding: 0 0.75rem;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+  }
 }
 
 .prefs-dd__trigger:hover {

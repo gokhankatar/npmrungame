@@ -446,9 +446,13 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 
 <style scoped>
 .dash-home {
-  max-width: 72rem;
+  width: 100%;
+  max-width: min(72rem, 100%);
   margin: 0 auto;
-  padding: 0.35rem 0.35rem 2rem;
+  padding: 0.35rem 0 2rem;
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-x: clip;
 }
 
 .dash-home__head-row {
@@ -457,6 +461,18 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   justify-content: space-between;
   gap: 1rem 1.25rem;
   flex-wrap: wrap;
+}
+
+@media (max-width: 520px) {
+  .dash-home__head-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .dash-home__share-btn {
+    width: 100%;
+    justify-content: flex-start;
+  }
 }
 
 .dash-home__title {

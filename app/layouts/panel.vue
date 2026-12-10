@@ -144,14 +144,16 @@ watch(
       <div class="panel-appbar__right">
         <NuxtLink
           to="/"
-          class="panel-icon-btn"
+          class="panel-icon-btn panel-icon-btn--home"
           :aria-label="tx('panel.profile.home')"
           :title="tx('panel.profile.home')"
         >
           <v-icon icon="mdi-home-outline" size="20" />
         </NuxtLink>
         <PanelNotifyBell />
-        <CommonAppPreferences variant="dropdown" />
+        <div class="panel-appbar__prefs">
+          <CommonAppPreferences variant="dropdown" />
+        </div>
         <PanelProfileMenu />
       </div>
     </header>
@@ -267,6 +269,9 @@ watch(
       </nav>
 
       <div class="panel-sidebar__foot">
+        <div class="panel-sidebar__prefs">
+          <CommonAppPreferences variant="inline" />
+        </div>
         <p class="panel-sidebar__version" title="npmrungame v1.0.0">
           v1.3
         </p>
@@ -302,6 +307,8 @@ watch(
   --panel-appbar-h: 3.65rem;
   min-height: 100vh;
   min-height: 100dvh;
+  max-width: 100%;
+  overflow-x: clip;
   background: var(--panel-bg);
   color: var(--panel-text);
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
@@ -335,13 +342,18 @@ watch(
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 0.65rem;
+  gap: 0.45rem;
   height: var(--panel-appbar-h);
-  padding: 0 1rem 0 0.85rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0 0.65rem 0 0.55rem;
   border-bottom: 1px solid var(--panel-border);
   background: rgb(12 18 32 / 0.92);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
+  overflow: hidden;
 }
 
 .panel-shell[data-theme="light"] .panel-appbar {
@@ -358,16 +370,19 @@ watch(
 .panel-appbar__right {
   display: inline-flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: 0.3rem;
   flex: 0 0 auto;
   margin-left: auto;
+  min-width: 0;
 }
 
 .panel-brand--bar {
-  flex: 0 0 auto;
+  flex: 1 1 auto;
+  min-width: 0;
   margin: 0;
   justify-content: flex-start;
   order: 0;
+  overflow: hidden;
 }
 
 .panel-icon-btn {
@@ -437,8 +452,12 @@ watch(
 }
 
 .panel-brand--bar .panel-brand__title {
-  font-size: clamp(1.05rem, 2vw, 1.28rem);
+  font-size: clamp(0.92rem, 2vw, 1.28rem);
   letter-spacing: 0.04em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 100%;
 }
 
 .panel-brand__sub {
@@ -449,8 +468,39 @@ watch(
   color: var(--panel-muted);
 }
 
+@media (max-width: 720px) {
+  /* Dil/tema appbar’da taşıyor → sidebar’da */
+  .panel-appbar__prefs {
+    display: none;
+  }
+}
+
 @media (max-width: 520px) {
   .panel-brand__sub {
+    display: none;
+  }
+
+  .panel-appbar {
+    gap: 0.3rem;
+    padding: 0 0.45rem 0 0.4rem;
+  }
+
+  .panel-appbar__right {
+    gap: 0.25rem;
+  }
+
+  .panel-icon-btn {
+    width: 2.05rem;
+    height: 2.05rem;
+  }
+
+  .panel-icon-btn--home {
+    display: none;
+  }
+}
+
+@media (max-width: 380px) {
+  .panel-brand--bar .panel-brand__wordmark {
     display: none;
   }
 }
@@ -685,10 +735,14 @@ watch(
 .panel-sidebar__foot {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 0.35rem;
+  align-items: stretch;
+  gap: 0.55rem;
   padding: 0.85rem 1rem;
   border-top: 1px solid var(--panel-border);
+}
+
+.panel-sidebar__prefs {
+  width: 100%;
 }
 
 .panel-sidebar__version {
@@ -705,8 +759,18 @@ watch(
 .panel-main {
   min-height: calc(100vh - var(--panel-appbar-h));
   min-height: calc(100dvh - var(--panel-appbar-h));
-  padding: 0.75rem 0.5rem 2rem;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 0.75rem 0.65rem 2rem;
+  overflow-x: clip;
   transition: margin-left 0.2s ease;
+}
+
+@media (max-width: 520px) {
+  .panel-main {
+    padding: 0.65rem 0.7rem 2rem;
+  }
 }
 
 @media (min-width: 1024px) {
