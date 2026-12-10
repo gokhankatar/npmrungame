@@ -1,3 +1,4 @@
+import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
 import { requireSteamId, steamGet } from "../../utils/steamApi";
 
 type SummaryResponse = {
@@ -14,19 +15,32 @@ type SummaryResponse = {
   };
 };
 
+const TTL_SEC = 120; // 2 dk
+
 export default defineEventHandler(async (event) => {
-  const steamId = requireSteamId(getQuery(event).steamId);
+  const query = getQuery(event);
+  const steamId = requireSteamId(query.steamId);
+  const fresh = wantsFresh(query as Record<string, unknown>);
 
   try {
-    const data = await steamGet<SummaryResponse>(
-      "/ISteamUser/GetPlayerSummaries/v0002/",
-      { steamids: steamId }
+    const { data, cache } = await cached(
+      cacheKeys.steamSummary(steamId),
+      TTL_SEC,
+      async () => {
+        const raw = await steamGet<SummaryResponse>(
+          "/ISteamUser/GetPlayerSummaries/v0002/",
+          { steamids: steamId }
+        );
+        return {
+          success: true as const,
+          data: raw.response?.players?.[0] || null,
+        };
+      },
+      { fresh }
     );
 
-    return {
-      success: true,
-      data: data.response?.players?.[0] || null,
-    };
+    setHeader(event, "X-Cache", cache);
+    return data;
   } catch (error: any) {
     throw createError({
       statusCode: error?.statusCode || 500,

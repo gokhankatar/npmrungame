@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
     expiresAt?: number | null;
     npCommunicationId?: string;
     npServiceName?: string | null;
+    lang?: string | null;
   }>(event);
 
   const tokens = readPsnTokensFromBody(body);
@@ -20,7 +21,8 @@ export default defineEventHandler(async (event) => {
     const { data, refreshed } = await fetchPsnTitleTrophies(
       tokens,
       String(body?.npCommunicationId || ""),
-      body?.npServiceName
+      body?.npServiceName,
+      body?.lang
     );
     return { success: true, data, refreshedToken: refreshed };
   } catch (error: any) {

@@ -10,7 +10,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const { linked, authBody, persistRefreshed } = usePsnAuth();
 
 const npCommunicationId = computed(() =>
@@ -143,6 +143,10 @@ watch(
   () => load(),
   { immediate: true }
 );
+
+watch(locale, () => {
+  if (linked.value) load();
+});
 </script>
 
 <template>

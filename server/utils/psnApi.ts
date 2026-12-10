@@ -19,6 +19,18 @@ export type PsnStoredTokens = {
   expiresAt?: number | null;
 };
 
+/** Panel dili → PSN Accept-Language (resmi kupa lokalizasyonu) */
+export function psnAcceptLanguage(lang?: string | null) {
+  const l = String(lang || "").trim().toLowerCase();
+  if (l === "en" || l.startsWith("en-")) return "en-US";
+  if (l === "tr" || l.startsWith("tr-")) return "tr-TR";
+  return "tr-TR";
+}
+
+function psnLangHeaders(lang?: string | null) {
+  return { "Accept-Language": psnAcceptLanguage(lang) } as const;
+}
+
 export type PsnAuthBundle = {
   accessToken: string;
   refreshed: {
@@ -304,16 +316,17 @@ export async function fetchPsnLinkProfile(accessToken: string) {
 
 export async function fetchPsnTitles(
   opts: PsnStoredTokens,
-  query?: { limit?: number; offset?: number }
+  query?: { limit?: number; offset?: number; lang?: string | null }
 ) {
   const limit = Math.min(800, Math.max(1, Number(query?.limit) || 100));
   const offset = Math.max(0, Number(query?.offset) || 0);
+  const headerOverrides = psnLangHeaders(query?.lang);
 
   return withAuthRetry(opts, async (accessToken) => {
     const res = await getUserTitles(
       { accessToken },
       "me",
-      { limit, offset }
+      { limit, offset, headerOverrides }
     );
     const titles = (res?.trophyTitles || []).map((t) => ({
       npCommunicationId: t.npCommunicationId,
@@ -339,16 +352,17 @@ export async function fetchPsnTitles(
 
 export async function fetchPsnPlayed(
   opts: PsnStoredTokens,
-  query?: { limit?: number; offset?: number }
+  query?: { limit?: number; offset?: number; lang?: string | null }
 ) {
   const limit = Math.min(200, Math.max(1, Number(query?.limit) || 50));
   const offset = Math.max(0, Number(query?.offset) || 0);
+  const headerOverrides = psnLangHeaders(query?.lang);
 
   return withAuthRetry(opts, async (accessToken) => {
     const res = await getUserPlayedGames(
       { accessToken },
       "me",
-      { limit, offset }
+      { limit, offset, headerOverrides }
     );
     const titles = (res?.titles || []).map((t: any) => ({
       titleId: String(t.titleId || ""),
@@ -372,10 +386,12 @@ export async function fetchPsnPlayed(
 export async function fetchPsnTitleTrophies(
   opts: PsnStoredTokens,
   npCommunicationId: string,
-  npServiceName?: string | null
+  npServiceName?: string | null,
+  lang?: string | null
 ) {
   const id = String(npCommunicationId || "").trim();
   if (!id) throw psnError("npCommunicationId gerekli");
+  const headerOverrides = psnLangHeaders(lang);
 
   return withAuthRetry(opts, async (accessToken) => {
     const auth = { accessToken };
@@ -383,16 +399,14 @@ export async function fetchPsnTitleTrophies(
       npServiceName === "trophy" || npServiceName === "trophy2"
         ? npServiceName
         : undefined;
+    const baseOpts = {
+      headerOverrides,
+      ...(service ? { npServiceName: service } : {}),
+    };
 
     const [defined, earned] = await Promise.all([
-      getTitleTrophies(auth, id, "all", service ? { npServiceName: service } : undefined),
-      getUserTrophiesEarnedForTitle(
-        auth,
-        "me",
-        id,
-        "all",
-        service ? { npServiceName: service } : undefined
-      ),
+      getTitleTrophies(auth, id, "all", baseOpts),
+      getUserTrophiesEarnedForTitle(auth, "me", id, "all", baseOpts),
     ]);
 
     const earnedMap = new Map(
@@ -447,4 +461,110 @@ export function readPsnTokensFromBody(body: any): PsnStoredTokens {
       : null,
     expiresAt: body?.expiresAt != null ? Number(body.expiresAt) : null,
   };
+}
+
+const PSN_WISHLIST_HASH =
+  "571149e8aa4d76af7dd33b92e1d6f8f828ebc5fa8f0f6bf51a8324a0e6d71324";
+
+export type PsnWishlistItem = {
+  productId: string;
+  name: string;
+  platforms: string[];
+  imageUrl: string | null;
+  discountPct: number;
+  basePrice: string | null;
+  discountedPrice: string | null;
+  classification: string | null;
+};
+
+function parseDiscountPct(raw: unknown) {
+  const m = String(raw || "").match(/-?\s*(\d+)\s*%/);
+  return m ? Math.max(0, Math.min(100, Number(m[1]))) : 0;
+}
+
+/**
+ * PlayStation Store wishlist (yalnızca token sahibi hesap).
+ * Resmi psn-api’de yok — Store GraphQL persisted query.
+ */
+export async function fetchPsnWishlist(
+  opts: PsnStoredTokens,
+  query?: { lang?: string | null; limit?: number }
+) {
+  const limit = Math.min(48, Math.max(1, Number(query?.limit) || 24));
+  const headerOverrides = {
+    ...psnLangHeaders(query?.lang),
+    "apollographql-client-name": "PlayStationApp-Android",
+    "content-type": "application/json",
+  } as const;
+
+  return withAuthRetry(opts, async (accessToken) => {
+    const extensions = JSON.stringify({
+      persistedQuery: { version: 1, sha256Hash: PSN_WISHLIST_HASH },
+    });
+    const res = await $fetch<{
+      data?: {
+        storeWishlist?: Array<{
+          id?: string;
+          name?: string;
+          platforms?: string[];
+          boxArt?: { url?: string } | null;
+          price?: {
+            basePrice?: string | null;
+            discountedPrice?: string | null;
+            discountText?: string | null;
+          } | null;
+          storeDisplayClassification?: string | null;
+          localizedStoreDisplayClassification?: string | null;
+        }>;
+      };
+      errors?: Array<{ message?: string }>;
+    }>("https://m.np.playstation.com/api/graphql/v1/op", {
+      method: "GET",
+      query: {
+        operationName: "metGetStoreWishlist",
+        variables: "{}",
+        extensions,
+      },
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        ...headerOverrides,
+      },
+      timeout: 20_000,
+    });
+
+    if (res?.errors?.length) {
+      throw new Error(
+        res.errors.map((e) => e.message).filter(Boolean).join("; ") ||
+          "PSN wishlist GraphQL hatası"
+      );
+    }
+
+    const rows = res?.data?.storeWishlist || [];
+    const items: PsnWishlistItem[] = rows
+      .map((p) => {
+        const productId = String(p?.id || "").trim();
+        const name = String(p?.name || "").trim();
+        if (!productId || !name) return null;
+        return {
+          productId,
+          name,
+          platforms: Array.isArray(p.platforms)
+            ? p.platforms.map(String).filter(Boolean)
+            : [],
+          imageUrl: p.boxArt?.url ? String(p.boxArt.url) : null,
+          discountPct: parseDiscountPct(p.price?.discountText),
+          basePrice: p.price?.basePrice ? String(p.price.basePrice) : null,
+          discountedPrice: p.price?.discountedPrice
+            ? String(p.price.discountedPrice)
+            : null,
+          classification:
+            p.localizedStoreDisplayClassification ||
+            p.storeDisplayClassification ||
+            null,
+        } satisfies PsnWishlistItem;
+      })
+      .filter(Boolean) as PsnWishlistItem[];
+
+    return { items: items.slice(0, limit), total: items.length };
+  });
 }

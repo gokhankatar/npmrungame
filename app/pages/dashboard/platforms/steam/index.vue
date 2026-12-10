@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { toPng } from "html-to-image";
+import * as Sentry from "@sentry/nuxt";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import SteamAchievementsPanel from "~/components/panel/SteamAchievementsPanel.vue";
@@ -16,6 +18,11 @@ import {
   enrichSteamCoversFromStore,
   steamPortraitSrc,
 } from "~/utils/steamCover";
+import {
+  calendarYearBounds,
+  steamYearTouch,
+} from "~/utils/platformYearTouch";
+import { scorePsnYear } from "~/utils/psnYearScore";
 
 definePageMeta({
   layout: "panel",
@@ -553,6 +560,196 @@ onMounted(() => {
     tab.value = q;
   }
 });
+
+const cardYear = computed(() => new Date().getFullYear());
+const yearPlay = computed(() => steamYearTouch(library.value, cardYear.value));
+const cardBuilding = ref(false);
+const cardScanProgress = ref("");
+const cardExportRef = ref<HTMLElement | null>(null);
+const cardCoverDataUrl = ref("");
+const cardAvatarDataUrl = ref("");
+const cardSteamAch = ref({ unlocked: 0, platinums: 0 });
+
+const yearScore = computed(() =>
+  scorePsnYear({
+    yearHours: yearPlay.value.hoursApprox,
+    gamesTouched: yearPlay.value.gamesTouched,
+    trophies: {
+      bronze: cardSteamAch.value.unlocked,
+      silver: 0,
+      gold: 0,
+      platinum: cardSteamAch.value.platinums,
+    },
+  })
+);
+
+const yearScoreGradeLabel = computed(() => {
+  const g = yearScore.value.grade;
+  if (g === "S") return tx("panel.psn.cardGradeS");
+  if (g === "A") return tx("panel.psn.cardGradeA");
+  if (g === "B") return tx("panel.psn.cardGradeB");
+  if (g === "C") return tx("panel.psn.cardGradeC");
+  return tx("panel.psn.cardGradeD");
+});
+
+const cardPersona = computed(
+  () => summary.value?.personaname || tx("panel.steam.title")
+);
+
+async function remoteToDataUrl(url: string) {
+  const u = String(url || "").trim();
+  if (!u) return "";
+  if (u.startsWith("data:") || u.startsWith("/media/")) return u;
+  const proxy = `/api/img-proxy?url=${encodeURIComponent(u)}`;
+  try {
+    const res = await fetch(proxy);
+    if (!res.ok) return "";
+    const blob = await res.blob();
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ""));
+      reader.onerror = () => resolve("");
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return "";
+  }
+}
+
+function waitImg(el: HTMLImageElement | null) {
+  if (!el) return Promise.resolve();
+  if (el.complete && el.naturalWidth) return Promise.resolve();
+  return new Promise<void>((resolve) => {
+    const done = () => resolve();
+    el.addEventListener("load", done, { once: true });
+    el.addEventListener("error", done, { once: true });
+    setTimeout(done, 2500);
+  });
+}
+
+async function scanSteamYearAchievementsForCard() {
+  cardSteamAch.value = { unlocked: 0, platinums: 0 };
+  const { startSec, endSec } = calendarYearBounds(cardYear.value);
+  const candidates = [...library.value]
+    .filter((g) => {
+      const lp = Number(g.lastPlayed || 0);
+      return lp >= startSec && lp < endSec;
+    })
+    .sort(
+      (a, b) =>
+        Number(b.playtimeForeverMin || 0) - Number(a.playtimeForeverMin || 0)
+    )
+    .slice(0, 28);
+
+  if (!candidates.length) return;
+
+  let unlocked = 0;
+  let platinums = 0;
+  let done = 0;
+  const total = candidates.length;
+  const queue = [...candidates];
+  const concurrency = 3;
+
+  async function worker() {
+    while (queue.length) {
+      const g = queue.shift();
+      if (!g) return;
+      try {
+        const res = await $fetch<{
+          success: boolean;
+          data?: {
+            unlockedThisYear?: number;
+            isComplete?: boolean;
+            lastUnlockThisYear?: number;
+          } | null;
+        }>("/api/steam/player-achievements", {
+          query: {
+            steamId: steamId.value,
+            appId: g.appId,
+            summary: "1",
+            year: cardYear.value,
+          },
+        });
+        if (res?.success && res.data) {
+          unlocked += Number(res.data.unlockedThisYear || 0);
+          if (
+            res.data.isComplete &&
+            Number(res.data.lastUnlockThisYear || 0) >= startSec
+          ) {
+            platinums += 1;
+          }
+        }
+      } catch {
+        /* ignore */
+      } finally {
+        done += 1;
+        cardScanProgress.value = `${done}/${total}`;
+      }
+    }
+  }
+
+  await Promise.all(
+    Array.from({ length: Math.min(concurrency, total) }, () => worker())
+  );
+  cardSteamAch.value = { unlocked, platinums };
+}
+
+async function buildPlayerCard() {
+  if (cardBuilding.value || !steamLinked.value) return;
+  cardBuilding.value = true;
+  cardScanProgress.value = "";
+  cardCoverDataUrl.value = "";
+  cardAvatarDataUrl.value = "";
+  cardSteamAch.value = { unlocked: 0, platinums: 0 };
+  try {
+    if (!library.value.length) await loadAll();
+    await scanSteamYearAchievementsForCard();
+    cardScanProgress.value = tx("panel.steam.cardBuilding");
+    const [cover, avatar] = await Promise.all([
+      remoteToDataUrl(bannerBg.value),
+      remoteToDataUrl(String(summary.value?.avatarfull || "")),
+    ]);
+    cardCoverDataUrl.value = cover;
+    cardAvatarDataUrl.value = avatar;
+    await nextTick();
+    const root = cardExportRef.value;
+    if (!root) return;
+    await Promise.all(
+      Array.from(root.querySelectorAll("img")).map((img) => waitImg(img))
+    );
+    await new Promise((r) => setTimeout(r, 60));
+    const exportH = Math.max(520, Math.ceil(root.getBoundingClientRect().height));
+    const dataUrl = await toPng(root, {
+      cacheBust: true,
+      pixelRatio: 2,
+      width: 720,
+      height: exportH,
+      backgroundColor: "#0b141c",
+      style: { transform: "none", left: "0", top: "0" },
+      skipFonts: true,
+      filter: (node) => {
+        if (!(node instanceof HTMLElement)) return true;
+        return node.tagName !== "LINK";
+      },
+    });
+    const a = document.createElement("a");
+    a.href = dataUrl;
+    const slug = String(cardPersona.value || "player")
+      .replace(/[^\w\-]+/g, "-")
+      .replace(/^-|-$/g, "")
+      .slice(0, 40);
+    a.download = `npmrungame-steam-${cardYear.value}-${slug || "player"}.png`;
+    a.click();
+  } catch (e) {
+    console.warn("[steam] player card failed", e);
+    Sentry.captureException(e, { tags: { feature: "steam-player-card" } });
+  } finally {
+    cardBuilding.value = false;
+    cardScanProgress.value = "";
+    cardCoverDataUrl.value = "";
+    cardAvatarDataUrl.value = "";
+  }
+}
 </script>
 
 <template>
@@ -571,8 +768,33 @@ onMounted(() => {
       <div v-if="steamLinked" class="steam-hub__actions">
         <button
           type="button"
+          class="steam-btn steam-btn--card"
+          :disabled="loading || cardBuilding"
+          @click="buildPlayerCard"
+        >
+          <v-progress-circular
+            v-if="cardBuilding"
+            indeterminate
+            size="16"
+            width="2"
+            color="#69f0ae"
+          />
+          <v-icon v-else icon="mdi-card-account-details-outline" size="18" />
+          {{
+            cardBuilding
+              ? cardScanProgress
+                ? tx("panel.steam.cardScanning").replace(
+                    "{p}",
+                    cardScanProgress
+                  )
+                : tx("panel.steam.cardBuilding")
+              : tx("panel.steam.cardPrepare")
+          }}
+        </button>
+        <button
+          type="button"
           class="steam-btn"
-          :disabled="loading"
+          :disabled="loading || cardBuilding"
           @click="loadAll"
         >
           <v-icon icon="mdi-refresh" size="18" />
@@ -580,6 +802,110 @@ onMounted(() => {
         </button>
       </div>
     </header>
+
+    <div
+      v-if="steamLinked"
+      class="steam-card-export-wrap"
+      aria-hidden="true"
+    >
+      <div ref="cardExportRef" class="steam-year-card">
+        <div class="steam-year-card__bg" aria-hidden="true">
+          <img v-if="cardCoverDataUrl" :src="cardCoverDataUrl" alt="" />
+          <div class="steam-year-card__veil" />
+        </div>
+        <div class="steam-year-card__inner">
+          <header class="steam-year-card__brand">
+            <img src="/media/brand/channel-avatar.jpg" alt="" />
+            <span>npmrungame</span>
+          </header>
+
+          <div class="steam-year-card__who">
+            <img
+              v-if="cardAvatarDataUrl"
+              :src="cardAvatarDataUrl"
+              alt=""
+            />
+            <div v-else class="steam-year-card__avfb">S</div>
+            <div>
+              <strong>{{ cardPersona }}</strong>
+              <p>
+                {{
+                  tx("panel.steam.cardYearLine").replace(
+                    "{y}",
+                    String(cardYear)
+                  )
+                }}
+              </p>
+            </div>
+          </div>
+
+          <div class="steam-year-card__score">
+            <div class="steam-year-card__score-row">
+              <div class="steam-year-card__score-num">
+                <em>{{ yearScore.score }}</em>
+                <span>/100</span>
+              </div>
+              <div
+                class="steam-year-card__grade"
+                :data-grade="yearScore.grade"
+              >
+                {{ yearScore.grade }} · {{ yearScoreGradeLabel }}
+              </div>
+            </div>
+            <p>{{ tx("panel.steam.cardScoreLabel") }}</p>
+            <small>{{ tx("panel.steam.cardScoreHow") }}</small>
+          </div>
+
+          <ul class="steam-year-card__lines">
+            <li>
+              {{
+                tx("panel.steam.cardLineHours")
+                  .replace("{h}", String(yearPlay.hoursApprox))
+                  .replace("{y}", String(cardYear))
+              }}
+            </li>
+            <li>
+              {{
+                tx("panel.steam.cardLineGames")
+                  .replace("{n}", String(yearPlay.gamesTouched))
+                  .replace("{y}", String(cardYear))
+              }}
+            </li>
+            <li>
+              {{
+                tx("panel.steam.cardLineAch")
+                  .replace("{n}", String(cardSteamAch.unlocked))
+                  .replace("{y}", String(cardYear))
+              }}
+            </li>
+          </ul>
+
+          <div class="steam-year-card__cups">
+            <span class="pt"
+              >{{ cardSteamAch.platinums }}
+              {{ tx("panel.steam.platinum") }}</span
+            >
+            <span class="b"
+              >{{ cardSteamAch.unlocked }}
+              {{ tx("panel.steam.achievements") }}</span
+            >
+            <span class="lib"
+              >{{ gameCount }}
+              {{ tx("panel.steam.library") }}</span
+            >
+          </div>
+
+          <p class="steam-year-card__hint">
+            {{ tx("panel.steam.cardHint") }}
+          </p>
+
+          <footer class="steam-year-card__foot">
+            <span>npmrungame.com</span>
+            <span>{{ tx("panel.steam.cardTag") }}</span>
+          </footer>
+        </div>
+      </div>
+    </div>
 
     <div v-if="!steamLinked" class="steam-empty">
       <v-icon icon="mdi-steam" size="40" />
@@ -1105,6 +1431,11 @@ onMounted(() => {
 .steam-btn:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+.steam-btn--card {
+  border-color: rgba(105, 240, 174, 0.45);
+  background: rgba(105, 240, 174, 0.12);
+  color: #b9f6ca;
 }
 .steam-btn--primary {
   background: var(--panel-accent, #059669);
@@ -2390,5 +2721,275 @@ onMounted(() => {
   font-size: 0.8rem;
   color: rgba(200, 255, 224, 0.55);
   line-height: 1.35;
+}
+
+.steam-card-export-wrap {
+  position: fixed;
+  left: -10000px;
+  top: 0;
+  width: 720px;
+  pointer-events: none;
+  opacity: 1;
+}
+
+.steam-year-card {
+  position: relative;
+  width: 720px;
+  height: auto;
+  min-height: 0;
+  overflow: hidden;
+  color: #f1f5f9;
+  isolation: isolate;
+  background: #0b141c;
+  font-family:
+    "Segoe UI",
+    system-ui,
+    -apple-system,
+    Roboto,
+    "Helvetica Neue",
+    Arial,
+    sans-serif;
+}
+
+.steam-year-card__bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+}
+
+.steam-year-card__bg img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transform: scale(1.08);
+  filter: saturate(1.1);
+}
+
+.steam-year-card__veil {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      165deg,
+      rgb(11 20 28 / 0.55) 0%,
+      rgb(11 20 28 / 0.86) 45%,
+      rgb(11 20 28 / 0.96) 100%
+    ),
+    radial-gradient(
+      ellipse 70% 50% at 85% 8%,
+      rgba(102, 192, 244, 0.28),
+      transparent 55%
+    );
+}
+
+.steam-year-card__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 0.95rem;
+  box-sizing: border-box;
+  height: auto;
+  padding: 1.35rem 1.5rem 1.2rem;
+}
+
+.steam-year-card__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-size: 0.9rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: lowercase;
+  color: #69f0ae;
+}
+
+.steam-year-card__brand img {
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+
+.steam-year-card__who {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.steam-year-card__who img,
+.steam-year-card__avfb {
+  width: 4.5rem;
+  height: 4.5rem;
+  border-radius: 1rem;
+  object-fit: cover;
+  border: 2px solid rgba(105, 240, 174, 0.45);
+  flex-shrink: 0;
+}
+
+.steam-year-card__avfb {
+  display: grid;
+  place-items: center;
+  background: rgba(102, 192, 244, 0.22);
+  color: #66c0f4;
+  font-weight: 900;
+}
+
+.steam-year-card__who strong {
+  display: block;
+  font-size: 1.45rem;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.steam-year-card__who p {
+  margin: 0.2rem 0 0;
+  color: #94a3b8;
+  font-size: 0.88rem;
+  font-weight: 650;
+}
+
+.steam-year-card__score {
+  display: grid;
+  justify-items: start;
+  gap: 0.3rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(105, 240, 174, 0.35);
+  background: rgba(8, 20, 16, 0.55);
+}
+
+.steam-year-card__score-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem 0.85rem;
+}
+
+.steam-year-card__score-num {
+  display: flex;
+  align-items: baseline;
+  gap: 0.25rem;
+}
+
+.steam-year-card__score-num em {
+  font-style: normal;
+  font-size: 2.6rem;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  color: #b9f6ca;
+}
+
+.steam-year-card__score-num span {
+  font-size: 1rem;
+  font-weight: 800;
+  color: #64748b;
+}
+
+.steam-year-card__grade {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0.28rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 900;
+  background: rgba(105, 240, 174, 0.18);
+  color: #69f0ae;
+}
+
+.steam-year-card__grade[data-grade="S"] {
+  background: rgba(251, 191, 36, 0.2);
+  color: #fbbf24;
+}
+.steam-year-card__grade[data-grade="A"] {
+  color: #69f0ae;
+}
+.steam-year-card__grade[data-grade="B"] {
+  color: #66c0f4;
+}
+.steam-year-card__grade[data-grade="C"],
+.steam-year-card__grade[data-grade="D"] {
+  color: #94a3b8;
+}
+
+.steam-year-card__score p {
+  margin: 0;
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  font-weight: 750;
+}
+
+.steam-year-card__score small {
+  color: #94a3b8;
+  font-size: 0.72rem;
+  line-height: 1.35;
+}
+
+.steam-year-card__lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.steam-year-card__lines li {
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(8, 12, 22, 0.55);
+  color: #e2e8f0;
+  font-size: 0.92rem;
+  font-weight: 750;
+  line-height: 1.35;
+}
+
+.steam-year-card__cups {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.steam-year-card__cups span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(8, 12, 22, 0.5);
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.steam-year-card__cups .pt {
+  color: #e8e8e8;
+}
+.steam-year-card__cups .b {
+  color: #69f0ae;
+}
+.steam-year-card__cups .lib {
+  color: #66c0f4;
+}
+
+.steam-year-card__hint {
+  margin: 0;
+  color: #64748b;
+  font-size: 0.72rem;
+  line-height: 1.4;
+}
+
+.steam-year-card__foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: 0.15rem;
+  padding-top: 0.55rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #64748b;
+  font-size: 0.72rem;
+  font-weight: 700;
 }
 </style>

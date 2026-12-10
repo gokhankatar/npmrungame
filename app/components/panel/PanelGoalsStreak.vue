@@ -2,7 +2,8 @@
 import { getDocs } from "firebase/firestore";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
-import { usePanelStreak } from "~/composables/usePanelStreak";
+import { usePsnAuth } from "~/composables/usePsnAuth";
+import { useSteamHub } from "~/composables/useSteamHub";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { gamesCollection } from "~/utils/channelOwnerGames";
 import { getGameTimestampMs } from "~/utils/gameYear";
@@ -12,18 +13,40 @@ import {
   MIN_MONTHLY_GAME_GOAL,
   resolveMonthlyGameGoal,
 } from "~/utils/monthlyGoal";
+import {
+  psnYearTouch,
+  steamYearTouch,
+  type PlatformYearSlice,
+} from "~/utils/platformYearTouch";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { yearlyGameGoal, patchProfile, saving } = useUserProfile();
-const { streakDays } = usePanelStreak();
+const { steamLinked, loadOwnedGames } = useSteamHub();
+const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
 
 const monthDone = ref(0);
 const yearDone = ref(0);
 const loading = ref(true);
+const hoursLoading = ref(true);
 const goalOpen = ref(false);
 const draftMonthly = ref(DEFAULT_MONTHLY_GAME_GOAL);
+
+const emptySlice = (): PlatformYearSlice => ({
+  hoursApprox: 0,
+  gamesTouched: 0,
+});
+const steamYear = ref<PlatformYearSlice>(emptySlice());
+const psnYear = ref<PlatformYearSlice>(emptySlice());
+
+const platformHoursTotal = computed(
+  () => steamYear.value.hoursApprox + psnYear.value.hoursApprox
+);
+
+const platformHoursLinked = computed(
+  () => steamLinked.value || psnLinked.value
+);
 
 const monthlyGoal = computed(() =>
   resolveMonthlyGameGoal(_store.user?.monthlyGameGoal)
@@ -40,6 +63,59 @@ function monthStartMs() {
   d.setDate(1);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
+}
+
+async function loadPlatformHours() {
+  hoursLoading.value = true;
+  steamYear.value = emptySlice();
+  psnYear.value = emptySlice();
+  const year = new Date().getFullYear();
+  try {
+    const tasks: Promise<void>[] = [];
+
+    if (steamLinked.value) {
+      tasks.push(
+        (async () => {
+          try {
+            const data = await loadOwnedGames();
+            steamYear.value = steamYearTouch(data?.games || [], year);
+          } catch {
+            steamYear.value = emptySlice();
+          }
+        })()
+      );
+    }
+
+    if (psnLinked.value && authBody().accessToken) {
+      tasks.push(
+        (async () => {
+          try {
+            const res = await $fetch<{
+              success: boolean;
+              data?: {
+                titles?: Array<{
+                  playDuration?: string | null;
+                  lastPlayedDateTime?: string | null;
+                }>;
+              };
+              refreshedToken?: any;
+            }>("/api/psn/played", {
+              method: "POST",
+              body: { ...authBody(), limit: 200 },
+            });
+            await persistRefreshed(res.refreshedToken);
+            psnYear.value = psnYearTouch(res.data?.titles || [], year);
+          } catch {
+            psnYear.value = emptySlice();
+          }
+        })()
+      );
+    }
+
+    await Promise.all(tasks);
+  } finally {
+    hoursLoading.value = false;
+  }
 }
 
 async function load() {
@@ -82,10 +158,17 @@ async function saveMonthlyGoal() {
 watch(
   () => _store.user?.uid,
   (uid) => {
-    if (uid) load();
+    if (uid) {
+      load();
+      loadPlatformHours();
+    }
   },
   { immediate: true }
 );
+
+watch([steamLinked, psnLinked], () => {
+  if (_store.user?.uid) loadPlatformHours();
+});
 </script>
 
 <template>
@@ -110,13 +193,18 @@ watch(
         </div>
       </article>
 
-      <article class="pgs-card pgs-card--streak">
+      <article class="pgs-card pgs-card--hours">
         <header>
-          <p>{{ tx("panel.goals.streakTitle") }}</p>
-          <v-icon icon="mdi-fire" size="20" />
+          <p>{{ tx("panel.goals.platformHoursTitle") }}</p>
+          <v-icon icon="mdi-timer-outline" size="20" />
         </header>
-        <strong>{{ streakDays }}</strong>
-        <p class="pgs-card__hint">{{ tx("panel.goals.streakHint") }}</p>
+        <strong v-if="hoursLoading">…</strong>
+        <strong v-else-if="platformHoursLinked || platformHoursTotal > 0">
+          {{ platformHoursTotal }}
+          <span>{{ tx("panel.summary.platformYearHours") }}</span>
+        </strong>
+        <strong v-else>—</strong>
+        <p class="pgs-card__hint">{{ tx("panel.goals.platformHoursHint") }}</p>
       </article>
 
       <article class="pgs-card pgs-card--year">
@@ -255,7 +343,7 @@ watch(
   background: linear-gradient(90deg, #69f0ae, #66c0f4);
 }
 
-.pgs-card--streak strong {
-  color: #ffb74d;
+.pgs-card--hours strong {
+  color: #66c0f4;
 }
 </style>

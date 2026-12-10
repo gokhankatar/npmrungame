@@ -11,6 +11,7 @@ export default defineEventHandler(async (event) => {
     expiresAt?: number | null;
     limit?: number;
     offset?: number;
+    lang?: string | null;
   }>(event);
 
   const tokens = readPsnTokensFromBody(body);
@@ -20,6 +21,7 @@ export default defineEventHandler(async (event) => {
     const { data, refreshed } = await fetchPsnTitles(tokens, {
       limit: body?.limit,
       offset: body?.offset,
+      lang: body?.lang,
     });
     return { success: true, data, refreshedToken: refreshed };
   } catch (error: any) {

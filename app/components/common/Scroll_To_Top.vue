@@ -45,7 +45,7 @@ onMounted(() => {
   position: fixed;
   z-index: 999;
   right: 1.25rem;
-  bottom: 7.5rem;
+  bottom: 2.5rem;
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;

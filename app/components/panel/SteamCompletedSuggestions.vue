@@ -1,18 +1,23 @@
 <script setup lang="ts">
 import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
+import { usePsnAuth } from "~/composables/usePsnAuth";
 import { shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
 import { gamesCollection } from "~/utils/channelOwnerGames";
 import store from "~/store/store";
 
 type Suggestion = {
+  key: string;
+  platform: "steam" | "psn";
   appId: number;
+  npCommunicationId?: string;
   name: string;
   completionPct: number;
   unlocked: number;
   total: number;
   isComplete: boolean;
+  hasPlatinum?: boolean;
   playtimeForeverMin: number;
   lastPlayed: number;
   storyAchievement: string | null;
@@ -46,13 +51,14 @@ const emit = defineEmits<{
 const { $firestore } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
+const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
 
 const loading = ref(false);
-const addingId = ref<number | null>(null);
+const addingKey = ref<string | null>(null);
 const addingAll = ref(false);
 const errorMsg = ref("");
 const suggestions = ref<Suggestion[]>([]);
-const dismissed = ref<Set<number>>(new Set());
+const dismissed = ref<Set<string>>(new Set());
 const panelHidden = ref(false);
 const scanned = ref(0);
 const autoRan = ref(false);
@@ -60,10 +66,12 @@ const autoRan = ref(false);
 const remoteCompleted = ref<any[]>([]);
 const remoteYear = ref<any[]>([]);
 
-const steamId = computed(() =>
-  String(_store.user?.steamId || "").trim()
-);
+const steamId = computed(() => String(_store.user?.steamId || "").trim());
 const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
+const anyPlatformLinked = computed(
+  () => steamLinked.value || psnLinked.value
+);
+
 const autoAdd = computed(
   () =>
     props.autoAddEnabled !== false &&
@@ -93,11 +101,11 @@ const addAllText = computed(() =>
 
 const visible = computed(() =>
   suggestions.value.filter(
-    (s) => !dismissed.value.has(s.appId) && !alreadyCompleted(s)
+    (s) => !dismissed.value.has(s.key) && !alreadyCompleted(s)
   )
 );
 
-const coverFailIndex = ref<Record<number, number>>({});
+const coverFailIndex = ref<Record<string, number>>({});
 
 function coverCandidates(s: Suggestion) {
   return [
@@ -105,38 +113,58 @@ function coverCandidates(s: Suggestion) {
     s.cover_image,
     s.headerUrl,
     s.background_image,
-    `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/library_600x900.jpg`,
-    `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/header.jpg`,
+    s.platform === "steam"
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/library_600x900.jpg`
+      : "",
+    s.platform === "steam"
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${s.appId}/header.jpg`
+      : "",
   ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
 }
 
 function coverSrc(s: Suggestion) {
   const list = coverCandidates(s);
-  const idx = coverFailIndex.value[s.appId] || 0;
+  const idx = coverFailIndex.value[s.key] || 0;
   return list[Math.min(idx, list.length - 1)] || "";
 }
 
 function onCoverError(s: Suggestion) {
   const list = coverCandidates(s);
-  const cur = coverFailIndex.value[s.appId] || 0;
+  const cur = coverFailIndex.value[s.key] || 0;
   if (cur < list.length - 1) {
-    coverFailIndex.value = { ...coverFailIndex.value, [s.appId]: cur + 1 };
+    coverFailIndex.value = { ...coverFailIndex.value, [s.key]: cur + 1 };
   }
 }
 
 function dismissKey(uid: string) {
-  return `steam_completed_dismissed_${uid}`;
+  return `platform_completed_dismissed_${uid}`;
 }
 
 function panelHiddenKey(uid: string) {
-  return `steam_completed_panel_hidden_${uid}`;
+  return `platform_completed_panel_hidden_${uid}`;
+}
+
+function migrateLegacyDismissed(uid: string) {
+  try {
+    const legacy = localStorage.getItem(`steam_completed_dismissed_${uid}`);
+    if (!legacy) return;
+    const arr = JSON.parse(legacy) as number[];
+    for (const id of arr || []) {
+      if (Number(id) > 0) dismissed.value.add(`steam_${id}`);
+    }
+  } catch {
+    /* ignore */
+  }
 }
 
 function loadDismissed(uid: string) {
   try {
     const raw = localStorage.getItem(dismissKey(uid));
-    const arr = raw ? (JSON.parse(raw) as number[]) : [];
-    dismissed.value = new Set((arr || []).map(Number).filter((n) => n > 0));
+    const arr = raw ? (JSON.parse(raw) as string[]) : [];
+    dismissed.value = new Set(
+      (arr || []).map(String).filter((s) => Boolean(s))
+    );
+    migrateLegacyDismissed(uid);
   } catch {
     dismissed.value = new Set();
   }
@@ -151,7 +179,13 @@ function saveDismissed(uid: string) {
 
 function loadPanelHidden(uid: string) {
   try {
-    panelHidden.value = localStorage.getItem(panelHiddenKey(uid)) === "1";
+    const next = localStorage.getItem(panelHiddenKey(uid));
+    if (next != null) {
+      panelHidden.value = next === "1";
+      return;
+    }
+    panelHidden.value =
+      localStorage.getItem(`steam_completed_panel_hidden_${uid}`) === "1";
   } catch {
     panelHidden.value = false;
   }
@@ -162,8 +196,15 @@ function savePanelHidden(uid: string) {
 }
 
 function gameMatchesSuggestion(g: any, s: Suggestion) {
-  const app = extractSteamAppId(g) || Number(g?.steamAppId || 0) || null;
-  if (app && Number(app) === s.appId) return true;
+  if (s.platform === "steam") {
+    const app = extractSteamAppId(g) || Number(g?.steamAppId || 0) || null;
+    if (app && Number(app) === s.appId) return true;
+  }
+  if (s.platform === "psn") {
+    const np =
+      String(g?.npCommunicationId || g?.psnNpCommunicationId || "").trim();
+    if (np && s.npCommunicationId && np === s.npCommunicationId) return true;
+  }
   if (g?.name && namesLikelyMatch(String(g.name), s.name)) return true;
   return false;
 }
@@ -188,14 +229,39 @@ function alreadyCompleted(s: Suggestion) {
   return excludeGamesForSuggest().some((g) => gameMatchesSuggestion(g, s));
 }
 
-function excludeAppIds() {
+function excludeSteamAppIds() {
   const ids = new Set<number>();
   for (const g of excludeGamesForSuggest()) {
     const app = extractSteamAppId(g) || Number(g?.steamAppId || 0) || 0;
     if (app > 0) ids.add(app);
   }
-  for (const id of dismissed.value) ids.add(id);
+  for (const key of dismissed.value) {
+    if (key.startsWith("steam_")) {
+      const n = Number(key.slice(6));
+      if (n > 0) ids.add(n);
+    }
+  }
   return [...ids];
+}
+
+function excludePsnIds() {
+  const ids = new Set<string>();
+  for (const g of excludeGamesForSuggest()) {
+    const np = String(
+      g?.npCommunicationId || g?.psnNpCommunicationId || ""
+    ).trim();
+    if (np) ids.add(np);
+  }
+  for (const key of dismissed.value) {
+    if (key.startsWith("psn_")) ids.add(key.slice(4));
+  }
+  return [...ids];
+}
+
+function excludeNames() {
+  return excludeGamesForSuggest()
+    .map((g) => String(g?.name || "").trim())
+    .filter(Boolean);
 }
 
 async function loadLinkedLists(uid: string) {
@@ -218,17 +284,22 @@ async function loadLinkedLists(uid: string) {
 }
 
 function reasonLabel(s: Suggestion) {
+  if (s.platform === "psn" && s.hasPlatinum) {
+    return tx("panel.steamSuggest.reasonPlatinum");
+  }
   if (s.reasons.includes("perfect")) {
-    return tx("panel.steamSuggest.reasonPerfect").replace(
-      "{pct}",
-      String(s.completionPct)
-    );
+    return tx(
+      s.platform === "psn"
+        ? "panel.steamSuggest.reasonPerfectPsn"
+        : "panel.steamSuggest.reasonPerfect"
+    ).replace("{pct}", String(s.completionPct));
   }
   if (s.reasons.includes("high_completion")) {
-    return tx("panel.steamSuggest.reasonHigh").replace(
-      "{pct}",
-      String(s.completionPct)
-    );
+    return tx(
+      s.platform === "psn"
+        ? "panel.steamSuggest.reasonHighPsn"
+        : "panel.steamSuggest.reasonHigh"
+    ).replace("{pct}", String(s.completionPct));
   }
   return tx("panel.steamSuggest.reasonStory").replace(
     "{name}",
@@ -237,6 +308,28 @@ function reasonLabel(s: Suggestion) {
 }
 
 function toPayload(s: Suggestion) {
+  if (s.platform === "psn") {
+    return {
+      id: `psn_${s.npCommunicationId}`,
+      name: s.name,
+      npCommunicationId: s.npCommunicationId,
+      cover_image: s.cover_image,
+      background_image: s.background_image,
+      headerUrl: s.headerUrl,
+      source: "psn_completed_suggest",
+      playtime: null,
+      metacritic: null,
+      released: null,
+      platforms: [{ platform: { name: "PlayStation", slug: "playstation" } }],
+      genres: [],
+      psnCompletionPct: s.completionPct,
+      psnHasPlatinum: Boolean(s.hasPlatinum),
+      psnSuggestReasons: s.reasons,
+      createdAt: serverTimestamp(),
+      completed_at: new Date().toISOString().slice(0, 10),
+    };
+  }
+
   return {
     id: `steam_${s.appId}`,
     name: s.name,
@@ -261,7 +354,7 @@ async function persistSuggestion(s: Suggestion) {
   const uid = _store.user?.uid;
   if (!uid || !$firestore) return false;
   if (alreadyCompleted(s)) {
-    removeSuggestion(s.appId);
+    removeSuggestion(s.key);
     return true;
   }
 
@@ -270,7 +363,6 @@ async function persistSuggestion(s: Suggestion) {
   const hasYear = inList(remoteYear.value, s);
 
   if (props.variant === "year") {
-    // Sadece Ekle ile: önce bu yıl, yoksa bitirdiklerim
     if (!hasYear) {
       await addDoc(
         gamesCollection($firestore, uid, "target_2026_games"),
@@ -301,13 +393,13 @@ async function persistSuggestion(s: Suggestion) {
       remoteYear.value = [...remoteYear.value, payload];
     }
   }
-  removeSuggestion(s.appId);
+  removeSuggestion(s.key);
   return true;
 }
 
 async function addOne(s: Suggestion) {
-  if (addingId.value || addingAll.value) return;
-  addingId.value = s.appId;
+  if (addingKey.value || addingAll.value) return;
+  addingKey.value = s.key;
   errorMsg.value = "";
   try {
     await persistSuggestion(s);
@@ -315,12 +407,12 @@ async function addOne(s: Suggestion) {
   } catch (e: any) {
     errorMsg.value = e?.message || tx("panel.steamSuggest.addFail");
   } finally {
-    addingId.value = null;
+    addingKey.value = null;
   }
 }
 
 async function addAllVisible() {
-  if (addingAll.value || addingId.value || !visible.value.length) return;
+  if (addingAll.value || addingKey.value || !visible.value.length) return;
   addingAll.value = true;
   errorMsg.value = "";
   let any = false;
@@ -341,10 +433,10 @@ async function addAllVisible() {
 }
 
 /** Kalıcı kaldır — elle bitirdiklerime eklenene kadar bir daha önerme */
-function removeSuggestion(appId: number) {
+function removeSuggestion(key: string) {
   const uid = _store.user?.uid;
-  dismissed.value.add(appId);
-  suggestions.value = suggestions.value.filter((s) => s.appId !== appId);
+  dismissed.value.add(key);
+  suggestions.value = suggestions.value.filter((s) => s.key !== key);
   if (uid) saveDismissed(uid);
 }
 
@@ -363,8 +455,58 @@ function showPanel() {
 
 const hasLoaded = ref(false);
 
+function normalizeSteamRow(row: any): Suggestion | null {
+  const appId = Number(row?.appId || 0);
+  if (!appId) return null;
+  return {
+    key: `steam_${appId}`,
+    platform: "steam",
+    appId,
+    name: String(row.name || ""),
+    completionPct: Number(row.completionPct || 0),
+    unlocked: Number(row.unlocked || 0),
+    total: Number(row.total || 0),
+    isComplete: Boolean(row.isComplete),
+    playtimeForeverMin: Number(row.playtimeForeverMin || 0),
+    lastPlayed: Number(row.lastPlayed || 0),
+    storyAchievement: row.storyAchievement || null,
+    reasons: row.reasons || [],
+    score: Number(row.score || 0),
+    cover_image: row.cover_image || "",
+    background_image: row.background_image || "",
+    headerUrl: row.headerUrl || "",
+    coverUrls: row.coverUrls || [],
+  };
+}
+
+function normalizePsnRow(row: any): Suggestion | null {
+  const np = String(row?.npCommunicationId || "").trim();
+  if (!np) return null;
+  return {
+    key: `psn_${np}`,
+    platform: "psn",
+    appId: 0,
+    npCommunicationId: np,
+    name: String(row.name || ""),
+    completionPct: Number(row.completionPct || 0),
+    unlocked: Number(row.unlocked || 0),
+    total: Number(row.total || 0),
+    isComplete: Boolean(row.isComplete),
+    hasPlatinum: Boolean(row.hasPlatinum),
+    playtimeForeverMin: 0,
+    lastPlayed: Number(row.lastPlayed || 0),
+    storyAchievement: row.storyAchievement || null,
+    reasons: row.reasons || [],
+    score: Number(row.score || 0),
+    cover_image: row.cover_image || "",
+    background_image: row.background_image || "",
+    headerUrl: row.headerUrl || "",
+    coverUrls: row.coverUrls || [],
+  };
+}
+
 async function loadSuggestions() {
-  if (!steamLinked.value || loading.value) return;
+  if (!anyPlatformLinked.value || loading.value) return;
   const uid = _store.user?.uid;
   if (!uid) return;
 
@@ -375,38 +517,121 @@ async function loadSuggestions() {
   await loadLinkedLists(uid);
 
   try {
-    const res = await $fetch<{
-      success?: boolean;
-      message?: string;
-      data?: { scanned?: number; suggestions?: Suggestion[] };
-    }>("/api/steam/completed-suggestions", {
-      query: {
-        steamId: steamId.value,
-        excludeAppIds: excludeAppIds().join(","),
-        limit: 12,
-        scan: 36,
-      },
-    });
+    const tasks: Promise<void>[] = [];
+    let steamRows: Suggestion[] = [];
+    let psnRows: Suggestion[] = [];
+    let steamScanned = 0;
+    let psnScanned = 0;
+    const errors: string[] = [];
 
-    scanned.value = res?.data?.scanned || 0;
-    const rows = (res?.data?.suggestions || []).filter(
-      (s) => !dismissed.value.has(s.appId) && !alreadyCompleted(s)
-    );
-    suggestions.value = rows;
-
-    if (!res?.success && res?.message) {
-      errorMsg.value = res.message;
+    if (steamLinked.value) {
+      tasks.push(
+        (async () => {
+          try {
+            const res = await $fetch<{
+              success?: boolean;
+              message?: string;
+              data?: { scanned?: number; suggestions?: any[] };
+            }>("/api/steam/completed-suggestions", {
+              query: {
+                steamId: steamId.value,
+                excludeAppIds: excludeSteamAppIds().join(","),
+                limit: 12,
+                scan: 36,
+              },
+            });
+            steamScanned = res?.data?.scanned || 0;
+            steamRows = (res?.data?.suggestions || [])
+              .map(normalizeSteamRow)
+              .filter(Boolean) as Suggestion[];
+            if (!res?.success && res?.message) errors.push(res.message);
+          } catch (e: any) {
+            errors.push(
+              e?.data?.message ||
+                e?.message ||
+                tx("panel.steamSuggest.loadFail")
+            );
+          }
+        })()
+      );
     }
 
-    // Varsayılan kapalı; açıksa sessizce ekle (panel gizliyse ekleme)
+    if (psnLinked.value && authBody().accessToken) {
+      tasks.push(
+        (async () => {
+          try {
+            const res = await $fetch<{
+              success?: boolean;
+              message?: string;
+              data?: { scanned?: number; suggestions?: any[] };
+              refreshedToken?: any;
+            }>("/api/psn/completed-suggestions", {
+              method: "POST",
+              body: {
+                ...authBody(),
+                excludeIds: excludePsnIds(),
+                excludeNames: excludeNames(),
+                limit: 12,
+                scan: 60,
+              },
+            });
+            await persistRefreshed(res.refreshedToken);
+            psnScanned = res?.data?.scanned || 0;
+            psnRows = (res?.data?.suggestions || [])
+              .map(normalizePsnRow)
+              .filter(Boolean) as Suggestion[];
+          } catch (e: any) {
+            errors.push(
+              e?.data?.message ||
+                e?.message ||
+                tx("panel.steamSuggest.loadFailPsn")
+            );
+          }
+        })()
+      );
+    }
+
+    await Promise.all(tasks);
+
+    scanned.value = steamScanned + psnScanned;
+
+    const merged = [...steamRows, ...psnRows]
+      .filter((s) => !dismissed.value.has(s.key) && !alreadyCompleted(s))
+      // Aynı isimli Steam+PSN çiftini tek satırda tut (yüksek skor)
+      .reduce((acc, row) => {
+        const dup = acc.find((x) => namesLikelyMatch(x.name, row.name));
+        if (!dup) {
+          acc.push(row);
+          return acc;
+        }
+        if (row.score > dup.score) {
+          const i = acc.indexOf(dup);
+          acc[i] = row;
+        }
+        return acc;
+      }, [] as Suggestion[])
+      .sort((a, b) => b.score - a.score || b.lastPlayed - a.lastPlayed);
+
+    suggestions.value = merged;
+    if (errors.length && !merged.length) {
+      errorMsg.value = errors[0] || "";
+    }
+
+    // Sadece Steam otomatik ekleme ayarı — PSN her zaman onay ister
+    const steamAutoRows = merged.filter((s) => s.platform === "steam");
     if (
       !panelHidden.value &&
       autoAdd.value &&
-      rows.length &&
+      steamAutoRows.length &&
       !autoRan.value
     ) {
       autoRan.value = true;
+      const keep = [...suggestions.value];
+      suggestions.value = steamAutoRows;
       await addAllVisible();
+      suggestions.value = keep.filter(
+        (s) => s.platform === "psn" && !dismissed.value.has(s.key)
+      );
     }
   } catch (e: any) {
     errorMsg.value =
@@ -428,12 +653,16 @@ const showReveal = computed(
 );
 
 watch(
-  () => [steamLinked.value, props.completedGames.length] as const,
+  () =>
+    [
+      steamLinked.value,
+      psnLinked.value,
+      props.completedGames.length,
+    ] as const,
   () => {
-    if (!steamLinked.value) return;
+    if (!anyPlatformLinked.value) return;
     const uid = _store.user?.uid;
     if (uid) loadPanelHidden(uid);
-    // Gizli olsa da sayı için tara
     loadSuggestions();
   },
   { immediate: true }
@@ -441,14 +670,14 @@ watch(
 </script>
 
 <template>
-  <div v-if="steamLinked" class="scs-wrap">
+  <div v-if="anyPlatformLinked" class="scs-wrap">
     <button
       v-if="showReveal"
       type="button"
       class="scs-reveal"
       @click="showPanel"
     >
-      <v-icon icon="mdi-steam" size="18" />
+      <v-icon icon="mdi-trophy-outline" size="18" />
       <span>
         {{ tx("panel.steamSuggest.showAgain") }}
         <em>({{ suggestCount }})</em>
@@ -459,7 +688,7 @@ watch(
     <section v-else class="scs">
       <header class="scs__head">
         <div class="scs__title">
-          <v-icon icon="mdi-steam" size="20" />
+          <v-icon icon="mdi-trophy-variant-outline" size="20" />
           <div>
             <strong>{{ titleText }}</strong>
             <p>{{ subtitleText }}</p>
@@ -469,7 +698,7 @@ watch(
           <button
             type="button"
             class="scs__btn scs__btn--ghost"
-            :disabled="addingAll || !!addingId"
+            :disabled="addingAll || !!addingKey"
             @click="hidePanel"
           >
             <v-icon icon="mdi-eye-off-outline" size="16" />
@@ -479,14 +708,10 @@ watch(
             v-if="visible.length"
             type="button"
             class="scs__btn scs__btn--primary"
-            :disabled="addingAll || !!addingId"
+            :disabled="addingAll || !!addingKey"
             @click="addAllVisible"
           >
-            {{
-              addingAll
-                ? tx("panel.steamSuggest.adding")
-                : addAllText
-            }}
+            {{ addingAll ? tx("panel.steamSuggest.adding") : addAllText }}
           </button>
           <button
             type="button"
@@ -503,12 +728,17 @@ watch(
       <p v-if="errorMsg" class="scs__err">{{ errorMsg }}</p>
 
       <div v-if="loading && !visible.length" class="scs__loading">
-        <v-progress-circular indeterminate size="22" width="2" color="#66c0f4" />
+        <v-progress-circular
+          indeterminate
+          size="22"
+          width="2"
+          color="#66c0f4"
+        />
         <span>{{ tx("panel.steamSuggest.scanning") }}</span>
       </div>
 
       <ul v-else-if="visible.length" class="scs__list">
-        <li v-for="s in visible" :key="s.appId" class="scs__item">
+        <li v-for="s in visible" :key="s.key" class="scs__item">
           <img
             :src="coverSrc(s)"
             :alt="s.name"
@@ -517,24 +747,34 @@ watch(
             @error="onCoverError(s)"
           />
           <div class="scs__meta">
-            <strong>{{ s.name }}</strong>
+            <strong>
+              <v-icon
+                :icon="
+                  s.platform === 'psn' ? 'mdi-sony-playstation' : 'mdi-steam'
+                "
+                size="14"
+                class="scs__plat"
+              />
+              {{ s.name }}
+            </strong>
             <span>{{ reasonLabel(s) }}</span>
             <small>
               {{ s.unlocked }}/{{ s.total }} · %{{ s.completionPct }}
               <template v-if="s.playtimeForeverMin">
                 · {{ Math.round(s.playtimeForeverMin / 60) }}s
               </template>
+              <template v-if="s.hasPlatinum"> · platinum</template>
             </small>
           </div>
           <div class="scs__item-actions">
             <button
               type="button"
               class="scs__btn scs__btn--primary"
-              :disabled="addingAll || addingId === s.appId"
+              :disabled="addingAll || addingKey === s.key"
               @click="addOne(s)"
             >
               {{
-                addingId === s.appId
+                addingKey === s.key
                   ? tx("panel.steamSuggest.adding")
                   : addOneText
               }}
@@ -542,9 +782,9 @@ watch(
             <button
               type="button"
               class="scs__btn scs__btn--danger"
-              :disabled="addingAll || addingId === s.appId"
+              :disabled="addingAll || addingKey === s.key"
               :title="tx('panel.steamSuggest.removeHint')"
-              @click="removeSuggestion(s.appId)"
+              @click="removeSuggestion(s.key)"
             >
               {{ tx("panel.steamSuggest.remove") }}
             </button>
@@ -695,24 +935,6 @@ watch(
   background: rgba(239, 154, 154, 0.18);
 }
 
-.scs__icon-btn {
-  display: inline-flex;
-  width: 2rem;
-  height: 2rem;
-  align-items: center;
-  justify-content: center;
-  border: 0;
-  border-radius: 0.55rem;
-  background: transparent;
-  color: #94a3b8;
-  cursor: pointer;
-}
-
-.scs__icon-btn:hover {
-  background: rgba(255, 255, 255, 0.06);
-  color: #fff;
-}
-
 .scs__err {
   margin: 0.65rem 0 0;
   color: #ef9a9a;
@@ -782,13 +1004,20 @@ watch(
 }
 
 .scs__meta strong {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.88rem;
   font-weight: 800;
   color: #e8eef7;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.scs__plat {
+  flex-shrink: 0;
+  opacity: 0.85;
 }
 
 .scs__meta span {

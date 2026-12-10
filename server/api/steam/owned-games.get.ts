@@ -1,3 +1,4 @@
+import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
 import {
   requireSteamId,
   steamCoverCandidates,
@@ -19,54 +20,66 @@ type OwnedGamesResponse = {
   };
 };
 
+const TTL_SEC = 300; // 5 dk
+
 export default defineEventHandler(async (event) => {
-  const steamId = requireSteamId(getQuery(event).steamId);
+  const query = getQuery(event);
+  const steamId = requireSteamId(query.steamId);
+  const fresh = wantsFresh(query as Record<string, unknown>);
 
   try {
-    const data = await steamGet<OwnedGamesResponse>(
-      "/IPlayerService/GetOwnedGames/v0001/",
-      {
-        steamid: steamId,
-        include_appinfo: true,
-        include_played_free_games: true,
-      }
-    );
+    const { data, cache } = await cached(
+      cacheKeys.steamOwned(steamId),
+      TTL_SEC,
+      async () => {
+        const raw = await steamGet<OwnedGamesResponse>(
+          "/IPlayerService/GetOwnedGames/v0001/",
+          {
+            steamid: steamId,
+            include_appinfo: true,
+            include_played_free_games: true,
+          }
+        );
 
-    const games = (data.response?.games || []).map((g) => {
-      const iconUrl = steamIconUrl(g.appid, g.img_icon_url);
-      const coverUrls = steamCoverCandidates(g.appid, {
-        iconHash: g.img_icon_url,
-      });
-      return {
-        appId: g.appid,
-        name: g.name || `App ${g.appid}`,
-        playtimeForeverMin: g.playtime_forever || 0,
-        playtime2WeeksMin: g.playtime_2weeks || 0,
-        lastPlayed: g.rtime_last_played || 0,
-        iconUrl,
-        /** Geriye dönük: ilk aday */
-        capsuleUrl: coverUrls[2] || coverUrls[0] || "",
-        headerUrl: coverUrls[0] || "",
-        /** Kartın sırayla deneyeceği kapaklar */
-        coverUrls,
-      };
-    });
+        const games = (raw.response?.games || []).map((g) => {
+          const iconUrl = steamIconUrl(g.appid, g.img_icon_url);
+          const coverUrls = steamCoverCandidates(g.appid, {
+            iconHash: g.img_icon_url,
+          });
+          return {
+            appId: g.appid,
+            name: g.name || `App ${g.appid}`,
+            playtimeForeverMin: g.playtime_forever || 0,
+            playtime2WeeksMin: g.playtime_2weeks || 0,
+            lastPlayed: g.rtime_last_played || 0,
+            iconUrl,
+            capsuleUrl: coverUrls[2] || coverUrls[0] || "",
+            headerUrl: coverUrls[0] || "",
+            coverUrls,
+          };
+        });
 
-    games.sort((a, b) => b.playtimeForeverMin - a.playtimeForeverMin);
+        games.sort((a, b) => b.playtimeForeverMin - a.playtimeForeverMin);
 
-    const totalPlaytimeMin = games.reduce(
-      (s, g) => s + g.playtimeForeverMin,
-      0
-    );
+        const totalPlaytimeMin = games.reduce(
+          (s, g) => s + g.playtimeForeverMin,
+          0
+        );
 
-    return {
-      success: true,
-      data: {
-        gameCount: data.response?.game_count ?? games.length,
-        totalPlaytimeMin,
-        games,
+        return {
+          success: true as const,
+          data: {
+            gameCount: raw.response?.game_count ?? games.length,
+            totalPlaytimeMin,
+            games,
+          },
+        };
       },
-    };
+      { fresh }
+    );
+
+    setHeader(event, "X-Cache", cache);
+    return data;
   } catch (error: any) {
     throw createError({
       statusCode: error?.statusCode || 500,

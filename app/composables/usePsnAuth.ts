@@ -1,5 +1,6 @@
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import store from "~/store/store";
+import { useAppLocale } from "~/composables/useAppLocale";
 
 export type PsnRefreshedToken = {
   accessToken: string;
@@ -15,6 +16,7 @@ export type PsnRefreshedToken = {
 export function usePsnAuth() {
   const { $firestore } = useNuxtApp();
   const _store = store();
+  const { locale } = useAppLocale();
 
   const user = computed(() => _store.user);
   const linked = computed(() =>
@@ -37,6 +39,8 @@ export function usePsnAuth() {
       accessToken: accessToken.value,
       refreshToken: refreshToken.value,
       expiresAt: expiresAt.value,
+      /** PSN Accept-Language — panel dili (tr → tr-TR, en → en-US) */
+      lang: locale.value === "en" ? "en" : "tr",
     };
   }
 

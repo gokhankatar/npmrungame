@@ -1,0 +1,179 @@
+/**
+ * Paylaşılan response cache.
+ * - REDIS_URL yoksa: process-içi memory (dev)
+ * - REDIS_URL varsa: ioredis (canlıda Upstash — Vercel’de Docker Redis yok)
+ */
+
+type MemoryRow = { value: string; exp: number };
+
+const memory = new Map<string, MemoryRow>();
+
+type RedisLike = {
+  get: (key: string) => Promise<string | null>;
+  set: (
+    key: string,
+    value: string,
+    ...args: Array<string | number>
+  ) => Promise<unknown>;
+  del: (...keys: string[]) => Promise<number>;
+  scan: (
+    cursor: string,
+    ...args: Array<string | number>
+  ) => Promise<[string, string[]]>;
+  on: (ev: string, fn: (err: Error) => void) => void;
+};
+
+let redisClient: RedisLike | null | undefined;
+let redisInitFailed = false;
+
+async function getRedis(): Promise<RedisLike | null> {
+  if (redisInitFailed) return null;
+  if (redisClient !== undefined) return redisClient;
+
+  const url = String(process.env.REDIS_URL || "").trim();
+  if (!url) {
+    redisClient = null;
+    return null;
+  }
+
+  try {
+    const mod = await import("ioredis");
+    const Redis = mod.default;
+    const client = new Redis(url, {
+      maxRetriesPerRequest: 2,
+      enableOfflineQueue: false,
+      connectTimeout: 8_000,
+    });
+    client.on("error", (err: Error) => {
+      console.warn("[cache] redis error", err?.message || err);
+    });
+    redisClient = client as unknown as RedisLike;
+    return redisClient;
+  } catch (e) {
+    console.warn("[cache] redis init failed", e);
+    redisInitFailed = true;
+    redisClient = null;
+    return null;
+  }
+}
+
+function memGet(key: string): string | null {
+  const row = memory.get(key);
+  if (!row) return null;
+  if (row.exp > 0 && Date.now() > row.exp) {
+    memory.delete(key);
+    return null;
+  }
+  return row.value;
+}
+
+function memSet(key: string, value: string, ttlSec: number) {
+  memory.set(key, {
+    value,
+    exp: ttlSec > 0 ? Date.now() + ttlSec * 1000 : 0,
+  });
+}
+
+function memDel(key: string) {
+  memory.delete(key);
+}
+
+export async function cacheGet<T = unknown>(key: string): Promise<T | null> {
+  const redis = await getRedis();
+  if (redis) {
+    try {
+      const raw = await redis.get(key);
+      if (raw) return JSON.parse(raw) as T;
+    } catch (e) {
+      console.warn("[cache] get failed", key, e);
+    }
+  }
+
+  const raw = memGet(key);
+  if (!raw) return null;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    return null;
+  }
+}
+
+export async function cacheSet(
+  key: string,
+  value: unknown,
+  ttlSec: number
+): Promise<void> {
+  const raw = JSON.stringify(value);
+  memSet(key, raw, ttlSec);
+
+  const redis = await getRedis();
+  if (!redis) return;
+  try {
+    if (ttlSec > 0) await redis.set(key, raw, "EX", ttlSec);
+    else await redis.set(key, raw);
+  } catch (e) {
+    console.warn("[cache] set failed", key, e);
+  }
+}
+
+export async function cacheDel(key: string): Promise<void> {
+  memDel(key);
+  const redis = await getRedis();
+  if (!redis) return;
+  try {
+    await redis.del(key);
+  } catch (e) {
+    console.warn("[cache] del failed", key, e);
+  }
+}
+
+export async function cacheDelPrefix(prefix: string): Promise<void> {
+  for (const key of [...memory.keys()]) {
+    if (key.startsWith(prefix)) memory.delete(key);
+  }
+  const redis = await getRedis();
+  if (!redis) return;
+  try {
+    let cursor = "0";
+    do {
+      const [next, keys] = await redis.scan(
+        cursor,
+        "MATCH",
+        `${prefix}*`,
+        "COUNT",
+        100
+      );
+      cursor = next;
+      if (keys.length) await redis.del(...keys);
+    } while (cursor !== "0");
+  } catch (e) {
+    console.warn("[cache] delPrefix failed", prefix, e);
+  }
+}
+
+/** Hit varsa döner; yoksa fn çalıştırıp TTL ile yazar. fresh=true → bypass */
+export async function cached<T>(
+  key: string,
+  ttlSec: number,
+  fn: () => Promise<T>,
+  opts?: { fresh?: boolean }
+): Promise<{ data: T; cache: "hit" | "miss" | "bypass" }> {
+  if (!opts?.fresh) {
+    const hit = await cacheGet<T>(key);
+    if (hit != null) return { data: hit, cache: "hit" };
+  }
+  const data = await fn();
+  await cacheSet(key, data, ttlSec);
+  return { data, cache: opts?.fresh ? "bypass" : "miss" };
+}
+
+export function wantsFresh(query: Record<string, unknown> | undefined) {
+  const v = query?.fresh ?? query?.refresh;
+  return v === "1" || v === "true" || v === true;
+}
+
+export const cacheKeys = {
+  steamSummary: (steamId: string) => `steam:summary:${steamId}`,
+  steamRecent: (steamId: string) => `steam:recent:${steamId}`,
+  steamOwned: (steamId: string) => `steam:owned:${steamId}`,
+};

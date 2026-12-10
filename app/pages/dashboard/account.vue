@@ -146,6 +146,50 @@ watch(
   { immediate: true }
 );
 
+function normalizeUsernameSuggestion(raw: string) {
+  return String(raw || "")
+    .trim()
+    .replace(/^@+/, "")
+    .replace(/\s+/g, "_")
+    .slice(0, 32);
+}
+
+const usernameSuggestions = computed(() => {
+  const rows: Array<{ key: string; value: string; label: string }> = [];
+  const seen = new Set<string>();
+
+  const push = (key: string, raw: string, label: string) => {
+    const value = normalizeUsernameSuggestion(raw);
+    if (!value) return;
+    const id = value.toLocaleLowerCase("tr");
+    if (seen.has(id)) return;
+    seen.add(id);
+    rows.push({ key, value, label });
+  };
+
+  if (steamLinked.value) {
+    push(
+      "steam",
+      String(steamSummary.value?.personaname || ""),
+      "Steam"
+    );
+  }
+  if (psnLinked.value) {
+    push("psn", psnOnlineId.value, "PlayStation");
+  }
+  if (youtubeLinked.value) {
+    const custom = String(user.value?.youtubeCustomUrl || "").trim();
+    const title = String(user.value?.youtubeTitle || "").trim();
+    push("youtube", custom || title, "YouTube");
+  }
+
+  return rows;
+});
+
+function applyUsernameSuggestion(value: string) {
+  username.value = normalizeUsernameSuggestion(value);
+}
+
 function connectSteam() {
   startSteamOpenIdLink("/auth/steam/callback");
 }
@@ -516,10 +560,44 @@ async function onActivityPublicChange(e: Event) {
             <span>{{ tx("panel.account.lastName") }}</span>
             <input v-model="lastName" type="text" autocomplete="family-name" />
           </label>
-          <label class="account-field">
+          <div class="account-field">
             <span>{{ tx("panel.account.username") }}</span>
             <input v-model="username" type="text" autocomplete="username" />
-          </label>
+            <div
+              v-if="usernameSuggestions.length"
+              class="account-username-suggestions"
+            >
+              <small>{{ tx("panel.account.usernameSuggest") }}</small>
+              <div class="account-username-suggestions__list">
+                <button
+                  v-for="s in usernameSuggestions"
+                  :key="s.key"
+                  type="button"
+                  class="account-username-chip"
+                  :class="{
+                    'account-username-chip--on':
+                      username.trim().toLocaleLowerCase('tr') ===
+                      s.value.toLocaleLowerCase('tr'),
+                  }"
+                  :title="s.label"
+                  @click="applyUsernameSuggestion(s.value)"
+                >
+                  <v-icon
+                    :icon="
+                      s.key === 'steam'
+                        ? 'mdi-steam'
+                        : s.key === 'psn'
+                          ? 'mdi-sony-playstation'
+                          : 'mdi-youtube'
+                    "
+                    size="15"
+                  />
+                  <em>{{ s.label }}</em>
+                  <strong>{{ s.value }}</strong>
+                </button>
+              </div>
+            </div>
+          </div>
           <label class="account-field">
             <span>{{ tx("panel.account.phone") }}</span>
             <input
@@ -1074,6 +1152,65 @@ async function onActivityPublicChange(e: Event) {
 .account-field input:disabled {
   opacity: 0.55;
   cursor: not-allowed;
+}
+
+.account-username-suggestions {
+  display: grid;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.account-username-suggestions small {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.account-username-suggestions__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.account-username-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 1.9rem;
+  padding: 0.28rem 0.65rem 0.28rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(105, 240, 174, 0.28);
+  background: rgba(105, 240, 174, 0.08);
+  color: #b9f6ca;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease,
+    transform 0.12s ease;
+}
+
+.account-username-chip em {
+  font-style: normal;
+  opacity: 0.7;
+  font-weight: 650;
+}
+
+.account-username-chip strong {
+  font-weight: 800;
+}
+
+.account-username-chip:hover {
+  border-color: rgba(105, 240, 174, 0.55);
+  transform: translateY(-1px);
+}
+
+.account-username-chip--on {
+  border-color: rgba(105, 240, 174, 0.7);
+  background: rgba(105, 240, 174, 0.18);
+  box-shadow: 0 0 0 2px rgba(105, 240, 174, 0.18);
 }
 
 .account-form__foot {

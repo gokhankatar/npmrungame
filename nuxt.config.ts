@@ -8,7 +8,16 @@ export default defineNuxtConfig({
     "nuxt-lodash",
     "vuetify-nuxt-module",
     "nuxt-swiper",
+    "@sentry/nuxt/module",
   ],
+  sentry: {
+    org: "npmrungame",
+    project: "npmrungame-nuxt",
+    authToken: process.env.SENTRY_AUTH_TOKEN,
+  },
+  sourcemap: {
+    client: "hidden",
+  },
   runtimeConfig: {
     rawg_api_key: process.env.API_KEY,
     twitch_client_id: process.env.TWITCH_CLIENT_ID,
@@ -27,6 +36,7 @@ export default defineNuxtConfig({
       supabaseUrl: process.env.SUPABASE_URL,
       supabaseKey: process.env.SUPABASE_KEY,
       siteUrl: "https://www.npmrungame.com",
+      sentryDsn: process.env.NUXT_PUBLIC_SENTRY_DSN || "",
     },
   },
   app: {

@@ -1,79 +1,81 @@
-# Altyapı: cache, kuyruk, Redis, Docker
+# Altyapı: cache, kuyruk, Redis
 
-## Bugün (gerçek)
+## Canlı gerçeklik (önemli)
 
-Çoğu panel isteği **her girişte / her sayfa açılışında** dış API’ye gidiyor. Kalıcı cache ve job kuyruğu **yok**.
+Site **Vercel**’de. Vercel’de yanında Docker Redis **çalıştırılmaz**.
 
-| Alan | Durum |
+| Ortam | Redis |
 | --- | --- |
-| Steam (summary, recent, owned, achievements…) | İstek başına canlı çağrı; Redis/TTL yok |
-| PSN (titles, played, trophies) | Token + canlı `psn-api`; kalıcı cache yok |
-| YouTube | Process-içi **memory Map** TTL (hub / stats) — restart’ta silinir |
-| IGDB | Access token memory cache |
-| Firestore listeleri | Client her mount’ta `getDocs` |
-| Job / queue (BullMQ vb.) | Yok |
-| Redis | Yok |
-| Docker Compose (app + redis) | Yok |
+| Lokal | `docker compose up -d redis` → `REDIS_URL=redis://127.0.0.1:6379` |
+| Canlı (npmrungame.com) | **Upstash Redis (ücretsiz)** → `REDIS_URL=rediss://...` Vercel env |
 
-Sonuç: quota (YouTube), rate limit (Steam/PSN), yavaş hub, gereksiz tekrarlayan network.
+`REDIS_URL` yoksa cache **memory**’ye düşer (fonksiyonlar çalışır, Vercel instance’lar arası paylaşılmaz).
 
-## Neden sonra (hedef)
+## Şu an kodda
 
-Projeyi ölçeklerken:
+- `server/utils/cache.ts` — get/set/del + `cached()`
+- Steam TTL:
+  - `player-summary` → 2 dk
+  - `recently-played` → 3 dk
+  - `owned-games` → 5 dk
+- `?fresh=1` → cache bypass
+- Response header: `X-Cache: hit|miss|bypass`
 
-1. **Redis** — paylaşılan response cache + rate-limit sayaçları  
-2. **Kuyruk** — ağır işler (Steam achievement tarama, PSN full trophy sync, YouTube uploads sync) arka planda  
-3. **Docker Compose** — `app` + `redis` (+ isteğe bağlı worker) lokal / staging tek komut  
-4. **Warm / cron** — owner veya sık kullanılan profilleri periyodik yenile
+## Adım adım — canlı Redis (Upstash)
 
-## Plan (yapılacaklar — öncelik)
+### 1) Upstash hesabı
 
-### P0 — Hafif, kod içi
+1. https://upstash.com → Sign up (GitHub ile olur)
+2. **Create Database** / Redis
+3. Region: **Europe (Frankfurt veya yakın EU)** seç
+4. Free / pay-as-you-go (free tier yeterli)
+5. Create
 
-- [ ] Steam / PSN / panel özet için **TTL’li response cache** sözleşmesi (`server/utils/cache.ts` → önce memory, sonra Redis adapter)
-- [ ] Client: sayfa remount’ta aynı veriyi 30–120 sn tekrar çekmeme (composables stale-while-revalidate)
-- [ ] Steam `recently-played` / `player-summary` / owned-games için sunucu TTL (ör. 2–5 dk)
-- [ ] PSN `titles` / `played` için sunucu TTL (ör. 5–15 dk); token refresh cache key’den bağımsız
+### 2) URL kopyala
 
-### P1 — Redis
+Database → **Details** → **Redis URL** / **Connect**
 
-- [ ] `REDIS_URL` + ioredis (veya unstorage redis driver)
-- [ ] Key şeması: `steam:summary:{steamId}`, `steam:recent:{steamId}`, `psn:titles:{accountId}`, `yt:hub:{channelId}`, …
-- [ ] Invalidation: Hesap’tan unlink / manuel “Yenile” → ilgili key’leri sil
-- [ ] Docker: `docker-compose.yml` → `redis:7-alpine` + app env
+- Tipik format: `rediss://default:XXXX@xx-xx-xx.upstash.io:6379`
+- `rediss://` (çift s) = TLS — Vercel için doğru olan bu
 
-### P2 — Kuyruk (worker)
+### 3) Vercel’e ekle
 
-- [ ] BullMQ (Redis üstünde) veya hafif alternatif
-- [ ] Job örnekleri:
-  - Steam completed-suggestions tarama
-  - PSN tüm title trophies sync → Firestore özet
-  - YouTube channel-hub warm (quota korumalı)
-- [ ] Worker process: `node server/worker` veya ayrı Nuxt/Nitro task
-- [ ] UI: “son sync X dk önce” + “Şimdi yenile” (enqueue)
+1. https://vercel.com → npmrungame projesi
+2. **Settings → Environment Variables**
+3. Name: `REDIS_URL`
+4. Value: Upstash’ten kopyaladığın URL
+5. Environment: **Production** (+ Preview istersen)
+6. Save
+7. **Deployments → … → Redeploy** (env yeni deploy’da yüklenir)
 
-### P3 — Operasyon
+### 4) Doğrula
 
-- [ ] Staging Compose: app + redis + worker
-- [ ] Cache hit/miss metrik (log veya basit admin sayacı)
-- [ ] Rate-limit: Steam/PSN/YouTube için Redis sliding window
-- [ ] Secret’lar Compose dışında (`.env` / host env)
+1. Canlıda Steam paneline gir
+2. DevTools → Network → `/api/steam/owned-games` veya `player-summary`
+3. İlk istek: response header `X-Cache: miss` (veya yoksa yine Steam’den geldi)
+4. 2. istek (TTL içinde): `X-Cache: hit` → Redis çalışıyor
 
-## Önerilen ilk adım (küçük PR)
+### 5) Lokal (opsiyonel)
 
-1. `server/utils/cache.ts` — `get/set/del` + memory impl  
-2. Steam `player-summary` + `recently-played`’a 3 dk TTL  
-3. Docs’ta “Yenile” butonu cache bypass (`?fresh=1` / `Cache-Control`)  
-4. Sonra Redis adapter + Compose — breaking olmadan
+```bash
+docker compose up -d redis
+```
 
-## Bilinçli şimdilik yapmıyoruz
+`.env`:
 
-- Her endpoint’e körü körüne Redis (önce hot path)
-- Kullanıcıya “arka planda sync” UI’sız kuyruk
-- Cloud Redis ücreti / prod ops — staging Compose yeterli başlangıç
+```env
+REDIS_URL=redis://127.0.0.1:6379
+```
 
-## İlişkili
+`npm run dev` yeniden başlat.
 
-- YouTube memory cache: `server/utils/youtubeApi.ts`
-- Platform docs: [`steam.md`](./steam.md), [`playstation.md`](./playstation.md)
-- Genel platform indeksi: [`README.md`](./README.md)
+## Sonraki (henüz yok)
+
+- [ ] PSN titles / played TTL
+- [ ] BullMQ kuyruk (Steam achievement tarama) — Vercel’de ayrı worker veya QStash gerekir
+- [ ] Manuel “Yenile” UI → `?fresh=1`
+
+## Bilinçli şimdilik
+
+- Her endpoint’e Redis yok — hot Steam path önce
+- Tam job worker yok — önce cache

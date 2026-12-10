@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { getDocs } from "firebase/firestore";
 import { toPng } from "html-to-image";
+import * as Sentry from "@sentry/nuxt";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
-import { usePanelStreak } from "~/composables/usePanelStreak";
 import { usePsnAuth } from "~/composables/usePsnAuth";
 import { useSteamHub } from "~/composables/useSteamHub";
 import { useUserProfile } from "~/composables/useUserProfile";
@@ -33,7 +33,6 @@ const { $firestore } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { displayName, yearlyGameGoal, avatarSrc } = useUserProfile();
-const { streakDays } = usePanelStreak();
 const { steamId, steamLinked, loadOwnedGames } = useSteamHub();
 const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
 
@@ -798,6 +797,7 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
     await deliverYearCard(dataUrl, yearCardShareMode.value);
   } catch (e) {
     console.warn("[summary] year card failed", e);
+    Sentry.captureException(e, { tags: { feature: "year-card" } });
   } finally {
     clearYearCardTimers();
     yearCardBuilding.value = false;
@@ -930,9 +930,15 @@ async function shareCard() {
             <em>{{ hoursApprox || "—" }}</em>
             <span>{{ tx("panel.summary.hours") }}</span>
           </div>
-          <div class="pps-stat pps-stat--fire">
-            <em>{{ streakDays }}</em>
-            <span>{{ tx("panel.summary.streak") }}</span>
+          <div class="pps-stat pps-stat--plat">
+            <em>
+              {{
+                steamLinked || psnLinked || platformHoursTotal > 0
+                  ? platformHoursTotal
+                  : "—"
+              }}
+            </em>
+            <span>{{ tx("panel.summary.platformYearHoursStat") }}</span>
           </div>
           <div class="pps-stat">
             <em>{{ radarSoon }}</em>
@@ -1079,31 +1085,6 @@ async function shareCard() {
           <span>{{ tx("panel.summary.shareTag") }}</span>
         </footer>
       </div>
-    </div>
-
-    <div class="pps__actions">
-      <button
-        type="button"
-        class="pps__share"
-        :disabled="sharing || loading || yearCardBuilding"
-        @click="shareCard"
-      >
-        <v-icon icon="mdi-image-outline" size="18" />
-        {{
-          sharing ? tx("panel.summary.sharing") : tx("panel.summary.share")
-        }}
-      </button>
-      <button
-        v-if="showPlatformYear"
-        id="pps-year-card-btn"
-        type="button"
-        class="pps__share pps__share--year"
-        :disabled="sharing || loading || yearCardBuilding"
-        @click="buildYearCard('download')"
-      >
-        <v-icon icon="mdi-card-account-details-outline" size="18" />
-        {{ tx("panel.summary.yearCard") }}
-      </button>
     </div>
 
     <v-dialog
@@ -1334,8 +1315,14 @@ async function shareCard() {
               <span>{{ tx("panel.summary.hours") }}</span>
             </div>
             <div>
-              <em>{{ streakDays }}</em>
-              <span>{{ tx("panel.summary.streak") }}</span>
+              <em>
+                {{
+                  steamLinked || psnLinked || platformHoursTotal > 0
+                    ? platformHoursTotal
+                    : "—"
+                }}
+              </em>
+              <span>{{ tx("panel.summary.platformYearHoursStat") }}</span>
             </div>
             <div>
               <em>{{ radarSoon }}</em>
@@ -1578,6 +1565,10 @@ async function shareCard() {
 
 .pps-stat--fire em {
   color: #ffb74d;
+}
+
+.pps-stat--plat em {
+  color: #69f0ae;
 }
 
 .pps-stat span {

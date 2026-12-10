@@ -254,7 +254,7 @@ watch(
 
       <div class="panel-sidebar__foot">
         <p class="panel-sidebar__version" title="npmrungame v1.0.0">
-          v1.2.0
+          v1.3
         </p>
       </div>
     </aside>

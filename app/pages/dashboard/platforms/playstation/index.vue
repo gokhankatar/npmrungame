@@ -23,7 +23,7 @@ definePageMeta({
   middleware: "auth",
 });
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const {
   user,
   linked,
@@ -543,6 +543,10 @@ watch(
   },
   { immediate: true }
 );
+
+watch(locale, () => {
+  if (linked.value) loadHub();
+});
 
 const cardYear = computed(() => new Date().getFullYear());
 const yearPlay = computed(() => psnYearTouch(played.value, cardYear.value));
