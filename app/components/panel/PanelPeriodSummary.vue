@@ -24,6 +24,7 @@ import {
   scoreCombinedYear,
   type YearTrophyCounts,
 } from "~/utils/psnYearScore";
+import { persistPlayerCardScore } from "~/utils/playerCardScore";
 import {
   parseReleaseDate,
   resolveGameReleaseIso,
@@ -878,6 +879,15 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
       },
     });
     finishYearCardProgress();
+    const uid = String(_store.user?.uid || "").trim();
+    if (uid && $firestore) {
+      await persistPlayerCardScore($firestore as any, uid, {
+        score: yearCardScore.value.score,
+        grade: yearCardScore.value.grade,
+        year: yearCardYear.value,
+        source: "combined",
+      });
+    }
     await deliverYearCard(dataUrl, yearCardShareMode.value);
   } catch (e) {
     console.warn("[summary] year card failed", e);

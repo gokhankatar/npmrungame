@@ -17,6 +17,7 @@ import {
   scorePsnYear,
   type YearTrophyCounts,
 } from "~/utils/psnYearScore";
+import { persistPlayerCardScore } from "~/utils/playerCardScore";
 
 definePageMeta({
   layout: "panel",
@@ -25,6 +26,7 @@ definePageMeta({
 });
 
 const { tx, locale } = useAppLocale();
+const { $firestore } = useNuxtApp();
 const {
   user,
   linked,
@@ -869,6 +871,15 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         return node.tagName !== "LINK";
       },
     });
+    const uid = String(user.value?.uid || "").trim();
+    if (uid && $firestore) {
+      await persistPlayerCardScore($firestore as any, uid, {
+        score: yearScore.value.score,
+        grade: yearScore.value.grade,
+        year: cardYear.value,
+        source: "psn",
+      });
+    }
     await deliverPlayerCard(dataUrl, mode);
   } catch (e) {
     console.warn("[psn] player card failed", e);

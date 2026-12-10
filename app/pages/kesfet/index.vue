@@ -429,7 +429,9 @@ onMounted(() => {
         >
           <div class="disc__section-head">
             <h2 id="disc-players" class="disc__h2">Oyuncular</h2>
-            <p class="disc__section-lead">Profiller, durumlar ve başarımlar</p>
+            <p class="disc__section-lead">
+              Skor kartına göre yüksekten düşüğe
+            </p>
           </div>
           <div v-if="players.length" class="disc__grid">
             <article
@@ -448,6 +450,15 @@ onMounted(() => {
                   })`,
                 }"
               />
+              <div
+                v-if="p.playerCardScore != null"
+                class="disc__rank"
+                :title="`${p.playerCardYear || ''} skor`"
+              >
+                <em>#{{ i + 1 }}</em>
+                <strong>{{ p.playerCardScore }}</strong>
+                <span v-if="p.playerCardGrade">{{ p.playerCardGrade }}</span>
+              </div>
               <div class="disc__card-head">
                 <img
                   v-if="p.photoURL"
@@ -487,9 +498,20 @@ onMounted(() => {
               </p>
 
               <div
-                v-if="p.psnTrophyLevel || p.completedGames.length"
+                v-if="
+                  p.playerCardScore != null ||
+                  p.psnTrophyLevel ||
+                  p.completedGames.length
+                "
                 class="disc__card-stats"
               >
+                <span v-if="p.playerCardScore != null" class="disc__stat-score">
+                  <v-icon icon="mdi-card-account-details-outline" size="13" />
+                  Skor {{ p.playerCardScore }}
+                  <template v-if="p.playerCardGrade"
+                    >/{{ p.playerCardGrade }}</template
+                  >
+                </span>
                 <span v-if="p.psnTrophyLevel">
                   <v-icon icon="mdi-trophy-outline" size="13" />
                   Lv {{ p.psnTrophyLevel }}
@@ -1383,6 +1405,42 @@ onMounted(() => {
   animation-delay: calc(var(--i, 0) * 0.05s);
 }
 
+.disc__rank {
+  position: absolute;
+  top: 0.65rem;
+  right: 0.65rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.28rem;
+  padding: 0.22rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(105, 240, 174, 0.35);
+  background: rgba(4, 7, 13, 0.72);
+  backdrop-filter: blur(6px);
+  font-variant-numeric: tabular-nums;
+}
+
+.disc__rank em {
+  font-style: normal;
+  font-size: 0.62rem;
+  font-weight: 800;
+  color: rgba(232, 238, 247, 0.55);
+}
+
+.disc__rank strong {
+  font-size: 0.88rem;
+  font-weight: 900;
+  color: #69f0ae;
+  letter-spacing: -0.02em;
+}
+
+.disc__rank span {
+  font-size: 0.68rem;
+  font-weight: 850;
+  color: #a7f3d0;
+}
+
 .disc__card-banner {
   position: absolute;
   inset: 0 0 auto 0;
@@ -1411,6 +1469,12 @@ onMounted(() => {
   color: #fbbf24;
   font-size: 0.72rem;
   font-weight: 750;
+}
+
+.disc__stat-score {
+  border-color: rgba(105, 240, 174, 0.35) !important;
+  background: rgba(105, 240, 174, 0.1) !important;
+  color: #69f0ae !important;
 }
 
 .disc__card:hover {

@@ -67,9 +67,9 @@ export default defineNuxtConfig({
             "En yeni AAA çıkışları, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş.",
         },
         { property: "og:url", content: "https://www.npmrungame.com" },
-        { property: "og:image", content: "https://www.npmrungame.com/og-image.png" },
-        { property: "og:image:secure_url", content: "https://www.npmrungame.com/og-image.png" },
-        { property: "og:image:type", content: "image/png" },
+        { property: "og:image", content: "https://www.npmrungame.com/og-image-v2.jpg" },
+        { property: "og:image:secure_url", content: "https://www.npmrungame.com/og-image-v2.jpg" },
+        { property: "og:image:type", content: "image/jpeg" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
         {
@@ -86,7 +86,7 @@ export default defineNuxtConfig({
           content:
             "En yeni AAA çıkışları, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş.",
         },
-        { name: "twitter:image", content: "https://www.npmrungame.com/og-image.png" },
+        { name: "twitter:image", content: "https://www.npmrungame.com/og-image-v2.jpg" },
       ],
       link: [
         { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },

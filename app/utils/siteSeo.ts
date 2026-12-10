@@ -2,7 +2,7 @@ export const SITE_URL = "https://www.npmrungame.com";
 export const SITE_NAME = "npmrungame";
 
 /** WhatsApp / Facebook için önerilen boyut (1200×630) */
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.png`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image-v2.jpg`;
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 export const OG_IMAGE_ALT =

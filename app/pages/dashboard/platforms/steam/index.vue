@@ -24,6 +24,7 @@ import {
   steamYearTouch,
 } from "~/utils/platformYearTouch";
 import { scorePsnYear } from "~/utils/psnYearScore";
+import { persistPlayerCardScore } from "~/utils/playerCardScore";
 
 definePageMeta({
   layout: "panel",
@@ -33,6 +34,7 @@ definePageMeta({
 
 const { tx, locale } = useAppLocale();
 const { user } = useUserProfile();
+const { $firestore } = useNuxtApp();
 useSeoMeta({
   title: () => `${tx("panel.steam.title")} | npmrungame`,
   robots: "noindex, nofollow",
@@ -858,6 +860,15 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         return node.tagName !== "LINK";
       },
     });
+    const uid = String(user.value?.uid || "").trim();
+    if (uid && $firestore) {
+      await persistPlayerCardScore($firestore as any, uid, {
+        score: yearScore.value.score,
+        grade: yearScore.value.grade,
+        year: cardYear.value,
+        source: "steam",
+      });
+    }
     await deliverPlayerCard(dataUrl, mode);
   } catch (e) {
     console.warn("[steam] player card failed", e);

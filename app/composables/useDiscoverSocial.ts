@@ -43,6 +43,10 @@ export type DiscoverPlayer = {
   privacy: DiscoverPrivacy;
   psnTrophyLevel: number | null;
   psnTrophyTotal: number | null;
+  /** Oyuncu skor kartından — Keşfet sıralaması */
+  playerCardScore: number | null;
+  playerCardGrade: string | null;
+  playerCardYear: number | null;
 };
 
 export type DiscoverGame = {
@@ -265,6 +269,9 @@ export function useDiscoverSocial() {
         privacy: DiscoverPrivacy;
         psnTrophyLevel: number | null;
         psnTrophyTotal: number | null;
+        playerCardScore: number | null;
+        playerCardGrade: string | null;
+        playerCardYear: number | null;
       };
 
       const byUid = new Map<string, Base>();
@@ -306,6 +313,17 @@ export function useDiscoverSocial() {
           Number.isFinite(levelRaw) && levelRaw > 0 ? levelRaw : null;
         const psnTrophyTotal = psnTrophyTotalFrom(data.psnEarnedTrophies);
 
+        const scoreRaw = Number(data.playerCardScore);
+        const playerCardScore =
+          Number.isFinite(scoreRaw) && scoreRaw > 0
+            ? Math.min(100, Math.round(scoreRaw))
+            : null;
+        const gradeRaw = String(data.playerCardGrade || "").trim();
+        const playerCardGrade = gradeRaw || null;
+        const yearRaw = Number(data.playerCardYear || 0);
+        const playerCardYear =
+          Number.isFinite(yearRaw) && yearRaw > 2000 ? yearRaw : null;
+
         byUid.set(rowUid, {
           uid: rowUid,
           displayName: String(data.displayName || username),
@@ -319,11 +337,17 @@ export function useDiscoverSocial() {
           privacy,
           psnTrophyLevel,
           psnTrophyTotal,
+          playerCardScore,
+          playerCardGrade,
+          playerCardYear,
         });
       }
 
       const baseList = [...byUid.values()]
         .sort((a, b) => {
+          const sa = a.playerCardScore ?? -1;
+          const sb = b.playerCardScore ?? -1;
+          if (sa !== sb) return sb - sa;
           if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
           return a.displayName.localeCompare(b.displayName, "tr");
         })
@@ -405,10 +429,20 @@ export function useDiscoverSocial() {
           privacy: priv,
           psnTrophyLevel: showTrophy ? row.psnTrophyLevel : null,
           psnTrophyTotal: showTrophy ? row.psnTrophyTotal : null,
+          playerCardScore: row.playerCardScore,
+          playerCardGrade: row.playerCardGrade,
+          playerCardYear: row.playerCardYear,
         };
       });
 
-      players.value = nextPlayers;
+      // Skor yüksek → düşük (kartı olmayanlar sonda)
+      players.value = [...nextPlayers].sort((a, b) => {
+        const sa = a.playerCardScore ?? -1;
+        const sb = b.playerCardScore ?? -1;
+        if (sa !== sb) return sb - sa;
+        if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
+        return a.displayName.localeCompare(b.displayName, "tr");
+      });
 
       const feedItems: DiscoverFeedItem[] = [];
       const now = Date.now();
