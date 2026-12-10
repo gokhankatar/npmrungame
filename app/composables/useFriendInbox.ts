@@ -157,16 +157,24 @@ export function useFriendInbox() {
         if (status === "pending") {
           direction = initiatedBy === uid ? "out" : "in";
         }
+        // fromDisplayName = isteği gönderenin adı (ben olabilirim).
+        // Karşı tarafın adı: peer/other alanları veya profil; from* yalnız karşı taraf gönderdiyse.
         let name = String(
-          data.fromDisplayName || data.otherDisplayName || ""
+          data.peerDisplayName || data.otherDisplayName || ""
         ).trim();
         let photo =
-          (data.fromPhotoURL as string) ||
+          (data.peerPhotoURL as string) ||
           (data.otherPhotoURL as string) ||
           null;
-        if (!name) {
+        if (initiatedBy === otherUid) {
+          name =
+            name ||
+            String(data.fromDisplayName || "").trim();
+          photo = photo || (data.fromPhotoURL as string) || null;
+        }
+        if (!name || !photo) {
           const p = await loadProfile(firestore, otherUid);
-          name = p.name;
+          name = name || p.name;
           photo = photo || p.photo;
         }
         rows.push({
@@ -242,7 +250,8 @@ export function useFriendInbox() {
     const firestore = $firestore as Firestore | undefined;
     const uid = await resolveUid();
     if (!firestore || !uid) return;
-    await writeFriendRequest(firestore, uid, otherUid, meLabel());
+    const to = await loadProfile(firestore, otherUid);
+    await writeFriendRequest(firestore, uid, otherUid, meLabel(), to);
     await refresh();
   }
 

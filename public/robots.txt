@@ -2,6 +2,9 @@ User-agent: *
 Allow: /
 Allow: /hakkimizda
 Allow: /top-9
+Allow: /kesfet
+Allow: /rehber
+Allow: /rehber/
 Allow: /auth/login
 Allow: /auth/register
 Allow: /top-10/

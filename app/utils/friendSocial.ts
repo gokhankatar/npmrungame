@@ -46,11 +46,12 @@ export async function writeFriendRequest(
   firestore: Firestore,
   fromUid: string,
   toUid: string,
-  from: { name: string; photo: string | null }
+  from: { name: string; photo: string | null },
+  to?: { name: string; photo: string | null }
 ) {
   if (!fromUid || !toUid || fromUid === toUid) return;
 
-  const payload = {
+  const base = {
     status: "pending",
     initiatedBy: fromUid,
     fromDisplayName: from.name,
@@ -59,9 +60,26 @@ export async function writeFriendRequest(
     updatedAt: serverTimestamp(),
   };
 
+  // Her dokümanda peer* = o satırdaki “karşı taraf” (listelerde doğru isim için)
   await Promise.all([
-    setDoc(friendSocialRef(firestore, fromUid, toUid), payload, { merge: true }),
-    setDoc(friendSocialRef(firestore, toUid, fromUid), payload, { merge: true }),
+    setDoc(
+      friendSocialRef(firestore, fromUid, toUid),
+      {
+        ...base,
+        peerDisplayName: to?.name || "",
+        peerPhotoURL: to?.photo || null,
+      },
+      { merge: true }
+    ),
+    setDoc(
+      friendSocialRef(firestore, toUid, fromUid),
+      {
+        ...base,
+        peerDisplayName: from.name,
+        peerPhotoURL: from.photo,
+      },
+      { merge: true }
+    ),
   ]);
 
   await setDoc(

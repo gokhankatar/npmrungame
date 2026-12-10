@@ -57,6 +57,12 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
       "En sevdiğin 9 oyunu 3×3 karede seç, görsel üret ve paylaş. npmrungame Top 9 stüdyosu.",
   },
   {
+    path: "/kesfet",
+    title: "Keşfet | npmrungame",
+    description:
+      "Arkadaşların ne oynuyor, canlı yayınlar ve başarımlar — npmrungame Keşfet akışı.",
+  },
+  {
     path: "/basla",
     title: "Başla | npmrungame",
     description: "npmrungame paneline başla — kayıt ol veya giriş yap.",
