@@ -37,6 +37,7 @@ export function parsePlayDurationHours(raw: string | null | undefined) {
 export function steamYearTouch(
   games: Array<{
     playtimeForeverMin?: number;
+    playtime2WeeksMin?: number;
     lastPlayed?: number;
   }>,
   year = new Date().getFullYear()
@@ -44,7 +45,15 @@ export function steamYearTouch(
   const { startSec, endSec } = calendarYearBounds(year);
   const touched = games.filter((g) => {
     const lp = Number(g.lastPlayed || 0);
-    return lp >= startSec && lp < endSec;
+    // Asıl sinyal: bu yıl lastPlayed
+    if (lp >= startSec && lp < endSec) return true;
+    /**
+     * Steam çoğu profilden `rtime_last_played=0` döner (gizlilik / API).
+     * Kütüphane + başarım görünür ama yıl kartı 0 kalırdı.
+     * playtime_2weeks > 0 → son 2 hafta oynanmış = bu yıl dokunulmuş say.
+     */
+    if (Number(g.playtime2WeeksMin || 0) > 0) return true;
+    return false;
   });
   const hoursApprox = Math.round(
     touched.reduce((s, g) => s + Number(g.playtimeForeverMin || 0), 0) / 60

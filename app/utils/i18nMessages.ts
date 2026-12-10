@@ -203,6 +203,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.platformYearLead": "En çok: {p}",
     "panel.summary.platformYearTie": "Berabere",
     "panel.summary.platformYearNone": "Henüz veri yok",
+    "panel.summary.platformYearPrivacyHint":
+      "Steam bağlı ama bu yıl sinyali yok — son oynanma gizli olabilir. Steam gizlilik: Oyun detayları = Herkese Açık.",
     "panel.summary.platformYearHours": "saat",
     "panel.summary.platformYearGames": "oyun",
     "panel.summary.platformYearShare": "Toplam saat dağılımı",
@@ -968,6 +970,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.platformYearLead": "Most played: {p}",
     "panel.summary.platformYearTie": "Tie",
     "panel.summary.platformYearNone": "No data yet",
+    "panel.summary.platformYearPrivacyHint":
+      "Steam is linked but no year signal — last played may be private. Set Game details = Public on Steam.",
     "panel.summary.platformYearHours": "hours",
     "panel.summary.platformYearGames": "games",
     "panel.summary.platformYearShare": "Total hours split",

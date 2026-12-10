@@ -77,6 +77,9 @@ const platformLeaderLabel = computed(() => {
   if (L === "steam") return "Steam";
   if (L === "psn") return "PlayStation";
   if (L === "tie") return tx("panel.summary.platformYearTie");
+  if (steamLinked.value || psnLinked.value) {
+    return tx("panel.summary.platformYearPrivacyHint");
+  }
   return tx("panel.summary.platformYearNone");
 });
 
@@ -117,11 +120,61 @@ async function loadPlatformYear() {
         (async () => {
           try {
             const data = await loadOwnedGames();
-            steamYear.value = steamYearTouch(
+            let slice = steamYearTouch(
               data?.games || [],
               platformYear.value
             );
-          } catch {
+            // lastPlayed hep 0 ise recently-played ile tamamla
+            if (
+              slice.gamesTouched === 0 &&
+              (data?.games || []).some(
+                (g: { playtimeForeverMin?: number }) =>
+                  Number(g.playtimeForeverMin || 0) > 0
+              )
+            ) {
+              try {
+                const recent = await $fetch<{
+                  success?: boolean;
+                  data?: {
+                    games?: Array<{
+                      appId?: number;
+                      playtimeForeverMin?: number;
+                    }>;
+                  };
+                }>("/api/steam/recently-played", {
+                  query: { steamId: steamId.value },
+                });
+                const byId = new Map(
+                  (data?.games || []).map((g: any) => [Number(g.appId), g])
+                );
+                const merged = (recent?.data?.games || [])
+                  .map((r) => {
+                    const full = byId.get(Number(r.appId || 0));
+                    return {
+                      playtimeForeverMin: Number(
+                        full?.playtimeForeverMin ||
+                          r.playtimeForeverMin ||
+                          0
+                      ),
+                      playtime2WeeksMin: 1,
+                      lastPlayed: 0,
+                    };
+                  })
+                  .filter((g) => g.playtimeForeverMin > 0);
+                if (merged.length) {
+                  slice = steamYearTouch(merged, platformYear.value);
+                }
+              } catch (e) {
+                Sentry.captureException(e, {
+                  tags: { feature: "platform-year-steam-recent" },
+                });
+              }
+            }
+            steamYear.value = slice;
+          } catch (e) {
+            Sentry.captureException(e, {
+              tags: { feature: "platform-year-steam" },
+            });
             steamYear.value = emptySlice();
           }
         })()
@@ -150,7 +203,10 @@ async function loadPlatformYear() {
               res.data?.titles || [],
               platformYear.value
             );
-          } catch {
+          } catch (e) {
+            Sentry.captureException(e, {
+              tags: { feature: "platform-year-psn" },
+            });
             psnYear.value = emptySlice();
           }
         })()
