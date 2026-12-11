@@ -339,17 +339,6 @@ watch(
                   )
                 }}
               </span>
-              <span
-                v-if="libraryValueStats.sampleNote"
-                class="si-value-chip si-value-chip--accent"
-              >
-                {{
-                  tx("panel.steam.valueSample").replace(
-                    "{n}",
-                    String(libraryValue.scannedCount)
-                  )
-                }}
-              </span>
               <span v-if="libraryValue.usdTryRate" class="si-value-chip">
                 {{
                   tx("panel.steam.valueRate").replace(

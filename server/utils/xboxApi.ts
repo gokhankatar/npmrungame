@@ -27,6 +27,8 @@ export type XboxTitleRow = {
   /** Dakika — API vermezse null (PC Game Pass’te sık eksik) */
   minutesPlayed: number | null;
   achievement: {
+    currentAchievements: number;
+    totalAchievements: number;
     currentGamerscore: number;
     totalGamerscore: number;
     progressPercentage: number;
@@ -335,6 +337,8 @@ export async function fetchXboxTitleHistory(
         minutesPlayed?: number | string;
       };
       achievement?: {
+        currentAchievements?: number;
+        totalAchievements?: number;
         currentGamerscore?: number;
         totalGamerscore?: number;
         progressPercentage?: number;
@@ -377,6 +381,8 @@ export async function fetchXboxTitleHistory(
         scid: t.serviceConfigId ? String(t.serviceConfigId).trim() : null,
         achievement: ach
           ? {
+              currentAchievements: Number(ach.currentAchievements || 0),
+              totalAchievements: Number(ach.totalAchievements || 0),
               currentGamerscore: Number(ach.currentGamerscore || 0),
               totalGamerscore: Number(ach.totalGamerscore || 0),
               progressPercentage: Number(ach.progressPercentage || 0),

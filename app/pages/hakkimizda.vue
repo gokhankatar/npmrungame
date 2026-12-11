@@ -3,6 +3,23 @@ definePageMeta({
   layout: false,
 });
 
+const route = useRoute();
+const navOpen = ref(false);
+function closeNav() {
+  navOpen.value = false;
+}
+watch(navOpen, (open) => {
+  if (!import.meta.client) return;
+  document.documentElement.style.overflow = open ? "hidden" : "";
+});
+watch(
+  () => route.path,
+  () => closeNav()
+);
+onUnmounted(() => {
+  if (import.meta.client) document.documentElement.style.overflow = "";
+});
+
 const features = [
   {
     icon: "mdi-gamepad-variant-outline",
@@ -50,7 +67,17 @@ const features = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="about__nav-links" aria-label="Ana menü">
+      <button
+        type="button"
+        class="about__menu-btn"
+        :aria-expanded="navOpen"
+        aria-controls="about-nav-panel"
+        :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+        @click="navOpen = !navOpen"
+      >
+        <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
+      </button>
+      <nav class="about__nav-links about__nav-links--desktop" aria-label="Ana menü">
         <NuxtLink to="/rehber">Rehber</NuxtLink>
         <NuxtLink to="/iletisim">İletişim</NuxtLink>
         <NuxtLink to="/top-9">Top 9</NuxtLink>
@@ -60,6 +87,47 @@ const features = [
         </NuxtLink>
       </nav>
     </header>
+
+    <div
+      v-if="navOpen"
+      id="about-nav-panel"
+      class="about__nav-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menü"
+    >
+      <div class="about__nav-sheet__head">
+        <NuxtLink to="/" class="about__brand" @click="closeNav">
+          <img
+            src="/media/brand/channel-avatar.jpg"
+            alt=""
+            width="40"
+            height="40"
+          />
+          <span>npmrungame</span>
+        </NuxtLink>
+        <button
+          type="button"
+          class="about__menu-btn"
+          aria-label="Menüyü kapat"
+          @click="closeNav"
+        >
+          <v-icon icon="mdi-close" size="22" />
+        </button>
+      </div>
+      <nav class="about__nav-sheet__links" aria-label="Mobil menü">
+        <NuxtLink to="/rehber" @click="closeNav">Rehber</NuxtLink>
+        <NuxtLink to="/iletisim" @click="closeNav">İletişim</NuxtLink>
+        <NuxtLink to="/top-9" @click="closeNav">Top 9</NuxtLink>
+        <NuxtLink to="/basla" class="about__cta-sm" @click="closeNav">
+          <v-icon icon="mdi-rocket-launch" size="16" />
+          Başla
+        </NuxtLink>
+      </nav>
+      <div class="about__nav-sheet__prefs">
+        <CommonAppPreferences variant="inline" />
+      </div>
+    </div>
 
     <main class="about__main">
       <section class="about__hero">
@@ -218,6 +286,22 @@ const features = [
   border: 1px solid rgba(255, 255, 255, 0.18);
 }
 
+.about__menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 20, 0.72);
+  color: #e8eef7;
+  cursor: pointer;
+  position: relative;
+  z-index: 60;
+}
+
 .about__nav-links {
   display: flex;
   flex-wrap: wrap;
@@ -234,6 +318,95 @@ const features = [
 
 .about__nav-links a:hover {
   color: #fff;
+}
+
+.about__nav-sheet {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .about__menu-btn {
+    display: inline-flex;
+  }
+
+  .about__nav {
+    position: relative;
+    z-index: 30;
+  }
+
+  .about__nav-links--desktop {
+    display: none !important;
+  }
+
+  .about__nav-sheet {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 100dvh;
+    z-index: 50;
+    padding: 1.15rem 1.25rem 2rem;
+    background: #070b14;
+    box-sizing: border-box;
+  }
+
+  .about__nav-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .about__nav-sheet__links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1;
+  }
+
+  .about__nav-sheet__links a {
+    display: flex;
+    align-items: center;
+    padding: 1rem 1rem;
+    border-radius: 0.9rem;
+    color: #e8eef7;
+    text-decoration: none;
+    font-size: 1.15rem;
+    font-weight: 750;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .about__nav-sheet__links .about__cta-sm {
+    justify-content: center;
+    margin-top: 0.75rem;
+    min-height: 3rem;
+    border-radius: 0.9rem;
+    color: #04150e !important;
+    background: linear-gradient(
+      135deg,
+      #6ee7b7 0%,
+      #34d399 45%,
+      #10b981 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 0 0 1px rgba(52, 211, 153, 0.25),
+      0 8px 20px rgba(16, 185, 129, 0.28);
+  }
+
+  .about__nav-sheet__links .about__cta-sm :deep(.v-icon) {
+    color: #04150e;
+  }
+
+  .about__nav-sheet__prefs {
+    margin-top: auto;
+    padding-top: 1.25rem;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
 }
 
 .about__cta-sm {

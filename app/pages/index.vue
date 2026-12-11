@@ -13,7 +13,27 @@ definePageMeta({
 
 const { waitForAuth } = useAuthReady();
 const { $firestore } = useNuxtApp();
+const route = useRoute();
 const isLoggedIn = ref(false);
+const navOpen = ref(false);
+
+function closeNav() {
+  navOpen.value = false;
+}
+
+watch(navOpen, (open) => {
+  if (!import.meta.client) return;
+  document.documentElement.style.overflow = open ? "hidden" : "";
+});
+
+watch(
+  () => route.path,
+  () => closeNav()
+);
+
+onUnmounted(() => {
+  if (import.meta.client) document.documentElement.style.overflow = "";
+});
 
 type TrendVideo = {
   id: string;
@@ -141,7 +161,7 @@ const features = [
       <div class="land__veil" />
     </div>
 
-    <header class="land__nav">
+    <header class="land__nav" :class="{ 'land__nav--open': navOpen }">
       <NuxtLink to="/" class="land__brand" aria-label="npmrungame anasayfa">
         <img
           src="/media/brand/channel-avatar.jpg"
@@ -152,7 +172,19 @@ const features = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="land__nav-links" aria-label="Ana menü">
+
+      <button
+        type="button"
+        class="land__menu-btn"
+        :aria-expanded="navOpen"
+        aria-controls="land-nav-panel"
+        :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+        @click="navOpen = !navOpen"
+      >
+        <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
+      </button>
+
+      <nav class="land__nav-links land__nav-links--desktop" aria-label="Ana menü">
         <NuxtLink to="/kesfet">Keşfet</NuxtLink>
         <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
         <NuxtLink to="/top-9">Top 9</NuxtLink>
@@ -170,6 +202,57 @@ const features = [
         </NuxtLink>
       </nav>
     </header>
+
+    <div
+      v-if="navOpen"
+      id="land-nav-panel"
+      class="land__nav-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menü"
+    >
+      <div class="land__nav-sheet__head">
+        <NuxtLink to="/" class="land__brand" @click="closeNav">
+          <img
+            src="/media/brand/channel-avatar.jpg"
+            alt=""
+            class="land__logo"
+            width="40"
+            height="40"
+          />
+          <span>npmrungame</span>
+        </NuxtLink>
+        <button
+          type="button"
+          class="land__menu-btn"
+          aria-label="Menüyü kapat"
+          @click="closeNav"
+        >
+          <v-icon icon="mdi-close" size="22" />
+        </button>
+      </div>
+      <nav class="land__nav-sheet__links" aria-label="Mobil menü">
+        <NuxtLink to="/kesfet" @click="closeNav">Keşfet</NuxtLink>
+        <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
+        <NuxtLink to="/top-9" @click="closeNav">Top 9</NuxtLink>
+        <NuxtLink
+          v-if="isLoggedIn"
+          to="/dashboard"
+          class="land__cta-sm"
+          @click="closeNav"
+        >
+          <v-icon icon="mdi-view-dashboard-outline" size="16" />
+          Panele dön
+        </NuxtLink>
+        <NuxtLink v-else to="/basla" class="land__cta-sm" @click="closeNav">
+          <v-icon icon="mdi-rocket-launch" size="16" />
+          Başla
+        </NuxtLink>
+      </nav>
+      <div class="land__nav-sheet__prefs">
+        <CommonAppPreferences variant="inline" />
+      </div>
+    </div>
 
     <main>
       <section class="land__hero">
@@ -439,6 +522,8 @@ main,
 }
 
 .land__nav {
+  position: relative;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -446,6 +531,22 @@ main,
   max-width: 1100px;
   margin: 0 auto;
   padding: 1.25rem 1.25rem 0;
+}
+
+.land__menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-left: auto;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 20, 0.72);
+  color: #e8eef7;
+  cursor: pointer;
+  position: relative;
+  z-index: 60;
 }
 
 .land__brand {
@@ -484,6 +585,95 @@ main,
 
 .land__nav-links a:hover {
   color: #fff;
+}
+
+.land__nav-sheet {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .land__menu-btn {
+    display: inline-flex;
+  }
+
+  .land__nav-links--desktop {
+    display: none !important;
+  }
+
+  .land__nav-sheet {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 100dvh;
+    z-index: 50;
+    padding: 1.15rem 1.25rem 2rem;
+    background: #070b14;
+    box-sizing: border-box;
+  }
+
+  .land__nav-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .land__nav-sheet__links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1;
+  }
+
+  .land__nav-sheet__links a {
+    display: flex;
+    align-items: center;
+    padding: 1rem 1rem;
+    border-radius: 0.9rem;
+    color: #e8eef7;
+    text-decoration: none;
+    font-size: 1.15rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .land__nav-sheet__links a:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .land__nav-sheet__links .land__cta-sm {
+    justify-content: center;
+    margin-top: 0.75rem;
+    min-height: 3rem;
+    border-radius: 0.9rem;
+    color: #04150e !important;
+    background: linear-gradient(
+      135deg,
+      #6ee7b7 0%,
+      #34d399 45%,
+      #10b981 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 0 0 1px rgba(52, 211, 153, 0.25),
+      0 8px 20px rgba(16, 185, 129, 0.28);
+  }
+
+  .land__nav-sheet__links .land__cta-sm :deep(.v-icon) {
+    color: #04150e;
+  }
+
+  .land__nav-sheet__prefs {
+    margin-top: auto;
+    padding-top: 1.25rem;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
 }
 
 .land__cta-sm {

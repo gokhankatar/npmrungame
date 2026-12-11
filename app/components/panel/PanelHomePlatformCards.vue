@@ -96,9 +96,30 @@ const xboxColClass = computed(() => {
 
 const ytIsWide = computed(() => ytColClass.value.includes("phpc-card--yt-wide"));
 
-/** Steam + PSN birlikte → değer / saat karşılaştırması */
-const showSteamPsnCompare = computed(
-  () => showSteamCard.value && showPsnCard.value
+type ComparePlat = "steam" | "psn" | "xbox";
+
+/** En az 2 bağlı platform → değer / saat karşılaştırması */
+const comparePlatforms = computed(() => {
+  const list: ComparePlat[] = [];
+  if (showSteamCard.value) list.push("steam");
+  if (showPsnCard.value) list.push("psn");
+  if (showXboxCard.value) list.push("xbox");
+  return list;
+});
+const showPlatformCompare = computed(() => comparePlatforms.value.length >= 2);
+const compareHasXbox = computed(() =>
+  comparePlatforms.value.includes("xbox")
+);
+const compareHasPsn = computed(() => comparePlatforms.value.includes("psn"));
+const compareHasSteam = computed(() =>
+  comparePlatforms.value.includes("steam")
+);
+const compareTitleText = computed(() =>
+  comparePlatforms.value
+    .map((p) =>
+      p === "steam" ? "Steam" : p === "psn" ? "PlayStation" : "Xbox"
+    )
+    .join(" ↔ ")
 );
 
 const compareCurrency = ref<"TRY" | "USD">("TRY");
@@ -162,6 +183,7 @@ async function loadSteamValue(opts?: { force?: boolean }) {
   ) {
     steamBooted.value = true;
     steamError.value = false;
+    void steamHub.ensureProgressScan();
     return;
   }
   steamLoading.value = true;
@@ -184,6 +206,8 @@ async function loadSteamValue(opts?: { force?: boolean }) {
       steamError.value =
         libraryValue.value.totalFinalTry == null &&
         libraryValue.value.pricedCount === 0;
+      // Oynanmış oyunlardan toplam başarım (arka planda tarama)
+      void steamHub.ensureProgressScan();
     } else {
       steamError.value = true;
     }
@@ -195,6 +219,19 @@ async function loadSteamValue(opts?: { force?: boolean }) {
     steamBooted.value = true;
   }
 }
+
+/** Taranan Steam oyunlarındaki açılmış başarımların toplamı */
+const steamAchTotal = computed(() => {
+  const rows = Object.values(steamHub.progressByApp.value);
+  if (!rows.length) return null;
+  const sum = rows.reduce((s, p) => s + Number(p.unlocked || 0), 0);
+  return sum > 0 || !steamHub.progressScanning.value ? sum : null;
+});
+const steamAchScanning = computed(
+  () =>
+    steamHub.progressScanning.value &&
+    (steamAchTotal.value == null || steamAchTotal.value === 0)
+);
 
 /* ── PSN ── */
 const psnLoading = ref(false);
@@ -593,8 +630,15 @@ const xboxGamerscore = computed(() => {
   const n = Number(user.value?.xboxGamerscore);
   return Number.isFinite(n) ? n : null;
 });
+const xboxAchTotal = ref<number | null>(null);
+const xboxHours = ref(0);
 
 function formatXboxScore(n: number | null) {
+  if (n == null) return "—";
+  return n.toLocaleString(locale.value === "en" ? "en-US" : "tr-TR");
+}
+
+function formatAchCount(n: number | null) {
   if (n == null) return "—";
   return n.toLocaleString(locale.value === "en" ? "en-US" : "tr-TR");
 }
@@ -634,6 +678,8 @@ async function loadXboxLib() {
   if (!xboxLinked.value) {
     xboxGames.value = 0;
     xboxRecent.value = null;
+    xboxAchTotal.value = null;
+    xboxHours.value = 0;
     resetXboxValue();
     return;
   }
@@ -652,6 +698,8 @@ async function loadXboxLib() {
         lastPlayed?: string | null;
         minutesPlayed?: number | null;
         achievement?: {
+          currentAchievements?: number;
+          totalAchievements?: number;
           currentGamerscore?: number;
           totalGamerscore?: number;
           progressPercentage?: number;
@@ -668,6 +716,15 @@ async function loadXboxLib() {
     });
     const titles = res.titles || [];
     xboxGames.value = titles.length;
+    xboxAchTotal.value = titles.reduce(
+      (sum, t) => sum + Number(t.achievement?.currentAchievements || 0),
+      0
+    );
+    const xboxMinutes = titles.reduce(
+      (sum, t) => sum + (Number(t.minutesPlayed) || 0),
+      0
+    );
+    xboxHours.value = Math.round(xboxMinutes / 60);
     xboxRecent.value = String(titles[0]?.name || "").trim() || null;
     await xbox.persistRefreshed(res.refreshed || null);
     const uid = String(user.value?.uid || "").trim();
@@ -750,6 +807,8 @@ async function loadXboxLib() {
     console.warn("[xbox] home card load failed", err);
     xboxGames.value = 0;
     xboxRecent.value = null;
+    xboxAchTotal.value = null;
+    xboxHours.value = 0;
     resetXboxValue();
   } finally {
     xboxLoading.value = false;
@@ -762,31 +821,62 @@ const steamHoursTotal = computed(() =>
 );
 
 const psnHoursTotal = computed(() => Number(psnHours.value || 0));
+const xboxHoursTotal = computed(() => Number(xboxHours.value || 0));
 
-const hoursCompareTotal = computed(
-  () => steamHoursTotal.value + psnHoursTotal.value
-);
+function sharePcts(parts: number[]) {
+  const total = parts.reduce((s, n) => s + Math.max(0, n), 0);
+  const n = parts.length;
+  if (!n) return [] as number[];
+  if (!total) {
+    const even = Math.floor(100 / n);
+    const out = Array.from({ length: n }, () => even);
+    out[n - 1] = 100 - even * (n - 1);
+    return out;
+  }
+  const raw = parts.map((p) => Math.round((Math.max(0, p) / total) * 100));
+  const drift = 100 - raw.reduce((s, x) => s + x, 0);
+  raw[raw.length - 1] = Math.max(0, (raw[raw.length - 1] || 0) + drift);
+  return raw;
+}
 
-const steamHoursPct = computed(() => {
-  const t = hoursCompareTotal.value;
-  if (!t) return 50;
-  return Math.round((steamHoursTotal.value / t) * 100);
+const hoursCompareTotal = computed(() => {
+  let t = 0;
+  if (compareHasSteam.value) t += steamHoursTotal.value;
+  if (compareHasPsn.value) t += psnHoursTotal.value;
+  if (compareHasXbox.value) t += xboxHoursTotal.value;
+  return t;
 });
 
-const psnHoursPct = computed(() => {
-  const t = hoursCompareTotal.value;
-  if (!t) return 50;
-  return Math.max(0, 100 - steamHoursPct.value);
+const hoursPctByPlat = computed(() => {
+  const plats = comparePlatforms.value;
+  const parts = plats.map((p) =>
+    p === "steam"
+      ? steamHoursTotal.value
+      : p === "psn"
+        ? psnHoursTotal.value
+        : xboxHoursTotal.value
+  );
+  const pcts = sharePcts(parts);
+  const map: Record<ComparePlat, number> = { steam: 0, psn: 0, xbox: 0 };
+  plats.forEach((p, i) => {
+    map[p] = pcts[i] || 0;
+  });
+  return map;
 });
+
+const steamHoursPct = computed(() => hoursPctByPlat.value.steam);
+const psnHoursPct = computed(() => hoursPctByPlat.value.psn);
+const xboxHoursPct = computed(() => hoursPctByPlat.value.xbox);
 
 const steamValueTryCents = computed(() => libraryValue.value.totalFinalTry);
-
 const psnValueTryCents = computed(() => psnValue.value.totalFinalTry);
+const xboxValueTryCents = computed(() => xboxValue.value.totalFinalTry);
 
 const compareFxRate = computed(
   () =>
     libraryValue.value.usdTryRate ||
     psnValue.value.usdTryRate ||
+    xboxValue.value.usdTryRate ||
     null
 );
 
@@ -804,47 +894,162 @@ const steamCompareCents = computed(() =>
   compareCents(steamValueTryCents.value)
 );
 const psnCompareCents = computed(() => compareCents(psnValueTryCents.value));
+const xboxCompareCents = computed(() => compareCents(xboxValueTryCents.value));
 
 const valueCompareTotal = computed(() => {
-  const a = steamCompareCents.value || 0;
-  const b = psnCompareCents.value || 0;
-  return a + b;
+  let t = 0;
+  if (compareHasSteam.value) t += steamCompareCents.value || 0;
+  if (compareHasPsn.value) t += psnCompareCents.value || 0;
+  if (compareHasXbox.value) t += xboxCompareCents.value || 0;
+  return t;
 });
 
-const steamValuePct = computed(() => {
-  const t = valueCompareTotal.value;
-  if (!t) return 50;
-  return Math.round(((steamCompareCents.value || 0) / t) * 100);
+const valuePctByPlat = computed(() => {
+  const plats = comparePlatforms.value;
+  const parts = plats.map((p) =>
+    p === "steam"
+      ? steamCompareCents.value || 0
+      : p === "psn"
+        ? psnCompareCents.value || 0
+        : xboxCompareCents.value || 0
+  );
+  const pcts = sharePcts(parts);
+  const map: Record<ComparePlat, number> = { steam: 0, psn: 0, xbox: 0 };
+  plats.forEach((p, i) => {
+    map[p] = pcts[i] || 0;
+  });
+  return map;
 });
 
-const psnValuePct = computed(() => {
-  const t = valueCompareTotal.value;
-  if (!t) return 50;
-  return Math.max(0, 100 - steamValuePct.value);
-});
+const steamValuePct = computed(() => valuePctByPlat.value.steam);
+const psnValuePct = computed(() => valuePctByPlat.value.psn);
+const xboxValuePct = computed(() => valuePctByPlat.value.xbox);
 
-const hoursLeader = computed(() => {
-  if (steamHoursTotal.value === psnHoursTotal.value) return "tie" as const;
-  return steamHoursTotal.value > psnHoursTotal.value
-    ? ("steam" as const)
-    : ("psn" as const);
-});
+function pickLeader(
+  scores: Partial<Record<ComparePlat, number | null>>
+): ComparePlat | "tie" {
+  const plats = comparePlatforms.value.filter(
+    (p) => scores[p] != null && Number.isFinite(scores[p] as number)
+  );
+  if (!plats.length) return "tie";
+  let best = plats[0]!;
+  let bestVal = Number(scores[best] || 0);
+  let tie = false;
+  for (let i = 1; i < plats.length; i++) {
+    const p = plats[i]!;
+    const v = Number(scores[p] || 0);
+    if (v > bestVal) {
+      best = p;
+      bestVal = v;
+      tie = false;
+    } else if (v === bestVal) {
+      tie = true;
+    }
+  }
+  return tie ? "tie" : best;
+}
 
-const valueLeader = computed(() => {
-  const a = steamCompareCents.value;
-  const b = psnCompareCents.value;
-  if (a == null && b == null) return "tie" as const;
-  if (a == null) return "psn" as const;
-  if (b == null) return "steam" as const;
-  if (a === b) return "tie" as const;
-  return a > b ? ("steam" as const) : ("psn" as const);
-});
+const hoursLeader = computed(() =>
+  pickLeader({
+    steam: compareHasSteam.value ? steamHoursTotal.value : null,
+    psn: compareHasPsn.value ? psnHoursTotal.value : null,
+    xbox: compareHasXbox.value ? xboxHoursTotal.value : null,
+  })
+);
+
+const valueLeader = computed(() =>
+  pickLeader({
+    steam: compareHasSteam.value ? steamCompareCents.value : null,
+    psn: compareHasPsn.value ? psnCompareCents.value : null,
+    xbox: compareHasXbox.value ? xboxCompareCents.value : null,
+  })
+);
+
+function compareLeaderLabel(lead: ComparePlat | "tie") {
+  if (lead === "tie") return tx("panel.home.compareTie");
+  if (lead === "steam") return tx("panel.home.compareSteamLead");
+  if (lead === "psn") return tx("panel.home.comparePsnLead");
+  return tx("panel.home.compareXboxLead");
+}
 
 const compareBusy = computed(
   () =>
-    showSteamPsnCompare.value &&
-    (steamBusy.value || psnBusy.value)
+    showPlatformCompare.value &&
+    ((compareHasSteam.value && steamBusy.value) ||
+      (compareHasPsn.value && psnBusy.value) ||
+      (compareHasXbox.value && xboxBusy.value))
 );
+
+/** Bağlı platformların tahmini toplam kütüphane değeri */
+const showTotalSpend = computed(
+  () => showSteamCard.value || showPsnCard.value || showXboxCard.value
+);
+
+const totalSpendTryCents = computed(() => {
+  let sum = 0;
+  let any = false;
+  if (showSteamCard.value && steamValueTryCents.value != null) {
+    sum += steamValueTryCents.value;
+    any = true;
+  }
+  if (showPsnCard.value && psnValueTryCents.value != null) {
+    sum += psnValueTryCents.value;
+    any = true;
+  }
+  if (showXboxCard.value && xboxValueTryCents.value != null) {
+    sum += xboxValueTryCents.value;
+    any = true;
+  }
+  return any ? sum : null;
+});
+
+const totalSpendCents = computed(() =>
+  compareCents(totalSpendTryCents.value)
+);
+
+const totalSpendBusy = computed(
+  () =>
+    showTotalSpend.value &&
+    ((showSteamCard.value && steamBusy.value) ||
+      (showPsnCard.value && psnBusy.value) ||
+      (showXboxCard.value && xboxBusy.value))
+);
+
+const totalSpendParts = computed(() => {
+  const parts: {
+    id: ComparePlat;
+    label: string;
+    icon: string;
+    cents: number | null;
+  }[] = [];
+  if (showSteamCard.value) {
+    parts.push({
+      id: "steam",
+      label: "Steam",
+      icon: "mdi-steam",
+      cents: steamCompareCents.value,
+    });
+  }
+  if (showPsnCard.value) {
+    parts.push({
+      id: "psn",
+      label: "PlayStation",
+      icon: "mdi-sony-playstation",
+      cents: psnCompareCents.value,
+    });
+  }
+  if (showXboxCard.value) {
+    parts.push({
+      id: "xbox",
+      label: "Xbox",
+      icon: "mdi-microsoft-xbox",
+      cents: xboxCompareCents.value,
+    });
+  }
+  return parts;
+});
+
+const totalSpendPlatCount = computed(() => totalSpendParts.value.length);
 
 watch(
   steamLinked,
@@ -1053,6 +1258,17 @@ watch(
                 }}
               </strong>
             </li>
+            <li>
+              <span>{{ tx("panel.steam.cardStatAch") }}</span>
+              <strong>
+                <template v-if="steamAchScanning && steamAchTotal == null"
+                  >…</template
+                >
+                <template v-else>{{
+                  formatAchCount(steamAchTotal ?? 0)
+                }}</template>
+              </strong>
+            </li>
           </ul>
           <div class="phpc-chips">
             <span>
@@ -1060,17 +1276,6 @@ watch(
                 tx("panel.steam.valueMeta")
                   .replace("{n}", String(libraryValue.pricedCount))
                   .replace("{t}", String(libraryValue.scannedCount))
-              }}
-            </span>
-            <span
-              v-if="libraryValueStats.sampleNote"
-              class="phpc-chips__accent"
-            >
-              {{
-                tx("panel.steam.valueSample").replace(
-                  "{n}",
-                  String(libraryValue.scannedCount)
-                )
               }}
             </span>
             <button
@@ -1192,6 +1397,10 @@ watch(
               <strong>{{ formatXboxScore(xboxGamerscore) }}</strong>
             </li>
             <li>
+              <span>{{ tx("panel.xbox.libAchievements") }}</span>
+              <strong>{{ formatAchCount(xboxAchTotal ?? 0) }}</strong>
+            </li>
+            <li>
               <span>{{ tx("panel.xbox.cardGames") }}</span>
               <strong>{{ xboxGames }}</strong>
             </li>
@@ -1203,9 +1412,6 @@ watch(
                   .replace("{n}", String(xboxValue.priced))
                   .replace("{t}", String(xboxValue.scanned))
               }}
-            </span>
-            <span class="phpc-chips__accent">
-              {{ tx("panel.xbox.libValueSample") }}
             </span>
           </div>
         </template>
@@ -1467,11 +1673,103 @@ watch(
       </NuxtLink>
     </div>
 
-    <!-- Steam ↔ PlayStation karşılaştırma -->
+    <!-- Tüm bağlı platformlar — tahmini toplam -->
+    <article v-if="showTotalSpend" class="phpc-total">
+      <div class="phpc-total__glow" aria-hidden="true" />
+      <header class="phpc-total__head">
+        <div class="phpc-total__title">
+          <span class="phpc-total__ico" aria-hidden="true">
+            <v-icon icon="mdi-wallet-outline" size="20" />
+          </span>
+          <div>
+            <h3>{{ tx("panel.home.totalSpendTitle") }}</h3>
+            <p>
+              {{
+                tx("panel.home.totalSpendLead").replace(
+                  "{n}",
+                  String(totalSpendPlatCount)
+                )
+              }}
+            </p>
+          </div>
+        </div>
+        <div
+          class="phpc-fx"
+          role="group"
+          :aria-label="tx('panel.steam.valueFx')"
+        >
+          <button
+            type="button"
+            class="phpc-fx__btn"
+            :class="{ 'phpc-fx__btn--on': compareCurrency === 'TRY' }"
+            @click="compareCurrency = 'TRY'"
+          >
+            <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
+            TRY
+          </button>
+          <button
+            type="button"
+            class="phpc-fx__btn"
+            :class="{ 'phpc-fx__btn--on': compareCurrency === 'USD' }"
+            :disabled="!compareFxRate"
+            @click="compareCurrency = 'USD'"
+          >
+            <span class="phpc-fx__glyph" aria-hidden="true">$</span>
+            USD
+          </button>
+        </div>
+      </header>
+
+      <div
+        v-if="totalSpendBusy"
+        class="phpc-skel"
+        aria-busy="true"
+        aria-label="Loading"
+      >
+        <span class="phpc-skel__shine" />
+        <i class="phpc-skel__big" />
+        <div class="phpc-skel__pills"><i /><i /><i /></div>
+      </div>
+      <template v-else>
+        <p class="phpc-total__big">
+          <template v-if="totalSpendCents == null">—</template>
+          <template v-else>
+            <span class="phpc-money-glyph" aria-hidden="true">{{
+              moneyCurrencyGlyph(compareCurrency)
+            }}</span>
+            {{
+              formatSteamMoney(totalSpendCents, compareCurrency).replace(
+                /^[^\d−-]+/,
+                ""
+              )
+            }}
+          </template>
+        </p>
+        <ul class="phpc-total__parts">
+          <li
+            v-for="part in totalSpendParts"
+            :key="part.id"
+            class="phpc-total__part"
+            :data-plat="part.id"
+          >
+            <span class="phpc-total__part-label">
+              <v-icon :icon="part.icon" size="15" />
+              {{ part.label }}
+            </span>
+            <strong>
+              {{ formatSteamMoney(part.cents, compareCurrency) }}
+            </strong>
+          </li>
+        </ul>
+        <p class="phpc-total__hint">{{ tx("panel.home.totalSpendHint") }}</p>
+      </template>
+    </article>
+
+    <!-- Bağlı platformlar karşılaştırma (Steam / PSN / Xbox) -->
     <article
-      v-if="showSteamPsnCompare"
+      v-if="showPlatformCompare"
       class="phpc-cmp"
-      
+      :class="{ 'phpc-cmp--trio': comparePlatforms.length >= 3 }"
     >
       <header class="phpc-cmp__head">
         <div class="phpc-cmp__title">
@@ -1479,7 +1777,7 @@ watch(
             <v-icon icon="mdi-compare-horizontal" size="18" />
           </span>
           <div>
-            <h3>{{ tx("panel.home.compareTitle") }}</h3>
+            <h3>{{ compareTitleText }}</h3>
             <p>{{ tx("panel.home.compareLead") }}</p>
           </div>
         </div>
@@ -1523,17 +1821,15 @@ watch(
           <div class="phpc-cmp__block-head">
             <strong>{{ tx("panel.home.compareValue") }}</strong>
             <span class="phpc-cmp__leader" :data-lead="valueLeader">
-              {{
-                valueLeader === "tie"
-                  ? tx("panel.home.compareTie")
-                  : valueLeader === "steam"
-                    ? tx("panel.home.compareSteamLead")
-                    : tx("panel.home.comparePsnLead")
-              }}
+              {{ compareLeaderLabel(valueLeader) }}
             </span>
           </div>
-          <div class="phpc-cmp__sides">
+          <div
+            class="phpc-cmp__sides"
+            :class="{ 'phpc-cmp__sides--3': comparePlatforms.length >= 3 }"
+          >
             <div
+              v-if="compareHasSteam"
               class="phpc-cmp__side phpc-cmp__side--steam"
               :class="{ 'phpc-cmp__side--win': valueLeader === 'steam' }"
             >
@@ -1549,6 +1845,7 @@ watch(
               <em>%{{ steamValuePct }}</em>
             </div>
             <div
+              v-if="compareHasPsn"
               class="phpc-cmp__side phpc-cmp__side--psn"
               :class="{ 'phpc-cmp__side--win': valueLeader === 'psn' }"
             >
@@ -1561,23 +1858,47 @@ watch(
               </strong>
               <em>%{{ psnValuePct }}</em>
             </div>
+            <div
+              v-if="compareHasXbox"
+              class="phpc-cmp__side phpc-cmp__side--xbox"
+              :class="{ 'phpc-cmp__side--win': valueLeader === 'xbox' }"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon icon="mdi-microsoft-xbox" size="16" />
+                Xbox
+              </span>
+              <strong>
+                {{ formatSteamMoney(xboxCompareCents, compareCurrency) }}
+              </strong>
+              <em>%{{ xboxValuePct }}</em>
+            </div>
           </div>
           <div class="phpc-cmp__bar" aria-hidden="true">
             <i
+              v-if="compareHasSteam"
               class="phpc-cmp__bar-steam"
               :style="{ width: `${steamValuePct}%` }"
             />
             <i
+              v-if="compareHasPsn"
               class="phpc-cmp__bar-psn"
               :style="{ width: `${psnValuePct}%` }"
             />
+            <i
+              v-if="compareHasXbox"
+              class="phpc-cmp__bar-xbox"
+              :style="{ width: `${xboxValuePct}%` }"
+            />
           </div>
           <div class="phpc-cmp__legend">
-            <span class="phpc-cmp__legend--steam"
+            <span v-if="compareHasSteam" class="phpc-cmp__legend--steam"
               ><i />Steam %{{ steamValuePct }}</span
             >
-            <span class="phpc-cmp__legend--psn"
+            <span v-if="compareHasPsn" class="phpc-cmp__legend--psn"
               ><i />PlayStation %{{ psnValuePct }}</span
+            >
+            <span v-if="compareHasXbox" class="phpc-cmp__legend--xbox"
+              ><i />Xbox %{{ xboxValuePct }}</span
             >
           </div>
         </section>
@@ -1586,17 +1907,15 @@ watch(
           <div class="phpc-cmp__block-head">
             <strong>{{ tx("panel.home.compareHours") }}</strong>
             <span class="phpc-cmp__leader" :data-lead="hoursLeader">
-              {{
-                hoursLeader === "tie"
-                  ? tx("panel.home.compareTie")
-                  : hoursLeader === "steam"
-                    ? tx("panel.home.compareSteamLead")
-                    : tx("panel.home.comparePsnLead")
-              }}
+              {{ compareLeaderLabel(hoursLeader) }}
             </span>
           </div>
-          <div class="phpc-cmp__sides">
+          <div
+            class="phpc-cmp__sides"
+            :class="{ 'phpc-cmp__sides--3': comparePlatforms.length >= 3 }"
+          >
             <div
+              v-if="compareHasSteam"
               class="phpc-cmp__side phpc-cmp__side--steam"
               :class="{ 'phpc-cmp__side--win': hoursLeader === 'steam' }"
             >
@@ -1611,6 +1930,7 @@ watch(
               <em>%{{ steamHoursPct }}</em>
             </div>
             <div
+              v-if="compareHasPsn"
               class="phpc-cmp__side phpc-cmp__side--psn"
               :class="{ 'phpc-cmp__side--win': hoursLeader === 'psn' }"
             >
@@ -1624,19 +1944,41 @@ watch(
               </strong>
               <em>%{{ psnHoursPct }}</em>
             </div>
+            <div
+              v-if="compareHasXbox"
+              class="phpc-cmp__side phpc-cmp__side--xbox"
+              :class="{ 'phpc-cmp__side--win': hoursLeader === 'xbox' }"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon icon="mdi-microsoft-xbox" size="16" />
+                Xbox
+              </span>
+              <strong>
+                {{ xboxHoursTotal.toLocaleString("tr-TR") }}
+                <small>{{ tx("panel.home.compareHoursUnit") }}</small>
+              </strong>
+              <em>%{{ xboxHoursPct }}</em>
+            </div>
           </div>
           <div class="phpc-cmp__bar" aria-hidden="true">
             <i
+              v-if="compareHasSteam"
               class="phpc-cmp__bar-steam"
               :style="{ width: `${steamHoursPct}%` }"
             />
             <i
+              v-if="compareHasPsn"
               class="phpc-cmp__bar-psn"
               :style="{ width: `${psnHoursPct}%` }"
             />
+            <i
+              v-if="compareHasXbox"
+              class="phpc-cmp__bar-xbox"
+              :style="{ width: `${xboxHoursPct}%` }"
+            />
           </div>
           <div class="phpc-cmp__legend">
-            <span class="phpc-cmp__legend--steam"
+            <span v-if="compareHasSteam" class="phpc-cmp__legend--steam"
               ><i />Steam %{{ steamHoursPct }}</span
             >
             <strong class="phpc-cmp__total">
@@ -1644,8 +1986,11 @@ watch(
               {{ hoursCompareTotal.toLocaleString("tr-TR") }}
               {{ tx("panel.home.compareHoursUnit") }}
             </strong>
-            <span class="phpc-cmp__legend--psn"
+            <span v-if="compareHasPsn" class="phpc-cmp__legend--psn"
               ><i />PlayStation %{{ psnHoursPct }}</span
+            >
+            <span v-if="compareHasXbox" class="phpc-cmp__legend--xbox"
+              ><i />Xbox %{{ xboxHoursPct }}</span
             >
           </div>
         </section>
@@ -2195,6 +2540,155 @@ watch(
   cursor: not-allowed;
 }
 
+.phpc-total {
+  position: relative;
+  overflow: hidden;
+  margin-top: 0.85rem;
+  padding: 1.25rem 1.25rem 1.15rem;
+  border-radius: 18px;
+  border: 1px solid color-mix(in srgb, #69f0ae 32%, transparent);
+  background:
+    radial-gradient(
+      90% 70% at 10% 0%,
+      rgba(105, 240, 174, 0.16),
+      transparent 55%
+    ),
+    radial-gradient(
+      70% 60% at 100% 20%,
+      rgba(52, 211, 153, 0.1),
+      transparent 50%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.phpc-total__glow {
+  pointer-events: none;
+  position: absolute;
+  inset: auto -20% -40% 40%;
+  height: 70%;
+  background: radial-gradient(
+    closest-side,
+    rgba(105, 240, 174, 0.12),
+    transparent 70%
+  );
+}
+
+.phpc-total__head {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.85rem;
+}
+
+.phpc-total__title {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.7rem;
+  min-width: 0;
+}
+
+.phpc-total__title h3 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+
+.phpc-total__title p {
+  margin: 0.28rem 0 0;
+  font-size: 0.76rem;
+  line-height: 1.4;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-total__ico {
+  display: inline-flex;
+  width: 2.35rem;
+  height: 2.35rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: 12px;
+  background: rgba(105, 240, 174, 0.14);
+  color: #69f0ae;
+  border: 1px solid rgba(105, 240, 174, 0.35);
+}
+
+.phpc-total__big {
+  position: relative;
+  z-index: 1;
+  margin: 0;
+  font-size: clamp(1.85rem, 5vw, 2.55rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  color: #69f0ae;
+}
+
+.phpc-total__parts {
+  position: relative;
+  z-index: 1;
+  list-style: none;
+  margin: 0.95rem 0 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.phpc-total__part {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.65rem 0.75rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: color-mix(in srgb, var(--panel-soft, #1a2333) 72%, transparent);
+}
+
+.phpc-total__part-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-total__part strong {
+  font-size: 1.05rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  color: var(--panel-text, #e8eef7);
+}
+
+.phpc-total__part[data-plat="steam"] strong {
+  color: #66c0f4;
+}
+
+.phpc-total__part[data-plat="psn"] strong {
+  color: #5eb3ff;
+}
+
+.phpc-total__part[data-plat="xbox"] strong {
+  color: #34d399;
+}
+
+.phpc-total__hint {
+  position: relative;
+  z-index: 1;
+  margin: 0.85rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  color: var(--panel-muted, #64748b);
+}
+
 .phpc-cmp {
   margin-top: 0.85rem;
   padding: 1.15rem 1.2rem 1.25rem;
@@ -2306,6 +2800,12 @@ watch(
   color: #5eb3ff;
 }
 
+.phpc-cmp__leader[data-lead="xbox"] {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.14);
+  color: #34d399;
+}
+
 .phpc-cmp__leader[data-lead="tie"] {
   border-color: rgba(167, 139, 250, 0.4);
   background: rgba(167, 139, 250, 0.12);
@@ -2316,6 +2816,10 @@ watch(
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.55rem;
+}
+
+.phpc-cmp__sides--3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
 .phpc-cmp__side {
@@ -2340,6 +2844,11 @@ watch(
 .phpc-cmp__side--psn.phpc-cmp__side--win {
   border-color: rgba(94, 179, 255, 0.45);
   background: rgba(0, 112, 209, 0.1);
+}
+
+.phpc-cmp__side--xbox.phpc-cmp__side--win {
+  border-color: rgba(16, 185, 129, 0.5);
+  background: rgba(16, 185, 129, 0.1);
 }
 
 .phpc-cmp__plat {
@@ -2381,6 +2890,10 @@ watch(
   color: #5eb3ff;
 }
 
+.phpc-cmp__side--xbox strong {
+  color: #34d399;
+}
+
 .phpc-cmp__bar {
   display: flex;
   height: 0.78rem;
@@ -2402,6 +2915,10 @@ watch(
 
 .phpc-cmp__bar-psn {
   background: linear-gradient(90deg, #0070d1, #5eb3ff);
+}
+
+.phpc-cmp__bar-xbox {
+  background: linear-gradient(90deg, #047857, #34d399);
 }
 
 .phpc-cmp__legend {
@@ -2435,6 +2952,10 @@ watch(
   background: #5eb3ff;
 }
 
+.phpc-cmp__legend--xbox i {
+  background: #34d399;
+}
+
 .phpc-cmp__total {
   display: inline-flex;
   align-items: center;
@@ -2450,8 +2971,9 @@ watch(
   color: var(--panel-muted, #64748b);
 }
 
-@media (max-width: 640px) {
-  .phpc-cmp__sides {
+@media (max-width: 720px) {
+  .phpc-cmp__sides,
+  .phpc-cmp__sides--3 {
     grid-template-columns: 1fr;
   }
 }

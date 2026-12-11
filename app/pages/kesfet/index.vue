@@ -116,7 +116,27 @@ const isManager = computed(() =>
 
 const busyUid = ref<string | null>(null);
 const toast = ref("");
+const navOpen = ref(false);
+const route = useRoute();
 const { refresh: refreshInbox } = useFriendInbox();
+
+function closeNav() {
+  navOpen.value = false;
+}
+
+watch(navOpen, (open) => {
+  if (!import.meta.client) return;
+  document.documentElement.style.overflow = open ? "hidden" : "";
+});
+
+watch(
+  () => route.path,
+  () => closeNav()
+);
+
+onUnmounted(() => {
+  if (import.meta.client) document.documentElement.style.overflow = "";
+});
 
 const liveCount = computed(() => liveNow.value.length);
 const playerCount = computed(() => players.value.length);
@@ -286,15 +306,83 @@ onMounted(() => {
           <small>sosyal keşif</small>
         </span>
       </NuxtLink>
-      <nav class="disc__nav-links" aria-label="Keşfet menü">
+      <div class="disc__nav-end">
         <PanelNotifyBell v-if="meUid" variant="bar" />
-        <NuxtLink to="/">Anasayfa</NuxtLink>
-        <NuxtLink v-if="meUid" to="/dashboard" class="disc__nav-panel"
-          >Panele dön</NuxtLink
+        <button
+          type="button"
+          class="disc__menu-btn"
+          :aria-expanded="navOpen"
+          aria-controls="disc-nav-panel"
+          :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+          @click="navOpen = !navOpen"
         >
-        <NuxtLink v-else to="/basla" class="disc__cta-sm">Başla</NuxtLink>
-      </nav>
+          <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
+        </button>
+        <nav class="disc__nav-links disc__nav-links--desktop" aria-label="Keşfet menü">
+          <NuxtLink to="/">Anasayfa</NuxtLink>
+          <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
+          <NuxtLink to="/top-9">Top 9</NuxtLink>
+          <NuxtLink v-if="meUid" to="/dashboard" class="disc__nav-panel"
+            >Panele dön</NuxtLink
+          >
+          <NuxtLink v-else to="/basla" class="disc__cta-sm">Başla</NuxtLink>
+        </nav>
+      </div>
     </header>
+
+    <div
+      v-if="navOpen"
+      id="disc-nav-panel"
+      class="disc__nav-sheet"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Menü"
+    >
+      <div class="disc__nav-sheet__head">
+        <NuxtLink to="/" class="disc__brand" @click="closeNav">
+          <img
+            src="/media/brand/channel-avatar.jpg"
+            alt=""
+            class="disc__logo"
+            width="40"
+            height="40"
+          />
+          <span class="disc__brand-text">
+            <strong>npmrungame</strong>
+            <small>sosyal keşif</small>
+          </span>
+        </NuxtLink>
+        <button
+          type="button"
+          class="disc__menu-btn"
+          aria-label="Menüyü kapat"
+          @click="closeNav"
+        >
+          <v-icon icon="mdi-close" size="22" />
+        </button>
+      </div>
+      <nav class="disc__nav-sheet__links" aria-label="Mobil menü">
+        <NuxtLink to="/" @click="closeNav">Anasayfa</NuxtLink>
+        <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
+        <NuxtLink to="/top-9" @click="closeNav">Top 9</NuxtLink>
+        <NuxtLink
+          v-if="meUid"
+          to="/dashboard"
+          class="disc__cta-sm"
+          @click="closeNav"
+        >
+          <v-icon icon="mdi-view-dashboard-outline" size="16" />
+          Panele dön
+        </NuxtLink>
+        <NuxtLink v-else to="/basla" class="disc__cta-sm" @click="closeNav">
+          <v-icon icon="mdi-rocket-launch" size="16" />
+          Başla
+        </NuxtLink>
+      </nav>
+      <div class="disc__nav-sheet__prefs">
+        <CommonAppPreferences variant="inline" />
+      </div>
+    </div>
 
     <main class="disc__main">
       <header class="disc__hero">
@@ -1145,6 +1233,27 @@ onMounted(() => {
   padding: 1rem 1.25rem;
 }
 
+.disc__nav-end {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex-shrink: 0;
+}
+
+.disc__menu-btn {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(8, 12, 20, 0.72);
+  color: #e8eef7;
+  cursor: pointer;
+  position: relative;
+  z-index: 60;
+}
 
 .disc__brand {
   display: inline-flex;
@@ -1212,11 +1321,103 @@ onMounted(() => {
 .disc__cta-sm {
   display: inline-flex;
   align-items: center;
+  gap: 0.35rem;
   padding: 0.4rem 0.85rem;
   border-radius: 999px;
   border: 1px solid rgba(52, 211, 153, 0.45);
   background: rgba(52, 211, 153, 0.14);
   color: var(--disc-accent-soft) !important;
+  text-decoration: none;
+  font-weight: 800;
+}
+
+.disc__nav-sheet {
+  display: none;
+}
+
+@media (max-width: 720px) {
+  .disc__menu-btn {
+    display: inline-flex;
+  }
+
+  .disc__nav-links--desktop {
+    display: none !important;
+  }
+
+  .disc__nav-sheet {
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    min-height: 100dvh;
+    z-index: 50;
+    padding: 1.15rem 1.25rem 2rem;
+    background: #070b14;
+    box-sizing: border-box;
+  }
+
+  .disc__nav-sheet__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .disc__nav-sheet__links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    flex: 1;
+  }
+
+  .disc__nav-sheet__links a {
+    display: flex;
+    align-items: center;
+    padding: 1rem 1rem;
+    border-radius: 0.9rem;
+    color: #e8eef7;
+    text-decoration: none;
+    font-size: 1.15rem;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.03);
+  }
+
+  .disc__nav-sheet__links a:hover {
+    background: rgba(255, 255, 255, 0.06);
+  }
+
+  .disc__nav-sheet__links .disc__cta-sm {
+    justify-content: center;
+    margin-top: 0.75rem;
+    min-height: 3rem;
+    border-radius: 0.9rem;
+    color: #04150e !important;
+    background: linear-gradient(
+      135deg,
+      #6ee7b7 0%,
+      #34d399 45%,
+      #10b981 100%
+    ) !important;
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    box-shadow:
+      0 0 0 1px rgba(52, 211, 153, 0.25),
+      0 8px 20px rgba(16, 185, 129, 0.28);
+  }
+
+  .disc__nav-sheet__links .disc__cta-sm :deep(.v-icon) {
+    color: #04150e;
+  }
+
+  .disc__nav-sheet__prefs {
+    margin-top: auto;
+    padding-top: 1.25rem;
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
 }
 
 .disc__main {

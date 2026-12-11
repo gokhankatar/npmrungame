@@ -801,6 +801,7 @@ export const messages: Record<Locale, Dict> = {
       "🎮 Xbox oyuncu kartım ({y}) — npmrungame.com",
     "panel.xbox.cardTag": "Xbox oyuncu kartı",
     "panel.xbox.cardGames": "Oyun",
+    "panel.xbox.libAchievements": "Başarım",
     "panel.xbox.cardCta": "Xbox hub’a git",
     "panel.xbox.dashTitle": "Xbox / Game Pass",
     "panel.xbox.dashCta": "Xbox hub",
@@ -1033,6 +1034,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.demoSteamPsn": "Steam + PlayStation",
     "panel.home.demoPsnYt": "PSN + YouTube",
     "panel.home.demoAllSample": "Hepsi demo",
+    "panel.home.totalSpendTitle": "Toplam kütüphane değeri",
+    "panel.home.totalSpendLead":
+      "Bağlı {n} platformdaki tahmini oyun değeri — hepsi bir arada.",
+    "panel.home.totalSpendHint":
+      "Satın alma geçmişi değil; güncel mağaza fiyatı tahminlerinin toplamı.",
     "panel.home.compareTitle": "Steam ↔ PlayStation",
     "panel.home.compareLead":
       "Kütüphane değeri ve oynama saatini yan yana karşılaştır.",
@@ -1041,6 +1047,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.compareHoursUnit": "saat",
     "panel.home.compareSteamLead": "Steam önde",
     "panel.home.comparePsnLead": "PlayStation önde",
+    "panel.home.compareXboxLead": "Xbox önde",
     "panel.home.compareTie": "Berabere",
     "panel.home.compareHint":
       "Değer tahmini mağaza fiyatına göre. Saatler platform ömür boyu toplamıdır.",
@@ -1948,6 +1955,7 @@ export const messages: Record<Locale, Dict> = {
       "🎮 My Xbox player card ({y}) — npmrungame.com",
     "panel.xbox.cardTag": "Xbox player card",
     "panel.xbox.cardGames": "Games",
+    "panel.xbox.libAchievements": "Achievements",
     "panel.xbox.cardCta": "Open Xbox hub",
     "panel.xbox.dashTitle": "Xbox / Game Pass",
     "panel.xbox.dashCta": "Xbox hub",
@@ -2181,6 +2189,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.demoSteamPsn": "Steam + PlayStation",
     "panel.home.demoPsnYt": "PSN + YouTube",
     "panel.home.demoAllSample": "All demo",
+    "panel.home.totalSpendTitle": "Total library value",
+    "panel.home.totalSpendLead":
+      "Estimated game value across {n} linked platforms — all in one.",
+    "panel.home.totalSpendHint":
+      "Not purchase history — sum of current store-price estimates.",
     "panel.home.compareTitle": "Steam ↔ PlayStation",
     "panel.home.compareLead":
       "Compare library value and playtime side by side.",
@@ -2189,6 +2202,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.compareHoursUnit": "hrs",
     "panel.home.compareSteamLead": "Steam leads",
     "panel.home.comparePsnLead": "PlayStation leads",
+    "panel.home.compareXboxLead": "Xbox leads",
     "panel.home.compareTie": "Tied",
     "panel.home.compareHint":
       "Value is store-price estimate. Hours are lifetime totals per platform.",

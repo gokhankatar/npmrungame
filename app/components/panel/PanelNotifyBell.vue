@@ -277,7 +277,9 @@ async function onDismissAccepted(id: string) {
   top: calc(100% + 0.45rem);
   right: 0;
   z-index: 80;
+  box-sizing: border-box;
   width: min(22.5rem, calc(100vw - 1.5rem));
+  max-width: calc(100vw - 1.5rem);
   max-height: min(28rem, 70vh);
   overflow: auto;
   padding: 0.85rem;
@@ -286,6 +288,25 @@ async function onDismissAccepted(id: string) {
   background: var(--panel-card, #0c1220);
   box-shadow: var(--panel-card-shadow, 0 18px 40px rgba(0, 0, 0, 0.18));
   color: var(--panel-text, #e8eef7);
+}
+
+/* Mobil: absolute + geniş menü sağa taşıyor — viewport’a sabitle */
+@media (max-width: 720px) {
+  .pnb__menu {
+    position: fixed;
+    top: calc(var(--panel-appbar-h, 3.65rem) + 0.35rem);
+    left: max(0.75rem, env(safe-area-inset-left, 0px));
+    right: max(0.75rem, env(safe-area-inset-right, 0px));
+    width: auto;
+    max-width: none;
+    max-height: min(28rem, calc(100dvh - var(--panel-appbar-h, 3.65rem) - 1.5rem));
+  }
+
+  /* Keşfet nav (appbar yok) */
+  .pnb--bar .pnb__menu {
+    top: 4.25rem;
+    max-height: min(28rem, calc(100dvh - 5.5rem));
+  }
 }
 
 .pnb__head {
