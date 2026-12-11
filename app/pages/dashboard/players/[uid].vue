@@ -328,8 +328,8 @@ watch(activeTab, (tab) => {
     <template v-else-if="profile">
       <header class="player-detail__hero">
         <img
-          v-if="steamSummary?.avatarfull || profile.photoURL"
-          :src="steamSummary?.avatarfull || profile.photoURL!"
+          v-if="profile.photoURL || steamSummary?.avatarfull"
+          :src="profile.photoURL || steamSummary?.avatarfull!"
           alt=""
           class="player-detail__avatar"
           referrerpolicy="no-referrer"

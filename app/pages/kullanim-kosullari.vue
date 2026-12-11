@@ -1,0 +1,82 @@
+<script setup lang="ts">
+import LegalDocPage from "~/components/legal/LegalDocPage.vue";
+
+definePageMeta({ layout: false });
+
+useSeoMeta({
+  title: "Kullanım koşulları | npmrungame",
+  description:
+    "npmrungame kullanım koşulları: hesap sorumluluğu, platform bağlantıları ve kabul edilebilir kullanım.",
+});
+</script>
+
+<template>
+  <LegalDocPage
+    eyebrow="Yasal"
+    title="Kullanım koşulları"
+    lead="npmrungame’i kullanarak aşağıdaki basit kuralları kabul etmiş olursun. Amaç: adil kullanım ve herkes için güvenli bir panel."
+    updated="11 Aralık 2026"
+  >
+    <h2>1. Hizmet</h2>
+    <p>
+      npmrungame; oyun listeleri, Steam / PlayStation / YouTube özetleri, keşfet
+      ve arkadaşlık gibi özellikler sunar. Hizmet “olduğu gibi” sunulur; üçüncü
+      taraf API’ler (Steam, Sony, YouTube, Firebase vb.) kesintiye uğrayabilir.
+    </p>
+
+    <h2>2. Hesap</h2>
+    <ul>
+      <li>Doğru iletişim bilgisi kullanırsın; hesabın güvenliğinden sen sorumlusun.</li>
+      <li>
+        Başkasının hesabına izinsiz erişmeye, kimlik taklidine veya kötüye
+        kullanıma izin vermeyiz.
+      </li>
+      <li>
+        Yönetici / owner hesapları topluluk güvenliği için sınırlı işlem
+        yapabilir (ör. rapor, ban). Bu, senin Steam veya PlayStation hesabını
+        ele geçirmek anlamına gelmez.
+      </li>
+    </ul>
+
+    <h2>3. Platform bağlantıları</h2>
+    <p>
+      Steam, PlayStation veya YouTube bağladığında yalnızca verdiğin izin
+      kapsamında veri çekeriz. Bağlantıyı hesap ayarlarından kaldırabilirsin.
+      Platform kuralları ayrıca geçerlidir.
+    </p>
+
+    <h2>4. İçerik ve davranış</h2>
+    <ul>
+      <li>Keşfet, mesaj ve önerilerde yasa dışı, nefret veya spam içerik yasaktır.</li>
+      <li>Başkalarının gizliliğine saygı gösterirsin.</li>
+      <li>Hizmeti bozacak otomatik saldırı / aşırı yük yasaktır.</li>
+    </ul>
+
+    <h2>5. Fikri mülkiyet</h2>
+    <p>
+      npmrungame markası, arayüz ve orijinal içerikler bize aittir. Oyun
+      görselleri / markaları ilgili hak sahiplerine aittir; paneli kişisel
+      takip amacıyla kullanırsın.
+    </p>
+
+    <h2>6. Sorumluluk sınırı</h2>
+    <p>
+      Üçüncü taraf servis hataları, kayıp ilerleme veya yanlış API verisi için
+      garanti vermeyiz. Kritik veriyi yedeklemek senin sorumluluğundadır.
+    </p>
+
+    <h2>7. Askıya alma</h2>
+    <p>
+      Koşulları ihlalde hesabı kısıtlayabilir veya kapatabiliriz. İtiraz için
+      <NuxtLink to="/iletisim">iletişim</NuxtLink> formu kullanılabilir.
+    </p>
+
+    <h2>8. İletişim</h2>
+    <p>
+      Soruların için
+      <a href="mailto:npmrungame@gmail.com">npmrungame@gmail.com</a>
+      veya
+      <NuxtLink to="/iletisim">/iletisim</NuxtLink>.
+    </p>
+  </LegalDocPage>
+</template>

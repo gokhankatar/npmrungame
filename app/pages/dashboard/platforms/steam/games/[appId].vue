@@ -16,7 +16,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const {
   steamLinked,
   steamId,
@@ -113,6 +113,20 @@ function youtubeGuideUrl(achName: string) {
     .filter(Boolean)
     .join(" ");
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
+}
+
+function formatUnlockAt(unixSec: number) {
+  if (!unixSec || unixSec <= 0) return "";
+  const d = new Date(unixSec * 1000);
+  if (Number.isNaN(d.getTime())) return "";
+  const loc = locale.value === "en" ? "en-GB" : "tr-TR";
+  return d.toLocaleString(loc, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
 }
 
 const unlockedCount = computed(
@@ -362,6 +376,19 @@ watch(
           <div class="sg-row__meta">
             <strong>{{ a.displayName }}</strong>
             <p>{{ a.description || (a.hidden && !a.achieved ? "…" : "") }}</p>
+            <time
+              v-if="a.achieved && formatUnlockAt(a.unlockTime)"
+              class="sg-when"
+              :datetime="new Date(a.unlockTime * 1000).toISOString()"
+            >
+              <v-icon icon="mdi-calendar-check" size="13" />
+              {{
+                tx("panel.steam.unlockedAt").replace(
+                  "{date}",
+                  formatUnlockAt(a.unlockTime)
+                )
+              }}
+            </time>
             <a
               v-if="!a.achieved && hasKnownAchName(a)"
               class="sg-yt"
@@ -684,6 +711,17 @@ watch(
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.sg-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.4rem;
+  color: #69f0ae;
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.2;
+}
+
 .sg-yt {
   display: inline-flex;
   align-items: center;

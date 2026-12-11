@@ -371,13 +371,26 @@ const features = [
             <NuxtLink v-if="isLoggedIn" to="/dashboard">Panel</NuxtLink>
             <NuxtLink v-else to="/basla">Panele gir</NuxtLink>
           </div>
+          <div class="land__foot-col land__foot-col--legal">
+            <h4>Yasal</h4>
+            <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
+            <NuxtLink to="/kullanim-kosullari">Kullanım koşulları</NuxtLink>
+            <NuxtLink to="/cerez-politikasi">Çerezler</NuxtLink>
+          </div>
         </div>
       </div>
 
       <div class="land__foot-bar">
-        <span>© {{ new Date().getFullYear() }} npmrungame</span>
-        <span class="land__foot-bar-dot" aria-hidden="true" />
-        <span>Oyun takip · paylaş · izle</span>
+        <div class="land__foot-bar-left">
+          <span>© {{ new Date().getFullYear() }} npmrungame</span>
+          <span class="land__foot-bar-dot" aria-hidden="true" />
+          <span>Oyun takip · paylaş · izle</span>
+        </div>
+        <nav class="land__foot-legal" aria-label="Yasal linkler">
+          <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
+          <NuxtLink to="/kullanim-kosullari">Koşullar</NuxtLink>
+          <NuxtLink to="/cerez-politikasi">Çerezler</NuxtLink>
+        </nav>
       </div>
     </footer>
   </div>
@@ -1101,10 +1114,18 @@ main,
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 0.55rem 0.75rem;
+  justify-content: space-between;
+  gap: 0.65rem 1rem;
   border-top: 1px solid rgba(255, 255, 255, 0.06);
   color: rgba(232, 238, 247, 0.42);
   font-size: 0.8rem;
+}
+
+.land__foot-bar-left {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem 0.75rem;
 }
 
 .land__foot-bar-dot {
@@ -1112,6 +1133,29 @@ main,
   height: 4px;
   border-radius: 50%;
   background: rgba(52, 211, 153, 0.55);
+}
+
+.land__foot-legal {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.75rem;
+  margin-left: auto;
+}
+
+.land__foot-legal a {
+  color: rgba(232, 238, 247, 0.38);
+  text-decoration: none;
+  font-size: 0.72rem;
+  font-weight: 650;
+}
+
+.land__foot-legal a:hover {
+  color: var(--land-accent, #34d399);
+}
+
+.land__foot-col--legal a {
+  font-size: 0.82rem;
 }
 
 @keyframes land-rise {

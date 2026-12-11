@@ -405,6 +405,13 @@
   margin-top: 0.75rem;
 }
 
+.auth-form__footer--legal {
+  margin-top: 0.55rem;
+  font-size: 0.72rem;
+  line-height: 1.45;
+  opacity: 0.85;
+}
+
 @keyframes auth-form-spin {
   to {
     transform: rotate(360deg);

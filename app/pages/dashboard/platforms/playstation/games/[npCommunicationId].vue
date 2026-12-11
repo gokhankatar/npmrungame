@@ -115,6 +115,21 @@ function youtubeGuideUrl(trophyName: string) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 }
 
+function formatEarnedAt(raw: string | null | undefined) {
+  const s = String(raw || "").trim();
+  if (!s) return "";
+  const d = new Date(s);
+  if (Number.isNaN(d.getTime())) return "";
+  const loc = locale.value === "en" ? "en-GB" : "tr-TR";
+  return d.toLocaleString(loc, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
 async function load() {
   if (!linked.value || !authBody().accessToken) {
     loading.value = false;
@@ -302,6 +317,19 @@ watch(locale, () => {
             }}
           </strong>
           <p v-if="!(t.trophyHidden && !t.earned)">{{ t.trophyDetail }}</p>
+          <time
+            v-if="t.earned && formatEarnedAt(t.earnedDateTime)"
+            class="psn-trophy__when"
+            :datetime="t.earnedDateTime || undefined"
+          >
+            <v-icon icon="mdi-calendar-check" size="13" />
+            {{
+              tx("panel.psn.earnedAt").replace(
+                "{date}",
+                formatEarnedAt(t.earnedDateTime)
+              )
+            }}
+          </time>
           <a
             v-if="canShowTrophyGuide(t)"
             class="psn-trophy__yt"
@@ -596,6 +624,17 @@ watch(locale, () => {
   color: #94a3b8;
   font-size: 0.75rem;
   line-height: 1.35;
+}
+
+.psn-trophy__when {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.35rem;
+  color: #69f0ae;
+  font-size: 0.72rem;
+  font-weight: 750;
+  line-height: 1.2;
 }
 
 .psn-trophy__yt {

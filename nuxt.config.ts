@@ -41,6 +41,8 @@ export default defineNuxtConfig({
     youtube_channel_id: process.env.YOUTUBE_CHANNEL_ID,
     youtube_oauth_client_id: process.env.YOUTUBE_OAUTH_CLIENT_ID,
     youtube_oauth_client_secret: process.env.YOUTUBE_OAUTH_CLIENT_SECRET,
+    xbox_oauth_client_id: process.env.XBOX_OAUTH_CLIENT_ID,
+    xbox_oauth_client_secret: process.env.XBOX_OAUTH_CLIENT_SECRET,
     adminPassw: process.env.ADMIN_PASSWORD_KEY,
     mail: process.env.MAIL,
     mail_password: process.env.MAIL_PASSWORD,

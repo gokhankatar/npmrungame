@@ -81,6 +81,27 @@ export function psnYearTouch(
   return { hoursApprox, gamesTouched: touched.length };
 }
 
+export function xboxYearTouch(
+  titles: Array<{
+    minutesPlayed?: number | null;
+    lastPlayed?: string | null;
+  }>,
+  year = new Date().getFullYear()
+): PlatformYearSlice {
+  const { startMs, endMs } = calendarYearBounds(year);
+  const touched = titles.filter((t) => {
+    const iso = String(t.lastPlayed || "").trim();
+    if (!iso) return false;
+    const ms = new Date(iso).getTime();
+    return Number.isFinite(ms) && ms >= startMs && ms < endMs;
+  });
+  const hoursApprox = Math.round(
+    touched.reduce((s, t) => s + Math.max(0, Number(t.minutesPlayed) || 0), 0) /
+      60
+  );
+  return { hoursApprox, gamesTouched: touched.length };
+}
+
 export function pickPlatformYearLeader(
   steam: PlatformYearSlice,
   psn: PlatformYearSlice

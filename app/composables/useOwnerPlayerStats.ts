@@ -212,7 +212,7 @@ export async function fetchOwnerPlayerOverview(
       email,
       username,
       displayName: (data.displayName as string) || username,
-      photoURL: (data.photoURL as string) || (data.avatarUrl as string) || null,
+      photoURL: (data.avatarUrl as string) || (data.photoURL as string) || null,
       steamId: /^\d{17}$/.test(rawSteam) ? rawSteam : null,
       isOwner: isChannelOwner(uid) || uid === CHANNEL_OWNER_UID,
       role: normalizeAppRole(data.role),
@@ -290,11 +290,32 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
       totals[key] += row.counts[key];
     }
   }
+  const playerCount = rows.length;
+  const steamLinkedCount = rows.filter((r) => !!r.steamId).length;
+  const managerCount = rows.filter(
+    (r) => !r.isOwner && r.role === "manager"
+  ).length;
+  const steamLiveNow = rows.filter((r) =>
+    Boolean(String(r.steamLive?.gameName || "").trim())
+  ).length;
+  const steamPct = playerCount
+    ? Math.round((steamLinkedCount / playerCount) * 100)
+    : 0;
+  const avgGames = playerCount
+    ? Math.round(
+        PLAYER_LIST_KEYS.reduce((s, k) => s + totals[k], 0) / playerCount
+      )
+    : 0;
+
   return {
-    playerCount: rows.length,
+    playerCount,
+    managerCount,
     totals,
     libraryTotal: PLAYER_LIST_KEYS.reduce((s, k) => s + totals[k], 0),
-    steamLinkedCount: rows.filter((r) => !!r.steamId).length,
+    steamLinkedCount,
+    steamPct,
+    steamLiveNow,
+    avgGames,
   };
 }
 

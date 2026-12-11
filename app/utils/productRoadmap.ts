@@ -12,6 +12,47 @@ export type RoadmapItem = {
   icon: string;
 };
 
+/** Owner’ın arayüzden eklediği maddeler (Firestore) */
+export type ProductRoadmapCustomItem = {
+  id: string;
+  title: string;
+  blurb: string;
+  status: RoadmapStatus;
+  icon: string;
+  createdAtMs: number;
+};
+
+export type RoadmapViewItem = {
+  id: string;
+  title: string;
+  blurb: string;
+  status: RoadmapStatus;
+  icon: string;
+  source: "builtin" | "custom";
+};
+
+export const ROADMAP_STATUSES: RoadmapStatus[] = [
+  "planned",
+  "research",
+  "in_progress",
+  "done",
+];
+
+export const ROADMAP_ICONS = [
+  "mdi-map-marker-path",
+  "mdi-storefront-outline",
+  "mdi-microsoft-xbox",
+  "mdi-gamepad-variant-outline",
+  "mdi-controller-classic-outline",
+  "mdi-steam",
+  "mdi-sony-playstation",
+  "mdi-youtube",
+  "mdi-lightning-bolt-outline",
+  "mdi-puzzle-outline",
+  "mdi-account-group-outline",
+  "mdi-cellphone",
+] as const;
+
 export const PRODUCT_ROADMAP: RoadmapItem[] = [
   {
     id: "epic",
@@ -24,7 +65,7 @@ export const PRODUCT_ROADMAP: RoadmapItem[] = [
     id: "xbox",
     titleKey: "panel.roadmap.items.xbox.title",
     blurbKey: "panel.roadmap.items.xbox.blurb",
-    status: "planned",
+    status: "in_progress",
     icon: "mdi-microsoft-xbox",
   },
   {

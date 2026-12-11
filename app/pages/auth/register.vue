@@ -480,6 +480,13 @@ async function onGoogle() {
       {{ tx("auth.hasAccount") }}
       <NuxtLink to="/auth/login">{{ tx("auth.goLogin") }}</NuxtLink>
     </p>
+    <p class="auth-form__footer auth-form__footer--legal">
+      Kayıt olarak
+      <NuxtLink to="/kullanim-kosullari">kullanım koşulları</NuxtLink>
+      ve
+      <NuxtLink to="/gizlilik">gizlilik</NuxtLink>
+      metnini kabul etmiş olursun.
+    </p>
   </div>
 </template>
 

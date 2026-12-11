@@ -67,6 +67,10 @@ const youtubeChannelId = computed(() =>
 const youtubeLinked = computed(() => youtubeChannelId.value.startsWith("UC"));
 const youtubeBusy = ref(false);
 
+const xboxXuid = computed(() => String(user.value?.xboxXuid || "").trim());
+const xboxLinked = computed(() => Boolean(xboxXuid.value));
+const xboxBusy = ref(false);
+
 const psnOnlineId = computed(() =>
   String(user.value?.psnOnlineId || "").trim()
 );
@@ -187,6 +191,9 @@ const usernameSuggestions = computed(() => {
     const title = String(user.value?.youtubeTitle || "").trim();
     push("youtube", custom || title, "YouTube");
   }
+  if (xboxLinked.value) {
+    push("xbox", String(user.value?.xboxGamertag || ""), "Xbox");
+  }
 
   return rows;
 });
@@ -229,6 +236,53 @@ function connectYoutube() {
   const uid = user.value?.uid;
   if (!uid) return;
   window.location.href = `/api/youtube/oauth/start?uid=${encodeURIComponent(uid)}`;
+}
+
+function connectXbox() {
+  const uid = user.value?.uid;
+  if (!uid) return;
+  window.location.href = `/api/xbox/oauth/start?uid=${encodeURIComponent(uid)}`;
+}
+
+async function disconnectXbox() {
+  const uid = user.value?.uid;
+  if (!uid || !$firestore || !xboxLinked.value) return;
+
+  xboxBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    await updateDoc(doc($firestore, "registered_users", uid), {
+      xboxXuid: deleteField(),
+      xboxGamertag: deleteField(),
+      xboxGamerpic: deleteField(),
+      xboxGamerscore: deleteField(),
+      xboxAccessToken: deleteField(),
+      xboxRefreshToken: deleteField(),
+      xboxTokenExpiresAt: deleteField(),
+      xboxLinkedAt: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+    const next = { ...user.value } as Record<string, unknown>;
+    for (const k of [
+      "xboxXuid",
+      "xboxGamertag",
+      "xboxGamerpic",
+      "xboxGamerscore",
+      "xboxAccessToken",
+      "xboxRefreshToken",
+      "xboxTokenExpiresAt",
+      "xboxLinkedAt",
+    ]) {
+      delete next[k];
+    }
+    _store.setUser(next);
+    okMsg.value = tx("panel.account.xbox.unlinked");
+  } catch (err: any) {
+    localError.value = err?.message || tx("panel.account.xbox.unlinkFail");
+  } finally {
+    xboxBusy.value = false;
+  }
 }
 
 async function disconnectYoutube() {
@@ -642,7 +696,9 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
                         ? 'mdi-steam'
                         : s.key === 'psn'
                           ? 'mdi-sony-playstation'
-                          : 'mdi-youtube'
+                          : s.key === 'xbox'
+                            ? 'mdi-microsoft-xbox'
+                            : 'mdi-youtube'
                     "
                     size="15"
                   />
@@ -917,6 +973,87 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
             {{ tx("panel.account.youtube.connect") }}
           </button>
         </div>
+      </article>
+
+      <article class="account-platform account-platform--xbox">
+        <div class="account-platform__head">
+          <span
+            class="account-platform__icon account-platform__icon--xbox"
+            aria-hidden="true"
+          >
+            <v-icon icon="mdi-microsoft-xbox" size="22" />
+          </span>
+          <div class="account-platform__meta">
+            <strong>{{ tx("panel.account.xbox.title") }}</strong>
+            <small
+              :class="
+                xboxLinked
+                  ? 'account-platform__badge account-platform__badge--on'
+                  : 'account-platform__badge'
+              "
+            >
+              {{
+                xboxLinked
+                  ? tx("panel.account.xbox.connected")
+                  : tx("panel.account.xbox.notConnected")
+              }}
+            </small>
+          </div>
+        </div>
+
+        <template v-if="xboxLinked">
+          <div class="account-yt-row">
+            <img
+              v-if="user?.xboxGamerpic"
+              :src="user.xboxGamerpic"
+              alt=""
+              class="account-yt-av"
+              referrerpolicy="no-referrer"
+            />
+            <div>
+              <strong>{{ user?.xboxGamertag || "Xbox" }}</strong>
+              <small v-if="user?.xboxGamerscore != null">
+                {{ tx("panel.account.xbox.gamerscore") }}
+                {{ user.xboxGamerscore }}
+              </small>
+            </div>
+          </div>
+          <p class="account-platforms__lead">
+            {{ tx("panel.account.xbox.linkedHint") }}
+          </p>
+          <div class="account-platform__actions">
+            <NuxtLink
+              to="/dashboard/platforms/xbox"
+              class="account-btn account-btn--xbox-link"
+            >
+              {{ tx("panel.account.xbox.openHub") }}
+            </NuxtLink>
+            <button
+              type="button"
+              class="account-btn account-btn--ghost"
+              :disabled="xboxBusy"
+              @click="disconnectXbox"
+            >
+              {{ tx("panel.account.xbox.disconnect") }}
+            </button>
+          </div>
+        </template>
+
+        <template v-else>
+          <p class="account-platforms__lead">
+            {{ tx("panel.account.xbox.lead") }}
+          </p>
+          <div class="account-platform__actions">
+            <button
+              type="button"
+              class="account-btn account-btn--xbox"
+              @click="connectXbox"
+            >
+              <v-icon icon="mdi-microsoft-xbox" size="18" />
+              {{ tx("panel.account.xbox.connect") }}
+            </button>
+          </div>
+        </template>
       </article>
 
       <article class="account-platform account-platform--psn">
@@ -1709,6 +1846,39 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   background: rgba(255, 82, 82, 0.14);
   border: 1px solid rgba(255, 82, 82, 0.35);
   color: #ff8a80;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.account-platform--xbox {
+  margin-top: 0.85rem;
+}
+
+.account-platform__icon--xbox {
+  background: rgba(16, 124, 16, 0.16) !important;
+  color: #9ae69a !important;
+  border-color: rgba(16, 124, 16, 0.42) !important;
+}
+
+.account-btn--xbox {
+  background: #107c10;
+  border-color: rgba(255, 255, 255, 0.18);
+  color: #fff;
+}
+
+.account-btn--xbox:hover:not(:disabled) {
+  background: #0d6a0d;
+}
+
+.account-btn--xbox-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  background: rgba(16, 124, 16, 0.14);
+  border: 1px solid rgba(16, 124, 16, 0.4);
+  color: #9ae69a;
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
   font-weight: 700;

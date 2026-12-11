@@ -40,45 +40,52 @@ export const panelNavItems: PanelNavItem[] = [
     icon: "mdi-account-group-outline",
   },
   {
-    title: "Şu an oynadıklarım",
-    titleKey: "panel.nav.playing",
-    to: "/dashboard/playing",
-    icon: "mdi-play-circle-outline",
-  },
-  {
-    title: "Bitirdiğim oyunlar",
-    titleKey: "panel.nav.completed",
-    to: "/dashboard/completed",
-    icon: "mdi-trophy-outline",
-  },
-  {
-    title: "Radarımdaki oyunlar",
-    titleKey: "panel.nav.radar",
-    to: "/dashboard/radar",
-    icon: "mdi-radar",
-  },
-  {
-    title: "Bir ara oynayacaklarım",
-    titleKey: "panel.nav.toPlay",
-    to: "/dashboard/to-play",
-    icon: "mdi-playlist-play",
-  },
-  {
-    title: "Bu yıl bitirdiklerim",
-    titleKey: "panel.nav.target2026",
-    to: "/dashboard/target-2026",
-    icon: "mdi-calendar-check",
-  },
-  {
     title: "Top 9 listem",
     titleKey: "panel.nav.top9",
     to: "/top-10",
     icon: "mdi-numeric-9-plus-box-multiple-outline",
   },
   {
+    title: "Oyunlarım",
+    titleKey: "panel.nav.myGames",
+    icon: "mdi-gamepad-variant-outline",
+    children: [
+      {
+        title: "Şu an oynadıklarım",
+        titleKey: "panel.nav.playing",
+        to: "/dashboard/playing",
+        icon: "mdi-play-circle-outline",
+      },
+      {
+        title: "Bitirdiğim oyunlar",
+        titleKey: "panel.nav.completed",
+        to: "/dashboard/completed",
+        icon: "mdi-trophy-outline",
+      },
+      {
+        title: "Radarımdaki oyunlar",
+        titleKey: "panel.nav.radar",
+        to: "/dashboard/radar",
+        icon: "mdi-radar",
+      },
+      {
+        title: "Bir ara oynayacaklarım",
+        titleKey: "panel.nav.toPlay",
+        to: "/dashboard/to-play",
+        icon: "mdi-playlist-play",
+      },
+      {
+        title: "Bu yıl bitirdiklerim",
+        titleKey: "panel.nav.target2026",
+        to: "/dashboard/target-2026",
+        icon: "mdi-calendar-check",
+      },
+    ],
+  },
+  {
     title: "Platformlar",
     titleKey: "panel.nav.platforms",
-    icon: "mdi-gamepad-variant-outline",
+    icon: "mdi-devices",
     children: [
       {
         title: "Steam",
@@ -103,6 +110,12 @@ export const panelNavItems: PanelNavItem[] = [
         titleKey: "panel.nav.platforms.playstation",
         to: "/dashboard/platforms/playstation",
         icon: "mdi-sony-playstation",
+      },
+      {
+        title: "Xbox",
+        titleKey: "panel.nav.platforms.xbox",
+        to: "/dashboard/platforms/xbox",
+        icon: "mdi-microsoft-xbox",
       },
     ],
   },

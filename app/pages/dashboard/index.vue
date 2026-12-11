@@ -25,6 +25,9 @@ const youtubeChannelId = computed(() =>
   String(user.value?.youtubeChannelId || "").trim()
 );
 const youtubeLinked = computed(() => youtubeChannelId.value.startsWith("UC"));
+const xboxLinked = computed(() =>
+  Boolean(String(user.value?.xboxXuid || "").trim())
+);
 
 const steamLive = ref<{
   game: string | null;
@@ -41,6 +44,19 @@ const youtubeDash = ref<{
   videos: string | null;
   hiddenSubs: boolean;
 } | null>(null);
+
+const xboxDash = computed(() => {
+  if (!xboxLinked.value) return null;
+  return {
+    gamertag: String(user.value?.xboxGamertag || "Xbox").trim() || "Xbox",
+    gamerpic: String(user.value?.xboxGamerpic || "").trim() || null,
+    gamerscore:
+      user.value?.xboxGamerscore != null &&
+      Number.isFinite(Number(user.value.xboxGamerscore))
+        ? Number(user.value.xboxGamerscore)
+        : null,
+  };
+});
 
 function formatDashCount(raw?: string | number | null) {
   if (raw == null || raw === "") return "—";
@@ -336,7 +352,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
     <PanelGoalsStreak />
     <PanelActivityFeed />
 
-    <div v-if="steamLive || youtubeDash" class="dash-platform-row">
+    <div v-if="steamLive || youtubeDash || xboxDash" class="dash-platform-row">
       <NuxtLink
         v-if="steamLive"
         to="/dashboard/platforms/steam"
@@ -403,6 +419,38 @@ watch(youtubeChannelId, () => loadYoutubeDash());
         </div>
         <span class="dash-yt__cta">
           {{ tx("panel.youtube.dashCta") }}
+          <v-icon icon="mdi-chevron-right" size="18" />
+        </span>
+      </NuxtLink>
+
+      <NuxtLink
+        v-if="xboxDash"
+        to="/dashboard/platforms/xbox"
+        class="dash-xbox"
+      >
+        <img
+          v-if="xboxDash.gamerpic"
+          :src="xboxDash.gamerpic"
+          alt=""
+          class="dash-xbox__av"
+          referrerpolicy="no-referrer"
+        />
+        <span v-else class="dash-xbox__av dash-xbox__av--fallback" aria-hidden="true">
+          <v-icon icon="mdi-microsoft-xbox" size="20" />
+        </span>
+        <div class="dash-xbox__body">
+          <small>{{ tx("panel.xbox.dashTitle") }}</small>
+          <strong>{{ xboxDash.gamertag }}</strong>
+          <div v-if="xboxDash.gamerscore != null" class="dash-xbox__stats">
+            <span>
+              <v-icon icon="mdi-trophy-outline" size="14" />
+              {{ formatDashCount(xboxDash.gamerscore) }}
+              {{ tx("panel.xbox.gamerscore") }}
+            </span>
+          </div>
+        </div>
+        <span class="dash-xbox__cta">
+          {{ tx("panel.xbox.dashCta") }}
           <v-icon icon="mdi-chevron-right" size="18" />
         </span>
       </NuxtLink>
@@ -800,6 +848,88 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   font-size: 0.82rem;
   font-weight: 700;
   color: #ff8a80;
+  flex-shrink: 0;
+}
+
+.dash-xbox {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 16rem;
+  min-width: 0;
+  padding: 0.85rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(16, 124, 16, 0.35);
+  background:
+    radial-gradient(120% 90% at 0% 0%, rgba(16, 124, 16, 0.18), transparent 55%),
+    var(--panel-card, #0c1220);
+  text-decoration: none;
+  color: inherit;
+}
+
+.dash-xbox__av {
+  width: 42px;
+  height: 42px;
+  border-radius: 0.65rem;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  flex-shrink: 0;
+}
+
+.dash-xbox__av--fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(16, 124, 16, 0.2);
+  color: #9ae69a;
+}
+
+.dash-xbox__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.dash-xbox__body small {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #9ae69a;
+}
+
+.dash-xbox__body strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dash-xbox__stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.55rem 0.85rem;
+  margin-top: 0.25rem;
+}
+
+.dash-xbox__stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.dash-xbox__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #9ae69a;
   flex-shrink: 0;
 }
 

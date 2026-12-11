@@ -123,7 +123,7 @@ export async function fetchPlayerProfile(
     username,
     displayName: String(data?.displayName || username),
     photoURL:
-      (data?.photoURL as string) || (data?.avatarUrl as string) || null,
+      (data?.avatarUrl as string) || (data?.photoURL as string) || null,
     steamId: /^\d{17}$/.test(rawSteam) ? rawSteam : null,
     isOwner: isChannelOwner(uid) || uid === CHANNEL_OWNER_UID,
     role: normalizeAppRole(data?.role),

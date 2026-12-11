@@ -47,6 +47,23 @@ export const footer_links: Footer_Link[] = [
       },
     ],
   },
+  {
+    title: "Yasal",
+    items: [
+      {
+        subtitle: "Gizlilik",
+        path: "/gizlilik",
+      },
+      {
+        subtitle: "Kullanım koşulları",
+        path: "/kullanim-kosullari",
+      },
+      {
+        subtitle: "Çerez politikası",
+        path: "/cerez-politikasi",
+      },
+    ],
+  },
 ];
 
 export const footer_social_links: Footer_Social_Links[] = [

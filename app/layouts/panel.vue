@@ -7,6 +7,7 @@ import { usePanelStreak } from "~/composables/usePanelStreak";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
+import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/appVersion";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
@@ -310,6 +311,7 @@ watch(rail, () => {
     </main>
 
     <Scroll_To_Top />
+    <PanelFeatureAnnounce />
   </div>
 </template>
 

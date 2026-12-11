@@ -31,6 +31,21 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
     description: "Öneri, işbirliği veya soru için iletişim formu.",
   },
   {
+    name: "Gizlilik",
+    path: "/gizlilik",
+    description: "Veri kullanımı ve hesap güvenliği özeti.",
+  },
+  {
+    name: "Kullanım koşulları",
+    path: "/kullanim-kosullari",
+    description: "Hizmet kuralları ve kabul edilebilir kullanım.",
+  },
+  {
+    name: "Çerez politikası",
+    path: "/cerez-politikasi",
+    description: "Çerez ve yerel depolama kullanımı.",
+  },
+  {
     name: "Rehberler",
     path: "/rehber",
     description: "Steam gizlilik ve panel kullanım rehberleri.",

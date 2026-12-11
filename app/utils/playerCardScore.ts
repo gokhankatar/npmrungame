@@ -6,7 +6,7 @@ import {
   type Firestore,
 } from "firebase/firestore";
 
-export type PlayerCardScoreSource = "combined" | "steam" | "psn";
+export type PlayerCardScoreSource = "combined" | "steam" | "psn" | "xbox";
 
 export type PlayerCardScorePayload = {
   score: number;

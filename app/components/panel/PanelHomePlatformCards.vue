@@ -2,6 +2,7 @@
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { usePsnAuth } from "~/composables/usePsnAuth";
+import { useXboxAuth } from "~/composables/useXboxAuth";
 import { useSteamHub } from "~/composables/useSteamHub";
 import { useSteamInsights } from "~/composables/useSteamInsights";
 import {
@@ -9,9 +10,10 @@ import {
   moneyCurrencyGlyph,
 } from "~/utils/steamMatch";
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const { user } = useUserProfile();
 const psn = usePsnAuth();
+const xbox = useXboxAuth();
 const steamHub = useSteamHub();
 const {
   libraryValue,
@@ -30,38 +32,64 @@ const youtubeChannelId = computed(() =>
 );
 const youtubeLinked = computed(() => youtubeChannelId.value.startsWith("UC"));
 
+const xboxLinked = computed(() => xbox.linked.value);
+
 const showSteamCard = computed(() => steamLinked.value);
 const showPsnCard = computed(() => psnLinked.value);
 const showYtCard = computed(() => youtubeLinked.value);
+const showXboxCard = computed(() => xboxLinked.value);
 
-/** Kart genişlikleri: Steam+PSN → half + YT full; Steam+YT → half; PSN+YT → half */
+/**
+ * Kart genişlikleri:
+ * Steam+Xbox → üstte half/half, PSN altta full
+ * Steam+PSN (Xbox yok) → half; vb.
+ */
 const layoutKind = computed(() => {
   const s = showSteamCard.value;
   const p = showPsnCard.value;
   const y = showYtCard.value;
+  const x = showXboxCard.value;
+  // Öncelik: Steam + Xbox yan yana, PSN full altta
+  if (s && x) return "steam-xbox" as const;
   if (s && p) return "steam-psn" as const;
   if (s && y && !p) return "steam-yt" as const;
   if (p && y && !s) return "psn-yt" as const;
+  if (x && y && !s && !p) return "yt-xbox" as const;
+  if (x && p && !s && !y) return "psn-xbox" as const;
   return "stack" as const;
 });
 
 const steamColClass = computed(() => {
   const k = layoutKind.value;
-  if (k === "steam-psn" || k === "steam-yt") return "phpc-card--half";
+  if (k === "steam-psn" || k === "steam-yt" || k === "steam-xbox")
+    return "phpc-card--half";
   return "phpc-card--full";
 });
 const psnColClass = computed(() => {
   const k = layoutKind.value;
-  if (k === "steam-psn" || k === "psn-yt") return "phpc-card--half";
+  // Steam+Xbox varken PSN her zaman full (col-12)
+  if (k === "steam-xbox") return "phpc-card--full";
+  if (k === "steam-psn" || k === "psn-yt" || k === "psn-xbox")
+    return "phpc-card--half";
   return "phpc-card--full";
 });
 const ytColClass = computed(() => {
   const k = layoutKind.value;
-  if (k === "steam-yt" || k === "psn-yt") return "phpc-card--half";
-  if (showYtCard.value && (showSteamCard.value || showPsnCard.value)) {
+  if (k === "steam-yt" || k === "psn-yt" || k === "yt-xbox")
+    return "phpc-card--half";
+  if (
+    showYtCard.value &&
+    (showSteamCard.value || showPsnCard.value || showXboxCard.value)
+  ) {
     return "phpc-card--full phpc-card--yt-wide";
   }
   return showYtCard.value ? "phpc-card--full" : "";
+});
+const xboxColClass = computed(() => {
+  const k = layoutKind.value;
+  if (k === "steam-xbox" || k === "yt-xbox" || k === "psn-xbox")
+    return "phpc-card--half";
+  return showXboxCard.value ? "phpc-card--full" : "";
 });
 
 const ytIsWide = computed(() => ytColClass.value.includes("phpc-card--yt-wide"));
@@ -527,6 +555,183 @@ const ytCardTo = computed(() =>
     ? "/dashboard/platforms/youtube"
     : "/dashboard/account"
 );
+const xboxCardTo = computed(() =>
+  xboxLinked.value ? "/dashboard/platforms/xbox" : "/dashboard/account"
+);
+
+/* ── Xbox ── */
+const xboxLoading = ref(false);
+const xboxBooted = ref(false);
+const xboxGames = ref(0);
+const xboxRecent = ref<string | null>(null);
+const xboxDisplayCurrency = ref<"TRY" | "USD">("TRY");
+const xboxValue = ref<{
+  totalFinalTry: number | null;
+  totalInitialTry: number | null;
+  priced: number;
+  scanned: number;
+  usdTryRate: number | null;
+}>({
+  totalFinalTry: null,
+  totalInitialTry: null,
+  priced: 0,
+  scanned: 0,
+  usdTryRate: null,
+});
+const xboxBusy = computed(
+  () => xboxLinked.value && (!xboxBooted.value || xboxLoading.value)
+);
+const xboxGamertag = computed(() =>
+  String(user.value?.xboxGamertag || "").trim()
+);
+const xboxGamerpic = computed(() =>
+  String(user.value?.xboxGamerpic || "").trim()
+);
+const xboxGamerscore = computed(() => {
+  const n = Number(user.value?.xboxGamerscore);
+  return Number.isFinite(n) ? n : null;
+});
+
+function formatXboxScore(n: number | null) {
+  if (n == null) return "—";
+  return n.toLocaleString(locale.value === "en" ? "en-US" : "tr-TR");
+}
+
+function xboxDisplayCents(tryCents: number | null) {
+  if (tryCents == null)
+    return { cents: null as number | null, currency: xboxDisplayCurrency.value };
+  if (xboxDisplayCurrency.value === "USD") {
+    const rate = xboxValue.value.usdTryRate;
+    if (!rate || rate <= 0)
+      return { cents: null as number | null, currency: "USD" as const };
+    return { cents: Math.round(tryCents / rate), currency: "USD" as const };
+  }
+  return { cents: tryCents, currency: "TRY" as const };
+}
+
+const xboxValueDisplay = computed(() =>
+  xboxDisplayCents(xboxValue.value.totalFinalTry)
+);
+const xboxValueAvg = computed(() => {
+  const d = xboxValueDisplay.value;
+  if (d.cents == null || !xboxValue.value.priced) return null;
+  return Math.round(d.cents / xboxValue.value.priced);
+});
+
+function resetXboxValue() {
+  xboxValue.value = {
+    totalFinalTry: null,
+    totalInitialTry: null,
+    priced: 0,
+    scanned: 0,
+    usdTryRate: null,
+  };
+}
+
+async function loadXboxLib() {
+  if (!xboxLinked.value) {
+    xboxGames.value = 0;
+    xboxRecent.value = null;
+    resetXboxValue();
+    return;
+  }
+  const body = xbox.authBody();
+  if (!body.accessToken) {
+    xboxBooted.value = true;
+    return;
+  }
+  xboxLoading.value = true;
+  try {
+    const res = await $fetch<{
+      titles?: Array<{
+        name?: string;
+        minutesPlayed?: number | null;
+      }>;
+      refreshed?: {
+        accessToken: string;
+        refreshToken: string | null;
+        expiresAt: number;
+      } | null;
+    }>("/api/xbox/titles", {
+      method: "POST",
+      body: { ...body, maxItems: 100 },
+    });
+    const titles = res.titles || [];
+    xboxGames.value = titles.length;
+    xboxRecent.value = String(titles[0]?.name || "").trim() || null;
+    await xbox.persistRefreshed(res.refreshed || null);
+
+    const topNames = [...titles]
+      .map((g) => ({
+        name: String(g.name || "").trim(),
+        minutes: Number(g.minutesPlayed) || 0,
+      }))
+      .filter((g) => g.name)
+      .sort((a, b) => b.minutes - a.minutes)
+      .slice(0, 24)
+      .map((g) => g.name);
+
+    const [est, fx] = await Promise.all([
+      topNames.length
+        ? $fetch<{
+            success?: boolean;
+            data?: {
+              currency?: string;
+              priced?: number;
+              scanned?: number;
+              totalFinal?: number;
+              totalInitial?: number;
+              items?: Array<{
+                final?: number | null;
+                initial?: number | null;
+                currency?: string | null;
+              }>;
+            };
+          }>("/api/steam/estimate-by-names", {
+            method: "POST",
+            body: { names: topNames, cc: "TR" },
+          })
+        : Promise.resolve(null),
+      $fetch<{ success?: boolean; data?: { rate?: number } | null }>(
+        "/api/fx/usd-try"
+      ).catch(() => null),
+    ]);
+
+    const usdTry =
+      fx?.success && fx.data?.rate ? Number(fx.data.rate) : null;
+    const items = est?.data?.items || [];
+    let totalFinalTry = 0;
+    let totalInitialTry = 0;
+    let priced = 0;
+    for (const row of items) {
+      if (row.final == null) continue;
+      priced += 1;
+      const cur = row.currency || est?.data?.currency || "TRY";
+      totalFinalTry += toTryCents(row.final, cur, usdTry);
+      totalInitialTry += toTryCents(
+        row.initial ?? row.final,
+        cur,
+        usdTry
+      );
+    }
+
+    xboxValue.value = {
+      totalFinalTry: priced ? totalFinalTry : null,
+      totalInitialTry: priced ? totalInitialTry : null,
+      priced,
+      scanned: Number(est?.data?.scanned || topNames.length),
+      usdTryRate: usdTry,
+    };
+  } catch (err) {
+    console.warn("[xbox] home card load failed", err);
+    xboxGames.value = 0;
+    xboxRecent.value = null;
+    resetXboxValue();
+  } finally {
+    xboxLoading.value = false;
+    xboxBooted.value = true;
+  }
+}
 
 const steamHoursTotal = computed(() =>
   Math.round(Number(steamHub.totalPlaytimeMin.value || 0) / 60)
@@ -657,6 +862,21 @@ watch(
   },
   { immediate: true }
 );
+watch(
+  xboxLinked,
+  (v) => {
+    if (v) {
+      xboxBooted.value = false;
+      loadXboxLib();
+    } else {
+      xboxGames.value = 0;
+      xboxRecent.value = null;
+      resetXboxValue();
+      xboxBooted.value = false;
+    }
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
@@ -668,7 +888,10 @@ watch(
         'phpc__grid--pair':
           layoutKind === 'steam-yt' ||
           layoutKind === 'psn-yt' ||
-          layoutKind === 'steam-psn',
+          layoutKind === 'steam-psn' ||
+          layoutKind === 'yt-xbox' ||
+          layoutKind === 'steam-xbox' ||
+          layoutKind === 'psn-xbox',
       }"
     >
       <!-- Steam -->
@@ -841,7 +1064,130 @@ watch(
         </template>
       </NuxtLink>
 
-      <!-- PlayStation -->
+      <!-- Xbox / Game Pass — Steam ile üstte half/half -->
+      <NuxtLink
+        v-if="showXboxCard"
+        :to="xboxCardTo"
+        class="phpc-card phpc-card--xbox"
+        :class="xboxColClass"
+      >
+        <div class="phpc-card__head">
+          <div class="phpc-card__title">
+            <span class="phpc-card__ico phpc-card__ico--xbox">
+              <v-icon icon="mdi-microsoft-xbox" size="18" />
+            </span>
+            <div>
+              <h3>{{ tx("panel.xbox.libTitle") }}</h3>
+              <p>{{ tx("panel.xbox.libHint") }}</p>
+            </div>
+          </div>
+          <div class="phpc-card__head-end">
+            <div
+              class="phpc-fx"
+              role="group"
+              :aria-label="tx('panel.steam.valueFx')"
+              @click.prevent
+            >
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{ 'phpc-fx__btn--on': xboxDisplayCurrency === 'TRY' }"
+                @click.stop.prevent="xboxDisplayCurrency = 'TRY'"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
+                TRY
+              </button>
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{ 'phpc-fx__btn--on': xboxDisplayCurrency === 'USD' }"
+                :disabled="!xboxValue.usdTryRate"
+                @click.stop.prevent="xboxDisplayCurrency = 'USD'"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">$</span>
+                USD
+              </button>
+            </div>
+            <img
+              v-if="xboxGamerpic"
+              :src="xboxGamerpic"
+              alt=""
+              class="phpc-card__av"
+              referrerpolicy="no-referrer"
+            />
+            <span
+              v-else
+              class="phpc-card__av phpc-card__av--xbox-fb"
+              aria-hidden="true"
+            >
+              <v-icon icon="mdi-microsoft-xbox" size="18" />
+            </span>
+          </div>
+        </div>
+
+        <div
+          v-if="xboxBusy"
+          class="phpc-skel"
+          aria-busy="true"
+          aria-label="Loading"
+        >
+          <span class="phpc-skel__shine" />
+          <i class="phpc-skel__big" />
+          <i class="phpc-skel__line" />
+          <div class="phpc-skel__pills"><i /><i /><i /><i /></div>
+          <div class="phpc-skel__chips"><i /><i /></div>
+        </div>
+        <template v-else>
+          <p class="phpc-card__big phpc-card__big--xbox">
+            <template v-if="xboxValueDisplay.cents == null">—</template>
+            <template v-else>
+              <span class="phpc-money-glyph" aria-hidden="true">{{
+                moneyCurrencyGlyph(xboxValueDisplay.currency)
+              }}</span>
+              {{
+                formatSteamMoney(
+                  xboxValueDisplay.cents,
+                  xboxValueDisplay.currency
+                ).replace(/^[^\d−-]+/, "")
+              }}
+            </template>
+          </p>
+          <p class="phpc-card__persona">
+            {{ xboxGamertag || "Xbox" }}
+            <template v-if="xboxRecent"> · {{ xboxRecent }}</template>
+          </p>
+          <ul class="phpc-stats">
+            <li v-if="xboxValueAvg != null">
+              <span>{{ tx("panel.steam.valueAvg") }}</span>
+              <strong>
+                {{ formatSteamMoney(xboxValueAvg, xboxValueDisplay.currency) }}
+              </strong>
+            </li>
+            <li>
+              <span>{{ tx("panel.xbox.gamerscore") }}</span>
+              <strong>{{ formatXboxScore(xboxGamerscore) }}</strong>
+            </li>
+            <li>
+              <span>{{ tx("panel.xbox.cardGames") }}</span>
+              <strong>{{ xboxGames }}</strong>
+            </li>
+          </ul>
+          <div class="phpc-chips">
+            <span>
+              {{
+                tx("panel.xbox.libValueMeta")
+                  .replace("{n}", String(xboxValue.priced))
+                  .replace("{t}", String(xboxValue.scanned))
+              }}
+            </span>
+            <span class="phpc-chips__accent">
+              {{ tx("panel.xbox.libValueSample") }}
+            </span>
+          </div>
+        </template>
+      </NuxtLink>
+
+      <!-- PlayStation — Steam+Xbox varken full (col-12) -->
       <NuxtLink
         v-if="showPsnCard"
         :to="psnCardTo"
@@ -1441,6 +1787,17 @@ watch(
     var(--panel-card, #0c1220);
 }
 
+.phpc-card--xbox {
+  border-color: rgba(16, 124, 16, 0.4);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(16, 124, 16, 0.22),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
 .phpc-card--yt {
   border-color: rgba(255, 82, 82, 0.32);
   background:
@@ -1507,6 +1864,12 @@ watch(
   border-color: rgba(94, 179, 255, 0.35);
 }
 
+.phpc-card__ico--xbox {
+  background: rgba(16, 124, 16, 0.2);
+  color: #9ae69a;
+  border-color: rgba(16, 124, 16, 0.4);
+}
+
 .phpc-card__ico--yt {
   background: rgba(255, 82, 82, 0.16);
   color: #ff8a80;
@@ -1531,7 +1894,8 @@ watch(
 
 .phpc-card__av--fb,
 .phpc-card__av--steam-fb,
-.phpc-card__av--psn-fb {
+.phpc-card__av--psn-fb,
+.phpc-card__av--xbox-fb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1550,6 +1914,11 @@ watch(
 .phpc-card__av--psn-fb {
   background: rgba(94, 179, 255, 0.18);
   color: #5eb3ff;
+}
+
+.phpc-card__av--xbox-fb {
+  background: rgba(16, 124, 16, 0.2);
+  color: #9ae69a;
 }
 
 .phpc-card__big {
@@ -1575,6 +1944,10 @@ watch(
 
 .phpc-card__big--psn {
   color: #5eb3ff;
+}
+
+.phpc-card__big--xbox {
+  color: #9ae69a;
 }
 
 .phpc-card__big--yt {

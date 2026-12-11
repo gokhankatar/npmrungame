@@ -45,6 +45,24 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
       "npmrungame’e yaz — öneri, işbirliği veya soru için iletişim formu.",
   },
   {
+    path: "/gizlilik",
+    title: "Gizlilik politikası | npmrungame",
+    description:
+      "npmrungame hangi verileri tutar ve hesaplarına nasıl bakılır — şeffaf gizlilik özeti.",
+  },
+  {
+    path: "/kullanim-kosullari",
+    title: "Kullanım koşulları | npmrungame",
+    description:
+      "npmrungame kullanım koşulları: hesap sorumluluğu ve kabul edilebilir kullanım.",
+  },
+  {
+    path: "/cerez-politikasi",
+    title: "Çerez politikası | npmrungame",
+    description:
+      "npmrungame çerez ve yerel depolama kullanımı: oturum, dil ve tema.",
+  },
+  {
     path: "/rehber",
     title: "Rehberler | npmrungame",
     description:
