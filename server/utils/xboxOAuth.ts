@@ -41,7 +41,29 @@ export function xboxOAuthRedirectUri(
   event: Parameters<typeof getRequestURL>[0]
 ) {
   const url = getRequestURL(event);
-  return `${url.origin}/api/xbox/oauth/callback`;
+  const origin = String(url.origin || "").replace(/\/$/, "");
+  const host = String(url.hostname || "").toLowerCase();
+  const isLocal =
+    host === "localhost" ||
+    host === "127.0.0.1" ||
+    host.endsWith(".local");
+
+  // Canlıda www / apex karışmasın diye sabit site URL (local’de request origin)
+  if (!isLocal) {
+    const config = useRuntimeConfig();
+    const configured = String(
+      process.env.XBOX_OAUTH_REDIRECT_URI ||
+        config.public?.siteUrl ||
+        ""
+    )
+      .trim()
+      .replace(/\/$/, "");
+    if (configured) {
+      return `${configured}/api/xbox/oauth/callback`;
+    }
+  }
+
+  return `${origin}/api/xbox/oauth/callback`;
 }
 
 export function buildXboxAuthUrl(opts: {
