@@ -81,6 +81,14 @@ export function useProductRoadmap() {
     return [...builtIn, ...custom];
   });
 
+  /** Aktif yol haritası — tamamlananlar changelog’da */
+  const activeItems = computed(() =>
+    items.value.filter((i) => i.status !== "done")
+  );
+  const doneItems = computed(() =>
+    items.value.filter((i) => i.status === "done")
+  );
+
   async function persist(nextCustom: ProductRoadmapCustomItem[], nextOverrides: Record<string, RoadmapStatus>) {
     if (!$firestore || !isOwner.value) {
       throw new Error("Yalnız owner düzenleyebilir");
@@ -197,6 +205,8 @@ export function useProductRoadmap() {
     errorMsg,
     isOwner,
     items,
+    activeItems,
+    doneItems,
     load,
     addCustomItem,
     setItemStatus,

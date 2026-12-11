@@ -71,10 +71,10 @@ function coverCandidates(
   header?: string,
   listCover?: string
 ) {
+  // Yatay Steam header/capsule önce — portrait listCover sonda (16:9’da kırpılmasın)
   return [
-    listCover || "",
-    ...(urls || []),
     header || "",
+    ...(urls || []),
     appId
       ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`
       : "",
@@ -90,6 +90,7 @@ function coverCandidates(
     appId
       ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_hero.jpg`
       : "",
+    listCover || "",
   ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
 }
 
@@ -643,14 +644,9 @@ watch(
             </span>
           </button>
           <div class="snp-recent__meta">
-            <strong>{{ g.name }}</strong>
+            <strong :title="g.name">{{ g.name }}</strong>
             <span v-if="g.playtime2WeeksMin">
-              {{
-                tx("panel.steamNow.twoWeeks").replace(
-                  "{h}",
-                  formatHours(g.playtime2WeeksMin)
-                )
-              }}
+              {{ formatHours(g.playtime2WeeksMin) }}
             </span>
             <span v-else-if="g.source === 'list'">
               {{ tx("panel.steamNow.fromList") }}
@@ -703,8 +699,8 @@ watch(
   isolation: isolate;
   display: flex;
   align-items: flex-end;
-  min-height: 12.5rem;
-  height: clamp(12.5rem, 24vw, 15.5rem);
+  min-height: 18rem;
+  height: clamp(18rem, 36vw, 24rem);
   border-radius: 1rem;
   overflow: hidden;
   border: 1px solid rgba(105, 240, 174, 0.28);
@@ -739,9 +735,9 @@ watch(
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center 20%;
+  object-position: center center;
   display: block;
-  transform: scale(1.02);
+  transform: scale(1.01);
   transition: transform 0.45s ease;
 }
 
@@ -915,9 +911,9 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  margin-top: 0.4rem;
+  margin-top: 0.45rem;
   min-height: 1.9rem;
-  padding: 0.25rem 0.55rem;
+  padding: 0.28rem 0.6rem;
   border-radius: 0.55rem;
   border: 1px solid rgba(105, 240, 174, 0.35);
   background: rgba(105, 240, 174, 0.1);
@@ -926,6 +922,8 @@ watch(
   font-size: 0.72rem;
   font-weight: 750;
   cursor: pointer;
+  width: fit-content;
+  max-width: 100%;
 }
 
 .snp-recent__add:disabled {
@@ -1012,48 +1010,43 @@ watch(
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: 1fr;
+  gap: 1rem;
 }
 
-@media (max-width: 1100px) {
+@media (min-width: 640px) {
+  .snp-recent__grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
   .snp-recent__grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 720px) {
-  .snp-recent__grid {
-    grid-template-columns: 1fr 1fr;
-  }
-}
-
-@media (max-width: 420px) {
-  .snp-recent__grid {
-    grid-template-columns: 1fr;
   }
 }
 
 .snp-recent__card {
   display: flex;
   flex-direction: column;
-  gap: 0.45rem;
+  gap: 0.65rem;
   min-width: 0;
 }
 
 .snp-recent__art {
   display: block;
-  aspect-ratio: 16 / 9;
-  border-radius: 0.65rem;
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  border-radius: 0.85rem;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: #0a0c10;
+  border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
 .snp-recent__art--btn {
   width: 100%;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   cursor: pointer;
 }
 
@@ -1061,6 +1054,7 @@ watch(
   width: 100%;
   height: 100%;
   object-fit: cover;
+  object-position: center center;
   display: block;
 }
 
@@ -1072,19 +1066,28 @@ watch(
   color: #64748b;
 }
 
+.snp-recent__meta {
+  padding: 0 0.1rem 0.15rem;
+  min-width: 0;
+}
+
 .snp-recent__meta strong {
-  display: block;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
   color: #e8eef7;
-  font-size: 0.86rem;
+  font-size: 0.95rem;
   font-weight: 800;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .snp-recent__meta span {
   display: block;
-  margin-top: 0.15rem;
+  margin-top: 0.3rem;
   color: #94a3b8;
-  font-size: 0.74rem;
+  font-size: 0.8rem;
+  font-weight: 650;
 }
 
 @keyframes snp-pulse {

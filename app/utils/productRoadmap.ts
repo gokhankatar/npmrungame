@@ -38,6 +38,21 @@ export const ROADMAP_STATUSES: RoadmapStatus[] = [
   "done",
 ];
 
+/** Vuetify chip prepend ikonları */
+export const ROADMAP_STATUS_ICONS: Record<RoadmapStatus, string> = {
+  planned: "mdi-calendar-clock-outline",
+  research: "mdi-magnify-scan",
+  in_progress: "mdi-progress-clock",
+  done: "mdi-check-circle",
+};
+
+export const ROADMAP_STATUS_COLORS: Record<RoadmapStatus, string> = {
+  planned: "#60a5fa",
+  research: "#fbbf24",
+  in_progress: "#69f0ae",
+  done: "#94a3b8",
+};
+
 export const ROADMAP_ICONS = [
   "mdi-map-marker-path",
   "mdi-storefront-outline",

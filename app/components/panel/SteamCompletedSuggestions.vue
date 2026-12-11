@@ -651,6 +651,15 @@ const suggestCount = computed(() => visible.value.length);
 const showReveal = computed(
   () => panelHidden.value && suggestCount.value > 0
 );
+/** Öneri yoksa kartı hiç gösterme (boş “öneri yok” paneli kalkar) */
+const showPanelShell = computed(
+  () =>
+    anyPlatformLinked.value &&
+    (loading.value ||
+      visible.value.length > 0 ||
+      showReveal.value ||
+      (!!errorMsg.value && hasLoaded.value))
+);
 
 watch(
   () =>
@@ -670,7 +679,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="anyPlatformLinked" class="scs-wrap">
+  <div v-if="showPanelShell" class="scs-wrap">
     <button
       v-if="showReveal"
       type="button"
@@ -696,6 +705,7 @@ watch(
         </div>
         <div class="scs__actions">
           <button
+            v-if="visible.length"
             type="button"
             class="scs__btn scs__btn--ghost"
             :disabled="addingAll || !!addingKey"
@@ -791,19 +801,6 @@ watch(
           </div>
         </li>
       </ul>
-
-      <div v-else-if="hasLoaded" class="scs__empty">
-        <p>{{ tx("panel.steamSuggest.empty") }}</p>
-        <button
-          type="button"
-          class="scs__btn scs__btn--primary"
-          :disabled="loading"
-          @click="rescanFresh"
-        >
-          <v-icon icon="mdi-refresh" size="16" />
-          {{ tx("panel.steamSuggest.rescan") }}
-        </button>
-      </div>
     </section>
   </div>
 </template>

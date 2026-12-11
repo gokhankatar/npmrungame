@@ -196,7 +196,8 @@ html.dark .v-application {
   transform: none;
 }
 
-.game-card-img {
+/* bleed/fg: yatay kapak fit — inset/transform zorlamasın */
+.game-card-img:not(.game-card-img--bleed):not(.game-card-img--fg) {
   position: absolute !important;
   inset: 0 !important;
   width: 100% !important;
@@ -214,7 +215,7 @@ html.dark .v-application {
   object-position: center center !important;
 }
 
-.game-card:hover .game-card-img {
+.game-card:hover .game-card-img:not(.game-card-img--bleed):not(.game-card-img--fg) {
   filter: brightness(0.95) saturate(1.12);
   transform: scale(1.06);
 }

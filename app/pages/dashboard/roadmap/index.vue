@@ -6,6 +6,8 @@ import { useAppLocale } from "~/composables/useAppLocale";
 import { useProductRoadmap } from "~/composables/useProductRoadmap";
 import {
   ROADMAP_ICONS,
+  ROADMAP_STATUS_COLORS,
+  ROADMAP_STATUS_ICONS,
   ROADMAP_STATUSES,
   type RoadmapStatus,
 } from "~/utils/productRoadmap";
@@ -25,7 +27,8 @@ const {
   saving,
   errorMsg,
   isOwner,
-  items,
+  activeItems,
+  doneItems,
   load,
   addCustomItem,
   setItemStatus,
@@ -39,6 +42,14 @@ useSeoMeta({
 
 function statusLabel(status: RoadmapStatus) {
   return tx(`panel.roadmap.status.${status}`);
+}
+
+function statusIcon(status: RoadmapStatus) {
+  return ROADMAP_STATUS_ICONS[status];
+}
+
+function statusColor(status: RoadmapStatus) {
+  return ROADMAP_STATUS_COLORS[status];
 }
 
 const formOpen = ref(false);
@@ -67,11 +78,10 @@ async function submitAdd() {
   }
 }
 
-async function onStatusChange(id: string, ev: Event) {
-  const value = (ev.target as HTMLSelectElement).value as RoadmapStatus;
-  if (!ROADMAP_STATUSES.includes(value)) return;
+async function onPickStatus(id: string, status: RoadmapStatus) {
+  if (!isOwner.value) return;
   try {
-    await setItemStatus(id, value);
+    await setItemStatus(id, status);
   } catch {
     /* errorMsg set in composable */
   }
@@ -205,62 +215,211 @@ watch(
       <span>{{ tx("panel.roadmap.loading") }}</span>
     </div>
 
-    <ul v-else class="rm__list">
-      <li
-        v-for="(item, i) in items"
-        :key="item.id"
-        class="rm__card"
-        :style="{ '--i': i }"
-        :data-status="item.status"
-      >
-        <div class="rm__icon" aria-hidden="true">
-          <v-icon :icon="item.icon" size="22" />
-        </div>
-        <div class="rm__body">
-          <div class="rm__row">
-            <h2 class="rm__title">
-              {{ item.title }}
-              <span v-if="item.source === 'custom'" class="rm__custom-tag">{{
-                tx("panel.roadmap.customTag")
-              }}</span>
-            </h2>
-            <span
-              v-if="!isOwner"
-              class="rm__badge"
-              :data-status="item.status"
-              >{{ statusLabel(item.status) }}</span
-            >
-            <select
-              v-else
-              class="rm__status-select"
-              :value="item.status"
-              :disabled="saving"
-              :aria-label="tx('panel.roadmap.fieldStatus')"
-              @change="onStatusChange(item.id, $event)"
-            >
-              <option
-                v-for="st in ROADMAP_STATUSES"
-                :key="st"
-                :value="st"
-              >
-                {{ statusLabel(st) }}
-              </option>
-            </select>
-          </div>
-          <p v-if="item.blurb" class="rm__blurb">{{ item.blurb }}</p>
-          <button
-            v-if="isOwner && item.source === 'custom'"
-            type="button"
-            class="rm__delete"
-            :disabled="saving"
-            @click="onRemove(item.id)"
+    <template v-else>
+      <section v-if="activeItems.length" class="rm__section">
+        <h2 class="rm__section-title">{{ tx("panel.roadmap.sectionActive") }}</h2>
+        <ul class="rm__list">
+          <li
+            v-for="(item, i) in activeItems"
+            :key="item.id"
+            class="rm__card"
+            :style="{ '--i': i }"
+            :data-status="item.status"
           >
-            <v-icon icon="mdi-delete-outline" size="16" />
-            {{ tx("panel.roadmap.delete") }}
-          </button>
-        </div>
-      </li>
-    </ul>
+            <div class="rm__icon" aria-hidden="true">
+              <v-icon :icon="item.icon" size="22" />
+            </div>
+            <div class="rm__body">
+              <div class="rm__row">
+                <h3 class="rm__title">
+                  {{ item.title }}
+                  <span
+                    v-if="item.source === 'custom'"
+                    class="rm__custom-tag"
+                    >{{ tx("panel.roadmap.customTag") }}</span
+                  >
+                </h3>
+
+                <!-- Owner: chip + menu -->
+                <v-menu
+                  v-if="isOwner"
+                  location="bottom end"
+                  :close-on-content-click="true"
+                >
+                  <template #activator="{ props: menuProps }">
+                    <v-chip
+                      v-bind="menuProps"
+                      class="rm__chip"
+                      size="small"
+                      variant="tonal"
+                      :prepend-icon="statusIcon(item.status)"
+                      :style="{
+                        color: statusColor(item.status),
+                        borderColor: statusColor(item.status),
+                      }"
+                      :disabled="saving"
+                      :title="tx('panel.roadmap.changeStatus')"
+                    >
+                      {{ statusLabel(item.status) }}
+                      <v-icon
+                        end
+                        icon="mdi-chevron-down"
+                        size="14"
+                      />
+                    </v-chip>
+                  </template>
+                  <v-list class="rm__status-menu" density="compact">
+                    <v-list-item
+                      v-for="st in ROADMAP_STATUSES"
+                      :key="st"
+                      :active="item.status === st"
+                      @click="onPickStatus(item.id, st)"
+                    >
+                      <template #prepend>
+                        <v-icon
+                          :icon="statusIcon(st)"
+                          :color="statusColor(st)"
+                          size="18"
+                        />
+                      </template>
+                      <v-list-item-title>{{ statusLabel(st) }}</v-list-item-title>
+                    </v-list-item>
+                  </v-list>
+                </v-menu>
+
+                <!-- Manager: salt okunur chip -->
+                <v-chip
+                  v-else
+                  class="rm__chip"
+                  size="small"
+                  variant="tonal"
+                  :prepend-icon="statusIcon(item.status)"
+                  :style="{
+                    color: statusColor(item.status),
+                    borderColor: statusColor(item.status),
+                  }"
+                  :title="tx('panel.roadmap.ownerOnlyStatus')"
+                >
+                  {{ statusLabel(item.status) }}
+                </v-chip>
+              </div>
+              <p v-if="item.blurb" class="rm__blurb">{{ item.blurb }}</p>
+              <button
+                v-if="isOwner && item.source === 'custom'"
+                type="button"
+                class="rm__delete"
+                :disabled="saving"
+                @click="onRemove(item.id)"
+              >
+                <v-icon icon="mdi-delete-outline" size="16" />
+                {{ tx("panel.roadmap.delete") }}
+              </button>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section v-if="doneItems.length" class="rm__done">
+        <header class="rm__done-head">
+          <span class="rm__done-mark" aria-hidden="true">
+            <v-icon icon="mdi-check-decagram" size="22" />
+          </span>
+          <h2 class="rm__done-title">{{ tx("panel.roadmap.sectionDone") }}</h2>
+          <span class="rm__done-count">{{ doneItems.length }}</span>
+        </header>
+        <ul class="rm__list">
+          <li
+            v-for="(item, i) in doneItems"
+            :key="item.id"
+            class="rm__card rm__card--done"
+            :style="{ '--i': i }"
+          >
+            <div class="rm__icon rm__icon--done" aria-hidden="true">
+              <v-icon :icon="item.icon" size="22" />
+            </div>
+            <div class="rm__body">
+              <div class="rm__row">
+                <h3 class="rm__title">
+                  {{ item.title }}
+                  <span
+                    v-if="item.source === 'custom'"
+                    class="rm__custom-tag"
+                    >{{ tx("panel.roadmap.customTag") }}</span
+                  >
+                </h3>
+
+                <v-menu
+                  v-if="isOwner"
+                  location="bottom end"
+                  :close-on-content-click="true"
+                >
+                  <template #activator="{ props: menuProps }">
+                    <v-chip
+                      v-bind="menuProps"
+                      class="rm__chip"
+                      size="small"
+                      variant="tonal"
+                      :prepend-icon="statusIcon('done')"
+                      :style="{
+                        color: statusColor('done'),
+                        borderColor: statusColor('done'),
+                      }"
+                      :disabled="saving"
+                      :title="tx('panel.roadmap.changeStatus')"
+                    >
+                      {{ statusLabel("done") }}
+                      <v-icon end icon="mdi-chevron-down" size="14" />
+                    </v-chip>
+                  </template>
+                  <v-list class="rm__status-menu" density="compact">
+                    <v-list-item
+                      v-for="st in ROADMAP_STATUSES"
+                      :key="st"
+                      :active="st === 'done'"
+                      @click="onPickStatus(item.id, st)"
+                    >
+                      <template #prepend>
+                        <v-icon
+                          :icon="statusIcon(st)"
+                          :color="statusColor(st)"
+                          size="18"
+                        />
+                      </template>
+                      <v-list-item-title>{{ statusLabel(st) }}</v-list-item-title>
+                    </v-list-item>
+                  </v-list>
+                </v-menu>
+
+                <v-chip
+                  v-else
+                  class="rm__chip"
+                  size="small"
+                  variant="tonal"
+                  prepend-icon="mdi-check-circle"
+                  :style="{
+                    color: statusColor('done'),
+                    borderColor: statusColor('done'),
+                  }"
+                >
+                  {{ statusLabel("done") }}
+                </v-chip>
+              </div>
+              <p v-if="item.blurb" class="rm__blurb">{{ item.blurb }}</p>
+              <button
+                v-if="isOwner && item.source === 'custom'"
+                type="button"
+                class="rm__delete"
+                :disabled="saving"
+                @click="onRemove(item.id)"
+              >
+                <v-icon icon="mdi-delete-outline" size="16" />
+                {{ tx("panel.roadmap.delete") }}
+              </button>
+            </div>
+          </li>
+        </ul>
+      </section>
+    </template>
   </div>
 </template>
 
@@ -365,8 +524,7 @@ watch(
 
 .rm__field input,
 .rm__field textarea,
-.rm__field select,
-.rm__status-select {
+.rm__field select {
   width: 100%;
   padding: 0.55rem 0.7rem;
   border-radius: 0.65rem;
@@ -437,6 +595,93 @@ watch(
   font-weight: 650;
 }
 
+.rm__section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.rm__section-title {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.92rem;
+  font-weight: 850;
+  color: var(--panel-text, #e8eef7);
+  letter-spacing: 0.02em;
+}
+
+.rm__done {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 0.35rem;
+  padding: 1.05rem 1.1rem 1.15rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(105, 240, 174, 0.22);
+  background:
+    radial-gradient(
+      90% 80% at 0% 0%,
+      rgba(105, 240, 174, 0.1),
+      transparent 55%
+    ),
+    rgba(8, 16, 14, 0.72);
+}
+
+.rm__done-head {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.rm__done-mark {
+  display: grid;
+  place-items: center;
+  width: 2.15rem;
+  height: 2.15rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(105, 240, 174, 0.35);
+  background: rgba(105, 240, 174, 0.12);
+  color: #69f0ae;
+}
+
+.rm__done-title {
+  margin: 0;
+  flex: 1;
+  min-width: 0;
+  font-size: 1rem;
+  font-weight: 850;
+  color: #e8eef7;
+  letter-spacing: 0.01em;
+}
+
+.rm__done-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 1.65rem;
+  height: 1.65rem;
+  padding: 0 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgba(105, 240, 174, 0.3);
+  background: rgba(105, 240, 174, 0.1);
+  color: #69f0ae;
+  font-size: 0.75rem;
+  font-weight: 850;
+}
+
+.rm__card--done {
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(105, 240, 174, 0.06),
+      transparent 55%
+    ),
+    rgba(10, 18, 16, 0.9) !important;
+  border-color: rgba(105, 240, 174, 0.16) !important;
+}
+
 .rm__list {
   list-style: none;
   margin: 0;
@@ -493,6 +738,12 @@ watch(
   color: var(--panel-accent, #69f0ae);
 }
 
+.rm__icon--done {
+  color: #69f0ae;
+  border-color: rgba(105, 240, 174, 0.28);
+  background: rgba(105, 240, 174, 0.08);
+}
+
 .rm__body {
   flex: 1;
   min-width: 0;
@@ -530,51 +781,22 @@ watch(
   background: rgba(167, 139, 250, 0.12);
 }
 
-.rm__badge {
-  display: inline-flex;
-  padding: 0.18rem 0.55rem;
-  border-radius: 999px;
-  font-size: 0.68rem;
-  font-weight: 800;
+.rm__chip {
+  font-weight: 800 !important;
   letter-spacing: 0.02em;
-  border: 1px solid transparent;
+  border: 1px solid currentColor !important;
+  cursor: default;
 }
 
-.rm__badge[data-status="planned"],
-.rm__status-select[data-status="planned"] {
-  color: #93c5fd;
-}
-
-.rm__badge[data-status="planned"] {
-  border-color: rgba(96, 165, 250, 0.35);
-  background: rgba(96, 165, 250, 0.1);
-}
-
-.rm__badge[data-status="research"] {
-  color: #fde68a;
-  border-color: rgba(251, 191, 36, 0.35);
-  background: rgba(251, 191, 36, 0.1);
-}
-
-.rm__badge[data-status="in_progress"] {
-  color: var(--panel-accent, #69f0ae);
-  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
-  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent);
-}
-
-.rm__badge[data-status="done"] {
-  color: #94a3b8;
-  border-color: rgba(148, 163, 184, 0.3);
-  background: rgba(148, 163, 184, 0.08);
-}
-
-.rm__status-select {
-  width: auto;
-  min-width: 8.5rem;
-  padding: 0.28rem 0.5rem;
-  font-size: 0.72rem;
-  font-weight: 800;
+.rm button.rm__chip,
+.rm .v-chip.rm__chip[role="button"] {
   cursor: pointer;
+}
+
+.rm__status-menu {
+  min-width: 11rem;
+  background: #0f172a !important;
+  border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
 .rm__blurb {

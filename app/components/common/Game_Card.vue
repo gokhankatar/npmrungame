@@ -42,12 +42,16 @@
         @click="handleCardClick(item)"
       >
         <div class="game-card-image-wrapper">
-          <v-img
+          <img
+            v-if="!showImageFallback(item) && cardImageSrc(item)"
+            :key="`${cardKey(item)}-${imgFailIndex[cardKey(item)] || 0}`"
             :src="cardImageSrc(item)"
             class="game-card-img"
-            cover
-            position="center center"
-            @error="onCardImageError(item)"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            @load="onCoverLoad($event)"
+            @error="onCardImageError(item, $event)"
           />
           <div class="game-card-overlay" aria-hidden="true" />
           <div
@@ -242,6 +246,19 @@ import {
   resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
 import { playNotesCount } from "~/composables/core/playNotes";
+import {
+  clearPortraitCoverFit,
+  syncPortraitCoverFit,
+} from "~/utils/portraitCoverFit";
+
+/** Yatay kapak → dikey kartta blur zemin + ortada poster */
+const gameCardCoverFit = {
+  mediaSelector: ".game-card-image-wrapper",
+  imgBaseClass: "game-card-img",
+  bleedClass: "game-card-img--bleed",
+  fgClass: "game-card-img--fg",
+  mediaWideClass: "game-card-image-wrapper--wide",
+} as const;
 
 const props = withDefaults(
   defineProps<{
@@ -314,7 +331,14 @@ function cardImageSrc(item: any) {
   return candidates[Math.min(idx, candidates.length - 1)] || candidates[0] || "";
 }
 
-function onCardImageError(item: any) {
+function onCoverLoad(e: Event) {
+  syncPortraitCoverFit(e.target as HTMLImageElement, gameCardCoverFit);
+}
+
+function onCardImageError(item: any, e?: Event) {
+  if (e?.target instanceof HTMLImageElement) {
+    clearPortraitCoverFit(e.target, gameCardCoverFit);
+  }
   const key = cardKey(item);
   const candidates = resolveGameCardImageCandidates(item);
   const cur = imgFailIndex.value[key] || 0;
@@ -356,10 +380,16 @@ const handleCardClick = (item: any) => {
 
 .game-card-image-wrapper {
   position: relative;
+  isolation: isolate;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 10px;
   background: #0a0e14;
+  line-height: 0;
+}
+
+.game-card-image-wrapper--wide {
+  background: #05080c;
 }
 
 .game-card-img-fallback {
@@ -419,17 +449,63 @@ const handleCardClick = (item: any) => {
   );
 }
 
-.game-card .game-card-img {
+.game-card-img {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  display: block;
+  border: 0;
+  z-index: 0;
 }
 
-.game-card .game-card-img :deep(img),
-.game-card .game-card-img :deep(.v-img__img) {
-  object-fit: cover !important;
-  object-position: center center !important;
+/*
+  Dinamik bleed/fg img scoped attr almaz → :deep zorunlu
+  Yatay kapak: blur zemin + ortada poster; dikey: normal cover
+*/
+.game-card-image-wrapper :deep(.game-card-img--bleed) {
+  position: absolute;
+  inset: -12% !important;
+  width: auto !important;
+  height: auto !important;
+  min-width: 124%;
+  min-height: 124%;
+  object-fit: cover;
+  object-position: center;
+  filter: blur(8px) brightness(0.55) saturate(1.15);
+  transform: none !important;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.game-card-image-wrapper :deep(.game-card-img--fg) {
+  position: absolute;
+  inset: auto !important;
+  top: 50% !important;
+  left: 50% !important;
+  width: 92% !important;
+  height: auto !important;
+  max-height: 52%;
+  object-fit: contain;
+  object-position: center;
+  transform: translate(-50%, -52%) !important;
+  border-radius: 8px;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.45),
+    0 0 0 1px rgba(255, 255, 255, 0.1);
+  filter: brightness(1) contrast(1.02) saturate(1.05);
+  z-index: 1;
+}
+
+.game-card:hover :deep(.game-card-img--fg) {
+  transform: translate(-50%, -52%) scale(1.03) !important;
+}
+
+.game-card-image-wrapper--wide::before,
+.game-card-image-wrapper--wide .game-card-overlay {
+  z-index: 2;
 }
 
 .game-card-skeleton {
@@ -809,7 +885,7 @@ html.dark .game-card-skeleton,
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
   }
 
-  .game-card:hover .game-card-img {
+  .game-card:hover .game-card-img:not(.game-card-img--bleed):not(.game-card-img--fg) {
     transform: none !important;
   }
 
