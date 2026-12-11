@@ -58,7 +58,7 @@
       />
       <span>{{ currentPage }} / {{ totalPages }}</span>
       <span v-if="totalCount != null" class="discover-pager__count">
-        · {{ formatCount(totalCount) }} oyun
+        · {{ formatCount(totalCount) }} {{ countLabel }}
       </span>
     </p>
   </nav>
@@ -70,12 +70,14 @@ const props = withDefaults(
     currentPage: number;
     totalPages: number;
     totalCount?: number | null;
+    countLabel?: string;
     canPrev?: boolean;
     canNext?: boolean;
     loading?: boolean;
   }>(),
   {
     totalCount: null,
+    countLabel: "oyun",
     canPrev: false,
     canNext: false,
     loading: false,

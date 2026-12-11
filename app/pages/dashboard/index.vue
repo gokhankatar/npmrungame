@@ -342,6 +342,8 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 
     <PanelMissedAchievements />
 
+    <PanelLastAchievement />
+
     <PanelFriendsCard />
 
     <div class="dash-home__spotlight">

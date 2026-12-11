@@ -1062,6 +1062,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.highlights": "Şu anki durumun",
     "panel.home.hl.yearTitle": "Bu yıl bitirdiğin oyun",
     "panel.home.hl.yearHint": "Takvim yılındaki bitirme kayıtların",
+    "panel.home.lastAch.title": "En son kazandığın başarım",
+    "panel.home.lastAch.empty":
+      "Henüz tarihli başarım bulunamadı — platformları bağlayıp biraz oyna.",
     "panel.home.hl.lastTitle": "Son bitirdiğin",
     "panel.home.hl.lastEmpty": "Henüz bitirdiğin oyun yok — koleksiyona ekle",
     "panel.home.hl.playingTitle": "Şu an oynuyorsun",
@@ -2217,6 +2220,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.highlights": "Your snapshot",
     "panel.home.hl.yearTitle": "Finished this year",
     "panel.home.hl.yearHint": "Completions logged in the calendar year",
+    "panel.home.lastAch.title": "Latest achievement",
+    "panel.home.lastAch.empty":
+      "No dated achievement found yet — link platforms and play a bit.",
     "panel.home.hl.lastTitle": "Last finished",
     "panel.home.hl.lastEmpty": "No finished games yet — add one to your collection",
     "panel.home.hl.playingTitle": "Playing now",

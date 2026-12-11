@@ -23,6 +23,7 @@ import {
   writeFriendRequest,
 } from "~/utils/friendSocial";
 import store from "~/store/store";
+import { getGameTimestampMs } from "~/utils/gameYear";
 import { useAuthReady } from "~/composables/useAuthReady";
 import {
   resolveGameCardImage,
@@ -32,6 +33,10 @@ import { fetchDiscoverModSettings } from "~/composables/useDiscoverModeration";
 import { canAccessAdminArea } from "~/utils/userRoles";
 import type { DiscoverModSettings } from "~/utils/managerOps";
 import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
+import {
+  parseLastAchievement,
+  type LastAchievement,
+} from "~/utils/lastAchievement";
 
 export type DiscoverMeCard = {
   uid: string;
@@ -60,6 +65,8 @@ export type DiscoverPlayer = {
   steamAvatar: string | null;
   currentGames: DiscoverGame[];
   completedGames: DiscoverGame[];
+  radarGames: DiscoverGame[];
+  lastAchievement: LastAchievement | null;
   friendStatus: DiscoverFriendStatus;
   privacy: DiscoverPrivacy;
   psnTrophyLevel: number | null;
@@ -80,15 +87,19 @@ export type DiscoverGame = {
   cover: string;
   /** Kırık kapak olursa sırayla denenecek adaylar */
   coverCandidates: string[];
+  /** Listeye eklenme / bitirme zamanı (ms) */
+  atMs: number | null;
 };
 
 export type DiscoverFeedItem = {
   id: string;
-  type: "playing" | "steam_live" | "completed";
+  type: "playing" | "steam_live" | "completed" | "radar" | "achievement";
   uid: string;
   displayName: string;
   photoURL: string | null;
   gameName: string;
+  /** Başarım adı — type === "achievement" */
+  achievementName?: string | null;
   cover: string | null;
   coverCandidates: string[];
   atMs: number;
@@ -133,13 +144,14 @@ function mapGame(d: { id: string; data: () => Record<string, any> }): DiscoverGa
     name: String(data.name || "İsimsiz oyun"),
     cover: coverCandidates[0] || resolveGameCardImage(data),
     coverCandidates,
+    atMs: getGameTimestampMs(data),
   };
 }
 
 async function loadSampleGames(
   firestore: Firestore,
   uid: string,
-  listKey: "current_games" | "completed_games",
+  listKey: "current_games" | "completed_games" | "upcoming_games",
   max = 3
 ): Promise<DiscoverGame[]> {
   try {
@@ -317,6 +329,7 @@ export function useDiscoverSocial() {
         playerCardScore: number | null;
         playerCardGrade: string | null;
         playerCardYear: number | null;
+        lastAchievement: LastAchievement | null;
       };
 
       const byUid = new Map<string, Base>();
@@ -405,6 +418,7 @@ export function useDiscoverSocial() {
           playerCardScore,
           playerCardGrade,
           playerCardYear,
+          lastAchievement: parseLastAchievement(data.lastAchievement),
         });
       }
 
@@ -419,11 +433,12 @@ export function useDiscoverSocial() {
         .slice(0, 40);
 
       const withGames = await mapChunk(baseList, 6, async (row) => {
-        const [currentGames, completedGames] = await Promise.all([
-          loadSampleGames(firestore, row.uid, "current_games", 4),
-          loadSampleGames(firestore, row.uid, "completed_games", 5),
+        const [currentGames, completedGames, radarGames] = await Promise.all([
+          loadSampleGames(firestore, row.uid, "current_games", 8),
+          loadSampleGames(firestore, row.uid, "completed_games", 12),
+          loadSampleGames(firestore, row.uid, "upcoming_games", 10),
         ]);
-        return { ...row, currentGames, completedGames };
+        return { ...row, currentGames, completedGames, radarGames };
       });
 
       const steamLive = new Map<
@@ -478,6 +493,7 @@ export function useDiscoverSocial() {
         const priv = row.privacy;
         const currentGames = priv.showLists ? row.currentGames : [];
         const completedGames = priv.showLists ? row.completedGames : [];
+        const radarGames = priv.showLists ? row.radarGames : [];
         const liveName = priv.showLive ? live?.gameName || null : null;
         const showTrophy = priv.showPlatforms;
         return {
@@ -494,6 +510,9 @@ export function useDiscoverSocial() {
           steamAvatar: live?.avatar || null,
           currentGames,
           completedGames,
+          radarGames,
+          lastAchievement:
+            priv.showPlatforms || priv.showLists ? row.lastAchievement : null,
           friendStatus: friendStatusFrom(socialMap.get(row.uid), uid),
           privacy: priv,
           psnTrophyLevel: showTrophy ? row.psnTrophyLevel : null,
@@ -559,7 +578,7 @@ export function useDiscoverSocial() {
           });
         }
         if (p.privacy.showLists) {
-          for (const g of p.currentGames.slice(0, 2)) {
+          for (const g of p.currentGames) {
             feedItems.push({
               id: `cur-${p.uid}-${g.id}`,
               type: "playing",
@@ -569,10 +588,10 @@ export function useDiscoverSocial() {
               gameName: g.name,
               cover: g.cover,
               coverCandidates: g.coverCandidates || [],
-              atMs: now - 1,
+              atMs: g.atMs ?? now - 60_000,
             });
           }
-          for (const g of p.completedGames.slice(0, 3)) {
+          for (const g of p.completedGames) {
             feedItems.push({
               id: `done-${p.uid}-${g.id}`,
               type: "completed",
@@ -582,22 +601,51 @@ export function useDiscoverSocial() {
               gameName: g.name,
               cover: g.cover,
               coverCandidates: g.coverCandidates || [],
-              atMs: now - 2,
+              atMs: g.atMs ?? now - 120_000,
+            });
+          }
+          for (const g of p.radarGames) {
+            feedItems.push({
+              id: `radar-${p.uid}-${g.id}`,
+              type: "radar",
+              uid: p.uid,
+              displayName: p.displayName,
+              photoURL: p.photoURL,
+              gameName: g.name,
+              cover: g.cover,
+              coverCandidates: g.coverCandidates || [],
+              atMs: g.atMs ?? now - 90_000,
             });
           }
         }
+        const ach = p.lastAchievement;
+        if (ach && (p.privacy.showPlatforms || p.privacy.showLists)) {
+          const unlockedMs = Date.parse(ach.unlockedAt);
+          const icon = ach.icon || null;
+          feedItems.push({
+            id: `ach-${p.uid}-${ach.platform}-${ach.gameId || ach.name}`,
+            type: "achievement",
+            uid: p.uid,
+            displayName: p.displayName,
+            photoURL: p.photoURL,
+            gameName: ach.gameName,
+            achievementName: ach.name,
+            cover: icon,
+            coverCandidates: icon ? [icon] : [],
+            atMs: Number.isFinite(unlockedMs) ? unlockedMs : now - 180_000,
+          });
+        }
       }
 
-      // Canlı Steam üstte, sonra oynuyor, sonra bitirdi — karışık ama canlılar önde
+      // Canlı en üstte; diğerleri zamana göre (yeni → eski)
       feed.value = feedItems
         .sort((a, b) => {
-          const rank = (t: DiscoverFeedItem["type"]) =>
-            t === "steam_live" ? 0 : t === "playing" ? 1 : 2;
-          const d = rank(a.type) - rank(b.type);
-          if (d) return d;
-          return a.displayName.localeCompare(b.displayName, "tr");
+          const liveA = a.type === "steam_live" ? 1 : 0;
+          const liveB = b.type === "steam_live" ? 1 : 0;
+          if (liveA !== liveB) return liveB - liveA;
+          return b.atMs - a.atMs;
         })
-        .slice(0, 48);
+        .slice(0, 240);
     } catch (e: any) {
       errorMsg.value =
         e?.message || "Keşfet verisi yüklenemedi. Firestore kurallarını kontrol et.";

@@ -1210,12 +1210,10 @@ watch(
               <span class="phpc-money-glyph" aria-hidden="true">{{
                 moneyCurrencyGlyph(libraryValueDisplay.currency)
               }}</span>
-              {{
-                formatSteamMoney(
-                  libraryValueDisplay.cents,
-                  libraryValueDisplay.currency
-                ).replace(/^[^\d−-]+/, "")
-              }}
+              <PanelCountMoney
+                :cents="libraryValueDisplay.cents"
+                :currency="libraryValueDisplay.currency"
+              />
             </template>
           </p>
           <p v-if="steamPersona" class="phpc-card__persona">
@@ -1368,18 +1366,13 @@ watch(
         </div>
         <template v-else>
           <p class="phpc-card__big phpc-card__big--xbox">
-            <template v-if="xboxValueDisplay.cents == null">—</template>
-            <template v-else>
-              <span class="phpc-money-glyph" aria-hidden="true">{{
-                moneyCurrencyGlyph(xboxValueDisplay.currency)
-              }}</span>
-              {{
-                formatSteamMoney(
-                  xboxValueDisplay.cents,
-                  xboxValueDisplay.currency
-                ).replace(/^[^\d−-]+/, "")
-              }}
-            </template>
+            <span class="phpc-money-glyph" aria-hidden="true">{{
+              moneyCurrencyGlyph(xboxValueDisplay.currency)
+            }}</span>
+            <PanelCountMoney
+              :cents="xboxValueDisplay.cents"
+              :currency="xboxValueDisplay.currency"
+            />
           </p>
           <p class="phpc-card__persona">
             {{ xboxGamertag || "Xbox" }}
@@ -1492,18 +1485,13 @@ watch(
         </div>
         <template v-else>
           <p class="phpc-card__big phpc-card__big--psn">
-            <template v-if="psnValueDisplay.cents == null">—</template>
-            <template v-else>
-              <span class="phpc-money-glyph" aria-hidden="true">{{
-                moneyCurrencyGlyph(psnValueDisplay.currency)
-              }}</span>
-              {{
-                formatSteamMoney(
-                  psnValueDisplay.cents,
-                  psnValueDisplay.currency
-                ).replace(/^[^\d−-]+/, "")
-              }}
-            </template>
+            <span class="phpc-money-glyph" aria-hidden="true">{{
+              moneyCurrencyGlyph(psnValueDisplay.currency)
+            }}</span>
+            <PanelCountMoney
+              :cents="psnValueDisplay.cents"
+              :currency="psnValueDisplay.currency"
+            />
           </p>
           <p class="phpc-card__persona">
             {{ psnOnlineId }}
@@ -1597,11 +1585,10 @@ watch(
         </div>
         <template v-else-if="youtubeDash">
           <p class="phpc-card__big phpc-card__big--yt">
-            {{
-              youtubeDash.hiddenSubs
-                ? tx("panel.youtube.subsHidden")
-                : formatCount(youtubeDash.subs)
-            }}
+            <template v-if="youtubeDash.hiddenSubs">
+              {{ tx("panel.youtube.subsHidden") }}
+            </template>
+            <PanelCountNumber v-else :value="youtubeDash.subs" compact />
           </p>
           <p class="phpc-card__persona">
             {{ youtubeDash.title }}
@@ -1732,18 +1719,13 @@ watch(
       </div>
       <template v-else>
         <p class="phpc-total__big">
-          <template v-if="totalSpendCents == null">—</template>
-          <template v-else>
-            <span class="phpc-money-glyph" aria-hidden="true">{{
-              moneyCurrencyGlyph(compareCurrency)
-            }}</span>
-            {{
-              formatSteamMoney(totalSpendCents, compareCurrency).replace(
-                /^[^\d−-]+/,
-                ""
-              )
-            }}
-          </template>
+          <span class="phpc-money-glyph" aria-hidden="true">{{
+            moneyCurrencyGlyph(compareCurrency)
+          }}</span>
+          <PanelCountMoney
+            :cents="totalSpendCents"
+            :currency="compareCurrency"
+          />
         </p>
         <ul class="phpc-total__parts">
           <li
@@ -1757,7 +1739,14 @@ watch(
               {{ part.label }}
             </span>
             <strong>
-              {{ formatSteamMoney(part.cents, compareCurrency) }}
+              <span class="phpc-money-glyph" aria-hidden="true">{{
+                moneyCurrencyGlyph(compareCurrency)
+              }}</span>
+              <PanelCountMoney
+                :cents="part.cents"
+                :currency="compareCurrency"
+                :duration="800"
+              />
             </strong>
           </li>
         </ul>

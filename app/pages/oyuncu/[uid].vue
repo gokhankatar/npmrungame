@@ -24,6 +24,10 @@ import {
   writeFriendRequest,
 } from "~/utils/friendSocial";
 import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
+import {
+  parseLastAchievement,
+  type LastAchievement,
+} from "~/utils/lastAchievement";
 
 definePageMeta({
   layout: false,
@@ -90,6 +94,7 @@ const profile = ref<{
   currentGames: ProfileGame[];
   completedGames: ProfileGame[];
   achievements: ProfileAchievement[];
+  lastAchievement: LastAchievement | null;
 } | null>(null);
 
 type PlatformTab = "steam" | "psn" | "xbox" | "youtube";
@@ -377,6 +382,7 @@ async function loadProfile() {
       currentGames,
       completedGames,
       achievements,
+      lastAchievement: parseLastAchievement(data.lastAchievement),
     };
 
     platformTab.value = defaultPlatform.value || "steam";
@@ -743,6 +749,58 @@ watch(
             </template>
           </div>
           <p v-else class="oprof__self">Bu senin profilin</p>
+        </section>
+
+        <section
+          v-if="profile.lastAchievement"
+          class="oprof__section oprof__last-ach"
+        >
+          <h2>En son kazandığı başarım</h2>
+          <article
+            class="oprof__last-ach-card"
+            :data-plat="profile.lastAchievement.platform"
+          >
+            <img
+              v-if="profile.lastAchievement.icon"
+              :src="profile.lastAchievement.icon"
+              alt=""
+              class="oprof__last-ach-icon"
+              referrerpolicy="no-referrer"
+            />
+            <span
+              v-else
+              class="oprof__last-ach-icon oprof__last-ach-icon--fb"
+              aria-hidden="true"
+            >
+              <v-icon icon="mdi-trophy" size="26" />
+            </span>
+            <div>
+              <span class="oprof__last-ach-plat">
+                {{
+                  profile.lastAchievement.platform === "steam"
+                    ? "Steam"
+                    : profile.lastAchievement.platform === "psn"
+                      ? "PlayStation"
+                      : "Xbox"
+                }}
+              </span>
+              <strong>{{ profile.lastAchievement.name }}</strong>
+              <p>{{ profile.lastAchievement.gameName }}</p>
+              <time :datetime="profile.lastAchievement.unlockedAt">
+                {{
+                  new Date(
+                    profile.lastAchievement.unlockedAt
+                  ).toLocaleString("tr-TR", {
+                    day: "numeric",
+                    month: "short",
+                    year: "numeric",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                }}
+              </time>
+            </div>
+          </article>
         </section>
 
         <section
@@ -1474,6 +1532,82 @@ watch(
   color: var(--muted);
   font-size: 0.86rem;
   font-weight: 650;
+}
+
+.oprof__last-ach-card {
+  display: grid;
+  grid-template-columns: 4rem minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.9rem 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(251, 191, 36, 0.28);
+  background:
+    radial-gradient(
+      90% 80% at 0% 0%,
+      rgba(251, 191, 36, 0.1),
+      transparent 55%
+    ),
+    rgba(8, 12, 20, 0.72);
+}
+
+.oprof__last-ach-card[data-plat="steam"] {
+  border-color: rgba(102, 192, 244, 0.35);
+}
+
+.oprof__last-ach-card[data-plat="psn"] {
+  border-color: rgba(94, 179, 255, 0.35);
+}
+
+.oprof__last-ach-card[data-plat="xbox"] {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+.oprof__last-ach-icon {
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.8rem;
+  object-fit: cover;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.oprof__last-ach-icon--fb {
+  display: grid;
+  place-items: center;
+  color: #fbbf24;
+  background: rgba(251, 191, 36, 0.12);
+}
+
+.oprof__last-ach-plat {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.oprof__last-ach-card strong {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 1rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+
+.oprof__last-ach-card p {
+  margin: 0.2rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 650;
+  color: var(--muted);
+}
+
+.oprof__last-ach-card time {
+  display: block;
+  margin-top: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--muted);
 }
 
 .oprof__btn {

@@ -73,6 +73,21 @@ export default defineEventHandler(async (event) => {
     const completionPct = total ? Math.round((unlocked / total) * 100) : 0;
     const isComplete = total > 0 && unlocked === total;
 
+    let latestUnlockTime = 0;
+    let latestApiName = "";
+    for (const a of raw) {
+      if (a.achieved !== 1) continue;
+      const u = Number(a.unlocktime || 0);
+      if (u > latestUnlockTime) {
+        latestUnlockTime = u;
+        latestApiName = String(a.apiname || "");
+      }
+    }
+    const latestUnlock =
+      latestUnlockTime > 0 && latestApiName
+        ? { apiName: latestApiName, unlockTime: latestUnlockTime }
+        : null;
+
     const yearQ = Number(query.year);
     const year =
       Number.isFinite(yearQ) && yearQ >= 2000 && yearQ <= 2100
@@ -104,6 +119,7 @@ export default defineEventHandler(async (event) => {
           isComplete,
           unlockedThisYear,
           lastUnlockThisYear,
+          latestUnlock,
           achievements: [],
         },
       };

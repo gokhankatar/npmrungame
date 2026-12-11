@@ -454,12 +454,6 @@ const features = [
             <NuxtLink v-if="isLoggedIn" to="/dashboard">Panel</NuxtLink>
             <NuxtLink v-else to="/basla">Panele gir</NuxtLink>
           </div>
-          <div class="land__foot-col land__foot-col--legal">
-            <h4>Yasal</h4>
-            <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
-            <NuxtLink to="/kullanim-kosullari">Kullanım koşulları</NuxtLink>
-            <NuxtLink to="/cerez-politikasi">Çerezler</NuxtLink>
-          </div>
         </div>
       </div>
 
@@ -1342,10 +1336,6 @@ main,
 
 .land__foot-legal a:hover {
   color: var(--land-accent, #34d399);
-}
-
-.land__foot-col--legal a {
-  font-size: 0.82rem;
 }
 
 @keyframes land-rise {

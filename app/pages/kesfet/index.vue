@@ -9,6 +9,9 @@ import { isAppManager } from "~/utils/userRoles";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { playerCardTitleKey } from "~/utils/playerCardTitle";
 import { useAppLocale } from "~/composables/useAppLocale";
+import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
+import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
+import { DISCOVER_FEED_PREVIEW } from "~/utils/discoverFeed";
 
 definePageMeta({
   layout: false,
@@ -186,17 +189,10 @@ const scoreboardTop = computed(() => {
     .slice(0, 3);
 });
 
-function feedLabel(type: string) {
-  if (type === "steam_live") return "Steam canlı";
-  if (type === "playing") return "Listesinde";
-  return "Bitirdi";
-}
-
-function feedLine(item: { type: string; gameName: string }) {
-  if (item.type === "steam_live") return "Steam’de şu an oynuyor";
-  if (item.type === "playing") return "Aktif listesinde (canlı değil)";
-  return "Bitirmiş görünüyor";
-}
+const feedPreview = computed(() =>
+  feed.value.slice(0, DISCOVER_FEED_PREVIEW)
+);
+const feedHasMore = computed(() => feed.value.length > DISCOVER_FEED_PREVIEW);
 
 function showToast(msg: string) {
   toast.value = msg;
@@ -439,15 +435,7 @@ onMounted(() => {
 
       <p v-if="toast" class="disc__toast" role="status">{{ toast }}</p>
 
-      <div v-if="loading" class="disc__state">
-        <v-progress-circular
-          indeterminate
-          color="#34d399"
-          size="34"
-          width="3"
-        />
-        <span>Oyuncular yükleniyor…</span>
-      </div>
+      <DiscoverKesfetSkeleton v-if="loading" />
       <p v-else-if="errorMsg" class="disc__state disc__state--err">
         {{ errorMsg }}
       </p>
@@ -564,51 +552,24 @@ onMounted(() => {
           class="disc__section disc__section--feed"
           aria-labelledby="disc-feed"
         >
-          <div class="disc__section-head">
+          <div class="disc__section-head disc__section-head--row">
             <h2 id="disc-feed" class="disc__h2">Akış</h2>
-          </div>
-          <div v-if="feed.length" class="disc__feed">
-            <article
-              v-for="(item, i) in feed"
-              :key="item.id"
-              class="disc__feed-card"
-              :data-type="item.type"
-              :style="{ '--i': i }"
+            <NuxtLink
+              v-if="feedHasMore || feed.length"
+              to="/kesfet/akis"
+              class="disc__section-more"
             >
-              <div class="disc__feed-banner">
-                <img
-                  v-if="
-                    !coverExhausted(`feed:${item.id}`, item) &&
-                    coverSrc(`feed:${item.id}`, item)
-                  "
-                  class="disc__banner-img"
-                  :src="coverSrc(`feed:${item.id}`, item)"
-                  alt=""
-                  loading="lazy"
-                  @error="onCoverError(`feed:${item.id}`, item)"
-                />
-                <div class="disc__feed-veil" />
-                <span class="disc__chip" :data-type="item.type">{{
-                  feedLabel(item.type)
-                }}</span>
-                <div class="disc__feed-banner-body">
-                  <div class="disc__feed-who">
-                    <img
-                      v-if="item.photoURL"
-                      :src="item.photoURL"
-                      alt=""
-                      class="disc__av disc__av--sm"
-                    />
-                    <span v-else class="disc__av disc__av--sm disc__av--fb">{{
-                      item.displayName.slice(0, 1)
-                    }}</span>
-                    <strong>{{ item.displayName }}</strong>
-                  </div>
-                  <p class="disc__feed-kicker">{{ feedLine(item) }}</p>
-                  <h3 class="disc__feed-game">{{ item.gameName }}</h3>
-                </div>
-              </div>
-            </article>
+              Tümünü gör
+              <v-icon icon="mdi-arrow-right" size="16" />
+            </NuxtLink>
+          </div>
+          <div v-if="feedPreview.length" class="disc__feed disc__feed--compact">
+            <DiscoverFeedRow
+              v-for="(item, i) in feedPreview"
+              :key="item.id"
+              :item="item"
+              :index="i"
+            />
           </div>
           <div v-else class="disc__empty-card">
             <v-icon icon="mdi-timeline-clock-outline" size="36" />
@@ -1653,6 +1614,28 @@ onMounted(() => {
   margin-bottom: 0.85rem;
 }
 
+.disc__section-head--row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.disc__section-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex-shrink: 0;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: rgba(110, 231, 183, 0.92);
+  text-decoration: none;
+}
+
+.disc__section-more:hover {
+  color: #a7f3d0;
+}
+
 .disc__h2 {
   display: inline-flex;
   align-items: center;
@@ -1811,95 +1794,11 @@ onMounted(() => {
 
 .disc__feed {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
+  gap: 0.45rem;
 }
 
-@media (max-width: 980px) {
-  .disc__feed {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 620px) {
-  .disc__feed {
-    grid-template-columns: 1fr;
-  }
-}
-
-.disc__feed-card {
-  border-radius: 1.25rem;
-  overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0a1018;
-  transition:
-    border-color 0.15s ease,
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
-  animation: disc-rise 0.45s ease both;
-  animation-delay: calc(var(--i, 0) * 0.04s);
-}
-
-.disc__feed-card:hover {
-  transform: translateY(-3px);
-  border-color: rgba(52, 211, 153, 0.35);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
-}
-
-.disc__feed-card[data-type="steam_live"] {
-  border-color: rgba(52, 211, 153, 0.32);
-}
-
-.disc__feed-card[data-type="completed"] {
-  border-color: rgba(251, 191, 36, 0.28);
-}
-
-.disc__feed-banner {
-  position: relative;
-  min-height: 12.5rem;
-  padding: 1rem 1.1rem 1.15rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
-  background:
-    radial-gradient(80% 80% at 80% 0%, rgba(52, 211, 153, 0.18), transparent 50%),
-    linear-gradient(160deg, #122033, #0a1018);
-}
-
-.disc__banner-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  z-index: 0;
-  pointer-events: none;
-}
-
-.disc__feed-veil {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(180deg, rgba(4, 7, 13, 0.15) 0%, rgba(4, 7, 13, 0.82) 62%, #04070d 100%),
-    linear-gradient(90deg, rgba(4, 7, 13, 0.55), transparent 55%);
-  pointer-events: none;
-}
-
-.disc__feed-banner .disc__chip {
-  position: absolute;
-  top: 0.85rem;
-  right: 0.85rem;
-  z-index: 1;
-  margin: 0;
-}
-
-.disc__feed-banner-body {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 0.35rem;
+.disc__feed--compact {
+  grid-template-columns: 1fr;
 }
 
 .disc__feed-who {
@@ -1913,25 +1812,15 @@ onMounted(() => {
   font-weight: 800;
 }
 
-.disc__feed-kicker {
-  margin: 0;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: rgba(232, 238, 247, 0.62);
-}
-
-.disc__feed-game {
-  margin: 0;
-  font-size: clamp(1.15rem, 2.4vw, 1.45rem);
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1.15;
-  color: #fff;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.disc__banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+  pointer-events: none;
 }
 
 .disc__chip {
