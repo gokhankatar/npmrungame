@@ -12,7 +12,9 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 function schedule() {
   if (timer) clearTimeout(timer);
-  timer = setTimeout(() => maybeShow(), 900);
+  timer = setTimeout(() => {
+    void maybeShow();
+  }, 900);
 }
 
 watch(
@@ -78,9 +80,9 @@ function onSecondary() {
 
         <p class="feat-ann__eyebrow">{{ tx("panel.announce.badge") }}</p>
         <h2 id="feat-ann-title" class="feat-ann__title">
-          {{ tx(current.titleKey) }}
+          {{ current.title }}
         </h2>
-        <p class="feat-ann__body">{{ tx(current.bodyKey) }}</p>
+        <p class="feat-ann__body">{{ current.body }}</p>
 
         <div class="feat-ann__actions">
           <button
@@ -88,15 +90,15 @@ function onSecondary() {
             class="feat-ann__btn feat-ann__btn--primary"
             @click="onPrimary"
           >
-            {{ tx(current.ctaLabelKey) }}
+            {{ current.ctaLabel }}
           </button>
           <button
-            v-if="current.secondaryLabelKey"
+            v-if="current.secondaryLabel"
             type="button"
             class="feat-ann__btn feat-ann__btn--ghost"
             @click="onSecondary"
           >
-            {{ tx(current.secondaryLabelKey) }}
+            {{ current.secondaryLabel }}
           </button>
           <button
             type="button"

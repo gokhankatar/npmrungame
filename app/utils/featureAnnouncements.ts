@@ -1,6 +1,6 @@
 /** Panele girince bir kez gösterilen özellik duyuruları */
 
-export type FeatureAnnouncement = {
+export type FeatureAnnouncementBuiltIn = {
   id: string;
   icon: string;
   accent: string;
@@ -14,11 +14,75 @@ export type FeatureAnnouncement = {
   hideIf?: (user: Record<string, unknown> | null | undefined) => boolean;
 };
 
+/** Owner’ın Firestore’dan yayınladığı duyuru */
+export type SiteFeatureAnnouncement = {
+  id: string;
+  active: boolean;
+  icon: string;
+  accent: string;
+  title: string;
+  body: string;
+  ctaLabel: string;
+  ctaTo: string;
+  secondaryLabel: string;
+  secondaryTo: string;
+  createdAtMs: number;
+  /** Kullanıcıda bu alan doluysa gösterme (örn. xboxXuid) */
+  hideIfField: string;
+};
+
+/** Popup’ta gösterilen çözülmüş metin */
+export type FeatureAnnouncementDisplay = {
+  id: string;
+  icon: string;
+  accent: string;
+  title: string;
+  body: string;
+  ctaLabel: string;
+  ctaTo: string;
+  secondaryLabel?: string;
+  secondaryTo?: string;
+};
+
+export const FEATURE_ANNOUNCE_DOC = "feature_announcements";
+
+export const FEATURE_ANNOUNCE_ICONS = [
+  "mdi-rocket-launch",
+  "mdi-cellphone-link",
+  "mdi-new-box",
+  "mdi-star-four-points",
+  "mdi-puzzle",
+  "mdi-microsoft-xbox",
+  "mdi-steam",
+  "mdi-sony-playstation",
+  "mdi-account-group",
+  "mdi-compass-outline",
+  "mdi-bell-badge-outline",
+  "mdi-shield-check",
+  "mdi-gift-outline",
+  "mdi-lightning-bolt",
+  "mdi-party-popper",
+  "mdi-update",
+  "mdi-application-braces-outline",
+  "mdi-home-plus-outline",
+  "mdi-trophy-outline",
+  "mdi-gamepad-variant-outline",
+] as const;
+
+export const FEATURE_ANNOUNCE_ACCENTS = [
+  "#34d399",
+  "#107c10",
+  "#3b82f6",
+  "#a78bfa",
+  "#f59e0b",
+  "#f43f5e",
+] as const;
+
 /**
- * Yeni duyuru eklerken: yeni `id` kullan.
- * Kullanıcı o id’yi kapatınca bir daha görmez.
+ * Kod içi duyurular (geriye uyum).
+ * Yeni büyük güncellemeler için owner paneli → Duyurular kullan.
  */
-export const FEATURE_ANNOUNCEMENTS: FeatureAnnouncement[] = [
+export const FEATURE_ANNOUNCEMENTS: FeatureAnnouncementBuiltIn[] = [
   {
     id: "xbox-link-2026-03",
     icon: "mdi-microsoft-xbox",
@@ -56,4 +120,67 @@ export function markFeatureSeen(uid: string, featureId: string) {
   const next = new Set(readSeenFeatureIds(uid));
   next.add(featureId);
   localStorage.setItem(storageKeyForSeen(uid), JSON.stringify([...next]));
+}
+
+export function newFeatureAnnounceId() {
+  return `ann_${Date.now().toString(36)}_${Math.random()
+    .toString(36)
+    .slice(2, 7)}`;
+}
+
+export function sanitizeSiteFeatureAnnouncement(
+  raw: unknown
+): SiteFeatureAnnouncement | null {
+  if (!raw || typeof raw !== "object") return null;
+  const row = raw as Record<string, unknown>;
+  const id = String(row.id || "").trim();
+  const title = String(row.title || "").trim().slice(0, 120);
+  const body = String(row.body || "").trim().slice(0, 800);
+  if (!id || !title || !body) return null;
+  const iconRaw = String(row.icon || "mdi-rocket-launch").trim();
+  const icon = FEATURE_ANNOUNCE_ICONS.includes(
+    iconRaw as (typeof FEATURE_ANNOUNCE_ICONS)[number]
+  )
+    ? iconRaw
+    : "mdi-rocket-launch";
+  const accentRaw = String(row.accent || "#34d399").trim();
+  const accent = FEATURE_ANNOUNCE_ACCENTS.includes(
+    accentRaw as (typeof FEATURE_ANNOUNCE_ACCENTS)[number]
+  )
+    ? accentRaw
+    : /^#[0-9a-fA-F]{6}$/.test(accentRaw)
+      ? accentRaw
+      : "#34d399";
+  let ctaTo = String(row.ctaTo || "/dashboard").trim() || "/dashboard";
+  if (!ctaTo.startsWith("/")) ctaTo = `/${ctaTo}`;
+  let secondaryTo = String(row.secondaryTo || "").trim();
+  if (secondaryTo && !secondaryTo.startsWith("/")) {
+    secondaryTo = `/${secondaryTo}`;
+  }
+  return {
+    id,
+    active: row.active !== false,
+    icon,
+    accent,
+    title,
+    body,
+    ctaLabel: String(row.ctaLabel || "İncele").trim().slice(0, 40) || "İncele",
+    ctaTo,
+    secondaryLabel: String(row.secondaryLabel || "").trim().slice(0, 40),
+    secondaryTo,
+    createdAtMs: Number(row.createdAtMs) || Date.now(),
+    hideIfField: String(row.hideIfField || "").trim().slice(0, 64),
+  };
+}
+
+export function parseSiteFeatureAnnouncements(
+  raw: Record<string, unknown> | null | undefined
+): SiteFeatureAnnouncement[] {
+  if (!raw || !Array.isArray(raw.items)) return [];
+  const out: SiteFeatureAnnouncement[] = [];
+  for (const item of raw.items) {
+    const row = sanitizeSiteFeatureAnnouncement(item);
+    if (row) out.push(row);
+  }
+  return out.sort((a, b) => b.createdAtMs - a.createdAtMs);
 }

@@ -1,5 +1,6 @@
 <script lang="ts" setup>
 import Site_JsonLd from "~/components/seo/Site_JsonLd.vue";
+import PwaShellBars from "~/components/pwa/PwaShellBars.vue";
 import { useAppTheme } from "~/composables/useAppTheme";
 
 const { theme } = useAppTheme();
@@ -29,6 +30,8 @@ const isBareLayout = computed(
     route.path.startsWith("/basla") ||
     route.path.startsWith("/game-detail") ||
     route.path.startsWith("/oyuncu") ||
+    route.path.startsWith("/kesfet") ||
+    route.path === "/offline" ||
     route.path === "/"
 );
 
@@ -37,6 +40,7 @@ useSiteSeo();
 
 <template>
   <v-app :theme="theme || 'dark'">
+    <NuxtPwaManifest />
     <Site_JsonLd />
     <NuxtLayout v-if="isBareLayout">
       <NuxtPage />
@@ -48,6 +52,7 @@ useSiteSeo();
         </NuxtLayout>
       </v-container>
     </v-main>
+    <PwaShellBars />
   </v-app>
 </template>
 

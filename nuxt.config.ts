@@ -24,7 +24,107 @@ export default defineNuxtConfig({
     "vuetify-nuxt-module",
     "nuxt-swiper",
     "@sentry/nuxt/module",
+    "@vite-pwa/nuxt",
   ],
+  pwa: {
+    registerType: "autoUpdate",
+    strategies: "generateSW",
+    manifest: {
+      name: "npmrungame",
+      short_name: "npmrungame",
+      description:
+        "Kişisel oyun paneli — listeler, Steam, PSN, Xbox ve topluluk keşfi.",
+      theme_color: "#0D1421",
+      background_color: "#070B14",
+      display: "standalone",
+      orientation: "portrait-primary",
+      lang: "tr",
+      start_url: "/",
+      scope: "/",
+      id: "/",
+      categories: ["games", "entertainment", "social"],
+      icons: [
+        {
+          src: "/pwa/icon-192.png",
+          sizes: "192x192",
+          type: "image/png",
+          purpose: "any",
+        },
+        {
+          src: "/pwa/icon-512.png",
+          sizes: "512x512",
+          type: "image/png",
+          purpose: "any",
+        },
+        {
+          src: "/pwa/maskable-192.png",
+          sizes: "192x192",
+          type: "image/png",
+          purpose: "maskable",
+        },
+        {
+          src: "/pwa/maskable-512.png",
+          sizes: "512x512",
+          type: "image/png",
+          purpose: "maskable",
+        },
+      ],
+    },
+    // v0.10 API: workbox (v2’deki generateSW değil)
+    workbox: {
+      cleanupOutdatedCaches: true,
+      clientsClaim: true,
+      // SSR: navigasyon fallback yok — sadece asset/runtime cache
+      navigateFallback: undefined,
+      globPatterns: ["**/*.{js,css,html,png,svg,ico,webp,jpg,jpeg,woff2}"],
+      runtimeCaching: [
+        {
+          urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
+          handler: "CacheFirst",
+          options: {
+            cacheName: "google-fonts-css",
+            expiration: {
+              maxEntries: 8,
+              maxAgeSeconds: 60 * 60 * 24 * 365,
+            },
+          },
+        },
+        {
+          urlPattern: /^https:\/\/fonts\.gstatic\.com\/.*/i,
+          handler: "CacheFirst",
+          options: {
+            cacheName: "google-fonts-webfonts",
+            expiration: {
+              maxEntries: 24,
+              maxAgeSeconds: 60 * 60 * 24 * 365,
+            },
+          },
+        },
+        {
+          urlPattern: ({ request }) => request.destination === "image",
+          handler: "StaleWhileRevalidate",
+          options: {
+            cacheName: "images",
+            expiration: {
+              maxEntries: 120,
+              maxAgeSeconds: 60 * 60 * 24 * 30,
+            },
+          },
+        },
+      ],
+    },
+    client: {
+      installPrompt: true,
+      periodicSyncForUpdates: 3600,
+    },
+    // Dev SW bazen Nuxt SSR ile çakışır; gerçek test preview/prod
+    devOptions: {
+      enabled: true,
+      suppressWarnings: true,
+      type: "module",
+      navigateFallback: "/",
+    },
+  },
   sentry: {
     org: "npmrungame",
     project: "npmrungame-nuxt",
@@ -61,7 +161,8 @@ export default defineNuxtConfig({
     head: {
       htmlAttrs: { lang: "tr" },
       charset: "utf-8",
-      viewport: "width=device-width, initial-scale=1",
+      viewport:
+        "width=device-width, initial-scale=1, viewport-fit=cover",
       title: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
       meta: [
         {
@@ -71,6 +172,10 @@ export default defineNuxtConfig({
         },
         { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
         { name: "theme-color", content: "#0D1421" },
+        { name: "mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-capable", content: "yes" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+        { name: "apple-mobile-web-app-title", content: "npmrungame" },
         { name: "googlebot", content: "index, follow, max-image-preview:large" },
         { property: "og:site_name", content: "npmrungame" },
         { property: "og:locale", content: "tr_TR" },
@@ -110,7 +215,8 @@ export default defineNuxtConfig({
         { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
         {
           rel: "apple-touch-icon",
-          href: "/media/brand/channel-avatar.jpg",
+          href: "/pwa/apple-touch-icon.png",
+          sizes: "180x180",
         },
         { rel: "canonical", href: "https://www.npmrungame.com" },
         {

@@ -53,11 +53,13 @@ Sıra: önce web’i telefonda “uygulama gibi” kullanılabilir yap, sonra na
 
 ### 1) PWA (önce)
 
-- [ ] Manifest (isim, ikonlar, theme-color, `display: standalone` / `standalone`)
-- [ ] Service worker — offline shell / cache stratejisi (Nuxt PWA veya `@vite-pwa/nuxt`)
-- [ ] “Ana ekrana ekle” akışı (iOS Safari + Android Chrome)
-- [ ] Mobil viewport / safe-area / bildirim UX PWA’ya uygun hale getir
+- [x] Manifest (isim, ikonlar, theme-color, `display: standalone`) — `@vite-pwa/nuxt`
+- [x] Service worker — asset + font/image runtime cache (`navigateFallback: null` SSR uyumlu)
+- [x] “Ana ekrana ekle” — `PwaShellBars` install prompt (Android Chrome); iOS: Paylaş → Ana Ekrana Ekle
+- [x] Viewport `viewport-fit=cover` + apple-touch meta / ikonlar (`/public/pwa/*`)
+- [x] `/offline` sayfası + güncelleme / çevrimdışı-hazır barları
 - [ ] Push bildirimleri (opsiyonel, sonra — arkadaş isteği / canlı)
+- [ ] iOS install rehberi (küçük UI ipucu) — sonra polish
 
 ### 2) Native (ileride)
 

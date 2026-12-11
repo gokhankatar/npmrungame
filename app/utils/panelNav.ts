@@ -166,6 +166,13 @@ export const panelNavItems: PanelNavItem[] = [
         to: "/dashboard/roadmap",
         icon: "mdi-map-marker-path",
       },
+      {
+        title: "Duyurular",
+        titleKey: "panel.nav.announcements",
+        to: "/dashboard/announcements",
+        icon: "mdi-bullhorn-outline",
+        ownerOnly: true,
+      },
     ],
   },
 ];
