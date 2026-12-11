@@ -9,7 +9,9 @@ import {
   formatSteamMoney,
   moneyCurrencyGlyph,
 } from "~/utils/steamMatch";
+import { persistXboxPublicShowcase } from "~/utils/xboxPublicShowcase";
 
+const { $firestore } = useNuxtApp();
 const { tx, locale } = useAppLocale();
 const { user } = useUserProfile();
 const psn = usePsnAuth();
@@ -644,8 +646,16 @@ async function loadXboxLib() {
   try {
     const res = await $fetch<{
       titles?: Array<{
+        titleId?: string;
         name?: string;
+        displayImage?: string | null;
+        lastPlayed?: string | null;
         minutesPlayed?: number | null;
+        achievement?: {
+          currentGamerscore?: number;
+          totalGamerscore?: number;
+          progressPercentage?: number;
+        } | null;
       }>;
       refreshed?: {
         accessToken: string;
@@ -660,6 +670,20 @@ async function loadXboxLib() {
     xboxGames.value = titles.length;
     xboxRecent.value = String(titles[0]?.name || "").trim() || null;
     await xbox.persistRefreshed(res.refreshed || null);
+    const uid = String(user.value?.uid || "").trim();
+    if ($firestore && uid && titles.length) {
+      void persistXboxPublicShowcase(
+        $firestore,
+        uid,
+        titles.map((t) => ({
+          titleId: String(t.titleId || ""),
+          name: String(t.name || ""),
+          displayImage: t.displayImage || null,
+          lastPlayed: t.lastPlayed || null,
+          achievement: t.achievement || null,
+        }))
+      ).catch(() => undefined);
+    }
 
     const topNames = [...titles]
       .map((g) => ({

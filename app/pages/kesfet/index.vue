@@ -36,6 +36,58 @@ const {
   removeFriend,
 } = useDiscoverSocial();
 
+/** Keşfet kapak: kırık URL → sonraki aday */
+const coverFailIndex = ref<Record<string, number>>({});
+
+function coverCandidatesOf(item: {
+  cover?: string | null;
+  coverCandidates?: string[];
+}) {
+  if (item.coverCandidates?.length) return item.coverCandidates;
+  const c = String(item.cover || "").trim();
+  return c ? [c] : [];
+}
+
+function coverSrc(key: string, item: { cover?: string | null; coverCandidates?: string[] }) {
+  const candidates = coverCandidatesOf(item);
+  if (!candidates.length) return "";
+  const idx = coverFailIndex.value[key] || 0;
+  return candidates[Math.min(idx, candidates.length - 1)] || "";
+}
+
+function onCoverError(
+  key: string,
+  item: { cover?: string | null; coverCandidates?: string[] }
+) {
+  const candidates = coverCandidatesOf(item);
+  const cur = coverFailIndex.value[key] || 0;
+  if (cur < candidates.length - 1) {
+    coverFailIndex.value = { ...coverFailIndex.value, [key]: cur + 1 };
+  } else {
+    coverFailIndex.value = { ...coverFailIndex.value, [key]: candidates.length };
+  }
+}
+
+function coverExhausted(
+  key: string,
+  item: { cover?: string | null; coverCandidates?: string[] }
+) {
+  const candidates = coverCandidatesOf(item);
+  if (!candidates.length) return true;
+  return (coverFailIndex.value[key] || 0) >= candidates.length;
+}
+
+function thumbKey(uid: string, gameId: string) {
+  return `thumb:${uid}:${gameId}`;
+}
+
+function playerBannerGame(p: {
+  currentGames: Array<{ cover?: string | null; coverCandidates?: string[] }>;
+  completedGames: Array<{ cover?: string | null; coverCandidates?: string[] }>;
+}) {
+  return p.currentGames[0] || p.completedGames[0] || null;
+}
+
 const {
   busy: modBusy,
   hidePlayer,
@@ -71,14 +123,14 @@ const weekScorePlayer = computed(() =>
 );
 
 function feedLabel(type: string) {
-  if (type === "steam_live") return "Canlı";
-  if (type === "playing") return "Oynuyor";
+  if (type === "steam_live") return "Steam canlı";
+  if (type === "playing") return "Listesinde";
   return "Bitirdi";
 }
 
 function feedLine(item: { type: string; gameName: string }) {
   if (item.type === "steam_live") return "Steam’de şu an oynuyor";
-  if (item.type === "playing") return "Aktif listesinde";
+  if (item.type === "playing") return "Aktif listesinde (canlı değil)";
   return "Bitirmiş görünüyor";
 }
 
@@ -333,12 +385,15 @@ onMounted(() => {
               <span class="disc__live-dot" aria-hidden="true" />
               Şu an canlıda
             </h2>
-            <p class="disc__section-lead">Steam’de aktif görünenler</p>
+            <p class="disc__section-lead">
+              Steam’in şu an oyunda diye bildirdiği kişiler (liste değil)
+            </p>
           </div>
           <div class="disc__live-rail">
-            <article
+            <NuxtLink
               v-for="(p, i) in liveNow"
               :key="`live-${p.uid}`"
+              :to="`/oyuncu/${p.uid}`"
               class="disc__live"
               :style="{ '--i': i }"
             >
@@ -357,8 +412,19 @@ onMounted(() => {
               <div class="disc__live-copy">
                 <strong>{{ p.displayName }}</strong>
                 <p>{{ p.playingNow }}</p>
+                <span class="disc__live-src">
+                  <v-icon icon="mdi-steam" size="13" />
+                  Steam canlı
+                </span>
               </div>
-            </article>
+              <img
+                v-if="p.playingAppId"
+                class="disc__live-game"
+                :src="`https://cdn.cloudflare.steamstatic.com/steam/apps/${p.playingAppId}/capsule_184x69.jpg`"
+                :alt="p.playingNow || ''"
+                loading="lazy"
+              />
+            </NuxtLink>
           </div>
         </section>
 
@@ -377,14 +443,18 @@ onMounted(() => {
               :data-type="item.type"
               :style="{ '--i': i }"
             >
-              <div
-                class="disc__feed-banner"
-                :style="
-                  item.cover
-                    ? { backgroundImage: `url(${item.cover})` }
-                    : undefined
-                "
-              >
+              <div class="disc__feed-banner">
+                <img
+                  v-if="
+                    !coverExhausted(`feed:${item.id}`, item) &&
+                    coverSrc(`feed:${item.id}`, item)
+                  "
+                  class="disc__banner-img"
+                  :src="coverSrc(`feed:${item.id}`, item)"
+                  alt=""
+                  loading="lazy"
+                  @error="onCoverError(`feed:${item.id}`, item)"
+                />
                 <div class="disc__feed-veil" />
                 <span class="disc__chip" :data-type="item.type">{{
                   feedLabel(item.type)
@@ -433,12 +503,18 @@ onMounted(() => {
               :data-kind="a.kind"
               :style="{ '--i': i }"
             >
-              <div
-                class="disc__ach-banner"
-                :style="
-                  a.cover ? { backgroundImage: `url(${a.cover})` } : undefined
-                "
-              >
+              <div class="disc__ach-banner">
+                <img
+                  v-if="
+                    !coverExhausted(`ach:${a.id}`, a) &&
+                    coverSrc(`ach:${a.id}`, a)
+                  "
+                  class="disc__banner-img"
+                  :src="coverSrc(`ach:${a.id}`, a)"
+                  alt=""
+                  loading="lazy"
+                  @error="onCoverError(`ach:${a.id}`, a)"
+                />
                 <div class="disc__ach-veil" />
                 <span class="disc__ach-badge">
                   <v-icon
@@ -575,111 +651,157 @@ onMounted(() => {
               }"
               :style="{ '--i': i }"
             >
-              <div
-                v-if="p.currentGames[0]?.cover || p.completedGames[0]?.cover"
-                class="disc__card-banner"
-                :style="{
-                  backgroundImage: `url(${
-                    p.currentGames[0]?.cover || p.completedGames[0]?.cover
-                  })`,
-                }"
-              />
-              <div
-                v-if="p.playerCardScore != null"
-                class="disc__rank"
-                :title="`${p.playerCardYear || ''} skor`"
+              <NuxtLink
+                :to="`/oyuncu/${p.uid}`"
+                class="disc__card-hit"
+                :aria-label="`${p.displayName} profili`"
               >
-                <em>#{{ i + 1 }}</em>
-                <strong>{{ p.playerCardScore }}</strong>
-                <span v-if="p.playerCardGrade">{{ p.playerCardGrade }}</span>
-              </div>
-              <div v-if="p.isFeatured || p.isWeekScore || p.modHidden || p.modReported" class="disc__flags">
-                <span v-if="p.isFeatured" class="disc__flag disc__flag--feat">Öne çıkan</span>
-                <span v-if="p.isWeekScore" class="disc__flag disc__flag--week">Haftanın skoru</span>
-                <span v-if="p.modHidden" class="disc__flag disc__flag--hide">Gizli</span>
-                <span v-if="p.modReported" class="disc__flag disc__flag--report">Bildirildi</span>
-              </div>
-              <div class="disc__card-head">
-                <img
-                  v-if="p.photoURL"
-                  :src="p.photoURL"
-                  alt=""
-                  class="disc__av disc__av--lg"
-                />
-                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                  p.displayName.slice(0, 1)
-                }}</span>
-                <div class="disc__card-who">
-                  <strong>{{ p.displayName }}</strong>
-                  <span
-                    v-if="p.steamId || p.psnOnlineId || p.youtubeChannelId"
-                    class="disc__plats"
-                  >
-                    <v-icon v-if="p.steamId" icon="mdi-steam" size="14" />
-                    <v-icon
-                      v-if="p.psnOnlineId"
-                      icon="mdi-sony-playstation"
-                      size="14"
-                    />
-                    <v-icon
-                      v-if="p.youtubeChannelId"
-                      icon="mdi-youtube"
-                      size="14"
-                    />
-                    <template v-if="p.psnOnlineId">{{ p.psnOnlineId }}</template>
-                  </span>
-                  <span v-else class="disc__plats">@{{ p.username }}</span>
+                <div
+                  v-if="playerBannerGame(p)"
+                  class="disc__card-banner"
+                >
+                  <img
+                    v-if="
+                      playerBannerGame(p) &&
+                      !coverExhausted(
+                        `banner:${p.uid}`,
+                        playerBannerGame(p)!
+                      ) &&
+                      coverSrc(`banner:${p.uid}`, playerBannerGame(p)!)
+                    "
+                    class="disc__banner-img"
+                    :src="coverSrc(`banner:${p.uid}`, playerBannerGame(p)!)"
+                    alt=""
+                    loading="lazy"
+                    @error="
+                      onCoverError(`banner:${p.uid}`, playerBannerGame(p)!)
+                    "
+                  />
                 </div>
-              </div>
-
-              <p v-if="p.playingNow" class="disc__now">
-                <span class="disc__live-dot" />
-                {{ p.playingNow }}
-              </p>
-
-              <div
-                v-if="
-                  p.playerCardScore != null ||
-                  p.psnTrophyLevel ||
-                  p.completedGames.length
-                "
-                class="disc__card-stats"
-              >
-                <span v-if="p.playerCardScore != null" class="disc__stat-score">
-                  <v-icon icon="mdi-card-account-details-outline" size="13" />
-                  Skor {{ p.playerCardScore }}
-                  <template v-if="p.playerCardGrade"
-                    >/{{ p.playerCardGrade }}</template
+                <div
+                  v-if="p.playerCardScore != null"
+                  class="disc__rank"
+                  :title="`${p.playerCardYear || ''} skor`"
+                >
+                  <em>#{{ i + 1 }}</em>
+                  <strong>{{ p.playerCardScore }}</strong>
+                  <span v-if="p.playerCardGrade">{{ p.playerCardGrade }}</span>
+                </div>
+                <div
+                  v-if="
+                    p.isFeatured || p.isWeekScore || p.modHidden || p.modReported
+                  "
+                  class="disc__flags"
+                >
+                  <span v-if="p.isFeatured" class="disc__flag disc__flag--feat"
+                    >Öne çıkan</span
                   >
-                </span>
-                <span v-if="p.psnTrophyLevel">
-                  <v-icon icon="mdi-trophy-outline" size="13" />
-                  Lv {{ p.psnTrophyLevel }}
-                </span>
-                <span v-if="p.completedGames.length">
-                  <v-icon icon="mdi-flag-checkered" size="13" />
-                  {{ p.completedGames.length }}+ bitirme
-                </span>
-              </div>
+                  <span
+                    v-if="p.isWeekScore"
+                    class="disc__flag disc__flag--week"
+                    >Haftanın skoru</span
+                  >
+                  <span v-if="p.modHidden" class="disc__flag disc__flag--hide"
+                    >Gizli</span
+                  >
+                  <span
+                    v-if="p.modReported"
+                    class="disc__flag disc__flag--report"
+                    >Bildirildi</span
+                  >
+                </div>
+                <div class="disc__card-head">
+                  <img
+                    v-if="p.photoURL"
+                    :src="p.photoURL"
+                    alt=""
+                    class="disc__av disc__av--lg"
+                  />
+                  <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                    p.displayName.slice(0, 1)
+                  }}</span>
+                  <div class="disc__card-who">
+                    <strong>{{ p.displayName }}</strong>
+                    <span
+                      v-if="p.steamId || p.psnOnlineId || p.youtubeChannelId"
+                      class="disc__plats"
+                    >
+                      <v-icon v-if="p.steamId" icon="mdi-steam" size="14" />
+                      <v-icon
+                        v-if="p.psnOnlineId"
+                        icon="mdi-sony-playstation"
+                        size="14"
+                      />
+                      <v-icon
+                        v-if="p.youtubeChannelId"
+                        icon="mdi-youtube"
+                        size="14"
+                      />
+                      <template v-if="p.psnOnlineId">{{
+                        p.psnOnlineId
+                      }}</template>
+                    </span>
+                    <span v-else class="disc__plats">@{{ p.username }}</span>
+                  </div>
+                </div>
 
-              <div
-                v-if="p.currentGames.length || p.completedGames.length"
-                class="disc__thumbs"
-              >
-                <img
-                  v-for="g in [...p.currentGames, ...p.completedGames].slice(
-                    0,
-                    4
-                  )"
-                  :key="`${p.uid}-${g.id}`"
-                  :src="g.cover"
-                  :alt="g.name"
-                  :title="g.name"
-                  loading="lazy"
-                />
-              </div>
+                <p v-if="p.playingNow" class="disc__now">
+                  <span class="disc__live-dot" />
+                  <span class="disc__now-src">Steam</span>
+                  {{ p.playingNow }}
+                </p>
 
-              <div class="disc__card-actions">
+                <div
+                  v-if="
+                    p.playerCardScore != null ||
+                    p.psnTrophyLevel ||
+                    p.completedGames.length
+                  "
+                  class="disc__card-stats"
+                >
+                  <span
+                    v-if="p.playerCardScore != null"
+                    class="disc__stat-score"
+                  >
+                    <v-icon
+                      icon="mdi-card-account-details-outline"
+                      size="13"
+                    />
+                    Skor {{ p.playerCardScore }}
+                    <template v-if="p.playerCardGrade"
+                      >/{{ p.playerCardGrade }}</template
+                    >
+                  </span>
+                  <span v-if="p.psnTrophyLevel">
+                    <v-icon icon="mdi-trophy-outline" size="13" />
+                    Lv {{ p.psnTrophyLevel }}
+                  </span>
+                  <span v-if="p.completedGames.length">
+                    <v-icon icon="mdi-flag-checkered" size="13" />
+                    {{ p.completedGames.length }}+ bitirme
+                  </span>
+                </div>
+
+                <div
+                  v-if="p.currentGames.length || p.completedGames.length"
+                  class="disc__thumbs"
+                >
+                  <img
+                    v-for="g in [
+                      ...p.currentGames,
+                      ...p.completedGames,
+                    ].slice(0, 4)"
+                    :key="`${p.uid}-${g.id}-${coverFailIndex[thumbKey(p.uid, g.id)] || 0}`"
+                    :src="coverSrc(thumbKey(p.uid, g.id), g)"
+                    :alt="g.name"
+                    :title="g.name"
+                    loading="lazy"
+                    @error="onCoverError(thumbKey(p.uid, g.id), g)"
+                  />
+                </div>
+              </NuxtLink>
+
+              <div class="disc__card-actions" @click.stop>
                 <button
                   v-if="p.friendStatus === 'none'"
                   type="button"
@@ -709,19 +831,20 @@ onMounted(() => {
                   <v-icon icon="mdi-check" size="16" />
                   İsteği kabul et
                 </button>
-                <NuxtLink
+                <span
                   v-else
-                  :to="`/oyuncu/${p.uid}`"
                   class="disc__btn disc__btn--friends"
+                  aria-hidden="true"
                 >
                   <v-icon icon="mdi-account-check" size="16" />
                   Arkadaşlar
-                </NuxtLink>
+                </span>
               </div>
 
               <div
                 v-if="canModerate && (isManager || isOwner)"
                 class="disc__mod"
+                @click.stop
               >
                 <button
                   v-if="!p.modHidden"
@@ -1284,7 +1407,8 @@ onMounted(() => {
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  min-width: 16.5rem;
+  min-width: 17.5rem;
+  max-width: 22rem;
   padding: 0.9rem 1rem;
   border-radius: 1.15rem;
   border: 1px solid rgba(52, 211, 153, 0.32);
@@ -1294,6 +1418,16 @@ onMounted(() => {
   scroll-snap-align: start;
   animation: disc-rise 0.45s ease both;
   animation-delay: calc(var(--i, 0) * 0.05s);
+  text-decoration: none;
+  color: inherit;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
+}
+
+.disc__live:hover {
+  border-color: rgba(52, 211, 153, 0.55);
+  transform: translateY(-1px);
 }
 
 .disc__live-av {
@@ -1316,15 +1450,54 @@ onMounted(() => {
   font-weight: 800;
 }
 
+.disc__live-copy {
+  min-width: 0;
+  flex: 1;
+}
+
 .disc__live-copy p {
   margin: 0.25rem 0 0;
   color: var(--disc-accent-soft);
   font-size: 0.82rem;
   font-weight: 750;
-  max-width: 12rem;
+  max-width: 11rem;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.disc__live-src {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  margin-top: 0.3rem;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.02em;
+  color: rgba(148, 163, 184, 0.95);
+}
+
+.disc__live-game {
+  width: 4.6rem;
+  height: auto;
+  border-radius: 0.4rem;
+  object-fit: cover;
+  flex-shrink: 0;
+  opacity: 0.95;
+}
+
+.disc__now-src {
+  display: inline-block;
+  margin-right: 0.35rem;
+  padding: 0.05rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(102, 192, 244, 0.18);
+  color: #9ed8f7;
+  font-size: 0.65rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  vertical-align: middle;
 }
 
 .disc__feed {
@@ -1379,11 +1552,21 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  overflow: hidden;
   background:
     radial-gradient(80% 80% at 80% 0%, rgba(52, 211, 153, 0.18), transparent 50%),
     linear-gradient(160deg, #122033, #0a1018);
-  background-size: cover;
-  background-position: center;
+}
+
+.disc__banner-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  z-index: 0;
+  pointer-events: none;
 }
 
 .disc__feed-veil {
@@ -1520,11 +1703,10 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
+  overflow: hidden;
   background:
     radial-gradient(70% 70% at 90% 0%, rgba(251, 191, 36, 0.2), transparent 55%),
     linear-gradient(160deg, #1a1520, #0a1018);
-  background-size: cover;
-  background-position: center;
 }
 
 .disc__ach-veil {
@@ -1628,11 +1810,28 @@ onMounted(() => {
     var(--disc-card);
   backdrop-filter: blur(8px);
   overflow: hidden;
+  cursor: pointer;
   transition:
     border-color 0.15s ease,
     transform 0.15s ease;
   animation: disc-rise 0.45s ease both;
   animation-delay: calc(var(--i, 0) * 0.05s);
+}
+
+.disc__card-hit {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.disc__card-hit:focus-visible {
+  outline: 2px solid rgba(105, 240, 174, 0.65);
+  outline-offset: 2px;
+  border-radius: 0.6rem;
 }
 
 .disc__rank {
@@ -1675,11 +1874,14 @@ onMounted(() => {
   position: absolute;
   inset: 0 0 auto 0;
   height: 4.5rem;
-  background-size: cover;
-  background-position: center;
+  overflow: hidden;
   opacity: 0.35;
   mask-image: linear-gradient(180deg, #000 20%, transparent);
   pointer-events: none;
+}
+
+.disc__card-banner .disc__banner-img {
+  opacity: 1;
 }
 
 .disc__card-stats {

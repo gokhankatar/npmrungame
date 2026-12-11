@@ -370,8 +370,11 @@ watch(
           <img
             :src="(a.achieved ? a.icon : a.iconGray) || a.icon || ''"
             alt=""
-            width="56"
-            height="56"
+            width="64"
+            height="64"
+            decoding="async"
+            loading="lazy"
+            class="sg-row__icon"
           />
           <div class="sg-row__meta">
             <strong>{{ a.displayName }}</strong>
@@ -668,29 +671,34 @@ watch(
 }
 .sg-row {
   display: grid;
-  grid-template-columns: 52px 1fr auto auto;
-  gap: 0.7rem;
+  grid-template-columns: 64px minmax(0, 1fr) auto auto;
+  column-gap: 1rem;
+  row-gap: 0.45rem;
   align-items: start;
   min-height: 100%;
-  padding: 0.85rem;
+  padding: 0.9rem 1rem;
   border-radius: 14px;
-  background: #0f1c17;
-  border: 1px solid rgba(105, 240, 174, 0.12);
+  /* Kazanılan: düz koyu zemin — bulanık yeşil wash yok */
+  background: #101418;
+  border: 1px solid rgba(148, 163, 184, 0.16);
 }
 .sg-row--rare {
   border-color: rgba(245, 215, 110, 0.45);
 }
 .sg-row--off {
-  opacity: 0.78;
-  background: #0a1210;
-  border-color: transparent;
+  opacity: 0.72;
+  background: #0c0e10;
+  border-color: rgba(148, 163, 184, 0.08);
 }
-.sg-row img {
-  width: 52px;
-  height: 52px;
-  border-radius: 10px;
+/* Steam schema ikonu genelde 64–256px; CSS’te 64 tut, cover ile kırpma */
+.sg-row__icon {
+  width: 64px;
+  height: 64px;
+  flex-shrink: 0;
+  border-radius: 12px;
   background: #000;
-  object-fit: cover;
+  object-fit: contain;
+  image-rendering: auto;
 }
 .sg-row__meta {
   min-width: 0;

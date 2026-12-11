@@ -261,6 +261,8 @@ async function disconnectXbox() {
       xboxRefreshToken: deleteField(),
       xboxTokenExpiresAt: deleteField(),
       xboxLinkedAt: deleteField(),
+      xboxShowcase: deleteField(),
+      xboxShowcaseAt: deleteField(),
       updatedAt: serverTimestamp(),
     });
     const next = { ...user.value } as Record<string, unknown>;
@@ -273,6 +275,8 @@ async function disconnectXbox() {
       "xboxRefreshToken",
       "xboxTokenExpiresAt",
       "xboxLinkedAt",
+      "xboxShowcase",
+      "xboxShowcaseAt",
     ]) {
       delete next[k];
     }

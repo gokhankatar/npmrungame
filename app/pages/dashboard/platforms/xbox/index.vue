@@ -11,6 +11,7 @@ import {
 } from "~/utils/platformYearTouch";
 import { persistPlayerCardScore } from "~/utils/playerCardScore";
 import { scorePsnYear } from "~/utils/psnYearScore";
+import { persistXboxPublicShowcase } from "~/utils/xboxPublicShowcase";
 
 definePageMeta({
   layout: "panel",
@@ -161,6 +162,12 @@ async function loadTitles() {
     });
     titles.value = res.titles || [];
     await persistRefreshed(res.refreshed || null);
+    const uid = String(user.value?.uid || "").trim();
+    if ($firestore && uid && titles.value.length) {
+      void persistXboxPublicShowcase($firestore, uid, titles.value).catch(
+        () => undefined
+      );
+    }
   } catch (err: any) {
     errorMsg.value =
       err?.data?.message || err?.message || tx("panel.xbox.loadFail");

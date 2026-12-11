@@ -23,6 +23,7 @@ import {
   writeFriendRemove,
   writeFriendRequest,
 } from "~/utils/friendSocial";
+import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
 
 definePageMeta({
   layout: false,
@@ -48,10 +49,19 @@ type ProfileGame = {
 
 type ProfileAchievement = {
   id: string;
-  kind: "psn" | "completed";
+  kind: "psn" | "xbox" | "completed";
   title: string;
   subtitle: string;
   cover: string | null;
+};
+
+type XboxShowcaseRow = {
+  titleId: string;
+  name: string;
+  image: string | null;
+  progressPercentage: number;
+  currentGamerscore: number;
+  totalGamerscore: number;
 };
 
 const loading = ref(true);
@@ -70,6 +80,9 @@ const profile = ref<{
   steamId: string | null;
   psnOnlineId: string | null;
   youtubeChannelId: string | null;
+  xboxGamertag: string | null;
+  xboxGamerscore: number | null;
+  xboxShowcase: XboxShowcaseRow[];
   playerCardScore: number | null;
   playerCardGrade: string | null;
   psnTrophyLevel: number | null;
@@ -79,9 +92,62 @@ const profile = ref<{
   achievements: ProfileAchievement[];
 } | null>(null);
 
+type PlatformTab = "steam" | "psn" | "xbox" | "youtube";
+
+type SteamRecentRow = {
+  appId: number;
+  name: string;
+  playtime2WeeksMin: number;
+  playtimeForeverMin: number;
+  headerUrl: string;
+  coverUrls: string[];
+};
+
+const platformTab = ref<PlatformTab>("steam");
+const steamLoading = ref(false);
+const steamNowPlaying = ref<string | null>(null);
+const steamNowAppId = ref<string | null>(null);
+const steamPersona = ref<string | null>(null);
+const steamRecent = ref<SteamRecentRow[]>([]);
+const steamError = ref("");
+
 const isSelf = computed(
   () => !!meUid.value && meUid.value === targetUid.value
 );
+
+const linkedPlatforms = computed(() => {
+  const p = profile.value;
+  if (!p) return [] as PlatformTab[];
+  const tabs: PlatformTab[] = [];
+  if (p.steamId) tabs.push("steam");
+  if (p.psnOnlineId) tabs.push("psn");
+  if (p.xboxGamertag) tabs.push("xbox");
+  if (p.youtubeChannelId) tabs.push("youtube");
+  return tabs;
+});
+
+const defaultPlatform = computed<PlatformTab | null>(() => {
+  const tabs = linkedPlatforms.value;
+  if (!tabs.length) return null;
+  if (tabs.includes("steam")) return "steam";
+  return tabs[0] || null;
+});
+
+/** Sekmeye göre başarımlar — Xbox’ta Steam bitirmeleri karışmasın */
+const visibleAchievements = computed(() => {
+  const list = profile.value?.achievements || [];
+  const tab = platformTab.value;
+  if (tab === "xbox") return list.filter((a) => a.kind === "xbox");
+  if (tab === "psn") return list.filter((a) => a.kind === "psn");
+  if (tab === "steam") return list.filter((a) => a.kind === "completed");
+  return [];
+});
+
+const steamNowCover = computed(() => {
+  const id = steamNowAppId.value;
+  if (!id) return "";
+  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`;
+});
 
 useSeoMeta({
   title: () =>
@@ -233,6 +299,12 @@ async function loadProfile() {
       Number.isFinite(levelRaw) && levelRaw > 0 ? levelRaw : null;
     const psnTrophyTotal = psnTrophyTotalFrom(data.psnEarnedTrophies);
 
+    const xboxGsRaw = Number(data.xboxGamerscore);
+    const xboxGamerscore =
+      Number.isFinite(xboxGsRaw) && xboxGsRaw >= 0 ? xboxGsRaw : null;
+    const xboxShowcase = parseXboxShowcase(data.xboxShowcase);
+    const xboxGamerpic = String(data.xboxGamerpic || "").trim() || null;
+
     const achievements: ProfileAchievement[] = [];
     if (psnTrophyLevel || psnTrophyTotal) {
       achievements.push({
@@ -246,6 +318,31 @@ async function loadProfile() {
           : String(data.psnOnlineId || "PlayStation kupaları"),
         cover: completedGames[0]?.cover || null,
       });
+    }
+    if (xboxGamerscore != null || xboxShowcase.length) {
+      const perfect = xboxShowcase.filter((t) => t.progressPercentage >= 100)
+        .length;
+      achievements.push({
+        id: `xbox-gs-${uid}`,
+        kind: "xbox",
+        title:
+          xboxGamerscore != null
+            ? `${xboxGamerscore.toLocaleString("tr-TR")} Gamerscore`
+            : "Xbox başarımları",
+        subtitle: perfect
+          ? `Xbox · ${perfect} oyun %100`
+          : String(data.xboxGamertag || "Xbox"),
+        cover: xboxShowcase[0]?.image || xboxGamerpic,
+      });
+      for (const t of xboxShowcase.filter((x) => x.progressPercentage >= 100).slice(0, 6)) {
+        achievements.push({
+          id: `xbox-done-${t.titleId}`,
+          kind: "xbox",
+          title: t.name,
+          subtitle: `%100 · ${t.currentGamerscore.toLocaleString("tr-TR")} GS`,
+          cover: t.image,
+        });
+      }
     }
     for (const g of completedGames.slice(0, 6)) {
       achievements.push({
@@ -270,6 +367,9 @@ async function loadProfile() {
       youtubeChannelId: String(data.youtubeChannelId || "").trim().startsWith("UC")
         ? String(data.youtubeChannelId).trim()
         : null,
+      xboxGamertag: String(data.xboxGamertag || "").trim() || null,
+      xboxGamerscore,
+      xboxShowcase,
       playerCardScore,
       playerCardGrade: gradeRaw || null,
       psnTrophyLevel,
@@ -278,6 +378,13 @@ async function loadProfile() {
       completedGames,
       achievements,
     };
+
+    platformTab.value = defaultPlatform.value || "steam";
+    steamNowPlaying.value = null;
+    steamNowAppId.value = null;
+    steamPersona.value = null;
+    steamRecent.value = [];
+    steamError.value = "";
 
     if (meUid.value && meUid.value !== uid) {
       friendStatus.value = await resolveFriendStatus(
@@ -288,12 +395,84 @@ async function loadProfile() {
     } else {
       friendStatus.value = "none";
     }
+
+    if (profile.value.steamId) {
+      void loadSteamActivity(profile.value.steamId);
+    }
   } catch (e: any) {
     errorMsg.value = e?.message || "Profil yüklenemedi.";
     profile.value = null;
   } finally {
     loading.value = false;
   }
+}
+
+async function loadSteamActivity(steamId: string) {
+  const id = String(steamId || "").trim();
+  if (!/^\d{17}$/.test(id)) return;
+  steamLoading.value = true;
+  steamError.value = "";
+  try {
+    const [sum, recent] = await Promise.all([
+      $fetch<{
+        success?: boolean;
+        data?: {
+          personaname?: string;
+          gameextrainfo?: string;
+          gameid?: string;
+        } | null;
+      }>("/api/steam/player-summary", {
+        query: { steamId: id },
+      }),
+      $fetch<{
+        success?: boolean;
+        data?: { games?: SteamRecentRow[] };
+      }>("/api/steam/recently-played", {
+        query: { steamId: id },
+      }),
+    ]);
+    steamPersona.value = String(sum?.data?.personaname || "").trim() || null;
+    steamNowPlaying.value =
+      String(sum?.data?.gameextrainfo || "").trim() || null;
+    steamNowAppId.value = String(sum?.data?.gameid || "").trim() || null;
+    steamRecent.value = Array.isArray(recent?.data?.games)
+      ? recent!.data!.games!
+      : [];
+  } catch (e: any) {
+    steamError.value =
+      e?.data?.message || e?.message || "Steam aktivitesi alınamadı";
+    steamRecent.value = [];
+  } finally {
+    steamLoading.value = false;
+  }
+}
+
+function selectPlatform(tab: PlatformTab) {
+  if (!linkedPlatforms.value.includes(tab)) return;
+  platformTab.value = tab;
+  if (
+    tab === "steam" &&
+    profile.value?.steamId &&
+    !steamLoading.value &&
+    (!steamRecent.value.length && !steamNowPlaying.value || steamError.value)
+  ) {
+    void loadSteamActivity(profile.value.steamId);
+  }
+}
+
+function steamRecentCover(g: SteamRecentRow) {
+  return (
+    g.headerUrl ||
+    g.coverUrls?.[0] ||
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/header.jpg`
+  );
+}
+
+function formatPlayHours(min: number) {
+  const m = Math.max(0, Number(min) || 0);
+  if (m < 60) return `${m} dk`;
+  const h = Math.round((m / 60) * 10) / 10;
+  return `${h} sa`;
 }
 
 async function onFriendAction(action: "add" | "accept" | "remove") {
@@ -415,24 +594,59 @@ watch(
               <h1>{{ profile.displayName }}</h1>
               <p>@{{ profile.username }}</p>
               <div
-                v-if="
-                  profile.steamId ||
-                  profile.psnOnlineId ||
-                  profile.youtubeChannelId
-                "
+                v-if="linkedPlatforms.length"
                 class="oprof__plats"
+                role="tablist"
+                aria-label="Platformlar"
               >
-                <v-icon v-if="profile.steamId" icon="mdi-steam" size="16" />
-                <v-icon
+                <button
+                  v-if="profile.steamId"
+                  type="button"
+                  class="oprof__plat"
+                  :class="{ 'oprof__plat--on': platformTab === 'steam' }"
+                  role="tab"
+                  :aria-selected="platformTab === 'steam'"
+                  @click="selectPlatform('steam')"
+                >
+                  <v-icon icon="mdi-steam" size="16" />
+                  Steam
+                </button>
+                <button
                   v-if="profile.psnOnlineId"
-                  icon="mdi-sony-playstation"
-                  size="16"
-                />
-                <v-icon
+                  type="button"
+                  class="oprof__plat"
+                  :class="{ 'oprof__plat--on': platformTab === 'psn' }"
+                  role="tab"
+                  :aria-selected="platformTab === 'psn'"
+                  @click="selectPlatform('psn')"
+                >
+                  <v-icon icon="mdi-sony-playstation" size="16" />
+                  PlayStation
+                </button>
+                <button
+                  v-if="profile.xboxGamertag"
+                  type="button"
+                  class="oprof__plat"
+                  :class="{ 'oprof__plat--on': platformTab === 'xbox' }"
+                  role="tab"
+                  :aria-selected="platformTab === 'xbox'"
+                  @click="selectPlatform('xbox')"
+                >
+                  <v-icon icon="mdi-microsoft-xbox" size="16" />
+                  Xbox
+                </button>
+                <button
                   v-if="profile.youtubeChannelId"
-                  icon="mdi-youtube"
-                  size="16"
-                />
+                  type="button"
+                  class="oprof__plat"
+                  :class="{ 'oprof__plat--on': platformTab === 'youtube' }"
+                  role="tab"
+                  :aria-selected="platformTab === 'youtube'"
+                  @click="selectPlatform('youtube')"
+                >
+                  <v-icon icon="mdi-youtube" size="16" />
+                  YouTube
+                </button>
               </div>
             </div>
             <div
@@ -495,13 +709,206 @@ watch(
         </section>
 
         <section
-          v-if="profile.achievements.length"
+          v-if="linkedPlatforms.length"
+          class="oprof__section oprof__activity"
+        >
+          <h2>Aktivite</h2>
+
+          <!-- Steam -->
+          <div v-if="platformTab === 'steam' && profile.steamId" class="oprof__act">
+            <div v-if="steamLoading" class="oprof__act-loading">
+              <v-progress-circular
+                indeterminate
+                color="#66c0f4"
+                size="28"
+                width="3"
+              />
+              <span>Steam aktivitesi yükleniyor…</span>
+            </div>
+            <p v-else-if="steamError" class="oprof__act-empty">{{ steamError }}</p>
+            <template v-else>
+              <article v-if="steamNowPlaying" class="oprof__now">
+                <img
+                  v-if="steamNowCover"
+                  :src="steamNowCover"
+                  alt=""
+                  class="oprof__now-cover"
+                  loading="lazy"
+                />
+                <div>
+                  <span class="oprof__now-live">Şu an oynuyor</span>
+                  <strong>{{ steamNowPlaying }}</strong>
+                  <p v-if="steamPersona">{{ steamPersona }}</p>
+                </div>
+              </article>
+              <p v-else class="oprof__act-empty">
+                Şu an Steam’de oyun oynamıyor (veya profil gizli).
+              </p>
+
+              <h3 v-if="steamRecent.length" class="oprof__act-h3">
+                Son 2 hafta
+              </h3>
+              <div v-if="steamRecent.length" class="oprof__act-grid">
+                <article
+                  v-for="g in steamRecent"
+                  :key="`st-${g.appId}`"
+                  class="oprof__act-game"
+                >
+                  <img
+                    :src="steamRecentCover(g)"
+                    :alt="g.name"
+                    loading="lazy"
+                  />
+                  <div>
+                    <strong>{{ g.name }}</strong>
+                    <span>
+                      {{ formatPlayHours(g.playtime2WeeksMin) }}
+                      · toplam {{ formatPlayHours(g.playtimeForeverMin) }}
+                    </span>
+                  </div>
+                </article>
+              </div>
+              <p
+                v-else-if="!steamLoading"
+                class="oprof__act-empty"
+              >
+                Son oynanan Steam oyunu yok veya profil gizli.
+              </p>
+            </template>
+          </div>
+
+          <!-- PlayStation -->
+          <div v-else-if="platformTab === 'psn'" class="oprof__act">
+            <div class="oprof__act-meta">
+              <span class="oprof__act-chip oprof__act-chip--psn">
+                <v-icon icon="mdi-sony-playstation" size="15" />
+                {{ profile.psnOnlineId }}
+              </span>
+              <span v-if="profile.psnTrophyLevel" class="oprof__act-chip">
+                Seviye {{ profile.psnTrophyLevel }}
+              </span>
+              <span v-if="profile.psnTrophyTotal" class="oprof__act-chip">
+                {{ profile.psnTrophyTotal }} kupa
+              </span>
+            </div>
+            <p class="oprof__act-note">
+              PlayStation canlı aktivitesi herkese açık API ile gelmiyor —
+              panel listelerindeki bitirmeler aşağıda.
+            </p>
+            <div
+              v-if="profile.completedGames.length"
+              class="oprof__act-grid"
+            >
+              <article
+                v-for="g in profile.completedGames.slice(0, 6)"
+                :key="`psn-${g.id}`"
+                class="oprof__act-game"
+              >
+                <img
+                  :src="coverSrc(g)"
+                  :alt="g.name"
+                  loading="lazy"
+                  @error="onCoverError(g)"
+                />
+                <div>
+                  <strong>{{ g.name }}</strong>
+                  <span>Bitirdi</span>
+                </div>
+              </article>
+            </div>
+            <p v-else class="oprof__act-empty">Henüz bitirme kaydı yok.</p>
+          </div>
+
+          <!-- Xbox -->
+          <div v-else-if="platformTab === 'xbox'" class="oprof__act">
+            <div class="oprof__act-meta">
+              <span class="oprof__act-chip oprof__act-chip--xbox">
+                <v-icon icon="mdi-microsoft-xbox" size="15" />
+                {{ profile.xboxGamertag }}
+              </span>
+              <span
+                v-if="profile.xboxGamerscore != null"
+                class="oprof__act-chip"
+              >
+                {{ profile.xboxGamerscore.toLocaleString("tr-TR") }} GS
+              </span>
+            </div>
+            <template v-if="profile.xboxShowcase.length">
+              <h3 class="oprof__act-h3">Başarım ilerlemesi</h3>
+              <div class="oprof__act-grid">
+                <article
+                  v-for="t in profile.xboxShowcase"
+                  :key="`xb-${t.titleId}`"
+                  class="oprof__act-game"
+                >
+                  <img
+                    v-if="t.image"
+                    :src="t.image"
+                    :alt="t.name"
+                    loading="lazy"
+                  />
+                  <div>
+                    <strong>{{ t.name }}</strong>
+                    <span>
+                      %{{ Math.round(t.progressPercentage) }}
+                      ·
+                      {{ t.currentGamerscore.toLocaleString("tr-TR") }}
+                      <template v-if="t.totalGamerscore">
+                        / {{ t.totalGamerscore.toLocaleString("tr-TR") }}
+                      </template>
+                      GS
+                    </span>
+                    <div
+                      class="oprof__xb-bar"
+                      :aria-valuenow="t.progressPercentage"
+                      aria-valuemin="0"
+                      aria-valuemax="100"
+                      role="progressbar"
+                    >
+                      <i
+                        :style="{
+                          width: `${Math.min(100, t.progressPercentage)}%`,
+                        }"
+                      />
+                    </div>
+                  </div>
+                </article>
+              </div>
+            </template>
+            <p v-else class="oprof__act-note">
+              Xbox oyun başarımları henüz paylaşılmamış. Oyuncu Xbox panelini
+              bir kez açınca burada görünür.
+            </p>
+          </div>
+
+          <!-- YouTube -->
+          <div v-else-if="platformTab === 'youtube'" class="oprof__act">
+            <div class="oprof__act-meta">
+              <span class="oprof__act-chip oprof__act-chip--yt">
+                <v-icon icon="mdi-youtube" size="15" />
+                YouTube bağlı
+              </span>
+            </div>
+            <a
+              class="oprof__btn oprof__btn--ok"
+              :href="`https://www.youtube.com/channel/${profile.youtubeChannelId}`"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <v-icon icon="mdi-open-in-new" size="16" />
+              Kanalı aç
+            </a>
+          </div>
+        </section>
+
+        <section
+          v-if="visibleAchievements.length"
           class="oprof__section"
         >
           <h2>Başarımlar</h2>
           <div class="oprof__achs">
             <article
-              v-for="a in profile.achievements"
+              v-for="a in visibleAchievements"
               :key="a.id"
               class="oprof__ach"
               :data-kind="a.kind"
@@ -515,7 +922,11 @@ watch(
               />
               <div class="oprof__ach-body">
                 <span class="oprof__ach-tag">{{
-                  a.kind === "psn" ? "PSN" : "Bitirme"
+                  a.kind === "psn"
+                    ? "PSN"
+                    : a.kind === "xbox"
+                      ? "Xbox"
+                      : "Bitirme"
                 }}</span>
                 <strong>{{ a.title }}</strong>
                 <p>{{ a.subtitle }}</p>
@@ -726,9 +1137,235 @@ watch(
 
 .oprof__plats {
   display: inline-flex;
+  flex-wrap: wrap;
   gap: 0.35rem;
-  margin-top: 0.4rem;
+  margin-top: 0.45rem;
   color: var(--muted);
+}
+
+.oprof__plat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(8, 12, 20, 0.55);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.oprof__plat:hover {
+  color: var(--ink);
+  border-color: rgba(148, 163, 184, 0.5);
+}
+
+.oprof__plat--on {
+  color: #031018;
+  border-color: transparent;
+  background: linear-gradient(160deg, #69f0ae, #34d399);
+}
+
+.oprof__plat--on:has(.mdi-steam) {
+  background: linear-gradient(160deg, #66c0f4, #1b2838);
+  color: #fff;
+}
+
+.oprof__plat--on:has(.mdi-sony-playstation) {
+  background: linear-gradient(160deg, #0070d1, #003087);
+  color: #fff;
+}
+
+.oprof__plat--on:has(.mdi-microsoft-xbox) {
+  background: linear-gradient(160deg, #52b043, #107c10);
+  color: #fff;
+}
+
+.oprof__plat--on:has(.mdi-youtube) {
+  background: linear-gradient(160deg, #ff4444, #cc0000);
+  color: #fff;
+}
+
+.oprof__activity .oprof__act {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.oprof__act-loading,
+.oprof__act-empty {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.oprof__act-h3 {
+  margin: 0.35rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--muted);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.oprof__act-note {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.4;
+  color: var(--muted);
+}
+
+.oprof__act-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.oprof__act-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  padding: 0.28rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: var(--ink);
+}
+
+.oprof__act-chip--psn {
+  border-color: rgba(0, 112, 209, 0.4);
+  color: #93c5fd;
+}
+
+.oprof__act-chip--xbox {
+  border-color: rgba(16, 124, 16, 0.45);
+  color: #9ae69a;
+}
+
+.oprof__xb-bar {
+  margin-top: 0.35rem;
+  height: 0.28rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.oprof__xb-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #52b043, #9ae69a);
+}
+
+.oprof__act-chip--yt {
+  border-color: rgba(255, 0, 0, 0.35);
+  color: #fca5a5;
+}
+
+.oprof__now {
+  display: flex;
+  gap: 0.75rem;
+  align-items: stretch;
+  padding: 0.65rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: rgba(52, 211, 153, 0.08);
+  overflow: hidden;
+}
+
+.oprof__now-cover {
+  width: 9.5rem;
+  max-width: 42%;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  border-radius: 0.55rem;
+  flex-shrink: 0;
+}
+
+.oprof__now > div {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.oprof__now-live {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #69f0ae;
+}
+
+.oprof__now strong {
+  font-size: 1.02rem;
+  font-weight: 850;
+  line-height: 1.25;
+}
+
+.oprof__now p {
+  margin: 0;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.oprof__act-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 0.65rem;
+}
+
+.oprof__act-game {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  padding: 0.45rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line);
+  background: rgba(255, 255, 255, 0.03);
+  min-width: 0;
+}
+
+.oprof__act-game img {
+  width: 4.6rem;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  border-radius: 0.4rem;
+  flex-shrink: 0;
+}
+
+.oprof__act-game div {
+  min-width: 0;
+  display: grid;
+  gap: 0.15rem;
+}
+
+.oprof__act-game strong {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.oprof__act-game span {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-weight: 650;
 }
 
 .oprof__score {

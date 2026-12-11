@@ -808,13 +808,14 @@ watch(
 }
 
 .missed__icon {
-  width: 2.4rem;
-  height: 2.4rem;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 0.45rem;
-  object-fit: cover;
+  object-fit: contain;
+  background: #000;
   flex-shrink: 0;
-  opacity: 0.85;
-  filter: grayscale(0.35);
+  opacity: 0.9;
+  filter: grayscale(0.25);
 }
 
 .missed__icon--fb {

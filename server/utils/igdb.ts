@@ -16,20 +16,32 @@ type IgdbFetchOptions = {
   retry?: number;
 };
 
+export const hasIgdbCredentials = () => {
+  const config = useRuntimeConfig();
+  return Boolean(
+    String(config.twitch_client_id || "").trim() &&
+      String(config.twitch_client_secret || "").trim()
+  );
+};
+
 const ensureCredentials = () => {
   const config = useRuntimeConfig();
-  const clientId = config.twitch_client_id;
-  const clientSecret = config.twitch_client_secret;
+  const clientId = String(config.twitch_client_id || "").trim();
+  const clientSecret = String(config.twitch_client_secret || "").trim();
 
   if (!clientId || !clientSecret) {
+    // 503: yapılandırma eksik — Sentry’de “Unhandled 500” spam’ini azalt
     throw createError({
-      statusCode: 500,
+      statusCode: 503,
       statusMessage: "IGDB credentials are not configured",
-      data: { message: "Sunucu yapılandırması eksik (Twitch Client ID/Secret)." },
+      data: {
+        message:
+          "IGDB/Twitch yapılandırması eksik. .env içine TWITCH_CLIENT_ID ve TWITCH_CLIENT_SECRET ekle.",
+      },
     });
   }
 
-  return { clientId: String(clientId), clientSecret: String(clientSecret) };
+  return { clientId, clientSecret };
 };
 
 const fetchAccessToken = async (): Promise<string> => {

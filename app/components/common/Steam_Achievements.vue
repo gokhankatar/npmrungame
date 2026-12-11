@@ -14,13 +14,15 @@
         :class="{ 'achievement-unlocked': achievement.achieved === 1 }"
       >
         <div class="achievement-icon d-flex align-center justify-center">
-          <v-img
+          <img
             v-if="achievement.achieved === 1 && achievement.icon"
             :src="achievement.icon"
+            alt=""
             width="64"
             height="64"
-            class="rounded-lg"
-            cover
+            decoding="async"
+            loading="lazy"
+            class="achievement-icon__img"
           />
           <v-icon
             v-else
@@ -115,5 +117,14 @@ const formatDate = (timestamp: number) => {
 .achievement-icon {
   min-width: 64px;
   min-height: 64px;
+}
+
+.achievement-icon__img {
+  width: 64px;
+  height: 64px;
+  border-radius: 0.5rem;
+  object-fit: contain;
+  background: #000;
+  image-rendering: auto;
 }
 </style>

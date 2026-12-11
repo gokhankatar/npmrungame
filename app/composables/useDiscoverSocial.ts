@@ -24,7 +24,10 @@ import {
 } from "~/utils/friendSocial";
 import store from "~/store/store";
 import { useAuthReady } from "~/composables/useAuthReady";
-import { resolveGameCardImage } from "~/composables/data/handleData";
+import {
+  resolveGameCardImage,
+  resolveGameCardImageCandidates,
+} from "~/composables/data/handleData";
 import { fetchDiscoverModSettings } from "~/composables/useDiscoverModeration";
 import { canAccessAdminArea } from "~/utils/userRoles";
 import type { DiscoverModSettings } from "~/utils/managerOps";
@@ -40,7 +43,10 @@ export type DiscoverPlayer = {
   psnOnlineId: string | null;
   youtubeChannelId: string | null;
   isOwner: boolean;
+  /** Sadece Steam GetPlayerSummaries · gameextrainfo (liste fallback yok) */
   playingNow: string | null;
+  /** Steam app id — canlı kapak için */
+  playingAppId: string | null;
   steamAvatar: string | null;
   currentGames: DiscoverGame[];
   completedGames: DiscoverGame[];
@@ -62,6 +68,8 @@ export type DiscoverGame = {
   id: string;
   name: string;
   cover: string;
+  /** Kırık kapak olursa sırayla denenecek adaylar */
+  coverCandidates: string[];
 };
 
 export type DiscoverFeedItem = {
@@ -72,6 +80,7 @@ export type DiscoverFeedItem = {
   photoURL: string | null;
   gameName: string;
   cover: string | null;
+  coverCandidates: string[];
   atMs: number;
 };
 
@@ -85,6 +94,7 @@ export type DiscoverAchievement = {
   title: string;
   subtitle: string;
   cover: string | null;
+  coverCandidates: string[];
   level: number | null;
   total: number | null;
 };
@@ -107,10 +117,12 @@ type SocialDoc = {
 
 function mapGame(d: { id: string; data: () => Record<string, any> }): DiscoverGame {
   const data = { id: d.id, ...d.data() };
+  const coverCandidates = resolveGameCardImageCandidates(data);
   return {
     id: d.id,
     name: String(data.name || "İsimsiz oyun"),
-    cover: resolveGameCardImage(data),
+    cover: coverCandidates[0] || resolveGameCardImage(data),
+    coverCandidates,
   };
 }
 
@@ -159,7 +171,9 @@ export function useDiscoverSocial() {
   );
 
   const liveNow = computed(() =>
-    players.value.filter((p) => p.playingNow).slice(0, 12)
+    players.value
+      .filter((p) => !!p.playingNow && !!p.privacy.showLive)
+      .slice(0, 12)
   );
 
   const friendRequestsIn = computed(() =>
@@ -171,6 +185,7 @@ export function useDiscoverSocial() {
     for (const p of players.value) {
       if (p.psnTrophyLevel || p.psnTrophyTotal) {
         const total = p.psnTrophyTotal;
+        const g0 = p.completedGames[0];
         out.push({
           id: `psn-${p.uid}`,
           kind: "psn_level",
@@ -183,7 +198,8 @@ export function useDiscoverSocial() {
           subtitle: p.psnTrophyLevel
             ? `PlayStation · seviye ${p.psnTrophyLevel}`
             : p.psnOnlineId || "PlayStation kupaları",
-          cover: p.completedGames[0]?.cover || null,
+          cover: g0?.cover || null,
+          coverCandidates: g0?.coverCandidates || [],
           level: p.psnTrophyLevel,
           total,
         });
@@ -198,6 +214,7 @@ export function useDiscoverSocial() {
           title: g.name,
           subtitle: "Bu oyunu bitirdi",
           cover: g.cover,
+          coverCandidates: g.coverCandidates || [],
           level: null,
           total: null,
         });
@@ -390,7 +407,7 @@ export function useDiscoverSocial() {
         }
       >();
       await mapChunk(
-        withGames.filter((r) => r.steamId),
+        withGames.filter((r) => r.steamId && r.privacy.showLive),
         5,
         async (row) => {
           try {
@@ -400,13 +417,19 @@ export function useDiscoverSocial() {
                 gameid?: string;
                 avatarfull?: string;
                 avatarmedium?: string;
+                personastate?: number;
               } | null;
             }>("/api/steam/player-summary", {
               query: { steamId: row.steamId! },
             });
+            const rawName = String(res?.data?.gameextrainfo || "").trim();
+            const rawId = String(res?.data?.gameid || "").trim();
+            // Steam yalnızca gerçekten oyundayken gameid + gameextrainfo verir.
+            // Sadece isim / liste ile “canlı” uydurma.
+            const inGame = !!rawName && /^\d+$/.test(rawId);
             steamLive.set(row.uid, {
-              gameName: res?.data?.gameextrainfo || null,
-              gameId: String(res?.data?.gameid || "").trim() || null,
+              gameName: inGame ? rawName : null,
+              gameId: inGame ? rawId : null,
               avatar:
                 res?.data?.avatarfull ||
                 res?.data?.avatarmedium ||
@@ -428,9 +451,6 @@ export function useDiscoverSocial() {
         const currentGames = priv.showLists ? row.currentGames : [];
         const completedGames = priv.showLists ? row.completedGames : [];
         const liveName = priv.showLive ? live?.gameName || null : null;
-        const listPlaying = priv.showLive
-          ? currentGames[0]?.name || null
-          : null;
         const showTrophy = priv.showPlatforms;
         return {
           uid: row.uid,
@@ -441,7 +461,8 @@ export function useDiscoverSocial() {
           psnOnlineId: priv.showPlatforms ? row.psnOnlineId : null,
           youtubeChannelId: priv.showPlatforms ? row.youtubeChannelId : null,
           isOwner: row.isOwner,
-          playingNow: liveName || listPlaying,
+          playingNow: liveName,
+          playingAppId: priv.showLive ? live?.gameId || null : null,
           steamAvatar: live?.avatar || null,
           currentGames,
           completedGames,
@@ -491,6 +512,10 @@ export function useDiscoverSocial() {
           const steamCover = live?.gameId
             ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${live.gameId}/header.jpg`
             : null;
+          const liveCandidates = [
+            ...(matched?.coverCandidates || []),
+            steamCover || "",
+          ].filter(Boolean);
           feedItems.push({
             id: `steam-${p.uid}`,
             type: "steam_live",
@@ -499,6 +524,9 @@ export function useDiscoverSocial() {
             photoURL: p.photoURL,
             gameName: steamGame,
             cover: matched?.cover || steamCover,
+            coverCandidates: liveCandidates.length
+              ? [...new Set(liveCandidates)]
+              : [],
             atMs: now,
           });
         }
@@ -512,6 +540,7 @@ export function useDiscoverSocial() {
               photoURL: p.photoURL,
               gameName: g.name,
               cover: g.cover,
+              coverCandidates: g.coverCandidates || [],
               atMs: now - 1,
             });
           }
@@ -524,6 +553,7 @@ export function useDiscoverSocial() {
               photoURL: p.photoURL,
               gameName: g.name,
               cover: g.cover,
+              coverCandidates: g.coverCandidates || [],
               atMs: now - 2,
             });
           }

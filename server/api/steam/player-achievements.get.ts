@@ -1,4 +1,5 @@
 import { requireSteamApiKey, requireSteamId, steamGet } from "../../utils/steamApi";
+import { resolveSteamAchievementIcon } from "../../utils/steamAchievementIcon";
 
 type AchievementsResponse = {
   playerstats?: {
@@ -123,14 +124,6 @@ export default defineEventHandler(async (event) => {
       ])
     );
 
-    const resolveIcon = (rawIcon?: string | null) => {
-      const v = String(rawIcon || "").trim();
-      if (!v) return null;
-      // Schema çoğu oyunda tam URL döner — tekrar prefix ekleme
-      if (/^https?:\/\//i.test(v)) return v;
-      return `https://steamcdn-a.akamaihd.net/steamcommunity/public/images/apps/${appId}/${v}`;
-    };
-
     const list = raw.map((a) => {
       const meta = schemaMap.get(a.apiname);
       return {
@@ -139,8 +132,8 @@ export default defineEventHandler(async (event) => {
         unlockTime: a.unlocktime || 0,
         displayName: meta?.displayName || a.apiname,
         description: meta?.description || "",
-        icon: resolveIcon(meta?.icon),
-        iconGray: resolveIcon(meta?.icongray),
+        icon: resolveSteamAchievementIcon(appId, meta?.icon),
+        iconGray: resolveSteamAchievementIcon(appId, meta?.icongray),
         hidden: meta?.hidden === 1,
       };
     });

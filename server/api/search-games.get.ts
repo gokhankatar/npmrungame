@@ -1,4 +1,8 @@
-import { igdbFetch, IGDB_LIST_FIELDS } from "../utils/igdb";
+import {
+  hasIgdbCredentials,
+  igdbFetch,
+  IGDB_LIST_FIELDS,
+} from "../utils/igdb";
 import {
   mapIgdbGameToRawgShape,
   isSafeForPublicCatalog,
@@ -101,14 +105,6 @@ const relevanceScore = (game: IgdbGameSearch, q: string, tokens: string[]) => {
 const buildSafeWhere = (extra: string[] = []) => {
   const parts = [...safeContentWhereParts(), ...extra];
   return parts.length ? `where ${parts.join(" & ")};` : "";
-};
-
-const hasIgdbCredentials = () => {
-  const config = useRuntimeConfig();
-  return Boolean(
-    String(config.twitch_client_id || "").trim() &&
-      String(config.twitch_client_secret || "").trim()
-  );
 };
 
 /** TWITCH_* yoksa veya IGDB boş dönerse — .env’deki RAWG API_KEY ile ara */

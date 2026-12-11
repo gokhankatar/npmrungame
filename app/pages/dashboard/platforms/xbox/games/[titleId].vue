@@ -331,7 +331,8 @@ watch(
 
 <style scoped>
 .xb-game {
-  max-width: 820px;
+  width: 100%;
+  max-width: 1280px;
   margin: 0 auto;
   padding-bottom: 2rem;
 }
@@ -529,34 +530,49 @@ watch(
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.45rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 0.75rem;
+}
+
+@media (min-width: 700px) {
+  .xb-ach-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1100px) {
+  .xb-ach-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
 }
 
 .xb-ach {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.65rem 0.7rem;
-  border-radius: 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.02);
-  opacity: 0.55;
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr) auto;
+  column-gap: 0.95rem;
+  align-items: start;
+  min-height: 100%;
+  padding: 0.9rem 1rem;
+  border-radius: 14px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: #101418;
+  opacity: 0.72;
 }
 
 .xb-ach--earned {
   opacity: 1;
-  border-color: rgba(105, 240, 174, 0.22);
-  background: rgba(105, 240, 174, 0.05);
+  border-color: rgba(148, 163, 184, 0.22);
+  background: #12161c;
 }
 
 .xb-ach img,
 .xb-ach__ph {
-  width: 2.6rem;
-  height: 2.6rem;
-  border-radius: 0.45rem;
-  object-fit: cover;
+  width: 72px;
+  height: 72px;
+  border-radius: 12px;
+  object-fit: contain;
+  background: #000;
   flex-shrink: 0;
 }
 
@@ -568,21 +584,25 @@ watch(
 }
 
 .xb-ach__body {
-  flex: 1;
   min-width: 0;
 }
 
 .xb-ach__body strong {
   display: block;
   font-size: 0.88rem;
+  line-height: 1.25;
   color: #e8eef7;
 }
 
 .xb-ach__body p {
-  margin: 0.15rem 0 0;
+  margin: 0.2rem 0 0;
   color: #94a3b8;
   font-size: 0.75rem;
   line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .xb-ach__when {
