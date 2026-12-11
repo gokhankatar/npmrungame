@@ -31,6 +31,16 @@ import {
 import { fetchDiscoverModSettings } from "~/composables/useDiscoverModeration";
 import { canAccessAdminArea } from "~/utils/userRoles";
 import type { DiscoverModSettings } from "~/utils/managerOps";
+import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
+
+export type DiscoverMeCard = {
+  uid: string;
+  displayName: string;
+  photoURL: string | null;
+  playerCardScore: number | null;
+  playerCardGrade: string | null;
+  playerCardYear: number | null;
+};
 
 export type DiscoverFriendStatus = "none" | "pending_out" | "pending_in" | "friends";
 
@@ -163,6 +173,7 @@ export function useDiscoverSocial() {
   const loading = ref(true);
   const errorMsg = ref("");
   const meUid = ref<string | null>(null);
+  const meCard = ref<DiscoverMeCard | null>(null);
   const players = ref<DiscoverPlayer[]>([]);
   const feed = ref<DiscoverFeedItem[]>([]);
   const modSettings = ref<DiscoverModSettings | null>(null);
@@ -309,11 +320,46 @@ export function useDiscoverSocial() {
       };
 
       const byUid = new Map<string, Base>();
+      meCard.value = null;
       for (const d of usersSnap.docs) {
         const data = d.data() as Record<string, any>;
         const rowUid = String(data.uid || d.id).trim();
         if (!rowUid) continue;
-        if (uid && rowUid === uid) continue; // kendini gösterme
+
+        const scoreRaw = Number(data.playerCardScore);
+        const playerCardScore =
+          Number.isFinite(scoreRaw) && scoreRaw > 0
+            ? Math.min(100, Math.round(scoreRaw))
+            : null;
+        const playerCardGrade = normalizePlayerCardGrade(
+          data.playerCardGrade,
+          playerCardScore
+        );
+        const yearRaw = Number(data.playerCardYear || 0);
+        const playerCardYear =
+          Number.isFinite(yearRaw) && yearRaw > 2000 ? yearRaw : null;
+
+        const email = String(data.email || "").trim().toLowerCase();
+        const username =
+          String(data.username || data.displayName || "").trim() ||
+          email.split("@")[0] ||
+          "Oyuncu";
+        const displayName = String(data.displayName || username);
+        const photoURL =
+          (data.photoURL as string) || (data.avatarUrl as string) || null;
+
+        // Kendi kart puanın sıralamada görünsün (oyuncu grid’inde değil)
+        if (uid && rowUid === uid) {
+          meCard.value = {
+            uid: rowUid,
+            displayName: friendProfileLabel(data, displayName),
+            photoURL: friendProfilePhoto(data) || photoURL,
+            playerCardScore,
+            playerCardGrade,
+            playerCardYear,
+          };
+          continue;
+        }
 
         const rawSteam = String(data.steamId || "").trim();
         const rawPsn = String(data.psnOnlineId || "").trim();
@@ -339,34 +385,16 @@ export function useDiscoverSocial() {
         const privacy = resolveDiscoverPrivacy(data);
         if (!privacy.visible) continue;
 
-        const email = String(data.email || "").trim().toLowerCase();
-        const username =
-          String(data.username || data.displayName || "").trim() ||
-          email.split("@")[0] ||
-          "Oyuncu";
-
         const levelRaw = Number(data.psnTrophyLevel || 0);
         const psnTrophyLevel =
           Number.isFinite(levelRaw) && levelRaw > 0 ? levelRaw : null;
         const psnTrophyTotal = psnTrophyTotalFrom(data.psnEarnedTrophies);
 
-        const scoreRaw = Number(data.playerCardScore);
-        const playerCardScore =
-          Number.isFinite(scoreRaw) && scoreRaw > 0
-            ? Math.min(100, Math.round(scoreRaw))
-            : null;
-        const gradeRaw = String(data.playerCardGrade || "").trim();
-        const playerCardGrade = gradeRaw || null;
-        const yearRaw = Number(data.playerCardYear || 0);
-        const playerCardYear =
-          Number.isFinite(yearRaw) && yearRaw > 2000 ? yearRaw : null;
-
         byUid.set(rowUid, {
           uid: rowUid,
-          displayName: String(data.displayName || username),
+          displayName,
           username,
-          photoURL:
-            (data.photoURL as string) || (data.avatarUrl as string) || null,
+          photoURL,
           steamId,
           psnOnlineId,
           youtubeChannelId,
@@ -575,6 +603,7 @@ export function useDiscoverSocial() {
         e?.message || "Keşfet verisi yüklenemedi. Firestore kurallarını kontrol et.";
       players.value = [];
       feed.value = [];
+      meCard.value = null;
     } finally {
       loading.value = false;
     }
@@ -626,6 +655,7 @@ export function useDiscoverSocial() {
     loading,
     errorMsg,
     meUid,
+    meCard,
     players,
     feed,
     liveNow,

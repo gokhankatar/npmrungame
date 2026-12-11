@@ -7,6 +7,8 @@ import store from "~/store/store";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
 import { isAppManager } from "~/utils/userRoles";
 import { useUserProfile } from "~/composables/useUserProfile";
+import { playerCardTitleKey } from "~/utils/playerCardTitle";
+import { useAppLocale } from "~/composables/useAppLocale";
 
 definePageMeta({
   layout: false,
@@ -23,6 +25,7 @@ const {
   loading,
   errorMsg,
   meUid,
+  meCard,
   players,
   feed,
   liveNow,
@@ -99,8 +102,14 @@ const {
 } = useDiscoverModeration();
 
 const _store = store();
+const { tx } = useAppLocale();
 const { displayName } = useUserProfile();
 const isOwner = computed(() => isChannelOwner(_store.user?.uid));
+
+function cardTitleForScore(score: number | null | undefined) {
+  if (score == null || !(Number(score) > 0)) return "";
+  return tx(playerCardTitleKey(Number(score)));
+}
 const isManager = computed(() =>
   isAppManager(_store.user?.uid, _store.user?.role)
 );
@@ -121,6 +130,41 @@ const featuredPlayer = computed(() =>
 const weekScorePlayer = computed(() =>
   players.value.find((p) => p.isWeekScore) || null
 );
+
+/** Kart puanı olan ilk 3 — sen de dahilsin (oyuncu grid’inde yoksun) */
+const scoreboardTop = computed(() => {
+  type Row = {
+    uid: string;
+    displayName: string;
+    photoURL: string | null;
+    playerCardScore: number;
+    playerCardGrade: string | null;
+    isSelf?: boolean;
+  };
+  const rows: Row[] = players.value
+    .filter((p) => p.playerCardScore != null && !p.modHidden)
+    .map((p) => ({
+      uid: p.uid,
+      displayName: p.displayName,
+      photoURL: p.photoURL,
+      playerCardScore: p.playerCardScore as number,
+      playerCardGrade: p.playerCardGrade,
+    }));
+  const me = meCard.value;
+  if (me?.playerCardScore != null && !rows.some((r) => r.uid === me.uid)) {
+    rows.push({
+      uid: me.uid,
+      displayName: me.displayName,
+      photoURL: me.photoURL,
+      playerCardScore: me.playerCardScore,
+      playerCardGrade: me.playerCardGrade,
+      isSelf: true,
+    });
+  }
+  return rows
+    .sort((a, b) => b.playerCardScore - a.playerCardScore)
+    .slice(0, 3);
+});
 
 function feedLabel(type: string) {
   if (type === "steam_live") return "Steam canlı";
@@ -636,7 +680,7 @@ onMounted(() => {
           <div class="disc__section-head">
             <h2 id="disc-players" class="disc__h2">Oyuncular</h2>
             <p class="disc__section-lead">
-              Skor kartına göre yüksekten düşüğe
+              Kart puanına göre yüksekten düşüğe
             </p>
           </div>
           <div v-if="players.length" class="disc__grid">
@@ -681,11 +725,13 @@ onMounted(() => {
                 <div
                   v-if="p.playerCardScore != null"
                   class="disc__rank"
-                  :title="`${p.playerCardYear || ''} skor`"
+                  :title="`Kart puanı ${p.playerCardYear || ''}`.trim()"
                 >
                   <em>#{{ i + 1 }}</em>
                   <strong>{{ p.playerCardScore }}</strong>
-                  <span v-if="p.playerCardGrade">{{ p.playerCardGrade }}</span>
+                  <span v-if="p.playerCardGrade && /^[SABCD]$/i.test(p.playerCardGrade)">{{
+                    p.playerCardGrade
+                  }}</span>
                 </div>
                 <div
                   v-if="
@@ -767,8 +813,12 @@ onMounted(() => {
                       icon="mdi-card-account-details-outline"
                       size="13"
                     />
-                    Skor {{ p.playerCardScore }}
-                    <template v-if="p.playerCardGrade"
+                    Kart puanı {{ p.playerCardScore }}
+                    <template
+                      v-if="
+                        p.playerCardGrade &&
+                        /^[SABCD]$/i.test(p.playerCardGrade)
+                      "
                       >/{{ p.playerCardGrade }}</template
                     >
                   </span>
@@ -937,6 +987,64 @@ onMounted(() => {
             <strong>Başka oyuncu yok</strong>
             <span>Platform bağlı oyuncular burada görünür.</span>
           </div>
+        </section>
+
+        <section
+          v-if="scoreboardTop.length"
+          class="disc__section disc__section--board"
+          aria-labelledby="disc-board"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-board" class="disc__h2">Sıralama</h2>
+            <p class="disc__section-lead">
+              Yıllık kart puanı (0–100) · puanı olanlar arasında · sen de
+              dahilsin
+            </p>
+          </div>
+          <p
+            v-if="meCard && meCard.playerCardScore == null"
+            class="disc__board-hint"
+          >
+            Senin kart puanın henüz yok — Steam / PlayStation sayfasında skor
+            kartı oluşturunca buraya yazılır.
+          </p>
+          <ol class="disc__podium">
+            <li
+              v-for="(p, place) in scoreboardTop"
+              :key="`board-${p.uid}`"
+              class="disc__podium-card"
+              :class="{ 'disc__podium-card--self': p.isSelf }"
+              :data-place="place + 1"
+            >
+              <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
+                <span class="disc__podium-place" aria-hidden="true">
+                  {{ place + 1 }}.
+                </span>
+                <img
+                  v-if="p.photoURL"
+                  :src="p.photoURL"
+                  alt=""
+                  class="disc__av disc__av--lg"
+                />
+                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                  p.displayName.slice(0, 1)
+                }}</span>
+                <div class="disc__podium-meta">
+                  <strong>
+                    {{ p.displayName }}
+                    <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
+                  </strong>
+                  <span class="disc__podium-grade">
+                    {{ cardTitleForScore(p.playerCardScore) }}
+                  </span>
+                </div>
+                <div class="disc__podium-score">
+                  <em>Kart puanı</em>
+                  <b>{{ p.playerCardScore }}</b>
+                </div>
+              </NuxtLink>
+            </li>
+          </ol>
         </section>
       </template>
 
@@ -1841,31 +1949,32 @@ onMounted(() => {
   z-index: 2;
   display: inline-flex;
   align-items: baseline;
-  gap: 0.28rem;
-  padding: 0.22rem 0.5rem;
+  gap: 0.3rem;
+  padding: 0.28rem 0.58rem;
   border-radius: 999px;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(4, 7, 13, 0.72);
+  border: 1px solid rgba(105, 240, 174, 0.4);
+  background: rgba(4, 7, 13, 0.82);
   backdrop-filter: blur(6px);
   font-variant-numeric: tabular-nums;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
 }
 
 .disc__rank em {
   font-style: normal;
-  font-size: 0.62rem;
-  font-weight: 800;
-  color: rgba(232, 238, 247, 0.55);
+  font-size: 0.68rem;
+  font-weight: 850;
+  color: rgba(232, 238, 247, 0.62);
 }
 
 .disc__rank strong {
-  font-size: 0.88rem;
-  font-weight: 900;
+  font-size: 1rem;
+  font-weight: 950;
   color: #69f0ae;
   letter-spacing: -0.02em;
 }
 
 .disc__rank span {
-  font-size: 0.68rem;
+  font-size: 0.72rem;
   font-weight: 850;
   color: #a7f3d0;
 }
@@ -1907,6 +2016,190 @@ onMounted(() => {
   border-color: rgba(105, 240, 174, 0.35) !important;
   background: rgba(105, 240, 174, 0.1) !important;
   color: #69f0ae !important;
+}
+
+.disc__section--board {
+  margin-top: 0.35rem;
+}
+
+.disc__board-hint {
+  margin: 0 0 0.85rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.85rem;
+  border: 1px dashed rgba(148, 163, 184, 0.28);
+  background: rgba(148, 163, 184, 0.06);
+  color: var(--disc-muted);
+  font-size: 0.82rem;
+  line-height: 1.45;
+}
+
+.disc__you-tag {
+  display: inline-flex;
+  margin-left: 0.35rem;
+  padding: 0.1rem 0.4rem;
+  border-radius: 999px;
+  border: 1px solid rgba(105, 240, 174, 0.4);
+  background: rgba(105, 240, 174, 0.12);
+  color: #69f0ae;
+  font-size: 0.65rem;
+  font-style: normal;
+  font-weight: 850;
+  vertical-align: middle;
+}
+
+.disc__podium-card--self {
+  box-shadow: 0 0 0 1px rgba(105, 240, 174, 0.35);
+}
+
+.disc__podium {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+
+@media (max-width: 900px) {
+  .disc__podium {
+    grid-template-columns: 1fr;
+  }
+}
+
+.disc__podium-card {
+  position: relative;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  background:
+    radial-gradient(
+      90% 80% at 0% 0%,
+      rgba(105, 240, 174, 0.1),
+      transparent 55%
+    ),
+    rgba(8, 12, 20, 0.82);
+  overflow: hidden;
+}
+
+.disc__podium-card[data-place="1"] {
+  border-color: rgba(251, 191, 36, 0.45);
+  background:
+    radial-gradient(
+      100% 90% at 50% 0%,
+      rgba(251, 191, 36, 0.18),
+      transparent 55%
+    ),
+    rgba(12, 10, 6, 0.9);
+}
+
+.disc__podium-card[data-place="2"] {
+  border-color: rgba(203, 213, 225, 0.35);
+  background:
+    radial-gradient(
+      100% 90% at 50% 0%,
+      rgba(203, 213, 225, 0.12),
+      transparent 55%
+    ),
+    rgba(8, 12, 20, 0.86);
+}
+
+.disc__podium-card[data-place="3"] {
+  border-color: rgba(217, 119, 6, 0.4);
+  background:
+    radial-gradient(
+      100% 90% at 50% 0%,
+      rgba(217, 119, 6, 0.14),
+      transparent 55%
+    ),
+    rgba(12, 8, 4, 0.88);
+}
+
+.disc__podium-link {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 1rem 1.05rem;
+  color: inherit;
+  text-decoration: none;
+  min-height: 6.5rem;
+}
+
+.disc__podium-link:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.disc__podium-place {
+  font-size: clamp(2.6rem, 5vw, 3.6rem);
+  font-weight: 950;
+  letter-spacing: -0.06em;
+  line-height: 0.9;
+  color: rgba(232, 238, 247, 0.28);
+  font-variant-numeric: tabular-nums;
+  min-width: 2.4rem;
+}
+
+.disc__podium-card[data-place="1"] .disc__podium-place {
+  color: #fbbf24;
+}
+
+.disc__podium-card[data-place="2"] .disc__podium-place {
+  color: #e2e8f0;
+}
+
+.disc__podium-card[data-place="3"] .disc__podium-place {
+  color: #fdba74;
+}
+
+.disc__podium-meta {
+  min-width: 0;
+}
+
+.disc__podium-meta strong {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.disc__podium-grade {
+  display: inline-block;
+  margin-top: 0.2rem;
+  color: var(--disc-muted);
+  font-size: 0.78rem;
+  font-weight: 750;
+}
+
+.disc__podium-score {
+  text-align: right;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.1rem;
+}
+
+.disc__podium-score em {
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--disc-muted);
+}
+
+.disc__podium-score b {
+  font-size: clamp(1.65rem, 3.5vw, 2.15rem);
+  font-weight: 950;
+  letter-spacing: -0.04em;
+  color: #69f0ae;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.disc__podium-card[data-place="1"] .disc__podium-score b {
+  color: #fbbf24;
 }
 
 .disc__card:hover {

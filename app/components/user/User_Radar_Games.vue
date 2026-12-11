@@ -19,8 +19,9 @@
     </v-col>
 
     <v-col cols="12" lg="10">
-      <SteamWishlistSuggestions :radar-games="games" />
-      <PsnWishlistSuggestions :radar-games="games" />
+      <SteamWishlistSuggestions :radar-games="games" @added="getGames" />
+      <PsnWishlistSuggestions :radar-games="games" @added="getGames" />
+      <FriendRadarSuggest :radar-games="games" @added="getGames" />
 
       <OwnerRadarSuggest
         :empty="!isLoading && games.length === 0"
@@ -108,6 +109,7 @@ import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelRadarList from "~/components/panel/PanelRadarList.vue";
 import SteamWishlistSuggestions from "~/components/panel/SteamWishlistSuggestions.vue";
 import PsnWishlistSuggestions from "~/components/panel/PsnWishlistSuggestions.vue";
+import FriendRadarSuggest from "~/components/panel/FriendRadarSuggest.vue";
 import OwnerRadarSuggest from "~/components/panel/OwnerRadarSuggest.vue";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { logPanelActivity } from "~/utils/panelActivity";

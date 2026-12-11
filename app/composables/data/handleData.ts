@@ -96,28 +96,45 @@ function steamAppIdFromItem(item: any): number | null {
   return m ? Number(m[1]) : null;
 }
 
-/** Kart görseli adayları (dikey kapak → header → fallback) */
+/** Kart görseli adayları (kayıtlı kapak → Steam header/capsule → library → fallback) */
 export const resolveGameCardImageCandidates = (item: any): string[] => {
   const steamId = steamAppIdFromItem(item);
+  const coverUrls = Array.isArray(item?.coverUrls)
+    ? item.coverUrls.map((u: unknown) => String(u || "").trim()).filter(Boolean)
+    : [];
+  const cover = String(item?.cover_image || "").trim();
+  const header = String(
+    item?.headerUrl || item?.background_image || item?.header_image || ""
+  ).trim();
+  // TBA oyunlarda library_600x900 sık 404; header varsa onu öne al
+  const coverIsSteamLibrary = /library_600x900/i.test(cover);
+  const preferHeaderFirst =
+    coverIsSteamLibrary && !!header && header !== cover;
+
   const list = [
-    item?.cover_image,
+    ...(preferHeaderFirst ? [header] : []),
+    cover,
     item?.background_image,
     item?.headerUrl,
     item?.header_image,
+    ...coverUrls,
     steamId
-      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamId}/library_600x900.jpg`
-      : "",
-    steamId
-      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/library_600x900.jpg`
-      : "",
-    steamId
-      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamId}/library_hero.jpg`
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamId}/header.jpg`
       : "",
     steamId
       ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/header.jpg`
       : "",
     steamId
       ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/capsule_616x353.jpg`
+      : "",
+    steamId
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamId}/library_hero.jpg`
+      : "",
+    steamId
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${steamId}/library_600x900.jpg`
+      : "",
+    steamId
+      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${steamId}/library_600x900.jpg`
       : "",
     GAME_CARD_FALLBACK,
   ]

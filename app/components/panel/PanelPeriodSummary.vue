@@ -16,6 +16,7 @@ import {
   pickPlatformYearLeader,
   psnYearTouch,
   steamYearTouch,
+  xboxYearTouch,
   type PlatformYearLeader,
   type PlatformYearSlice,
 } from "~/utils/platformYearTouch";
@@ -30,6 +31,7 @@ import {
   resolveGameReleaseIso,
 } from "~/utils/upcomingGames";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
+import { useXboxAuth } from "~/composables/useXboxAuth";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
@@ -37,6 +39,11 @@ const { tx } = useAppLocale();
 const { displayName, yearlyGameGoal, avatarSrc } = useUserProfile();
 const { steamId, steamLinked, loadOwnedGames } = useSteamHub();
 const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
+const {
+  linked: xboxLinked,
+  authBody: xboxAuthBody,
+  persistRefreshed: persistXboxRefreshed,
+} = useXboxAuth();
 
 const period = ref<"week" | "month">("week");
 const loading = ref(true);
@@ -60,26 +67,30 @@ const emptySlice = (): PlatformYearSlice => ({
 const platformYear = ref(new Date().getFullYear());
 const steamYear = ref<PlatformYearSlice>(emptySlice());
 const psnYear = ref<PlatformYearSlice>(emptySlice());
+const xboxYear = ref<PlatformYearSlice>(emptySlice());
 const platformYearLoading = ref(false);
 
 const platformLeader = computed<PlatformYearLeader>(() =>
-  pickPlatformYearLeader(steamYear.value, psnYear.value)
+  pickPlatformYearLeader(steamYear.value, psnYear.value, xboxYear.value)
 );
 
 const showPlatformYear = computed(
   () =>
     steamLinked.value ||
     psnLinked.value ||
+    xboxLinked.value ||
     steamYear.value.gamesTouched > 0 ||
-    psnYear.value.gamesTouched > 0
+    psnYear.value.gamesTouched > 0 ||
+    xboxYear.value.gamesTouched > 0
 );
 
 const platformLeaderLabel = computed(() => {
   const L = platformLeader.value;
   if (L === "steam") return "Steam";
   if (L === "psn") return "PlayStation";
+  if (L === "xbox") return "Xbox";
   if (L === "tie") return tx("panel.summary.platformYearTie");
-  if (steamLinked.value || psnLinked.value) {
+  if (steamLinked.value || psnLinked.value || xboxLinked.value) {
     return tx("panel.summary.platformYearPrivacyHint");
   }
   return tx("panel.summary.platformYearNone");
@@ -89,24 +100,34 @@ const platformLeaderIcon = computed(() => {
   const L = platformLeader.value;
   if (L === "steam") return "mdi-steam";
   if (L === "psn") return "mdi-sony-playstation";
+  if (L === "xbox") return "mdi-microsoft-xbox";
   if (L === "tie") return "mdi-scale-balance";
   return "mdi-controller-classic-outline";
 });
 
 const platformHoursTotal = computed(
-  () => steamYear.value.hoursApprox + psnYear.value.hoursApprox
+  () =>
+    steamYear.value.hoursApprox +
+    psnYear.value.hoursApprox +
+    xboxYear.value.hoursApprox
 );
 
 const steamHoursPct = computed(() => {
   const t = platformHoursTotal.value;
-  if (t <= 0) return 50;
+  if (t <= 0) return Math.round(100 / 3);
   return Math.round((steamYear.value.hoursApprox / t) * 100);
 });
 
 const psnHoursPct = computed(() => {
   const t = platformHoursTotal.value;
-  if (t <= 0) return 50;
-  return Math.max(0, 100 - steamHoursPct.value);
+  if (t <= 0) return Math.round(100 / 3);
+  return Math.round((psnYear.value.hoursApprox / t) * 100);
+});
+
+const xboxHoursPct = computed(() => {
+  const t = platformHoursTotal.value;
+  if (t <= 0) return Math.max(0, 100 - steamHoursPct.value - psnHoursPct.value);
+  return Math.max(0, 100 - steamHoursPct.value - psnHoursPct.value);
 });
 
 async function loadPlatformYear() {
@@ -114,6 +135,7 @@ async function loadPlatformYear() {
   platformYearLoading.value = true;
   steamYear.value = emptySlice();
   psnYear.value = emptySlice();
+  xboxYear.value = emptySlice();
   try {
     const tasks: Promise<void>[] = [];
 
@@ -210,6 +232,39 @@ async function loadPlatformYear() {
               tags: { feature: "platform-year-psn" },
             });
             psnYear.value = emptySlice();
+          }
+        })()
+      );
+    }
+
+    if (xboxLinked.value && xboxAuthBody().accessToken) {
+      tasks.push(
+        (async () => {
+          try {
+            const res = await $fetch<{
+              titles?: Array<{
+                minutesPlayed?: number | null;
+                lastPlayed?: string | null;
+              }>;
+              refreshed?: {
+                accessToken: string;
+                refreshToken: string | null;
+                expiresAt: number;
+              } | null;
+            }>("/api/xbox/titles", {
+              method: "POST",
+              body: xboxAuthBody(),
+            });
+            await persistXboxRefreshed(res.refreshed || null);
+            xboxYear.value = xboxYearTouch(
+              res.titles || [],
+              platformYear.value
+            );
+          } catch (e) {
+            Sentry.captureException(e, {
+              tags: { feature: "platform-year-xbox" },
+            });
+            xboxYear.value = emptySlice();
           }
         })()
       );
@@ -352,7 +407,9 @@ watch(
       _store.user?.uid,
       steamLinked.value,
       psnLinked.value,
+      xboxLinked.value,
       String(_store.user?.psnAccessToken || ""),
+      String(_store.user?.xboxAccessToken || ""),
     ] as const,
   () => loadPlatformYear(),
   { immediate: true }
@@ -455,10 +512,16 @@ function finishYearCardProgress() {
 
 const yearCardYear = computed(() => platformYear.value);
 const yearCardHoursTotal = computed(
-  () => steamYear.value.hoursApprox + psnYear.value.hoursApprox
+  () =>
+    steamYear.value.hoursApprox +
+    psnYear.value.hoursApprox +
+    xboxYear.value.hoursApprox
 );
 const yearCardGamesTotal = computed(
-  () => steamYear.value.gamesTouched + psnYear.value.gamesTouched
+  () =>
+    steamYear.value.gamesTouched +
+    psnYear.value.gamesTouched +
+    xboxYear.value.gamesTouched
 );
 const yearCardTrophyTotal = computed(
   () =>
@@ -482,6 +545,8 @@ const yearCardScore = computed(() =>
     steamGames: steamYear.value.gamesTouched,
     psnHours: psnYear.value.hoursApprox,
     psnGames: psnYear.value.gamesTouched,
+    xboxHours: xboxYear.value.hoursApprox,
+    xboxGames: xboxYear.value.gamesTouched,
     trophies: yearCardScoreTrophies.value,
   })
 );
@@ -495,11 +560,16 @@ const yearCardGradeLabel = computed(() => {
 });
 
 /** Özet kartında baskın platform (logo + renk) */
-const yearCardPlatform = computed<"steam" | "psn">(() => {
-  if (steamLinked.value && psnLinked.value) {
-    return platformLeader.value === "psn" ? "psn" : "steam";
-  }
+const yearCardPlatform = computed<"steam" | "psn" | "xbox">(() => {
+  const L = platformLeader.value;
+  if (L === "xbox" && xboxLinked.value) return "xbox";
+  if (L === "psn" && psnLinked.value) return "psn";
+  if (L === "steam" && steamLinked.value) return "steam";
+  if (xboxLinked.value && !steamLinked.value && !psnLinked.value) return "xbox";
   if (psnLinked.value && !steamLinked.value) return "psn";
+  if (steamLinked.value) return "steam";
+  if (xboxLinked.value) return "xbox";
+  if (psnLinked.value) return "psn";
   return "steam";
 });
 
@@ -508,7 +578,7 @@ const yearCardTradingStats = computed(() => {
     yearCardTrophies.value.platinum + yearCardSteamAch.value.platinums;
   const ach =
     yearCardSteamAch.value.unlocked + yearCardTrophyTotal.value;
-  return [
+  const stats = [
     { code: "HRS", value: yearCardHoursTotal.value },
     { code: "GMS", value: yearCardGamesTotal.value },
     { code: "ACH", value: ach },
@@ -516,13 +586,17 @@ const yearCardTradingStats = computed(() => {
     { code: "STM", value: steamYear.value.hoursApprox },
     { code: "PSN", value: psnYear.value.hoursApprox },
   ];
+  if (xboxLinked.value || xboxYear.value.hoursApprox > 0) {
+    stats.push({ code: "XBX", value: xboxYear.value.hoursApprox });
+  }
+  return stats;
 });
 
-const yearCardTagLine = computed(() =>
-  yearCardPlatform.value === "psn"
-    ? tx("panel.psn.cardTag")
-    : tx("panel.steam.cardTag")
-);
+const yearCardTagLine = computed(() => {
+  if (yearCardPlatform.value === "xbox") return tx("panel.xbox.cardTag");
+  if (yearCardPlatform.value === "psn") return tx("panel.psn.cardTag");
+  return tx("panel.steam.cardTag");
+});
 
 async function remoteToDataUrl(url: string) {
   const u = String(url || "").trim();
@@ -846,7 +920,7 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
       yearCardScanProgress.value = "";
       await scanSteamYearAchievementsForCard();
     }
-    if (!psnLinked.value && !steamLinked.value) {
+    if (!psnLinked.value && !steamLinked.value && !xboxLinked.value) {
       yearCardProgress.value = Math.max(yearCardProgress.value, 30);
     }
     beginYearCardRenderProgress();
@@ -1067,6 +1141,7 @@ async function shareCard() {
           :class="{
             'pps-platform--steam': platformLeader === 'steam',
             'pps-platform--psn': platformLeader === 'psn',
+            'pps-platform--xbox': platformLeader === 'xbox',
           }"
         >
           <div class="pps-platform__top">
@@ -1092,6 +1167,7 @@ async function shareCard() {
           </div>
           <div class="pps-platform__grid">
             <div
+              v-if="steamLinked || steamYear.gamesTouched || steamYear.hoursApprox"
               class="pps-plat"
               :class="{ 'pps-plat--lead': platformLeader === 'steam' }"
             >
@@ -1111,6 +1187,7 @@ async function shareCard() {
               </em>
             </div>
             <div
+              v-if="psnLinked || psnYear.gamesTouched || psnYear.hoursApprox"
               class="pps-plat"
               :class="{ 'pps-plat--lead': platformLeader === 'psn' }"
             >
@@ -1127,6 +1204,26 @@ async function shareCard() {
                 {{ psnYear.gamesTouched }}
                 {{ tx("panel.summary.platformYearGames") }}
                 · %{{ psnHoursPct }}
+              </em>
+            </div>
+            <div
+              v-if="xboxLinked || xboxYear.gamesTouched || xboxYear.hoursApprox"
+              class="pps-plat"
+              :class="{ 'pps-plat--lead': platformLeader === 'xbox' }"
+            >
+              <span class="pps-plat__name">
+                <v-icon icon="mdi-microsoft-xbox" size="22" />
+                Xbox
+              </span>
+              <strong class="pps-plat__hours">
+                <v-icon icon="mdi-clock-outline" size="18" />
+                {{ xboxYear.hoursApprox }}
+                <small>{{ tx("panel.summary.platformYearHours") }}</small>
+              </strong>
+              <em class="pps-plat__games">
+                {{ xboxYear.gamesTouched }}
+                {{ tx("panel.summary.platformYearGames") }}
+                · %{{ xboxHoursPct }}
               </em>
             </div>
           </div>
@@ -1149,13 +1246,20 @@ async function shareCard() {
                 class="pps-platform__bar-psn"
                 :style="{ width: `${psnHoursPct}%` }"
               />
+              <i
+                class="pps-platform__bar-xbox"
+                :style="{ width: `${xboxHoursPct}%` }"
+              />
             </div>
             <div class="pps-platform__share-legend">
-              <span class="steam"
+              <span v-if="steamLinked || steamHoursPct" class="steam"
                 ><i />Steam %{{ steamHoursPct }}</span
               >
-              <span class="psn"
+              <span v-if="psnLinked || psnHoursPct" class="psn"
                 ><i />PlayStation %{{ psnHoursPct }}</span
+              >
+              <span v-if="xboxLinked || xboxHoursPct" class="xbox"
+                ><i />Xbox %{{ xboxHoursPct }}</span
               >
             </div>
           </div>
@@ -1578,6 +1682,11 @@ async function shareCard() {
   background: rgba(0, 55, 110, 0.35);
 }
 
+.pps-platform--xbox {
+  border-color: rgba(16, 124, 16, 0.45);
+  background: rgba(8, 40, 16, 0.4);
+}
+
 .pps-platform__top {
   display: flex;
   align-items: flex-start;
@@ -1601,7 +1710,7 @@ async function shareCard() {
 
 .pps-platform__grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
   gap: 0.55rem;
 }
 
@@ -1701,8 +1810,13 @@ async function shareCard() {
   background: linear-gradient(90deg, #0070d1, #66c0f4);
 }
 
+.pps-platform__bar-xbox {
+  background: linear-gradient(90deg, #0e7a0d, #52b043);
+}
+
 .pps-platform__share-legend {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   gap: 0.5rem;
   font-size: 0.68rem;
@@ -1732,6 +1846,12 @@ async function shareCard() {
 }
 .pps-platform__share-legend .psn i {
   background: #0070d1;
+}
+.pps-platform__share-legend .xbox {
+  color: #9ae6a0;
+}
+.pps-platform__share-legend .xbox i {
+  background: #107c10;
 }
 
 .pps-platform__hint {

@@ -468,6 +468,43 @@ function steamRecentCover(g: SteamRecentRow) {
   );
 }
 
+/** Alt grid: Steam son 2 hafta varsa onu göster; yoksa panel oynama listesi */
+const profileGameShelf = computed(() => {
+  const recent = steamRecent.value;
+  if (recent.length) {
+    return {
+      source: "steam" as const,
+      title: "Son 2 haftada oynadığı oyunlar",
+      lead: "Steam’den — şu an oyunda olması gerekmez.",
+      items: recent.slice(0, 8).map((g) => ({
+        id: String(g.appId),
+        name: g.name,
+        cover: steamRecentCover(g),
+        coverCandidates: [
+          g.headerUrl,
+          ...(g.coverUrls || []),
+          `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/header.jpg`,
+        ].filter(Boolean),
+      })),
+    };
+  }
+  const list = profile.value?.currentGames || [];
+  if (list.length) {
+    return {
+      source: "list" as const,
+      title: "Oynama listesi",
+      lead: "Panelde ekledikleri — şu an canlı oynuyor demek değil.",
+      items: list,
+    };
+  }
+  return {
+    source: "none" as const,
+    title: "",
+    lead: "",
+    items: [] as ProfileGame[],
+  };
+});
+
 function formatPlayHours(min: number) {
   const m = Math.max(0, Number(min) || 0);
   if (m < 60) return `${m} dk`;
@@ -746,7 +783,7 @@ watch(
               </p>
 
               <h3 v-if="steamRecent.length" class="oprof__act-h3">
-                Son 2 hafta
+                Son 2 haftada oynadığı oyunlar
               </h3>
               <div v-if="steamRecent.length" class="oprof__act-grid">
                 <article
@@ -936,14 +973,45 @@ watch(
         </section>
 
         <section
-          v-if="profile.currentGames.length"
+          v-if="profileGameShelf.items.length"
           class="oprof__section"
         >
-          <h2>Şu an oynuyor</h2>
+          <h2>{{ profileGameShelf.title }}</h2>
+          <p v-if="profileGameShelf.lead" class="oprof__section-lead">
+            {{ profileGameShelf.lead }}
+          </p>
+          <div class="oprof__games">
+            <article
+              v-for="g in profileGameShelf.items"
+              :key="`c-${g.id}`"
+              class="oprof__game"
+            >
+              <img
+                :src="coverSrc(g)"
+                :alt="g.name"
+                loading="lazy"
+                @error="onCoverError(g)"
+              />
+              <span>{{ g.name }}</span>
+            </article>
+          </div>
+        </section>
+
+        <section
+          v-if="
+            profileGameShelf.source === 'steam' &&
+            profile.currentGames.length
+          "
+          class="oprof__section"
+        >
+          <h2>Oynama listesi</h2>
+          <p class="oprof__section-lead">
+            Panelde ekledikleri — şu an canlı oynuyor demek değil.
+          </p>
           <div class="oprof__games">
             <article
               v-for="g in profile.currentGames"
-              :key="`c-${g.id}`"
+              :key="`list-${g.id}`"
               class="oprof__game"
             >
               <img
@@ -1454,6 +1522,13 @@ watch(
   color: #93c5fd;
   font-size: 0.84rem;
   font-weight: 750;
+}
+
+.oprof__section-lead {
+  margin: -0.35rem 0 0.85rem;
+  color: #94a3b8;
+  font-size: 0.82rem;
+  line-height: 1.45;
 }
 
 .oprof__section {

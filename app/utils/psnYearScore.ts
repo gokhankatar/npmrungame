@@ -45,12 +45,27 @@ export function emptyYearTrophies(): YearTrophyCounts {
   return { bronze: 0, silver: 0, gold: 0, platinum: 0 };
 }
 
-function gradeFromScore(score: number): PsnYearScoreResult["grade"] {
+export function gradeFromScore(score: number): PsnYearScoreResult["grade"] {
   if (score >= 90) return "S";
   if (score >= 80) return "A";
   if (score >= 65) return "B";
   if (score >= 45) return "C";
   return "D";
+}
+
+/** Keşfet / profil — sadece S–D; bozuk "0" vb. yok say */
+export function normalizePlayerCardGrade(
+  grade: unknown,
+  score?: number | null
+): PsnYearScoreResult["grade"] | null {
+  const g = String(grade || "")
+    .trim()
+    .toUpperCase();
+  if (/^[SABCD]$/.test(g)) return g as PsnYearScoreResult["grade"];
+  if (score != null && Number.isFinite(score) && score > 0) {
+    return gradeFromScore(Number(score));
+  }
+  return null;
 }
 
 /**
@@ -99,10 +114,18 @@ export function scoreCombinedYear(opts: {
   steamGames: number;
   psnHours: number;
   psnGames: number;
+  xboxHours?: number;
+  xboxGames?: number;
   trophies: YearTrophyCounts;
 }): PsnYearScoreResult {
-  const hours = Math.max(0, opts.steamHours) + Math.max(0, opts.psnHours);
-  const games = Math.max(0, opts.steamGames) + Math.max(0, opts.psnGames);
+  const hours =
+    Math.max(0, opts.steamHours) +
+    Math.max(0, opts.psnHours) +
+    Math.max(0, opts.xboxHours || 0);
+  const games =
+    Math.max(0, opts.steamGames) +
+    Math.max(0, opts.psnGames) +
+    Math.max(0, opts.xboxGames || 0);
   return scorePsnYear({
     yearHours: hours,
     gamesTouched: games,

@@ -596,6 +596,28 @@ const yearScoreGradeLabel = computed(() => {
   return tx("panel.psn.cardGradeD");
 });
 
+/** Keşfet sıralaması — kütüphane gelince kart puanını profile yaz (kart indirmeden de) */
+watch(
+  () =>
+    [
+      steamLinked.value,
+      library.value.length,
+      yearScore.value.score,
+      yearScore.value.grade,
+      cardYear.value,
+    ] as const,
+  async ([linked, count, score]) => {
+    const uid = String(user.value?.uid || "").trim();
+    if (!linked || !count || !uid || !$firestore || !(score > 0)) return;
+    await persistPlayerCardScore($firestore as any, uid, {
+      score: yearScore.value.score,
+      grade: yearScore.value.grade,
+      year: cardYear.value,
+      source: "steam",
+    });
+  }
+);
+
 const cardPersona = computed(
   () => summary.value?.personaname || tx("panel.steam.title")
 );

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
+import { addDoc, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { usePsnAuth } from "~/composables/usePsnAuth";
 import { namesLikelyMatch } from "~/utils/steamMatch";
@@ -38,7 +38,6 @@ const suggestions = ref<WishItem[]>([]);
 const dismissed = ref<Set<string>>(new Set());
 const panelHidden = ref(false);
 const hasLoaded = ref(false);
-const toPlayGames = ref<any[]>([]);
 const coverGaveUp = ref<Record<string, boolean>>({});
 
 function dismissKey(uid: string) {
@@ -82,10 +81,7 @@ function matchesGame(g: any, item: WishItem) {
 }
 
 function alreadyListed(item: WishItem) {
-  return (
-    props.radarGames.some((g) => matchesGame(g, item)) ||
-    toPlayGames.value.some((g) => matchesGame(g, item))
-  );
+  return props.radarGames.some((g) => matchesGame(g, item));
 }
 
 const visible = computed(() =>
@@ -93,21 +89,6 @@ const visible = computed(() =>
     (s) => !dismissed.value.has(s.productId) && !alreadyListed(s)
   )
 );
-
-async function loadToPlay(uid: string) {
-  if (!$firestore) {
-    toPlayGames.value = [];
-    return;
-  }
-  try {
-    const snap = await getDocs(
-      gamesCollection($firestore, uid, "to_play_games")
-    );
-    toPlayGames.value = snap.docs.map((d) => d.data());
-  } catch {
-    toPlayGames.value = [];
-  }
-}
 
 function toPayload(item: WishItem) {
   return {
@@ -135,15 +116,7 @@ async function persistOne(item: WishItem) {
     return true;
   }
   const payload = toPayload(item);
-  await addDoc(gamesCollection($firestore, uid, "to_play_games"), payload);
-  toPlayGames.value = [
-    ...toPlayGames.value,
-    {
-      name: item.name,
-      psnProductId: item.productId,
-      id: `psn_${item.productId}`,
-    },
-  ];
+  await addDoc(gamesCollection($firestore, uid, "upcoming_games"), payload);
   removeSuggestion(item.productId);
   return true;
 }
@@ -215,8 +188,6 @@ async function loadSuggestions() {
   errorMsg.value = "";
   loadDismissed(uid);
   loadPanelHidden(uid);
-  await loadToPlay(uid);
-
   try {
     const res = await $fetch<{
       success?: boolean;
@@ -256,6 +227,15 @@ const suggestCount = computed(() => visible.value.length);
 const showReveal = computed(
   () => panelHidden.value && suggestCount.value > 0
 );
+/** Öneri yoksa boş “istek listesi yok” kartını gösterme */
+const showPanelShell = computed(
+  () =>
+    psnLinked.value &&
+    (loading.value ||
+      visible.value.length > 0 ||
+      showReveal.value ||
+      (!!errorMsg.value && hasLoaded.value))
+);
 
 watch(
   () => [psnLinked.value, props.radarGames.length] as const,
@@ -270,7 +250,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="psnLinked" class="pws-wrap">
+  <div v-if="showPanelShell" class="pws-wrap">
     <button
       v-if="showReveal"
       type="button"
@@ -387,19 +367,6 @@ watch(
           </div>
         </li>
       </ul>
-
-      <div v-else-if="hasLoaded" class="pws__empty">
-        <p>{{ tx("panel.psnWishSuggest.empty") }}</p>
-        <button
-          type="button"
-          class="pws__btn pws__btn--primary"
-          :disabled="loading"
-          @click="loadSuggestions"
-        >
-          <v-icon icon="mdi-refresh" size="16" />
-          {{ tx("panel.psnWishSuggest.rescan") }}
-        </button>
-      </div>
     </section>
   </div>
 </template>

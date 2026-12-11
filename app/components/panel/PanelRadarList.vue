@@ -19,10 +19,12 @@
     >
       <div class="panel-radar__media">
         <img
-          :src="resolveGameCardImage(item)"
+          :key="`${itemKey(item)}-${coverFailIndex[itemKey(item)] || 0}`"
+          :src="coverSrc(item)"
           :alt="item.name"
           class="panel-radar__img"
           loading="lazy"
+          @error="onCoverError(item)"
         />
         <div class="panel-radar__media-fade" aria-hidden="true" />
         <div
@@ -128,7 +130,7 @@
 import {
   formatGameGenreLabels,
   getUniquePlatformIcons,
-  resolveGameCardImage,
+  resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
 import { useSharedCountdownClock } from "~/composables/useLiveReleaseCountdown";
 import {
@@ -157,6 +159,28 @@ const props = withDefaults(
     bulkDeleteMode: false,
   }
 );
+
+const coverFailIndex = ref<Record<string, number>>({});
+
+function itemKey(item: any) {
+  return String(item?.firestoreId || item?.id || item?.steamAppId || item?.name || "");
+}
+
+function coverSrc(item: any) {
+  const list = resolveGameCardImageCandidates(item);
+  if (!list.length) return "";
+  const idx = coverFailIndex.value[itemKey(item)] || 0;
+  return list[Math.min(idx, list.length - 1)] || "";
+}
+
+function onCoverError(item: any) {
+  const key = itemKey(item);
+  const list = resolveGameCardImageCandidates(item);
+  const cur = coverFailIndex.value[key] || 0;
+  if (cur < list.length - 1) {
+    coverFailIndex.value = { ...coverFailIndex.value, [key]: cur + 1 };
+  }
+}
 
 const isItemSelected = (item: any) => props.isSelected?.(item) ?? false;
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
+import { addDoc, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
 import { gamesCollection } from "~/utils/channelOwnerGames";
@@ -36,7 +36,6 @@ const suggestions = ref<WishItem[]>([]);
 const dismissed = ref<Set<number>>(new Set());
 const panelHidden = ref(false);
 const hasLoaded = ref(false);
-const toPlayGames = ref<any[]>([]);
 
 const steamId = computed(() => String(_store.user?.steamId || "").trim());
 const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
@@ -116,10 +115,7 @@ function matchesGame(g: any, item: WishItem) {
 }
 
 function alreadyListed(item: WishItem) {
-  return (
-    props.radarGames.some((g) => matchesGame(g, item)) ||
-    toPlayGames.value.some((g) => matchesGame(g, item))
-  );
+  return props.radarGames.some((g) => matchesGame(g, item));
 }
 
 const visible = computed(() =>
@@ -128,30 +124,26 @@ const visible = computed(() =>
   )
 );
 
-async function loadToPlay(uid: string) {
-  if (!$firestore) {
-    toPlayGames.value = [];
-    return;
-  }
-  try {
-    const snap = await getDocs(
-      gamesCollection($firestore, uid, "to_play_games")
-    );
-    toPlayGames.value = snap.docs.map((d) => d.data());
-  } catch {
-    toPlayGames.value = [];
-  }
-}
-
 function toPayload(item: WishItem) {
-  const portrait = `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${item.appId}/library_600x900.jpg`;
+  const covers = coverCandidates(item);
+  const header =
+    item.headerUrl ||
+    covers.find((u) => /\/header\.jpg/i.test(u)) ||
+    covers[0] ||
+    "";
+  // TBA / duyuru oyunlarında library_600x900 çoğu zaman 404 — header önce
+  const portrait =
+    covers.find((u) => /library_600x900/i.test(u)) ||
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${item.appId}/library_600x900.jpg`;
+  const best = header || portrait;
   return {
     id: `steam_${item.appId}`,
     name: item.name,
     steamAppId: item.appId,
-    cover_image: portrait,
-    background_image: item.headerUrl || portrait,
-    headerUrl: item.headerUrl,
+    cover_image: best,
+    background_image: header || best,
+    headerUrl: header || best,
+    coverUrls: covers,
     source: "steam_wishlist_suggest",
     released: null,
     priority: item.priority,
@@ -168,11 +160,7 @@ async function persistOne(item: WishItem) {
     return true;
   }
   const payload = toPayload(item);
-  await addDoc(gamesCollection($firestore, uid, "to_play_games"), payload);
-  toPlayGames.value = [
-    ...toPlayGames.value,
-    { name: item.name, steamAppId: item.appId, id: `steam_${item.appId}` },
-  ];
+  await addDoc(gamesCollection($firestore, uid, "upcoming_games"), payload);
   removeSuggestion(item.appId);
   return true;
 }
@@ -241,7 +229,6 @@ async function loadSuggestions() {
   errorMsg.value = "";
   loadDismissed(uid);
   loadPanelHidden(uid);
-  await loadToPlay(uid);
 
   try {
     const res = await $fetch<{
@@ -278,6 +265,15 @@ const suggestCount = computed(() => visible.value.length);
 const showReveal = computed(
   () => panelHidden.value && suggestCount.value > 0
 );
+/** Öneri yoksa boş “istek listesi yok” kartını gösterme */
+const showPanelShell = computed(
+  () =>
+    steamLinked.value &&
+    (loading.value ||
+      visible.value.length > 0 ||
+      showReveal.value ||
+      (!!errorMsg.value && hasLoaded.value))
+);
 
 watch(
   () => [steamLinked.value, props.radarGames.length] as const,
@@ -292,7 +288,7 @@ watch(
 </script>
 
 <template>
-  <div v-if="steamLinked" class="sws-wrap">
+  <div v-if="showPanelShell" class="sws-wrap">
     <button
       v-if="showReveal"
       type="button"
@@ -401,19 +397,6 @@ watch(
           </div>
         </li>
       </ul>
-
-      <div v-else-if="hasLoaded" class="sws__empty">
-        <p>{{ tx("panel.steamWishSuggest.empty") }}</p>
-        <button
-          type="button"
-          class="sws__btn sws__btn--primary"
-          :disabled="loading"
-          @click="loadSuggestions"
-        >
-          <v-icon icon="mdi-refresh" size="16" />
-          {{ tx("panel.steamWishSuggest.rescan") }}
-        </button>
-      </div>
     </section>
   </div>
 </template>

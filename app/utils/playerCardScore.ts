@@ -5,6 +5,7 @@ import {
   updateDoc,
   type Firestore,
 } from "firebase/firestore";
+import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
 
 export type PlayerCardScoreSource = "combined" | "steam" | "psn" | "xbox";
 
@@ -51,7 +52,7 @@ export async function persistPlayerCardScore(
 
     await updateDoc(ref, {
       playerCardScore: score,
-      playerCardGrade: String(payload.grade || "").trim() || null,
+      playerCardGrade: normalizePlayerCardGrade(payload.grade, score),
       playerCardYear: year,
       playerCardSource: payload.source,
       playerCardUpdatedAt: serverTimestamp(),

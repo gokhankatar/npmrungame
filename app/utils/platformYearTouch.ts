@@ -5,7 +5,12 @@ export type PlatformYearSlice = {
   gamesTouched: number;
 };
 
-export type PlatformYearLeader = "steam" | "psn" | "tie" | "none";
+export type PlatformYearLeader =
+  | "steam"
+  | "psn"
+  | "xbox"
+  | "tie"
+  | "none";
 
 export function calendarYearBounds(year = new Date().getFullYear()) {
   const startMs = new Date(year, 0, 1).getTime();
@@ -104,15 +109,29 @@ export function xboxYearTouch(
 
 export function pickPlatformYearLeader(
   steam: PlatformYearSlice,
-  psn: PlatformYearSlice
+  psn: PlatformYearSlice,
+  xbox: PlatformYearSlice = { hoursApprox: 0, gamesTouched: 0 }
 ): PlatformYearLeader {
-  const s = steam.hoursApprox;
-  const p = psn.hoursApprox;
-  if (s <= 0 && p <= 0) {
-    if (steam.gamesTouched <= 0 && psn.gamesTouched <= 0) return "none";
-    if (steam.gamesTouched === psn.gamesTouched) return "tie";
-    return steam.gamesTouched > psn.gamesTouched ? "steam" : "psn";
+  const entries: Array<{
+    id: Exclude<PlatformYearLeader, "tie" | "none">;
+    hours: number;
+    games: number;
+  }> = [
+    { id: "steam", hours: steam.hoursApprox, games: steam.gamesTouched },
+    { id: "psn", hours: psn.hoursApprox, games: psn.gamesTouched },
+    { id: "xbox", hours: xbox.hoursApprox, games: xbox.gamesTouched },
+  ];
+
+  const withHours = entries.filter((e) => e.hours > 0);
+  if (!withHours.length) {
+    const withGames = entries.filter((e) => e.games > 0);
+    if (!withGames.length) return "none";
+    const maxG = Math.max(...withGames.map((e) => e.games));
+    const tops = withGames.filter((e) => e.games === maxG);
+    return tops.length === 1 ? tops[0]!.id : "tie";
   }
-  if (s === p) return "tie";
-  return s > p ? "steam" : "psn";
+
+  const maxH = Math.max(...withHours.map((e) => e.hours));
+  const tops = withHours.filter((e) => e.hours === maxH);
+  return tops.length === 1 ? tops[0]!.id : "tie";
 }
