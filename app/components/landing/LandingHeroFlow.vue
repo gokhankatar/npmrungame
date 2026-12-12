@@ -63,7 +63,7 @@ const outX = [17, 50, 83];
       <span class="flow__ring flow__ring--1" />
       <span class="flow__ring flow__ring--2" />
       <img
-        src="/media/brand/channel-avatar.jpg"
+        src="/media/brand/oyuntakip-logo.png"
         alt=""
         class="flow__logo"
         width="64"

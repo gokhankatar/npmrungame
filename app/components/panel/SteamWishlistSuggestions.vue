@@ -4,6 +4,7 @@ import { useAppLocale } from "~/composables/useAppLocale";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
 import { gamesCollection } from "~/utils/channelOwnerGames";
 import store from "~/store/store";
+import { useSuggestionDismissals } from "~/composables/useSuggestionDismissals";
 
 type WishItem = {
   appId: number;
@@ -27,6 +28,7 @@ const emit = defineEmits<{
 const { $firestore } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
+const dismissals = useSuggestionDismissals();
 
 const loading = ref(false);
 const addingId = ref<number | null>(null);
@@ -93,6 +95,13 @@ function loadDismissed(uid: string) {
 
 function saveDismissed(uid: string) {
   localStorage.setItem(dismissKey(uid), JSON.stringify([...dismissed.value]));
+}
+
+/** Başka cihaz / PWA’da kaldırılanları hesaptan al, yerelleri hesaba yaz */
+async function syncDismissed(uid: string) {
+  const merged = await dismissals.merge("steam", dismissed.value);
+  dismissed.value = new Set(merged.map(Number).filter((n) => n > 0));
+  saveDismissed(uid);
 }
 
 function loadPanelHidden(uid: string) {
@@ -205,6 +214,7 @@ function removeSuggestion(appId: number) {
   dismissed.value.add(appId);
   suggestions.value = suggestions.value.filter((s) => s.appId !== appId);
   if (uid) saveDismissed(uid);
+  void dismissals.push("steam", [appId]);
 }
 
 function hidePanel() {
@@ -236,6 +246,7 @@ async function loadSuggestions() {
       message?: string;
       data?: { items?: WishItem[] };
     }>("/api/steam/wishlist", { query: { steamId: steamId.value } });
+    await syncDismissed(uid);
 
     const items = (res?.data?.items || []).filter(
       (s) =>

@@ -78,7 +78,7 @@ const checklist = [
     <header class="guide__nav">
       <NuxtLink to="/" class="guide__brand" aria-label="npmrungame anasayfa">
         <img
-          src="/media/brand/channel-avatar.jpg"
+          src="/media/brand/oyuntakip-logo.png"
           alt=""
           width="40"
           height="40"

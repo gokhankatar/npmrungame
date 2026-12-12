@@ -7,6 +7,9 @@ import {
   sendPasswordResetEmail,
   confirmPasswordReset,
   verifyPasswordResetCode,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
+  updatePassword,
 } from "firebase/auth";
 import {
   collection,
@@ -395,6 +398,50 @@ export function useFirebaseAuth() {
     }
   }
 
+  /** Hesapta email/şifre ile giriş tanımlı mı (Google-only hesaplarda yok) */
+  function hasPasswordProvider() {
+    const u = $auth?.currentUser;
+    return !!u?.providerData?.some((p) => p.providerId === "password");
+  }
+
+  /**
+   * Giriş yapmış kullanıcının şifresini değiştirir.
+   * Önce mevcut şifreyle yeniden doğrular (reauthenticate), sonra günceller.
+   */
+  async function changePassword(currentPassword: string, newPassword: string) {
+    error.value = "";
+    pending.value = true;
+    try {
+      const u = $auth?.currentUser;
+      if (!u || !u.email) {
+        const err = new Error("Oturum bulunamadı. Tekrar giriş yap.");
+        (err as any).code = "auth/no-current-user";
+        throw err;
+      }
+      const cred = EmailAuthProvider.credential(u.email, currentPassword);
+      await reauthenticateWithCredential(u, cred);
+      await updatePassword(u, newPassword);
+    } catch (e: any) {
+      const code = e?.code as string | undefined;
+      if (
+        code === "auth/wrong-password" ||
+        code === "auth/invalid-credential"
+      ) {
+        error.value = "Mevcut şifre hatalı";
+      } else if (code === "auth/requires-recent-login") {
+        error.value = "Güvenlik için çıkış yapıp tekrar giriş yap, sonra dene";
+      } else {
+        error.value = firebaseErrorMessage(
+          code,
+          e?.message || "Şifre güncellenemedi"
+        );
+      }
+      throw e;
+    } finally {
+      pending.value = false;
+    }
+  }
+
   return {
     pending,
     pendingGoogle,
@@ -406,5 +453,7 @@ export function useFirebaseAuth() {
     verifyResetCode,
     completePasswordReset,
     isEmailRegistered,
+    hasPasswordProvider,
+    changePassword,
   };
 }

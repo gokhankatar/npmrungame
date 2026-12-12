@@ -18,7 +18,14 @@ const items = [
     <div class="ban__glow" aria-hidden="true" />
 
     <div class="ban__center">
-      <LandingOyunTakipLogo />
+      <img
+        src="/media/brand/oyuntakip-logo.png"
+        alt="Oyun Takip logosu"
+        class="ban__logo"
+        width="180"
+        height="180"
+        loading="lazy"
+      />
       <p class="ban__sub">Deneyimini keşfet</p>
     </div>
 
@@ -95,6 +102,14 @@ const items = [
   justify-items: center;
   gap: 0.35rem;
   text-align: center;
+}
+
+.ban__logo {
+  width: clamp(8rem, 22vw, 11.5rem);
+  height: auto;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  filter: drop-shadow(0 0 28px rgb(52 211 153 / 0.4));
 }
 
 .ban__sub {

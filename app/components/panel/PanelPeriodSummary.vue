@@ -960,6 +960,17 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
         grade: yearCardScore.value.grade,
         year: yearCardYear.value,
         source: "combined",
+        rank: {
+          platinum: yearCardScoreTrophies.value.platinum,
+          gold: yearCardScoreTrophies.value.gold,
+          silver: yearCardScoreTrophies.value.silver,
+          bronze: yearCardScoreTrophies.value.bronze,
+          hours: yearCardHoursTotal.value,
+          games: yearCardGamesTotal.value,
+          platforms: [steamYear.value, psnYear.value, xboxYear.value].filter(
+            (s) => s.hoursApprox > 0 || s.gamesTouched > 0
+          ).length,
+        },
       });
     }
     await deliverYearCard(dataUrl, yearCardShareMode.value);
@@ -1068,7 +1079,7 @@ async function shareCard() {
         <header class="pps-poster__head">
           <div class="pps-poster__brand-row">
             <img
-              src="/media/brand/channel-avatar.jpg"
+              src="/media/brand/oyuntakip-logo.png"
               alt=""
               class="pps-poster__logo"
             />
@@ -1346,7 +1357,7 @@ async function shareCard() {
         </div>
         <div class="pps-export__content">
           <div class="pps-export__brand">
-            <img src="/media/brand/channel-avatar.jpg" alt="" />
+            <img src="/media/brand/oyuntakip-logo.png" alt="" />
             <span>npmrungame</span>
           </div>
           <div class="pps-export__who">

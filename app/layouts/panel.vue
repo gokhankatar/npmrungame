@@ -156,7 +156,7 @@ watch(rail, () => {
       </button>
 
       <NuxtLink to="/dashboard" class="panel-brand panel-brand--bar">
-        <img src="/media/brand/channel-avatar.jpg" alt="" class="panel-brand__logo" />
+        <img src="/media/brand/oyuntakip-logo.png" alt="" class="panel-brand__logo" />
         <span class="panel-brand__wordmark">
           <span class="panel-brand__title">{{ tx("panel.brand") }}</span>
           <span class="panel-brand__sub">{{ tx("panel.brand.sub") }}</span>

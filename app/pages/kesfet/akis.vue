@@ -137,7 +137,7 @@ onMounted(() => {
     <header class="akis__nav">
       <NuxtLink to="/" class="akis__brand" aria-label="npmrungame anasayfa">
         <img
-          src="/media/brand/channel-avatar.jpg"
+          src="/media/brand/oyuntakip-logo.png"
           alt=""
           class="akis__logo"
           width="40"

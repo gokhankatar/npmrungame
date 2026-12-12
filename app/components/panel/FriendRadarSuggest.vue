@@ -7,6 +7,7 @@ import { gamesCollection } from "~/utils/channelOwnerGames";
 import { extractSteamAppId, namesLikelyMatch, normalizeGameName } from "~/utils/steamMatch";
 import { logPanelActivity } from "~/utils/panelActivity";
 import store from "~/store/store";
+import { useSuggestionDismissals } from "~/composables/useSuggestionDismissals";
 
 type FriendGame = {
   key: string;
@@ -36,6 +37,8 @@ const { tx } = useAppLocale();
 const _store = store();
 const { friends, loading: friendsLoading, refresh: refreshFriends } =
   useFriendInbox();
+
+const dismissals = useSuggestionDismissals();
 
 const loading = ref(false);
 const hasLoaded = ref(false);
@@ -70,6 +73,13 @@ function saveDismissed(id: string) {
     dismissStoreKey(id),
     JSON.stringify([...dismissed.value])
   );
+}
+
+/** Başka cihaz / PWA’da kaldırılanları hesaptan al, yerelleri hesaba yaz */
+async function syncDismissed(id: string) {
+  const merged = await dismissals.merge("friend", dismissed.value);
+  dismissed.value = new Set(merged);
+  saveDismissed(id);
 }
 
 function loadPanelHidden(id: string) {
@@ -108,7 +118,9 @@ function cover(g: Record<string, any>) {
 }
 
 const visible = computed(() =>
-  suggestions.value.filter((s) => !dismissed.value.has(s.key))
+  suggestions.value.filter(
+    (s) => !dismissed.value.has(s.key) && !matchesMine(s.game)
+  )
 );
 
 const groups = computed((): FriendGroup[] => {
@@ -213,6 +225,7 @@ function removeSuggestion(key: string) {
   dismissed.value.add(key);
   suggestions.value = suggestions.value.filter((s) => s.key !== key);
   if (uid.value) saveDismissed(uid.value);
+  void dismissals.push("friend", [key]);
 }
 
 function hidePanel() {
@@ -249,6 +262,7 @@ async function loadSuggestions() {
   loadPanelHidden(uid.value);
 
   try {
+    await syncDismissed(uid.value);
     await refreshFriends();
     const friendList = friends.value.slice(0, 8);
     if (!friendList.length) {

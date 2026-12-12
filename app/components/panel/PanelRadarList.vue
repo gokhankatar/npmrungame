@@ -94,6 +94,78 @@
             size="18"
           />
         </div>
+
+        <div v-if="priceRows(item).length" class="panel-radar__prices">
+          <component
+            :is="p.url ? 'a' : 'span'"
+            v-for="p in priceRows(item)"
+            :key="p.store"
+            class="panel-radar__price"
+            :class="{
+              'panel-radar__price--sale': p.discountPct > 0,
+              'panel-radar__price--best': p.best,
+              'panel-radar__price--approx': p.approx,
+            }"
+            :title="p.tip || undefined"
+            v-bind="
+              p.url
+                ? {
+                    href: p.url,
+                    target: '_blank',
+                    rel: 'noopener noreferrer',
+                  }
+                : {}
+            "
+            @click.stop
+          >
+            <span v-if="p.best" class="panel-radar__best" aria-label="En uygun fiyat">
+              <v-icon icon="mdi-fire" size="13" />
+            </span>
+            <svg
+              v-if="p.store === 'epic'"
+              class="panel-radar__epic"
+              viewBox="0 0 24 24"
+              width="16"
+              height="16"
+              aria-hidden="true"
+            >
+              <path
+                fill="currentColor"
+                d="M3.5 1.5h17a1 1 0 0 1 1 1v14.2a1.6 1.6 0 0 1-.7 1.3l-8.2 4.6a1.4 1.4 0 0 1-1.2 0L3.2 18a1.6 1.6 0 0 1-.7-1.3V2.5a1 1 0 0 1 1-1Z"
+              />
+              <text
+                x="12"
+                y="9.6"
+                text-anchor="middle"
+                font-family="Arial, Helvetica, sans-serif"
+                font-size="5.4"
+                font-weight="900"
+                letter-spacing="0.2"
+                fill="#0b0f14"
+              >EPIC</text>
+              <text
+                x="12"
+                y="15.2"
+                text-anchor="middle"
+                font-family="Arial, Helvetica, sans-serif"
+                font-size="4"
+                font-weight="900"
+                letter-spacing="0.1"
+                fill="#0b0f14"
+              >GAMES</text>
+            </svg>
+            <v-icon v-else :icon="p.icon" size="16" />
+            <span class="panel-radar__price-store">{{ p.label }}</span>
+            <span
+              v-if="p.discountPct > 0"
+              class="panel-radar__price-badge"
+            >-%{{ p.discountPct }}</span>
+            <s v-if="p.initialText" class="panel-radar__price-old">
+              {{ p.initialText }}
+            </s>
+            <strong class="panel-radar__price-now">{{ p.finalText }}</strong>
+          </component>
+        </div>
       </div>
 
       <div
@@ -134,6 +206,10 @@ import {
 } from "~/composables/data/handleData";
 import { useSharedCountdownClock } from "~/composables/useLiveReleaseCountdown";
 import {
+  radarGameKey,
+  type RadarStorePrice,
+} from "~/composables/useRadarPrices";
+import {
   formatReleaseDate,
   getCountdownHeadline,
   getDateParts,
@@ -148,6 +224,8 @@ const props = withDefaults(
     arr: any[];
     loading?: boolean;
     onDeleteClick?: (item: any) => void;
+    /** radarGameKey → mağaza fiyatları */
+    prices?: Record<string, RadarStorePrice[]>;
     skeletonCount?: number;
     bulkDeleteMode?: boolean;
     isSelected?: (item: any) => boolean;
@@ -235,13 +313,66 @@ const countdownTone = (item: any): "soon" | "mid" | "far" | "past" => {
 
 const fullDateLabel = (item: any) => {
   const iso = releaseIso(item);
-  if (!iso) return "Çıkış tarihi belli değil (TBA)";
+  if (!iso) return "Çıkış tarihi belli değil";
   return formatReleaseDate(iso);
 };
 
 const genreLabels = (item: any) => {
   const line = formatGameGenreLabels(item.genres, 3);
   return line ? line.split(" - ").filter(Boolean) : [];
+};
+
+const STORE_ICON: Record<string, string> = {
+  steam: "mdi-steam",
+  epic: "mdi-alpha-e-box-outline",
+  gog: "mdi-alpha-g-box-outline",
+  microsoft: "mdi-microsoft-xbox",
+  psn: "mdi-sony-playstation",
+  ubisoft: "mdi-alpha-u-box-outline",
+  ea: "mdi-alpha-e-box-outline",
+  battlenet: "mdi-sword-cross",
+};
+const STORE_ORDER = ["steam", "epic", "microsoft", "psn", "gog"];
+
+const fmtRate = (n: number) =>
+  n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/**
+ * En ucuz fiyat başta. TL karşılığı bilinmeyenler (null) sona gider;
+ * eşit fiyatta mağaza sırası korunur. En az 2 karşılaştırılabilir fiyat
+ * varsa ve hepsi aynı değilse en ucuz olan "En uygun" rozeti alır.
+ */
+const priceRows = (item: any) => {
+  const rows = [...(props.prices?.[radarGameKey(item)] ?? [])].sort((a, b) => {
+    const pa = a.amountTry ?? Number.POSITIVE_INFINITY;
+    const pb = b.amountTry ?? Number.POSITIVE_INFINITY;
+    if (pa !== pb) return pa - pb;
+    const ia = STORE_ORDER.indexOf(a.store);
+    const ib = STORE_ORDER.indexOf(b.store);
+    return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+  });
+  const known = rows.filter((r) => r.amountTry != null);
+  const min = known.length ? (known[0]!.amountTry as number) : null;
+  const showBest =
+    known.length >= 2 && known.some((r) => (r.amountTry as number) > (min as number));
+
+  return rows.map((p) => {
+    const best = showBest && p.amountTry != null && p.amountTry === min;
+    const tips: string[] = [];
+    if (p.approx && p.fxRate) {
+      tips.push(
+        `Yaklaşık TL fiyatı: ${p.label} fiyatı dolar olarak geliyor, güncel döviz kuruyla (1 USD ≈ ${fmtRate(p.fxRate)} TL) TL’ye çevrildi. Gerçek ödeme tutarı farklı olabilir.`
+      );
+    }
+    if (best) tips.push("Bu oyun için bulunan en uygun fiyat.");
+    if (p.url) tips.push(`${p.label} mağaza sayfasını aç`);
+    return {
+      ...p,
+      best,
+      tip: tips.join(" · "),
+      icon: STORE_ICON[p.store] || "mdi-storefront-outline",
+    };
+  });
 };
 
 const platformIcons = (item: any) =>
@@ -593,6 +724,93 @@ const platformIcons = (item: any) =>
 
 .panel-radar__platforms {
   color: var(--panel-muted, #94a3b8);
+}
+
+.panel-radar__prices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.7rem 0.4rem;
+  padding-top: 0.3rem;
+  margin-top: 0.15rem;
+}
+
+.panel-radar__price--approx .panel-radar__price-now {
+  cursor: help;
+}
+
+.panel-radar__best {
+  position: absolute;
+  top: -0.5rem;
+  right: -0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 50%;
+  color: #fff;
+  background: linear-gradient(145deg, #fb923c, #ef4444);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  pointer-events: none;
+}
+
+.panel-radar__price {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 0.7rem;
+  font-size: 0.8rem;
+  color: var(--panel-text, #e8eef7);
+  text-decoration: none;
+  background: var(--panel-soft, rgb(0 0 0 / 0.28));
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  transition:
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.panel-radar__price:hover {
+  border-color: rgb(105 240 174 / 0.45);
+}
+
+.panel-radar__epic {
+  flex-shrink: 0;
+  color: var(--panel-text, #e8eef7);
+}
+
+.panel-radar__price-store {
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.panel-radar__price-now {
+  font-weight: 900;
+}
+
+.panel-radar__price-old {
+  font-size: 0.72rem;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.panel-radar__price-badge {
+  padding: 0.05rem 0.4rem;
+  border-radius: 0.4rem;
+  font-size: 0.7rem;
+  font-weight: 900;
+  color: #052e16;
+  background: #4ade80;
+}
+
+.panel-radar__price--sale {
+  border-color: rgb(74 222 128 / 0.45);
+  background: rgb(74 222 128 / 0.1);
+}
+
+.panel-radar__price--best {
+  border-color: rgb(251 146 60 / 0.7);
+  background: rgb(251 146 60 / 0.1);
 }
 
 .panel-radar__tag {

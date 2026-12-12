@@ -160,12 +160,12 @@ const features = [
         height="1080"
       />
       <div class="land__veil" />
-    </div>
+          </div>
 
     <header class="land__nav" :class="{ 'land__nav--open': navOpen }">
       <NuxtLink to="/" class="land__brand" aria-label="npmrungame anasayfa">
         <img
-          src="/media/brand/channel-avatar.jpg"
+          src="/media/brand/oyuntakip-logo.png"
           alt=""
           class="land__logo"
           width="40"
@@ -218,7 +218,7 @@ const features = [
       <div class="land__nav-sheet__head">
         <NuxtLink to="/" class="land__brand" @click="closeNav">
           <img
-            src="/media/brand/channel-avatar.jpg"
+            src="/media/brand/oyuntakip-logo.png"
             alt=""
             class="land__logo"
             width="40"
@@ -311,8 +311,8 @@ const features = [
             <v-icon icon="mdi-compass-outline" size="18" />
             <span class="land__btn-label">Keşfet</span>
           </NuxtLink>
-        </div>
-        </div>
+                </div>
+              </div>
         <div class="land__hero-visual">
           <LandingHeroFlow />
         </div>
@@ -342,7 +342,7 @@ const features = [
             <div class="land__card-body">
               <h3>{{ f.title }}</h3>
               <p>{{ f.text }}</p>
-            </div>
+              </div>
             <span class="land__card-arrow" aria-hidden="true">
               <v-icon icon="mdi-arrow-right" size="18" />
             </span>
@@ -409,7 +409,7 @@ const features = [
                 }}</span>
               </span>
             </a>
-          </div>
+              </div>
 
           <div
             v-if="shorts.length"
@@ -465,7 +465,7 @@ const features = [
         <div class="land__foot-brand">
           <NuxtLink to="/" class="land__foot-logo" aria-label="npmrungame anasayfa">
             <img
-              src="/media/brand/channel-avatar.jpg"
+              src="/media/brand/oyuntakip-logo.png"
               alt=""
               width="44"
               height="44"
@@ -475,8 +475,8 @@ const features = [
           <p>
             Oyun takip uygulaması — oyunlar, başarımlar, oynama süreleri ve Steam tek
             yerde.
-          </p>
-        </div>
+            </p>
+          </div>
 
         <div class="land__foot-cols">
           <div class="land__foot-col">
@@ -484,7 +484,7 @@ const features = [
             <NuxtLink to="/kesfet">Oyuncular</NuxtLink>
             <NuxtLink to="/top-9">Top 9</NuxtLink>
             <NuxtLink to="/basla">Başla</NuxtLink>
-          </div>
+        </div>
           <div class="land__foot-col">
             <h4>Kaynaklar</h4>
             <NuxtLink to="/rehber">Rehber</NuxtLink>
@@ -500,7 +500,16 @@ const features = [
         <div class="land__foot-bar-left">
           <span>© {{ new Date().getFullYear() }} npmrungame</span>
           <span class="land__foot-bar-dot" aria-hidden="true" />
-          <span>Oyun takip · paylaş · izle</span>
+          <span>
+            <a
+              href="https://gokhankatar.dev"
+              class="land__foot-author"
+              target="_blank"
+              rel="noopener"
+              >Gökhan Katar</a
+            >
+            tarafından geliştirildi
+          </span>
         </div>
         <nav class="land__foot-legal" aria-label="Yasal linkler">
           <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
@@ -616,9 +625,9 @@ main,
 .land__logo {
   width: 2.35rem;
   height: 2.35rem;
-  border-radius: 0.65rem;
+  border-radius: 50%;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 0;
 }
 
 .land__nav-links {
@@ -1427,8 +1436,18 @@ main,
 
 .land__foot-cols {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1.5rem 2rem;
+  /* Sütunlar içeriğe göre daralır; en sağ sütunun sağ kenarı alttaki
+     "Çerezler" ile aynı hizada biter */
+  grid-template-columns: repeat(2, max-content);
+  justify-content: end;
+  gap: 1.5rem 3.5rem;
+}
+
+@media (max-width: 720px) {
+  .land__foot-cols {
+    justify-content: start;
+    gap: 1.5rem 2.5rem;
+  }
 }
 
 .land__foot-col {
@@ -1481,6 +1500,17 @@ main,
   flex-wrap: wrap;
   align-items: center;
   gap: 0.55rem 0.75rem;
+}
+
+.land__foot-author {
+  color: var(--land-accent, #34d399);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.land__foot-author:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .land__foot-bar-dot {

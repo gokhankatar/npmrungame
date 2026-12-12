@@ -16,6 +16,12 @@ const guides = [
     title: "Steam gizlilik ayarları",
     text: "İstek listesi, başarımlar ve oyun detaylarını panelde görmek için Public nasıl yapılır.",
   },
+  {
+    to: "/rehber/siralama-algoritmasi",
+    icon: "mdi-trophy-outline",
+    title: "Sıralama algoritması",
+    text: "Keşfet’teki En İyi Oyuncular puanı nasıl hesaplanır: platin, başarım ve platform çarpanı.",
+  },
 ] as const;
 </script>
 
@@ -28,7 +34,7 @@ const guides = [
 
     <header class="guides__nav">
       <NuxtLink to="/" class="guides__brand">
-        <img src="/media/brand/channel-avatar.jpg" alt="" width="40" height="40" />
+        <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
         <span>npmrungame</span>
       </NuxtLink>
       <nav class="guides__nav-links" aria-label="Ana menü">

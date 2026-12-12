@@ -2,7 +2,7 @@ export const SITE_URL = "https://www.npmrungame.com";
 export const SITE_NAME = "npmrungame";
 
 /** WhatsApp / Facebook için önerilen boyut (1200×630) */
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image-v2.jpg`;
+export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image-v3.jpg`;
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 export const OG_IMAGE_ALT =
@@ -67,6 +67,12 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
     title: "Rehberler | npmrungame",
     description:
       "npmrungame paneli rehberleri: Steam gizlilik, istek listesi ve başarımların görünmesi.",
+  },
+  {
+    path: "/rehber/siralama-algoritmasi",
+    title: "Sıralama algoritması nasıl çalışır? | npmrungame",
+    description:
+      "Keşfet En İyi Oyuncular sıralaması: platin, başarım, platform çarpanı, saat ve oyun sayısı puan formülü.",
   },
   {
     path: "/rehber/steam-gizlilik",

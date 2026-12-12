@@ -30,7 +30,7 @@ onUnmounted(() => {
     <header class="t9__nav">
       <NuxtLink to="/" class="t9__brand">
         <img
-          src="/media/brand/channel-avatar.jpg"
+          src="/media/brand/oyuntakip-logo.png"
           alt=""
           width="36"
           height="36"
@@ -68,7 +68,7 @@ onUnmounted(() => {
       <div class="t9__nav-sheet__head">
         <NuxtLink to="/" class="t9__brand" @click="closeNav">
           <img
-            src="/media/brand/channel-avatar.jpg"
+            src="/media/brand/oyuntakip-logo.png"
             alt=""
             width="36"
             height="36"

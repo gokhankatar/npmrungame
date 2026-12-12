@@ -2,7 +2,8 @@
 import { addDoc, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { usePsnAuth } from "~/composables/usePsnAuth";
-import { namesLikelyMatch } from "~/utils/steamMatch";
+import { namesLikelyMatch, normalizeGameName } from "~/utils/steamMatch";
+import { useSuggestionDismissals } from "~/composables/useSuggestionDismissals";
 import { gamesCollection } from "~/utils/channelOwnerGames";
 import store from "~/store/store";
 
@@ -29,6 +30,7 @@ const { $firestore } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
 const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
+const dismissals = useSuggestionDismissals();
 
 const loading = ref(false);
 const addingId = ref<string | null>(null);
@@ -61,6 +63,25 @@ function saveDismissed(uid: string) {
   localStorage.setItem(dismissKey(uid), JSON.stringify([...dismissed.value]));
 }
 
+/** Aynı oyun farklı productId ile gelse de gizli kalsın */
+function nameKey(name: string) {
+  return `name:${normalizeGameName(name)}`;
+}
+
+function isDismissed(item: WishItem) {
+  return (
+    dismissed.value.has(item.productId) ||
+    dismissed.value.has(nameKey(item.name))
+  );
+}
+
+/** Başka cihaz / PWA’da kaldırılanları hesaptan al, yerelleri hesaba yaz */
+async function syncDismissed(uid: string) {
+  const merged = await dismissals.merge("psn", dismissed.value);
+  dismissed.value = new Set(merged);
+  saveDismissed(uid);
+}
+
 function loadPanelHidden(uid: string) {
   try {
     panelHidden.value = localStorage.getItem(panelHiddenKey(uid)) === "1";
@@ -85,9 +106,7 @@ function alreadyListed(item: WishItem) {
 }
 
 const visible = computed(() =>
-  suggestions.value.filter(
-    (s) => !dismissed.value.has(s.productId) && !alreadyListed(s)
-  )
+  suggestions.value.filter((s) => !isDismissed(s) && !alreadyListed(s))
 );
 
 function toPayload(item: WishItem) {
@@ -158,11 +177,14 @@ async function addAllVisible() {
 
 function removeSuggestion(productId: string) {
   const uid = _store.user?.uid;
-  dismissed.value.add(productId);
+  const item = suggestions.value.find((s) => s.productId === productId);
+  const keys = [productId, ...(item ? [nameKey(item.name)] : [])];
+  for (const k of keys) dismissed.value.add(k);
   suggestions.value = suggestions.value.filter(
     (s) => s.productId !== productId
   );
   if (uid) saveDismissed(uid);
+  void dismissals.push("psn", keys);
 }
 
 function hidePanel() {
@@ -199,12 +221,13 @@ async function loadSuggestions() {
       body: { ...authBody(), limit: 24 },
     });
     await persistRefreshed(res.refreshedToken);
+    await syncDismissed(uid);
 
     const items = (res?.data?.items || []).filter(
       (s) =>
         s?.productId &&
         s?.name &&
-        !dismissed.value.has(s.productId) &&
+        !isDismissed(s) &&
         !alreadyListed(s)
     );
     suggestions.value = items.slice(0, 16);

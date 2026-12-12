@@ -266,7 +266,7 @@ import {
   adminNavFooterItems,
   adminNavSections,
 } from "~/utils/Admin";
-import adminLogoImg from "~/assets/img/logo_fixed.webp";
+import adminLogoImg from "~/assets/img/oyuntakip-logo.png";
 
 const _store = store();
 const router = useRouter();

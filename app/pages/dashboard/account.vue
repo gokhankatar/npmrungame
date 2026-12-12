@@ -5,6 +5,7 @@ import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
 import store from "~/store/store";
 import { startSteamOpenIdLink } from "~/utils/steamOpenId";
+import { useFirebaseAuth } from "~/composables/useFirebaseAuth";
 
 definePageMeta({
   layout: "panel",
@@ -46,6 +47,76 @@ const username = ref("");
 const fileInput = ref<HTMLInputElement | null>(null);
 const okMsg = ref("");
 const localError = ref("");
+
+/* --- Şifre değiştirme --- */
+const {
+  changePassword,
+  sendPasswordReset,
+  hasPasswordProvider,
+  pending: pwPending,
+  error: pwAuthError,
+} = useFirebaseAuth();
+const canChangePassword = ref(false);
+const pwCurrent = ref("");
+const pwNew = ref("");
+const pwConfirm = ref("");
+const pwShow = ref(false);
+const pwOk = ref("");
+const pwErr = ref("");
+const pwResetBusy = ref(false);
+const pwResetMsg = ref("");
+
+onMounted(() => {
+  canChangePassword.value = hasPasswordProvider();
+});
+
+async function onChangePassword() {
+  pwOk.value = "";
+  pwErr.value = "";
+  pwResetMsg.value = "";
+  if (!pwCurrent.value) {
+    pwErr.value = tx("panel.account.password.required");
+    return;
+  }
+  if (pwNew.value.length < 6) {
+    pwErr.value = tx("panel.account.password.tooShort");
+    return;
+  }
+  if (pwNew.value !== pwConfirm.value) {
+    pwErr.value = tx("panel.account.password.mismatch");
+    return;
+  }
+  if (pwNew.value === pwCurrent.value) {
+    pwErr.value = tx("panel.account.password.same");
+    return;
+  }
+  try {
+    await changePassword(pwCurrent.value, pwNew.value);
+    pwOk.value = tx("panel.account.password.saved");
+    pwCurrent.value = "";
+    pwNew.value = "";
+    pwConfirm.value = "";
+  } catch (e: any) {
+    pwErr.value = pwAuthError.value || e?.message || "";
+  }
+}
+
+async function onForgotPassword() {
+  const email = String(user.value?.email || "").trim();
+  if (!email) return;
+  pwOk.value = "";
+  pwErr.value = "";
+  pwResetMsg.value = "";
+  pwResetBusy.value = true;
+  try {
+    await sendPasswordReset(email);
+    pwResetMsg.value = tx("panel.account.password.forgotSent");
+  } catch (e: any) {
+    pwErr.value = pwAuthError.value || e?.message || "";
+  } finally {
+    pwResetBusy.value = false;
+  }
+}
 
 const steamId = computed(() => String(user.value?.steamId || "").trim());
 const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
@@ -738,6 +809,81 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
       </form>
     </section>
 
+    <section class="account-card">
+      <h2 class="account-card__title">{{ tx("panel.account.password.title") }}</h2>
+
+      <p v-if="!canChangePassword" class="account-pw-note">
+        {{ tx("panel.account.password.googleOnly") }}
+      </p>
+
+      <form v-else class="account-form" @submit.prevent="onChangePassword">
+        <p class="account-pw-note">{{ tx("panel.account.password.hint") }}</p>
+        <div class="account-grid">
+          <label class="account-field account-field--full">
+            <span>{{ tx("panel.account.password.current") }}</span>
+            <input
+              v-model="pwCurrent"
+              :type="pwShow ? 'text' : 'password'"
+              autocomplete="current-password"
+            />
+          </label>
+          <label class="account-field">
+            <span>{{ tx("panel.account.password.new") }}</span>
+            <input
+              v-model="pwNew"
+              :type="pwShow ? 'text' : 'password'"
+              autocomplete="new-password"
+              minlength="6"
+            />
+          </label>
+          <label class="account-field">
+            <span>{{ tx("panel.account.password.confirm") }}</span>
+            <input
+              v-model="pwConfirm"
+              :type="pwShow ? 'text' : 'password'"
+              autocomplete="new-password"
+              minlength="6"
+            />
+          </label>
+        </div>
+
+        <label class="account-pw-show">
+          <input v-model="pwShow" type="checkbox" />
+          {{ tx("auth.password.show") }}
+        </label>
+
+        <p v-if="pwOk" class="account-msg account-msg--ok">{{ pwOk }}</p>
+        <p v-if="pwResetMsg" class="account-msg account-msg--ok">{{ pwResetMsg }}</p>
+        <p v-if="pwErr" class="account-msg account-msg--err">{{ pwErr }}</p>
+
+        <div class="account-form__foot account-pw-foot">
+          <button
+            type="submit"
+            class="account-btn account-btn--primary"
+            :disabled="pwPending"
+          >
+            {{
+              pwPending
+                ? tx("panel.account.password.saving")
+                : tx("panel.account.password.save")
+            }}
+          </button>
+          <button
+            type="button"
+            class="account-btn account-btn--ghost"
+            :disabled="pwResetBusy"
+            :title="tx('panel.account.password.forgotHint')"
+            @click="onForgotPassword"
+          >
+            {{
+              pwResetBusy
+                ? tx("panel.account.password.forgotSending")
+                : tx("panel.account.password.forgot")
+            }}
+          </button>
+        </div>
+      </form>
+    </section>
     <section class="account-card">
       <h2 class="account-card__title">{{ tx("panel.account.privacy") }}</h2>
       <label class="account-steam-auto">
@@ -1520,6 +1666,35 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 .account-field input:focus {
   border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
   box-shadow: 0 0 0 3px var(--panel-icon-bg, rgb(105 240 174 / 0.12));
+}
+
+.account-pw-note {
+  margin: 0 0 0.85rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.84rem;
+  font-weight: 600;
+  line-height: 1.5;
+}
+
+.account-pw-show {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.75rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.8rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.account-pw-show input {
+  accent-color: var(--panel-accent, #69f0ae);
+}
+
+.account-pw-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
 }
 
 .account-field input:disabled {

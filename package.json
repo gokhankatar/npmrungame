@@ -9,7 +9,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
-    "pwa:icons": "node scripts/generate-pwa-icons.mjs"
+    "pwa:icons": "powershell -ExecutionPolicy Bypass -File scripts/gen-brand-assets.ps1"
   },
   "dependencies": {
     "@pinia/nuxt": "^0.11.2",

@@ -51,6 +51,11 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
     description: "Steam gizlilik ve panel kullanım rehberleri.",
   },
   {
+    name: "Sıralama algoritması",
+    path: "/rehber/siralama-algoritmasi",
+    description: "Keşfet En İyi Oyuncular sıralama puanı nasıl hesaplanır.",
+  },
+  {
     name: "Steam gizlilik",
     path: "/rehber/steam-gizlilik",
     description:
@@ -97,9 +102,9 @@ export const buildSiteSchemaGraph = () => {
         url: SITE_URL,
         logo: {
           "@type": "ImageObject",
-          url: `${SITE_URL}/media/brand/channel-avatar.jpg`,
-          width: 512,
-          height: 512,
+          url: `${SITE_URL}/media/brand/oyuntakip-logo.png`,
+          width: 360,
+          height: 360,
         },
         image: DEFAULT_OG_IMAGE,
         description:

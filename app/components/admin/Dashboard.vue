@@ -501,7 +501,7 @@ import { collection, getDocs } from "firebase/firestore";
 import axios from "axios";
 import store from "~/store/store";
 import _ from "lodash";
-import adminLogoImg from "~/assets/img/logo_fixed.webp";
+import adminLogoImg from "~/assets/img/oyuntakip-logo.png";
 import adminZeynepCansuKatarImg from "~/assets/img/admin_zeynep_cansu_katar.jpg";
 import adminGokhanKatarImg from "~/assets/img/admin_gokhan_katar.jpg";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";

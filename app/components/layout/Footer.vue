@@ -104,7 +104,7 @@
   </div>
 </template>
 <script lang="ts" setup>
-import logo from "@/assets/img/logo_fixed.webp";
+import logo from "@/assets/img/oyuntakip-logo.png";
 import Animated_Text from "../common/Animated_Text.vue";
 
 const router = useRouter();

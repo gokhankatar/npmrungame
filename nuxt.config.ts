@@ -146,6 +146,7 @@ export default defineNuxtConfig({
     adminPassw: process.env.ADMIN_PASSWORD_KEY,
     mail: process.env.MAIL,
     mail_password: process.env.MAIL_PASSWORD,
+    itad_api_key: process.env.ITAD_API_KEY,
     steam_web_api_key:
       process.env.STEAM_WEB_API_KEY || process.env.STEAM_API_KEY,
     public: {
@@ -179,7 +180,7 @@ export default defineNuxtConfig({
         { name: "theme-color", content: "#0D1421" },
         { name: "mobile-web-app-capable", content: "yes" },
         { name: "apple-mobile-web-app-capable", content: "yes" },
-        { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+        { name: "apple-mobile-web-app-status-bar-style", content: "black" },
         { name: "apple-mobile-web-app-title", content: "npmrungame" },
         { name: "googlebot", content: "index, follow, max-image-preview:large" },
         { property: "og:site_name", content: "npmrungame" },
@@ -195,8 +196,8 @@ export default defineNuxtConfig({
             "Oyun takip uygulaması: oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et, oyuncu kartını paylaş, diğer oyuncularla kıyasla.",
         },
         { property: "og:url", content: "https://www.npmrungame.com" },
-        { property: "og:image", content: "https://www.npmrungame.com/og-image-v2.jpg" },
-        { property: "og:image:secure_url", content: "https://www.npmrungame.com/og-image-v2.jpg" },
+        { property: "og:image", content: "https://www.npmrungame.com/og-image-v3.jpg" },
+        { property: "og:image:secure_url", content: "https://www.npmrungame.com/og-image-v3.jpg" },
         { property: "og:image:type", content: "image/jpeg" },
         { property: "og:image:width", content: "1200" },
         { property: "og:image:height", content: "630" },
@@ -214,10 +215,12 @@ export default defineNuxtConfig({
           content:
             "Oyun takip uygulaması: oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et, oyuncu kartını paylaş, diğer oyuncularla kıyasla.",
         },
-        { name: "twitter:image", content: "https://www.npmrungame.com/og-image-v2.jpg" },
+        { name: "twitter:image", content: "https://www.npmrungame.com/og-image-v3.jpg" },
       ],
       link: [
-        { rel: "icon", type: "image/x-icon", href: "/favicon.ico" },
+        { rel: "icon", type: "image/x-icon", href: "/favicon.ico", sizes: "any" },
+        { rel: "icon", type: "image/png", href: "/favicon-32.png", sizes: "32x32" },
+        { rel: "icon", type: "image/png", href: "/favicon-48.png", sizes: "48x48" },
         {
           rel: "apple-touch-icon",
           href: "/pwa/apple-touch-icon.png",

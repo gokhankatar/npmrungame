@@ -23,7 +23,7 @@ defineProps<{
     <header class="legal__nav">
       <NuxtLink to="/" class="legal__brand" aria-label="npmrungame anasayfa">
         <img
-          src="/media/brand/channel-avatar.jpg"
+          src="/media/brand/oyuntakip-logo.png"
           alt=""
           width="36"
           height="36"

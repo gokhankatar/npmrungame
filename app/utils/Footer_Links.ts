@@ -28,6 +28,10 @@ export const footer_links: Footer_Link[] = [
         subtitle: "Steam gizlilik",
         path: "/rehber/steam-gizlilik",
       },
+      {
+        subtitle: "Sıralama algoritması",
+        path: "/rehber/siralama-algoritmasi",
+      },
     ],
   },
   {

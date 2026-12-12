@@ -72,7 +72,7 @@ async function onSubmit() {
   <div class="auth-form">
     <div class="auth-form__brand">
       <img
-        src="/media/brand/channel-avatar.jpg"
+        src="/media/brand/oyuntakip-logo.png"
         alt="npmrungame"
         class="auth-form__logo"
       />

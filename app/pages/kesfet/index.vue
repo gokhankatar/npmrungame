@@ -7,7 +7,6 @@ import store from "~/store/store";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
 import { isAppManager } from "~/utils/userRoles";
 import { useUserProfile } from "~/composables/useUserProfile";
-import { playerCardTitleKey } from "~/utils/playerCardTitle";
 import { useAppLocale } from "~/composables/useAppLocale";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
@@ -109,10 +108,6 @@ const { tx } = useAppLocale();
 const { displayName } = useUserProfile();
 const isOwner = computed(() => isChannelOwner(_store.user?.uid));
 
-function cardTitleForScore(score: number | null | undefined) {
-  if (score == null || !(Number(score) > 0)) return "";
-  return tx(playerCardTitleKey(Number(score)));
-}
 const isManager = computed(() =>
   isAppManager(_store.user?.uid, _store.user?.role)
 );
@@ -154,40 +149,52 @@ const weekScorePlayer = computed(() =>
   players.value.find((p) => p.isWeekScore) || null
 );
 
-/** Kart puanı olan ilk 3 — sen de dahilsin (oyuncu grid’inde yoksun) */
+/** "En İyi Oyuncular" — sıralama puanı olan ilk 10 (sen de dahilsin) */
+const BOARD_LIMIT = 10;
 const scoreboardTop = computed(() => {
   type Row = {
     uid: string;
     displayName: string;
     photoURL: string | null;
-    playerCardScore: number;
-    playerCardGrade: string | null;
+    rankPoints: number;
+    rankEstimated: boolean;
+    rankPlatinum: number | null;
+    rankAchievements: number | null;
+    rankPlatforms: number | null;
     isSelf?: boolean;
   };
   const rows: Row[] = players.value
-    .filter((p) => p.playerCardScore != null && !p.modHidden)
+    .filter((p) => p.rankPoints != null && !p.modHidden)
     .map((p) => ({
       uid: p.uid,
       displayName: p.displayName,
       photoURL: p.photoURL,
-      playerCardScore: p.playerCardScore as number,
-      playerCardGrade: p.playerCardGrade,
+      rankPoints: p.rankPoints as number,
+      rankEstimated: p.rankEstimated,
+      rankPlatinum: p.rankPlatinum,
+      rankAchievements: p.rankAchievements,
+      rankPlatforms: p.rankPlatforms,
     }));
   const me = meCard.value;
-  if (me?.playerCardScore != null && !rows.some((r) => r.uid === me.uid)) {
+  if (me?.rankPoints != null && !rows.some((r) => r.uid === me.uid)) {
     rows.push({
       uid: me.uid,
       displayName: me.displayName,
       photoURL: me.photoURL,
-      playerCardScore: me.playerCardScore,
-      playerCardGrade: me.playerCardGrade,
+      rankPoints: me.rankPoints,
+      rankEstimated: me.rankEstimated,
+      rankPlatinum: me.rankPlatinum,
+      rankAchievements: me.rankAchievements,
+      rankPlatforms: me.rankPlatforms,
       isSelf: true,
     });
   }
-  return rows
-    .sort((a, b) => b.playerCardScore - a.playerCardScore)
-    .slice(0, 3);
+  return rows.sort((a, b) => b.rankPoints - a.rankPoints).slice(0, BOARD_LIMIT);
 });
+
+function formatPoints(n: number) {
+  return n.toLocaleString("tr-TR");
+}
 
 const feedPreview = computed(() =>
   feed.value.slice(0, DISCOVER_FEED_PREVIEW)
@@ -291,7 +298,7 @@ onMounted(() => {
     <header class="disc__nav">
       <NuxtLink to="/" class="disc__brand" aria-label="npmrungame anasayfa">
         <img
-          src="/media/brand/channel-avatar.jpg"
+          src="/media/brand/oyuntakip-logo.png"
           alt=""
           class="disc__logo"
           width="40"
@@ -337,7 +344,7 @@ onMounted(() => {
       <div class="disc__nav-sheet__head">
         <NuxtLink to="/" class="disc__brand" @click="closeNav">
           <img
-            src="/media/brand/channel-avatar.jpg"
+            src="/media/brand/oyuntakip-logo.png"
             alt=""
             class="disc__logo"
             width="40"
@@ -441,6 +448,79 @@ onMounted(() => {
       </p>
 
       <template v-else>
+        <section
+          v-if="scoreboardTop.length || meCard"
+          class="disc__section disc__section--board"
+          aria-labelledby="disc-board"
+        >
+          <div class="disc__section-head disc__section-head--row">
+            <h2 id="disc-board" class="disc__h2">
+              <v-icon icon="mdi-trophy-outline" size="20" />
+              En İyi Oyuncular
+            </h2>
+            <NuxtLink to="/rehber/siralama-algoritmasi" class="disc__board-how">
+              <v-icon icon="mdi-help-circle-outline" size="16" />
+              Sıralama nasıl hesaplanıyor?
+            </NuxtLink>
+          </div>
+          <p
+            v-if="meCard && meCard.rankPoints == null"
+            class="disc__board-hint"
+          >
+            Senin puanın henüz yok — Panel → Özet sayfasında yıllık oyuncu
+            kartı oluşturunca buraya yazılır.
+          </p>
+          <ol
+            class="disc__podium"
+            :class="{ 'disc__podium--list': scoreboardTop.length > 3 }"
+          >
+            <li
+              v-for="(p, place) in scoreboardTop"
+              :key="`board-${p.uid}`"
+              class="disc__podium-card"
+              :class="{ 'disc__podium-card--self': p.isSelf }"
+              :data-place="place + 1"
+            >
+              <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
+                <span class="disc__podium-place" aria-hidden="true">
+                  {{ place + 1 }}.
+                </span>
+                <img
+                  v-if="p.photoURL"
+                  :src="p.photoURL"
+                  alt=""
+                  class="disc__av disc__av--lg"
+                />
+                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                  p.displayName.slice(0, 1)
+                }}</span>
+                <div class="disc__podium-meta">
+                  <strong>
+                    {{ p.displayName }}
+                    <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
+                  </strong>
+                  <span
+                    v-if="p.rankPlatinum != null"
+                    class="disc__podium-grade"
+                  >
+                    {{ p.rankPlatinum }} platin
+                    <template v-if="p.rankAchievements != null">
+                      · {{ formatPoints(p.rankAchievements) }} başarım
+                    </template>
+                    <template v-if="p.rankPlatforms">
+                      · {{ p.rankPlatforms }} platform
+                    </template>
+                  </span>
+                </div>
+                <div class="disc__podium-score">
+                  <em>Puan</em>
+                  <b>{{ formatPoints(p.rankPoints) }}</b>
+                </div>
+              </NuxtLink>
+            </li>
+          </ol>
+        </section>
+
         <section
           v-if="friendRequestsIn.length"
           class="disc__section disc__section--req"
@@ -1038,63 +1118,6 @@ onMounted(() => {
           </div>
         </section>
 
-        <section
-          v-if="scoreboardTop.length"
-          class="disc__section disc__section--board"
-          aria-labelledby="disc-board"
-        >
-          <div class="disc__section-head">
-            <h2 id="disc-board" class="disc__h2">Sıralama</h2>
-            <p class="disc__section-lead">
-              Yıllık kart puanı (0–100) · puanı olanlar arasında · sen de
-              dahilsin
-            </p>
-          </div>
-          <p
-            v-if="meCard && meCard.playerCardScore == null"
-            class="disc__board-hint"
-          >
-            Senin kart puanın henüz yok — Steam / PlayStation sayfasında skor
-            kartı oluşturunca buraya yazılır.
-          </p>
-          <ol class="disc__podium">
-            <li
-              v-for="(p, place) in scoreboardTop"
-              :key="`board-${p.uid}`"
-              class="disc__podium-card"
-              :class="{ 'disc__podium-card--self': p.isSelf }"
-              :data-place="place + 1"
-            >
-              <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
-                <span class="disc__podium-place" aria-hidden="true">
-                  {{ place + 1 }}.
-                </span>
-                <img
-                  v-if="p.photoURL"
-                  :src="p.photoURL"
-                  alt=""
-                  class="disc__av disc__av--lg"
-                />
-                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                  p.displayName.slice(0, 1)
-                }}</span>
-                <div class="disc__podium-meta">
-                  <strong>
-                    {{ p.displayName }}
-                    <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
-                  </strong>
-                  <span class="disc__podium-grade">
-                    {{ cardTitleForScore(p.playerCardScore) }}
-                  </span>
-                </div>
-                <div class="disc__podium-score">
-                  <em>Kart puanı</em>
-                  <b>{{ p.playerCardScore }}</b>
-                </div>
-              </NuxtLink>
-            </li>
-          </ol>
-        </section>
       </template>
 
     </main>
@@ -2154,6 +2177,36 @@ onMounted(() => {
   .disc__podium {
     grid-template-columns: 1fr;
   }
+}
+
+.disc__podium--list {
+  grid-template-columns: 1fr;
+  gap: 0.6rem;
+}
+
+.disc__podium--list .disc__podium-link {
+  min-height: 4.5rem;
+  padding: 0.7rem 1rem;
+}
+
+.disc__podium--list .disc__podium-place {
+  font-size: 1.9rem;
+  min-width: 2.2rem;
+}
+
+.disc__board-how {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  color: #69f0ae;
+  font-size: 0.8rem;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.disc__board-how:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .disc__podium-card {

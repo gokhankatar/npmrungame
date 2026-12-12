@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import AuthOtpInput from "~/components/auth/AuthOtpInput.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 import {
@@ -239,7 +239,7 @@ async function onGoogle() {
   <div class="auth-form">
     <div class="auth-form__brand">
       <img
-        src="/media/brand/channel-avatar.jpg"
+        src="/media/brand/oyuntakip-logo.png"
         alt="npmrungame"
         class="auth-form__logo"
       />

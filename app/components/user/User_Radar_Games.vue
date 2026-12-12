@@ -53,6 +53,7 @@
         <PanelRadarList
           :loading="isLoading"
           :arr="paginatedItems"
+          :prices="radarPrices"
           :on-delete-click="bulkDeleteMode ? undefined : handleDeleteGame"
           :bulk-delete-mode="bulkDeleteMode"
           :is-selected="isSelected"
@@ -115,6 +116,7 @@ import { resolveGameCardImage } from "~/composables/data/handleData";
 import { logPanelActivity } from "~/utils/panelActivity";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
+import { useRadarPrices } from "~/composables/useRadarPrices";
 import {
   batchDeleteUserListGames,
   usePanelBulkEdit,
@@ -168,6 +170,8 @@ const {
   paginatedItems,
   totalCount,
 } = usePanelListPagination(games);
+
+const { prices: radarPrices } = useRadarPrices(paginatedItems);
 
 function sortRadarGames(list: any[]) {
   return [...list].sort((a, b) => {

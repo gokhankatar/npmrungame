@@ -1,4 +1,4 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { useAppLocale } from "~/composables/useAppLocale";
 
 definePageMeta({
@@ -39,7 +39,7 @@ async function onGoogle() {
   <div class="auth-form">
     <div class="auth-form__brand">
       <img
-        src="/media/brand/channel-avatar.jpg"
+        src="/media/brand/oyuntakip-logo.png"
         alt="npmrungame"
         class="auth-form__logo"
       />

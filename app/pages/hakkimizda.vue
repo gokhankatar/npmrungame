@@ -70,7 +70,7 @@ const features = [
     <header class="about__nav">
       <NuxtLink to="/" class="about__brand" aria-label="npmrungame anasayfa">
         <img
-          src="/media/brand/channel-avatar.jpg"
+          src="/media/brand/oyuntakip-logo.png"
           alt=""
           width="40"
           height="40"
@@ -109,7 +109,7 @@ const features = [
       <div class="about__nav-sheet__head">
         <NuxtLink to="/" class="about__brand" @click="closeNav">
           <img
-            src="/media/brand/channel-avatar.jpg"
+            src="/media/brand/oyuntakip-logo.png"
             alt=""
             width="40"
             height="40"
@@ -170,7 +170,7 @@ const features = [
 
         <aside class="about__portrait" aria-hidden="true">
           <img
-            src="/media/brand/channel-avatar.jpg"
+            src="/media/brand/oyuntakip-logo.png"
             alt=""
             width="280"
             height="280"

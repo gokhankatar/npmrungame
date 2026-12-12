@@ -33,12 +33,23 @@ import { fetchDiscoverModSettings } from "~/composables/useDiscoverModeration";
 import { canAccessAdminArea } from "~/utils/userRoles";
 import type { DiscoverModSettings } from "~/utils/managerOps";
 import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
+import { effectiveRankFromDoc } from "~/utils/rankScore";
 import {
   parseLastAchievement,
   type LastAchievement,
 } from "~/utils/lastAchievement";
 
-export type DiscoverMeCard = {
+/** "En İyi Oyuncular" sıralama puanı (rankScore.ts) */
+export type DiscoverRank = {
+  rankPoints: number | null;
+  /** Eski kart puanından tahmin — kartı yenileyince kesinleşir */
+  rankEstimated: boolean;
+  rankPlatinum: number | null;
+  rankAchievements: number | null;
+  rankPlatforms: number | null;
+};
+
+export type DiscoverMeCard = DiscoverRank & {
   uid: string;
   displayName: string;
   photoURL: string | null;
@@ -49,7 +60,7 @@ export type DiscoverMeCard = {
 
 export type DiscoverFriendStatus = "none" | "pending_out" | "pending_in" | "friends";
 
-export type DiscoverPlayer = {
+export type DiscoverPlayer = DiscoverRank & {
   uid: string;
   displayName: string;
   username: string;
@@ -330,7 +341,7 @@ export function useDiscoverSocial() {
         playerCardGrade: string | null;
         playerCardYear: number | null;
         lastAchievement: LastAchievement | null;
-      };
+      } & DiscoverRank;
 
       const byUid = new Map<string, Base>();
       meCard.value = null;
@@ -348,6 +359,14 @@ export function useDiscoverSocial() {
           data.playerCardGrade,
           playerCardScore
         );
+        const rk = effectiveRankFromDoc(data);
+        const rank: DiscoverRank = {
+          rankPoints: rk.points,
+          rankEstimated: rk.estimated,
+          rankPlatinum: rk.platinum,
+          rankAchievements: rk.achievements,
+          rankPlatforms: rk.platforms,
+        };
         const yearRaw = Number(data.playerCardYear || 0);
         const playerCardYear =
           Number.isFinite(yearRaw) && yearRaw > 2000 ? yearRaw : null;
@@ -370,6 +389,7 @@ export function useDiscoverSocial() {
             playerCardScore,
             playerCardGrade,
             playerCardYear,
+            ...rank,
           };
           continue;
         }
@@ -418,14 +438,15 @@ export function useDiscoverSocial() {
           playerCardScore,
           playerCardGrade,
           playerCardYear,
+          ...rank,
           lastAchievement: parseLastAchievement(data.lastAchievement),
         });
       }
 
       const baseList = [...byUid.values()]
         .sort((a, b) => {
-          const sa = a.playerCardScore ?? -1;
-          const sb = b.playerCardScore ?? -1;
+          const sa = a.rankPoints ?? -1;
+          const sb = b.rankPoints ?? -1;
           if (sa !== sb) return sb - sa;
           if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
           return a.displayName.localeCompare(b.displayName, "tr");
@@ -520,6 +541,11 @@ export function useDiscoverSocial() {
           playerCardScore: row.playerCardScore,
           playerCardGrade: row.playerCardGrade,
           playerCardYear: row.playerCardYear,
+          rankPoints: row.rankPoints,
+          rankEstimated: row.rankEstimated,
+          rankPlatinum: row.rankPlatinum,
+          rankAchievements: row.rankAchievements,
+          rankPlatforms: row.rankPlatforms,
           modHidden: hiddenSet.has(row.uid),
           modReported: reportedSet.has(row.uid),
           isFeatured: discoverMod.featuredUid === row.uid,
@@ -533,8 +559,8 @@ export function useDiscoverSocial() {
           p.isFeatured ? 2 : p.isWeekScore ? 1 : 0;
         const pd = pin(b) - pin(a);
         if (pd) return pd;
-        const sa = a.playerCardScore ?? -1;
-        const sb = b.playerCardScore ?? -1;
+        const sa = a.rankPoints ?? -1;
+        const sb = b.rankPoints ?? -1;
         if (sa !== sb) return sb - sa;
         if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
         return a.displayName.localeCompare(b.displayName, "tr");
