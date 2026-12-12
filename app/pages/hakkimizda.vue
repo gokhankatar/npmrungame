@@ -23,13 +23,23 @@ onUnmounted(() => {
 const features = [
   {
     icon: "mdi-gamepad-variant-outline",
-    title: "Listeler",
-    text: "Oynadığın ve bitirdiğin oyunları tek panelde tut.",
+    title: "Oyun listeleri",
+    text: "Oynadığın, bitirdiğin ve sıradaki oyunları tek panelde tut.",
   },
   {
-    icon: "mdi-radar",
-    title: "Radar & backlog",
-    text: "Çıkacakları ve sıradakileri planla, kaçırma.",
+    icon: "mdi-trophy-outline",
+    title: "Başarımlar & süre",
+    text: "Kaç saat oynadığını ve başarımlarını platformlar arasında gör.",
+  },
+  {
+    icon: "mdi-card-account-details-outline",
+    title: "Oyuncu kartı",
+    text: "Seviyeni ve istatistiklerini kartında topla, paylaş.",
+  },
+  {
+    icon: "mdi-compare-horizontal",
+    title: "Oyuncularla kıyasla",
+    text: "Keşfet’te diğer oyuncuları bul, arkadaş ekle, kendini kıyasla.",
   },
   {
     icon: "mdi-steam",
@@ -135,9 +145,10 @@ const features = [
           <p class="about__eyebrow">Hakkımızda</p>
           <h1>npmrungame nedir?</h1>
           <p class="about__lead">
-            En yeni AAA oyunlar ve kişisel oyun takip paneli. Bitirdiğin
-            oyunları, radarındaki çıkışları, backlog’unu ve Steam özetini tek
-            yerde tutarsın; Top 9 listenle de paylaşabilirsin.
+            npmrungame bir oyun takip uygulaması. Tüm platformlardaki
+            oyunlarını, başarımlarını ve oynama sürelerini tek panelde toplar;
+            kaç saat oynadığını ve hangi seviyede olduğunu gösterir. Oyuncu
+            kartını paylaşabilir, diğer oyuncularla kıyaslayabilirsin.
           </p>
           <div class="about__actions">
             <NuxtLink to="/basla" class="about__btn">
@@ -166,7 +177,7 @@ const features = [
           />
           <div class="about__portrait-meta">
             <strong>npmrungame</strong>
-            <span>En yeni AAA · kişisel panel</span>
+            <span>Oyun takip uygulaması</span>
           </div>
         </aside>
       </section>
@@ -174,7 +185,8 @@ const features = [
       <section class="about__section" aria-labelledby="about-feat">
         <h2 id="about-feat">Ne yapabilirsin?</h2>
         <p class="about__section-lead">
-          Panelde listeler, Steam ve paylaşım — dağınık notlara gerek yok.
+          Oyunların, başarımların ve oynama sürelerin tek yerde — dağınık
+          notlara gerek yok.
         </p>
         <div class="about__grid">
           <article v-for="f in features" :key="f.title" class="about__feat">

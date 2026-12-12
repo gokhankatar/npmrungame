@@ -6,7 +6,7 @@ export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image-v2.jpg`;
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
 export const OG_IMAGE_ALT =
-  "npmrungame — kişisel oyun paneli, Top 9 ve en yeni AAA oyunlar";
+  "npmrungame — oyun takip uygulaması: oyunlar, başarımlar, oynama süresi ve oyuncu kartı";
 
 export type SiteSeoOptions = {
   title: string;
@@ -23,9 +23,9 @@ export type SiteSeoOptions = {
 export type RouteSeoEntry = SiteSeoOptions & { path: string };
 
 const DEFAULT_HOME: SiteSeoOptions = {
-  title: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
+  title: "Oyun Takip Uygulaması | npmrungame",
   description:
-    "En yeni AAA çıkışları, bitirdiğin oyunlar, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş. npmrungame.",
+    "Oyun takip uygulaması: Steam, PlayStation ve Xbox oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et. Oyuncu kartı, Top 9 ve oyuncu kıyaslama. Ücretsiz — npmrungame.",
   path: "/",
 };
 
@@ -34,9 +34,9 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
   DEFAULT_HOME,
   {
     path: "/hakkimizda",
-    title: "Hakkımızda | npmrungame",
+    title: "Hakkımızda – Oyun Takip Uygulaması | npmrungame",
     description:
-      "npmrungame hakkında: kişisel oyun paneli, Steam özeti, Top 9 listeleri ve en yeni AAA oyunlar.",
+      "npmrungame hakkında: tüm platformlardaki oyunlarını, başarımlarını ve oynama sürelerini takip eden oyun takip uygulaması. Oyuncu kartı, Top 9 ve oyuncu kıyaslama.",
   },
   {
     path: "/iletisim",
@@ -116,7 +116,7 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
   {
     path: "/dashboard",
     title: "Panel | npmrungame",
-    description: "Kişisel oyun paneli.",
+    description: "Oyun takip paneli.",
     noIndex: true,
     robots: "noindex, nofollow",
   },

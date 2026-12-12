@@ -18,12 +18,12 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
     name: "Anasayfa",
     path: "/",
     description:
-      "npmrungame kişisel oyun paneli ve en yeni AAA oyunlar anasayfası.",
+      "npmrungame oyun takip uygulaması anasayfası: oyunlar, başarımlar ve oynama süreleri.",
   },
   {
     name: "Hakkımızda",
     path: "/hakkimizda",
-    description: "npmrungame paneli, kanal ve özellikler hakkında.",
+    description: "npmrungame oyun takip uygulaması ve özellikleri hakkında.",
   },
   {
     name: "İletişim",
@@ -103,7 +103,7 @@ export const buildSiteSchemaGraph = () => {
         },
         image: DEFAULT_OG_IMAGE,
         description:
-          "Kişisel oyun takip paneli ve en yeni AAA oyunlar: bitirilen oyunlar, radar, backlog, Steam özeti ve Top 9.",
+          "Oyun takip uygulaması: tüm platformlardaki oyunlar, başarımlar ve oynama süreleri tek panelde; oyuncu kartı, Top 9 ve oyuncu kıyaslama.",
         sameAs,
       },
       {
@@ -111,9 +111,9 @@ export const buildSiteSchemaGraph = () => {
         "@id": `${SITE_URL}/#website`,
         url: SITE_URL,
         name: SITE_NAME,
-        alternateName: "npm run game",
+        alternateName: ["npm run game", "OyunTakip", "Oyun Takip Uygulaması"],
         description:
-          "Kişisel oyun paneli: oynadıkların, bitirdiklerin, radarın, Steam hub ve Top 9 listelerin.",
+          "Oyun takip uygulaması: oynadıkların, bitirdiklerin, başarımların, oynama sürelerin, Steam hub ve Top 9 listelerin.",
         inLanguage: ["tr-TR", "en"],
         publisher: { "@id": `${SITE_URL}/#organization` },
         potentialAction: {

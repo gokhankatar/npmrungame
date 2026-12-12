@@ -33,7 +33,7 @@ export default defineNuxtConfig({
       name: "npmrungame",
       short_name: "npmrungame",
       description:
-        "Kişisel oyun paneli — listeler, Steam, PSN, Xbox ve topluluk keşfi.",
+        "Oyun takip uygulaması — oyunlar, başarımlar, oynama süreleri, Steam, PSN, Xbox ve topluluk keşfi.",
       theme_color: "#0D1421",
       background_color: "#070B14",
       display: "standalone",
@@ -163,12 +163,17 @@ export default defineNuxtConfig({
       charset: "utf-8",
       viewport:
         "width=device-width, initial-scale=1, viewport-fit=cover",
-      title: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
+      title: "Oyun Takip Uygulaması | npmrungame",
       meta: [
         {
           name: "description",
           content:
-            "En yeni AAA çıkışları, bitirdiğin oyunlar, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş. npmrungame.",
+            "Oyun takip uygulaması: Steam, PlayStation ve Xbox oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et. Oyuncu kartı, Top 9 ve oyuncu kıyaslama. Ücretsiz — npmrungame.",
+        },
+        {
+          name: "keywords",
+          content:
+            "oyun takip, oyun takip uygulaması, oyun takip programı, oyun takip sitesi, oyun başarım takibi, oyun süresi takibi, steam oyun takip, oyun listesi, oyuncu kartı, npmrungame",
         },
         { name: "robots", content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" },
         { name: "theme-color", content: "#0D1421" },
@@ -182,12 +187,12 @@ export default defineNuxtConfig({
         { property: "og:type", content: "website" },
         {
           property: "og:title",
-          content: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
+          content: "Oyun Takip Uygulaması | npmrungame",
         },
         {
           property: "og:description",
           content:
-            "En yeni AAA çıkışları, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş.",
+            "Oyun takip uygulaması: oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et, oyuncu kartını paylaş, diğer oyuncularla kıyasla.",
         },
         { property: "og:url", content: "https://www.npmrungame.com" },
         { property: "og:image", content: "https://www.npmrungame.com/og-image-v2.jpg" },
@@ -197,17 +202,17 @@ export default defineNuxtConfig({
         { property: "og:image:height", content: "630" },
         {
           property: "og:image:alt",
-          content: "npmrungame — kişisel oyun paneli, Top 9 ve en yeni AAA oyunlar",
+          content: "npmrungame — oyun takip uygulaması: oyunlar, başarımlar, oynama süresi ve oyuncu kartı",
         },
         { name: "twitter:card", content: "summary_large_image" },
         {
           name: "twitter:title",
-          content: "npmrungame | Kişisel Oyun Paneli & En Yeni AAA Oyunlar",
+          content: "Oyun Takip Uygulaması | npmrungame",
         },
         {
           name: "twitter:description",
           content:
-            "En yeni AAA çıkışları, radar, backlog ve Top 9 — kişisel oyun paneli. Steam bağla, listelerini paylaş.",
+            "Oyun takip uygulaması: oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et, oyuncu kartını paylaş, diğer oyuncularla kıyasla.",
         },
         { name: "twitter:image", content: "https://www.npmrungame.com/og-image-v2.jpg" },
       ],

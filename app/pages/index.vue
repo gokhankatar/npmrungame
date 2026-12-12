@@ -16,6 +16,7 @@ const { $firestore } = useNuxtApp();
 const route = useRoute();
 const isLoggedIn = ref(false);
 const navOpen = ref(false);
+const heroWords = ["Oyun", "Takip", "Uygulaması"];
 
 function closeNav() {
   navOpen.value = false;
@@ -170,7 +171,10 @@ const features = [
           width="40"
           height="40"
         />
-        <span>npmrungame</span>
+        <span class="land__brand-text">
+          <strong>npmrungame</strong>
+          <small>Oyun Takip Uygulaması</small>
+        </span>
       </NuxtLink>
 
       <button
@@ -220,7 +224,10 @@ const features = [
             width="40"
             height="40"
           />
-          <span>npmrungame</span>
+          <span class="land__brand-text">
+            <strong>npmrungame</strong>
+            <small>Oyun Takip Uygulaması</small>
+          </span>
         </NuxtLink>
         <button
           type="button"
@@ -256,11 +263,34 @@ const features = [
 
     <main>
       <section class="land__hero">
-        <p class="land__eyebrow">Kişisel oyun paneli · en yeni AAA’lar</p>
-        <h1 class="land__title">npmrungame</h1>
+        <div class="land__hero-copy">
+        <p class="land__eyebrow">Oyun takip · başarım · oynama süresi</p>
+        <h1 class="land__title">
+          <span class="land__title-main" aria-label="Oyun Takip Uygulaması">
+            <span
+              v-for="(word, i) in heroWords"
+              :key="word"
+              class="land__word"
+              :style="{ '--i': i }"
+              aria-hidden="true"
+              >{{ word }}</span
+            >
+          </span>
+        </h1>
         <p class="land__lead">
-          En yeni AAA çıkışları, bitirdiklerin, radarın ve Top 9 listen — hepsi
-          tek panelde. Steam bağla, ilerlemeni gör, listelerini paylaş.
+          Tüm platformlardaki
+          <span class="land__chip"
+            ><v-icon icon="mdi-gamepad-variant-outline" size="15" />oyunların</span
+          >,
+          <span class="land__chip"
+            ><v-icon icon="mdi-trophy-outline" size="15" />başarımların</span
+          >
+          ve
+          <span class="land__chip"
+            ><v-icon icon="mdi-clock-outline" size="15" />oynama sürelerin</span
+          >
+          tek panelde. Kaç saat oynadığını, hangi seviyede olduğunu gör; oyuncu
+          kartını paylaş ve diğer oyuncularla kıyasla.
         </p>
         <div class="land__actions">
           <NuxtLink
@@ -282,7 +312,16 @@ const features = [
             <span class="land__btn-label">Keşfet</span>
           </NuxtLink>
         </div>
+        </div>
+        <div class="land__hero-visual">
+          <LandingHeroFlow />
+        </div>
       </section>
+
+      <LandingBanner
+        :cta-to="isLoggedIn ? '/dashboard' : '/basla'"
+        :cta-label="isLoggedIn ? 'Panele dön' : 'Takibe başla'"
+      />
 
       <section class="land__section" aria-labelledby="land-feat">
         <h2 id="land-feat" class="land__h2">Panelde neler var?</h2>
@@ -434,7 +473,7 @@ const features = [
             <span>npmrungame</span>
           </NuxtLink>
           <p>
-            Kişisel oyun paneli — AAA çıkışları, listeler, Steam ve YouTube tek
+            Oyun takip uygulaması — oyunlar, başarımlar, oynama süreleri ve Steam tek
             yerde.
           </p>
         </div>
@@ -552,6 +591,26 @@ main,
   font-weight: 800;
   letter-spacing: -0.03em;
   font-size: 1.05rem;
+}
+
+.land__brand-text {
+  display: grid;
+  gap: 0.05rem;
+  line-height: 1.1;
+}
+
+.land__brand-text strong {
+  font-size: 1.05rem;
+  font-weight: 850;
+  letter-spacing: -0.03em;
+}
+
+.land__brand-text small {
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--land-accent);
 }
 
 .land__logo {
@@ -700,9 +759,33 @@ main,
 }
 
 .land__hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: 2rem 3rem;
   max-width: 1100px;
   margin: 0 auto;
   padding: clamp(3.5rem, 12vh, 7rem) 1.25rem 3rem;
+}
+
+.land__hero-copy {
+  min-width: 0;
+}
+
+.land__hero-visual {
+  min-width: 0;
+}
+
+@media (max-width: 900px) {
+  .land__hero {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .land__hero-visual {
+    max-width: 26rem;
+    width: 100%;
+    margin-inline: auto;
+  }
 }
 
 .land__eyebrow {
@@ -715,14 +798,81 @@ main,
 }
 
 .land__title {
+  display: grid;
+  gap: 0.35rem;
   margin: 0;
-  font-size: clamp(2.8rem, 9vw, 5.4rem);
+}
+
+.land__title-main {
+  display: block;
+  font-size: clamp(2.35rem, 8.2vw, 5rem);
   font-weight: 900;
   letter-spacing: -0.055em;
-  line-height: 0.95;
-  color: #fff;
-  text-shadow: 0 12px 40px rgb(0 0 0 / 0.45);
-  animation: land-rise 0.7s ease both;
+  line-height: 1.02;
+  max-width: 14ch;
+}
+
+.land__word {
+  display: inline-block;
+  margin-right: 0.22em;
+  padding-bottom: 0.06em;
+  /* parlama (yatay) + dikey gradient */
+  background:
+    linear-gradient(
+      105deg,
+      transparent 38%,
+      rgb(255 255 255 / 0.95) 50%,
+      transparent 62%
+    )
+      -150% 0 / 250% 100% no-repeat,
+    linear-gradient(180deg, #fff 18%, #a7f3d0 78%, #34d399 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  opacity: 0;
+  animation:
+    land-word-in 0.85s cubic-bezier(0.2, 0.8, 0.2, 1) both,
+    land-word-shine 1.4s ease-in-out both,
+    land-word-shine 5s ease-in-out infinite;
+  animation-delay:
+    calc(0.15s + var(--i) * 0.14s),
+    calc(0.9s + var(--i) * 0.16s),
+    calc(4s + var(--i) * 0.16s);
+}
+
+@keyframes land-word-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.5em) scale(0.96);
+    filter: blur(14px);
+    letter-spacing: 0.08em;
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: blur(0);
+    letter-spacing: -0.055em;
+  }
+}
+
+@keyframes land-word-shine {
+  from {
+    background-position:
+      -150% 0,
+      0 0;
+  }
+  to {
+    background-position:
+      250% 0,
+      0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .land__word {
+    animation: none;
+    opacity: 1;
+  }
 }
 
 .land__lead {
@@ -732,6 +882,27 @@ main,
   line-height: 1.55;
   color: var(--land-muted);
   animation: land-rise 0.7s ease 0.08s both;
+}
+
+.land__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  margin: 0.12rem 0;
+  padding: 0.12rem 0.6rem 0.12rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgb(52 211 153 / 0.35);
+  background: rgb(52 211 153 / 0.12);
+  color: #d1fae5;
+  font-size: 0.92em;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+
+.land__chip .v-icon {
+  color: var(--land-accent);
 }
 
 .land__actions {
