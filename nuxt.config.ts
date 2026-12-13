@@ -147,6 +147,14 @@ export default defineNuxtConfig({
     mail: process.env.MAIL,
     mail_password: process.env.MAIL_PASSWORD,
     itad_api_key: process.env.ITAD_API_KEY,
+    /** GA4 Data API (owner trafik sayfası) — servis hesabı */
+    ga4_property_id: process.env.GA4_PROPERTY_ID,
+    ga4_client_email: process.env.GA4_CLIENT_EMAIL,
+    ga4_private_key: process.env.GA4_PRIVATE_KEY,
+    /** Alternatif: kendi Google hesabınla alınmış yenileme anahtarı (OAuth) */
+    ga4_refresh_token: process.env.GA4_REFRESH_TOKEN,
+    ga4_oauth_client_id: process.env.GA4_OAUTH_CLIENT_ID,
+    ga4_oauth_client_secret: process.env.GA4_OAUTH_CLIENT_SECRET,
     steam_web_api_key:
       process.env.STEAM_WEB_API_KEY || process.env.STEAM_API_KEY,
     public: {
@@ -155,6 +163,8 @@ export default defineNuxtConfig({
       supabaseKey: process.env.SUPABASE_KEY,
       siteUrl: "https://www.npmrungame.com",
       sentryDsn: process.env.NUXT_PUBLIC_SENTRY_DSN || "",
+      /** GA4 ölçüm kimliği (G-XXXXXXX). Varsayılan: Firebase projesine bağlı web akışı */
+      gaMeasurementId: process.env.NUXT_PUBLIC_GA_ID || "G-QGB9W2XWD9",
       appVersion: pkgVersion,
     },
   },

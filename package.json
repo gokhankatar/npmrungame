@@ -18,6 +18,7 @@
     "@supabase/supabase-js": "^2.84.0",
     "animejs": "^4.2.2",
     "axios": "^1.13.1",
+    "chart.js": "^4.6.3",
     "firebase": "^12.6.0",
     "html-to-image": "^1.11.13",
     "ioredis": "^5.11.1",

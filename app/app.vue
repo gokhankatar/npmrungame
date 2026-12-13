@@ -1,6 +1,7 @@
 <script lang="ts" setup>
 import Site_JsonLd from "~/components/seo/Site_JsonLd.vue";
 import PwaShellBars from "~/components/pwa/PwaShellBars.vue";
+import CookieConsent from "~/components/common/CookieConsent.vue";
 import { useAppTheme } from "~/composables/useAppTheme";
 
 const { theme } = useAppTheme();
@@ -53,6 +54,7 @@ useSiteSeo();
       </v-container>
     </v-main>
     <PwaShellBars />
+    <CookieConsent />
   </v-app>
 </template>
 

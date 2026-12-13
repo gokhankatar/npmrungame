@@ -207,6 +207,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
           v-if="tab === 'lfg'"
           type="button"
           class="gb__btn gb__btn--primary"
+          data-track="lfg_ilan_ver"
           @click="formOpen ? (formOpen = false) : openForm()"
         >
           <v-icon
@@ -368,6 +369,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
                 type="button"
                 class="gb__btn gb__btn--sm"
                 :disabled="buddy.busyFriend.value === p.uid"
+                data-track="lfg_arkadas_ekle"
                 @click="buddy.addFriend(p)"
               >
                 <v-icon icon="mdi-account-plus-outline" size="16" />

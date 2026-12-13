@@ -173,6 +173,13 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-bullhorn-outline",
         ownerOnly: true,
       },
+      {
+        title: "Site trafiği",
+        titleKey: "panel.nav.traffic",
+        to: "/dashboard/traffic",
+        icon: "mdi-chart-line",
+        ownerOnly: true,
+      },
     ],
   },
 ];

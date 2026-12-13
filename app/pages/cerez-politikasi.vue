@@ -3,6 +3,8 @@ import LegalDocPage from "~/components/legal/LegalDocPage.vue";
 
 definePageMeta({ layout: false });
 
+const { reopen: reopenConsent } = useCookieConsent();
+
 useSeoMeta({
   title: "Çerez politikası | npmrungame",
   description:
@@ -40,6 +42,18 @@ useSeoMeta({
 
     <h2>3. Analitik ve güvenlik</h2>
     <p>
+      <strong>Google Analytics (GA4):</strong> Hangi sayfaların ziyaret
+      edildiğini ve bazı butonlara tıklanıp tıklanmadığını anonim olarak
+      ölçmek için kullanırız. Bu analitik çerezler
+      <strong>yalnızca onay verirsen</strong> yüklenir; reddedersen Google
+      Analytics hiç çalışmaz. Reklam profili oluşturmayız.
+    </p>
+    <p>
+      <button type="button" class="cp-btn" @click="reopenConsent()">
+        Çerez tercihimi değiştir
+      </button>
+    </p>
+    <p>
       Hata izleme (ör. Sentry) yapılandırılmışsa performans ve hata raporları
       için sınırlı teknik veri toplanabilir. Amaç hizmeti düzeltmektir; reklam
       profili oluşturmak değildir.
@@ -69,3 +83,19 @@ useSeoMeta({
     </p>
   </LegalDocPage>
 </template>
+
+<style scoped>
+.cp-btn {
+  padding: 0.5rem 1.1rem;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.cp-btn:hover {
+  opacity: 0.8;
+}
+</style>
