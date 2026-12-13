@@ -458,6 +458,10 @@ const features = [
           </div>
         </template>
       </section>
+
+      <section class="land__section" aria-labelledby="land-buddy">
+        <LandingGameBuddy />
+      </section>
     </main>
 
     <footer class="land__foot">

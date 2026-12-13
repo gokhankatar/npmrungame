@@ -1,4 +1,4 @@
-import { doc, getDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, updateDoc } from "firebase/firestore";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { SITE_SETTINGS_COLLECTION } from "~/utils/managerOps";
@@ -8,15 +8,24 @@ import {
   markFeatureSeen,
   parseSiteFeatureAnnouncements,
   readSeenFeatureIds,
+  storageKeyForSeen,
   type FeatureAnnouncementDisplay,
   type SiteFeatureAnnouncement,
 } from "~/utils/featureAnnouncements";
+import { RELEASE_NOTES, releaseNoteBody } from "~/utils/releaseNotes";
 
-/** Shared state — panel layout tek popup */
+/** Shared state — panel layout tek popup, zil menüsü aynı kuyruğu okur */
 const open = ref(false);
 const current = ref<FeatureAnnouncementDisplay | null>(null);
 const remoteItems = ref<SiteFeatureAnnouncement[]>([]);
 const remoteLoaded = ref(false);
+/** localStorage reaktif değil: görüldü bilgisi değişince listeyi yenilemek için */
+const seenVersion = ref(0);
+/** Önizleme açıkken "görüldü" işaretlenmez */
+const previewing = ref(false);
+/** Yalnızca bu oturumda, kaydedilmeyen demo duyurular (owner testi için) */
+const localDemos = ref<FeatureAnnouncementDisplay[]>([]);
+let seenSyncedFor: string | null = null;
 
 export function useFeatureAnnouncements() {
   const { $firestore } = useNuxtApp();
@@ -43,6 +52,39 @@ export function useFeatureAnnouncements() {
     } finally {
       remoteLoaded.value = true;
     }
+  }
+
+  /** Başka cihazda okunmuş duyurular burada da okunmuş sayılsın */
+  async function syncSeen() {
+    const uid = String(_store.user?.uid || "").trim();
+    if (!uid || !$firestore || seenSyncedFor === uid) return;
+    seenSyncedFor = uid;
+    try {
+      const snap = await getDoc(doc($firestore, "registered_users", uid));
+      const remote = (snap.data() as any)?.featureSeen;
+      const remoteIds: string[] = Array.isArray(remote)
+        ? remote.map(String).filter(Boolean)
+        : [];
+      const local = readSeenFeatureIds(uid);
+      const merged = [...new Set([...remoteIds, ...local])];
+      if (merged.length !== local.length && import.meta.client) {
+        localStorage.setItem(storageKeyForSeen(uid), JSON.stringify(merged));
+      }
+      const missing = local.filter((id) => !remoteIds.includes(id));
+      if (missing.length) {
+        void updateDoc(doc($firestore, "registered_users", uid), {
+          featureSeen: arrayUnion(...missing),
+        }).catch(() => {});
+      }
+      seenVersion.value++;
+    } catch {
+      /* yerel kayıt yine çalışır */
+    }
+  }
+
+  async function ensureLoaded() {
+    if (!remoteLoaded.value) await loadRemote();
+    await syncSeen();
   }
 
   function builtInDisplay(): FeatureAnnouncementDisplay[] {
@@ -85,42 +127,147 @@ export function useFeatureAnnouncements() {
       }));
   }
 
-  function resolveNext(): FeatureAnnouncementDisplay | null {
+  /** Kodla yayınlanan sürüm notu: yalnızca en yenisi popup olur */
+  function releaseDisplay(): FeatureAnnouncementDisplay[] {
+    const latest = RELEASE_NOTES[0];
+    if (!latest) return [];
+    return [
+      {
+        id: latest.id,
+        icon: latest.icon,
+        accent: latest.accent,
+        title: latest.title,
+        body: releaseNoteBody(latest),
+        ctaLabel: latest.ctaLabel,
+        ctaTo: latest.ctaTo,
+        secondaryLabel: latest.secondaryLabel,
+        secondaryTo: latest.secondaryTo,
+      },
+    ];
+  }
+
+  /** Tüm kuyruk: demo → remote (yeni→eski) → sürüm notu → built-in */
+  function fullQueue(): FeatureAnnouncementDisplay[] {
+    return [
+      ...localDemos.value,
+      ...remoteDisplay(),
+      ...releaseDisplay(),
+      ...builtInDisplay(),
+    ];
+  }
+
+  /** Henüz okunmamış duyurular (zil menüsü + popup bunu kullanır) */
+  const pending = computed<FeatureAnnouncementDisplay[]>(() => {
+    // bağımlılıklar
+    void seenVersion.value;
+    void remoteItems.value;
+    void localDemos.value;
     const uid = String(_store.user?.uid || "").trim();
-    if (!uid) return null;
+    if (!uid) return [];
     const seen = new Set(readSeenFeatureIds(uid));
-    // Remote (yeni → eski) önce, sonra built-in
-    const queue = [...remoteDisplay(), ...builtInDisplay()];
-    return queue.find((a) => !seen.has(a.id)) || null;
+    return fullQueue().filter((a) => !seen.has(a.id));
+  });
+
+  function resolveNext(): FeatureAnnouncementDisplay | null {
+    return pending.value[0] || null;
+  }
+
+  function markSeen(id: string) {
+    const uid = String(_store.user?.uid || "").trim();
+    if (!uid || !id) return;
+    markFeatureSeen(uid, id);
+    seenVersion.value++;
+    if ($firestore && !id.startsWith("demo-")) {
+      void updateDoc(doc($firestore, "registered_users", uid), {
+        featureSeen: arrayUnion(id),
+      }).catch(() => {});
+    }
   }
 
   function dismiss() {
-    const uid = String(_store.user?.uid || "").trim();
     const id = current.value?.id;
-    if (uid && id) markFeatureSeen(uid, id);
+    if (id && !previewing.value) markSeen(id);
+    previewing.value = false;
     open.value = false;
     current.value = null;
   }
 
   async function maybeShow() {
     if (!import.meta.client) return;
-    if (!remoteLoaded.value) await loadRemote();
+    await ensureLoaded();
     const next = resolveNext();
     if (!next) {
       open.value = false;
       current.value = null;
       return;
     }
+    previewing.value = false;
     current.value = next;
     open.value = true;
+  }
+
+  /** Zil menüsünden bir duyuruyu aç (okundu sayılır) */
+  function openAnnouncement(id: string) {
+    const found = fullQueue().find((a) => a.id === id);
+    if (!found) return;
+    previewing.value = false;
+    current.value = found;
+    open.value = true;
+  }
+
+  /** Owner testi: kullanıcı nasıl görür — okundu işaretlenmez */
+  function showPreview(item: FeatureAnnouncementDisplay) {
+    previewing.value = true;
+    current.value = item;
+    open.value = true;
+  }
+
+  /** Owner testi: yalnızca bu oturumda görünen demo duyuru ekle */
+  function addLocalDemo() {
+    const n = localDemos.value.length + 1;
+    const stamp = Date.now();
+    localDemos.value = [
+      {
+        id: `demo-${stamp}`,
+        icon: "mdi-party-popper",
+        accent: "#a78bfa",
+        title: `Demo duyuru #${n}`,
+        body: "Bu bir test duyurusu. Kullanıcılar yeni özellikleri böyle görür.\n• Zil ikonunda “yeni” rozeti çıkar\n• Okuyunca bildirimlerden kaybolur",
+        ctaLabel: "Anladım",
+        ctaTo: "/dashboard/announcements",
+      },
+      ...localDemos.value,
+    ];
+  }
+
+  /** Owner testi: kendi "görüldü" kaydını sıfırla (gerçek kullanıcı akışı) */
+  function resetSeen() {
+    const uid = String(_store.user?.uid || "").trim();
+    if (!uid || !import.meta.client) return;
+    localStorage.removeItem(storageKeyForSeen(uid));
+    if ($firestore) {
+      void updateDoc(doc($firestore, "registered_users", uid), {
+        featureSeen: [],
+      }).catch(() => {});
+    }
+    seenVersion.value++;
   }
 
   return {
     open,
     current,
     remoteItems,
+    pending,
+    previewing,
     dismiss,
     maybeShow,
     loadRemote,
+    ensureLoaded,
+    openAnnouncement,
+    markSeen,
+    showPreview,
+    addLocalDemo,
+    resetSeen,
+    fullQueue,
   };
 }

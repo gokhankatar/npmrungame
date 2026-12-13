@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useFriendInbox } from "~/composables/useFriendInbox";
+import { useFeatureAnnouncements } from "~/composables/useFeatureAnnouncements";
+import { formatNotifFull, formatNotifTime } from "~/utils/notifTime";
 
 withDefaults(
   defineProps<{
@@ -10,9 +12,10 @@ withDefaults(
   { variant: "compact" }
 );
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const {
   notifications,
+  incomingRequests,
   unreadCount,
   loading,
   pollError,
@@ -26,13 +29,36 @@ const {
   dismissNotification,
 } = useFriendInbox();
 
+const {
+  pending: annPending,
+  ensureLoaded: loadAnnouncements,
+  openAnnouncement,
+  markSeen: markAnnSeen,
+} = useFeatureAnnouncements();
+
+/** Rozet: arkadaşlık bildirimleri + okunmamış duyurular */
+const totalUnread = computed(() => unreadCount.value + annPending.value.length);
+
+function onOpenAnn(id: string) {
+  open.value = false;
+  openAnnouncement(id);
+}
+
+async function onMarkAll() {
+  annPending.value.forEach((a) => markAnnSeen(a.id));
+  if (unreadCount.value) await markAllRead();
+}
+
 const root = ref<HTMLElement | null>(null);
 
 function onDocumentClick(e: MouseEvent) {
   if (!root.value?.contains(e.target as Node)) open.value = false;
 }
 
-onMounted(() => document.addEventListener("click", onDocumentClick));
+onMounted(() => {
+  document.addEventListener("click", onDocumentClick);
+  void loadAnnouncements();
+});
 onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 
 async function onAccept(fromUid: string, notifId: string) {
@@ -57,10 +83,23 @@ async function onOpenToggle() {
   if (open.value) await refresh();
 }
 
-async function onDismissAccepted(id: string) {
+/** Zilde yalnızca okunmamışlar; okununca zilden gider ama Bildirim merkezinde kalır */
+async function onMarkRead(id: string) {
   await markRead(id);
-  await dismissNotification(id);
 }
+
+/** Zil listesi: yalnızca okunmamışlar */
+const bellItems = computed(() => notifications.value.filter((n) => !n.read));
+
+function canRespond(n: (typeof notifications.value)[number]) {
+  if (n.type !== "friend_request" || n.resolved) return false;
+  if (n.isTest) return true;
+  return incomingRequests.value.some((r) => r.otherUid === n.fromUid);
+}
+
+const when = (ms: number) => formatNotifTime(ms, locale.value as "tr" | "en");
+const whenFull = (ms: number) =>
+  formatNotifFull(ms, locale.value as "tr" | "en");
 </script>
 
 <template>
@@ -79,8 +118,8 @@ async function onDismissAccepted(id: string) {
       @click="onOpenToggle"
     >
       <v-icon icon="mdi-bell-outline" size="20" />
-      <span v-if="unreadCount > 0" class="pnb__badge">{{
-        unreadCount > 9 ? "9+" : unreadCount
+      <span v-if="totalUnread > 0" class="pnb__badge">{{
+        totalUnread > 9 ? "9+" : totalUnread
       }}</span>
     </button>
 
@@ -93,28 +132,55 @@ async function onDismissAccepted(id: string) {
           <div class="pnb__head-actions">
             <button
               type="button"
-              class="pnb__ghost"
+              class="pnb__ghost pnb__ghost--icon"
               :disabled="loading"
+              :title="tx('panel.notify.refresh')"
+              :aria-label="tx('panel.notify.refresh')"
               @click="refresh"
             >
-              {{ tx("panel.notify.refresh") }}
+              <v-icon
+                icon="mdi-refresh"
+                size="18"
+                :class="{ 'pnb__spin': loading }"
+              />
             </button>
             <button
-              v-if="unreadCount"
+              v-if="totalUnread"
               type="button"
-              class="pnb__ghost"
-              @click="markAllRead"
+              class="pnb__ghost pnb__ghost--icon"
+              :title="tx('panel.notify.markAll')"
+              :aria-label="tx('panel.notify.markAll')"
+              @click="onMarkAll"
             >
-              {{ tx("panel.notify.markAll") }}
+              <v-icon icon="mdi-check-all" size="18" />
             </button>
           </div>
         </div>
 
         <p v-if="pollError" class="pnb__err">{{ pollError }}</p>
 
-        <ul v-if="notifications.length" class="pnb__list">
+        <ul v-if="annPending.length" class="pnb__list">
           <li
-            v-for="n in notifications"
+            v-for="a in annPending"
+            :key="a.id"
+            class="pnb__item pnb__item--unread pnb__item--ann"
+            :style="{ '--ann-accent': a.accent }"
+            @click="onOpenAnn(a.id)"
+          >
+            <span class="pnb__unread" aria-hidden="true" />
+            <span class="pnb__ann-ico" aria-hidden="true">
+              <v-icon :icon="a.icon" size="18" />
+            </span>
+            <button type="button" class="pnb__ann-btn">
+              <small>{{ tx("panel.announce.badge") }}</small>
+              <strong>{{ a.title }}</strong>
+            </button>
+          </li>
+        </ul>
+
+        <ul v-if="bellItems.length" class="pnb__list">
+          <li
+            v-for="n in bellItems"
             :key="n.id"
             class="pnb__item"
             :class="{ 'pnb__item--unread': !n.read }"
@@ -154,7 +220,10 @@ async function onDismissAccepted(id: string) {
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.friendAccepted") }}
               </p>
-              <div v-if="n.type === 'friend_request'" class="pnb__actions">
+              <small class="pnb__time" :title="whenFull(n.createdAtMs)">{{
+                when(n.createdAtMs)
+              }}</small>
+              <div v-if="canRespond(n)" class="pnb__actions">
                 <button
                   type="button"
                   class="pnb__btn pnb__btn--ok"
@@ -185,23 +254,31 @@ async function onDismissAccepted(id: string) {
                 <button
                   type="button"
                   class="pnb__btn"
-                  @click="onDismissAccepted(n.id)"
+                  @click="onMarkRead(n.id)"
                 >
-                  <v-icon icon="mdi-close" size="15" />
-                  {{ tx("panel.notify.dismiss") }}
+                  <v-icon icon="mdi-check" size="15" />
+                  {{ tx("panel.notify.read") }}
                 </button>
               </div>
             </div>
           </li>
         </ul>
 
-        <div v-else class="pnb__empty" role="status">
+        <div v-if="!bellItems.length && !annPending.length" class="pnb__empty" role="status">
           <div class="pnb__empty-visual" aria-hidden="true">
             <span class="pnb__empty-ring" />
             <v-icon icon="mdi-bell-sleep-outline" size="34" />
           </div>
-          <strong>{{ tx("panel.notify.emptyTitle") }}</strong>
-          <p>{{ tx("panel.notify.emptyLead") }}</p>
+          <strong>{{
+            notifications.length
+              ? tx("panel.notify.caughtUpTitle")
+              : tx("panel.notify.emptyTitle")
+          }}</strong>
+          <p>{{
+            notifications.length
+              ? tx("panel.notify.caughtUpLead")
+              : tx("panel.notify.emptyLead")
+          }}</p>
           <NuxtLink
             class="pnb__empty-link"
             to="/kesfet"
@@ -254,6 +331,7 @@ async function onDismissAccepted(id: string) {
 .pnb__trigger:hover {
   border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
   color: var(--panel-accent, #69f0ae);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 8%, transparent);
 }
 
 .pnb__badge {
@@ -340,6 +418,33 @@ async function onDismissAccepted(id: string) {
   padding: 0.2rem 0.35rem;
 }
 
+.pnb__ghost--icon {
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  padding: 0;
+  border-radius: 0.55rem;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
+}
+
+.pnb__ghost--icon:hover:not(:disabled) {
+  color: var(--panel-accent, #69f0ae);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent);
+}
+
+.pnb__spin {
+  animation: pnb-spin 0.8s linear infinite;
+}
+
+@keyframes pnb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .pnb__ghost--accent {
   color: var(--panel-accent, #69f0ae);
 }
@@ -374,9 +479,53 @@ async function onDismissAccepted(id: string) {
   background: var(--panel-soft, #1a2333);
 }
 
+.pnb__item--ann {
+  cursor: pointer;
+  align-items: center;
+}
+
 .pnb__item--unread {
   border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
   background: color-mix(in srgb, var(--panel-accent, #69f0ae) 8%, var(--panel-soft, #1a2333));
+}
+
+.pnb__ann-ico {
+  display: grid;
+  place-items: center;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.75rem;
+  color: var(--ann-accent, #34d399);
+  background: color-mix(in srgb, var(--ann-accent, #34d399) 16%, transparent);
+  border: 1px solid color-mix(in srgb, var(--ann-accent, #34d399) 38%, transparent);
+}
+
+.pnb__ann-btn {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.pnb__ann-btn small {
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--ann-accent, #34d399);
+}
+
+.pnb__ann-btn strong {
+  font-size: 0.84rem;
+  font-weight: 750;
+  line-height: 1.3;
+  color: var(--panel-text, #e8eef7);
 }
 
 .pnb__av {
@@ -400,6 +549,14 @@ async function onDismissAccepted(id: string) {
   font-size: 0.82rem;
   line-height: 1.4;
   color: var(--panel-text, #e8eef7);
+}
+
+.pnb__time {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.7rem;
+  font-weight: 650;
+  color: var(--panel-muted, #64748b);
 }
 
 .pnb__body em {
@@ -488,15 +645,8 @@ async function onDismissAccepted(id: string) {
   justify-items: center;
   text-align: center;
   gap: 0.4rem;
-  border-radius: 0.95rem;
-  border: 1px solid var(--panel-border, rgb(15 23 42 / 0.12));
-  background:
-    radial-gradient(
-      80% 80% at 50% 0%,
-      color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent),
-      transparent 60%
-    ),
-    var(--panel-soft, #1a2333);
+  border: 0;
+  background: transparent;
 }
 
 .pnb__empty-visual {

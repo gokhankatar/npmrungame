@@ -9,6 +9,7 @@
     "generate": "nuxt generate",
     "preview": "nuxt preview",
     "postinstall": "nuxt prepare",
+    "announce": "node scripts/add-release-note.mjs",
     "pwa:icons": "powershell -ExecutionPolicy Bypass -File scripts/gen-brand-assets.ps1"
   },
   "dependencies": {

@@ -9,13 +9,72 @@ import {
   FEATURE_ANNOUNCE_ICONS,
 } from "~/utils/featureAnnouncements";
 
+import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import { useFeatureAnnouncements } from "~/composables/useFeatureAnnouncements";
+import { RELEASE_NOTES, releaseNoteBody } from "~/utils/releaseNotes";
+
+const releaseNotes = RELEASE_NOTES;
+
+/* Owner: kullanıcı gibi önizle + kayıttan sonra zili güncelle */
+const { loadRemote: refreshShared, showPreview } = useFeatureAnnouncements();
+
+function previewItem(item: {
+  id: string;
+  icon: string;
+  accent: string;
+  title: string;
+  body: string;
+  ctaLabel: string;
+  ctaTo: string;
+  secondaryLabel?: string;
+  secondaryTo?: string;
+}) {
+  showPreview({
+    id: item.id,
+    icon: item.icon,
+    accent: item.accent,
+    title: item.title,
+    body: item.body,
+    ctaLabel: item.ctaLabel,
+    ctaTo: item.ctaTo,
+    secondaryLabel: item.secondaryLabel || undefined,
+    secondaryTo: item.secondaryTo || undefined,
+  });
+}
+
+function previewRelease(note: (typeof RELEASE_NOTES)[number]) {
+  previewItem({ ...note, body: releaseNoteBody(note) });
+}
+
 definePageMeta({
   layout: "panel",
   ssr: false,
   middleware: "auth",
 });
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
+
+/** Kart sağ altı: "13 Ara 2026 · 07:30" */
+function fmtStamp(ms: number) {
+  if (!ms || !Number.isFinite(ms)) return "";
+  return new Intl.DateTimeFormat(locale.value === "en" ? "en-GB" : "tr-TR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+    .format(new Date(ms))
+    .replace(",", " ·");
+}
+
+/** Sürüm notu zamanı: id (rel-YYYYMMDD-HHMM) → yoksa date alanı */
+function releaseMs(note: { id: string; date: string }) {
+  const m = note.id.match(/^rel-(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})/);
+  if (m) return new Date(+m[1]!, +m[2]! - 1, +m[3]!, +m[4]!, +m[5]!).getTime();
+  const d = Date.parse(note.date);
+  return Number.isFinite(d) ? d : 0;
+}
 const _store = store();
 const router = useRouter();
 
@@ -24,12 +83,15 @@ const {
   saving,
   errorMsg,
   items,
-  isOwner,
+  isOwner: isRealOwner,
   load,
   upsert,
   setActive,
   remove,
 } = useSiteFeatureAnnouncements();
+
+/** Ekleme / düzenleme / silme yalnızca owner */
+const canEdit = isRealOwner;
 
 useSeoMeta({
   title: () => `${tx("panel.announcements.title")} | npmrungame`,
@@ -110,6 +172,7 @@ async function submitForm() {
     });
     formOpen.value = false;
     resetForm();
+    void refreshShared();
   } catch (e: any) {
     formError.value = e?.message || tx("panel.announcements.saveFail");
   }
@@ -118,6 +181,7 @@ async function submitForm() {
 async function onToggle(id: string, active: boolean) {
   try {
     await setActive(id, active);
+    void refreshShared();
   } catch {
     /* errorMsg */
   }
@@ -127,6 +191,7 @@ async function onRemove(id: string) {
   if (!confirm(tx("panel.announcements.deleteConfirm"))) return;
   try {
     await remove(id);
+    void refreshShared();
   } catch {
     /* errorMsg */
   }
@@ -151,10 +216,9 @@ watch(
     <header class="ann__head">
       <div>
         <PanelPageTitle :text="tx('panel.announcements.title')" />
-        <p class="ann__sub">{{ tx("panel.announcements.lead") }}</p>
       </div>
       <button
-        v-if="isOwner"
+        v-if="canEdit"
         type="button"
         class="ann__add-btn"
         :disabled="saving"
@@ -174,7 +238,7 @@ watch(
 
     <p v-if="errorMsg" class="ann__err">{{ errorMsg }}</p>
 
-    <section v-if="isOwner && formOpen" class="ann__form">
+    <section v-if="canEdit && formOpen" class="ann__form">
       <div class="ann__form-top">
         <h2 class="ann__form-title">
           {{
@@ -352,9 +416,14 @@ watch(
     </div>
 
     <template v-else>
-      <p v-if="!items.length" class="ann__empty">
-        {{ tx("panel.announcements.empty") }}
-      </p>
+      <PanelEmptyState
+        v-if="!items.length"
+        icon="mdi-bullhorn-outline"
+        :title="tx('panel.announcements.emptyTitle')"
+        :description="tx('panel.announcements.emptyBody')"
+                :primary-action-text="canEdit ? tx('panel.announcements.add') : undefined"
+        @primary-action="formOpen = true"
+      />
       <ul v-else class="ann__list">
         <li
           v-for="(item, i) in items"
@@ -381,7 +450,8 @@ watch(
               </span>
             </div>
             <p>{{ item.body }}</p>
-            <div v-if="isOwner" class="ann__actions">
+            <div class="ann__foot">
+            <div v-if="canEdit" class="ann__actions">
               <button
                 type="button"
                 class="ann__action"
@@ -393,6 +463,13 @@ watch(
                     ? tx("panel.announcements.deactivate")
                     : tx("panel.announcements.activate")
                 }}
+              </button>
+              <button
+                type="button"
+                class="ann__action"
+                @click="previewItem(item)"
+              >
+                {{ tx("panel.announcements.preview") }}
               </button>
               <button
                 type="button"
@@ -411,9 +488,50 @@ watch(
                 {{ tx("panel.announcements.delete") }}
               </button>
             </div>
+            <time class="ann__time">{{ fmtStamp(item.createdAtMs) }}</time>
+            </div>
           </div>
         </li>
       </ul>
+
+      <section v-if="releaseNotes.length" class="ann__rel">
+        <h2 class="ann__rel-title">{{ tx("panel.announcements.releaseTitle") }}</h2>
+        <p class="ann__rel-hint">{{ tx("panel.announcements.releaseHint") }}</p>
+        <ul class="ann__list">
+          <li
+            v-for="(note, i) in releaseNotes"
+            :key="note.id"
+            class="ann__card"
+            :style="{ '--i': i, '--ann-accent': note.accent }"
+            :data-active="i === 0 ? '1' : '0'"
+          >
+            <div class="ann__icon" aria-hidden="true">
+              <v-icon :icon="note.icon" size="22" />
+            </div>
+            <div class="ann__body">
+              <div class="ann__row">
+                <h3>{{ note.title }}</h3>
+                <span v-if="i === 0" class="ann__badge" data-on="1">
+                  {{ tx("panel.announcements.releaseLatest") }}
+                </span>
+              </div>
+              <p>{{ releaseNoteBody(note) }}</p>
+              <div class="ann__foot">
+              <div v-if="canEdit" class="ann__actions">
+                <button
+                  type="button"
+                  class="ann__action"
+                  @click="previewRelease(note)"
+                >
+                  {{ tx("panel.announcements.preview") }}
+                </button>
+              </div>
+              <time class="ann__time">{{ fmtStamp(releaseMs(note)) }}</time>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </section>
     </template>
   </div>
 </template>
@@ -435,15 +553,6 @@ watch(
   margin-bottom: 1.25rem;
 }
 
-.ann__sub {
-  margin: 0.35rem 0 0;
-  color: rgba(148, 163, 184, 0.95);
-  font-size: 0.9rem;
-  font-weight: 600;
-  max-width: 36rem;
-  line-height: 1.4;
-}
-
 .ann__add-btn,
 .ann__save,
 .ann__example,
@@ -456,7 +565,7 @@ watch(
   border-radius: 0.75rem;
   border: 1px solid rgba(52, 211, 153, 0.35);
   background: rgba(52, 211, 153, 0.12);
-  color: #6ee7b7;
+  color: var(--panel-accent, #059669);
   font-size: 0.84rem;
   font-weight: 750;
   cursor: pointer;
@@ -470,7 +579,7 @@ watch(
 }
 
 .ann__err {
-  color: #fca5a5;
+  color: color-mix(in srgb, #ef4444 75%, var(--panel-text, #e8eef7));
   font-weight: 700;
   font-size: 0.88rem;
 }
@@ -481,8 +590,8 @@ watch(
   padding: 1.1rem;
   margin-bottom: 1.25rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 20, 0.55);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
+  background: var(--panel-soft, rgba(8, 12, 20, 0.55));
 }
 
 .ann__form-top {
@@ -501,7 +610,7 @@ watch(
 
 .ann__form-lead {
   margin: 0;
-  color: rgba(148, 163, 184, 0.95);
+  color: var(--panel-muted, #94a3b8);
   font-size: 0.84rem;
   font-weight: 600;
 }
@@ -520,7 +629,7 @@ watch(
 .ann__field span {
   font-size: 0.75rem;
   font-weight: 750;
-  color: rgba(148, 163, 184, 0.95);
+  color: var(--panel-muted, #94a3b8);
 }
 
 .ann__field input,
@@ -529,9 +638,9 @@ watch(
   width: 100%;
   padding: 0.65rem 0.75rem;
   border-radius: 0.65rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
   background: rgba(4, 7, 13, 0.65);
-  color: #e8eef7;
+  color: var(--panel-text, #e8eef7);
   font: inherit;
 }
 
@@ -561,9 +670,9 @@ watch(
   width: 100%;
   aspect-ratio: 1;
   border-radius: 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
   background: rgba(4, 7, 13, 0.55);
-  color: #cbd5e1;
+  color: var(--panel-text, #e8eef7);
   cursor: pointer;
   transition:
     border-color 0.15s ease,
@@ -572,14 +681,14 @@ watch(
 }
 
 .ann__icon-pick:hover {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: var(--panel-border, rgba(255, 255, 255, 0.12));
   color: #fff;
 }
 
 .ann__icon-pick[data-on="1"] {
   border-color: rgba(52, 211, 153, 0.55);
   background: rgba(52, 211, 153, 0.14);
-  color: #6ee7b7;
+  color: var(--panel-accent, #059669);
   box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.2);
 }
 
@@ -593,7 +702,7 @@ watch(
   width: 2.15rem;
   height: 2.15rem;
   border-radius: 999px;
-  border: 2px solid rgba(255, 255, 255, 0.12);
+  border: 2px solid var(--panel-border, rgba(255, 255, 255, 0.12));
   background: var(--swatch, #34d399);
   cursor: pointer;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
@@ -639,20 +748,20 @@ watch(
   width: 3.1rem;
   height: 3.1rem;
   border-radius: 0.85rem;
-  color: #e8eef7;
+  color: var(--panel-text, #e8eef7);
   background: color-mix(in srgb, var(--ann-accent, #34d399) 22%, transparent);
   border: 1px solid color-mix(in srgb, var(--ann-accent, #34d399) 40%, transparent);
 }
 
 .ann__preview strong {
   font-size: 1.05rem;
-  color: #e8eef7;
+  color: var(--panel-text, #e8eef7);
 }
 
 .ann__preview > p {
   margin: 0;
   font-size: 0.84rem;
-  color: #94a3b8;
+  color: var(--panel-muted, #94a3b8);
   white-space: pre-wrap;
   max-width: 22rem;
 }
@@ -699,7 +808,7 @@ watch(
   align-items: center;
   gap: 0.75rem;
   min-height: 6rem;
-  color: #94a3b8;
+  color: var(--panel-muted, #94a3b8);
   font-weight: 700;
 }
 
@@ -717,8 +826,8 @@ watch(
   gap: 0.85rem;
   padding: 1rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 20, 0.55);
+  border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
+  background: var(--panel-soft, rgba(8, 12, 20, 0.55));
   animation: ann-rise 0.35s ease both;
   animation-delay: calc(var(--i, 0) * 0.04s);
 }
@@ -733,7 +842,7 @@ watch(
   width: 3rem;
   height: 3rem;
   border-radius: 0.85rem;
-  color: #e8eef7;
+  color: var(--panel-text, #e8eef7);
   background: color-mix(in srgb, var(--ann-accent, #34d399) 22%, transparent);
   border: 1px solid color-mix(in srgb, var(--ann-accent, #34d399) 40%, transparent);
 }
@@ -759,22 +868,40 @@ watch(
   text-transform: uppercase;
   padding: 0.25rem 0.55rem;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  color: #94a3b8;
+  border: 1px solid var(--panel-border, rgba(148, 163, 184, 0.35));
+  color: var(--panel-muted, #94a3b8);
 }
 
 .ann__badge[data-on="1"] {
   border-color: rgba(52, 211, 153, 0.45);
-  color: #6ee7b7;
+  color: var(--panel-accent, #059669);
   background: rgba(52, 211, 153, 0.1);
 }
 
 .ann__body p {
   margin: 0.4rem 0 0;
-  color: #94a3b8;
+  color: var(--panel-muted, #94a3b8);
   font-size: 0.88rem;
   line-height: 1.45;
   white-space: pre-wrap;
+}
+
+.ann__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.ann__time {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--panel-muted, #94a3b8);
+  white-space: nowrap;
 }
 
 .ann__actions {
@@ -784,17 +911,38 @@ watch(
   margin-top: 0.75rem;
 }
 
+.ann__foot .ann__actions {
+  margin-top: 0;
+}
+
 .ann__action {
   min-height: 2rem;
   font-size: 0.78rem;
-  border-color: rgba(255, 255, 255, 0.14);
+  border-color: var(--panel-border, rgba(255, 255, 255, 0.12));
   background: transparent;
-  color: #cbd5e1;
+  color: var(--panel-text, #e8eef7);
 }
 
 .ann__action--danger {
   border-color: rgba(248, 113, 113, 0.35);
-  color: #fca5a5;
+  color: color-mix(in srgb, #ef4444 75%, var(--panel-text, #e8eef7));
+}
+
+.ann__rel {
+  margin-top: 1.75rem;
+}
+
+.ann__rel-title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 850;
+}
+
+.ann__rel-hint {
+  margin: 0.25rem 0 0.75rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.82rem;
+  font-weight: 600;
 }
 
 @keyframes ann-rise {

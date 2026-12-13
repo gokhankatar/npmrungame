@@ -37,6 +37,12 @@ withDefaults(
 </template>
 
 <style scoped>
+@media (max-width: 599px) {
+  .panel-list-search {
+    flex: 1 1 100%;
+  }
+}
+
 .panel-list-search {
   position: relative;
   display: inline-flex;

@@ -60,6 +60,16 @@ const typeCounts = computed(() => {
   return c;
 });
 
+const totalTrophies = computed(() => trophies.value.length);
+const earnedTotal = computed(
+  () => trophies.value.filter((t) => t.earned).length
+);
+const achPct = computed(() =>
+  totalTrophies.value
+    ? Math.round((earnedTotal.value / totalTrophies.value) * 100)
+    : 0
+);
+
 function toggleMedal(type: "platinum" | "gold" | "silver" | "bronze") {
   medalFilter.value = medalFilter.value === type ? null : type;
 }
@@ -196,6 +206,28 @@ watch(locale, () => {
           <v-icon icon="mdi-percent-outline" size="15" />
           {{ progressPct }}%
         </span>
+      </div>
+      <div
+        v-if="totalTrophies > 0"
+        class="psn-game__ach"
+        role="progressbar"
+        :aria-valuemin="0"
+        :aria-valuemax="totalTrophies"
+        :aria-valuenow="earnedTotal"
+      >
+        <div class="psn-game__ach-row">
+          <span>
+            {{
+              tx("panel.psn.achProgress")
+                .replace("{a}", String(earnedTotal))
+                .replace("{t}", String(totalTrophies))
+            }}
+          </span>
+          <strong>{{ achPct }}%</strong>
+        </div>
+        <div class="psn-game__ach-bar">
+          <span :style="{ width: achPct + '%' }" />
+        </div>
       </div>
       <div class="psn-game__tstats" role="group" :aria-label="tx('panel.psn.medalFilters')">
         <button
@@ -399,6 +431,42 @@ watch(locale, () => {
   color: #9fd4ff;
   font-size: 0.74rem;
   font-weight: 750;
+}
+
+.psn-game__ach {
+  margin-top: 0.7rem;
+  max-width: 28rem;
+}
+
+.psn-game__ach-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #cbd5e1;
+}
+
+.psn-game__ach-row strong {
+  color: #7ec8ff;
+  font-weight: 900;
+}
+
+.psn-game__ach-bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.psn-game__ach-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0070d1, #7ec8ff);
+  transition: width 0.4s ease;
 }
 
 .psn-game__tstats {

@@ -827,7 +827,9 @@ const platformIcons = (item: any) =>
 }
 
 @media (max-width: 599px) {
-  .panel-radar__card {
+  /* :has(eta) kuralı daha özgül — mobilde 3 sütuna zorlayıp gövdeyi eziyordu */
+  .panel-radar__card,
+  .panel-radar__card:has(.panel-radar__eta) {
     grid-template-columns: 1fr;
   }
 

@@ -33,6 +33,8 @@ export type FriendNotification = {
   read: boolean;
   createdAtMs: number;
   isTest?: boolean;
+  /** İstek yanıtlandıysa (kabul edildi) butonlar gösterilmez */
+  resolved?: "accepted";
 };
 
 export type FriendSocialRow = {
@@ -217,6 +219,7 @@ export function useFriendInbox() {
             read: Boolean(data.read),
             createdAtMs,
             isTest: Boolean(data.isTest),
+            resolved: data.resolved === "accepted" ? "accepted" : undefined,
           });
         }
       }
@@ -353,6 +356,21 @@ export function useFriendInbox() {
     notifications.value = [];
   }
 
+  /** Yalnızca okunmuşları siler (okunmamışlar kalır) */
+  async function deleteReadNotifications() {
+    const firestore = $firestore as Firestore | undefined;
+    const uid = await resolveUid();
+    if (!firestore || !uid) return;
+    const { deleteDoc } = await import("firebase/firestore");
+    const ids = notifications.value.filter((n) => n.read).map((n) => n.id);
+    await Promise.all(
+      ids.map((id) =>
+        deleteDoc(friendNotifRef(firestore, uid, id)).catch(() => null)
+      )
+    );
+    notifications.value = notifications.value.filter((n) => !n.read);
+  }
+
   function scheduleNextPoll() {
     clearPollTimer();
     if (subscribers <= 0) return;
@@ -435,6 +453,7 @@ export function useFriendInbox() {
     createTestNotification,
     dismissNotification,
     deleteAllNotifications,
+    deleteReadNotifications,
     startPolling,
     stopPolling,
   };

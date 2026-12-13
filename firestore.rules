@@ -1,0 +1,171 @@
+rules_version = '2';
+
+// npmrungame - ONERILEN Firestore kurallari
+// Firebase Console > Firestore > Rules'a yapistir, once "Rules Playground" ile test et.
+//
+// Mantik:
+//  - Herkese acik icerik (kanal listeleri, blog, top10, site ayarlari) okunabilir; yazma sadece owner/yonetici.
+//  - Kullanici kendi verisini yazar; baskasinin verisine sadece arkadaslik akisi (social/notifications) icin yazabilir.
+//  - role alanini sadece owner degistirebilir (kendini yonetici yapamaz).
+//  - Listede olmayan her sey kapali (default deny).
+//
+// NOT (bilinen acik): registered_users dokumani herkese okunabilir (landing + kesfet buna bagimli)
+// ve icinde PSN/Xbox/YouTube token'lari var. Bunlari ayri bir "private" alt koleksiyona
+// tasimadan bu okuma kapatilamaz. Asagida TODO ile isaretli.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------- yardimcilar ----------
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function me() {
+      return request.auth.uid;
+    }
+
+    // Kanal sahibi (app/utils/channelOwnerGames.ts -> CHANNEL_OWNER_UID)
+    function isOwner() {
+      return signedIn() && me() == 'SKbks0jF2lfrh6GHBka5bi7j48f1';
+    }
+
+    function isManager() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/registered_users/$(me()))
+        && get(/databases/$(database)/documents/registered_users/$(me())).data.get('role', '')
+             in ['manager', 'yonetici', 'yönetici', 'admin'];
+    }
+
+    function isStaff() {
+      return isOwner() || isManager();
+    }
+
+    // ---------- kullanicilar ----------
+    match /registered_users/{userId} {
+      // TODO: token'lar private alt koleksiyona tasinince `if signedIn()` yap
+      allow read: if true;
+
+      // kendi dokumani; yeni hesap role=manager olamaz
+      allow create: if signedIn()
+        && (userId == me() || isOwner())
+        && (isOwner() || request.resource.data.get('role', 'user') in ['user', '']);
+
+      // owner her seyi; kullanici/yonetici role'u DEGISTIREMEZ
+      allow update: if isOwner()
+        || (signedIn()
+            && (userId == me() || resource.data.get('uid', '') == me() || isManager())
+            && request.resource.data.get('role', '') == resource.data.get('role', ''));
+
+      allow delete: if isStaff() || (signedIn() && userId == me());
+
+      // arkadaslik: kendi + karsi taraf (dokuman id'si = istegi yapanin uid'si)
+      match /social/{otherId} {
+        allow read: if signedIn() && (userId == me() || isStaff());
+        allow write: if signedIn() && (userId == me() || otherId == me() || isStaff());
+      }
+
+      // bildirimler: sahibi okur/duzenler; baska kullanici sadece kendi adina olusturabilir
+      match /notifications/{notifId} {
+        allow read: if signedIn() && (userId == me() || isStaff());
+        allow create: if signedIn()
+          && (userId == me()
+              || request.resource.data.get('fromUid', '') == me()
+              || isOwner());
+        allow update: if signedIn()
+          && (userId == me()
+              || (resource.data.get('fromUid', '') == me()
+                  && request.resource.data.get('fromUid', '') == me())
+              || isStaff());
+        allow delete: if signedIn()
+          && (userId == me()
+              || resource.data.get('fromUid', '') == me()
+              || isStaff());
+      }
+
+      // diger alt koleksiyonlar (activity, youtube_stats_snapshots, ...): sadece sahibi + yonetim
+      match /{sub}/{docId} {
+        allow read, write: if signedIn() && (userId == me() || isStaff());
+      }
+    }
+
+    // ---------- kullanici oyun listeleri ----------
+    match /user_games/{uid}/{listKey}/{gameId} {
+      // profil/kesfet sayfalari bunu okuyor (gizlilik istemci tarafinda)
+      allow read: if true;
+      allow write: if signedIn() && (uid == me() || isStaff());
+    }
+
+    // ---------- kanal sahibi listeleri + yonetim icerigi (herkes okur, yonetim yazar) ----------
+    match /{coll}/{docId} {
+      allow read: if coll in ['completed_games', 'completed_games_2026', 'current_games',
+                              'upcoming_games', 'to_play_games', 'target_2026_games',
+                              'recommended_games', 'blogs'];
+      allow write: if isStaff()
+        && coll in ['completed_games', 'completed_games_2026', 'current_games',
+                    'upcoming_games', 'to_play_games', 'target_2026_games',
+                    'recommended_games', 'blogs'];
+    }
+
+    // ---------- Oyun arkadasi ilanlari ----------
+    match /lfg_posts/{postUid} {
+      allow read: if signedIn();
+      allow create, update: if signedIn() && postUid == me();
+      allow delete: if signedIn() && (postUid == me() || isStaff());
+    }
+
+    // ---------- Top 10 listeleri ----------
+    match /user_top10_lists/{uid} {
+      allow read: if true;
+      // sahibi yazar; baskalari sadece goruntulenme sayacini artirabilir
+      allow create: if signedIn() && uid == me();
+      allow update: if (signedIn() && (uid == me() || isStaff()))
+        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount']);
+      allow delete: if signedIn() && (uid == me() || isStaff());
+    }
+
+    // ---------- site ayarlari ----------
+    match /site_settings/{docId} {
+      allow read: if true;
+      // duyurulari sadece owner, diger ayarlari yonetim yazar
+      allow write: if (docId == 'feature_announcements' && isOwner())
+        || (docId != 'feature_announcements' && isStaff());
+    }
+
+    // ---------- ban listeleri ----------
+    match /banned_users/{docId} {
+      allow get: if true;       // giris/kayit sirasinda tek dokuman kontrolu
+      allow list: if isStaff();
+      allow write: if isStaff();
+    }
+    match /banned_emails/{docId} {
+      allow get: if true;
+      allow list: if isStaff();
+      allow write: if isStaff();
+    }
+
+    // ---------- iletisim / destek / oneri ----------
+    // iletisim formu: misafir de gonderebilir; okuma sadece yonetim
+    match /messages/{docId} {
+      allow create: if request.resource.data.keys().hasOnly(['name', 'email', 'message', 'createdAt', 'updatedAt'])
+        && request.resource.data.get('message', '') is string
+        && request.resource.data.get('message', '').size() <= 5000;
+      allow read, update, delete: if isStaff();
+    }
+
+    match /support_tickets/{docId} {
+      allow create: if signedIn() && request.resource.data.get('uid', '') == me();
+      allow read, update, delete: if isStaff();
+    }
+
+    match /dev_suggestions/{docId} {
+      allow create: if signedIn() && request.resource.data.get('uid', '') == me();
+      allow read, update, delete: if isStaff();
+    }
+
+    // admin paneli bildirimleri
+    match /notifications/{docId} {
+      allow read, write: if isStaff();
+    }
+  }
+}

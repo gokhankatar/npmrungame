@@ -82,7 +82,12 @@ function onSecondary() {
         <h2 id="feat-ann-title" class="feat-ann__title">
           {{ current.title }}
         </h2>
-        <p class="feat-ann__body">{{ current.body }}</p>
+        <p
+          class="feat-ann__body"
+          :class="{ 'feat-ann__body--list': current.body.includes('\n') }"
+        >
+          {{ current.body }}
+        </p>
 
         <div class="feat-ann__actions">
           <button
@@ -209,9 +214,15 @@ function onSecondary() {
 
 .feat-ann__body {
   margin: 0.55rem 0 0;
+  white-space: pre-line;
   color: #94a3b8;
   font-size: 0.9rem;
   line-height: 1.45;
+}
+
+.feat-ann__body--list {
+  text-align: left;
+  line-height: 1.6;
 }
 
 .feat-ann__actions {

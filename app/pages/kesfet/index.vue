@@ -142,6 +142,16 @@ const trophyHunterCount = computed(
   () => achievements.value.filter((a) => a.kind === "psn_level").length
 );
 
+/* Hero kartları: veri gelince sayarak yüksel */
+const trophyStat = computed(
+  () => trophyHunterCount.value || achievements.value.length
+);
+const playerCountUp = useCountUp(playerCount);
+const completedCountUp = useCountUp(completedCount);
+const trophyCountUp = useCountUp(trophyStat);
+const fmtStat = (n: number) =>
+  n > 0 ? Math.round(n).toLocaleString("tr-TR") : "—";
+
 const featuredPlayer = computed(() =>
   players.value.find((p) => p.isFeatured) || null
 );
@@ -411,29 +421,25 @@ onMounted(() => {
                 <span class="disc__live-dot" />
                 {{ liveCount }} canlı
               </span>
-              <span class="disc__meta-pill">{{ playerCount }} oyuncu</span>
               <span v-if="feed.length" class="disc__meta-pill"
                 >{{ feed.length }} hareket</span
               >
-              <span v-if="completedCount" class="disc__meta-pill disc__meta-pill--gold">
-                {{ completedCount }} bitirme
-              </span>
             </div>
           </div>
           <div class="disc__hero-panels" aria-hidden="true">
             <div class="disc__hero-panel disc__hero-panel--live">
-              <v-icon icon="mdi-access-point" size="22" />
-              <strong>{{ liveCount || "—" }}</strong>
-              <span>Canlı</span>
+              <v-icon icon="mdi-account-group-outline" size="22" />
+              <strong>{{ fmtStat(playerCountUp) }}</strong>
+              <span>Oyuncu</span>
             </div>
             <div class="disc__hero-panel disc__hero-panel--done">
               <v-icon icon="mdi-flag-checkered" size="22" />
-              <strong>{{ completedCount || "—" }}</strong>
+              <strong>{{ fmtStat(completedCountUp) }}</strong>
               <span>Bitirme</span>
             </div>
             <div class="disc__hero-panel disc__hero-panel--trophy">
               <v-icon icon="mdi-trophy-outline" size="22" />
-              <strong>{{ trophyHunterCount || achievements.length || "—" }}</strong>
+              <strong>{{ fmtStat(trophyCountUp) }}</strong>
               <span>Başarım</span>
             </div>
           </div>

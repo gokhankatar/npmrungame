@@ -4,6 +4,7 @@ import { useAppLocale } from "~/composables/useAppLocale";
 import { useAppTheme } from "~/composables/useAppTheme";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { usePanelStreak } from "~/composables/usePanelStreak";
+import { useQuickAccess } from "~/composables/useQuickAccess";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
@@ -25,6 +26,7 @@ const { theme } = useAppTheme();
 const route = useRoute();
 const { displayName, avatarSrc, user } = useUserProfile();
 const { touchPanelVisit } = usePanelStreak();
+const quickAccess = useQuickAccess();
 const userEmail = computed(() => String(user.value?.email || "").trim());
 const userInitials = computed(() => {
   const n = displayName.value.trim();
@@ -113,19 +115,24 @@ onMounted(() => {
     rail.value = false;
   }
   touchPanelVisit();
+  void quickAccess.hydrate().then(() => quickAccess.track(route.path));
   syncOpenNavGroups();
 });
 
 watch(
   () => _store.user?.uid,
   (uid) => {
-    if (uid) touchPanelVisit();
+    if (uid) {
+      touchPanelVisit();
+      void quickAccess.hydrate();
+    }
   }
 );
 
 watch(
   () => route.path,
-  () => {
+  (p) => {
+    quickAccess.track(p);
     mobileOpen.value = false;
     syncOpenNavGroups();
   }
@@ -430,6 +437,18 @@ watch(rail, () => {
   color: var(--panel-text);
   text-decoration: none;
   cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+/* Zil ikonuyla aynı hover */
+.panel-icon-btn:hover,
+.panel-icon-btn:focus-visible {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
+  color: var(--panel-accent, #69f0ae);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 8%, transparent);
 }
 
 .panel-icon-btn svg {

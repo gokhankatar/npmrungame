@@ -92,6 +92,13 @@ async function onPdf() {
   gap: 0.5rem;
 }
 
+@media (max-width: 599px) {
+  .pla {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
 .pla__edit {
   display: inline-flex;
   align-items: center;

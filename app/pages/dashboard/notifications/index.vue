@@ -2,6 +2,7 @@
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useFriendInbox } from "~/composables/useFriendInbox";
+import { formatNotifFull, formatNotifTime } from "~/utils/notifTime";
 
 definePageMeta({
   layout: "panel",
@@ -9,9 +10,10 @@ definePageMeta({
   middleware: "auth",
 });
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const {
   notifications,
+  incomingRequests,
   unreadCount,
   loading,
   busyUid,
@@ -22,7 +24,7 @@ const {
   markRead,
   markAllRead,
   dismissNotification,
-  deleteAllNotifications,
+  deleteReadNotifications,
 } = useFriendInbox();
 
 useSeoMeta({
@@ -30,24 +32,67 @@ useSeoMeta({
   robots: "noindex, nofollow",
 });
 
-type Filter = "all" | "unread";
+type Filter = "all" | "unread" | "read";
 const filter = ref<Filter>("all");
+
+const readCount = computed(
+  () => notifications.value.filter((n) => n.read).length
+);
+
+const FILTERS = [
+  { id: "all", icon: "mdi-bell-outline", label: "panel.notify.filterAll" },
+  {
+    id: "unread",
+    icon: "mdi-email-outline",
+    label: "panel.notify.filterUnread",
+  },
+  {
+    id: "read",
+    icon: "mdi-email-open-outline",
+    label: "panel.notify.filterRead",
+  },
+] as const;
+
+function filterCount(id: Filter) {
+  if (id === "unread") return unreadCount.value;
+  if (id === "read") return readCount.value;
+  return notifications.value.length;
+}
 
 const filtered = computed(() => {
   if (filter.value === "unread") {
     return notifications.value.filter((n) => !n.read);
   }
+  if (filter.value === "read") {
+    return notifications.value.filter((n) => n.read);
+  }
   return notifications.value;
 });
 
-function formatWhen(ms: number) {
-  return new Date(ms).toLocaleString("tr-TR", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
+const emptyTitle = computed(() => {
+  if (filter.value === "unread" && notifications.value.length) {
+    return tx("panel.notify.caughtUpTitle");
+  }
+  if (filter.value === "read") return tx("panel.notify.emptyReadTitle");
+  return tx("panel.notify.emptyTitle");
+});
+
+const emptyLead = computed(() =>
+  filter.value === "unread" && notifications.value.length
+    ? tx("panel.notify.caughtUpLead")
+    : tx("panel.notify.emptyLead")
+);
+
+/** Arkadaşlık isteğine hâlâ yanıt verilebilir mi? (kabul edilmişse butonlar çıkmaz) */
+function canRespond(n: (typeof notifications.value)[number]) {
+  if (n.type !== "friend_request" || n.resolved) return false;
+  if (n.isTest) return true;
+  return incomingRequests.value.some((r) => r.otherUid === n.fromUid);
 }
+
+const when = (ms: number) => formatNotifTime(ms, locale.value as "tr" | "en");
+const whenFull = (ms: number) =>
+  formatNotifFull(ms, locale.value as "tr" | "en");
 
 async function onAccept(fromUid: string, id: string) {
   if (fromUid === "test_user") {
@@ -66,10 +111,11 @@ async function onDecline(fromUid: string, id: string) {
   await declineFriend(fromUid);
 }
 
-async function onDeleteAll() {
-  if (!notifications.value.length) return;
-  if (!window.confirm(tx("panel.notify.deleteAllConfirm"))) return;
-  await deleteAllNotifications();
+/** Yalnızca "Okunmuş" sekmesinde: okunmuş bildirimleri toplu sil */
+async function onDeleteRead() {
+  if (!readCount.value) return;
+  if (!window.confirm(tx("panel.notify.deleteReadConfirm"))) return;
+  await deleteReadNotifications();
 }
 
 onMounted(() => {
@@ -104,41 +150,38 @@ onMounted(() => {
           {{ tx("panel.notify.markAll") }}
           <span class="ncenter__count">{{ unreadCount }}</span>
         </button>
-        <button
-          v-if="notifications.length"
-          type="button"
-          class="ncenter__btn ncenter__btn--danger"
-          @click="onDeleteAll"
-        >
-          <v-icon icon="mdi-delete-outline" size="16" />
-          {{ tx("panel.notify.deleteAll") }}
-        </button>
       </div>
     </header>
 
     <p v-if="pollError" class="ncenter__err">{{ pollError }}</p>
 
     <div class="ncenter__toolbar">
-      <div class="ncenter__filters" role="tablist">
+      <div class="ncenter__seg" role="tablist">
         <button
+          v-for="f in FILTERS"
+          :key="f.id"
           type="button"
-          class="ncenter__chip"
-          :class="{ 'ncenter__chip--on': filter === 'all' }"
-          @click="filter = 'all'"
+          role="tab"
+          class="ncenter__seg-btn"
+          :class="{ 'ncenter__seg-btn--on': filter === f.id }"
+          :aria-selected="filter === f.id"
+          @click="filter = f.id"
         >
-          {{ tx("panel.notify.filterAll") }}
-          <em>{{ notifications.length }}</em>
-        </button>
-        <button
-          type="button"
-          class="ncenter__chip"
-          :class="{ 'ncenter__chip--on': filter === 'unread' }"
-          @click="filter = 'unread'"
-        >
-          {{ tx("panel.notify.filterUnread") }}
-          <em>{{ unreadCount }}</em>
+          <v-icon :icon="f.icon" size="16" />
+          <span class="ncenter__seg-label">{{ tx(f.label) }}</span>
+          <em>{{ filterCount(f.id) }}</em>
         </button>
       </div>
+
+      <button
+        v-if="filter === 'read' && readCount"
+        type="button"
+        class="ncenter__btn ncenter__btn--danger"
+        @click="onDeleteRead"
+      >
+        <v-icon icon="mdi-delete-sweep-outline" size="16" />
+        {{ tx("panel.notify.deleteAll") }}
+      </button>
     </div>
 
     <div v-if="loading && !notifications.length" class="ncenter__loading">
@@ -155,8 +198,8 @@ onMounted(() => {
       <div class="ncenter__empty-ico" aria-hidden="true">
         <v-icon icon="mdi-bell-sleep-outline" size="42" />
       </div>
-      <h2>{{ tx("panel.notify.emptyTitle") }}</h2>
-      <p>{{ tx("panel.notify.emptyLead") }}</p>
+      <h2>{{ emptyTitle }}</h2>
+      <p>{{ emptyLead }}</p>
       <NuxtLink to="/kesfet" class="ncenter__empty-link">
         <v-icon icon="mdi-compass-outline" size="16" />
         Keşfet’e git
@@ -207,11 +250,20 @@ onMounted(() => {
               </template>
               <em v-if="n.isTest"> (test)</em>
             </p>
-            <time>{{ formatWhen(n.createdAtMs) }}</time>
+            <time :title="whenFull(n.createdAtMs)">{{
+              when(n.createdAtMs)
+            }}</time>
           </div>
 
           <div class="ncenter__actions">
-            <template v-if="n.type === 'friend_request'">
+            <span
+              v-if="n.type === 'friend_request' && n.resolved"
+              class="ncenter__tag"
+            >
+              <v-icon icon="mdi-check-circle-outline" size="14" />
+              {{ tx("panel.notify.accepted") }}
+            </span>
+            <template v-if="canRespond(n)">
               <button
                 type="button"
                 class="ncenter__btn ncenter__btn--ok"
@@ -304,38 +356,86 @@ onMounted(() => {
   margin-bottom: 1rem;
 }
 
-.ncenter__filters {
+/* Buton grubu: Tümü / Okunmamış / Okunmuş */
+.ncenter__seg {
   display: inline-flex;
-  gap: 0.35rem;
-  flex-wrap: wrap;
-}
-
-.ncenter__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  min-height: 2.1rem;
-  padding: 0.3rem 0.7rem;
+  max-width: 100%;
   border-radius: 999px;
   border: 1px solid var(--panel-border, rgb(15 23 42 / 0.16));
   background: var(--panel-soft, #1a2333);
+  overflow: hidden;
+}
+
+.ncenter__seg-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.3rem;
+  padding: 0.3rem 0.85rem;
+  border: 0;
+  border-right: 1px solid var(--panel-border, rgb(15 23 42 / 0.16));
+  background: transparent;
   color: var(--panel-muted, #94a3b8);
   font: inherit;
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   font-weight: 750;
   cursor: pointer;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease;
 }
 
-.ncenter__chip em {
+.ncenter__seg-btn:first-child {
+  padding-left: 1.1rem;
+}
+
+.ncenter__seg-btn:last-child {
+  border-right: 0;
+  padding-right: 1.1rem;
+}
+
+.ncenter__seg-btn:hover {
+  color: var(--panel-text, #e8eef7);
+}
+
+.ncenter__seg-btn em {
   font-style: normal;
+  font-size: 0.72rem;
   font-variant-numeric: tabular-nums;
-  opacity: 0.85;
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, currentColor 14%, transparent);
 }
 
-.ncenter__chip--on {
-  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
-  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent);
+.ncenter__seg-btn--on {
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 16%, transparent);
   color: var(--panel-accent, #69f0ae);
+}
+
+@media (max-width: 520px) {
+  .ncenter__seg {
+    width: 100%;
+  }
+
+  .ncenter__seg-btn {
+    flex: 1;
+    padding-inline: 0.4rem;
+    gap: 0.3rem;
+  }
+}
+
+.ncenter__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.15rem;
+  padding: 0 0.7rem;
+  border-radius: 0.7rem;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: var(--panel-accent, #69f0ae);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent);
 }
 
 .ncenter__btn {

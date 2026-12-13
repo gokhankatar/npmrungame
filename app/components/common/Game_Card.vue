@@ -99,7 +99,10 @@
               @click.stop="emitNotes(item)"
             >
               <v-icon icon="mdi-book-open-page-variant-outline" size="16" />
-              <span class="game-card-actions__label">Platin Defter</span>
+              <span class="game-card-actions__label">
+                <span class="game-card-actions__label-full">Platin Defter</span>
+                <span class="game-card-actions__label-short">Defter</span>
+              </span>
               <span v-if="notesCount(item)" class="game-card-actions__count">
                 {{ notesCount(item) }}
               </span>
@@ -716,9 +719,39 @@ html.dark .game-card-skeleton,
 }
 
 .game-card-actions__label {
+  flex: 0 1 auto;
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* Dar (mobil) kartlarda uzun etiket sığmayıp tamamen kayboluyordu */
+.game-card-actions__label-short {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .game-card-actions {
+    padding: 0.6rem;
+    gap: 0.45rem;
+  }
+  .game-card-actions__btn--notes {
+    gap: 0.3rem;
+    padding-inline: 0.5rem;
+  }
+  /* Kısa etiket asla kırpılmasın / kaybolmasın */
+  .game-card-actions__label {
+    flex: 0 0 auto;
+    overflow: visible;
+    text-overflow: clip;
+  }
+  .game-card-actions__label-full {
+    display: none;
+  }
+  .game-card-actions__label-short {
+    display: inline;
+  }
 }
 
 .game-card-actions__btn--notes:hover {

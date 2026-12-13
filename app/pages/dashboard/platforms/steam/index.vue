@@ -314,6 +314,27 @@ const platinumCount = computed(
     Object.values(progressByApp.value).filter((p) => p.isComplete).length
 );
 
+/* Banner sayaçları: veri yüklenince 0'dan sayarak artar */
+const bannerGames = useCountUp(computed(() => gameCount.value));
+const bannerHoursRaw = useCountUp(
+  computed(() => totalPlaytimeMin.value / 60),
+  { duration: 1100 }
+);
+const bannerPlat = useCountUp(computed(() => platinumCount.value));
+const numLocale = computed(() => (locale.value === "en" ? "en-US" : "tr-TR"));
+const fmtInt = (n: number) =>
+  Math.round(n).toLocaleString(numLocale.value);
+const bannerHoursText = computed(() => {
+  const h = bannerHoursRaw.value;
+  if (!h) return "0";
+  return h >= 100
+    ? fmtInt(h)
+    : h.toLocaleString(numLocale.value, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      });
+});
+
 const platinumChip = computed(() =>
   tx(
     filterPlatinum.value
@@ -1116,16 +1137,16 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           </div>
           <div class="steam-banner__stats">
             <div class="steam-banner__stat">
-              <span class="steam-banner__stat-n">{{ gameCount }}</span>
+              <span class="steam-banner__stat-n">{{ fmtInt(bannerGames) }}</span>
               <span class="steam-banner__stat-l">{{ tx("panel.steam.games") }}</span>
             </div>
             <div class="steam-banner__stat">
-              <span class="steam-banner__stat-n">{{ hours(totalPlaytimeMin) }}</span>
+              <span class="steam-banner__stat-n">{{ bannerHoursText }}</span>
               <span class="steam-banner__stat-l">{{ tx("panel.steam.hours") }}</span>
             </div>
             <div class="steam-banner__stat steam-banner__stat--plat">
               <v-icon icon="mdi-trophy" size="16" class="steam-banner__stat-ico" />
-              <span class="steam-banner__stat-n">{{ platinumCount }}</span>
+              <span class="steam-banner__stat-n">{{ fmtInt(bannerPlat) }}</span>
               <span class="steam-banner__stat-l">{{ tx("panel.steam.platinum") }}</span>
             </div>
           </div>
@@ -1919,6 +1940,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 .steam-banner__stat-n {
   display: block;
+  font-variant-numeric: tabular-nums;
   font-size: 1.7rem;
   font-weight: 800;
   color: #9ff5c0;
@@ -1955,6 +1977,59 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 .steam-banner__stat--plat .steam-banner__stat-n {
   color: #f5d76e;
+}
+
+@media (max-width: 720px) {
+  .steam-banner {
+    min-height: 0;
+  }
+  .steam-banner__inner {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1.1rem;
+    min-height: 0;
+    padding: 1.4rem 1rem 1.1rem;
+  }
+  .steam-banner__profile {
+    gap: 0.9rem;
+  }
+  .steam-banner__av {
+    width: 88px;
+    height: 88px;
+    flex-shrink: 0;
+    border-radius: 22px;
+  }
+  .steam-banner__profile-link {
+    white-space: nowrap;
+    font-size: 0.78rem;
+    padding: 0.35rem 0.65rem;
+    margin-top: 0.5rem;
+  }
+  .steam-banner__stats {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 0.5rem;
+    width: 100%;
+  }
+  .steam-banner__stat {
+    min-width: 0;
+    padding: 0.8rem 0.3rem 0.7rem;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .steam-banner__stat-n {
+    font-size: 1.35rem;
+  }
+  .steam-banner__stat-l {
+    font-size: 0.6rem;
+    letter-spacing: 0.06em;
+  }
+  .steam-banner__stat-ico {
+    top: 0.3rem;
+    right: 0.35rem;
+  }
 }
 .steam-msg {
   margin: 0;

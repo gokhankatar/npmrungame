@@ -1140,6 +1140,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           :class="{ 'psn-tabs__btn--on': tab === 'trophies' }"
           @click="tab = 'trophies'"
         >
+          <v-icon icon="mdi-trophy-outline" size="16" />
           {{ tx("panel.psn.tabTrophies") }}
           <em>{{ trophyTitles.length }}</em>
         </button>
@@ -1150,6 +1151,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           :class="{ 'psn-tabs__btn--on': tab === 'played' }"
           @click="tab = 'played'"
         >
+          <v-icon icon="mdi-gamepad-variant-outline" size="16" />
           {{ tx("panel.psn.tabPlayed") }}
           <em>{{ played.length }}</em>
         </button>
@@ -1268,7 +1270,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         <span>{{ tx("panel.psn.loading") }}</span>
       </div>
 
-      <ul v-else-if="tab === 'trophies'" class="psn-grid">
+      <ul v-else-if="tab === 'trophies'" class="psn-grid psn-grid--trophies">
         <li v-if="!filteredTrophies.length" class="psn-empty">
           {{ tx("panel.psn.emptyTrophies") }}
         </li>
@@ -2077,6 +2079,47 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
+  .psn-banner__stats div {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    align-content: center;
+    justify-content: center;
+    column-gap: 0.3rem;
+    row-gap: 0.15rem;
+    text-align: center;
+    padding: 0.6rem 0.4rem;
+  }
+
+  .psn-banner__stat-ico {
+    display: inline-block;
+    margin-bottom: 0;
+  }
+
+  .psn-banner__stats em {
+    display: inline-block;
+    font-size: 1.05rem;
+    white-space: nowrap;
+  }
+
+  .psn-banner__stats span {
+    flex: 0 0 100%;
+    margin-top: 0;
+  }
+
+  .psn-tstat {
+    flex-direction: column;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.6rem 0.25rem;
+    text-align: center;
+  }
+
+  .psn-tstat__txt {
+    width: 100%;
+  }
+
   .psn-banner__av {
     width: 4.25rem;
     height: 4.25rem;
@@ -2125,6 +2168,21 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .psn-tabs em {
   font-style: normal;
   opacity: 0.75;
+}
+
+@media (max-width: 480px) {
+  .psn-tabs {
+    display: flex;
+    width: 100%;
+  }
+  .psn-tabs button {
+    flex: 1 1 0;
+    justify-content: center;
+    gap: 0.3rem;
+    padding: 0.45rem 0.35rem;
+    font-size: 0.78rem;
+    white-space: nowrap;
+  }
 }
 
 .psn-filters {
@@ -2390,8 +2448,28 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   object-position: center 18%;
 }
 
+/* Başarım listesi: kartlar daha yüksek (ilerleme çubuğu var) → 3 sütun + 3:4 kapak oranı */
+.psn-grid--trophies {
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+}
+
+.psn-grid--trophies .psn-card__media {
+  width: 6.5rem;
+  flex: 0 0 6.5rem;
+}
 .psn-card__media--wide {
   background: #05080c;
+}
+
+@media (max-width: 640px) {
+  .psn-card__media {
+    width: 7rem;
+    flex-basis: 7rem;
+  }
+  .psn-grid--trophies .psn-card__media {
+    width: 7rem;
+    flex: 0 0 7rem;
+  }
 }
 
 .psn-card__img--bleed {

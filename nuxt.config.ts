@@ -117,12 +117,12 @@ export default defineNuxtConfig({
       installPrompt: true,
       periodicSyncForUpdates: 3600,
     },
-    // Dev SW bazen Nuxt SSR ile çakışır; gerçek test preview/prod
+    // Dev SW, navigateFallback "/" yüzünden yenilemede her sayfayı anasayfaya
+    // düşürüyordu (örn. /dashboard → /). Dev'de kapalı; PWA'yı build/preview'da test et.
     devOptions: {
-      enabled: true,
+      enabled: false,
       suppressWarnings: true,
       type: "module",
-      navigateFallback: "/",
     },
   },
   sentry: {

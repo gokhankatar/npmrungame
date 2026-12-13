@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getCountFromServer } from "firebase/firestore";
 import store from "~/store/store";
-import { flattenPanelNav, panelNavItems } from "~/utils/panelNav";
+import { useQuickAccess } from "~/composables/useQuickAccess";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
 import {
@@ -189,13 +189,19 @@ const countKeyByPath: Record<string, keyof typeof counts.value> = {
   "/dashboard/target-2026": "target2026",
 };
 
+/* Hızlı erişim: en çok ziyaret edilen sayfalar (boşluk varsayılanlarla dolar) */
+const quickAccess = useQuickAccess();
+/** En az bir sayfa 5+ kez açıldıysa başlık "sık ziyaret" olur */
+const QUICK_FREQUENT_MIN = 5;
+const quickIsFrequent = computed(() =>
+  quickAccess.items.value.some((i) => i.visits >= QUICK_FREQUENT_MIN)
+);
 const cards = computed(() =>
-  flattenPanelNav(panelNavItems)
-    .filter((i) => i.to && i.to in collectionByPath)
-    .map((item) => ({
-      ...item,
-      count: counts.value[countKeyByPath[item.to!]] ?? 0,
-    }))
+  quickAccess.items.value.map((item) => ({
+    ...item,
+    isCollection: item.to in collectionByPath,
+    count: counts.value[countKeyByPath[item.to]] ?? 0,
+  }))
 );
 
 async function loadCounts() {
@@ -241,6 +247,7 @@ function triggerYearCard(mode: YearCardShareMode = "download") {
 }
 
 onMounted(() => {
+  void quickAccess.hydrate();
   loadCounts();
   loadSteamLive();
   loadYoutubeDash();
@@ -461,7 +468,15 @@ watch(youtubeChannelId, () => loadYoutubeDash());
     <h2 class="dash-home__section">{{ tx("panel.home.highlights") }}</h2>
     <PanelHomeHighlights />
 
-    <h2 class="dash-home__section">{{ tx("panel.home.collections") }}</h2>
+    <h2 class="dash-home__section">
+      {{
+        tx(
+          quickIsFrequent
+            ? "panel.home.frequentPages"
+            : "panel.home.collections"
+        )
+      }}
+    </h2>
 
     <v-row dense class="dash-home__grid">
       <v-col
@@ -469,7 +484,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
         :key="card.to"
         cols="12"
         sm="6"
-        :md="card.to === '/dashboard/completed' || card.to === '/dashboard/playing' ? 6 : 4"
+        md="4"
       >
         <NuxtLink :to="card.to!" class="dash-card">
           <div class="dash-card__icon">
@@ -477,12 +492,21 @@ watch(youtubeChannelId, () => loadYoutubeDash());
           </div>
           <div class="dash-card__body">
             <h3>{{ tx(card.titleKey) }}</h3>
-            <p>
-              <template v-if="loadingCounts">…</template>
-              <template v-else
-                >{{ card.count }} {{ tx("panel.home.games") }}</template
-              >
-            </p>
+            <div class="dash-card__meta">
+              <p v-if="card.isCollection">
+                <template v-if="loadingCounts">…</template>
+                <template v-else
+                  >{{ card.count }} {{ tx("panel.home.games") }}</template
+                >
+              </p>
+              <p v-else>
+                {{ card.groupKey ? tx(card.groupKey) : tx("panel.home.quickOpen") }}
+              </p>
+              <span v-if="card.visits > 0" class="dash-card__visits">
+                <v-icon icon="mdi-eye-outline" size="12" />
+                {{ tx("panel.home.visits").replace("{n}", String(card.visits)) }}
+              </span>
+            </div>
           </div>
           <v-icon
             icon="mdi-chevron-right"
@@ -524,6 +548,16 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   .dash-home__share-btn {
     width: 100%;
     justify-content: flex-start;
+  }
+
+  /* Ok ikonu satırın en sağında (append) dursun */
+  .dash-home__share-btn__copy {
+    flex: 1 1 auto;
+  }
+
+  .dash-home__share-btn__chev {
+    margin-left: auto;
+    flex-shrink: 0;
   }
 }
 
@@ -994,9 +1028,32 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 }
 
 .dash-card__body p {
-  margin: 0.2rem 0 0;
+  margin: 0;
   font-size: 0.8rem;
   color: #94a3b8;
+}
+
+.dash-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  margin-top: 0.2rem;
+}
+
+.dash-card__visits {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 750;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  color: var(--panel-accent, #69f0ae);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 28%, transparent);
 }
 
 .dash-card__chevron {

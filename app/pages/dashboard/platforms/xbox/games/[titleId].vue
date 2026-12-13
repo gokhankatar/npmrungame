@@ -199,6 +199,28 @@ watch(
               {{ pct }}%
             </span>
           </div>
+          <div
+            v-if="total > 0"
+            class="xb-game__ach"
+            role="progressbar"
+            :aria-valuemin="0"
+            :aria-valuemax="total"
+            :aria-valuenow="unlocked"
+          >
+            <div class="xb-game__ach-row">
+              <span>
+                {{
+                  tx("panel.xbox.achProgress")
+                    .replace("{a}", String(unlocked))
+                    .replace("{t}", String(total))
+                }}
+              </span>
+              <strong>{{ pct }}%</strong>
+            </div>
+            <div class="xb-game__ach-bar">
+              <span :style="{ width: pct + '%' }" />
+            </div>
+          </div>
           <div class="xb-game__tstats" role="group">
             <span class="xb-tchip xb-tchip--gs">
               <v-icon icon="mdi-trophy" size="15" />
@@ -386,6 +408,42 @@ watch(
   color: #9ae69a;
   font-size: 0.74rem;
   font-weight: 750;
+}
+
+.xb-game__ach {
+  margin-top: 0.7rem;
+  max-width: 28rem;
+}
+
+.xb-game__ach-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 750;
+  color: #cbd5e1;
+}
+
+.xb-game__ach-row strong {
+  color: #9ae69a;
+  font-weight: 900;
+}
+
+.xb-game__ach-bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.xb-game__ach-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #107c10, #6bdc6b);
+  transition: width 0.4s ease;
 }
 
 .xb-game__tstats {

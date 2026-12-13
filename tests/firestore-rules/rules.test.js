@@ -1,0 +1,165 @@
+import { readFileSync } from "node:fs";
+import { describe, it, beforeAll, afterAll, beforeEach } from "vitest";
+import {
+  initializeTestEnvironment,
+  assertSucceeds,
+  assertFails,
+} from "@firebase/rules-unit-testing";
+import {
+  doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, query, where, serverTimestamp,
+} from "firebase/firestore";
+
+const OWNER = "SKbks0jF2lfrh6GHBka5bi7j48f1";
+const MGR = "mgr1";
+const A = "userA";
+const B = "userB";
+
+let env;
+
+beforeAll(async () => {
+  env = await initializeTestEnvironment({
+    projectId: "demo-npmrun",
+    firestore: {
+      rules: readFileSync(new URL("../../firestore.rules", import.meta.url), "utf8"),
+      host: "127.0.0.1",
+      port: 8089,
+    },
+  });
+});
+afterAll(async () => env?.cleanup());
+
+beforeEach(async () => {
+  await env.clearFirestore();
+  await env.withSecurityRulesDisabled(async (ctx) => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, "registered_users", A), { uid: A, email: "a@x.com", role: "user" });
+    await setDoc(doc(db, "registered_users", B), { uid: B, email: "b@x.com" });
+    await setDoc(doc(db, "registered_users", MGR), { uid: MGR, role: "manager" });
+    await setDoc(doc(db, "registered_users", OWNER), { uid: OWNER });
+    await setDoc(doc(db, "completed_games", "g1"), { name: "Game" });
+    await setDoc(doc(db, "blogs", "b1"), { title: "t" });
+    await setDoc(doc(db, "user_games", A, "current_games", "x1"), { name: "G" });
+    await setDoc(doc(db, "lfg_posts", A), { game: "g" });
+    await setDoc(doc(db, "site_settings", "feature_announcements"), { items: [] });
+    await setDoc(doc(db, "site_settings", "discover"), { x: 1 });
+    await setDoc(doc(db, "user_top10_lists", A), { slug: "a", viewCount: 1, items: [] });
+    await setDoc(doc(db, "banned_users", B), { reason: "x" });
+    await setDoc(doc(db, "messages", "m1"), { message: "hi" });
+    await setDoc(doc(db, "support_tickets", "t1"), { uid: A, text: "x" });
+    await setDoc(doc(db, "registered_users", B, "notifications", "friend_request_" + A), {
+      type: "friend_request", fromUid: A, read: false,
+    });
+  });
+});
+
+const guest = () => env.unauthenticatedContext().firestore();
+const as = (uid) => env.authenticatedContext(uid).firestore();
+
+describe("misafir", () => {
+  it("kanal listesi / blog / site ayari / registered_users okuyabilir", async () => {
+    await assertSucceeds(getDoc(doc(guest(), "completed_games", "g1")));
+    await assertSucceeds(getDoc(doc(guest(), "blogs", "b1")));
+    await assertSucceeds(getDoc(doc(guest(), "site_settings", "discover")));
+    await assertSucceeds(getDocs(collection(guest(), "registered_users")));
+    await assertSucceeds(getDoc(doc(guest(), "user_top10_lists", A)));
+  });
+  it("iletisim formu gonderebilir ama okuyamaz", async () => {
+    await assertSucceeds(addDoc(collection(guest(), "messages"), {
+      name: "n", email: "e", message: "m", createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+    }));
+    await assertFails(getDoc(doc(guest(), "messages", "m1")));
+    await assertFails(addDoc(collection(guest(), "messages"), { message: "m", evil: 1 }));
+  });
+  it("yazamaz / lfg okuyamaz / ban listelenemez", async () => {
+    await assertFails(setDoc(doc(guest(), "registered_users", A), { x: 1 }));
+    await assertFails(setDoc(doc(guest(), "completed_games", "z"), { a: 1 }));
+    await assertFails(getDoc(doc(guest(), "lfg_posts", A)));
+    await assertFails(getDocs(collection(guest(), "banned_users")));
+    await assertSucceeds(getDoc(doc(guest(), "banned_users", B)));
+  });
+  it("top10 sadece viewCount arttirabilir", async () => {
+    await assertSucceeds(updateDoc(doc(guest(), "user_top10_lists", A), { viewCount: 2 }));
+    await assertFails(updateDoc(doc(guest(), "user_top10_lists", A), { items: [1] }));
+  });
+});
+
+describe("normal kullanici (A)", () => {
+  it("kendi dokumanini gunceller, baskasininkini degil", async () => {
+    await assertSucceeds(updateDoc(doc(as(A), "registered_users", A), { steamId: "1" }));
+    await assertFails(updateDoc(doc(as(A), "registered_users", B), { steamId: "1" }));
+  });
+  it("kendini yonetici yapamaz", async () => {
+    await assertFails(updateDoc(doc(as(A), "registered_users", A), { role: "manager" }));
+    await assertFails(setDoc(doc(as("newbie"), "registered_users", "newbie"), { uid: "newbie", role: "manager" }));
+    await assertSucceeds(setDoc(doc(as("newbie"), "registered_users", "newbie"), { uid: "newbie", email: "n@x.com" }));
+  });
+  it("kendi oyun listesine yazar, baskasininkine yazamaz", async () => {
+    await assertSucceeds(setDoc(doc(as(A), "user_games", A, "current_games", "n"), { name: "x" }));
+    await assertFails(setDoc(doc(as(A), "user_games", B, "current_games", "n"), { name: "x" }));
+    await assertSucceeds(getDoc(doc(as(A), "user_games", B, "current_games", "n")));
+  });
+  it("kanal listelerine yazamaz", async () => {
+    await assertFails(setDoc(doc(as(A), "completed_games", "g2"), { a: 1 }));
+    await assertFails(deleteDoc(doc(as(A), "blogs", "b1")));
+  });
+  it("lfg: kendi ilanini yazar/siler, baskasininkini yazamaz, okuyabilir", async () => {
+    await assertSucceeds(setDoc(doc(as(B), "lfg_posts", B), { game: "g" }));
+    await assertFails(setDoc(doc(as(B), "lfg_posts", A), { game: "g" }));
+    await assertSucceeds(getDocs(collection(as(B), "lfg_posts")));
+    await assertSucceeds(deleteDoc(doc(as(A), "lfg_posts", A)));
+  });
+  it("arkadaslik: karsi tarafin social + bildirimine kendi adina yazar", async () => {
+    await assertSucceeds(setDoc(doc(as(A), "registered_users", A, "social", B), { status: "pending" }, { merge: true }));
+    await assertSucceeds(setDoc(doc(as(A), "registered_users", B, "social", A), { status: "pending" }, { merge: true }));
+    await assertFails(setDoc(doc(as(A), "registered_users", B, "social", "other"), { status: "x" }));
+    await assertSucceeds(setDoc(doc(as(A), "registered_users", B, "notifications", "friend_request_" + A),
+      { type: "friend_request", fromUid: A, read: false }, { merge: true }));
+    await assertFails(setDoc(doc(as(A), "registered_users", B, "notifications", "fake"),
+      { type: "friend_request", fromUid: "someoneElse" }));
+  });
+  it("bildirim: sahibi okur/isaretler, baskasi okuyamaz; gonderen geri cekebilir", async () => {
+    const nid = "friend_request_" + A;
+    await assertSucceeds(getDoc(doc(as(B), "registered_users", B, "notifications", nid)));
+    await assertSucceeds(updateDoc(doc(as(B), "registered_users", B, "notifications", nid), { read: true, resolved: "accepted" }));
+    await assertFails(getDoc(doc(as("stranger"), "registered_users", B, "notifications", nid)));
+    await assertSucceeds(deleteDoc(doc(as(A), "registered_users", B, "notifications", nid)));
+  });
+  it("kendi activity alt koleksiyonu, baskasininki degil", async () => {
+    await assertSucceeds(addDoc(collection(as(A), "registered_users", A, "activity"), { t: 1 }));
+    await assertFails(addDoc(collection(as(A), "registered_users", B, "activity"), { t: 1 }));
+  });
+  it("destek/oneri: kendi uid'iyle olusturur, okuyamaz", async () => {
+    await assertSucceeds(addDoc(collection(as(A), "support_tickets"), { uid: A, text: "x" }));
+    await assertFails(addDoc(collection(as(A), "support_tickets"), { uid: B, text: "x" }));
+    await assertFails(getDoc(doc(as(A), "support_tickets", "t1")));
+  });
+  it("site ayarlarina yazamaz", async () => {
+    await assertFails(setDoc(doc(as(A), "site_settings", "discover"), { x: 2 }));
+  });
+});
+
+describe("yonetici", () => {
+  it("kanal listelerini ve diger ayarlari yazar, duyuruyu yazamaz", async () => {
+    await assertSucceeds(setDoc(doc(as(MGR), "completed_games", "g2"), { a: 1 }));
+    await assertSucceeds(setDoc(doc(as(MGR), "site_settings", "discover"), { x: 2 }));
+    await assertFails(setDoc(doc(as(MGR), "site_settings", "feature_announcements"), { items: [1] }));
+  });
+  it("role degistiremez; ban/ticket/mesaj okur", async () => {
+    await assertFails(updateDoc(doc(as(MGR), "registered_users", A), { role: "manager" }));
+    await assertSucceeds(updateDoc(doc(as(MGR), "registered_users", A), { banned: true }));
+    await assertSucceeds(getDocs(collection(as(MGR), "banned_users")));
+    await assertSucceeds(getDoc(doc(as(MGR), "support_tickets", "t1")));
+    await assertSucceeds(getDoc(doc(as(MGR), "messages", "m1")));
+  });
+});
+
+describe("owner", () => {
+  it("rol atar, duyuru yazar, her seye yazar", async () => {
+    await assertSucceeds(updateDoc(doc(as(OWNER), "registered_users", A), { role: "manager" }));
+    await assertSucceeds(setDoc(doc(as(OWNER), "site_settings", "feature_announcements"), { items: [1] }));
+    await assertSucceeds(setDoc(doc(as(OWNER), "completed_games", "g9"), { a: 1 }));
+    await assertSucceeds(setDoc(doc(as(OWNER), "banned_users", "zz"), { r: 1 }));
+    await assertSucceeds(setDoc(doc(as(OWNER), "registered_users", A, "notifications", "role_manager_x"),
+      { type: "role_manager", fromUid: OWNER }));
+  });
+});

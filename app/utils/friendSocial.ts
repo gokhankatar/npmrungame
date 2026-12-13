@@ -127,8 +127,11 @@ export async function writeFriendAccept(
   ]);
 
   await Promise.all([
-    deleteDoc(
-      friendNotifRef(firestore, meUid, `friend_request_${otherUid}`)
+    // Bildirim silinmez: okundu + "kabul edildi" olarak arşivde kalır
+    setDoc(
+      friendNotifRef(firestore, meUid, `friend_request_${otherUid}`),
+      { read: true, resolved: "accepted" },
+      { merge: true }
     ).catch(() => null),
     setDoc(
       friendNotifRef(

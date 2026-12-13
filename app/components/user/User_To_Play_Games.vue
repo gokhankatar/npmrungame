@@ -1,13 +1,13 @@
 <template>
   <v-row class="d-flex justify-center align-center mx-auto mt-5 mt-lg-10">
-    <v-col cols="12" lg="10" class="d-flex justify-space-between align-center">
+    <v-col cols="12" lg="10" class="d-flex flex-column flex-sm-row justify-space-between align-start align-sm-center ga-3">
       <div
-        class="d-flex align-center justify-center justify-sm-start ga-2 ga-lg-5 mt-2 mt-lg-5"
+        class="d-flex align-center justify-start ga-2 ga-lg-5 mt-2 mt-lg-5"
       >
         <PanelPageTitle text="Bir ara oynayacaklarım" />
       </div>
 
-      <div class="d-flex align-center flex-wrap justify-end ga-2">
+      <div class="d-flex align-center flex-wrap justify-start justify-sm-end ga-2 w-100 w-sm-auto">
         <PanelListSort
           v-if="games.length || isLoading"
           v-model="sortMode"

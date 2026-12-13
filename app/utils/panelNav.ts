@@ -120,7 +120,7 @@ export const panelNavItems: PanelNavItem[] = [
     ],
   },
   {
-    title: "Admin",
+    title: "Yönetim",
     titleKey: "panel.nav.admin",
     icon: "mdi-shield-account",
     adminAccess: true,

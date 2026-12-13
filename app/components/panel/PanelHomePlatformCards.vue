@@ -2966,4 +2966,65 @@ watch(
     grid-template-columns: 1fr;
   }
 }
+
+/* Mobil: kütüphane değeri kartları sadeleşir (Steam / Xbox / PlayStation) */
+@media (max-width: 599px) {
+  .phpc-card--steam .phpc-card__title p,
+  .phpc-card--xbox .phpc-card__title p,
+  .phpc-card--psn .phpc-card__title p {
+    display: none;
+  }
+
+  .phpc-card--steam .phpc-card__title,
+  .phpc-card--xbox .phpc-card__title,
+  .phpc-card--psn .phpc-card__title {
+    align-items: center;
+  }
+
+  .phpc-card--steam .phpc-card__head-end,
+  .phpc-card--xbox .phpc-card__head-end,
+  .phpc-card--psn .phpc-card__head-end {
+    align-items: center;
+  }
+
+  .phpc-card--steam .phpc-card__av,
+  .phpc-card--xbox .phpc-card__av,
+  .phpc-card--psn .phpc-card__av {
+    width: 2.1rem;
+    height: 2.1rem;
+  }
+
+  /* Pill yığını yerine düzenli 2×2 hücre ızgarası */
+  .phpc-card--steam .phpc-stats,
+  .phpc-card--xbox .phpc-stats,
+  .phpc-card--psn .phpc-stats {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.4rem;
+  }
+
+  .phpc-card--steam .phpc-stats li,
+  .phpc-card--xbox .phpc-stats li,
+  .phpc-card--psn .phpc-stats li {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.1rem;
+    padding: 0.45rem 0.65rem;
+    border-radius: 0.75rem;
+    min-width: 0;
+  }
+
+  .phpc-card--steam .phpc-stats strong,
+  .phpc-card--xbox .phpc-stats strong,
+  .phpc-card--psn .phpc-stats strong {
+    font-size: 0.9rem;
+  }
+
+  .phpc-card--steam .phpc-chips span,
+  .phpc-card--xbox .phpc-chips span,
+  .phpc-card--psn .phpc-chips span {
+    font-size: 0.66rem;
+    padding: 0.22rem 0.55rem;
+  }
+}
 </style>

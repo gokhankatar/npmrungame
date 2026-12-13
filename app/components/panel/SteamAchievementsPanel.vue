@@ -337,17 +337,61 @@ function onCoverError(e: Event, g: SteamGame) {
   color: var(--panel-muted, #94a3b8);
 }
 @media (max-width: 720px) {
+  .sa-search {
+    flex: 1 1 100%;
+  }
   .sa-row {
-    grid-template-columns: 2rem 96px 1fr;
+    position: relative;
+    grid-template-columns: 108px minmax(0, 1fr);
+    gap: 0.6rem 0.8rem;
+    align-items: center;
+    padding: 0.6rem;
+  }
+  /* Sıra numarası: kapak görselinin sol üst köşesinde küçük etiket */
+  .sa-rank {
+    position: absolute;
+    top: 0.6rem;
+    left: 0.6rem;
+    z-index: 1;
+    min-width: 0;
+    padding: 0.08rem 0.38rem;
+    border-radius: 10px 0 8px 0;
+    background: rgb(0 0 0 / 0.68);
+    color: #fff !important;
+    font-size: 0.64rem;
+    line-height: 1.3;
   }
   .sa-row__img {
-    width: 96px;
-    height: 45px;
+    width: 108px;
+    height: 54px;
   }
+  .sa-row__body strong {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    font-size: 0.95rem;
+    line-height: 1.25;
+  }
+  /* İlerleme: rozet + çubuk + sayaç tek satırda, tam genişlik */
   .sa-row__prog {
     grid-column: 1 / -1;
-    align-items: flex-start;
+    min-width: 0;
+    width: 100%;
+    flex-direction: row;
+    align-items: center;
+    gap: 0.6rem;
     text-align: left;
+  }
+  .sa-bar {
+    flex: 1 1 auto;
+    width: auto;
+    min-width: 0;
+    height: 6px;
+  }
+  .sa-row__prog em {
+    flex: 0 0 auto;
+    font-weight: 700;
   }
   .sa-row__chev {
     display: none;
