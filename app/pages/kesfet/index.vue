@@ -207,6 +207,54 @@ function formatPoints(n: number) {
   return n.toLocaleString("tr-TR");
 }
 
+const LIVE_SRC = {
+  steam: { icon: "mdi-steam", label: "Steam canlı" },
+  psn: { icon: "mdi-sony-playstation", label: "PlayStation canlı" },
+  xbox: { icon: "mdi-microsoft-xbox", label: "Xbox canlı" },
+} as const;
+const consoleImgBroken = reactive<Record<string, boolean>>({});
+
+/** "Şu an canlıda" oyun görseli: klasik kapsül yoksa (yeni oyunlar) Steam store'daki hash'li görsel */
+const liveStoreImg = ref<Record<string, string>>({});
+const liveBroken = ref<Record<string, boolean>>({});
+function liveImgSrc(appId: string) {
+  return (
+    liveStoreImg.value[appId] ||
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
+  );
+}
+/** 0: klasik adres denendi → 1: yeni CDN yolu denendi → 2: mağaza API'si denendi */
+const liveStage: Record<string, number> = {};
+async function onLiveImgError(appId: string) {
+  const stage = liveStage[appId] ?? 0;
+  liveStage[appId] = stage + 1;
+  if (stage === 0) {
+    // Steam'in yeni CDN yolu (klasik yol yoksa çoğu oyunda burada var)
+    liveStoreImg.value = {
+      ...liveStoreImg.value,
+      [appId]: `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`,
+    };
+    return;
+  }
+  if (stage === 1) {
+    // Mağaza API'sindeki hash'li adres
+    try {
+      const r = await $fetch<{ data?: Record<string, string> }>(
+        "/api/steam/store-images",
+        { query: { appIds: appId } }
+      );
+      const u = r?.data?.[appId];
+      if (u) {
+        liveStoreImg.value = { ...liveStoreImg.value, [appId]: u };
+        return;
+      }
+    } catch {
+      /* görsel yoksa gizle */
+    }
+  }
+  liveBroken.value = { ...liveBroken.value, [appId]: true };
+}
+
 /** "En Zengin Kütüphane" — tahmini kütüphane değeri en yüksek ilk 10 */
 const RICH_ICONS = {
   steam: "mdi-steam",
@@ -682,9 +730,6 @@ onMounted(() => {
               <span class="disc__live-dot" aria-hidden="true" />
               Şu an canlıda
             </h2>
-            <p class="disc__section-lead">
-              Steam’in şu an oyunda diye bildirdiği kişiler (liste değil)
-            </p>
           </div>
           <div class="disc__live-rail">
             <NuxtLink
@@ -710,16 +755,26 @@ onMounted(() => {
                 <strong>{{ p.displayName }}</strong>
                 <p>{{ p.playingNow }}</p>
                 <span class="disc__live-src">
-                  <v-icon icon="mdi-steam" size="13" />
-                  Steam canlı
+                  <v-icon :icon="LIVE_SRC[p.playingPlatform || 'steam'].icon" size="13" />
+                  {{ LIVE_SRC[p.playingPlatform || "steam"].label }}
                 </span>
               </div>
               <img
-                v-if="p.playingAppId"
+                v-if="p.playingPlatform === 'steam' && p.playingAppId && !liveBroken[p.playingAppId]"
                 class="disc__live-game"
-                :src="`https://cdn.cloudflare.steamstatic.com/steam/apps/${p.playingAppId}/capsule_184x69.jpg`"
+                :src="liveImgSrc(p.playingAppId)"
                 :alt="p.playingNow || ''"
                 loading="lazy"
+                @error="onLiveImgError(p.playingAppId)"
+              />
+              <img
+                v-else-if="p.playingPlatform !== 'steam' && p.playingIcon && !consoleImgBroken[p.uid]"
+                class="disc__live-game disc__live-game--console"
+                :src="p.playingIcon"
+                :alt="p.playingNow || ''"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+                @error="consoleImgBroken[p.uid] = true"
               />
             </NuxtLink>
           </div>
@@ -1809,21 +1864,23 @@ onMounted(() => {
 }
 
 .disc__live-rail {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr;
   gap: 0.85rem;
-  overflow-x: auto;
   padding: 0.15rem 0 0.5rem;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: thin;
+}
+
+@media (min-width: 700px) {
+  .disc__live-rail {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .disc__live {
-  flex: 0 0 auto;
   display: flex;
   align-items: center;
   gap: 0.85rem;
-  min-width: 17.5rem;
-  max-width: 22rem;
+  min-width: 0;
   padding: 0.9rem 1rem;
   border-radius: 1.15rem;
   border: 1px solid rgba(52, 211, 153, 0.32);
@@ -1848,15 +1905,36 @@ onMounted(() => {
 .disc__live-av {
   position: relative;
   flex-shrink: 0;
+  display: grid;
+  line-height: 0;
 }
 
+/* Avatara yapışık ince halka; hafifçe dışa doğru nabız atar, taşmaz */
 .disc__live-ring {
   position: absolute;
-  inset: -3px;
+  inset: -2px;
   border-radius: 999px;
-  border: 2px solid rgba(52, 211, 153, 0.55);
-  animation: disc-pulse 1.8s ease-in-out infinite;
+  border: 2px solid rgba(52, 211, 153, 0.7);
+  animation: disc-live-ring 2.2s ease-out infinite;
   pointer-events: none;
+}
+
+@keyframes disc-live-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  70%,
+  100% {
+    transform: scale(1.1);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc__live-ring {
+    animation: none;
+  }
 }
 
 .disc__live-copy strong {
@@ -1875,7 +1953,7 @@ onMounted(() => {
   color: var(--disc-accent-soft);
   font-size: 0.82rem;
   font-weight: 750;
-  max-width: 11rem;
+  max-width: 100%;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1893,12 +1971,21 @@ onMounted(() => {
 }
 
 .disc__live-game {
-  width: 4.6rem;
+  width: 8.5rem;
+  aspect-ratio: 460 / 215;
   height: auto;
-  border-radius: 0.4rem;
+  border-radius: 0.55rem;
   object-fit: cover;
   flex-shrink: 0;
   opacity: 0.95;
+}
+
+.disc__live-game--console {
+  /* Konsol ikonları kare */
+  width: 5.2rem;
+  aspect-ratio: 1 / 1;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .disc__now-src {

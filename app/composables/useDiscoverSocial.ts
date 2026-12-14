@@ -35,6 +35,11 @@ import type { DiscoverModSettings } from "~/utils/managerOps";
 import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
 import { effectiveRankFromDoc } from "~/utils/rankScore";
 import {
+  parseLivePresence,
+  type LivePresence,
+  type LivePresencePlatform,
+} from "~/utils/livePresence";
+import {
   libraryValueFromDoc,
   type LibraryValueParts,
 } from "~/utils/libraryValuePublic";
@@ -80,6 +85,10 @@ export type DiscoverPlayer = DiscoverRank & {
   playingNow: string | null;
   /** Steam app id — canlı kapak için */
   playingAppId: string | null;
+  /** Canlı kaynağı: Steam (herkese açık) ya da PSN/Xbox (kullanıcı siteye girili iken yazar) */
+  playingPlatform: "steam" | LivePresencePlatform | null;
+  /** Konsol oyun görseli (PSN/Xbox canlı) */
+  playingIcon: string | null;
   steamAvatar: string | null;
   currentGames: DiscoverGame[];
   completedGames: DiscoverGame[];
@@ -123,6 +132,8 @@ export type DiscoverFeedItem = {
   displayName: string;
   photoURL: string | null;
   gameName: string;
+  /** type === "steam_live" için kaynak platform (varsayılan steam) */
+  livePlatform?: "steam" | LivePresencePlatform;
   /** Başarım adı — type === "achievement" */
   achievementName?: string | null;
   cover: string | null;
@@ -360,6 +371,7 @@ export function useDiscoverSocial() {
         playerCardGrade: string | null;
         playerCardYear: number | null;
         lastAchievement: LastAchievement | null;
+        livePresence: LivePresence | null;
       } & DiscoverRank;
 
       const byUid = new Map<string, Base>();
@@ -462,6 +474,7 @@ export function useDiscoverSocial() {
           playerCardYear,
           ...rank,
           lastAchievement: parseLastAchievement(data.lastAchievement),
+          livePresence: parseLivePresence(data.livePresence),
         });
       }
 
@@ -546,7 +559,11 @@ export function useDiscoverSocial() {
         const currentGames = priv.showLists ? row.currentGames : [];
         const completedGames = priv.showLists ? row.completedGames : [];
         const radarGames = priv.showLists ? row.radarGames : [];
-        const liveName = priv.showLive ? live?.gameName || null : null;
+        const steamLiveName = priv.showLive ? live?.gameName || null : null;
+        // Steam yoksa konsol (PSN/Xbox) canlı kaydı
+        const consoleLive =
+          priv.showLive && !steamLiveName ? row.livePresence : null;
+        const liveName = steamLiveName || consoleLive?.game || null;
         const showTrophy = priv.showPlatforms;
         return {
           uid: row.uid,
@@ -559,6 +576,12 @@ export function useDiscoverSocial() {
           isOwner: row.isOwner,
           playingNow: liveName,
           playingAppId: priv.showLive ? live?.gameId || null : null,
+          playingPlatform: steamLiveName
+            ? "steam"
+            : consoleLive
+              ? consoleLive.platform
+              : null,
+          playingIcon: consoleLive?.iconUrl || null,
           steamAvatar: live?.avatar || null,
           currentGames,
           completedGames,
@@ -599,6 +622,27 @@ export function useDiscoverSocial() {
         return a.displayName.localeCompare(b.displayName, "tr");
       });
 
+      // Yeni oyunlarda klasik header.jpg yok: canlı oyunların hash'li store görselini tek istekle al
+      const liveStoreImages: Record<string, string> = {};
+      const liveIds = [
+        ...new Set(
+          [...steamLive.values()]
+            .map((l) => l.gameId)
+            .filter((id): id is string => !!id)
+        ),
+      ].slice(0, 24);
+      if (liveIds.length) {
+        try {
+          const r = await $fetch<{ data?: Record<string, string> }>(
+            "/api/steam/store-images",
+            { query: { appIds: liveIds.join(",") } }
+          );
+          Object.assign(liveStoreImages, r?.data || {});
+        } catch {
+          /* klasik adres yeter */
+        }
+      }
+
       const feedItems: DiscoverFeedItem[] = [];
       const now = Date.now();
       for (const p of nextPlayers) {
@@ -618,9 +662,14 @@ export function useDiscoverSocial() {
           const steamCover = live?.gameId
             ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${live.gameId}/header.jpg`
             : null;
+          const storeCover = live?.gameId ? liveStoreImages[live.gameId] : "";
           const liveCandidates = [
             ...(matched?.coverCandidates || []),
             steamCover || "",
+            live?.gameId
+              ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${live.gameId}/header.jpg`
+              : "",
+            storeCover || "",
           ].filter(Boolean);
           feedItems.push({
             id: `steam-${p.uid}`,
@@ -633,6 +682,25 @@ export function useDiscoverSocial() {
             coverCandidates: liveCandidates.length
               ? [...new Set(liveCandidates)]
               : [],
+            atMs: now,
+          });
+        }
+        if (
+          p.privacy.showLive &&
+          !steamGame &&
+          p.playingNow &&
+          (p.playingPlatform === "psn" || p.playingPlatform === "xbox")
+        ) {
+          feedItems.push({
+            id: `console-${p.uid}`,
+            type: "steam_live",
+            livePlatform: p.playingPlatform,
+            uid: p.uid,
+            displayName: p.displayName,
+            photoURL: p.photoURL,
+            gameName: p.playingNow,
+            cover: p.playingIcon,
+            coverCandidates: p.playingIcon ? [p.playingIcon] : [],
             atMs: now,
           });
         }

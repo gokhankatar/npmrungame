@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toPng } from "html-to-image";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -695,10 +696,11 @@ watch(
         </label>
       </div>
 
-      <div v-if="loading && !titles.length" class="xb-loading">
-        <v-progress-circular indeterminate color="#107c10" size="36" width="3" />
-        <span>{{ tx("panel.xbox.loading") }}</span>
-      </div>
+      <PlatformCardSkeleton
+        v-if="loading && !titles.length"
+        variant="xbox"
+        :count="12"
+      />
 
       <p v-else-if="!filtered.length" class="xb-empty">
         {{ tx("panel.xbox.empty") }}

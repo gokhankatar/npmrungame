@@ -125,19 +125,6 @@ function resetForm() {
   formError.value = "";
 }
 
-function fillPwaExample() {
-  formTitle.value = "PWA geldi — uygulamayı yükle";
-  formBody.value =
-    "npmrungame artık ana ekrana eklenebilir. Telefonda tarayıcı menüsünden “Ana ekrana ekle” / “Yükle” ile uygulama gibi aç. Panel, Keşfet ve bildirimler aynı yerde.";
-  formCtaLabel.value = "Panele dön";
-  formCtaTo.value = "/dashboard";
-  formSecondaryLabel.value = "Keşfet’e bak";
-  formSecondaryTo.value = "/kesfet";
-  formIcon.value = "mdi-cellphone-link";
-  formAccent.value = "#34d399";
-  formActive.value = true;
-}
-
 function startEdit(id: string) {
   const row = items.value.find((x) => x.id === id);
   if (!row) return;
@@ -247,13 +234,6 @@ watch(
               : tx("panel.announcements.add")
           }}
         </h2>
-        <button
-          type="button"
-          class="ann__example"
-          @click="fillPwaExample"
-        >
-          {{ tx("panel.announcements.pwaExample") }}
-        </button>
       </div>
       <p class="ann__form-lead">{{ tx("panel.announcements.addLead") }}</p>
 
@@ -555,7 +535,6 @@ watch(
 
 .ann__add-btn,
 .ann__save,
-.ann__example,
 .ann__action {
   display: inline-flex;
   align-items: center;
@@ -613,12 +592,6 @@ watch(
   color: var(--panel-muted, #94a3b8);
   font-size: 0.84rem;
   font-weight: 600;
-}
-
-.ann__example {
-  border-color: rgba(96, 165, 250, 0.35);
-  background: rgba(96, 165, 250, 0.1);
-  color: #93c5fd;
 }
 
 .ann__field {

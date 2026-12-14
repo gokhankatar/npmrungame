@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { toPng } from "html-to-image";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -1265,10 +1266,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         </div>
       </div>
 
-      <div v-if="loading" class="psn-loading">
-        <v-progress-circular indeterminate size="28" width="2" color="#0070d1" />
-        <span>{{ tx("panel.psn.loading") }}</span>
-      </div>
+      <PlatformCardSkeleton v-if="loading" variant="psn" :count="12" />
 
       <ul v-else-if="tab === 'trophies'" class="psn-grid psn-grid--trophies">
         <li v-if="!filteredTrophies.length" class="psn-empty">

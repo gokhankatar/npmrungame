@@ -329,6 +329,69 @@ async function fetchXboxMinutesByScid(
   return out;
 }
 
+/** Şu an oynanan Xbox oyunu (Home / arka plan uygulamaları hariç) */
+export async function fetchXboxPresence(session: XboxSession): Promise<{
+  online: boolean;
+  game: { titleId: string; name: string; iconUrl: string | null } | null;
+}> {
+  const headers = {
+    Authorization: session.authorization,
+    "x-xbl-contract-version": "3",
+    Accept: "application/json",
+    "Accept-Language": "en-US",
+  };
+  const data = await xfetch<{
+    state?: string;
+    devices?: Array<{
+      type?: string;
+      titles?: Array<{
+        id?: string | number;
+        name?: string;
+        placement?: string;
+        state?: string;
+      }>;
+    }>;
+  }>("https://presence.xboxlive.com/users/me", {
+    query: { level: "all" },
+    headers,
+  });
+
+  const online = String(data?.state || "").toLowerCase() === "online";
+  if (!online) return { online: false, game: null };
+
+  const ignore = new Set(["home", "xbox guide", "settings", "xbox store"]);
+  let pick: { id: string; name: string } | null = null;
+  for (const dev of data.devices || []) {
+    for (const t of dev.titles || []) {
+      const name = String(t.name || "").trim();
+      const placement = String(t.placement || "").toLowerCase();
+      if (!name || ignore.has(name.toLowerCase())) continue;
+      if (placement === "background") continue;
+      if (String(t.state || "").toLowerCase() === "inactive") continue;
+      pick = { id: String(t.id ?? ""), name };
+      break;
+    }
+    if (pick) break;
+  }
+  if (!pick) return { online: true, game: null };
+
+  let iconUrl: string | null = null;
+  if (pick.id) {
+    try {
+      const img = await xfetch<{ titles?: Array<{ displayImage?: string }> }>(
+        `https://titlehub.xboxlive.com/users/xuid(${session.xuid})/titles/titleid(${pick.id})/decoration/image`,
+        {
+          headers: { ...headers, "x-xbl-contract-version": "2" },
+        }
+      );
+      iconUrl = String(img?.titles?.[0]?.displayImage || "").trim() || null;
+    } catch {
+      iconUrl = null;
+    }
+  }
+  return { online: true, game: { titleId: pick.id, name: pick.name, iconUrl } };
+}
+
 export async function fetchXboxTitleHistory(
   session: XboxSession,
   maxItems = 100

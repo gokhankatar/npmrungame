@@ -49,62 +49,54 @@ const showXboxCard = computed(() => xboxLinked.value);
  * Steam+Xbox → üstte half/half, PSN altta full
  * Steam+PSN (Xbox yok) → half; vb.
  */
-const layoutKind = computed(() => {
-  const s = showSteamCard.value;
-  const p = showPsnCard.value;
-  const y = showYtCard.value;
-  const x = showXboxCard.value;
-  // Öncelik: Steam + Xbox yan yana, PSN full altta
-  if (s && x) return "steam-xbox" as const;
-  if (s && p) return "steam-psn" as const;
-  if (s && y && !p) return "steam-yt" as const;
-  if (p && y && !s) return "psn-yt" as const;
-  if (x && y && !s && !p) return "yt-xbox" as const;
-  if (x && p && !s && !y) return "psn-xbox" as const;
-  return "stack" as const;
+type CardKey = "steam" | "epic" | "xbox" | "psn" | "yt";
+
+/**
+ * Sıra (2 sütun): Steam | Epic, Xbox | PSN, YouTube.
+ * Bağlı kartlar bu sırayla çiftlenir; tek kalan son kart tam genişlik olur.
+ */
+const orderedCards = computed<CardKey[]>(() => {
+  const out: CardKey[] = [];
+  if (showSteamCard.value) out.push("steam");
+  if (showEpicCard.value) out.push("epic");
+  if (showXboxCard.value) out.push("xbox");
+  if (showPsnCard.value) out.push("psn");
+  if (showYtCard.value) out.push("yt");
+  return out;
 });
 
-const steamColClass = computed(() => {
-  const k = layoutKind.value;
-  if (k === "steam-psn" || k === "steam-yt" || k === "steam-xbox")
-    return "phpc-card--half";
-  return "phpc-card--full";
-});
-const psnColClass = computed(() => {
-  const k = layoutKind.value;
-  // Steam+Xbox varken PSN her zaman full (col-12)
-  if (k === "steam-xbox") return "phpc-card--full";
-  if (k === "steam-psn" || k === "psn-yt" || k === "psn-xbox")
-    return "phpc-card--half";
-  return "phpc-card--full";
-});
+function colClassFor(key: CardKey): string {
+  const list = orderedCards.value;
+  const i = list.indexOf(key);
+  if (i < 0) return "";
+  const alone = list.length % 2 === 1 && i === list.length - 1;
+  return alone ? "phpc-card--full" : "phpc-card--half";
+}
+
+const layoutKind = computed(() => "ordered" as const);
+
+const steamColClass = computed(() => colClassFor("steam"));
+const epicColClass = computed(() => colClassFor("epic"));
+const psnColClass = computed(() => colClassFor("psn"));
+const xboxColClass = computed(() => colClassFor("xbox"));
 const ytColClass = computed(() => {
-  const k = layoutKind.value;
-  if (k === "steam-yt" || k === "psn-yt" || k === "yt-xbox")
-    return "phpc-card--half";
-  if (
-    showYtCard.value &&
-    (showSteamCard.value || showPsnCard.value || showXboxCard.value)
-  ) {
-    return "phpc-card--full phpc-card--yt-wide";
-  }
-  return showYtCard.value ? "phpc-card--full" : "";
-});
-const xboxColClass = computed(() => {
-  const k = layoutKind.value;
-  if (k === "steam-xbox" || k === "yt-xbox" || k === "psn-xbox")
-    return "phpc-card--half";
-  return showXboxCard.value ? "phpc-card--full" : "";
+  const base = colClassFor("yt");
+  if (!base) return "";
+  const hasOthers = orderedCards.value.length > 1;
+  return base === "phpc-card--full" && hasOthers
+    ? `${base} phpc-card--yt-wide`
+    : base;
 });
 
 const ytIsWide = computed(() => ytColClass.value.includes("phpc-card--yt-wide"));
 
-type ComparePlat = "steam" | "psn" | "xbox";
+type ComparePlat = "steam" | "epic" | "psn" | "xbox";
 
 /** En az 2 bağlı platform → değer / saat karşılaştırması */
 const comparePlatforms = computed(() => {
   const list: ComparePlat[] = [];
   if (showSteamCard.value) list.push("steam");
+  if (showEpicCard.value) list.push("epic");
   if (showPsnCard.value) list.push("psn");
   if (showXboxCard.value) list.push("xbox");
   return list;
@@ -113,6 +105,9 @@ const showPlatformCompare = computed(() => comparePlatforms.value.length >= 2);
 const compareHasXbox = computed(() =>
   comparePlatforms.value.includes("xbox")
 );
+const compareHasEpic = computed(() =>
+  comparePlatforms.value.includes("epic")
+);
 const compareHasPsn = computed(() => comparePlatforms.value.includes("psn"));
 const compareHasSteam = computed(() =>
   comparePlatforms.value.includes("steam")
@@ -120,7 +115,13 @@ const compareHasSteam = computed(() =>
 const compareTitleText = computed(() =>
   comparePlatforms.value
     .map((p) =>
-      p === "steam" ? "Steam" : p === "psn" ? "PlayStation" : "Xbox"
+      p === "steam"
+        ? "Steam"
+        : p === "epic"
+          ? "Epic"
+          : p === "psn"
+            ? "PlayStation"
+            : "Xbox"
     )
     .join(" ↔ ")
 );
@@ -977,6 +978,7 @@ const hoursCompareTotal = computed(() => {
   if (compareHasSteam.value) t += steamHoursTotal.value;
   if (compareHasPsn.value) t += psnHoursTotal.value;
   if (compareHasXbox.value) t += xboxHoursTotal.value;
+  if (compareHasEpic.value) t += epicHoursTotal.value;
   return t;
 });
 
@@ -985,12 +987,19 @@ const hoursPctByPlat = computed(() => {
   const parts = plats.map((p) =>
     p === "steam"
       ? steamHoursTotal.value
-      : p === "psn"
-        ? psnHoursTotal.value
-        : xboxHoursTotal.value
+      : p === "epic"
+        ? epicHoursTotal.value
+        : p === "psn"
+          ? psnHoursTotal.value
+          : xboxHoursTotal.value
   );
   const pcts = sharePcts(parts);
-  const map: Record<ComparePlat, number> = { steam: 0, psn: 0, xbox: 0 };
+  const map: Record<ComparePlat, number> = {
+    steam: 0,
+    epic: 0,
+    psn: 0,
+    xbox: 0,
+  };
   plats.forEach((p, i) => {
     map[p] = pcts[i] || 0;
   });
@@ -1000,6 +1009,8 @@ const hoursPctByPlat = computed(() => {
 const steamHoursPct = computed(() => hoursPctByPlat.value.steam);
 const psnHoursPct = computed(() => hoursPctByPlat.value.psn);
 const xboxHoursPct = computed(() => hoursPctByPlat.value.xbox);
+const epicHoursPct = computed(() => hoursPctByPlat.value.epic);
+const epicHoursTotal = computed(() => Number(epicHours.value || 0));
 
 const steamValueTryCents = computed(() => libraryValue.value.totalFinalTry);
 const psnValueTryCents = computed(() => psnValue.value.totalFinalTry);
@@ -1029,12 +1040,16 @@ const steamCompareCents = computed(() =>
 );
 const psnCompareCents = computed(() => compareCents(psnValueTryCents.value));
 const xboxCompareCents = computed(() => compareCents(xboxValueTryCents.value));
+const epicCompareCents = computed(() =>
+  compareCents(epicValue.value.totalFinalTry)
+);
 
 const valueCompareTotal = computed(() => {
   let t = 0;
   if (compareHasSteam.value) t += steamCompareCents.value || 0;
   if (compareHasPsn.value) t += psnCompareCents.value || 0;
   if (compareHasXbox.value) t += xboxCompareCents.value || 0;
+  if (compareHasEpic.value) t += epicCompareCents.value || 0;
   return t;
 });
 
@@ -1043,12 +1058,19 @@ const valuePctByPlat = computed(() => {
   const parts = plats.map((p) =>
     p === "steam"
       ? steamCompareCents.value || 0
-      : p === "psn"
-        ? psnCompareCents.value || 0
-        : xboxCompareCents.value || 0
+      : p === "epic"
+        ? epicCompareCents.value || 0
+        : p === "psn"
+          ? psnCompareCents.value || 0
+          : xboxCompareCents.value || 0
   );
   const pcts = sharePcts(parts);
-  const map: Record<ComparePlat, number> = { steam: 0, psn: 0, xbox: 0 };
+  const map: Record<ComparePlat, number> = {
+    steam: 0,
+    epic: 0,
+    psn: 0,
+    xbox: 0,
+  };
   plats.forEach((p, i) => {
     map[p] = pcts[i] || 0;
   });
@@ -1058,6 +1080,45 @@ const valuePctByPlat = computed(() => {
 const steamValuePct = computed(() => valuePctByPlat.value.steam);
 const psnValuePct = computed(() => valuePctByPlat.value.psn);
 const xboxValuePct = computed(() => valuePctByPlat.value.xbox);
+const epicValuePct = computed(() => valuePctByPlat.value.epic);
+
+/** Karşılaştırmada büyükten küçüğe sıra: platform → 0,1,2… (eşitlikte sabit sıra) */
+function rankMap(
+  scores: Record<ComparePlat, number>
+): Record<ComparePlat, number> {
+  const plats = [...comparePlatforms.value].sort(
+    (a, b) => (scores[b] || 0) - (scores[a] || 0)
+  );
+  const out: Record<ComparePlat, number> = { steam: 0, epic: 0, psn: 0, xbox: 0 };
+  plats.forEach((p, i) => {
+    out[p] = i;
+  });
+  return out;
+}
+
+const hoursRank = computed(() =>
+  rankMap({
+    steam: steamHoursTotal.value,
+    epic: epicHoursTotal.value,
+    psn: psnHoursTotal.value,
+    xbox: xboxHoursTotal.value,
+  })
+);
+const valueRank = computed(() =>
+  rankMap({
+    steam: steamCompareCents.value || 0,
+    epic: epicCompareCents.value || 0,
+    psn: psnCompareCents.value || 0,
+    xbox: xboxCompareCents.value || 0,
+  })
+);
+/** CSS order (çift sayılar; toplam etiketi iki öğe arasına girsin diye) */
+function cmpOrder(map: Record<ComparePlat, number>, p: ComparePlat) {
+  return { order: map[p] * 2 };
+}
+const cmpTotalOrder = computed(() => ({
+  order: Math.floor(comparePlatforms.value.length / 2) * 2 - 1,
+}));
 
 function pickLeader(
   scores: Partial<Record<ComparePlat, number | null>>
@@ -1088,6 +1149,7 @@ const hoursLeader = computed(() =>
     steam: compareHasSteam.value ? steamHoursTotal.value : null,
     psn: compareHasPsn.value ? psnHoursTotal.value : null,
     xbox: compareHasXbox.value ? xboxHoursTotal.value : null,
+    epic: compareHasEpic.value ? epicHoursTotal.value : null,
   })
 );
 
@@ -1096,6 +1158,7 @@ const valueLeader = computed(() =>
     steam: compareHasSteam.value ? steamCompareCents.value : null,
     psn: compareHasPsn.value ? psnCompareCents.value : null,
     xbox: compareHasXbox.value ? xboxCompareCents.value : null,
+    epic: compareHasEpic.value ? epicCompareCents.value : null,
   })
 );
 
@@ -1103,6 +1166,7 @@ function compareLeaderLabel(lead: ComparePlat | "tie") {
   if (lead === "tie") return tx("panel.home.compareTie");
   if (lead === "steam") return tx("panel.home.compareSteamLead");
   if (lead === "psn") return tx("panel.home.comparePsnLead");
+  if (lead === "epic") return tx("panel.home.compareEpicLead");
   return tx("panel.home.compareXboxLead");
 }
 
@@ -1111,7 +1175,8 @@ const compareBusy = computed(
     showPlatformCompare.value &&
     ((compareHasSteam.value && steamBusy.value) ||
       (compareHasPsn.value && psnBusy.value) ||
-      (compareHasXbox.value && xboxBusy.value))
+      (compareHasXbox.value && xboxBusy.value) ||
+      (compareHasEpic.value && epicBusy.value))
 );
 
 /** Bağlı platformların tahmini toplam kütüphane değeri */
@@ -1396,15 +1461,7 @@ watch(
 
     <div
       class="phpc__grid"
-      :class="{
-        'phpc__grid--pair':
-          layoutKind === 'steam-yt' ||
-          layoutKind === 'psn-yt' ||
-          layoutKind === 'steam-psn' ||
-          layoutKind === 'yt-xbox' ||
-          layoutKind === 'steam-xbox' ||
-          layoutKind === 'psn-xbox',
-      }"
+      :class="{ 'phpc__grid--pair': orderedCards.length > 1 }"
     >
       <!-- Steam -->
       <NuxtLink
@@ -1419,7 +1476,7 @@ watch(
               <v-icon icon="mdi-steam" size="18" />
             </span>
             <div>
-              <h3>{{ tx("panel.steam.valueTitle") }}</h3>
+              <h3>{{ tx("panel.home.steamLibTitle") }}</h3>
               <p>{{ tx("panel.steam.valueHint") }}</p>
             </div>
           </div>
@@ -1798,7 +1855,8 @@ watch(
       <NuxtLink
         v-if="showEpicCard"
         to="/dashboard/platforms/epic"
-        class="phpc-card phpc-card--epic phpc-card--full"
+        class="phpc-card phpc-card--epic"
+        :class="epicColClass"
       >
         <div class="phpc-card__head">
           <div class="phpc-card__title">
@@ -2064,12 +2122,16 @@ watch(
           </div>
           <div
             class="phpc-cmp__sides"
-            :class="{ 'phpc-cmp__sides--3': comparePlatforms.length >= 3 }"
+            :class="{
+              'phpc-cmp__sides--3': comparePlatforms.length === 3,
+              'phpc-cmp__sides--4': comparePlatforms.length >= 4,
+            }"
           >
             <div
               v-if="compareHasSteam"
               class="phpc-cmp__side phpc-cmp__side--steam"
               :class="{ 'phpc-cmp__side--win': valueLeader === 'steam' }"
+              :style="cmpOrder(valueRank, 'steam')"
             >
               <span class="phpc-cmp__plat">
                 <v-icon icon="mdi-steam" size="16" />
@@ -2083,9 +2145,25 @@ watch(
               <em>%{{ steamValuePct }}</em>
             </div>
             <div
+              v-if="compareHasEpic"
+              class="phpc-cmp__side phpc-cmp__side--epic"
+              :class="{ 'phpc-cmp__side--win': valueLeader === 'epic' }"
+              :style="cmpOrder(valueRank, 'epic')"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon :icon="EPIC_GAMES_ICON" size="16" />
+                Epic Games
+              </span>
+              <strong>
+                {{ formatSteamMoney(epicCompareCents, compareCurrency) }}
+              </strong>
+              <em>%{{ epicValuePct }}</em>
+            </div>
+            <div
               v-if="compareHasPsn"
               class="phpc-cmp__side phpc-cmp__side--psn"
               :class="{ 'phpc-cmp__side--win': valueLeader === 'psn' }"
+              :style="cmpOrder(valueRank, 'psn')"
             >
               <span class="phpc-cmp__plat">
                 <v-icon icon="mdi-sony-playstation" size="16" />
@@ -2100,6 +2178,7 @@ watch(
               v-if="compareHasXbox"
               class="phpc-cmp__side phpc-cmp__side--xbox"
               :class="{ 'phpc-cmp__side--win': valueLeader === 'xbox' }"
+              :style="cmpOrder(valueRank, 'xbox')"
             >
               <span class="phpc-cmp__plat">
                 <v-icon icon="mdi-microsoft-xbox" size="16" />
@@ -2115,27 +2194,39 @@ watch(
             <i
               v-if="compareHasSteam"
               class="phpc-cmp__bar-steam"
-              :style="{ width: `${steamValuePct}%` }"
+              :style="{ width: `${steamValuePct}%`, ...cmpOrder(valueRank, 'steam') }"
+            />
+            <i
+              v-if="compareHasEpic"
+              class="phpc-cmp__bar-epic"
+              :style="{ width: `${epicValuePct}%`, ...cmpOrder(valueRank, 'epic') }"
             />
             <i
               v-if="compareHasPsn"
               class="phpc-cmp__bar-psn"
-              :style="{ width: `${psnValuePct}%` }"
+              :style="{ width: `${psnValuePct}%`, ...cmpOrder(valueRank, 'psn') }"
             />
             <i
               v-if="compareHasXbox"
               class="phpc-cmp__bar-xbox"
-              :style="{ width: `${xboxValuePct}%` }"
+              :style="{ width: `${xboxValuePct}%`, ...cmpOrder(valueRank, 'xbox') }"
             />
           </div>
           <div class="phpc-cmp__legend">
             <span v-if="compareHasSteam" class="phpc-cmp__legend--steam"
+              :style="cmpOrder(valueRank, 'steam')"
               ><i />Steam %{{ steamValuePct }}</span
             >
+            <span v-if="compareHasEpic" class="phpc-cmp__legend--epic"
+              :style="cmpOrder(valueRank, 'epic')"
+              ><i />Epic %{{ epicValuePct }}</span
+            >
             <span v-if="compareHasPsn" class="phpc-cmp__legend--psn"
+              :style="cmpOrder(valueRank, 'psn')"
               ><i />PlayStation %{{ psnValuePct }}</span
             >
             <span v-if="compareHasXbox" class="phpc-cmp__legend--xbox"
+              :style="cmpOrder(valueRank, 'xbox')"
               ><i />Xbox %{{ xboxValuePct }}</span
             >
           </div>
@@ -2150,12 +2241,16 @@ watch(
           </div>
           <div
             class="phpc-cmp__sides"
-            :class="{ 'phpc-cmp__sides--3': comparePlatforms.length >= 3 }"
+            :class="{
+              'phpc-cmp__sides--3': comparePlatforms.length === 3,
+              'phpc-cmp__sides--4': comparePlatforms.length >= 4,
+            }"
           >
             <div
               v-if="compareHasSteam"
               class="phpc-cmp__side phpc-cmp__side--steam"
               :class="{ 'phpc-cmp__side--win': hoursLeader === 'steam' }"
+              :style="cmpOrder(hoursRank, 'steam')"
             >
               <span class="phpc-cmp__plat">
                 <v-icon icon="mdi-steam" size="16" />
@@ -2168,9 +2263,26 @@ watch(
               <em>%{{ steamHoursPct }}</em>
             </div>
             <div
+              v-if="compareHasEpic"
+              class="phpc-cmp__side phpc-cmp__side--epic"
+              :class="{ 'phpc-cmp__side--win': hoursLeader === 'epic' }"
+              :style="cmpOrder(hoursRank, 'epic')"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon :icon="EPIC_GAMES_ICON" size="16" />
+                Epic Games
+              </span>
+              <strong>
+                {{ epicHoursTotal.toLocaleString("tr-TR") }}
+                <small>{{ tx("panel.home.compareHoursUnit") }}</small>
+              </strong>
+              <em>%{{ epicHoursPct }}</em>
+            </div>
+            <div
               v-if="compareHasPsn"
               class="phpc-cmp__side phpc-cmp__side--psn"
               :class="{ 'phpc-cmp__side--win': hoursLeader === 'psn' }"
+              :style="cmpOrder(hoursRank, 'psn')"
             >
               <span class="phpc-cmp__plat">
                 <v-icon icon="mdi-sony-playstation" size="16" />
@@ -2186,6 +2298,7 @@ watch(
               v-if="compareHasXbox"
               class="phpc-cmp__side phpc-cmp__side--xbox"
               :class="{ 'phpc-cmp__side--win': hoursLeader === 'xbox' }"
+              :style="cmpOrder(hoursRank, 'xbox')"
             >
               <span class="phpc-cmp__plat">
                 <v-icon icon="mdi-microsoft-xbox" size="16" />
@@ -2202,32 +2315,44 @@ watch(
             <i
               v-if="compareHasSteam"
               class="phpc-cmp__bar-steam"
-              :style="{ width: `${steamHoursPct}%` }"
+              :style="{ width: `${steamHoursPct}%`, ...cmpOrder(hoursRank, 'steam') }"
+            />
+            <i
+              v-if="compareHasEpic"
+              class="phpc-cmp__bar-epic"
+              :style="{ width: `${epicHoursPct}%`, ...cmpOrder(hoursRank, 'epic') }"
             />
             <i
               v-if="compareHasPsn"
               class="phpc-cmp__bar-psn"
-              :style="{ width: `${psnHoursPct}%` }"
+              :style="{ width: `${psnHoursPct}%`, ...cmpOrder(hoursRank, 'psn') }"
             />
             <i
               v-if="compareHasXbox"
               class="phpc-cmp__bar-xbox"
-              :style="{ width: `${xboxHoursPct}%` }"
+              :style="{ width: `${xboxHoursPct}%`, ...cmpOrder(hoursRank, 'xbox') }"
             />
           </div>
           <div class="phpc-cmp__legend">
             <span v-if="compareHasSteam" class="phpc-cmp__legend--steam"
+              :style="cmpOrder(hoursRank, 'steam')"
               ><i />Steam %{{ steamHoursPct }}</span
             >
-            <strong class="phpc-cmp__total">
+            <span v-if="compareHasEpic" class="phpc-cmp__legend--epic"
+              :style="cmpOrder(hoursRank, 'epic')"
+              ><i />Epic %{{ epicHoursPct }}</span
+            >
+            <strong class="phpc-cmp__total" :style="cmpTotalOrder">
               <v-icon icon="mdi-clock-outline" size="14" />
               {{ hoursCompareTotal.toLocaleString("tr-TR") }}
               {{ tx("panel.home.compareHoursUnit") }}
             </strong>
             <span v-if="compareHasPsn" class="phpc-cmp__legend--psn"
+              :style="cmpOrder(hoursRank, 'psn')"
               ><i />PlayStation %{{ psnHoursPct }}</span
             >
             <span v-if="compareHasXbox" class="phpc-cmp__legend--xbox"
+              :style="cmpOrder(hoursRank, 'xbox')"
               ><i />Xbox %{{ xboxHoursPct }}</span
             >
           </div>
@@ -2348,6 +2473,23 @@ watch(
   .phpc-card--full {
     grid-column: 1 / -1;
   }
+}
+
+/* Görsel sıra: Steam | Epic, Xbox | PSN, YouTube */
+.phpc-card--steam {
+  order: 1;
+}
+.phpc-card--epic {
+  order: 2;
+}
+.phpc-card--xbox {
+  order: 3;
+}
+.phpc-card--psn {
+  order: 4;
+}
+.phpc-card--yt {
+  order: 5;
 }
 
 .phpc-card {
@@ -3187,6 +3329,16 @@ watch(
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
+.phpc-cmp__sides--4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+@media (max-width: 960px) {
+  .phpc-cmp__sides--4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 .phpc-cmp__side {
   display: flex;
   flex-direction: column;
@@ -3209,6 +3361,23 @@ watch(
 .phpc-cmp__side--psn.phpc-cmp__side--win {
   border-color: rgba(94, 179, 255, 0.45);
   background: rgba(0, 112, 209, 0.1);
+}
+
+.phpc-cmp__side--epic.phpc-cmp__side--win {
+  border-color: rgba(167, 139, 250, 0.5);
+  background: rgba(167, 139, 250, 0.1);
+}
+
+.phpc-cmp__side.phpc-cmp__side--epic strong {
+  color: #c4b5fd;
+}
+
+.phpc-cmp__bar-epic {
+  background: linear-gradient(90deg, #6d28d9, #a78bfa);
+}
+
+.phpc-cmp__legend--epic i {
+  background: #a78bfa;
 }
 
 .phpc-cmp__side--xbox.phpc-cmp__side--win {
@@ -3338,7 +3507,8 @@ watch(
 
 @media (max-width: 720px) {
   .phpc-cmp__sides,
-  .phpc-cmp__sides--3 {
+  .phpc-cmp__sides--3,
+  .phpc-cmp__sides--4 {
     grid-template-columns: 1fr;
   }
 }

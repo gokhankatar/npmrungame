@@ -5,6 +5,8 @@ import CookieConsent from "~/components/common/CookieConsent.vue";
 import { useAppTheme } from "~/composables/useAppTheme";
 
 const { theme } = useAppTheme();
+// PSN / Xbox'ta oynanan oyunu Keşfet "canlı" için Firestore'a yazar (giriş + bağlı hesap varsa)
+useLivePresenceReporter();
 const route = useRoute();
 const nuxtError = useError();
 

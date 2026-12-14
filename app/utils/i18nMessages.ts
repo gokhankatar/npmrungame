@@ -894,7 +894,6 @@ export const messages: Record<Locale, Dict> = {
     "panel.announcements.deactivate": "Pasifleştir",
     "panel.announcements.delete": "Sil",
     "panel.announcements.deleteConfirm": "Bu duyuru silinsin mi?",
-    "panel.announcements.pwaExample": "PWA örneğini doldur",
     "panel.roadmap.title": "Ürün yol haritası",
     "panel.roadmap.lead":
       "Önümüzdeki platform entegrasyonları. Yöneticiler burayı görür; owner arayüzden madde ekleyebilir.",
@@ -1175,6 +1174,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.steam.insightsSub":
       "Kütüphane değeri, yıl özeti, radar eşleşmesi, indirimler ve arkadaşlar — hepsi burada.",
     "panel.steam.valueTitle": "Kütüphane değeri",
+    "panel.home.steamLibTitle": "Steam kütüphane değeri",
     "panel.steam.valueHint":
       "Steam TR güncel mağaza fiyatı — tam satın alma geçmişi değil (indirim / hediye fark edebilir).",
     "panel.steam.valueMeta": "{n}/{t} oyun fiyatlandı",
@@ -1313,6 +1313,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.compareSteamLead": "Steam önde",
     "panel.home.comparePsnLead": "PlayStation önde",
     "panel.home.compareXboxLead": "Xbox önde",
+    "panel.home.compareEpicLead": "Epic önde",
     "panel.home.compareTie": "Berabere",
     "panel.home.compareHint":
       "Değer tahmini mağaza fiyatına göre. Saatler platform ömür boyu toplamıdır.",
@@ -2316,7 +2317,6 @@ export const messages: Record<Locale, Dict> = {
     "panel.announcements.deactivate": "Deactivate",
     "panel.announcements.delete": "Delete",
     "panel.announcements.deleteConfirm": "Delete this announcement?",
-    "panel.announcements.pwaExample": "Fill PWA example",
     "panel.roadmap.title": "Product roadmap",
     "panel.roadmap.lead":
       "Upcoming platform integrations. Managers can view; the owner can add items from the UI.",
@@ -2598,6 +2598,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.steam.insightsSub":
       "Library value, year recap, radar match, sales, and friends — all here.",
     "panel.steam.valueTitle": "Library value",
+    "panel.home.steamLibTitle": "Steam library value",
     "panel.steam.valueHint":
       "Current Steam TR store prices — not purchase history (sales / gifts may differ).",
     "panel.steam.valueMeta": "{n}/{t} games priced",
@@ -2736,6 +2737,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.compareSteamLead": "Steam leads",
     "panel.home.comparePsnLead": "PlayStation leads",
     "panel.home.compareXboxLead": "Xbox leads",
+    "panel.home.compareEpicLead": "Epic leads",
     "panel.home.compareTie": "Tied",
     "panel.home.compareHint":
       "Value is store-price estimate. Hours are lifetime totals per platform.",

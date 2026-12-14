@@ -1,4 +1,5 @@
 /** Panele girince bir kez gösterilen özellik duyuruları */
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 export type FeatureAnnouncementBuiltIn = {
   id: string;
@@ -55,15 +56,14 @@ export const FEATURE_ANNOUNCE_ICONS = [
   "mdi-microsoft-xbox",
   "mdi-steam",
   "mdi-sony-playstation",
+  EPIC_GAMES_ICON,
   "mdi-account-group",
   "mdi-compass-outline",
-  "mdi-bell-badge-outline",
   "mdi-shield-check",
   "mdi-gift-outline",
   "mdi-lightning-bolt",
   "mdi-party-popper",
   "mdi-update",
-  "mdi-application-braces-outline",
   "mdi-home-plus-outline",
   "mdi-trophy-outline",
   "mdi-gamepad-variant-outline",

@@ -56,9 +56,15 @@ const isAchievement = computed(() => props.item.type === "achievement");
     }}</span>
     <div class="dff-row__text">
       <p class="dff-row__line">
-        <strong>{{ item.displayName }}</strong>
+        <strong>{{ item.displayName }}</strong>{{ " " }}
         <template v-if="item.type === 'steam_live'">
-          Steam’de
+          {{
+            item.livePlatform === "psn"
+              ? "PlayStation’da"
+              : item.livePlatform === "xbox"
+                ? "Xbox’ta"
+                : "Steam’de"
+          }}
           <em>{{ item.gameName }}</em>
           oynuyor
         </template>
