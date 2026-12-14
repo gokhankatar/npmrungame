@@ -31,6 +31,8 @@ export function toHttpError(e: unknown): never {
     throw createError({ statusCode: e.status, statusMessage: e.code });
   }
   if ((e as any)?.statusCode) throw e;
+  // yalnızca hata türü loglanır (anahtar/token değeri içermez) → Vercel günlüğünde teşhis için
+  console.error("[companion] server_error:", String((e as any)?.message || e).slice(0, 160));
   throw createError({ statusCode: 500, statusMessage: "server_error" });
 }
 

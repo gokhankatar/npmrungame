@@ -14,12 +14,25 @@ export interface AdminConfig {
   privateKey?: string;
 }
 
+/** Çevre değişkenine yapıştırılırken eklenen tırnak/boşlukları ve `\n` kaçışlarını temizler */
+function cleanSecret(raw: string | undefined): string | undefined {
+  let v = String(raw || "").trim();
+  if (
+    v.length > 1 &&
+    ((v.startsWith('"') && v.endsWith('"')) || (v.startsWith("'") && v.endsWith("'")))
+  ) {
+    v = v.slice(1, -1).trim();
+  }
+  v = v.replace(/\\n/g, "\n").replace(/\r/g, "").trim();
+  return v || undefined;
+}
+
 export function adminConfig(env: Record<string, string | undefined> = process.env): AdminConfig {
   return {
-    projectId: env.FIREBASE_PROJECT_ID || "npmrungame-cc969",
+    projectId: cleanSecret(env.FIREBASE_PROJECT_ID) || "npmrungame-cc969",
     emulatorHost: env.FIRESTORE_EMULATOR_HOST || undefined,
-    clientEmail: env.FIREBASE_ADMIN_CLIENT_EMAIL || undefined,
-    privateKey: (env.FIREBASE_ADMIN_PRIVATE_KEY || "").replace(/\\n/g, "\n") || undefined,
+    clientEmail: cleanSecret(env.FIREBASE_ADMIN_CLIENT_EMAIL),
+    privateKey: cleanSecret(env.FIREBASE_ADMIN_PRIVATE_KEY),
   };
 }
 
