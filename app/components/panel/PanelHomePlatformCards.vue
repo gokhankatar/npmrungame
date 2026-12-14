@@ -10,6 +10,9 @@ import {
   moneyCurrencyGlyph,
 } from "~/utils/steamMatch";
 import { persistXboxPublicShowcase } from "~/utils/xboxPublicShowcase";
+import { persistLibraryValue } from "~/utils/libraryValuePublic";
+import { usePlatformImport } from "~/composables/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 const { $firestore } = useNuxtApp();
 const { tx, locale } = useAppLocale();
@@ -816,6 +819,136 @@ async function loadXboxLib() {
   }
 }
 
+/* ── Epic Games (companion senkronu) ── */
+const epicImp = usePlatformImport("epic");
+const epicLoading = ref(false);
+const epicDisplayCurrency = ref<"TRY" | "USD">("TRY");
+const epicHours = ref(0);
+const epicValue = ref<{
+  totalFinalTry: number | null;
+  totalInitialTry: number | null;
+  priced: number;
+  scanned: number;
+  usdTryRate: number | null;
+}>({
+  totalFinalTry: null,
+  totalInitialTry: null,
+  priced: 0,
+  scanned: 0,
+  usdTryRate: null,
+});
+
+const showEpicCard = computed(() => epicImp.games.value.length > 0);
+const epicGames = computed(() => {
+  const s = new Set<string>();
+  for (const g of epicImp.games.value) s.add(g.externalGameId || g.title);
+  return s.size;
+});
+/** Epic'te açılan toplam başarım (oyun başına açılanların toplamı) */
+const epicAchievements = computed(() =>
+  epicImp.games.value.reduce((s, g) => s + (g.achievements?.unlocked || 0), 0)
+);
+const epicBusy = computed(() => showEpicCard.value && epicLoading.value);
+
+function epicDisplayCents(tryCents: number | null) {
+  if (tryCents == null)
+    return { cents: null as number | null, currency: epicDisplayCurrency.value };
+  if (epicDisplayCurrency.value === "USD") {
+    const rate = epicValue.value.usdTryRate;
+    if (!rate || rate <= 0)
+      return { cents: null as number | null, currency: "USD" as const };
+    return { cents: Math.round(tryCents / rate), currency: "USD" as const };
+  }
+  return { cents: tryCents, currency: "TRY" as const };
+}
+const epicValueDisplay = computed(() =>
+  epicDisplayCents(epicValue.value.totalFinalTry)
+);
+const epicValueAvg = computed(() => {
+  const d = epicValueDisplay.value;
+  if (d.cents == null || !epicValue.value.priced) return null;
+  return Math.round(d.cents / epicValue.value.priced);
+});
+
+let epicValueKey = "";
+async function loadEpicLib() {
+  epicLoading.value = true;
+  try {
+    await epicImp.load();
+    const rows = epicImp.games.value;
+    epicHours.value = Math.round(
+      rows.reduce((s, g) => s + (g.playtimeSeconds || 0), 0) / 3600
+    );
+    const seen = new Set<string>();
+    const topNames = [...rows]
+      .sort((a, b) => (b.playtimeSeconds || 0) - (a.playtimeSeconds || 0))
+      .map((g) => String(g.title || "").trim())
+      .filter((n) => {
+        const k = n.toLowerCase();
+        if (!n || seen.has(k)) return false;
+        seen.add(k);
+        return true;
+      })
+      .slice(0, 24);
+    if (!topNames.length) return;
+    // Aynı oyun listesi için tekrar fiyat sorgulama
+    const key = topNames.join("|");
+    if (key === epicValueKey && epicValue.value.priced > 0) return;
+
+    const [est, fx] = await Promise.all([
+      $fetch<{
+        success?: boolean;
+        data?: {
+          currency?: string;
+          scanned?: number;
+          items?: Array<{
+            final?: number | null;
+            initial?: number | null;
+            currency?: string | null;
+          }>;
+        };
+      }>("/api/steam/estimate-by-names", {
+        method: "POST",
+        body: { names: topNames, cc: "TR" },
+      }),
+      $fetch<{ success?: boolean; data?: { rate?: number } | null }>(
+        "/api/fx/usd-try"
+      ).catch(() => null),
+    ]);
+    const usdTry = fx?.success && fx.data?.rate ? Number(fx.data.rate) : null;
+    let totalFinalTry = 0;
+    let totalInitialTry = 0;
+    let priced = 0;
+    for (const row of est?.data?.items || []) {
+      if (row.final == null) continue;
+      priced += 1;
+      const cur = row.currency || est?.data?.currency || "TRY";
+      totalFinalTry += toTryCents(row.final, cur, usdTry);
+      totalInitialTry += toTryCents(row.initial ?? row.final, cur, usdTry);
+    }
+    epicValue.value = {
+      totalFinalTry: priced ? totalFinalTry : null,
+      totalInitialTry: priced ? totalInitialTry : null,
+      priced,
+      scanned: Number(est?.data?.scanned || topNames.length),
+      usdTryRate: usdTry,
+    };
+    epicValueKey = key;
+  } catch (err) {
+    console.warn("[epic] home card load failed", err);
+  } finally {
+    epicLoading.value = false;
+  }
+}
+
+watch(
+  () => epicImp.uid.value,
+  (id) => {
+    if (id) void loadEpicLib();
+  },
+  { immediate: true }
+);
+
 const steamHoursTotal = computed(() =>
   Math.round(Number(steamHub.totalPlaytimeMin.value || 0) / 60)
 );
@@ -877,6 +1010,7 @@ const compareFxRate = computed(
     libraryValue.value.usdTryRate ||
     psnValue.value.usdTryRate ||
     xboxValue.value.usdTryRate ||
+    epicValue.value.usdTryRate ||
     null
 );
 
@@ -982,7 +1116,11 @@ const compareBusy = computed(
 
 /** Bağlı platformların tahmini toplam kütüphane değeri */
 const showTotalSpend = computed(
-  () => showSteamCard.value || showPsnCard.value || showXboxCard.value
+  () =>
+    showSteamCard.value ||
+    showPsnCard.value ||
+    showXboxCard.value ||
+    showEpicCard.value
 );
 
 const totalSpendTryCents = computed(() => {
@@ -1000,6 +1138,10 @@ const totalSpendTryCents = computed(() => {
     sum += xboxValueTryCents.value;
     any = true;
   }
+  if (showEpicCard.value && epicValue.value.totalFinalTry != null) {
+    sum += epicValue.value.totalFinalTry;
+    any = true;
+  }
   return any ? sum : null;
 });
 
@@ -1012,12 +1154,13 @@ const totalSpendBusy = computed(
     showTotalSpend.value &&
     ((showSteamCard.value && steamBusy.value) ||
       (showPsnCard.value && psnBusy.value) ||
-      (showXboxCard.value && xboxBusy.value))
+      (showXboxCard.value && xboxBusy.value) ||
+      (showEpicCard.value && epicBusy.value))
 );
 
 const totalSpendParts = computed(() => {
   const parts: {
-    id: ComparePlat;
+    id: ComparePlat | "epic";
     label: string;
     icon: string;
     cents: number | null;
@@ -1046,10 +1189,58 @@ const totalSpendParts = computed(() => {
       cents: xboxCompareCents.value,
     });
   }
+  if (showEpicCard.value) {
+    parts.push({
+      id: "epic",
+      label: "Epic Games",
+      icon: EPIC_GAMES_ICON,
+      cents: compareCents(epicValue.value.totalFinalTry),
+    });
+  }
   return parts;
 });
 
 const totalSpendPlatCount = computed(() => totalSpendParts.value.length);
+
+/**
+ * Keşfet "En Zengin Kütüphane" için tahmini değeri profile yaz.
+ * Yalnızca görünen tüm platformların değeri hesaplanınca (eksik toplam yazılmaz).
+ */
+let libraryValueTimer: ReturnType<typeof setTimeout> | null = null;
+watch(
+  () => [
+    totalSpendBusy.value,
+    steamValueTryCents.value,
+    psnValueTryCents.value,
+    xboxValueTryCents.value,
+    epicValue.value.totalFinalTry,
+  ],
+  () => {
+    if (libraryValueTimer) clearTimeout(libraryValueTimer);
+    if (!import.meta.client || totalSpendBusy.value) return;
+    libraryValueTimer = setTimeout(() => {
+      const uid = String(user.value?.uid || "").trim();
+      if (!uid || !$firestore) return;
+      const parts: Record<string, number> = {};
+      const need: [boolean, string, number | null | undefined][] = [
+        [showSteamCard.value, "steam", steamValueTryCents.value],
+        [showPsnCard.value, "psn", psnValueTryCents.value],
+        [showXboxCard.value, "xbox", xboxValueTryCents.value],
+        [showEpicCard.value, "epic", epicValue.value.totalFinalTry],
+      ];
+      for (const [shown, id, v] of need) {
+        if (!shown) continue;
+        if (v == null || !Number.isFinite(v)) return;
+        parts[id] = v;
+      }
+      void persistLibraryValue($firestore as any, uid, parts);
+    }, 2500);
+  },
+  { immediate: true }
+);
+onBeforeUnmount(() => {
+  if (libraryValueTimer) clearTimeout(libraryValueTimer);
+});
 
 watch(
   steamLinked,
@@ -1110,6 +1301,98 @@ watch(
 
 <template>
   <section class="phpc">
+    <!-- Tüm bağlı kütüphaneler — compact toplam (en üstte) -->
+    <article
+      v-if="showTotalSpend"
+      class="phpc-total phpc-total--compact"
+      :title="tx('panel.home.totalSpendHint')"
+    >
+      <div class="phpc-total__glow" aria-hidden="true" />
+      <div class="phpc-total__row">
+        <div class="phpc-total__title">
+          <span class="phpc-total__ico" aria-hidden="true">
+            <v-icon icon="mdi-wallet-outline" size="18" />
+          </span>
+          <div>
+            <h3>{{ tx("panel.home.totalSpendTitle") }}</h3>
+            <p>
+              {{
+                tx("panel.home.totalSpendCompactParts").replace(
+                  "{n}",
+                  String(totalSpendPlatCount)
+                )
+              }}
+              · {{ tx("panel.home.totalSpendHint") }}
+            </p>
+          </div>
+        </div>
+        <div class="phpc-total__end">
+          <div
+            v-if="totalSpendBusy"
+            class="phpc-total__skel"
+            aria-busy="true"
+            aria-label="Loading"
+          />
+          <p v-else class="phpc-total__big">
+            <span class="phpc-money-glyph" aria-hidden="true">{{
+              moneyCurrencyGlyph(compareCurrency)
+            }}</span>
+            <PanelCountMoney
+              :cents="totalSpendCents"
+              :currency="compareCurrency"
+            />
+          </p>
+          <div
+            class="phpc-fx"
+            role="group"
+            :aria-label="tx('panel.steam.valueFx')"
+          >
+            <button
+              type="button"
+              class="phpc-fx__btn"
+              :class="{ 'phpc-fx__btn--on': compareCurrency === 'TRY' }"
+              @click="compareCurrency = 'TRY'"
+            >
+              <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
+              TRY
+            </button>
+            <button
+              type="button"
+              class="phpc-fx__btn"
+              :class="{ 'phpc-fx__btn--on': compareCurrency === 'USD' }"
+              :disabled="!compareFxRate"
+              @click="compareCurrency = 'USD'"
+            >
+              <span class="phpc-fx__glyph" aria-hidden="true">$</span>
+              USD
+            </button>
+          </div>
+        </div>
+      </div>
+      <ul v-if="!totalSpendBusy" class="phpc-total__parts">
+        <li
+          v-for="part in totalSpendParts"
+          :key="part.id"
+          class="phpc-total__part"
+          :data-plat="part.id"
+        >
+          <span class="phpc-total__part-label">
+            <v-icon :icon="part.icon" size="14" />
+            {{ part.label }}
+          </span>
+          <strong>
+            <span class="phpc-money-glyph" aria-hidden="true">{{
+              moneyCurrencyGlyph(compareCurrency)
+            }}</span>
+            <PanelCountMoney
+              :cents="part.cents"
+              :currency="compareCurrency"
+              :duration="800"
+            />
+          </strong>
+        </li>
+      </ul>
+    </article>
 
     <div
       class="phpc__grid"
@@ -1220,19 +1503,12 @@ watch(
             {{ steamPersona }}
           </p>
           <ul class="phpc-stats">
-            <li v-if="libraryValueStats.avgCents != null">
-              <span>{{ tx("panel.steam.valueAvg") }}</span>
-              <strong>
-                {{
-                  formatSteamMoney(
-                    libraryValueStats.avgCents,
-                    libraryValueStats.currency
-                  )
-                }}
-              </strong>
-            </li>
             <li v-if="libraryValueStats.listCents != null">
-              <span>{{ tx("panel.steam.valueList") }}</span>
+              <span
+                ><v-icon icon="mdi-tag-outline" size="14" />{{
+                  tx("panel.steam.valueList")
+                }}</span
+              >
               <strong>
                 {{
                   formatSteamMoney(
@@ -1246,7 +1522,11 @@ watch(
               v-if="libraryValueStats.saveCents != null"
               class="phpc-stats__save"
             >
-              <span>{{ tx("panel.steam.valueSave") }}</span>
+              <span
+                ><v-icon icon="mdi-percent-outline" size="14" />{{
+                  tx("panel.steam.valueSave")
+                }}</span
+              >
               <strong>
                 −{{
                   formatSteamMoney(
@@ -1257,7 +1537,11 @@ watch(
               </strong>
             </li>
             <li>
-              <span>{{ tx("panel.steam.cardStatAch") }}</span>
+              <span
+                ><v-icon icon="mdi-trophy-outline" size="14" />{{
+                  tx("panel.steam.cardStatAch")
+                }}</span
+              >
               <strong>
                 <template v-if="steamAchScanning && steamAchTotal == null"
                   >…</template
@@ -1268,14 +1552,7 @@ watch(
               </strong>
             </li>
           </ul>
-          <div class="phpc-chips">
-            <span>
-              {{
-                tx("panel.steam.valueMeta")
-                  .replace("{n}", String(libraryValue.pricedCount))
-                  .replace("{t}", String(libraryValue.scannedCount))
-              }}
-            </span>
+          <div v-if="steamError" class="phpc-chips">
             <button
               v-if="steamError"
               type="button"
@@ -1379,34 +1656,31 @@ watch(
             <template v-if="xboxRecent"> · {{ xboxRecent }}</template>
           </p>
           <ul class="phpc-stats">
-            <li v-if="xboxValueAvg != null">
-              <span>{{ tx("panel.steam.valueAvg") }}</span>
-              <strong>
-                {{ formatSteamMoney(xboxValueAvg, xboxValueDisplay.currency) }}
-              </strong>
-            </li>
             <li>
-              <span>{{ tx("panel.xbox.gamerscore") }}</span>
+              <span
+                ><v-icon icon="mdi-star-circle-outline" size="14" />{{
+                  tx("panel.xbox.gamerscore")
+                }}</span
+              >
               <strong>{{ formatXboxScore(xboxGamerscore) }}</strong>
             </li>
             <li>
-              <span>{{ tx("panel.xbox.libAchievements") }}</span>
+              <span
+                ><v-icon icon="mdi-trophy-outline" size="14" />{{
+                  tx("panel.xbox.libAchievements")
+                }}</span
+              >
               <strong>{{ formatAchCount(xboxAchTotal ?? 0) }}</strong>
             </li>
             <li>
-              <span>{{ tx("panel.xbox.cardGames") }}</span>
+              <span
+                ><v-icon icon="mdi-gamepad-variant-outline" size="14" />{{
+                  tx("panel.xbox.cardGames")
+                }}</span
+              >
               <strong>{{ xboxGames }}</strong>
             </li>
           </ul>
-          <div class="phpc-chips">
-            <span>
-              {{
-                tx("panel.xbox.libValueMeta")
-                  .replace("{n}", String(xboxValue.priced))
-                  .replace("{t}", String(xboxValue.scanned))
-              }}
-            </span>
-          </div>
         </template>
       </NuxtLink>
 
@@ -1500,41 +1774,110 @@ watch(
             </template>
           </p>
           <ul class="phpc-stats">
-            <li v-if="psnValueAvg != null">
-              <span>{{ tx("panel.steam.valueAvg") }}</span>
-              <strong>
-                {{ formatSteamMoney(psnValueAvg, psnValueDisplay.currency) }}
-              </strong>
-            </li>
             <li>
-              <span>{{ tx("panel.psn.libGames") }}</span>
+              <span><v-icon icon="mdi-gamepad-variant-outline" size="14" />{{ tx("panel.psn.libGames") }}</span>
               <strong>{{ psnGames }}</strong>
             </li>
             <li>
-              <span>{{ tx("panel.psn.libTrophies") }}</span>
+              <span><v-icon icon="mdi-trophy-outline" size="14" />{{ tx("panel.psn.libTrophies") }}</span>
               <strong>{{ psnTrophyTotal }}</strong>
             </li>
             <li>
-              <span>{{ tx("panel.psn.libPlat") }}</span>
+              <span><v-icon icon="mdi-trophy-award" size="14" />{{ tx("panel.psn.libPlat") }}</span>
               <strong>{{ psnTrophies.platinum }}</strong>
             </li>
             <li v-if="psnLevel">
-              <span>{{ tx("panel.psn.libLevel") }}</span>
+              <span><v-icon icon="mdi-star-circle-outline" size="14" />{{ tx("panel.psn.libLevel") }}</span>
               <strong>{{ psnLevel }}</strong>
             </li>
           </ul>
-          <div class="phpc-chips">
-            <span>
-              {{
-                tx("panel.psn.libValueMeta")
-                  .replace("{n}", String(psnValue.priced))
-                  .replace("{t}", String(psnValue.scanned))
-              }}
+        </template>
+      </NuxtLink>
+
+      <!-- Epic Games (companion senkronu) -->
+      <NuxtLink
+        v-if="showEpicCard"
+        to="/dashboard/platforms/epic"
+        class="phpc-card phpc-card--epic phpc-card--full"
+      >
+        <div class="phpc-card__head">
+          <div class="phpc-card__title">
+            <span class="phpc-card__ico phpc-card__ico--epic">
+              <v-icon :icon="EPIC_GAMES_ICON" size="18" />
             </span>
-            <span class="phpc-chips__accent">
-              {{ tx("panel.psn.libValueSample") }}
+            <div>
+              <h3>{{ tx("panel.epic.libTitle") }}</h3>
+              <p>{{ tx("panel.epic.libHint") }}</p>
+            </div>
+          </div>
+          <div class="phpc-card__head-end">
+            <div
+              class="phpc-fx"
+              role="group"
+              :aria-label="tx('panel.steam.valueFx')"
+              @click.prevent
+            >
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{ 'phpc-fx__btn--on': epicDisplayCurrency === 'TRY' }"
+                @click.stop.prevent="epicDisplayCurrency = 'TRY'"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
+                TRY
+              </button>
+              <button
+                type="button"
+                class="phpc-fx__btn"
+                :class="{ 'phpc-fx__btn--on': epicDisplayCurrency === 'USD' }"
+                :disabled="!epicValue.usdTryRate"
+                @click.stop.prevent="epicDisplayCurrency = 'USD'"
+              >
+                <span class="phpc-fx__glyph" aria-hidden="true">$</span>
+                USD
+              </button>
+            </div>
+            <span class="phpc-card__av phpc-card__av--epic-fb" aria-hidden="true">
+              <v-icon :icon="EPIC_GAMES_ICON" size="18" />
             </span>
           </div>
+        </div>
+
+        <div
+          v-if="epicBusy"
+          class="phpc-skel"
+          aria-busy="true"
+          aria-label="Loading"
+        >
+          <span class="phpc-skel__shine" />
+          <i class="phpc-skel__big" />
+          <div class="phpc-skel__pills"><i /><i /><i /></div>
+          <div class="phpc-skel__chips"><i /><i /></div>
+        </div>
+        <template v-else>
+          <p class="phpc-card__big phpc-card__big--epic">
+            <span class="phpc-money-glyph" aria-hidden="true">{{
+              moneyCurrencyGlyph(epicValueDisplay.currency)
+            }}</span>
+            <PanelCountMoney
+              :cents="epicValueDisplay.cents"
+              :currency="epicValueDisplay.currency"
+            />
+          </p>
+          <ul class="phpc-stats">
+            <li>
+              <span><v-icon icon="mdi-gamepad-variant-outline" size="14" />{{ tx("panel.epic.libGames") }}</span>
+              <strong>{{ epicGames }}</strong>
+            </li>
+            <li v-if="epicHours">
+              <span><v-icon icon="mdi-clock-outline" size="14" />{{ tx("panel.epic.libHours") }}</span>
+              <strong>{{ epicHours.toLocaleString("tr-TR") }}</strong>
+            </li>
+            <li v-if="epicAchievements">
+              <span><v-icon icon="mdi-trophy-outline" size="14" />{{ tx("panel.steam.cardStatAch") }}</span>
+              <strong>{{ epicAchievements.toLocaleString("tr-TR") }}</strong>
+            </li>
+          </ul>
         </template>
       </NuxtLink>
 
@@ -1659,100 +2002,6 @@ watch(
         </template>
       </NuxtLink>
     </div>
-
-    <!-- Tüm bağlı platformlar — tahmini toplam -->
-    <article v-if="showTotalSpend" class="phpc-total">
-      <div class="phpc-total__glow" aria-hidden="true" />
-      <header class="phpc-total__head">
-        <div class="phpc-total__title">
-          <span class="phpc-total__ico" aria-hidden="true">
-            <v-icon icon="mdi-wallet-outline" size="20" />
-          </span>
-          <div>
-            <h3>{{ tx("panel.home.totalSpendTitle") }}</h3>
-            <p>
-              {{
-                tx("panel.home.totalSpendLead").replace(
-                  "{n}",
-                  String(totalSpendPlatCount)
-                )
-              }}
-            </p>
-          </div>
-        </div>
-        <div
-          class="phpc-fx"
-          role="group"
-          :aria-label="tx('panel.steam.valueFx')"
-        >
-          <button
-            type="button"
-            class="phpc-fx__btn"
-            :class="{ 'phpc-fx__btn--on': compareCurrency === 'TRY' }"
-            @click="compareCurrency = 'TRY'"
-          >
-            <span class="phpc-fx__glyph" aria-hidden="true">₺</span>
-            TRY
-          </button>
-          <button
-            type="button"
-            class="phpc-fx__btn"
-            :class="{ 'phpc-fx__btn--on': compareCurrency === 'USD' }"
-            :disabled="!compareFxRate"
-            @click="compareCurrency = 'USD'"
-          >
-            <span class="phpc-fx__glyph" aria-hidden="true">$</span>
-            USD
-          </button>
-        </div>
-      </header>
-
-      <div
-        v-if="totalSpendBusy"
-        class="phpc-skel"
-        aria-busy="true"
-        aria-label="Loading"
-      >
-        <span class="phpc-skel__shine" />
-        <i class="phpc-skel__big" />
-        <div class="phpc-skel__pills"><i /><i /><i /></div>
-      </div>
-      <template v-else>
-        <p class="phpc-total__big">
-          <span class="phpc-money-glyph" aria-hidden="true">{{
-            moneyCurrencyGlyph(compareCurrency)
-          }}</span>
-          <PanelCountMoney
-            :cents="totalSpendCents"
-            :currency="compareCurrency"
-          />
-        </p>
-        <ul class="phpc-total__parts">
-          <li
-            v-for="part in totalSpendParts"
-            :key="part.id"
-            class="phpc-total__part"
-            :data-plat="part.id"
-          >
-            <span class="phpc-total__part-label">
-              <v-icon :icon="part.icon" size="15" />
-              {{ part.label }}
-            </span>
-            <strong>
-              <span class="phpc-money-glyph" aria-hidden="true">{{
-                moneyCurrencyGlyph(compareCurrency)
-              }}</span>
-              <PanelCountMoney
-                :cents="part.cents"
-                :currency="compareCurrency"
-                :duration="800"
-              />
-            </strong>
-          </li>
-        </ul>
-        <p class="phpc-total__hint">{{ tx("panel.home.totalSpendHint") }}</p>
-      </template>
-    </article>
 
     <!-- Bağlı platformlar karşılaştırma (Steam / PSN / Xbox) -->
     <article
@@ -2171,6 +2420,11 @@ watch(
   min-height: 16.5rem;
 }
 
+.phpc-card--psn,
+.phpc-card--epic {
+  min-height: 0;
+}
+
 .phpc-card__head {
   display: flex;
   align-items: flex-start;
@@ -2342,6 +2596,9 @@ watch(
 }
 
 .phpc-stats span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
   font-size: 0.62rem;
   font-weight: 750;
   letter-spacing: 0.03em;
@@ -2464,6 +2721,8 @@ watch(
 
 .phpc-chips span {
   display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
   padding: 0.3rem 0.65rem;
   border-radius: 999px;
   border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
@@ -2676,6 +2935,123 @@ watch(
   font-size: 0.72rem;
   line-height: 1.45;
   color: var(--panel-muted, #64748b);
+}
+
+.phpc-total__part[data-plat="epic"] strong {
+  color: #7fd6ff;
+}
+
+/* Compact toplam (en üstte) */
+.phpc-total--compact {
+  margin: 0 0 0.85rem;
+  padding: 0.8rem 1rem 0.85rem;
+  border-radius: 16px;
+}
+
+.phpc-total__row {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+}
+
+.phpc-total--compact .phpc-total__title h3 {
+  font-size: 0.9rem;
+}
+
+.phpc-total--compact .phpc-total__title p {
+  margin-top: 0.15rem;
+  font-size: 0.68rem;
+  line-height: 1.3;
+}
+
+.phpc-total--compact .phpc-total__ico {
+  width: 2.1rem;
+  height: 2.1rem;
+}
+
+.phpc-total__end {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-left: auto;
+}
+
+.phpc-total--compact .phpc-total__big {
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+
+.phpc-total__skel {
+  width: 9rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--panel-soft, #1a2333) 80%, #334155);
+  animation: phpc-total-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes phpc-total-pulse {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.phpc-total--compact .phpc-total__parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.65rem 0 0;
+}
+
+.phpc-total--compact .phpc-total__part {
+  flex-direction: row;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+}
+
+.phpc-total--compact .phpc-total__part strong {
+  font-size: 0.82rem;
+}
+
+@media (max-width: 599px) {
+  .phpc-total__end {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+
+/* Epic Games */
+.phpc-card--epic {
+  border-color: rgba(127, 214, 255, 0.32);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(38, 187, 255, 0.16),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.phpc-card__ico--epic {
+  background: rgba(38, 187, 255, 0.16);
+  color: #7fd6ff;
+  border-color: rgba(127, 214, 255, 0.35);
+}
+
+.phpc-card__av--epic-fb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(38, 187, 255, 0.16);
+  color: #7fd6ff;
+}
+
+.phpc-card__big--epic {
+  color: #7fd6ff;
 }
 
 .phpc-cmp {

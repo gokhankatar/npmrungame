@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PlatformComingSoon from "~/components/panel/PlatformComingSoon.vue";
+import PlatformImportPanel from "~/components/panel/PlatformImportPanel.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 
 definePageMeta({
@@ -17,10 +17,9 @@ useSeoMeta({
 </script>
 
 <template>
-  <PlatformComingSoon
+  <PlatformImportPanel
     platform="epic"
     icon="mdi-storefront-outline"
     :title="tx('panel.nav.platforms.epic')"
-    :blurb="tx('panel.platformSoon.epic.blurb')"
   />
 </template>

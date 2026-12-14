@@ -22,6 +22,7 @@ export type FriendNotifType =
   | "friend_request"
   | "friend_accepted"
   | "role_manager"
+  | "role_senior"
   | "role_user";
 
 export type FriendNotification = {
@@ -201,6 +202,7 @@ export function useFriendInbox() {
             type !== "friend_request" &&
             type !== "friend_accepted" &&
             type !== "role_manager" &&
+            type !== "role_senior" &&
             type !== "role_user"
           ) {
             continue;

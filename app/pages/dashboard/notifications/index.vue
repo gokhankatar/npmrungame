@@ -242,6 +242,9 @@ onMounted(() => {
               <template v-else-if="n.type === 'role_manager'">
                 {{ tx("panel.notify.roleManager") }}
               </template>
+              <template v-else-if="n.type === 'role_senior'">
+                {{ tx("panel.notify.roleSenior") }}
+              </template>
               <template v-else-if="n.type === 'role_user'">
                 {{ tx("panel.notify.roleUser") }}
               </template>

@@ -156,11 +156,16 @@ export async function writeFriendAccept(
 export async function writeRoleChangeNotification(
   firestore: Firestore,
   toUid: string,
-  role: "manager" | "user",
+  role: "manager" | "senior" | "user",
   from: { uid: string; name: string; photo: string | null }
 ) {
   if (!toUid || !from.uid || toUid === from.uid) return;
-  const type = role === "manager" ? "role_manager" : "role_user";
+  const type =
+    role === "senior"
+      ? "role_senior"
+      : role === "manager"
+        ? "role_manager"
+        : "role_user";
   await setDoc(
     friendNotifRef(firestore, toUid, `${type}_${from.uid}_${Date.now()}`),
     {

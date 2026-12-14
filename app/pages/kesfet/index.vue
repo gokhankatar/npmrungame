@@ -11,6 +11,7 @@ import { useAppLocale } from "~/composables/useAppLocale";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import { DISCOVER_FEED_PREVIEW } from "~/utils/discoverFeed";
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 definePageMeta({
   layout: false,
@@ -204,6 +205,52 @@ const scoreboardTop = computed(() => {
 
 function formatPoints(n: number) {
   return n.toLocaleString("tr-TR");
+}
+
+/** "En Zengin Kütüphane" — tahmini kütüphane değeri en yüksek ilk 10 */
+const RICH_ICONS = {
+  steam: "mdi-steam",
+  psn: "mdi-sony-playstation",
+  xbox: "mdi-microsoft-xbox",
+  epic: EPIC_GAMES_ICON,
+} as const;
+const richBoard = computed(() => {
+  type Row = {
+    uid: string;
+    displayName: string;
+    photoURL: string | null;
+    cents: number;
+    icons: string[];
+    isSelf?: boolean;
+  };
+  const iconsOf = (parts: Record<string, number | undefined>) =>
+    (Object.keys(RICH_ICONS) as (keyof typeof RICH_ICONS)[])
+      .filter((k) => (parts[k] || 0) > 0)
+      .map((k) => RICH_ICONS[k]);
+  const rows: Row[] = players.value
+    .filter((p) => (p.libraryValueCents ?? 0) > 0 && !p.modHidden)
+    .map((p) => ({
+      uid: p.uid,
+      displayName: p.displayName,
+      photoURL: p.photoURL,
+      cents: p.libraryValueCents as number,
+      icons: iconsOf(p.libraryValueParts),
+    }));
+  const me = meCard.value;
+  if ((me?.libraryValueCents ?? 0) > 0 && !rows.some((r) => r.uid === me!.uid)) {
+    rows.push({
+      uid: me!.uid,
+      displayName: me!.displayName,
+      photoURL: me!.photoURL,
+      cents: me!.libraryValueCents as number,
+      icons: iconsOf(me!.libraryValueParts),
+      isSelf: true,
+    });
+  }
+  return rows.sort((a, b) => b.cents - a.cents).slice(0, BOARD_LIMIT);
+});
+function formatLibValue(cents: number) {
+  return `₺${Math.round(cents / 100).toLocaleString("tr-TR")}`;
 }
 
 const feedPreview = computed(() =>
@@ -473,8 +520,9 @@ onMounted(() => {
             v-if="meCard && meCard.rankPoints == null"
             class="disc__board-hint"
           >
-            Senin puanın henüz yok — Panel → Özet sayfasında yıllık oyuncu
-            kartı oluşturunca buraya yazılır.
+            Puanın henüz hesaplanmadı — Steam, PlayStation veya Xbox hesabını
+            bağlayıp Panel → Özet sayfasını bir kez açman yeterli; puanın
+            arka planda otomatik hesaplanır, kart oluşturman gerekmez.
           </p>
           <ol
             class="disc__podium"
@@ -505,22 +553,65 @@ onMounted(() => {
                     {{ p.displayName }}
                     <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
                   </strong>
-                  <span
-                    v-if="p.rankPlatinum != null"
-                    class="disc__podium-grade"
-                  >
-                    {{ p.rankPlatinum }} platin
-                    <template v-if="p.rankAchievements != null">
-                      · {{ formatPoints(p.rankAchievements) }} başarım
-                    </template>
-                    <template v-if="p.rankPlatforms">
-                      · {{ p.rankPlatforms }} platform
-                    </template>
-                  </span>
                 </div>
                 <div class="disc__podium-score">
                   <em>Puan</em>
                   <b>{{ formatPoints(p.rankPoints) }}</b>
+                </div>
+              </NuxtLink>
+            </li>
+          </ol>
+        </section>
+
+        <section
+          v-if="richBoard.length"
+          class="disc__section disc__section--board disc__section--rich"
+          aria-labelledby="disc-rich"
+        >
+          <div class="disc__section-head disc__section-head--row">
+            <h2 id="disc-rich" class="disc__h2">
+              <v-icon icon="mdi-diamond-stone" size="20" />
+              En Zengin Kütüphane
+            </h2>
+          </div>
+          <ol class="disc__podium disc__podium--list disc__rich-grid">
+            <li
+              v-for="(p, place) in richBoard"
+              :key="`rich-${p.uid}`"
+              class="disc__podium-card"
+              :class="{ 'disc__podium-card--self': p.isSelf }"
+              :data-place="place + 1"
+            >
+              <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
+                <span class="disc__podium-place" aria-hidden="true">
+                  {{ place + 1 }}.
+                </span>
+                <img
+                  v-if="p.photoURL"
+                  :src="p.photoURL"
+                  alt=""
+                  class="disc__av disc__av--lg"
+                />
+                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
+                  p.displayName.slice(0, 1)
+                }}</span>
+                <div class="disc__podium-meta">
+                  <strong>
+                    {{ p.displayName }}
+                    <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
+                  </strong>
+                  <span class="disc__podium-grade disc__rich-icons">
+                    <v-icon
+                      v-for="ic in p.icons"
+                      :key="ic"
+                      :icon="ic"
+                      size="14"
+                    />
+                  </span>
+                </div>
+                <div class="disc__podium-score">
+                  <em>Değer</em>
+                  <b>{{ formatLibValue(p.cents) }}</b>
                 </div>
               </NuxtLink>
             </li>
@@ -659,8 +750,11 @@ onMounted(() => {
           </div>
           <div v-else class="disc__empty-card">
             <v-icon icon="mdi-timeline-clock-outline" size="36" />
-            <strong>Henüz hareket yok</strong>
-            <span>Oyuncular liste ekledikçe akış dolacak.</span>
+            <strong>Son günlerde hareket yok</strong>
+            <span>
+              Oyuncular oyun bitirdikçe, liste ekledikçe veya başarım
+              kazandıkça akış dolacak.
+            </span>
           </div>
         </section>
 
@@ -2277,6 +2371,24 @@ onMounted(() => {
   background: rgba(255, 255, 255, 0.03);
 }
 
+/* İlk 3 kart: isim üstte tam sığsın, puan sağ altta */
+.disc__podium:not(.disc__podium--list) .disc__podium-link {
+  grid-template-columns: auto auto minmax(0, 1fr);
+  align-content: space-between;
+  row-gap: 0.7rem;
+  min-height: 8.5rem;
+}
+
+.disc__podium:not(.disc__podium--list) .disc__podium-score {
+  grid-column: 1 / -1;
+  align-items: flex-end;
+  justify-self: end;
+}
+
+.disc__section--rich {
+  margin-top: 2.15rem;
+}
+
 .disc__podium-place {
   font-size: clamp(2.6rem, 5vw, 3.6rem);
   font-weight: 950;
@@ -2319,6 +2431,45 @@ onMounted(() => {
   color: var(--disc-muted);
   font-size: 0.78rem;
   font-weight: 750;
+}
+
+.disc__rich-icons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.4rem;
+  max-width: 100%;
+  overflow: hidden;
+}
+
+/* 1. sıra tam genişlik; diğerleri geniş ekranda 3'lü, orta ekranda 2'li */
+.disc__podium.disc__rich-grid {
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.disc__rich-grid > li {
+  grid-column: span 12;
+}
+
+@media (min-width: 600px) {
+  .disc__rich-grid > li:not(:first-child) {
+    grid-column: span 6;
+  }
+}
+
+@media (min-width: 1100px) {
+  .disc__rich-grid > li:not(:first-child) {
+    grid-column: span 4;
+  }
+}
+
+.disc__rich-grid > li:first-child .disc__podium-link {
+  min-height: 6rem;
+}
+
+.disc__section--rich .disc__podium-score b {
+  font-size: clamp(1.35rem, 3vw, 1.8rem);
 }
 
 .disc__podium-score {

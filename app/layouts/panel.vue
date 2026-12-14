@@ -12,7 +12,7 @@ import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/appVersion";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { isAppManager } from "~/utils/userRoles";
+import { canViewSiteTraffic, isAppManager } from "~/utils/userRoles";
 
 const runtimeConfig = useRuntimeConfig();
 const appVersionLabel = computed(() =>
@@ -45,9 +45,11 @@ const visibleNavItems = computed(() => {
   const owner = isChannelOwner(uid);
   const manager = isAppManager(uid, _store.user?.role);
   const admin = owner || manager;
+  const senior = canViewSiteTraffic(uid, _store.user?.role);
 
   function canSee(item: (typeof panelNavItems)[number]) {
     if (item.ownerOnly && !owner) return false;
+    if (item.seniorAccess && !senior) return false;
     if (item.managerOnly && !manager) return false;
     if (item.adminAccess && !admin) return false;
     return true;

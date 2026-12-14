@@ -33,3 +33,5 @@ STEAM_WEB_API_KEY=
 ```
 
 Epic / Nintendo için henüz env anahtarı yok. PSN: kullanıcı NPSSO’su (sunucuda saklanmaz; access/refresh token user doc’ta).
+
+| [integrations/provider-evidence.md](./integrations/provider-evidence.md) | Epic/Nintendo kanıt durumu + manuel içe aktarma |

@@ -3,6 +3,17 @@ import {
   refreshXboxAccessToken,
 } from "./xboxOAuth";
 
+/**
+ * Xbox Live / XSTS zaman zaman geçici 5xx, 429 ya da bağlantı hatası döner;
+ * POST dahil kısa aralıkla birkaç kez dene (4xx kimlik hataları denenmez).
+ */
+const xfetch = $fetch.create({
+  retry: 2,
+  retryDelay: 700,
+  retryStatusCodes: [408, 425, 429, 500, 502, 503, 504],
+  timeout: 15_000,
+});
+
 export type XboxSession = {
   xuid: string;
   userHash: string;
@@ -64,7 +75,7 @@ function rpsTicket(msaAccessToken: string) {
 export async function authenticateXboxLive(
   msaAccessToken: string
 ): Promise<XboxSession> {
-  const userAuth = await $fetch<{
+  const userAuth = await xfetch<{
     Token?: string;
     DisplayClaims?: { xui?: Array<{ uhs?: string }> };
   }>("https://user.auth.xboxlive.com/user/authenticate", {
@@ -93,7 +104,7 @@ export async function authenticateXboxLive(
     });
   }
 
-  const xsts = await $fetch<{
+  const xsts = await xfetch<{
     Token?: string;
     DisplayClaims?: { xui?: Array<{ uhs?: string; xid?: string; gtg?: string }> };
   }>("https://xsts.auth.xboxlive.com/xsts/authorize", {
@@ -133,7 +144,7 @@ export async function authenticateXboxLive(
 export async function fetchXboxProfile(
   session: XboxSession
 ): Promise<XboxProfile> {
-  const data = await $fetch<{
+  const data = await xfetch<{
     profileUsers?: Array<{
       id?: string;
       settings?: Array<{ id?: string; value?: string }>;
@@ -322,7 +333,7 @@ export async function fetchXboxTitleHistory(
   session: XboxSession,
   maxItems = 100
 ): Promise<XboxTitleRow[]> {
-  const data = await $fetch<{
+  const data = await xfetch<{
     titles?: Array<{
       titleId?: string | number;
       name?: string;
@@ -432,7 +443,7 @@ export async function fetchXboxAchievements(
   const tid = String(titleId || "").trim();
   if (!tid) return [];
 
-  const data = await $fetch<{
+  const data = await xfetch<{
     achievements?: Array<{
       id?: string;
       name?: string;

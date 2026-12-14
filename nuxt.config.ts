@@ -155,6 +155,8 @@ export default defineNuxtConfig({
     ga4_refresh_token: process.env.GA4_REFRESH_TOKEN,
     ga4_oauth_client_id: process.env.GA4_OAUTH_CLIENT_ID,
     ga4_oauth_client_secret: process.env.GA4_OAUTH_CLIENT_SECRET,
+    // Epic/Nintendo companion senkronu (varsayılan KAPALI; açık için ENABLE_COMPANION_SYNC=true)
+    enableCompanionSync: process.env.ENABLE_COMPANION_SYNC === "true",
     steam_web_api_key:
       process.env.STEAM_WEB_API_KEY || process.env.STEAM_API_KEY,
     public: {

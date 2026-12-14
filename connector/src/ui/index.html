@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'"
+    />
+    <title>npmrungame Connector</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="brand">
+        <img src="icon.png" alt="" width="40" height="40" />
+        <div>
+          <h1>npmrungame Connector</h1>
+          <p id="ver" class="muted"></p>
+        </div>
+      </header>
+
+      <div id="error" class="banner banner--err" hidden></div>
+      <div id="message" class="banner banner--ok" hidden></div>
+
+      <!-- 1) Eşleşme yok -->
+      <section id="v-idle" class="card" hidden>
+        <h2>Epic hesabını bağla</h2>
+        <p>
+          Bu uygulama, Epic kütüphaneni, başarımlarını ve oyun sürelerini <b>kendi bilgisayarından</b> okuyup npmrungame
+          hesabına gönderir.
+        </p>
+        <ol class="steps">
+          <li>npmrungame'de <b>Platformlar → Epic Games</b> sayfasını aç.</li>
+          <li><b>Epic hesabını bağla</b> butonuna bas.</li>
+          <li>Burası otomatik açılır; geri kalanı kolay.</li>
+        </ol>
+        <button id="b-site" class="btn btn--primary">Siteyi aç</button>
+      </section>
+
+      <!-- 2) Eşleştirme onayı -->
+      <section id="v-pending" class="card" hidden>
+        <h2>Bu cihazı hesabına eşleştir?</h2>
+        <p>Bu istek şu siteden geldi:</p>
+        <p class="host" id="pending-host"></p>
+        <p class="muted">Siteyi sen açtıysan onayla. Emin değilsen iptal et.</p>
+        <div class="row">
+          <button id="b-confirm" class="btn btn--primary">Onayla</button>
+          <button id="b-cancel" class="btn">İptal</button>
+        </div>
+      </section>
+
+      <!-- 3) Eşleşti, Epic girişi yok -->
+      <section id="v-login" class="card" hidden>
+        <h2>Epic'e giriş yap</h2>
+        <p>Açılan pencere Epic'in <b>kendi giriş sayfasıdır</b>. Parolanı biz görmeyiz, saklamayız ve siteye göndermeyiz.</p>
+        <h3>Okunacak veriler (yalnızca okuma)</h3>
+        <ul class="list">
+          <li>Kütüphane (oyun adları ve kapak görselleri)</li>
+          <li>Oyun başına başarımlar</li>
+          <li>Oyun başına toplam oynama süresi</li>
+        </ul>
+        <p class="note">
+          Epic'in resmî bir API'si olmadığı için topluluk aracı Legendary kullanılır. Verilerin yalnızca göstermek için
+          okunur; Epic hesabına hiçbir şey yazılmaz. Kullanım sorumluluğu sana aittir. İstediğin an bağlantıyı
+          kesebilirsin.
+        </p>
+        <label class="check"><input id="c-consent" type="checkbox" /> Anladım, devam etmek istiyorum</label>
+        <button id="b-login" class="btn btn--primary" disabled>Epic ile giriş yap</button>
+      </section>
+
+      <!-- 4) Bağlı -->
+      <section id="v-ready" class="card" hidden>
+        <div class="status">
+          <span class="dot dot--ok"></span>
+          <div>
+            <h2>Bağlı</h2>
+            <p class="muted" id="ready-sub"></p>
+          </div>
+        </div>
+        <div id="progress" class="progress" hidden>
+          <div class="progress__bar"><span id="progress-fill"></span></div>
+          <p id="progress-text" class="muted"></p>
+        </div>
+        <div class="row">
+          <button id="b-sync" class="btn btn--primary">Şimdi senkronla</button>
+          <button id="b-site2" class="btn">Sitede aç</button>
+        </div>
+        <label class="check"><input id="c-auto" type="checkbox" /> Windows ile başlat ve günde bir kez otomatik senkronla</label>
+        <p class="muted">Pencereyi kapatırsan uygulama sağ alttaki tepside çalışmaya devam eder.</p>
+        <button id="b-disc" class="btn btn--danger">Bağlantıyı kes</button>
+      </section>
+    </main>
+    <script src="ui.js"></script>
+  </body>
+</html>

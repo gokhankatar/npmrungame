@@ -32,3 +32,7 @@ Oyuncunun Nintendo Switch / hesap bilgisini panele bağlamak (en azından kimlik
 ## Masaüstü notu
 
 Nintendo verisi büyük ölçüde bulut/hesap tarafında; masaüstü client ek veri vermez. Öncelik manuel kimlik + rozet.
+
+## Güncel durum (2026-12-13)
+
+Resmi oyuncu API'si olmadığı için canlı senkron yok. Panelde **Nintendo** sayfası (Switch / Switch 2) kullanıcı dosyasıyla (CSV/JSON) manuel içe aktarmayı destekler; başarım yoktur. Ayrıntı: [integrations/provider-evidence.md](./integrations/provider-evidence.md).

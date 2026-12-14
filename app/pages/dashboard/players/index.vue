@@ -195,12 +195,14 @@ function formatJoined(ms: number | null) {
 }
 
 function roleLabel(role: string) {
+  if (role === "senior") return "Üst yönetici";
   if (role === "manager") return "Yönetici";
   return "Kullanıcı";
 }
 
 function roleIcon(role: string, isOwner = false) {
   if (isOwner) return "mdi-crown-outline";
+  if (role === "senior") return "mdi-shield-star-outline";
   if (role === "manager") return "mdi-shield-account-outline";
   return "mdi-account-outline";
 }
@@ -693,6 +695,12 @@ async function confirmBanBulkDelete() {
                     <strong>
                       {{ p.displayName || p.username }}
                       <span v-if="p.isOwner" class="owner-players__badge">owner</span>
+                      <span
+                        v-else-if="p.role === 'senior'"
+                        class="owner-players__badge owner-players__badge--mgr"
+                      >
+                        üst yönetici
+                      </span>
                       <span
                         v-else-if="p.role === 'manager'"
                         class="owner-players__badge owner-players__badge--mgr"
@@ -1743,7 +1751,8 @@ async function confirmBanBulkDelete() {
   color: var(--panel-accent, #69f0ae);
 }
 
-.owner-players__role-pill[data-role="manager"] {
+.owner-players__role-pill[data-role="manager"],
+.owner-players__role-pill[data-role="senior"] {
   border-color: color-mix(in srgb, #60a5fa 40%, transparent);
   background: color-mix(in srgb, #60a5fa 12%, transparent);
   color: #60a5fa;

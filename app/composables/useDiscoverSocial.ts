@@ -35,6 +35,10 @@ import type { DiscoverModSettings } from "~/utils/managerOps";
 import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
 import { effectiveRankFromDoc } from "~/utils/rankScore";
 import {
+  libraryValueFromDoc,
+  type LibraryValueParts,
+} from "~/utils/libraryValuePublic";
+import {
   parseLastAchievement,
   type LastAchievement,
 } from "~/utils/lastAchievement";
@@ -47,6 +51,9 @@ export type DiscoverRank = {
   rankPlatinum: number | null;
   rankAchievements: number | null;
   rankPlatforms: number | null;
+  /** "En Zengin Kütüphane" — tahmini toplam değer (TRY kuruş) */
+  libraryValueCents: number | null;
+  libraryValueParts: LibraryValueParts;
 };
 
 export type DiscoverMeCard = DiscoverRank & {
@@ -100,7 +107,14 @@ export type DiscoverGame = {
   coverCandidates: string[];
   /** Listeye eklenme / bitirme zamanı (ms) */
   atMs: number | null;
+  /** Gerçek bitirme tarihi (completed_at) — yoksa null */
+  finishedMs: number | null;
 };
+
+/** Akışta gösterilecek en eski hareket (liste olayları) */
+const FEED_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Başarımlar için daha geniş pencere */
+const FEED_ACH_MAX_AGE_MS = 60 * 24 * 60 * 60 * 1000;
 
 export type DiscoverFeedItem = {
   id: string;
@@ -156,6 +170,11 @@ function mapGame(d: { id: string; data: () => Record<string, any> }): DiscoverGa
     cover: coverCandidates[0] || resolveGameCardImage(data),
     coverCandidates,
     atMs: getGameTimestampMs(data),
+    finishedMs: (() => {
+      if (typeof data.completed_at !== "string") return null;
+      const t = Date.parse(data.completed_at);
+      return Number.isNaN(t) ? null : t;
+    })(),
   };
 }
 
@@ -360,12 +379,15 @@ export function useDiscoverSocial() {
           playerCardScore
         );
         const rk = effectiveRankFromDoc(data);
+        const lv = libraryValueFromDoc(data);
         const rank: DiscoverRank = {
           rankPoints: rk.points,
           rankEstimated: rk.estimated,
           rankPlatinum: rk.platinum,
           rankAchievements: rk.achievements,
           rankPlatforms: rk.platforms,
+          libraryValueCents: lv.total,
+          libraryValueParts: lv.parts,
         };
         const yearRaw = Number(data.playerCardYear || 0);
         const playerCardYear =
@@ -450,10 +472,19 @@ export function useDiscoverSocial() {
           if (sa !== sb) return sb - sa;
           if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
           return a.displayName.localeCompare(b.displayName, "tr");
-        })
-        .slice(0, 40);
+        });
+      // İlk 40 (puana göre) + en zengin kütüphaneler (puanı olmasa da listeye girsin)
+      const richest = [...baseList]
+        .filter((r) => (r.libraryValueCents ?? 0) > 0)
+        .sort((a, b) => (b.libraryValueCents ?? 0) - (a.libraryValueCents ?? 0))
+        .slice(0, 20);
+      const keep = new Set<string>([
+        ...baseList.slice(0, 40).map((r) => r.uid),
+        ...richest.map((r) => r.uid),
+      ]);
+      const baseTrimmed = baseList.filter((r) => keep.has(r.uid));
 
-      const withGames = await mapChunk(baseList, 6, async (row) => {
+      const withGames = await mapChunk(baseTrimmed, 6, async (row) => {
         const [currentGames, completedGames, radarGames] = await Promise.all([
           loadSampleGames(firestore, row.uid, "current_games", 8),
           loadSampleGames(firestore, row.uid, "completed_games", 12),
@@ -546,6 +577,8 @@ export function useDiscoverSocial() {
           rankPlatinum: row.rankPlatinum,
           rankAchievements: row.rankAchievements,
           rankPlatforms: row.rankPlatforms,
+          libraryValueCents: priv.showPlatforms ? row.libraryValueCents : null,
+          libraryValueParts: priv.showPlatforms ? row.libraryValueParts : {},
           modHidden: hiddenSet.has(row.uid),
           modReported: reportedSet.has(row.uid),
           isFeatured: discoverMod.featuredUid === row.uid,
@@ -603,8 +636,13 @@ export function useDiscoverSocial() {
             atMs: now,
           });
         }
+        // Gerçek zamanı olmayan ya da çok eski kayıtlar akışa girmez
+        // (eskiden uydurma "2 dk önce" yazılıyordu).
+        const isRecent = (ms: number | null, maxAge = FEED_MAX_AGE_MS) =>
+          ms != null && ms <= now + 60_000 && now - ms <= maxAge;
         if (p.privacy.showLists) {
           for (const g of p.currentGames) {
+            if (!isRecent(g.atMs)) continue;
             feedItems.push({
               id: `cur-${p.uid}-${g.id}`,
               type: "playing",
@@ -614,10 +652,13 @@ export function useDiscoverSocial() {
               gameName: g.name,
               cover: g.cover,
               coverCandidates: g.coverCandidates || [],
-              atMs: g.atMs ?? now - 60_000,
+              atMs: g.atMs as number,
             });
           }
           for (const g of p.completedGames) {
+            // Gerçek bitirme tarihi varsa onu kullan (createdAt = kayıt tarihi olabilir)
+            const at = g.finishedMs ?? g.atMs;
+            if (!isRecent(at)) continue;
             feedItems.push({
               id: `done-${p.uid}-${g.id}`,
               type: "completed",
@@ -627,10 +668,11 @@ export function useDiscoverSocial() {
               gameName: g.name,
               cover: g.cover,
               coverCandidates: g.coverCandidates || [],
-              atMs: g.atMs ?? now - 120_000,
+              atMs: at as number,
             });
           }
           for (const g of p.radarGames) {
+            if (!isRecent(g.atMs)) continue;
             feedItems.push({
               id: `radar-${p.uid}-${g.id}`,
               type: "radar",
@@ -640,13 +682,18 @@ export function useDiscoverSocial() {
               gameName: g.name,
               cover: g.cover,
               coverCandidates: g.coverCandidates || [],
-              atMs: g.atMs ?? now - 90_000,
+              atMs: g.atMs as number,
             });
           }
         }
         const ach = p.lastAchievement;
-        if (ach && (p.privacy.showPlatforms || p.privacy.showLists)) {
-          const unlockedMs = Date.parse(ach.unlockedAt);
+        const achMs = ach ? Date.parse(ach.unlockedAt) : NaN;
+        if (
+          ach &&
+          (p.privacy.showPlatforms || p.privacy.showLists) &&
+          isRecent(Number.isFinite(achMs) ? achMs : null, FEED_ACH_MAX_AGE_MS)
+        ) {
+          const unlockedMs = achMs;
           const icon = ach.icon || null;
           feedItems.push({
             id: `ach-${p.uid}-${ach.platform}-${ach.gameId || ach.name}`,
@@ -658,7 +705,7 @@ export function useDiscoverSocial() {
             achievementName: ach.name,
             cover: icon,
             coverCandidates: icon ? [icon] : [],
-            atMs: Number.isFinite(unlockedMs) ? unlockedMs : now - 180_000,
+            atMs: unlockedMs,
           });
         }
       }

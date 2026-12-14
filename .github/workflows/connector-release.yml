@@ -1,0 +1,33 @@
+name: Connector release
+
+# `git tag v0.1.0 && git push origin v0.1.0` → Windows kurulum dosyası GitHub Releases'a yüklenir.
+# Sitedeki "Connector'ı indir" bağlantısı /releases/latest adresine gider.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: connector
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: connector/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - name: Build + publish
+        run: npm run release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Kod imzalama (SmartScreen uyarısını kaldırır). Sertifika alınca secret olarak ekle:
+          # CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          # CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}

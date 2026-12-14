@@ -2,7 +2,7 @@
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelChart from "~/components/panel/PanelChart.vue";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { canViewSiteTraffic } from "~/utils/userRoles";
 import { useAppLocale } from "~/composables/useAppLocale";
 
 definePageMeta({
@@ -38,12 +38,10 @@ const loading = ref(true);
 const error = ref("");
 const data = ref<Overview | null>(null);
 
-const isOwner = computed(() => isChannelOwner(_store.user?.uid));
-
-const nf = computed(
-  () => new Intl.NumberFormat(locale.value === "en" ? "en-US" : "tr-TR")
+/** Owner veya üst yönetici */
+const isOwner = computed(() =>
+  canViewSiteTraffic(_store.user?.uid, _store.user?.role)
 );
-const fmt = (n: number) => nf.value.format(Math.round(n || 0));
 
 async function load(fresh = false) {
   if (!isOwner.value) {
@@ -83,6 +81,7 @@ const cards = computed(() => {
       t: d.totals.today,
       icon: "mdi-calendar-today",
       tone: "#69f0ae",
+      toneLight: "#047857",
     },
     {
       key: "d7",
@@ -90,6 +89,7 @@ const cards = computed(() => {
       t: d.totals.d7,
       icon: "mdi-calendar-week",
       tone: "#60a5fa",
+      toneLight: "#1d4ed8",
     },
     {
       key: "d30",
@@ -97,16 +97,26 @@ const cards = computed(() => {
       t: d.totals.d30,
       icon: "mdi-calendar-month",
       tone: "#fbbf24",
+      toneLight: "#b45309",
     },
   ];
 });
 
 /** Son 30 gün çizgi grafiği */
-const dailyLabels = computed(() =>
-  (ready.value?.daily || []).map(
-    (x) => `${x.date.slice(6, 8)}.${x.date.slice(4, 6)}`
-  )
-);
+const dailyLabels = computed(() => {
+  // GA tarihi: YYYYMMDD → "13 Aralık 2026" / "Dec 13, 2026"
+  const f = new Intl.DateTimeFormat(locale.value === "en" ? "en-US" : "tr-TR", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  return (ready.value?.daily || []).map((x) => {
+    const y = Number(x.date.slice(0, 4));
+    const m = Number(x.date.slice(4, 6));
+    const d = Number(x.date.slice(6, 8));
+    return y && m && d ? f.format(new Date(y, m - 1, d)) : x.date;
+  });
+});
 const dailySeries = computed(() => {
   const d = ready.value?.daily || [];
   return [
@@ -115,6 +125,7 @@ const dailySeries = computed(() => {
       label: tx("panel.traffic.visitors"),
       data: d.map((x) => x.users),
       color: "#60a5fa",
+      dash: [6, 4],
     },
   ];
 });
@@ -132,17 +143,39 @@ const clickSeries = computed(() => [
   {
     label: tx("panel.traffic.clicks"),
     data: (ready.value?.clicks || []).map((c) => c.count),
-    color: "#fbbf24",
+    color: "#f59e0b",
   },
 ]);
 
-const typeLabels = computed(() =>
-  (ready.value?.userTypes || []).map((u) => typeLabel(u.type))
+/** GA "(not set)" / "(unknown)" / boş → tek "Etiketlenmemiş" dilimi (eski ziyaretler) */
+const typeRows = computed(() => {
+  const known = new Map<string, number>();
+  let unknown = 0;
+  for (const u of ready.value?.userTypes || []) {
+    if (u.type === "guest" || u.type === "member" || u.type === "owner") {
+      known.set(u.type, (known.get(u.type) || 0) + u.users);
+    } else {
+      unknown += u.users;
+    }
+  }
+  const rows = [...known.entries()].map(([type, users]) => ({ type, users }));
+  if (unknown > 0) rows.push({ type: "unknown", users: unknown });
+  return rows.sort((a, b) => b.users - a.users);
+});
+const TYPE_COLORS: Record<string, string> = {
+  guest: "#60a5fa",
+  member: "#34d399",
+  owner: "#fbbf24",
+  unknown: "#94a3b8",
+};
+const typeLabels = computed(() => typeRows.value.map((r) => typeLabel(r.type)));
+const typeColors = computed(() =>
+  typeRows.value.map((r) => TYPE_COLORS[r.type] || "#94a3b8")
 );
 const typeSeries = computed(() => [
   {
     label: tx("panel.traffic.visitors"),
-    data: (ready.value?.userTypes || []).map((u) => u.users),
+    data: typeRows.value.map((r) => r.users),
   },
 ]);
 
@@ -154,7 +187,7 @@ function typeLabel(t: string) {
   if (t === "guest") return tx("panel.traffic.typeGuest");
   if (t === "member") return tx("panel.traffic.typeMember");
   if (t === "owner") return tx("panel.traffic.typeOwner");
-  return t;
+  return tx("panel.traffic.typeUnknown");
 }
 
 const stamp = computed(() => {
@@ -163,6 +196,7 @@ const stamp = computed(() => {
   return new Intl.DateTimeFormat(locale.value === "en" ? "en-GB" : "tr-TR", {
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
   }).format(new Date(d.updatedAt));
 });
 </script>
@@ -170,7 +204,20 @@ const stamp = computed(() => {
 <template>
   <div class="tr">
     <header class="tr__head">
-      <PanelPageTitle :text="tx('panel.traffic.title')" />
+      <div class="tr__head-main">
+        <PanelPageTitle :text="tx('panel.traffic.title')" />
+        <p v-if="stamp" class="tr__updated tr__tip" tabindex="0">
+          <v-icon icon="mdi-clock-outline" size="16" start />
+          {{ tx("panel.traffic.lastUpdate") }} {{ stamp }}
+          <v-tooltip
+            activator="parent"
+            location="bottom"
+            max-width="270"
+            content-class="tr-tip"
+            :text="tx('panel.traffic.delayHint')"
+          />
+        </p>
+      </div>
       <button
         type="button"
         class="tr__refresh"
@@ -187,9 +234,59 @@ const stamp = computed(() => {
       </button>
     </header>
 
-    <p v-if="loading && !data" class="tr__state">
-      {{ tx("panel.traffic.loading") }}
-    </p>
+    <!-- Skeleton: gerçek yerleşimle aynı (3 kart + grafik + 3 panel) -->
+    <template v-if="loading && !data">
+      <div
+        class="tr-sk"
+        aria-busy="true"
+        :aria-label="tx('panel.traffic.loading')"
+      >
+        <section class="tr__cards">
+          <article v-for="n in 3" :key="`sk-c-${n}`" class="tr__card">
+            <span class="tr-sk__shine" />
+            <div class="tr__card-top">
+              <i class="tr-sk__b tr-sk__b--title" />
+              <i class="tr-sk__b tr-sk__b--chip" />
+            </div>
+            <i class="tr-sk__b tr-sk__b--big" />
+            <i class="tr-sk__b tr-sk__b--label" />
+            <div class="tr-sk__mini">
+              <i class="tr-sk__b tr-sk__b--stat" />
+              <i class="tr-sk__b tr-sk__b--stat" />
+              <i class="tr-sk__b tr-sk__b--stat" />
+            </div>
+          </article>
+        </section>
+
+        <section class="tr__panel">
+          <span class="tr-sk__shine" />
+          <i class="tr-sk__b tr-sk__b--title" />
+          <div class="tr-sk__chart">
+            <i
+              v-for="(h, i) in [38, 52, 44, 70, 58, 82, 64, 90, 72, 60, 78, 66]"
+              :key="`sk-bar-${i}`"
+              class="tr-sk__col"
+              :style="{ height: `${h}%` }"
+            />
+          </div>
+        </section>
+
+        <div class="tr__grid">
+          <section v-for="n in 3" :key="`sk-p-${n}`" class="tr__panel">
+            <span class="tr-sk__shine" />
+            <i class="tr-sk__b tr-sk__b--title" />
+            <div class="tr-sk__rows">
+              <i
+                v-for="(w, i) in [92, 74, 58, 44, 30]"
+                :key="`sk-r-${n}-${i}`"
+                class="tr-sk__row"
+                :style="{ width: `${w}%` }"
+              />
+            </div>
+          </section>
+        </div>
+      </div>
+    </template>
 
     <div v-else-if="error" class="tr__box tr__box--err">
       <strong>{{ tx("panel.traffic.error") }}</strong>
@@ -208,7 +305,7 @@ const stamp = computed(() => {
           v-for="c in cards"
           :key="c.key"
           class="tr__card"
-          :style="{ '--tone': c.tone }"
+          :style="{ '--tone-dark': c.tone, '--tone-light': c.toneLight }"
         >
           <div class="tr__card-top">
             <h2 class="tr__card-title">{{ c.label }}</h2>
@@ -218,30 +315,56 @@ const stamp = computed(() => {
           </div>
           <div class="tr__big">
             <v-icon icon="mdi-eye-outline" size="26" class="tr__big-ico" />
-            {{ fmt(c.t.views) }}
+            <PanelCountNumber :value="c.t.views" :compact="false" :duration="1100" />
           </div>
-          <div class="tr__big-label">{{ tx("panel.traffic.views") }}</div>
+          <div class="tr__big-label tr__tip" tabindex="0">
+            {{ tx("panel.traffic.views") }}
+            <v-tooltip
+              activator="parent"
+              location="top"
+              max-width="270" content-class="tr-tip"
+              :text="tx('panel.traffic.tip.views')"
+            />
+          </div>
           <dl class="tr__mini">
-            <div class="tr__stat">
+            <div class="tr__stat tr__tip" tabindex="0">
               <v-icon icon="mdi-account-group-outline" size="18" />
               <div>
                 <dt>{{ tx("panel.traffic.visitors") }}</dt>
-                <dd>{{ fmt(c.t.users) }}</dd>
+                <dd><PanelCountNumber :value="c.t.users" :compact="false" :duration="1100" /></dd>
               </div>
+              <v-tooltip
+                activator="parent"
+                location="top"
+                max-width="270" content-class="tr-tip"
+                :text="tx('panel.traffic.tip.visitors')"
+              />
             </div>
-            <div class="tr__stat">
+            <div class="tr__stat tr__tip" tabindex="0">
               <v-icon icon="mdi-cursor-default-click-outline" size="18" />
               <div>
                 <dt>{{ tx("panel.traffic.sessions") }}</dt>
-                <dd>{{ fmt(c.t.sessions) }}</dd>
+                <dd><PanelCountNumber :value="c.t.sessions" :compact="false" :duration="1100" /></dd>
               </div>
+              <v-tooltip
+                activator="parent"
+                location="top"
+                max-width="270" content-class="tr-tip"
+                :text="tx('panel.traffic.tip.sessions')"
+              />
             </div>
-            <div class="tr__stat">
+            <div class="tr__stat tr__tip" tabindex="0">
               <v-icon icon="mdi-account-plus-outline" size="18" />
               <div>
                 <dt>{{ tx("panel.traffic.newVisitors") }}</dt>
-                <dd>{{ fmt(c.t.newUsers) }}</dd>
+                <dd><PanelCountNumber :value="c.t.newUsers" :compact="false" :duration="1100" /></dd>
               </div>
+              <v-tooltip
+                activator="parent"
+                location="top"
+                max-width="270" content-class="tr-tip"
+                :text="tx('panel.traffic.tip.newVisitors')"
+              />
             </div>
           </dl>
         </article>
@@ -252,13 +375,15 @@ const stamp = computed(() => {
           <v-icon icon="mdi-chart-line" size="18" />
           {{ tx("panel.traffic.daily") }}
         </h2>
-        <PanelChart
-          v-if="hasDaily"
-          type="line"
-          :labels="dailyLabels"
-          :series="dailySeries"
-          :height="260"
-        />
+        <div v-if="hasDaily" class="tr__chart-pull">
+          <PanelChart
+            type="line"
+            legend-align="end"
+            :labels="dailyLabels"
+            :series="dailySeries"
+            :height="260"
+          />
+        </div>
         <p v-else class="tr__empty">{{ tx("panel.traffic.empty") }}</p>
       </section>
 
@@ -308,7 +433,8 @@ const stamp = computed(() => {
             type="doughnut"
             :labels="typeLabels"
             :series="typeSeries"
-            :height="220"
+            :colors="typeColors"
+            :height="190"
           />
           <p v-else-if="ready.userTypes === null" class="tr__empty">
             {{ tx("panel.traffic.userTypesHint") }}
@@ -316,11 +442,6 @@ const stamp = computed(() => {
           <p v-else class="tr__empty">{{ tx("panel.traffic.empty") }}</p>
         </section>
       </div>
-
-      <p class="tr__foot">
-        {{ tx("panel.traffic.updated") }} {{ stamp }} ·
-        {{ tx("panel.traffic.delayHint") }}
-      </p>
     </template>
   </div>
 </template>
@@ -337,12 +458,34 @@ const stamp = computed(() => {
   justify-content: space-between;
   gap: 0.75rem;
 }
+/* Legend başlık satırının sağına çıkar */
+.tr__chart-pull {
+  margin-top: -2.1rem;
+  pointer-events: none;
+}
+.tr__chart-pull :deep(canvas) {
+  pointer-events: auto;
+}
+.tr__head-main {
+  display: grid;
+  gap: 0.3rem;
+  min-width: 0;
+}
+.tr__updated {
+  margin: 0;
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  font-size: 0.82rem;
+  color: var(--panel-muted, #94a3b8);
+  font-variant-numeric: tabular-nums;
+}
 .tr__refresh {
   display: inline-grid;
   place-items: center;
   width: 2.5rem;
   height: 2.5rem;
-  border-radius: 999px;
+  border-radius: 0.75rem;
   border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
   background: var(--panel-soft, rgba(8, 12, 20, 0.55));
   color: var(--panel-text, #e8eef7);
@@ -423,7 +566,7 @@ const stamp = computed(() => {
 }
 
 .tr__card {
-  --tone: var(--panel-accent, #059669);
+  --tone: var(--tone-dark, var(--panel-accent, #059669));
   position: relative;
   overflow: hidden;
   background:
@@ -434,6 +577,13 @@ const stamp = computed(() => {
     ),
     var(--panel-soft, rgba(8, 12, 20, 0.55));
   transition: transform 0.18s ease, border-color 0.18s ease;
+}
+/* Aydınlık modda parlak yeşil/sarı okunmuyor → koyu tonlar */
+:global(.panel-shell[data-theme="light"] .tr__card) {
+  --tone: var(--tone-light, var(--panel-accent, #059669));
+}
+:global(.panel-shell[data-theme="light"] .tr__card .tr__chip) {
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
 }
 .tr__card:hover {
   transform: translateY(-2px);
@@ -506,6 +656,23 @@ const stamp = computed(() => {
 .tr__mini dt {
   font-size: 0.7rem;
   color: var(--panel-muted, #94a3b8);
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
+}
+.tr__tip {
+  cursor: help;
+  outline: none;
+}
+.tr__tip:focus-visible {
+  border-radius: 0.5rem;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--panel-accent, #69f0ae) 55%, transparent);
+}
+.tr__big-label.tr__tip {
+  width: fit-content;
+  text-decoration: underline dotted;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+  text-underline-offset: 3px;
 }
 
 .tr__grid {
@@ -514,12 +681,132 @@ const stamp = computed(() => {
   gap: 0.85rem;
 }
 
+/* Tooltip (body'ye teleport edilir → :global) */
+:global(.v-tooltip > .tr-tip.v-overlay__content) {
+  padding: 0.6rem 0.8rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  background: rgba(10, 16, 28, 0.97) !important;
+  color: #e2e8f0 !important;
+  font-size: 0.78rem;
+  font-weight: 600;
+  line-height: 1.45;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+
+/* Skeleton */
+.tr-sk {
+  display: grid;
+  gap: 1.1rem;
+  min-width: 0;
+}
+.tr-sk .tr__card,
+.tr-sk .tr__panel {
+  position: relative;
+  overflow: hidden;
+}
+.tr-sk .tr__card:hover {
+  transform: none;
+}
+.tr-sk__shine {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent) 48%,
+    transparent 72%
+  );
+  background-size: 220% 100%;
+  animation: tr-sk-shine 1.35s ease-in-out infinite;
+}
+.tr-sk__b,
+.tr-sk__col,
+.tr-sk__row {
+  display: block;
+  border-radius: 0.55rem;
+  background: color-mix(in srgb, var(--panel-soft, #1a2333) 80%, #334155);
+}
+.tr-sk__b--title {
+  width: 7.5rem;
+  height: 0.8rem;
+  margin-bottom: 0.7rem;
+}
+.tr__card-top .tr-sk__b--title {
+  margin-bottom: 0;
+}
+.tr-sk__b--chip {
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 0.75rem;
+}
+.tr-sk__b--big {
+  width: 55%;
+  height: 2.4rem;
+  margin: 0.4rem 0 0.5rem;
+  border-radius: 0.7rem;
+}
+.tr-sk__b--label {
+  width: 40%;
+  height: 0.7rem;
+}
+.tr-sk__mini {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+.tr-sk__b--stat {
+  height: 2.6rem;
+  border-radius: 0.7rem;
+}
+.tr-sk__chart {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+  height: 220px;
+  padding-top: 0.4rem;
+}
+.tr-sk__col {
+  flex: 1;
+  min-width: 0;
+  border-radius: 0.4rem 0.4rem 0.15rem 0.15rem;
+}
+.tr-sk__rows {
+  display: grid;
+  gap: 0.7rem;
+  padding-top: 0.2rem;
+  min-height: 9rem;
+}
+.tr-sk__row {
+  height: 1rem;
+  border-radius: 0.4rem;
+}
+@keyframes tr-sk-shine {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tr-sk__shine {
+    animation: none;
+  }
+}
+
 @media (max-width: 960px) {
   .tr__grid {
     grid-template-columns: 1fr;
   }
 }
 @media (max-width: 700px) {
+  .tr-sk__mini {
+    grid-template-columns: 1fr;
+  }
   .tr__cards {
     grid-template-columns: 1fr;
   }

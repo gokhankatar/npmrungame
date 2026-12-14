@@ -212,6 +212,10 @@ const whenFull = (ms: number) =>
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.roleManager") }}
               </p>
+              <p v-else-if="n.type === 'role_senior'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.roleSenior") }}
+              </p>
               <p v-else-if="n.type === 'role_user'">
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.roleUser") }}

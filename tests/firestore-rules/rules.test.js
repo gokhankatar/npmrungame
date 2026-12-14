@@ -11,6 +11,7 @@ import {
 
 const OWNER = "SKbks0jF2lfrh6GHBka5bi7j48f1";
 const MGR = "mgr1";
+const SENIOR = "senior1";
 const A = "userA";
 const B = "userB";
 
@@ -36,6 +37,7 @@ beforeEach(async () => {
     await setDoc(doc(db, "registered_users", B), { uid: B, email: "b@x.com" });
     await setDoc(doc(db, "registered_users", MGR), { uid: MGR, role: "manager" });
     await setDoc(doc(db, "registered_users", OWNER), { uid: OWNER });
+    await setDoc(doc(db, "registered_users", SENIOR), { uid: SENIOR, role: "senior" });
     await setDoc(doc(db, "completed_games", "g1"), { name: "Game" });
     await setDoc(doc(db, "blogs", "b1"), { title: "t" });
     await setDoc(doc(db, "user_games", A, "current_games", "x1"), { name: "G" });
@@ -136,6 +138,49 @@ describe("normal kullanici (A)", () => {
   it("site ayarlarina yazamaz", async () => {
     await assertFails(setDoc(doc(as(A), "site_settings", "discover"), { x: 2 }));
   });
+  it("companion: c_ kayitlarina istemci yazamaz; baglanti/cihaz/eslestirme koleksiyonlari istemciye kapali", async () => {
+    await env.withSecurityRulesDisabled(async (ctx) => {
+      const db = ctx.firestore();
+      await setDoc(doc(db, "user_platform_games", A, "nintendo", "c_abc_1"), { title: "S", source: "companion_sync" });
+      await setDoc(doc(db, "platform_connections", `${A}_nintendo`), { uid: A, state: "ready" });
+      await setDoc(doc(db, "companion_devices", `${A}_x`), { uid: A, tokenHash: "h" });
+      await setDoc(doc(db, "companion_pairs", "hash"), { uid: A });
+    });
+    const ok = { title: "T", source: "manual_import", playtimeSeconds: 1 };
+    // sunucu kaydinin uzerine yazamaz / sahte c_ kaydi olusturamaz
+    await assertFails(setDoc(doc(as(A), "user_platform_games", A, "nintendo", "c_abc_1"), ok));
+    await assertFails(setDoc(doc(as(A), "user_platform_games", A, "nintendo", "c_new"), ok));
+    // ama kendi verisini okuyup silebilir
+    await assertSucceeds(getDoc(doc(as(A), "user_platform_games", A, "nintendo", "c_abc_1")));
+    await assertSucceeds(deleteDoc(doc(as(A), "user_platform_games", A, "nintendo", "c_abc_1")));
+    // baglanti durumu: sahibi okur, baskasi okuyamaz, kimse yazamaz
+    await assertSucceeds(getDoc(doc(as(A), "platform_connections", `${A}_nintendo`)));
+    await assertFails(getDoc(doc(as(B), "platform_connections", `${A}_nintendo`)));
+    await assertFails(setDoc(doc(as(A), "platform_connections", `${A}_nintendo`), { uid: A, state: "ready", publishedSyncId: "x" }));
+    // cihaz / eslestirme: hic kimse (sahibi dahil) okuyamaz/yazamaz
+    await assertFails(getDoc(doc(as(A), "companion_devices", `${A}_x`)));
+    await assertFails(setDoc(doc(as(A), "companion_devices", `${A}_y`), { uid: A, tokenHash: "x" }));
+    await assertFails(getDoc(doc(as(A), "companion_pairs", "hash")));
+    await assertFails(getDoc(doc(as(OWNER), "companion_devices", `${A}_x`)));
+  });
+  it("epic/nintendo aktarimi: sadece kendisi okur/yazar, sema zorunlu", async () => {
+    const ok = { title: "Oyun", source: "manual_import", playtimeSeconds: 60 };
+    await assertSucceeds(setDoc(doc(as(A), "user_platform_games", A, "epic", "g1"), ok));
+    await assertSucceeds(setDoc(doc(as(A), "user_platform_games", A, "nintendo", "g1"), { ...ok, playtimeSeconds: null }));
+    await assertSucceeds(getDoc(doc(as(A), "user_platform_games", A, "epic", "g1")));
+    // baskasi okuyamaz/yazamaz, misafir okuyamaz
+    await assertFails(getDoc(doc(as(B), "user_platform_games", A, "epic", "g1")));
+    await assertFails(setDoc(doc(as(B), "user_platform_games", A, "epic", "g2"), ok));
+    await assertFails(getDoc(doc(guest(), "user_platform_games", A, "epic", "g1")));
+    // gecersiz sema / platform
+    await assertFails(setDoc(doc(as(A), "user_platform_games", A, "epic", "g3"), { ...ok, source: "epic_api" }));
+    await assertFails(setDoc(doc(as(A), "user_platform_games", A, "epic", "g3"), { ...ok, playtimeSeconds: -5 }));
+    await assertFails(setDoc(doc(as(A), "user_platform_games", A, "epic", "g3"), { ...ok, title: "" }));
+    await assertFails(setDoc(doc(as(A), "user_platform_games", A, "steam", "g3"), ok));
+    // silme: sahibi + yonetim
+    await assertSucceeds(deleteDoc(doc(as(MGR), "user_platform_games", A, "epic", "g1")));
+    await assertSucceeds(deleteDoc(doc(as(A), "user_platform_games", A, "nintendo", "g1")));
+  });
 });
 
 describe("yonetici", () => {
@@ -150,6 +195,21 @@ describe("yonetici", () => {
     await assertSucceeds(getDocs(collection(as(MGR), "banned_users")));
     await assertSucceeds(getDoc(doc(as(MGR), "support_tickets", "t1")));
     await assertSucceeds(getDoc(doc(as(MGR), "messages", "m1")));
+  });
+});
+
+describe("ust yonetici (senior)", () => {
+  it("yonetici yetkilerine sahip; duyuruyu yazamaz, role degistiremez", async () => {
+    await assertSucceeds(setDoc(doc(as(SENIOR), "completed_games", "g3"), { a: 1 }));
+    await assertSucceeds(updateDoc(doc(as(SENIOR), "registered_users", A), { banned: true }));
+    await assertSucceeds(getDoc(doc(as(SENIOR), "support_tickets", "t1")));
+    await assertFails(setDoc(doc(as(SENIOR), "site_settings", "feature_announcements"), { items: [1] }));
+    await assertFails(updateDoc(doc(as(SENIOR), "registered_users", A), { role: "senior" }));
+    await assertFails(updateDoc(doc(as(SENIOR), "registered_users", SENIOR), { role: "manager" }));
+  });
+  it("kendini ust yonetici yapamaz", async () => {
+    await assertFails(updateDoc(doc(as(A), "registered_users", A), { role: "senior" }));
+    await assertFails(setDoc(doc(as("newbie"), "registered_users", "newbie"), { uid: "newbie", role: "senior" }));
   });
 });
 

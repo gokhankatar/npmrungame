@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import type { Chart as ChartJS, ChartConfiguration } from "chart.js";
 
-type Series = { label: string; data: number[]; color?: string };
+type Series = {
+  label: string;
+  data: number[];
+  color?: string;
+  /** Kesik çizgi deseni (line) — örn. [6, 4] */
+  dash?: number[];
+};
 
 const props = withDefaults(
   defineProps<{
@@ -17,6 +23,8 @@ const props = withDefaults(
     maxLabel?: number;
     /** Tooltip başlığı için tam etiketler (kısaltılan etiketler için) */
     fullLabels?: string[];
+    /** Legend hizası (varsayılan: line=start, bar=end, doughnut=center) */
+    legendAlign?: "start" | "center" | "end";
   }>(),
   { horizontal: false, height: 220, maxLabel: 22 }
 );
@@ -77,16 +85,19 @@ function build(): ChartConfiguration {
     }
     if (isLine) {
       const g = ctx.createLinearGradient(0, 0, 0, props.height);
-      g.addColorStop(0, hexToRgba(color, 0.28));
+      g.addColorStop(0, hexToRgba(color, i === 0 ? 0.3 : 0.16));
       g.addColorStop(1, hexToRgba(color, 0));
       return {
         label: s.label,
         data: s.data,
         borderColor: color,
         backgroundColor: g,
-        fill: i === 0,
-        tension: 0.35,
-        borderWidth: 2.5,
+        fill: true,
+        // Keskin, "spektrum" tarzı çizgi (yumuşatma yok)
+        tension: 0,
+        borderJoinStyle: "miter",
+        borderWidth: 2,
+        borderDash: s.dash || [],
         pointRadius: 0,
         pointHoverRadius: 5,
         pointHoverBackgroundColor: color,
@@ -117,19 +128,79 @@ function build(): ChartConfiguration {
       indexAxis: props.horizontal ? "y" : "x",
       interaction: { mode: isDoughnut ? "nearest" : "index", intersect: false },
       animation: { duration: 650, easing: "easeOutCubic" },
-      cutout: isDoughnut ? "68%" : undefined,
+      cutout: isDoughnut ? "70%" : undefined,
+      layout: isDoughnut ? { padding: { top: 14, bottom: 4, left: 14, right: 14 } } : undefined,
       plugins: {
         legend: {
           display: showLegend,
+          onClick: isDoughnut
+            ? (_e: any, item: any, legend: any) => {
+                legend.chart.toggleDataVisibility(item.index);
+                legend.chart.update();
+              }
+            : undefined,
           position: isDoughnut ? "bottom" : "top",
-          align: isDoughnut ? "center" : "end",
-          labels: {
-            color: muted,
-            usePointStyle: true,
-            pointStyle: "circle",
-            boxWidth: 8,
-            font: { size: 12 },
-          },
+          align:
+            props.legendAlign ??
+            (isDoughnut ? "center" : isLine ? "start" : "end"),
+          labels: isLine
+            ? {
+                color: text,
+                usePointStyle: false,
+                // Düz kare renk kutusu (degrade değil, çizgi rengi)
+                boxWidth: 12,
+                boxHeight: 12,
+                borderRadius: 3,
+                useBorderRadius: true,
+                padding: 18,
+                font: { size: 12, weight: 600 },
+                generateLabels: (c: any) => {
+                  const base =
+                    ChartCtor!.defaults.plugins.legend.labels.generateLabels(c);
+                  return base.map((l: any) => {
+                    const ds: any = c.data.datasets[l.datasetIndex];
+                    return {
+                      ...l,
+                      fillStyle: ds.borderColor,
+                      strokeStyle: ds.borderColor,
+                      lineWidth: 0,
+                    };
+                  });
+                },
+              }
+            : {
+                color: muted,
+                usePointStyle: true,
+                pointStyle: "circle",
+                boxWidth: isDoughnut ? 8 : 20,
+                boxHeight: isDoughnut ? 8 : 7,
+                padding: isDoughnut ? 12 : 18,
+                font: { size: 12 },
+                // Doughnut: "Misafir · %67" biçiminde yüzde göster
+                generateLabels: isDoughnut
+                  ? (c: any) => {
+                      const ds: any = c.data.datasets[0] || {};
+                      const data: number[] = ds.data || [];
+                      const total = data.reduce((a, b) => a + (Number(b) || 0), 0);
+                      return (c.data.labels || []).map((lab: string, i: number) => {
+                        const v = Number(data[i]) || 0;
+                        const pct = total ? Math.round((v / total) * 100) : 0;
+                        const col = Array.isArray(ds.backgroundColor)
+                          ? ds.backgroundColor[i]
+                          : ds.backgroundColor;
+                        return {
+                          text: `${lab} · %${pct}`,
+                          fillStyle: col,
+                          strokeStyle: col,
+                          fontColor: muted,
+                          lineWidth: 0,
+                          hidden: !c.getDataVisibility(i),
+                          index: i,
+                        };
+                      });
+                    }
+                  : undefined,
+              },
         },
         tooltip: {
           backgroundColor: "rgba(10,16,28,0.96)",
@@ -144,6 +215,15 @@ function build(): ChartConfiguration {
               const i = items[0]?.dataIndex ?? 0;
               return props.fullLabels?.[i] || props.labels[i] || "";
             },
+            label: isDoughnut
+              ? (item: any) => {
+                  const data: number[] = item.dataset.data || [];
+                  const total = data.reduce((a, b) => a + (Number(b) || 0), 0);
+                  const v = Number(item.raw) || 0;
+                  const pct = total ? Math.round((v / total) * 100) : 0;
+                  return ` ${v} (%${pct})`;
+                }
+              : undefined,
           },
         },
       },

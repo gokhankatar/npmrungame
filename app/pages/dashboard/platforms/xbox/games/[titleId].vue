@@ -139,7 +139,7 @@ async function load() {
   loading.value = true;
   errorMsg.value = "";
   try {
-    const res = await $fetch<{
+    type AchRes = {
       unlocked?: number;
       total?: number;
       achievements?: AchRow[];
@@ -148,10 +148,22 @@ async function load() {
         refreshToken: string | null;
         expiresAt: number;
       } | null;
-    }>("/api/xbox/achievements", {
-      method: "POST",
-      body: { ...body, titleId: titleId.value },
-    });
+    };
+    const call = () =>
+      $fetch<AchRes>("/api/xbox/achievements", {
+        method: "POST",
+        body: { ...body, titleId: titleId.value },
+      });
+    // Geçici 5xx/ağ hatalarında sayfayı yenilemeden bir kez daha dene
+    let res: AchRes;
+    try {
+      res = await call();
+    } catch (first: any) {
+      const code = Number(first?.statusCode || first?.response?.status || 0);
+      if (code && code < 500) throw first;
+      await new Promise((r) => setTimeout(r, 900));
+      res = await call();
+    }
     achievements.value = res.achievements || [];
     unlocked.value = Number(res.unlocked || 0);
     total.value = Number(res.total || 0);

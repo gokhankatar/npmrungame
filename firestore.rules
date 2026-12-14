@@ -34,7 +34,7 @@ service cloud.firestore {
       return signedIn()
         && exists(/databases/$(database)/documents/registered_users/$(me()))
         && get(/databases/$(database)/documents/registered_users/$(me())).data.get('role', '')
-             in ['manager', 'yonetici', 'yönetici', 'admin'];
+             in ['manager', 'yonetici', 'yönetici', 'admin', 'senior'];
     }
 
     function isStaff() {
@@ -94,6 +94,31 @@ service cloud.firestore {
       // profil/kesfet sayfalari bunu okuyor (gizlilik istemci tarafinda)
       allow read: if true;
       allow write: if signedIn() && (uid == me() || isStaff());
+    }
+
+    // ---------- Epic / Nintendo manuel icerik aktarimi (varsayilan: ozel) ----------
+    match /user_platform_games/{uid}/{platform}/{gameId} {
+      allow read, delete: if signedIn() && (uid == me() || isStaff());
+      // 'c_' önekli kayıtlar yalnızca sunucudan (companion_sync); istemci üzerine yazamaz
+      allow create, update: if signedIn() && uid == me()
+        && !gameId.matches('c_.*')
+        && platform in ['epic', 'nintendo']
+        && request.resource.data.source == 'manual_import'
+        && request.resource.data.title is string
+        && request.resource.data.title.size() > 0
+        && request.resource.data.title.size() <= 160
+        && (request.resource.data.playtimeSeconds == null
+            || (request.resource.data.playtimeSeconds is number
+                && request.resource.data.playtimeSeconds >= 0));
+    }
+
+    // Sunucunun yazdigi baglanti durumu: sahibi okur; istemci YAZAMAZ.
+    // companion_pairs / companion_devices: hicbir istemci erisimi yok (yalnizca sunucu, admin kimligiyle).
+    match /platform_connections/{connId} {
+      // resource == null: henuz baglanti yok (istemci "yok" yanitini alabilsin)
+      allow read: if signedIn() && (resource == null || resource.data.uid == me() || isStaff());
+      allow create, update: if false;
+      allow delete: if signedIn() && (resource.data.uid == me() || isStaff());
     }
 
     // ---------- kanal sahibi listeleri + yonetim icerigi (herkes okur, yonetim yazar) ----------

@@ -41,3 +41,7 @@ Gayriresmi launcher / cookie client’lar (ör. `egs_api`) kütüphane çekebili
 ## Masaüstü notu
 
 Masaüstünde lokal Epic launcher klasöründen okuma teorik olarak mümkün ama kırılgan ve ToS riskli; önce web’de resmi/manuel yol tercih edilir.
+
+## Güncel durum (2026-12-13)
+
+Resmi kütüphane/oynama API'si olmadığı için canlı senkron yok. Panelde **Epic Games** sayfası kullanıcı dosyasıyla (CSV/JSON) manuel içe aktarmayı destekler. Ayrıntı: [integrations/provider-evidence.md](./integrations/provider-evidence.md).

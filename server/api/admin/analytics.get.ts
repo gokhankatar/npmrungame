@@ -5,6 +5,7 @@ import {
   uidFromIdToken,
 } from "../../utils/ga4";
 import { cached, wantsFresh } from "../../utils/cache";
+import { isSeniorUid } from "../../utils/roles";
 
 /**
  * Owner'a özel site trafiği (GA4 Data API).
@@ -14,7 +15,8 @@ export default defineEventHandler(async (event) => {
   const auth = String(getHeader(event, "authorization") || "");
   const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
   const uid = await uidFromIdToken(idToken);
-  if (!uid || uid !== SERVER_OWNER_UID) {
+  // Owner veya "üst yönetici" rolündeki kullanıcılar
+  if (!uid || (uid !== SERVER_OWNER_UID && !(await isSeniorUid(uid)))) {
     throw createError({ statusCode: 403, statusMessage: "forbidden" });
   }
 

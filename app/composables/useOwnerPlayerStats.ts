@@ -133,7 +133,9 @@ function pickPreferredPlayer(a: PlayerBaseRow, b: PlayerBaseRow): PlayerBaseRow 
   if (!next.steamId && (a.steamId || b.steamId)) {
     next = { ...next, steamId: a.steamId || b.steamId };
   }
-  if (a.role === "manager" || b.role === "manager") {
+  if (a.role === "senior" || b.role === "senior") {
+    next = { ...next, role: "senior" };
+  } else if (a.role === "manager" || b.role === "manager") {
     next = { ...next, role: "manager" };
   }
   // Daha spesifik (non-default) hedef tercih et
@@ -293,7 +295,7 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
   const playerCount = rows.length;
   const steamLinkedCount = rows.filter((r) => !!r.steamId).length;
   const managerCount = rows.filter(
-    (r) => !r.isOwner && r.role === "manager"
+    (r) => !r.isOwner && (r.role === "manager" || r.role === "senior")
   ).length;
   const steamLiveNow = rows.filter((r) =>
     Boolean(String(r.steamLive?.gameName || "").trim())

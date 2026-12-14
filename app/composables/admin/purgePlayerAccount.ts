@@ -46,6 +46,19 @@ async function deleteUserGameLists(firestore: Firestore, uid: string) {
       );
     }
   }
+  // Epic / Nintendo (manuel + companion) verileri ve bağlantı durumu
+  for (const platform of ["epic", "nintendo"]) {
+    await deleteDoc(doc(firestore, "platform_connections", `${uid}_${platform}`)).catch(() => {});
+    const snap = await getDocs(
+      collection(firestore, "user_platform_games", uid, platform)
+    );
+    if (!snap.empty) {
+      await batchDeleteRefs(
+        firestore,
+        snap.docs.map((d) => d.ref)
+      );
+    }
+  }
 }
 
 /** registered_users içinde uid veya email ile eşleşen tüm dokümanlar */

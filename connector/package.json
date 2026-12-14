@@ -1,0 +1,35 @@
+{
+  "name": "npmrungame-connector",
+  "version": "0.1.0",
+  "private": true,
+  "description": "npmrungame Connector: Epic kütüphane, başarım ve oyun süresini kendi bilgisayarından okuyup npmrungame hesabına gönderir.",
+  "main": "src/main.js",
+  "author": "npmrungame",
+  "license": "UNLICENSED",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test test/",
+    "fetch-legendary": "node scripts/fetch-legendary.mjs",
+    "dist": "npm run fetch-legendary && electron-builder --win --publish never",
+    "release": "npm run fetch-legendary && electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.npmrungame.connector",
+    "productName": "npmrungame Connector",
+    "directories": { "output": "dist" },
+    "files": ["src/**", "package.json"],
+    "extraResources": [{ "from": "bin/legendary.exe", "to": "legendary.exe" }],
+    "protocols": [{ "name": "npmrungame", "schemes": ["npmrungame"] }],
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png" },
+    "artifactName": "npmrungame-Connector-Setup.${ext}",
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": false },
+    "publish": [{ "provider": "github", "owner": "gokhankatar", "repo": "npmrungame" }]
+  }
+}

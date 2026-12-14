@@ -14,6 +14,7 @@ import { isChannelOwner } from "~/utils/channelOwnerGames";
 import type { UserGameListKey } from "~/utils/channelOwnerGames";
 import {
   APP_ROLE_OPTIONS,
+  roleIcon,
   type AppUserRole,
 } from "~/utils/userRoles";
 import {
@@ -94,9 +95,11 @@ async function setPlayerRole(role: AppUserRole) {
       });
     }
     roleMsg.value =
-      role === "manager"
-        ? "Yönetici yapıldı — kullanıcıya bildirim gitti."
-        : "Rol kullanıcıya düşürüldü — bildirim gitti.";
+      role === "senior"
+        ? "Üst yönetici yapıldı (site trafiğini de görür) — kullanıcıya bildirim gitti."
+        : role === "manager"
+          ? "Yönetici yapıldı — kullanıcıya bildirim gitti."
+          : "Rol kullanıcıya düşürüldü — bildirim gitti.";
   } catch (e: any) {
     roleMsg.value = e?.message || "Rol güncellenemedi.";
   } finally {
@@ -391,7 +394,8 @@ watch(activeTab, (tab) => {
           class="player-detail__role-dd"
           :class="{
             'player-detail__role-dd--open': roleMenuOpen,
-            'player-detail__role-dd--manager': profile.role === 'manager',
+            'player-detail__role-dd--manager':
+              profile.role === 'manager' || profile.role === 'senior',
           }"
         >
           <button
@@ -401,14 +405,7 @@ watch(activeTab, (tab) => {
             :aria-expanded="roleMenuOpen"
             @click.stop="roleMenuOpen = !roleMenuOpen"
           >
-            <v-icon
-              :icon="
-                profile.role === 'manager'
-                  ? 'mdi-shield-account-outline'
-                  : 'mdi-account-outline'
-              "
-              size="18"
-            />
+            <v-icon :icon="roleIcon(profile.role)" size="18" />
             <span>{{ roleLabel(profile.role) }}</span>
             <v-icon icon="mdi-chevron-down" size="18" />
           </button>
@@ -429,14 +426,7 @@ watch(activeTab, (tab) => {
               :aria-selected="profile.role === opt.value"
               @click="setPlayerRole(opt.value)"
             >
-              <v-icon
-                :icon="
-                  opt.value === 'manager'
-                    ? 'mdi-shield-account-outline'
-                    : 'mdi-account-outline'
-                "
-                size="16"
-              />
+              <v-icon :icon="roleIcon(opt.value)" size="16" />
               {{ opt.labelTr }}
               <v-icon
                 v-if="profile.role === opt.value"
@@ -696,7 +686,7 @@ watch(activeTab, (tab) => {
   gap: 0.45rem;
   width: 100%;
   min-height: 2.4rem;
-  padding: 0.4rem 0.85rem;
+  padding: 0.4rem 0.75rem 0.4rem 0.85rem;
   border-radius: 999px;
   border: 1px solid var(--panel-border, rgb(15 23 42 / 0.16));
   background: var(--panel-soft, #1a2333);
@@ -711,6 +701,17 @@ watch(activeTab, (tab) => {
   border-color: color-mix(in srgb, #60a5fa 42%, transparent);
   background: color-mix(in srgb, #60a5fa 12%, var(--panel-soft, #1a2333));
   color: #60a5fa;
+}
+
+/* Etiket kalan alanı kaplar → ok simgesi sağ kenara yaslanır, yazıya yapışmaz */
+.player-detail__role-btn > span {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: nowrap;
+}
+.player-detail__role-btn > .v-icon:last-child {
+  margin-left: 0.6rem;
 }
 
 .player-detail__role-btn:disabled {

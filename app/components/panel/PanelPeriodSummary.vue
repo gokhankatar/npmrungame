@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { getDocs } from "firebase/firestore";
+import { doc, getDoc, getDocs } from "firebase/firestore";
 import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
 import store from "~/store/store";
@@ -629,9 +629,14 @@ function waitImg(el: HTMLImageElement | null) {
   });
 }
 
-async function scanSteamYearAchievementsForCard() {
-  yearCardSteamAch.value = { unlocked: 0, platinums: 0 };
-  if (!steamLinked.value || !steamId.value) return;
+/**
+ * silent=true: ilerleme/ortak durum değişmez, sonuç döner (arka plan puan hesabı).
+ * failed: başarısız oyun isteği sayısı (kısmi sonuç ayrımı için).
+ */
+async function scanSteamYearAchievementsForCard(silent = false) {
+  const result = { unlocked: 0, platinums: 0, failed: 0 };
+  if (!silent) yearCardSteamAch.value = { unlocked: 0, platinums: 0 };
+  if (!steamLinked.value || !steamId.value) return result;
 
   const data = await loadOwnedGames();
   const games = data?.games || [];
@@ -647,13 +652,14 @@ async function scanSteamYearAchievementsForCard() {
     )
     .slice(0, 28);
 
-  if (!candidates.length) return;
+  if (!candidates.length) return result;
 
   let unlocked = 0;
   let platinums = 0;
+  let failed = 0;
   let done = 0;
   const total = candidates.length;
-  setYearCardScanProgress(0, total);
+  if (!silent) setYearCardScanProgress(0, total);
   const queue = [...candidates];
 
   async function worker() {
@@ -686,10 +692,10 @@ async function scanSteamYearAchievementsForCard() {
           }
         }
       } catch {
-        /* ignore */
+        failed += 1;
       } finally {
         done += 1;
-        setYearCardScanProgress(done, total);
+        if (!silent) setYearCardScanProgress(done, total);
       }
     }
   }
@@ -697,13 +703,15 @@ async function scanSteamYearAchievementsForCard() {
   await Promise.all(
     Array.from({ length: Math.min(YEAR_CARD_WORKERS, total) }, () => worker())
   );
-  yearCardSteamAch.value = { unlocked, platinums };
+  if (!silent) yearCardSteamAch.value = { unlocked, platinums };
+  return { unlocked, platinums, failed };
 }
 
-async function scanPsnYearTrophiesForCard() {
+async function scanPsnYearTrophiesForCard(silent = false) {
+  const failedRef = { n: 0 };
   if (!psnLinked.value || !authBody().accessToken) {
-    yearCardTrophies.value = emptyYearTrophies();
-    return;
+    if (!silent) yearCardTrophies.value = emptyYearTrophies();
+    return { counts: emptyYearTrophies(), failed: 0 };
   }
   const { startMs, endMs } = calendarYearBounds(yearCardYear.value);
   const titlesRes = await $fetch<{
@@ -731,14 +739,16 @@ async function scanPsnYearTrophiesForCard() {
 
   const counts = emptyYearTrophies();
   if (!candidates.length) {
-    yearCardTrophies.value = counts;
-    setYearCardScanProgress(0, 0);
-    return;
+    if (!silent) {
+      yearCardTrophies.value = counts;
+      setYearCardScanProgress(0, 0);
+    }
+    return { counts, failed: 0 };
   }
 
   let done = 0;
   const total = candidates.length;
-  setYearCardScanProgress(0, total);
+  if (!silent) setYearCardScanProgress(0, total);
   const queue = [...candidates];
   async function worker() {
     while (queue.length) {
@@ -775,18 +785,117 @@ async function scanPsnYearTrophiesForCard() {
           else counts.bronze += 1;
         }
       } catch {
-        /* ignore */
+        failedRef.n += 1;
       } finally {
         done += 1;
-        setYearCardScanProgress(done, total);
+        if (!silent) setYearCardScanProgress(done, total);
       }
     }
   }
   await Promise.all(
     Array.from({ length: Math.min(YEAR_CARD_WORKERS, total) }, () => worker())
   );
-  yearCardTrophies.value = { ...counts };
+  if (!silent) yearCardTrophies.value = { ...counts };
+  return { counts: { ...counts }, failed: failedRef.n };
 }
+
+/**
+ * Kart hiç oluşturulmamış olsa bile Keşfet "En İyi Oyuncular" puanını TEK SEFER, arka planda,
+ * kullanıcıya hiçbir şey göstermeden hesaplayıp profile yazar. Sürekli çalışmaz:
+ * bu yıl için puan varsa ya da bu cihazda bir kez tamamlandıysa atlanır.
+ */
+let autoRankRunning = false;
+async function autoComputeRankOnce() {
+  if (autoRankRunning || yearCardBuilding.value || platformYearLoading.value) return;
+  const uid = String(_store.user?.uid || "").trim();
+  if (!uid || !$firestore) return;
+  if (!(steamLinked.value || psnLinked.value || xboxLinked.value)) return;
+  if (yearCardHoursTotal.value <= 0 && yearCardGamesTotal.value <= 0) return;
+
+  const year = yearCardYear.value;
+  const doneKey = `npmrun:autoRank:${uid}:${year}`;
+  const triesKey = `${doneKey}:tries`;
+  try {
+    if (localStorage.getItem(doneKey)) return;
+    if (Number(localStorage.getItem(triesKey) || 0) >= 3) return;
+  } catch {
+    /* localStorage kapalıysa devam et */
+  }
+
+  autoRankRunning = true;
+  try {
+    const snap = await getDoc(doc($firestore as any, "registered_users", uid));
+    const d = (snap.exists() ? snap.data() : {}) as Record<string, unknown>;
+    if (Number(d.playerRankPoints) > 0 && Number(d.playerRankYear) === year) {
+      try {
+        localStorage.setItem(doneKey, String(Date.now()));
+      } catch {
+        /* yoksay */
+      }
+      return;
+    }
+
+    const psn = await scanPsnYearTrophiesForCard(true);
+    const steam = await scanSteamYearAchievementsForCard(true);
+    const failed = psn.failed + steam.failed;
+    if (failed > 0) {
+      // eksik tarama: yazma, sonraki ziyarette (en fazla 3 kez) tekrar dene
+      try {
+        localStorage.setItem(triesKey, String(Number(localStorage.getItem(triesKey) || 0) + 1));
+      } catch {
+        /* yoksay */
+      }
+      return;
+    }
+
+    const trophies = {
+      bronze: psn.counts.bronze + steam.unlocked,
+      silver: psn.counts.silver,
+      gold: psn.counts.gold,
+      platinum: psn.counts.platinum + steam.platinums,
+    };
+    const score = scoreCombinedYear({
+      steamHours: steamYear.value.hoursApprox,
+      steamGames: steamYear.value.gamesTouched,
+      psnHours: psnYear.value.hoursApprox,
+      psnGames: psnYear.value.gamesTouched,
+      xboxHours: xboxYear.value.hoursApprox,
+      xboxGames: xboxYear.value.gamesTouched,
+      trophies,
+    });
+    await persistPlayerCardScore($firestore as any, uid, {
+      score: score.score,
+      grade: score.grade,
+      year,
+      source: "combined",
+      rank: {
+        platinum: trophies.platinum,
+        gold: trophies.gold,
+        silver: trophies.silver,
+        bronze: trophies.bronze,
+        hours: yearCardHoursTotal.value,
+        games: yearCardGamesTotal.value,
+        platforms: [steamYear.value, psnYear.value, xboxYear.value].filter(
+          (s) => s.hoursApprox > 0 || s.gamesTouched > 0
+        ).length,
+      },
+    });
+    try {
+      localStorage.setItem(doneKey, String(Date.now()));
+    } catch {
+      /* yoksay */
+    }
+  } catch (e) {
+    Sentry.captureException(e, { tags: { feature: "auto-rank" } });
+  } finally {
+    autoRankRunning = false;
+  }
+}
+
+// Platform yılı verisi yüklenince (ve yeni platform bağlanınca) puanı sessizce hazırla
+watch(platformYearLoading, (now, before) => {
+  if (before && !now) void autoComputeRankOnce();
+});
 
 type YearCardShareMode = "download" | "x" | "whatsapp" | "instagram";
 

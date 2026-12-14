@@ -2,7 +2,7 @@ import { doc, getDoc, updateDoc } from "firebase/firestore";
 import store from "~/store/store";
 import { panelNavItems, type PanelNavItem } from "~/utils/panelNav";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { isAppManager } from "~/utils/userRoles";
+import { canViewSiteTraffic, isAppManager } from "~/utils/userRoles";
 
 /** Hiç tıklama yokken (veya boşluk kalınca) gösterilen varsayılan sıra */
 export const QUICK_ACCESS_DEFAULTS = [
@@ -77,11 +77,13 @@ export function useQuickAccess() {
       const owner = isChannelOwner(uid.value);
       const manager = isAppManager(uid.value, _store.user?.role);
       const admin = owner || manager;
+      const senior = canViewSiteTraffic(uid.value, _store.user?.role);
       const seen = new Set<string>();
       const out: Array<PanelNavItem & { to: string; groupKey?: string }> = [];
 
       const visit = (item: PanelNavItem, parent?: PanelNavItem) => {
         if (item.ownerOnly && !owner) return;
+        if (item.seniorAccess && !senior) return;
         if (item.managerOnly && !manager) return;
         if (item.adminAccess && !admin) return;
         // Yönetim grubu hızlı erişimde gösterilmez
