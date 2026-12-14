@@ -158,8 +158,11 @@ async function autoLaunch() {
     return;
   }
   needInstall.value = true;
-  showFallback.value = true;
   downloadInstaller();
+  // İndirme otomatik başladı; 25 sn sonra hâlâ eşleşmediyse "tekrar indir" düğmesi görünür
+  launchTimer = setTimeout(() => {
+    if (!devicePaired.value) showFallback.value = true;
+  }, 25_000);
   // Kurulum bitince uygulama protokolü tanır: aralıklarla tekrar açmayı dene
   retryTimer = setInterval(async () => {
     if (devicePaired.value || connectedNow.value || Date.now() - t0 > 10 * 60_000) {
@@ -205,9 +208,33 @@ async function copyCmd() {
     copied.value = true;
   } catch {}
 }
+/** Başka sekmede/pencerede (Connector) bağlanıldıysa sayfaya dönünce durumu tazele */
+let focusBusy = false;
+async function refreshOnFocus() {
+  if (focusBusy || document.hidden || !imp.status.value?.companion?.enabled) return;
+  focusBusy = true;
+  try {
+    await imp.loadStatus();
+  } finally {
+    focusBusy = false;
+  }
+}
+onMounted(() => {
+  window.addEventListener("focus", refreshOnFocus);
+  document.addEventListener("visibilitychange", refreshOnFocus);
+});
+/** Senkron tamamlanınca (sayfa yenilenmese de) oyun listesini çek */
+watch(
+  () => imp.connection.value?.lastSyncAtMs,
+  (v, old) => {
+    if (v && v !== old) void imp.load();
+  }
+);
 onBeforeUnmount(() => {
   if (pollTimer) clearInterval(pollTimer);
   clearLaunch();
+  window.removeEventListener("focus", refreshOnFocus);
+  document.removeEventListener("visibilitychange", refreshOnFocus);
 });
 const openAch = ref("");
 const showAch = computed(() => !isNintendo.value && imp.games.value.some((g) => g.achievements));
@@ -435,7 +462,8 @@ const dateTime = (ms: number) =>
 
         <div v-if="wizard && pair" class="pip-wizard">
           <!-- Epic: masaüstü Connector ile tek tık -->
-          <div v-if="!isNintendo && showFallback" class="pip-connector">
+          <div v-if="!isNintendo && (showFallback || needInstall)" class="pip-connector">
+            <template v-if="showFallback">
             <button
               v-if="needInstall"
               type="button"
@@ -449,6 +477,7 @@ const dateTime = (ms: number) =>
               <v-icon icon="mdi-open-in-app" size="22" />
               {{ tx("panel.import.connector.open") }}
             </a>
+            </template>
             <p v-if="needInstall" class="pip-muted pip-connector__dl">
               {{ tx("panel.import.connector.smartscreen") }}
             </p>
