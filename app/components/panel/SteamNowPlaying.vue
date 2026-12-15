@@ -69,27 +69,37 @@ function coverCandidates(
   appId: number | null,
   urls?: string[],
   header?: string,
-  listCover?: string
+  listCover?: string,
+  portrait = false
 ) {
+  const steam = (path: string) =>
+    appId
+      ? [
+          `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/${path}`,
+          `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/${path}`,
+        ]
+      : [];
+
+  if (portrait) {
+    // Dikey kapak (PSN / Steam library) — yatay header sonda fallback
+    return [
+      listCover || "",
+      ...steam("library_600x900.jpg"),
+      ...steam("library_capsule.jpg"),
+      ...(urls || []),
+      header || "",
+      ...steam("header.jpg"),
+      ...steam("capsule_616x353.jpg"),
+    ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
+  }
+
   // Yatay Steam header/capsule önce — portrait listCover sonda (16:9’da kırpılmasın)
   return [
     header || "",
     ...(urls || []),
-    appId
-      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`
-      : "",
-    appId
-      ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/capsule_616x353.jpg`
-      : "",
-    appId
-      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
-      : "",
-    appId
-      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/capsule_616x353.jpg`
-      : "",
-    appId
-      ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/library_hero.jpg`
-      : "",
+    ...steam("header.jpg"),
+    ...steam("capsule_616x353.jpg"),
+    ...steam("library_hero.jpg"),
     listCover || "",
   ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
 }
@@ -99,9 +109,10 @@ function coverSrc(
   appId: number | null,
   urls?: string[],
   header?: string,
-  listCover?: string
+  listCover?: string,
+  portrait = false
 ) {
-  const list = coverCandidates(appId, urls, header, listCover);
+  const list = coverCandidates(appId, urls, header, listCover, portrait);
   if (!list.length) return "";
   const idx = coverFailIndex.value[key] || 0;
   return list[Math.min(idx, list.length - 1)] || "";
@@ -112,9 +123,10 @@ function onCoverError(
   appId: number | null,
   urls?: string[],
   header?: string,
-  listCover?: string
+  listCover?: string,
+  portrait = false
 ) {
-  const list = coverCandidates(appId, urls, header, listCover);
+  const list = coverCandidates(appId, urls, header, listCover, portrait);
   const cur = coverFailIndex.value[key] || 0;
   if (cur < list.length - 1) {
     coverFailIndex.value = { ...coverFailIndex.value, [key]: cur + 1 };
@@ -574,7 +586,8 @@ watch(
                   g.appId,
                   g.coverUrls,
                   g.headerUrl,
-                  g.listCover
+                  g.listCover,
+                  true
                 )
               "
               :src="
@@ -583,7 +596,8 @@ watch(
                   g.appId,
                   g.coverUrls,
                   g.headerUrl,
-                  g.listCover
+                  g.listCover,
+                  true
                 )
               "
               :alt="g.name"
@@ -594,7 +608,8 @@ watch(
                   g.appId,
                   g.coverUrls,
                   g.headerUrl,
-                  g.listCover
+                  g.listCover,
+                  true
                 )
               "
             />
@@ -615,7 +630,8 @@ watch(
                   g.appId,
                   g.coverUrls,
                   g.headerUrl,
-                  g.listCover
+                  g.listCover,
+                  true
                 )
               "
               :src="
@@ -624,7 +640,8 @@ watch(
                   g.appId,
                   g.coverUrls,
                   g.headerUrl,
-                  g.listCover
+                  g.listCover,
+                  true
                 )
               "
               :alt="g.name"
@@ -635,7 +652,8 @@ watch(
                   g.appId,
                   g.coverUrls,
                   g.headerUrl,
-                  g.listCover
+                  g.listCover,
+                  true
                 )
               "
             />
@@ -1010,37 +1028,45 @@ watch(
   margin: 0;
   padding: 0;
   display: grid;
-  grid-template-columns: 1fr;
-  gap: 1rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.85rem 0.75rem;
 }
 
-@media (min-width: 640px) {
+@media (min-width: 560px) {
   .snp-recent__grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 820px) {
+  .snp-recent__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
 
 @media (min-width: 1100px) {
   .snp-recent__grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1rem 0.85rem;
   }
 }
 
 .snp-recent__card {
   display: flex;
   flex-direction: column;
-  gap: 0.65rem;
+  gap: 0.5rem;
   min-width: 0;
 }
 
 .snp-recent__art {
   display: block;
   width: 100%;
-  aspect-ratio: 460 / 215;
-  border-radius: 0.85rem;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.7rem;
   overflow: hidden;
   background: #0a0c10;
   border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 8px 20px rgb(0 0 0 / 0.28);
 }
 
 .snp-recent__art--btn {
@@ -1054,7 +1080,7 @@ watch(
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: center center;
+  object-position: center top;
   display: block;
 }
 
@@ -1077,16 +1103,16 @@ watch(
   -webkit-box-orient: vertical;
   overflow: hidden;
   color: #e8eef7;
-  font-size: 0.95rem;
+  font-size: 0.82rem;
   font-weight: 800;
   line-height: 1.3;
 }
 
 .snp-recent__meta span {
   display: block;
-  margin-top: 0.3rem;
+  margin-top: 0.22rem;
   color: #94a3b8;
-  font-size: 0.8rem;
+  font-size: 0.72rem;
   font-weight: 650;
 }
 

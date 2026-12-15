@@ -5,7 +5,6 @@ import { useAppTheme } from "~/composables/useAppTheme";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { usePanelStreak } from "~/composables/usePanelStreak";
 import { useQuickAccess } from "~/composables/useQuickAccess";
-import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import PanelCurrencyTab from "~/components/panel/PanelCurrencyTab.vue";
@@ -348,7 +347,6 @@ watch(rail, (isRail) => {
       <slot />
     </main>
 
-    <Scroll_To_Top />
     <PanelFeatureAnnounce />
   </div>
 </template>

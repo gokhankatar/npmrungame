@@ -368,6 +368,20 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
   }
   const playerCount = rows.length;
   const steamLinkedCount = rows.filter((r) => !!r.steamId).length;
+  const psnLinkedCount = rows.filter((r) => !!r.psnOnlineId).length;
+  const xboxLinkedCount = rows.filter((r) => !!r.xboxGamertag).length;
+  const epicLinkedCount = rows.filter((r) => !!r.epicLinked).length;
+  const nintendoLinkedCount = rows.filter((r) => !!r.nintendoLinked).length;
+  const youtubeLinkedCount = rows.filter((r) => !!r.youtubeChannelId).length;
+  const anyPlatformLinkedCount = rows.filter(
+    (r) =>
+      !!r.steamId ||
+      !!r.psnOnlineId ||
+      !!r.xboxGamertag ||
+      !!r.epicLinked ||
+      !!r.nintendoLinked ||
+      !!r.youtubeChannelId
+  ).length;
   const managerCount = rows.filter(
     (r) => !r.isOwner && (r.role === "manager" || r.role === "senior")
   ).length;
@@ -376,6 +390,9 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
   ).length;
   const steamPct = playerCount
     ? Math.round((steamLinkedCount / playerCount) * 100)
+    : 0;
+  const platformPct = playerCount
+    ? Math.round((anyPlatformLinkedCount / playerCount) * 100)
     : 0;
   const avgGames = playerCount
     ? Math.round(
@@ -389,7 +406,14 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
     totals,
     libraryTotal: PLAYER_LIST_KEYS.reduce((s, k) => s + totals[k], 0),
     steamLinkedCount,
+    psnLinkedCount,
+    xboxLinkedCount,
+    epicLinkedCount,
+    nintendoLinkedCount,
+    youtubeLinkedCount,
+    anyPlatformLinkedCount,
     steamPct,
+    platformPct,
     steamLiveNow,
     avgGames,
   };

@@ -16,6 +16,7 @@ import {
   type ImportPlatform,
   type ImportRow,
 } from "~/utils/platformImport";
+import { isNintendoDemoTitle } from "~/utils/isNintendoDemoTitle";
 
 /** Firestore: user_platform_games/{uid}/{platform}/{docId} */
 export const PLATFORM_GAMES_ROOT = "user_platform_games";
@@ -118,7 +119,12 @@ export function usePlatformImport(platform: ImportPlatform) {
     const manual = allDocs.value.filter(
       (g) => g.source !== "companion_sync" && !taken.has(keyOf(g))
     );
-    return [...comp, ...manual];
+    const merged = [...comp, ...manual];
+    // Nintendo demoları (Kirby Demo, Bananza Demo…) listede görünmesin
+    if (platform === "nintendo") {
+      return merged.filter((g) => !isNintendoDemoTitle(g.title));
+    }
+    return merged;
   });
 
   async function load() {

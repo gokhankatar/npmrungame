@@ -2,6 +2,7 @@
 import Site_JsonLd from "~/components/seo/Site_JsonLd.vue";
 import PwaShellBars from "~/components/pwa/PwaShellBars.vue";
 import CookieConsent from "~/components/common/CookieConsent.vue";
+import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import { useAppTheme } from "~/composables/useAppTheme";
 
 const { theme } = useAppTheme();
@@ -58,6 +59,7 @@ useSiteSeo();
     </v-main>
     <PwaShellBars />
     <CookieConsent />
+    <Scroll_To_Top />
   </v-app>
 </template>
 

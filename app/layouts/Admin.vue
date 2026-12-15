@@ -15,11 +15,9 @@
     <Admin_Loading v-if="showLoadingOverlay" />
   </Transition>
 
-  <Scroll_To_Top v-if="shellReady || !_store.isAdmin" />
 </template>
 
 <script lang="ts" setup>
-import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import Admin_Sidebar from "~/components/admin/Admin_Sidebar.vue";
 import Admin_Loading from "~/components/admin/Admin_Loading.vue";
 import { useAdminShellReady } from "~/composables/admin/useAdminShellReady";

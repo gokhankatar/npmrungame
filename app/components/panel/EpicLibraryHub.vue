@@ -3,13 +3,21 @@ import { useAppLocale } from "~/composables/useAppLocale";
 import type { StoredPlatformGame } from "~/composables/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
-/** Epic kütüphanesi: Xbox/PlayStation sayfalarıyla aynı düzen (özet + kapaklı ızgara). */
-const props = defineProps<{ games: StoredPlatformGame[]; syncText?: string }>();
+/** Epic / Nintendo kütüphanesi: Xbox/PlayStation sayfalarıyla aynı düzen (özet + kapaklı ızgara). */
+const props = withDefaults(
+  defineProps<{
+    games: StoredPlatformGame[];
+    syncText?: string;
+    platform?: "epic" | "nintendo";
+  }>(),
+  { platform: "epic" }
+);
 const { tx, locale } = useAppLocale();
 const manageOpen = ref(false);
+const isNintendo = computed(() => props.platform === "nintendo");
 
 const search = ref("");
-const sort = ref<"recent" | "name" | "progress">("recent");
+const sort = ref<"recent" | "name" | "progress" | "hours">("recent");
 
 const nf = computed(() => new Intl.NumberFormat(locale.value === "en" ? "en-US" : "tr-TR"));
 const dateFmt = (iso: string | null | undefined) => {
@@ -30,16 +38,24 @@ const hoursLabel = (sec: number | null) => {
     : `${nf.value.format(Math.round(h * 10) / 10)} ${tx("panel.epic.hour")}`;
 };
 
+function systemLabel(s: string) {
+  if (s === "switch") return "Switch";
+  if (s === "switch2") return "Switch 2";
+  return "";
+}
+
 type Row = {
   id: string;
   title: string;
   img: string | null;
+  system: string;
   known: boolean;
   unlocked: number;
   total: number;
   pct: number;
   xp: number;
   lastUnlockMs: number;
+  lastPlayedMs: number;
   seconds: number | null;
   playnite: boolean;
   lastPlayed: string | null;
@@ -53,10 +69,18 @@ const rows = computed<Row[]>(() =>
     const unlockedItems = items.filter((i) => i.unlocked === true);
     const total = known ? a!.total || 0 : 0;
     const unlocked = known ? a!.unlocked || 0 : 0;
+    const lastPlayedMs = g.lastPlayedDate
+      ? Date.parse(
+          g.lastPlayedDate.length === 10
+            ? `${g.lastPlayedDate}T00:00:00Z`
+            : g.lastPlayedDate
+        )
+      : 0;
     return {
       id: g.id,
       title: g.title,
       img: g.imageUrl,
+      system: String(g.system || ""),
       known,
       unlocked,
       total,
@@ -66,6 +90,7 @@ const rows = computed<Row[]>(() =>
         const t = i.unlockedAt ? Date.parse(i.unlockedAt) : 0;
         return Number.isFinite(t) && t > m ? t : m;
       }, 0),
+      lastPlayedMs: Number.isFinite(lastPlayedMs) ? lastPlayedMs : 0,
       seconds: g.playtimeSeconds,
       playnite: g.playtimeSource === "playnite_local",
       lastPlayed: g.lastPlayedDate,
@@ -77,12 +102,21 @@ const stats = computed(() => {
   const withAch = rows.value.filter((r) => r.known);
   const secs = rows.value.reduce((s, r) => s + (r.seconds && r.seconds > 0 ? r.seconds : 0), 0);
   const lastPlayed = rows.value.map((r) => r.lastPlayed || "").sort().pop() || "";
+  let switchSec = 0;
+  let switch2Sec = 0;
+  for (const r of rows.value) {
+    const s = r.seconds && r.seconds > 0 ? r.seconds : 0;
+    if (r.system === "switch") switchSec += s;
+    if (r.system === "switch2") switch2Sec += s;
+  }
   return {
     games: rows.value.length,
     unlocked: withAch.reduce((s, r) => s + r.unlocked, 0),
     xp: withAch.reduce((s, r) => s + r.xp, 0),
     seconds: secs,
     lastPlayed,
+    switchSec,
+    switch2Sec,
   };
 });
 
@@ -92,10 +126,18 @@ const filtered = computed(() => {
   list = [...list];
   if (sort.value === "name") {
     list.sort((a, b) => a.title.localeCompare(b.title, locale.value === "en" ? "en" : "tr"));
+  } else if (sort.value === "hours") {
+    list.sort((a, b) => (b.seconds || 0) - (a.seconds || 0) || a.title.localeCompare(b.title));
   } else if (sort.value === "progress") {
     list.sort((a, b) => Number(b.known) - Number(a.known) || b.pct - a.pct || a.title.localeCompare(b.title));
+  } else if (isNintendo.value) {
+    list.sort(
+      (a, b) =>
+        b.lastPlayedMs - a.lastPlayedMs ||
+        (b.seconds || 0) - (a.seconds || 0) ||
+        a.title.localeCompare(b.title)
+    );
   } else {
-    // son açılan başarım, sonra başarımı olanlar, sonra diğerleri
     list.sort(
       (a, b) =>
         b.lastUnlockMs - a.lastUnlockMs ||
@@ -106,16 +148,34 @@ const filtered = computed(() => {
   return list;
 });
 
-const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURIComponent(r.id)}`;
+const brandTitle = computed(() =>
+  isNintendo.value ? "Nintendo" : "Epic Games"
+);
+const brandIcon = computed(() =>
+  isNintendo.value ? "mdi-nintendo-switch" : EPIC_GAMES_ICON
+);
+const gameHref = (r: Row) =>
+  isNintendo.value
+    ? ""
+    : `/dashboard/platforms/epic/games/${encodeURIComponent(r.id)}`;
+
+watch(
+  isNintendo,
+  (n) => {
+    if (n && sort.value === "progress") sort.value = "hours";
+    if (!n && sort.value === "hours") sort.value = "progress";
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
-  <div class="ep-hub">
+  <div class="ep-hub" :data-platform="platform">
     <section class="ep-banner">
       <div class="ep-banner__top">
-        <span class="ep-banner__logo"><v-icon :icon="EPIC_GAMES_ICON" size="26" /></span>
+        <span class="ep-banner__logo"><v-icon :icon="brandIcon" size="26" /></span>
         <div class="ep-banner__id">
-          <strong>Epic Games</strong>
+          <strong>{{ brandTitle }}</strong>
           <span v-if="syncText" class="ep-banner__sync">
             <span class="ep-banner__ok"><v-icon icon="mdi-check-circle" size="13" /> {{ tx("panel.import.comp.connected") }}</span>
             {{ syncText }}
@@ -143,14 +203,26 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
           <strong>{{ stats.games }}</strong>
           <span>{{ tx("panel.epic.stat.games") }}</span>
         </li>
-        <li>
-          <strong>{{ nf.format(stats.unlocked) }}</strong>
-          <span>{{ tx("panel.epic.stat.unlocked") }}</span>
-        </li>
-        <li>
-          <strong>{{ nf.format(stats.xp) }}</strong>
-          <span>XP</span>
-        </li>
+        <template v-if="!isNintendo">
+          <li>
+            <strong>{{ nf.format(stats.unlocked) }}</strong>
+            <span>{{ tx("panel.epic.stat.unlocked") }}</span>
+          </li>
+          <li>
+            <strong>{{ nf.format(stats.xp) }}</strong>
+            <span>XP</span>
+          </li>
+        </template>
+        <template v-else>
+          <li v-if="stats.switchSec > 0">
+            <strong>{{ hoursLabel(stats.switchSec) }}</strong>
+            <span>Switch</span>
+          </li>
+          <li v-if="stats.switch2Sec > 0">
+            <strong>{{ hoursLabel(stats.switch2Sec) }}</strong>
+            <span>Switch 2</span>
+          </li>
+        </template>
         <li v-if="stats.seconds > 0">
           <strong>{{ hoursLabel(stats.seconds) }}</strong>
           <span>{{ tx("panel.epic.stat.time") }}</span>
@@ -169,9 +241,26 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
       </label>
       <div class="ep-sort" role="group" :aria-label="tx('panel.epic.sort')">
         <button type="button" :class="{ on: sort === 'recent' }" @click="sort = 'recent'">
-          {{ tx("panel.epic.sortRecent") }}
+          {{
+            isNintendo
+              ? tx("panel.nintendo.sortRecent")
+              : tx("panel.epic.sortRecent")
+          }}
         </button>
-        <button type="button" :class="{ on: sort === 'progress' }" @click="sort = 'progress'">
+        <button
+          v-if="isNintendo"
+          type="button"
+          :class="{ on: sort === 'hours' }"
+          @click="sort = 'hours'"
+        >
+          {{ tx("panel.nintendo.sortHours") }}
+        </button>
+        <button
+          v-else
+          type="button"
+          :class="{ on: sort === 'progress' }"
+          @click="sort = 'progress'"
+        >
           {{ tx("panel.epic.sortProgress") }}
         </button>
         <button type="button" :class="{ on: sort === 'name' }" @click="sort = 'name'">
@@ -183,7 +272,11 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
     <p v-if="!filtered.length" class="ep-empty">{{ tx("panel.epic.empty") }}</p>
     <ul v-else class="ep-grid">
       <li v-for="r in filtered" :key="r.id">
-        <NuxtLink :to="gameHref(r)" class="ep-card">
+        <NuxtLink
+          v-if="!isNintendo"
+          :to="gameHref(r)"
+          class="ep-card"
+        >
           <div class="ep-card__media">
             <img v-if="r.img" :src="r.img" :alt="r.title" loading="lazy" referrerpolicy="no-referrer" />
             <div v-else class="ep-card__ph" aria-hidden="true">
@@ -210,6 +303,29 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
             <span v-else class="ep-card__noach">{{ tx("panel.epic.noAch") }}</span>
           </div>
         </NuxtLink>
+        <div v-else class="ep-card ep-card--static">
+          <div class="ep-card__media">
+            <img v-if="r.img" :src="r.img" :alt="r.title" loading="lazy" referrerpolicy="no-referrer" />
+            <div v-else class="ep-card__ph" aria-hidden="true">
+              <v-icon icon="mdi-nintendo-switch" size="28" />
+            </div>
+            <span v-if="systemLabel(r.system)" class="ep-card__sys">{{ systemLabel(r.system) }}</span>
+          </div>
+          <div class="ep-card__body">
+            <strong class="ep-card__title">{{ r.title }}</strong>
+            <div v-if="hoursLabel(r.seconds) || r.lastPlayed" class="ep-card__chips">
+              <span v-if="hoursLabel(r.seconds)" class="ep-chip">
+                <v-icon icon="mdi-clock-outline" size="13" />
+                {{ hoursLabel(r.seconds) }}
+              </span>
+              <span v-if="r.lastPlayed" class="ep-chip ep-chip--muted">
+                <v-icon icon="mdi-calendar-clock" size="13" />
+                {{ dateFmt(r.lastPlayed) }}
+              </span>
+            </div>
+            <span class="ep-card__noach">{{ tx("panel.nintendo.noAch") }}</span>
+          </div>
+        </div>
       </li>
     </ul>
   </div>
@@ -232,6 +348,12 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
     radial-gradient(120% 140% at 0% 0%, rgb(38 187 255 / 0.14), transparent 55%),
     rgb(10 14 22 / 0.78);
 }
+.ep-hub[data-platform="nintendo"] .ep-banner {
+  border-color: rgb(230 0 18 / 0.28);
+  background:
+    radial-gradient(120% 140% at 0% 0%, rgb(230 0 18 / 0.16), transparent 55%),
+    rgb(10 14 22 / 0.78);
+}
 .ep-banner__top {
   display: flex;
   align-items: center;
@@ -247,6 +369,11 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   border: 1px solid rgb(255 255 255 / 0.12);
   background: rgb(255 255 255 / 0.05);
   color: #e8eef7;
+}
+.ep-hub[data-platform="nintendo"] .ep-banner__logo {
+  color: #ff6b7a;
+  border-color: rgb(230 0 18 / 0.35);
+  background: rgb(230 0 18 / 0.12);
 }
 .ep-banner__id {
   display: flex;
@@ -281,6 +408,11 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
+.ep-hub[data-platform="nintendo"] .ep-banner__ok {
+  background: rgb(230 0 18 / 0.14);
+  border-color: rgb(230 0 18 / 0.35);
+  color: #ff8a95;
+}
 .ep-banner__gear {
   display: grid;
   place-items: center;
@@ -296,6 +428,11 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
 .ep-banner__gear.on {
   color: #7fd6ff;
   border-color: rgb(38 187 255 / 0.45);
+}
+.ep-hub[data-platform="nintendo"] .ep-banner__gear:hover,
+.ep-hub[data-platform="nintendo"] .ep-banner__gear.on {
+  color: #ff8a95;
+  border-color: rgb(230 0 18 / 0.45);
 }
 .ep-banner__manage {
   padding: 0.8rem;
@@ -319,6 +456,9 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   padding: 0 0.4rem 0 0.9rem;
   border-left: 2px solid rgb(38 187 255 / 0.35);
 }
+.ep-hub[data-platform="nintendo"] .ep-stats li {
+  border-left-color: rgb(230 0 18 / 0.4);
+}
 .ep-stats span {
   font-size: 0.66rem;
   font-weight: 750;
@@ -330,10 +470,6 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   font-size: 1.25rem;
   line-height: 1.2;
   color: #e8eef7;
-}
-.ep-stats small {
-  font-size: 0.8rem;
-  color: #94a3b8;
 }
 .ep-toolbar {
   display: flex;
@@ -383,6 +519,10 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   background: rgb(38 187 255 / 0.16);
   color: #7fd6ff;
 }
+.ep-hub[data-platform="nintendo"] .ep-sort button.on {
+  background: rgb(230 0 18 / 0.16);
+  color: #ff8a95;
+}
 .ep-empty {
   margin: 0;
   color: #94a3b8;
@@ -412,7 +552,17 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   border-color: rgb(38 187 255 / 0.45);
   transform: translateY(-1px);
 }
+.ep-hub[data-platform="nintendo"] .ep-card:hover {
+  border-color: rgb(230 0 18 / 0.45);
+}
+.ep-card--static {
+  cursor: default;
+}
+.ep-card--static:hover {
+  transform: none;
+}
 .ep-card__media {
+  position: relative;
   aspect-ratio: 3 / 4;
   background: rgb(255 255 255 / 0.04);
 }
@@ -427,6 +577,23 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   display: grid;
   place-items: center;
   color: #4b7396;
+}
+.ep-hub[data-platform="nintendo"] .ep-card__ph {
+  color: #8a4a52;
+}
+.ep-card__sys {
+  position: absolute;
+  left: 0.45rem;
+  bottom: 0.45rem;
+  padding: 0.15rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.65);
+  border: 1px solid rgb(255 255 255 / 0.18);
+  color: #f8fafc;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 .ep-card__body {
   display: flex;
@@ -460,6 +627,11 @@ const gameHref = (r: Row) => `/dashboard/platforms/epic/games/${encodeURICompone
   font-size: 0.68rem;
   font-weight: 750;
   white-space: nowrap;
+}
+.ep-hub[data-platform="nintendo"] .ep-chip {
+  border-color: rgb(230 0 18 / 0.35);
+  background: rgb(230 0 18 / 0.12);
+  color: #ff8a95;
 }
 .ep-chip em {
   font-style: normal;

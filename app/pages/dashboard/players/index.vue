@@ -513,102 +513,139 @@ async function confirmBanBulkDelete() {
               <v-icon icon="mdi-account-group" size="14" />
               Topluluk
             </span>
-            <span class="op-insight__live" v-if="summary.managerCount">
+            <span v-if="summary.managerCount" class="op-insight__live">
               {{ summary.managerCount }} yönetici
             </span>
           </div>
           <strong class="op-insight__value">{{ summary.playerCount }}</strong>
           <p class="op-insight__label">Kayıtlı oyuncu</p>
           <p class="op-insight__hint">
-            Banlı / silinen:
+            Banlı / silinen
             <strong>{{ bannedPlayers.length }}</strong>
           </p>
         </article>
 
-        <article class="op-insight op-insight--steam">
+        <article class="op-insight op-insight--platforms">
           <div class="op-insight__top">
             <span class="op-insight__chip">
-              <v-icon icon="mdi-steam" size="14" />
-              Steam nabzı
+              <v-icon icon="mdi-gamepad-variant" size="14" />
+              Platformlar
             </span>
             <span
               v-if="summary.steamLiveNow"
               class="op-insight__live op-insight__live--on"
             >
               <i />
-              {{ summary.steamLiveNow }} canlı
+              {{ summary.steamLiveNow }} Steam canlı
             </span>
           </div>
           <strong class="op-insight__value"
-            >{{ summary.steamLinkedCount
+            >{{ summary.anyPlatformLinkedCount
             }}<small>/{{ summary.playerCount }}</small></strong
           >
-          <p class="op-insight__label">Steam bağlı</p>
+          <p class="op-insight__label">En az bir platform bağlı</p>
           <div
             class="op-insight__meter"
             role="presentation"
-            :style="{ '--pct': `${summary.steamPct}%` }"
+            :style="{ '--pct': `${summary.platformPct}%` }"
           >
             <span />
           </div>
-          <p class="op-insight__hint">
-            Bağlantı oranı <strong>%{{ summary.steamPct }}</strong>
-          </p>
+          <ul class="op-insight__plats" aria-label="Platform dağılımı">
+            <li title="Steam">
+              <v-icon icon="mdi-steam" size="13" />
+              {{ summary.steamLinkedCount }}
+            </li>
+            <li title="PlayStation">
+              <v-icon icon="mdi-sony-playstation" size="13" />
+              {{ summary.psnLinkedCount }}
+            </li>
+            <li title="Xbox">
+              <v-icon icon="mdi-microsoft-xbox" size="13" />
+              {{ summary.xboxLinkedCount }}
+            </li>
+            <li title="Epic">
+              <v-icon :icon="EPIC_GAMES_ICON" size="13" />
+              {{ summary.epicLinkedCount }}
+            </li>
+            <li title="Nintendo">
+              <v-icon icon="mdi-nintendo-switch" size="13" />
+              {{ summary.nintendoLinkedCount }}
+            </li>
+            <li v-if="summary.youtubeLinkedCount" title="YouTube">
+              <v-icon icon="mdi-youtube" size="13" />
+              {{ summary.youtubeLinkedCount }}
+            </li>
+          </ul>
         </article>
 
         <article class="op-insight op-insight--play">
           <div class="op-insight__top">
             <span class="op-insight__chip">
-              <v-icon icon="mdi-gamepad-variant-outline" size="14" />
-              Hareket
+              <v-icon icon="mdi-gamepad" size="14" />
+              Oynuyor
             </span>
           </div>
-          <div class="op-insight__split">
-            <div>
-              <strong class="op-insight__value">{{
-                summary.totals.current_games
-              }}</strong>
-              <p class="op-insight__label">Oynuyor listesi</p>
-            </div>
-            <div>
-              <strong class="op-insight__value op-insight__value--soft">{{
-                summary.totals.target_2026_games
-              }}</strong>
-              <p class="op-insight__label">Bu yıl biten</p>
-            </div>
-          </div>
+          <strong class="op-insight__value">{{
+            summary.totals.current_games
+          }}</strong>
+          <p class="op-insight__label">Aktif listedeki oyun</p>
           <p class="op-insight__hint">
-            Tüm bitirilen:
+            Ort. liste / oyuncu
+            <strong>{{ summary.avgGames }}</strong>
+          </p>
+        </article>
+
+        <article class="op-insight op-insight--yearlist">
+          <div class="op-insight__top">
+            <span class="op-insight__chip">
+              <v-icon icon="mdi-flag-checkered" size="14" />
+              Bu yıl
+            </span>
+          </div>
+          <strong class="op-insight__value">{{
+            summary.totals.target_2026_games
+          }}</strong>
+          <p class="op-insight__label">Toplulukta bu yıl biten</p>
+          <p class="op-insight__hint">
+            Tüm zamanlar bitirilen
             <strong>{{ summary.totals.completed_games }}</strong>
           </p>
         </article>
 
-        <article class="op-insight op-insight--queue">
+        <article class="op-insight op-insight--radar">
           <div class="op-insight__top">
             <span class="op-insight__chip">
               <v-icon icon="mdi-radar" size="14" />
-              Sırada
+              Radar
             </span>
           </div>
-          <div class="op-insight__split">
-            <div>
-              <strong class="op-insight__value">{{
-                summary.totals.upcoming_games
-              }}</strong>
-              <p class="op-insight__label">Radar</p>
-            </div>
-            <div>
-              <strong class="op-insight__value op-insight__value--soft">{{
-                summary.totals.to_play_games
-              }}</strong>
-              <p class="op-insight__label">Backlog</p>
-            </div>
-          </div>
+          <strong class="op-insight__value">{{
+            summary.totals.upcoming_games
+          }}</strong>
+          <p class="op-insight__label">İzlenen / merak edilen</p>
           <p class="op-insight__hint">
-            Ort. liste / oyuncu:
-            <strong>{{ summary.avgGames }}</strong>
-            · toplam
+            Kütüphane toplamı
             <strong>{{ summary.libraryTotal }}</strong>
+          </p>
+        </article>
+
+        <article class="op-insight op-insight--backlog">
+          <div class="op-insight__top">
+            <span class="op-insight__chip">
+              <v-icon icon="mdi-bookshelf" size="14" />
+              Backlog
+            </span>
+          </div>
+          <strong class="op-insight__value">{{
+            summary.totals.to_play_games
+          }}</strong>
+          <p class="op-insight__label">Oynanacak kuyruk</p>
+          <p class="op-insight__hint">
+            Radar + backlog
+            <strong>{{
+              summary.totals.upcoming_games + summary.totals.to_play_games
+            }}</strong>
           </p>
         </article>
       </div>
@@ -1414,6 +1451,12 @@ async function confirmBanBulkDelete() {
   }
 }
 
+@media (min-width: 1100px) {
+  .op-insight-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
 .op-insight {
   position: relative;
   overflow: hidden;
@@ -1435,12 +1478,12 @@ async function confirmBanBulkDelete() {
     var(--panel-card, #0c1220);
 }
 
-.op-insight--steam {
-  border-color: color-mix(in srgb, #66c0f4 32%, transparent);
+.op-insight--platforms {
+  border-color: color-mix(in srgb, #a78bfa 32%, transparent);
   background:
     radial-gradient(
       110% 90% at 100% 0%,
-      color-mix(in srgb, #66c0f4 14%, transparent),
+      color-mix(in srgb, #a78bfa 14%, transparent),
       transparent 55%
     ),
     var(--panel-card, #0c1220);
@@ -1457,12 +1500,34 @@ async function confirmBanBulkDelete() {
     var(--panel-card, #0c1220);
 }
 
-.op-insight--queue {
+.op-insight--yearlist {
+  border-color: color-mix(in srgb, #f472b6 30%, transparent);
+  background:
+    radial-gradient(
+      110% 90% at 100% 0%,
+      color-mix(in srgb, #f472b6 14%, transparent),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.op-insight--radar {
   border-color: color-mix(in srgb, #26c6da 30%, transparent);
   background:
     radial-gradient(
       110% 90% at 100% 0%,
       color-mix(in srgb, #26c6da 14%, transparent),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.op-insight--backlog {
+  border-color: color-mix(in srgb, #94a3b8 28%, transparent);
+  background:
+    radial-gradient(
+      110% 90% at 100% 0%,
+      color-mix(in srgb, #94a3b8 12%, transparent),
       transparent 55%
     ),
     var(--panel-card, #0c1220);
@@ -1497,10 +1562,10 @@ async function confirmBanBulkDelete() {
   background: color-mix(in srgb, #69f0ae 10%, transparent);
 }
 
-.op-insight--steam .op-insight__chip {
-  color: #66c0f4;
-  border-color: color-mix(in srgb, #66c0f4 35%, transparent);
-  background: color-mix(in srgb, #66c0f4 10%, transparent);
+.op-insight--platforms .op-insight__chip {
+  color: #c4b5fd;
+  border-color: color-mix(in srgb, #a78bfa 35%, transparent);
+  background: color-mix(in srgb, #a78bfa 10%, transparent);
 }
 
 .op-insight--play .op-insight__chip {
@@ -1509,10 +1574,22 @@ async function confirmBanBulkDelete() {
   background: color-mix(in srgb, #fb923c 10%, transparent);
 }
 
-.op-insight--queue .op-insight__chip {
+.op-insight--yearlist .op-insight__chip {
+  color: #f9a8d4;
+  border-color: color-mix(in srgb, #f472b6 35%, transparent);
+  background: color-mix(in srgb, #f472b6 10%, transparent);
+}
+
+.op-insight--radar .op-insight__chip {
   color: #67e8f9;
   border-color: color-mix(in srgb, #26c6da 35%, transparent);
   background: color-mix(in srgb, #26c6da 10%, transparent);
+}
+
+.op-insight--backlog .op-insight__chip {
+  color: #cbd5e1;
+  border-color: color-mix(in srgb, #94a3b8 35%, transparent);
+  background: color-mix(in srgb, #94a3b8 10%, transparent);
 }
 
 .op-insight__live {
@@ -1589,12 +1666,6 @@ async function confirmBanBulkDelete() {
   font-weight: 800;
 }
 
-.op-insight__split {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 0.75rem;
-}
-
 .op-insight__meter {
   margin-top: 0.65rem;
   height: 5px;
@@ -1608,9 +1679,31 @@ async function confirmBanBulkDelete() {
   height: 100%;
   width: var(--pct, 0%);
   border-radius: inherit;
-  background: linear-gradient(90deg, #1b2838, #66c0f4);
-  box-shadow: 0 0 10px rgba(102, 192, 244, 0.35);
+  background: linear-gradient(90deg, #7c3aed, #c4b5fd);
+  box-shadow: 0 0 10px rgba(167, 139, 250, 0.35);
   transition: width 0.45s ease;
+}
+
+.op-insight__plats {
+  list-style: none;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.op-insight__plats li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: rgb(0 0 0 / 0.22);
+  color: #cbd5e1;
+  font-size: 0.7rem;
+  font-weight: 750;
 }
 
 .owner-players__tabs {

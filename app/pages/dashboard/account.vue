@@ -6,6 +6,8 @@ import { useUserProfile } from "~/composables/useUserProfile";
 import store from "~/store/store";
 import { startSteamOpenIdLink } from "~/utils/steamOpenId";
 import { useFirebaseAuth } from "~/composables/useFirebaseAuth";
+import { usePlatformImport } from "~/composables/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 definePageMeta({
   layout: "panel",
@@ -66,8 +68,32 @@ const pwErr = ref("");
 const pwResetBusy = ref(false);
 const pwResetMsg = ref("");
 
+const epicImp = usePlatformImport("epic");
+const nintendoImp = usePlatformImport("nintendo");
+const epicBusy = ref(false);
+const nintendoBusy = ref(false);
+
+const epicLinked = computed(
+  () =>
+    epicImp.games.value.length > 0 ||
+    !!epicImp.connection.value ||
+    !!epicImp.status.value?.connection
+);
+const nintendoLinked = computed(
+  () =>
+    nintendoImp.games.value.length > 0 ||
+    !!nintendoImp.connection.value ||
+    !!nintendoImp.status.value?.connection
+);
+
 onMounted(() => {
   canChangePassword.value = hasPasswordProvider();
+  void Promise.all([
+    epicImp.load(),
+    epicImp.loadStatus(),
+    nintendoImp.load(),
+    nintendoImp.loadStatus(),
+  ]);
 });
 
 async function onChangePassword() {
@@ -271,6 +297,36 @@ const usernameSuggestions = computed(() => {
 
 function applyUsernameSuggestion(value: string) {
   username.value = normalizeUsernameSuggestion(value);
+}
+
+async function disconnectEpic() {
+  if (!epicLinked.value || epicBusy.value) return;
+  epicBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    await epicImp.disconnect();
+    okMsg.value = tx("panel.account.epic.unlinked");
+  } catch {
+    localError.value = tx("panel.account.epic.unlinkFail");
+  } finally {
+    epicBusy.value = false;
+  }
+}
+
+async function disconnectNintendo() {
+  if (!nintendoLinked.value || nintendoBusy.value) return;
+  nintendoBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    await nintendoImp.disconnect();
+    okMsg.value = tx("panel.account.nintendo.unlinked");
+  } catch {
+    localError.value = tx("panel.account.nintendo.unlinkFail");
+  } finally {
+    nintendoBusy.value = false;
+  }
 }
 
 function connectSteam() {
@@ -1407,6 +1463,154 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
           </div>
         </template>
       </article>
+
+      <article class="account-platform account-platform--epic">
+        <div class="account-platform__head">
+          <span
+            class="account-platform__icon account-platform__icon--epic"
+            aria-hidden="true"
+          >
+            <v-icon :icon="EPIC_GAMES_ICON" size="22" />
+          </span>
+          <div class="account-platform__meta">
+            <strong>{{ tx("panel.account.epic.title") }}</strong>
+            <small
+              :class="
+                epicLinked
+                  ? 'account-platform__badge account-platform__badge--on'
+                  : 'account-platform__badge'
+              "
+            >
+              {{
+                epicLinked
+                  ? tx("panel.account.epic.connected")
+                  : tx("panel.account.epic.notConnected")
+              }}
+            </small>
+          </div>
+        </div>
+
+        <template v-if="epicLinked">
+          <dl class="account-platform__facts">
+            <div>
+              <dt>{{ tx("panel.account.epic.games") }}</dt>
+              <dd>{{ epicImp.games.value.length }}</dd>
+            </div>
+            <div v-if="epicImp.connection.value?.deviceName">
+              <dt>{{ tx("panel.account.epic.device") }}</dt>
+              <dd>{{ epicImp.connection.value.deviceName }}</dd>
+            </div>
+          </dl>
+          <p class="account-platforms__lead">
+            {{ tx("panel.account.epic.linkedHint") }}
+          </p>
+          <div class="account-platform__actions">
+            <NuxtLink
+              to="/dashboard/platforms/epic"
+              class="account-btn account-btn--epic-link"
+            >
+              {{ tx("panel.account.epic.openHub") }}
+            </NuxtLink>
+            <button
+              type="button"
+              class="account-btn account-btn--ghost"
+              :disabled="epicBusy || epicImp.loading.value"
+              @click="disconnectEpic"
+            >
+              {{ tx("panel.account.epic.disconnect") }}
+            </button>
+          </div>
+        </template>
+
+        <template v-else>
+          <p class="account-platforms__lead">
+            {{ tx("panel.account.epic.lead") }}
+          </p>
+          <div class="account-platform__actions">
+            <NuxtLink
+              to="/dashboard/platforms/epic"
+              class="account-btn account-btn--epic"
+            >
+              <v-icon :icon="EPIC_GAMES_ICON" size="18" />
+              {{ tx("panel.account.epic.connect") }}
+            </NuxtLink>
+          </div>
+        </template>
+      </article>
+
+      <article class="account-platform account-platform--nintendo">
+        <div class="account-platform__head">
+          <span
+            class="account-platform__icon account-platform__icon--nintendo"
+            aria-hidden="true"
+          >
+            <v-icon icon="mdi-nintendo-switch" size="22" />
+          </span>
+          <div class="account-platform__meta">
+            <strong>{{ tx("panel.account.nintendo.title") }}</strong>
+            <small
+              :class="
+                nintendoLinked
+                  ? 'account-platform__badge account-platform__badge--on'
+                  : 'account-platform__badge'
+              "
+            >
+              {{
+                nintendoLinked
+                  ? tx("panel.account.nintendo.connected")
+                  : tx("panel.account.nintendo.notConnected")
+              }}
+            </small>
+          </div>
+        </div>
+
+        <template v-if="nintendoLinked">
+          <dl class="account-platform__facts">
+            <div>
+              <dt>{{ tx("panel.account.nintendo.games") }}</dt>
+              <dd>{{ nintendoImp.games.value.length }}</dd>
+            </div>
+            <div v-if="nintendoImp.connection.value?.deviceName">
+              <dt>{{ tx("panel.account.nintendo.device") }}</dt>
+              <dd>{{ nintendoImp.connection.value.deviceName }}</dd>
+            </div>
+          </dl>
+          <p class="account-platforms__lead">
+            {{ tx("panel.account.nintendo.linkedHint") }}
+          </p>
+          <div class="account-platform__actions">
+            <NuxtLink
+              to="/dashboard/platforms/nintendo"
+              class="account-btn account-btn--nintendo-link"
+            >
+              {{ tx("panel.account.nintendo.openHub") }}
+            </NuxtLink>
+            <button
+              type="button"
+              class="account-btn account-btn--ghost"
+              :disabled="nintendoBusy || nintendoImp.loading.value"
+              @click="disconnectNintendo"
+            >
+              {{ tx("panel.account.nintendo.disconnect") }}
+            </button>
+          </div>
+        </template>
+
+        <template v-else>
+          <p class="account-platforms__lead">
+            {{ tx("panel.account.nintendo.lead") }}
+          </p>
+          <div class="account-platform__actions">
+            <NuxtLink
+              to="/dashboard/platforms/nintendo"
+              class="account-btn account-btn--nintendo"
+            >
+              <v-icon icon="mdi-nintendo-switch" size="18" />
+              {{ tx("panel.account.nintendo.connect") }}
+            </NuxtLink>
+          </div>
+        </template>
+      </article>
     </section>
   </div>
 </template>
@@ -2066,6 +2270,88 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-platform--psn {
   margin-top: 0.85rem;
+}
+
+.account-platform--epic {
+  margin-top: 0.85rem;
+}
+
+.account-platform__icon--epic {
+  background: rgba(167, 139, 250, 0.16) !important;
+  color: #c4b5fd !important;
+  border-color: rgba(167, 139, 250, 0.42) !important;
+}
+
+.account-btn--epic {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-decoration: none;
+  background: #6d28d9;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.account-btn--epic:hover {
+  background: #5b21b6;
+}
+
+.account-btn--epic-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  background: rgba(167, 139, 250, 0.14);
+  border: 1px solid rgba(167, 139, 250, 0.4);
+  color: #c4b5fd;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.account-platform--nintendo {
+  margin-top: 0.85rem;
+}
+
+.account-platform__icon--nintendo {
+  background: rgba(230, 0, 18, 0.16) !important;
+  color: #ff8a95 !important;
+  border-color: rgba(230, 0, 18, 0.42) !important;
+}
+
+.account-btn--nintendo {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  text-decoration: none;
+  background: #e60012;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  color: #fff;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  font-size: 0.85rem;
+}
+
+.account-btn--nintendo:hover {
+  background: #c40010;
+}
+
+.account-btn--nintendo-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  background: rgba(230, 0, 18, 0.14);
+  border: 1px solid rgba(230, 0, 18, 0.4);
+  color: #ff8a95;
+  padding: 0.5rem 0.9rem;
+  border-radius: 0.65rem;
+  font-weight: 700;
+  font-size: 0.85rem;
 }
 
 .account-platform__icon--psn {

@@ -57,6 +57,7 @@ export const FEATURE_ANNOUNCE_ICONS = [
   "mdi-steam",
   "mdi-sony-playstation",
   EPIC_GAMES_ICON,
+  "mdi-nintendo-switch",
   "mdi-account-group",
   "mdi-compass-outline",
   "mdi-shield-check",

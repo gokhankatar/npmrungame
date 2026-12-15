@@ -180,7 +180,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.avatarFail": "Fotoğraf yüklenemedi",
     "panel.account.platforms": "Bağlı platformlar",
     "panel.account.platformsLead":
-      "Steam ve YouTube hesaplarını bağla; panellerde istatistiklerin görünsün.",
+      "Steam, Epic, Nintendo, Xbox, PlayStation ve YouTube hesaplarını bağla; panellerde istatistiklerin görünsün.",
     "panel.account.steam.title": "Steam",
     "panel.account.steam.desc":
       "Hesabını bağla; şu an ne oynadığın ve başarımların panelde görünsün.",
@@ -466,6 +466,34 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.psn.codePlaceholder": "Buraya yapıştır…",
     "panel.account.psn.privacyNote":
       "Bu kodu saklamıyoruz; yalnızca hesabını bağlamak için bir kez kullanıyoruz. İstediğin an bağlantıyı kaldırabilirsin.",
+    "panel.account.epic.title": "Epic Games",
+    "panel.account.epic.connect": "Epic bağla",
+    "panel.account.epic.disconnect": "Bağlantıyı kaldır",
+    "panel.account.epic.connected": "Bağlı",
+    "panel.account.epic.notConnected": "Bağlı değil",
+    "panel.account.epic.games": "Oyun",
+    "panel.account.epic.device": "Cihaz",
+    "panel.account.epic.openHub": "Epic hub’a git",
+    "panel.account.epic.unlinked": "Epic bağlantısı kaldırıldı",
+    "panel.account.epic.unlinkFail": "Epic bağlantısı kaldırılamadı",
+    "panel.account.epic.lead":
+      "Connector ile Epic kütüphaneni eşleştir; oyunlar ve süreler panele gelsin.",
+    "panel.account.epic.linkedHint":
+      "Kütüphane Platformlar → Epic’te. Bağlantıyı buradan veya hub’dan kaldırabilirsin.",
+    "panel.account.nintendo.title": "Nintendo",
+    "panel.account.nintendo.connect": "Nintendo bağla",
+    "panel.account.nintendo.disconnect": "Bağlantıyı kaldır",
+    "panel.account.nintendo.connected": "Bağlı",
+    "panel.account.nintendo.notConnected": "Bağlı değil",
+    "panel.account.nintendo.games": "Oyun",
+    "panel.account.nintendo.device": "Cihaz",
+    "panel.account.nintendo.openHub": "Nintendo hub’a git",
+    "panel.account.nintendo.unlinked": "Nintendo bağlantısı kaldırıldı",
+    "panel.account.nintendo.unlinkFail": "Nintendo bağlantısı kaldırılamadı",
+    "panel.account.nintendo.lead":
+      "Connector ile Nintendo hesabını eşleştir; Switch oyun geçmişin panele gelsin.",
+    "panel.account.nintendo.linkedHint":
+      "Kütüphane Platformlar → Nintendo’da. Bağlantıyı buradan veya hub’dan kaldırabilirsin.",
     "panel.psn.title": "PlayStation",
     "panel.psn.subtitle":
       "Oynadığın oyunlar ve kupa ilerlemen.",
@@ -858,6 +886,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.nintendo.libTitle": "Nintendo oynama geçmişi",
     "panel.nintendo.libGames": "Oyun",
     "panel.nintendo.libHours": "Saat",
+    "panel.nintendo.sortRecent": "Son oynanan",
+    "panel.nintendo.sortHours": "Süre",
+    "panel.nintendo.noAch": "Nintendo’da başarım yok",
+    "panel.nintendo.cardTop": "En çok",
+    "panel.nintendo.cardLast": "Son",
     "panel.import.comp.limit": "Companion senkronu bilgisayarının açık olmasını gerektirir ve web'den tetiklenemez. Bu veri cihazdan gelir, sunucu tarafından doğrulanmış sayılmaz.",
     "panel.import.comp.lastSeen": "son görülme",
     "panel.import.comp.revoke": "Cihazı iptal et",
@@ -1362,9 +1395,12 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.comparePsnLead": "PlayStation önde",
     "panel.home.compareXboxLead": "Xbox önde",
     "panel.home.compareEpicLead": "Epic önde",
+    "panel.home.compareNintendoLead": "Nintendo önde",
     "panel.home.compareTie": "Berabere",
     "panel.home.compareHint":
       "Değer tahmini mağaza fiyatına göre. Saatler platform ömür boyu toplamıdır.",
+    "panel.home.compareHintNintendo":
+      "Değer tahmini mağaza fiyatına göre (Nintendo eShop tahmini yok). Saatler ömür boyu toplamıdır.",
     "panel.home.demoSteam": "Steam demo",
     "panel.home.demoPsn": "PlayStation demo",
     "panel.home.demoYt": "YouTube demo",
@@ -1651,7 +1687,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.avatarFail": "Could not upload photo",
     "panel.account.platforms": "Linked platforms",
     "panel.account.platformsLead":
-      "Connect Steam and YouTube to show your stats on the panel.",
+      "Connect Steam, Epic, Nintendo, Xbox, PlayStation, and YouTube to show stats on the panel.",
     "panel.account.steam.title": "Steam",
     "panel.account.steam.desc":
       "Link your account to show what you’re playing and achievements on the panel.",
@@ -1937,6 +1973,34 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.psn.codePlaceholder": "Paste here…",
     "panel.account.psn.privacyNote":
       "We don’t store this code; it’s used once to link your account. You can unlink anytime.",
+    "panel.account.epic.title": "Epic Games",
+    "panel.account.epic.connect": "Connect Epic",
+    "panel.account.epic.disconnect": "Unlink",
+    "panel.account.epic.connected": "Connected",
+    "panel.account.epic.notConnected": "Not connected",
+    "panel.account.epic.games": "Games",
+    "panel.account.epic.device": "Device",
+    "panel.account.epic.openHub": "Open Epic hub",
+    "panel.account.epic.unlinked": "Epic unlinked",
+    "panel.account.epic.unlinkFail": "Could not unlink Epic",
+    "panel.account.epic.lead":
+      "Pair Epic via the Connector so your library and playtime show on the panel.",
+    "panel.account.epic.linkedHint":
+      "Library lives under Platforms → Epic. Unlink here or from the hub.",
+    "panel.account.nintendo.title": "Nintendo",
+    "panel.account.nintendo.connect": "Connect Nintendo",
+    "panel.account.nintendo.disconnect": "Unlink",
+    "panel.account.nintendo.connected": "Connected",
+    "panel.account.nintendo.notConnected": "Not connected",
+    "panel.account.nintendo.games": "Games",
+    "panel.account.nintendo.device": "Device",
+    "panel.account.nintendo.openHub": "Open Nintendo hub",
+    "panel.account.nintendo.unlinked": "Nintendo unlinked",
+    "panel.account.nintendo.unlinkFail": "Could not unlink Nintendo",
+    "panel.account.nintendo.lead":
+      "Pair Nintendo via the Connector so Switch play history shows on the panel.",
+    "panel.account.nintendo.linkedHint":
+      "Library lives under Platforms → Nintendo. Unlink here or from the hub.",
     "panel.psn.title": "PlayStation",
     "panel.psn.subtitle":
       "Played games and trophy progress.",
@@ -2329,6 +2393,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.nintendo.libTitle": "Nintendo play history",
     "panel.nintendo.libGames": "Games",
     "panel.nintendo.libHours": "Hours",
+    "panel.nintendo.sortRecent": "Recently played",
+    "panel.nintendo.sortHours": "Playtime",
+    "panel.nintendo.noAch": "No achievements on Nintendo",
+    "panel.nintendo.cardTop": "Most played",
+    "panel.nintendo.cardLast": "Last",
     "panel.import.comp.limit": "Companion sync needs your computer to be on and cannot be triggered from the web. This data comes from the device and is not server-verified.",
     "panel.import.comp.lastSeen": "last seen",
     "panel.import.comp.revoke": "Revoke device",
@@ -2834,9 +2903,12 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.comparePsnLead": "PlayStation leads",
     "panel.home.compareXboxLead": "Xbox leads",
     "panel.home.compareEpicLead": "Epic leads",
+    "panel.home.compareNintendoLead": "Nintendo leads",
     "panel.home.compareTie": "Tied",
     "panel.home.compareHint":
       "Value is store-price estimate. Hours are lifetime totals per platform.",
+    "panel.home.compareHintNintendo":
+      "Value is store-price estimate (no Nintendo eShop estimate yet). Hours are lifetime totals.",
     "panel.home.demoSteam": "Steam demo",
     "panel.home.demoPsn": "PlayStation demo",
     "panel.home.demoYt": "YouTube demo",

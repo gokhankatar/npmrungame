@@ -24,12 +24,36 @@ export interface NintendoPlayHistoryRaw {
   [k: string]: unknown;
 }
 
+/** Demo / deneyim sürümü — kütüphanede gösterme (app/utils ile aynı kural) */
+export function isNintendoDemoTitle(title: string): boolean {
+  const t = String(title || "")
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "");
+  return (
+    /\bdemo\b/.test(t) ||
+    t.includes("demo version") ||
+    t.includes("(demo)") ||
+    t.includes("【demo】") ||
+    t.includes("体験版") ||
+    t.includes("デモ")
+  );
+}
+
 export function mapNintendoSystem(raw: unknown): { system: NintendoSystem; raw: string } {
   const r = typeof raw === "string" ? raw.trim() : "";
-  const l = r.toLowerCase().replace(/\s+/g, " ");
-  if (l === "nintendo switch 2" || l === "switch 2" || l === "switch2") return { system: "switch2", raw: r };
-  if (l === "nintendo switch" || l === "switch") return { system: "switch", raw: r };
-  // Bilinmeyen değeri tahmin etme, ham halini koru
+  const l = r
+    .toLowerCase()
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/™|®/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+  // API bazen "Nintendo Switch™", "SWITCH 2", "NX" / "HAC" gönderir
+  if (/switch\s*2|switch2/.test(l)) return { system: "switch2", raw: r };
+  if (l.includes("switch") || l === "nx" || l === "hac" || l === "oled") {
+    return { system: "switch", raw: r };
+  }
   return { system: "unknown", raw: r };
 }
 
@@ -65,6 +89,10 @@ export function normalizeNintendoHistory(
     const title = typeof t?.titleName === "string" ? t.titleName.trim() : "";
     if (!titleId || !title) {
       bump(rejected, "missing_id_or_title");
+      continue;
+    }
+    if (isNintendoDemoTitle(title)) {
+      bump(rejected, "demo");
       continue;
     }
     const sys = mapNintendoSystem(t.platform ?? t.deviceType);

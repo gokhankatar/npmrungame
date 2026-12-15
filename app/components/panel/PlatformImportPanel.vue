@@ -266,8 +266,8 @@ async function disconnectAll() {
 const capLabel = (v?: string) =>
   v ? tx(`panel.import.cap.${v}`) : tx("panel.import.cap.unknown");
 
-const showEpicHub = computed(
-  () => !isNintendo.value && !!status.value?.companion?.enabled && imp.games.value.length > 0
+const showLibraryHub = computed(
+  () => !!status.value?.companion?.enabled && imp.games.value.length > 0
 );
 const syncText = computed(() =>
   conn.value
@@ -544,8 +544,8 @@ const dateTime = (ms: number) =>
       <p v-else class="pip-muted">{{ tx("panel.import.comp.disabled") }}</p>
     </section>
 
-    <!-- Bağlıyken: büyük kart yok, ayarlar kapalı küçük bir bölümde -->
-    <details v-if="conn && status?.companion?.enabled && !showEpicHub" class="pip-more pip-manage">
+    <!-- Bağlıyken hub yoksa: ayarlar küçük bölümde -->
+    <details v-if="conn && status?.companion?.enabled && !showLibraryHub" class="pip-more pip-manage">
       <summary>
         <v-icon icon="mdi-cog-outline" size="16" />
         {{ tx("panel.import.comp.connected") }} · {{ syncText }}
@@ -560,8 +560,13 @@ const dateTime = (ms: number) =>
       />
     </details>
 
-    <!-- Özet -->
-    <EpicLibraryHub v-if="showEpicHub" :games="imp.games.value" :sync-text="conn ? syncText : ''">
+    <!-- Epic / Nintendo: Xbox/PSN tarzı kapaklı hub -->
+    <EpicLibraryHub
+      v-if="showLibraryHub"
+      :platform="isNintendo ? 'nintendo' : 'epic'"
+      :games="imp.games.value"
+      :sync-text="conn ? syncText : ''"
+    >
       <template v-if="conn" #manage>
         <PlatformManage
           :platform="platform"
@@ -575,7 +580,7 @@ const dateTime = (ms: number) =>
     </EpicLibraryHub>
 
     <section
-      v-if="(isNintendo || !status?.companion?.enabled) && (imp.games.value.length || !status?.companion?.enabled)"
+      v-if="!showLibraryHub && (imp.games.value.length || !status?.companion?.enabled)"
       class="pip-stats"
       aria-label="stats"
     >
@@ -708,9 +713,9 @@ const dateTime = (ms: number) =>
     </section>
     </details>
 
-    <!-- Kütüphane (companion açıkken yalnızca veri varsa) -->
+    <!-- Kütüphane tablosu (hub yokken / manuel içe aktarma) -->
     <section
-      v-if="(isNintendo || !status?.companion?.enabled) && (imp.games.value.length || !status?.companion?.enabled)"
+      v-if="!showLibraryHub && (imp.games.value.length || !status?.companion?.enabled)"
       class="pip-card"
     >
       <div class="pip-lib-head">

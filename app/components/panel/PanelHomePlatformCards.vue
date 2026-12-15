@@ -94,7 +94,7 @@ const ytColClass = computed(() => {
 
 const ytIsWide = computed(() => ytColClass.value.includes("phpc-card--yt-wide"));
 
-type ComparePlat = "steam" | "epic" | "psn" | "xbox";
+type ComparePlat = "steam" | "epic" | "psn" | "xbox" | "nintendo";
 
 /** En az 2 bağlı platform → değer / saat karşılaştırması */
 const comparePlatforms = computed(() => {
@@ -103,8 +103,13 @@ const comparePlatforms = computed(() => {
   if (showEpicCard.value) list.push("epic");
   if (showPsnCard.value) list.push("psn");
   if (showXboxCard.value) list.push("xbox");
+  if (showNintendoCard.value) list.push("nintendo");
   return list;
 });
+/** Kütüphane değeri: Nintendo eShop fiyat tahmini yok → değer blokunda yok */
+const valueComparePlatforms = computed(() =>
+  comparePlatforms.value.filter((p) => p !== "nintendo")
+);
 const showPlatformCompare = computed(() => comparePlatforms.value.length >= 2);
 const compareHasXbox = computed(() =>
   comparePlatforms.value.includes("xbox")
@@ -116,6 +121,9 @@ const compareHasPsn = computed(() => comparePlatforms.value.includes("psn"));
 const compareHasSteam = computed(() =>
   comparePlatforms.value.includes("steam")
 );
+const compareHasNintendo = computed(() =>
+  comparePlatforms.value.includes("nintendo")
+);
 const compareTitleText = computed(() =>
   comparePlatforms.value
     .map((p) =>
@@ -125,7 +133,9 @@ const compareTitleText = computed(() =>
           ? "Epic"
           : p === "psn"
             ? "PlayStation"
-            : "Xbox"
+            : p === "nintendo"
+              ? "Nintendo"
+              : "Xbox"
     )
     .join(" ↔ ")
 );
@@ -942,6 +952,55 @@ const nintendoHours = computed(() => {
   }
   return Math.round(sec / 3600);
 });
+/** En çok oynanan + son oynanan — kartı Xbox/PSN kadar dolu hissettirir */
+const nintendoTopGame = computed(() => {
+  let best: { title: string; hours: number; img: string | null } | null = null;
+  for (const g of nintendoImp.games.value) {
+    const sec = Number(g.playtimeSeconds);
+    if (!Number.isFinite(sec) || sec <= 0) continue;
+    const hours = Math.round(sec / 3600);
+    if (!best || hours > best.hours) {
+      best = {
+        title: String(g.title || "").trim(),
+        hours,
+        img: g.imageUrl || null,
+      };
+    }
+  }
+  return best?.title ? best : null;
+});
+const nintendoLastPlayed = computed(() => {
+  const dates = nintendoImp.games.value
+    .map((g) => String(g.lastPlayedDate || "").trim())
+    .filter(Boolean)
+    .sort();
+  const iso = dates[dates.length - 1] || "";
+  if (!iso) return "";
+  const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("tr-TR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+});
+const nintendoRecent = computed(() => {
+  return [...nintendoImp.games.value]
+    .filter((g) => String(g.lastPlayedDate || "").trim())
+    .sort((a, b) =>
+      String(b.lastPlayedDate).localeCompare(String(a.lastPlayedDate))
+    )
+    .slice(0, 3)
+    .map((g) => ({
+      title: String(g.title || "").trim(),
+      img: g.imageUrl || null,
+      hours:
+        g.playtimeSeconds && g.playtimeSeconds > 0
+          ? Math.round(g.playtimeSeconds / 3600)
+          : 0,
+    }))
+    .filter((g) => g.title);
+});
 const nintendoBusy = computed(
   () => showNintendoCard.value && nintendoLoading.value
 );
@@ -986,33 +1045,35 @@ function sharePcts(parts: number[]) {
   return raw;
 }
 
+const epicHoursTotal = computed(() => Number(epicHours.value || 0));
+const nintendoHoursTotal = computed(() => Number(nintendoHours.value || 0));
+
+function hoursForPlat(p: ComparePlat) {
+  if (p === "steam") return steamHoursTotal.value;
+  if (p === "epic") return epicHoursTotal.value;
+  if (p === "psn") return psnHoursTotal.value;
+  if (p === "nintendo") return nintendoHoursTotal.value;
+  return xboxHoursTotal.value;
+}
+
 const hoursCompareTotal = computed(() => {
   let t = 0;
-  if (compareHasSteam.value) t += steamHoursTotal.value;
-  if (compareHasPsn.value) t += psnHoursTotal.value;
-  if (compareHasXbox.value) t += xboxHoursTotal.value;
-  if (compareHasEpic.value) t += epicHoursTotal.value;
+  for (const p of comparePlatforms.value) t += hoursForPlat(p);
   return t;
+});
+
+const emptyPlatMap = (): Record<ComparePlat, number> => ({
+  steam: 0,
+  epic: 0,
+  psn: 0,
+  xbox: 0,
+  nintendo: 0,
 });
 
 const hoursPctByPlat = computed(() => {
   const plats = comparePlatforms.value;
-  const parts = plats.map((p) =>
-    p === "steam"
-      ? steamHoursTotal.value
-      : p === "epic"
-        ? epicHoursTotal.value
-        : p === "psn"
-          ? psnHoursTotal.value
-          : xboxHoursTotal.value
-  );
-  const pcts = sharePcts(parts);
-  const map: Record<ComparePlat, number> = {
-    steam: 0,
-    epic: 0,
-    psn: 0,
-    xbox: 0,
-  };
+  const pcts = sharePcts(plats.map(hoursForPlat));
+  const map = emptyPlatMap();
   plats.forEach((p, i) => {
     map[p] = pcts[i] || 0;
   });
@@ -1023,7 +1084,7 @@ const steamHoursPct = computed(() => hoursPctByPlat.value.steam);
 const psnHoursPct = computed(() => hoursPctByPlat.value.psn);
 const xboxHoursPct = computed(() => hoursPctByPlat.value.xbox);
 const epicHoursPct = computed(() => hoursPctByPlat.value.epic);
-const epicHoursTotal = computed(() => Number(epicHours.value || 0));
+const nintendoHoursPct = computed(() => hoursPctByPlat.value.nintendo);
 
 const steamValueTryCents = computed(() => libraryValue.value.totalFinalTry);
 const psnValueTryCents = computed(() => psnValue.value.totalFinalTry);
@@ -1042,33 +1103,24 @@ const epicCompareCents = computed(() =>
   compareCents(epicValue.value.totalFinalTry)
 );
 
+function valueCentsForPlat(p: ComparePlat) {
+  if (p === "steam") return steamCompareCents.value || 0;
+  if (p === "epic") return epicCompareCents.value || 0;
+  if (p === "psn") return psnCompareCents.value || 0;
+  if (p === "xbox") return xboxCompareCents.value || 0;
+  return 0; // nintendo: eShop tahmini yok
+}
+
 const valueCompareTotal = computed(() => {
   let t = 0;
-  if (compareHasSteam.value) t += steamCompareCents.value || 0;
-  if (compareHasPsn.value) t += psnCompareCents.value || 0;
-  if (compareHasXbox.value) t += xboxCompareCents.value || 0;
-  if (compareHasEpic.value) t += epicCompareCents.value || 0;
+  for (const p of valueComparePlatforms.value) t += valueCentsForPlat(p);
   return t;
 });
 
 const valuePctByPlat = computed(() => {
-  const plats = comparePlatforms.value;
-  const parts = plats.map((p) =>
-    p === "steam"
-      ? steamCompareCents.value || 0
-      : p === "epic"
-        ? epicCompareCents.value || 0
-        : p === "psn"
-          ? psnCompareCents.value || 0
-          : xboxCompareCents.value || 0
-  );
-  const pcts = sharePcts(parts);
-  const map: Record<ComparePlat, number> = {
-    steam: 0,
-    epic: 0,
-    psn: 0,
-    xbox: 0,
-  };
+  const plats = valueComparePlatforms.value;
+  const pcts = sharePcts(plats.map(valueCentsForPlat));
+  const map = emptyPlatMap();
   plats.forEach((p, i) => {
     map[p] = pcts[i] || 0;
   });
@@ -1082,33 +1134,42 @@ const epicValuePct = computed(() => valuePctByPlat.value.epic);
 
 /** Karşılaştırmada büyükten küçüğe sıra: platform → 0,1,2… (eşitlikte sabit sıra) */
 function rankMap(
-  scores: Record<ComparePlat, number>
+  scores: Record<ComparePlat, number>,
+  plats: ComparePlat[]
 ): Record<ComparePlat, number> {
-  const plats = [...comparePlatforms.value].sort(
+  const sorted = [...plats].sort(
     (a, b) => (scores[b] || 0) - (scores[a] || 0)
   );
-  const out: Record<ComparePlat, number> = { steam: 0, epic: 0, psn: 0, xbox: 0 };
-  plats.forEach((p, i) => {
+  const out = emptyPlatMap();
+  sorted.forEach((p, i) => {
     out[p] = i;
   });
   return out;
 }
 
 const hoursRank = computed(() =>
-  rankMap({
-    steam: steamHoursTotal.value,
-    epic: epicHoursTotal.value,
-    psn: psnHoursTotal.value,
-    xbox: xboxHoursTotal.value,
-  })
+  rankMap(
+    {
+      steam: steamHoursTotal.value,
+      epic: epicHoursTotal.value,
+      psn: psnHoursTotal.value,
+      xbox: xboxHoursTotal.value,
+      nintendo: nintendoHoursTotal.value,
+    },
+    comparePlatforms.value
+  )
 );
 const valueRank = computed(() =>
-  rankMap({
-    steam: steamCompareCents.value || 0,
-    epic: epicCompareCents.value || 0,
-    psn: psnCompareCents.value || 0,
-    xbox: xboxCompareCents.value || 0,
-  })
+  rankMap(
+    {
+      steam: steamCompareCents.value || 0,
+      epic: epicCompareCents.value || 0,
+      psn: psnCompareCents.value || 0,
+      xbox: xboxCompareCents.value || 0,
+      nintendo: 0,
+    },
+    valueComparePlatforms.value
+  )
 );
 /** CSS order (çift sayılar; toplam etiketi iki öğe arasına girsin diye) */
 function cmpOrder(map: Record<ComparePlat, number>, p: ComparePlat) {
@@ -1148,6 +1209,7 @@ const hoursLeader = computed(() =>
     psn: compareHasPsn.value ? psnHoursTotal.value : null,
     xbox: compareHasXbox.value ? xboxHoursTotal.value : null,
     epic: compareHasEpic.value ? epicHoursTotal.value : null,
+    nintendo: compareHasNintendo.value ? nintendoHoursTotal.value : null,
   })
 );
 
@@ -1165,6 +1227,7 @@ function compareLeaderLabel(lead: ComparePlat | "tie") {
   if (lead === "steam") return tx("panel.home.compareSteamLead");
   if (lead === "psn") return tx("panel.home.comparePsnLead");
   if (lead === "epic") return tx("panel.home.compareEpicLead");
+  if (lead === "nintendo") return tx("panel.home.compareNintendoLead");
   return tx("panel.home.compareXboxLead");
 }
 
@@ -1174,7 +1237,8 @@ const compareBusy = computed(
     ((compareHasSteam.value && steamBusy.value) ||
       (compareHasPsn.value && psnBusy.value) ||
       (compareHasXbox.value && xboxBusy.value) ||
-      (compareHasEpic.value && epicBusy.value))
+      (compareHasEpic.value && epicBusy.value) ||
+      (compareHasNintendo.value && nintendoBusy.value))
 );
 
 /** Bağlı platformların tahmini toplam kütüphane değeri */
@@ -1853,6 +1917,17 @@ watch(
             {{ nintendoHours.toLocaleString("tr-TR") }}
             <span class="phpc-card__unit">{{ tx("panel.nintendo.libHours") }}</span>
           </p>
+          <p v-if="nintendoTopGame || nintendoLastPlayed" class="phpc-card__persona">
+            <template v-if="nintendoTopGame">
+              {{ nintendoTopGame.title }}
+              <template v-if="nintendoTopGame.hours">
+                · {{ nintendoTopGame.hours.toLocaleString("tr-TR") }}
+                {{ tx("panel.nintendo.libHours") }}
+              </template>
+            </template>
+            <template v-if="nintendoTopGame && nintendoLastPlayed"> · </template>
+            <template v-if="nintendoLastPlayed">{{ nintendoLastPlayed }}</template>
+          </p>
           <ul class="phpc-stats">
             <li>
               <span
@@ -1862,7 +1937,42 @@ watch(
               >
               <strong>{{ nintendoGames }}</strong>
             </li>
+            <li v-if="nintendoTopGame">
+              <span
+                ><v-icon icon="mdi-fire" size="14" />{{
+                  tx("panel.nintendo.cardTop")
+                }}</span
+              >
+              <strong>{{ nintendoTopGame.hours.toLocaleString("tr-TR") }}</strong>
+            </li>
+            <li v-if="nintendoLastPlayed">
+              <span
+                ><v-icon icon="mdi-calendar-clock" size="14" />{{
+                  tx("panel.nintendo.cardLast")
+                }}</span
+              >
+              <strong>{{ nintendoLastPlayed }}</strong>
+            </li>
           </ul>
+          <div v-if="nintendoRecent.length" class="phpc-nintendo-recent">
+            <span
+              v-for="(g, i) in nintendoRecent"
+              :key="`${g.title}-${i}`"
+              class="phpc-nintendo-recent__item"
+              :title="g.title"
+            >
+              <img
+                v-if="g.img"
+                :src="g.img"
+                :alt="g.title"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
+              <span v-else class="phpc-nintendo-recent__ph" aria-hidden="true">
+                <v-icon icon="mdi-nintendo-switch" size="14" />
+              </span>
+            </span>
+          </div>
         </template>
       </NuxtLink>
 
@@ -2025,8 +2135,8 @@ watch(
           <div
             class="phpc-cmp__sides"
             :class="{
-              'phpc-cmp__sides--3': comparePlatforms.length === 3,
-              'phpc-cmp__sides--4': comparePlatforms.length >= 4,
+              'phpc-cmp__sides--3': valueComparePlatforms.length === 3,
+              'phpc-cmp__sides--4': valueComparePlatforms.length >= 4,
             }"
           >
             <div
@@ -2145,7 +2255,8 @@ watch(
             class="phpc-cmp__sides"
             :class="{
               'phpc-cmp__sides--3': comparePlatforms.length === 3,
-              'phpc-cmp__sides--4': comparePlatforms.length >= 4,
+              'phpc-cmp__sides--4': comparePlatforms.length === 4,
+              'phpc-cmp__sides--5': comparePlatforms.length >= 5,
             }"
           >
             <div
@@ -2212,6 +2323,22 @@ watch(
               </strong>
               <em>%{{ xboxHoursPct }}</em>
             </div>
+            <div
+              v-if="compareHasNintendo"
+              class="phpc-cmp__side phpc-cmp__side--nintendo"
+              :class="{ 'phpc-cmp__side--win': hoursLeader === 'nintendo' }"
+              :style="cmpOrder(hoursRank, 'nintendo')"
+            >
+              <span class="phpc-cmp__plat">
+                <v-icon icon="mdi-nintendo-switch" size="16" />
+                Nintendo
+              </span>
+              <strong>
+                {{ nintendoHoursTotal.toLocaleString("tr-TR") }}
+                <small>{{ tx("panel.home.compareHoursUnit") }}</small>
+              </strong>
+              <em>%{{ nintendoHoursPct }}</em>
+            </div>
           </div>
           <div class="phpc-cmp__bar" aria-hidden="true">
             <i
@@ -2233,6 +2360,11 @@ watch(
               v-if="compareHasXbox"
               class="phpc-cmp__bar-xbox"
               :style="{ width: `${xboxHoursPct}%`, ...cmpOrder(hoursRank, 'xbox') }"
+            />
+            <i
+              v-if="compareHasNintendo"
+              class="phpc-cmp__bar-nintendo"
+              :style="{ width: `${nintendoHoursPct}%`, ...cmpOrder(hoursRank, 'nintendo') }"
             />
           </div>
           <div class="phpc-cmp__legend">
@@ -2257,10 +2389,20 @@ watch(
               :style="cmpOrder(hoursRank, 'xbox')"
               ><i />Xbox %{{ xboxHoursPct }}</span
             >
+            <span v-if="compareHasNintendo" class="phpc-cmp__legend--nintendo"
+              :style="cmpOrder(hoursRank, 'nintendo')"
+              ><i />Nintendo %{{ nintendoHoursPct }}</span
+            >
           </div>
         </section>
 
-        <p class="phpc-cmp__hint">{{ tx("panel.home.compareHint") }}</p>
+        <p class="phpc-cmp__hint">
+          {{
+            compareHasNintendo
+              ? tx("panel.home.compareHintNintendo")
+              : tx("panel.home.compareHint")
+          }}
+        </p>
       </template>
     </article>
   </section>
@@ -3269,6 +3411,34 @@ watch(
   font-weight: 700;
   opacity: 0.75;
 }
+.phpc-nintendo-recent {
+  display: flex;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+.phpc-nintendo-recent__item {
+  display: block;
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 0.55rem;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: rgb(0 0 0 / 0.25);
+  flex: none;
+}
+.phpc-nintendo-recent__item img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.phpc-nintendo-recent__ph {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: #ff6b7a;
+}
 
 .phpc-cmp {
   margin-top: 0.85rem;
@@ -3387,6 +3557,12 @@ watch(
   color: #34d399;
 }
 
+.phpc-cmp__leader[data-lead="nintendo"] {
+  border-color: rgba(230, 0, 18, 0.5);
+  background: rgba(230, 0, 18, 0.14);
+  color: #ff8a95;
+}
+
 .phpc-cmp__leader[data-lead="tie"] {
   border-color: rgba(167, 139, 250, 0.4);
   background: rgba(167, 139, 250, 0.12);
@@ -3407,8 +3583,19 @@ watch(
   grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
+.phpc-cmp__sides--5 {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+
+@media (max-width: 1100px) {
+  .phpc-cmp__sides--5 {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 960px) {
-  .phpc-cmp__sides--4 {
+  .phpc-cmp__sides--4,
+  .phpc-cmp__sides--5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
@@ -3442,16 +3629,33 @@ watch(
   background: rgba(167, 139, 250, 0.1);
 }
 
+.phpc-cmp__side--nintendo.phpc-cmp__side--win {
+  border-color: rgba(230, 0, 18, 0.5);
+  background: rgba(230, 0, 18, 0.1);
+}
+
 .phpc-cmp__side.phpc-cmp__side--epic strong {
   color: #c4b5fd;
+}
+
+.phpc-cmp__side.phpc-cmp__side--nintendo strong {
+  color: #ff8a95;
 }
 
 .phpc-cmp__bar-epic {
   background: linear-gradient(90deg, #6d28d9, #a78bfa);
 }
 
+.phpc-cmp__bar-nintendo {
+  background: linear-gradient(90deg, #b00010, #e60012);
+}
+
 .phpc-cmp__legend--epic i {
   background: #a78bfa;
+}
+
+.phpc-cmp__legend--nintendo i {
+  background: #e60012;
 }
 
 .phpc-cmp__side--xbox.phpc-cmp__side--win {
@@ -3582,7 +3786,8 @@ watch(
 @media (max-width: 720px) {
   .phpc-cmp__sides,
   .phpc-cmp__sides--3,
-  .phpc-cmp__sides--4 {
+  .phpc-cmp__sides--4,
+  .phpc-cmp__sides--5 {
     grid-template-columns: 1fr;
   }
 }

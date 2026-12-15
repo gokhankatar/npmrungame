@@ -34,6 +34,15 @@
 - `scripts/add-release-note.mjs` `releaseNotes.ts` yolunu kullanıyor; taşınırsa script de güncellenmeli.
 - Tek seferde değil, klasör klasör taşı ve her adımda build al.
 
+## Connector — sürüm / kurulum kontrolü (sonraki aşama)
+
+İlgili sayfalarda (Epic / Nintendo hub, PlatformImportPanel, hesap ayarları bağlı platformlar, belki Özet kartları) Connector’ın kullanıcı PC’sinde **yok** veya **eski sürüm** olup olmadığını kontrol et; kullanıcıya uyarı çıkar.
+
+- [ ] Connector sürümünü / kurulu olup olmadığını algıla (deep-link ping, localhost health, veya Connector’ın raporladığı `appVersion` ile GitHub/latest karşılaştırma)
+- [ ] Eski veya eksikse banner/modal: “Connector uygulamasını güncellemeniz gerekiyor”
+- [ ] Butona tıklanınca: eski Connector’ı kaldırıp yenisini indirip kurabilme (uninstall + `/api/connector/download` → Setup)
+- [ ] Uyarıyı yalnızca Connector gereken platformlarda (Epic / Nintendo) ve gerçekten sorun varken göster; gereksiz spam yok
+
 ## Güvenlik
 
 - [ ] `registered_users` içindeki PSN/Xbox/YouTube token'larını `registered_users/{uid}/private/...` alt koleksiyonuna taşı, sonra `firestore.rules` içinde `registered_users` okumasını `signedIn()` yap (landing'deki misafir okumasını `site_settings` veya public bir özet dokümanına çevir).
