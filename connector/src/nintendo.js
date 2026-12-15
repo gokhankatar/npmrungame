@@ -11,7 +11,8 @@ const REDIRECT_URI = `npf${CLIENT_ID}://auth`;
 const ACCOUNTS_URL = "https://accounts.nintendo.com";
 const APP_URL = "https://app-api.znej.nintendo.com";
 const USER_AGENT = "com.nintendo.znej/3.0.3 (iOS/26.0.1)";
-const DEFAULT_LOCALE = "tr-TR";
+/** ZNEJ: Gentry-Locale zorunlu; tr-TR gibi desteklenmeyen değer 400 döndürür */
+const DEFAULT_LOCALE = "en-US";
 
 function b64url(buf) {
   return Buffer.from(buf)
@@ -128,53 +129,62 @@ async function deriveAccessToken(sessionToken) {
   };
 }
 
+async function requestPlayHistories(bearer, locale) {
+  const res = await fetch(`${APP_URL}/api/v2.0/users/me/play_histories`, {
+    method: "GET",
+    headers: nintendoHeaders({
+      Authorization: `Bearer ${bearer}`,
+      // nintendo-go: yoksa API 400; isim Go ile aynı
+      "Gentry-Locale": locale,
+    }),
+    signal: AbortSignal.timeout(45_000),
+  });
+  const text = await res.text();
+  let json = {};
+  try {
+    json = JSON.parse(text);
+  } catch {}
+  return { res, text, json };
+}
+
 /**
  * Play history. hiddenTitleList bilinçli olarak atılır.
  * Dönüş: { playHistories, recentPlayHistories }
  */
 async function fetchPlayHistories(sessionToken, { locale = DEFAULT_LOCALE } = {}) {
   const tok = await deriveAccessToken(sessionToken);
-  const headers = nintendoHeaders({
-    Authorization: `Bearer ${tok.accessToken}`,
-    "Gentry-Locale": locale,
-  });
-  let res = await fetch(`${APP_URL}/api/v2.0/users/me/play_histories`, {
-    method: "GET",
-    headers,
-    signal: AbortSignal.timeout(45_000),
-  });
-  // nintendo-go: access başarısızsa id_token ile bir kez dene
-  if (!res.ok && tok.idToken) {
-    res = await fetch(`${APP_URL}/api/v2.0/users/me/play_histories`, {
-      method: "GET",
-      headers: nintendoHeaders({
-        Authorization: `Bearer ${tok.idToken}`,
-        "Gentry-Locale": locale,
-      }),
-      signal: AbortSignal.timeout(45_000),
-    });
+  const locales = [...new Set([locale || DEFAULT_LOCALE, "en-US", "en-GB", "ja-JP"])];
+  // access + id_token (nintendo-go: id_token yedek; bazı hesaplarda tersi gerekir)
+  const bearers = [tok.accessToken, tok.idToken].filter(Boolean);
+
+  let lastStatus = 0;
+  let lastBody = "";
+  for (const loc of locales) {
+    for (const bearer of bearers) {
+      const { res, text, json } = await requestPlayHistories(bearer, loc);
+      lastStatus = res.status;
+      lastBody = String(text || "").slice(0, 160);
+      if (!res.ok) continue;
+      if (!Array.isArray(json.playHistories)) {
+        throw new Error("Nintendo geçmişi beklenmeyen biçimde");
+      }
+      return {
+        playHistories: json.playHistories,
+        recentPlayHistories: Array.isArray(json.recentPlayHistories)
+          ? json.recentPlayHistories
+          : [],
+      };
+    }
   }
-  const text = await res.text();
-  let json = {};
-  try {
-    json = JSON.parse(text);
-  } catch {}
-  if (!res.ok) {
-    throw new Error(
-      res.status === 401 || res.status === 403
-        ? "Nintendo oturumu geçersiz. Yeniden giriş yap."
-        : `Nintendo geçmişi ${res.status}`
-    );
+
+  if (lastStatus === 401 || lastStatus === 403) {
+    throw new Error("Nintendo oturumu geçersiz. Yeniden giriş yap.");
   }
-  if (!Array.isArray(json.playHistories)) {
-    throw new Error("Nintendo geçmişi beklenmeyen biçimde");
-  }
-  return {
-    playHistories: json.playHistories,
-    recentPlayHistories: Array.isArray(json.recentPlayHistories)
-      ? json.recentPlayHistories
-      : [],
-  };
+  throw new Error(
+    lastStatus
+      ? `Nintendo geçmişi ${lastStatus}${lastBody ? `: ${lastBody}` : ""}`
+      : "Nintendo geçmişi alınamadı"
+  );
 }
 
 /** Eski tek-Epic connector.json → çok platform şeması */
