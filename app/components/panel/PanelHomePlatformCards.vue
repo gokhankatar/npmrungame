@@ -51,10 +51,10 @@ const showXboxCard = computed(() => xboxLinked.value);
  * Steam+Xbox → üstte half/half, PSN altta full
  * Steam+PSN (Xbox yok) → half; vb.
  */
-type CardKey = "steam" | "epic" | "xbox" | "psn" | "yt";
+type CardKey = "steam" | "epic" | "xbox" | "psn" | "nintendo" | "yt";
 
 /**
- * Sıra (2 sütun): Steam | Epic, Xbox | PSN, YouTube.
+ * Sıra (2 sütun): Steam | Epic, Xbox | PSN, Nintendo | YouTube.
  * Bağlı kartlar bu sırayla çiftlenir; tek kalan son kart tam genişlik olur.
  */
 const orderedCards = computed<CardKey[]>(() => {
@@ -63,6 +63,7 @@ const orderedCards = computed<CardKey[]>(() => {
   if (showEpicCard.value) out.push("epic");
   if (showXboxCard.value) out.push("xbox");
   if (showPsnCard.value) out.push("psn");
+  if (showNintendoCard.value) out.push("nintendo");
   if (showYtCard.value) out.push("yt");
   return out;
 });
@@ -81,6 +82,7 @@ const steamColClass = computed(() => colClassFor("steam"));
 const epicColClass = computed(() => colClassFor("epic"));
 const psnColClass = computed(() => colClassFor("psn"));
 const xboxColClass = computed(() => colClassFor("xbox"));
+const nintendoColClass = computed(() => colClassFor("nintendo"));
 const ytColClass = computed(() => {
   const base = colClassFor("yt");
   if (!base) return "";
@@ -919,6 +921,44 @@ watch(
   () => epicImp.uid.value,
   (id) => {
     if (id) void loadEpicLib();
+  },
+  { immediate: true }
+);
+
+/* ── Nintendo (companion ZNEJ) ── */
+const nintendoImp = usePlatformImport("nintendo");
+const nintendoLoading = ref(false);
+const showNintendoCard = computed(() => nintendoImp.games.value.length > 0);
+const nintendoGames = computed(() => {
+  const s = new Set<string>();
+  for (const g of nintendoImp.games.value) s.add(g.externalGameId || g.title);
+  return s.size;
+});
+const nintendoHours = computed(() => {
+  let sec = 0;
+  for (const g of nintendoImp.games.value) {
+    const n = Number(g.playtimeSeconds);
+    if (Number.isFinite(n) && n > 0) sec += n;
+  }
+  return Math.round(sec / 3600);
+});
+const nintendoBusy = computed(
+  () => showNintendoCard.value && nintendoLoading.value
+);
+async function loadNintendoLib() {
+  nintendoLoading.value = true;
+  try {
+    await nintendoImp.load();
+  } catch (err) {
+    console.warn("[nintendo] home card load failed", err);
+  } finally {
+    nintendoLoading.value = false;
+  }
+}
+watch(
+  () => nintendoImp.uid.value,
+  (id) => {
+    if (id) void loadNintendoLib();
   },
   { immediate: true }
 );
@@ -1772,6 +1812,60 @@ watch(
         </template>
       </NuxtLink>
 
+      <!-- Nintendo (companion ZNEJ) -->
+      <NuxtLink
+        v-if="showNintendoCard"
+        to="/dashboard/platforms/nintendo"
+        class="phpc-card phpc-card--nintendo"
+        :class="nintendoColClass"
+      >
+        <span class="phpc-card__bg" aria-hidden="true">
+          <v-icon class="phpc-card__wm" icon="mdi-nintendo-switch" size="190" />
+        </span>
+        <div class="phpc-card__head">
+          <div class="phpc-card__title">
+            <span class="phpc-card__ico phpc-card__ico--nintendo">
+              <v-icon icon="mdi-nintendo-switch" size="18" />
+            </span>
+            <div>
+              <h3>{{ tx("panel.nintendo.libTitle") }}</h3>
+            </div>
+          </div>
+          <div class="phpc-card__head-end">
+            <span class="phpc-card__av phpc-card__av--nintendo-fb" aria-hidden="true">
+              <v-icon icon="mdi-nintendo-switch" size="18" />
+            </span>
+          </div>
+        </div>
+
+        <div
+          v-if="nintendoBusy"
+          class="phpc-skel"
+          aria-busy="true"
+          aria-label="Loading"
+        >
+          <span class="phpc-skel__shine" />
+          <i class="phpc-skel__big" />
+          <div class="phpc-skel__pills"><i /><i /></div>
+        </div>
+        <template v-else>
+          <p class="phpc-card__big phpc-card__big--nintendo">
+            {{ nintendoHours.toLocaleString("tr-TR") }}
+            <span class="phpc-card__unit">{{ tx("panel.nintendo.libHours") }}</span>
+          </p>
+          <ul class="phpc-stats">
+            <li>
+              <span
+                ><v-icon icon="mdi-gamepad-variant-outline" size="14" />{{
+                  tx("panel.nintendo.libGames")
+                }}</span
+              >
+              <strong>{{ nintendoGames }}</strong>
+            </li>
+          </ul>
+        </template>
+      </NuxtLink>
+
       <!-- YouTube -->
       <NuxtLink
         v-if="showYtCard"
@@ -2296,8 +2390,11 @@ watch(
 .phpc-card--psn {
   order: 4;
 }
-.phpc-card--yt {
+.phpc-card--nintendo {
   order: 5;
+}
+.phpc-card--yt {
+  order: 6;
 }
 
 .phpc-card {
@@ -2345,6 +2442,10 @@ watch(
 .phpc-card--psn {
   --bg-a: 94 179 255;
   --bg-b: 0 55 145;
+}
+.phpc-card--nintendo {
+  --bg-a: 230 0 18;
+  --bg-b: 140 0 20;
 }
 
 /* içerik filigranın üstünde (flex çocuklarında z-index çalışır) */
@@ -3126,6 +3227,47 @@ watch(
 
 .phpc-card__big--epic {
   color: #7fd6ff;
+}
+
+/* Nintendo */
+.phpc-card--nintendo {
+  border-color: rgba(230, 0, 18, 0.35);
+  background:
+    radial-gradient(
+      120% 90% at 0% 0%,
+      rgba(230, 0, 18, 0.18),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+.phpc-card--nintendo .phpc-card__title {
+  align-items: center;
+}
+.phpc-card--nintendo .phpc-card__title h3 {
+  text-transform: capitalize;
+}
+.phpc-card__ico--nintendo {
+  background: rgba(230, 0, 18, 0.16);
+  color: #ff6b7a;
+  border-color: rgba(230, 0, 18, 0.4);
+}
+.phpc-card__av--nintendo-fb {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(230, 0, 18, 0.16);
+  color: #ff6b7a;
+}
+.phpc-card__big--nintendo {
+  color: #ff8a95;
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.phpc-card__unit {
+  font-size: 0.85rem;
+  font-weight: 700;
+  opacity: 0.75;
 }
 
 .phpc-cmp {

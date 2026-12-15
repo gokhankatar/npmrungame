@@ -2,10 +2,10 @@
 /**
  * Connector çekirdeği (Electron'a bağımlı değil; main.js bağımlılıkları enjekte eder).
  *
- * Gizlilik: Epic parolası/çerezi/belirteci sunucuya ASLA gönderilmez ve diske yazılmaz
- * (Legendary kendi belirtecini yalnızca bu uygulamanın veri klasöründeki yapılandırmasında tutar).
- * Oynama süresi için alınan kısa ömürlü erişim belirteci yalnızca bellekte, tek GET için kullanılır.
- * Epic'e YAZMA isteği yapılmaz (süre yazma uçlarına dokunulmaz).
+ * Gizlilik:
+ * - Epic: Legendary belirteci yalnızca yerel LEGENDARY_CONFIG_PATH; sunucuya gönderilmez.
+ * - Nintendo: session token DPAPI ile connector.json içinde; sunucuya ASLA gönderilmez.
+ * - Yalnızca okuma; Epic/Nintendo'ya yazma yok.
  */
 const { execFile } = require("node:child_process");
 const { randomBytes } = require("node:crypto");
@@ -13,16 +13,22 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const { fitBody, slimAchievements, slimLibrary } = require("./pure.js");
+const {
+  createLoginRequest,
+  exchangeSessionTokenCode,
+  fetchPlayHistories,
+  migrateConnectorConfig,
+} = require("./nintendo.js");
 
 const run = promisify(execFile);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EPIC_LIBRARY_HOST = "library-service.live.use1a.on.epicgames.com";
+const PLATFORMS = new Set(["epic", "nintendo"]);
 
 function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
   const legendaryHome = path.join(dataDir, "legendary");
   const cfgFile = path.join(dataDir, "connector.json");
 
-  /** Sabit argüman dizisi, kabuk yok; Legendary yalnızca bu uygulamanın klasörünü kullanır */
   async function legendary(argv, timeout = 120_000) {
     try {
       const r = await run(legendaryBin, argv, {
@@ -37,46 +43,114 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     }
   }
 
-  // ------------------------------------------------------------ yapılandırma (belirteç şifreli)
-  async function loadCfg() {
+  // ------------------------------------------------------------ yapılandırma (çok platform)
+  function decodeSlot(raw) {
+    if (!raw || !raw.tokenEnc || !raw.server) return null;
+    let token = "";
+    try {
+      token = store.decrypt(raw.tokenEnc);
+    } catch {
+      return null;
+    }
+    if (!token) return null;
+    let nintendoSession = "";
+    if (raw.nintendoSessionEnc) {
+      try {
+        nintendoSession = store.decrypt(raw.nintendoSessionEnc);
+      } catch {
+        nintendoSession = "";
+      }
+    }
+    return {
+      server: raw.server,
+      token,
+      deviceId: raw.deviceId || "",
+      lastSyncAtMs: raw.lastSyncAtMs || 0,
+      lastCount: raw.lastCount || 0,
+      lastError: raw.lastError || "",
+      nintendoSession,
+    };
+  }
+
+  function encodeSlot(slot) {
+    const out = {
+      server: slot.server,
+      tokenEnc: store.encrypt(slot.token),
+      deviceId: slot.deviceId || "",
+      lastSyncAtMs: slot.lastSyncAtMs || 0,
+      lastCount: slot.lastCount || 0,
+      lastError: slot.lastError || "",
+    };
+    if (slot.nintendoSession) {
+      out.nintendoSessionEnc = store.encrypt(slot.nintendoSession);
+    }
+    return out;
+  }
+
+  async function loadRoot() {
     try {
       const j = JSON.parse(await fs.readFile(cfgFile, "utf8"));
-      const token = j.tokenEnc ? store.decrypt(j.tokenEnc) : "";
-      if (!j.server || !token) return null;
-      return {
-        server: j.server,
-        token,
-        deviceId: j.deviceId,
-        lastSyncAtMs: j.lastSyncAtMs || 0,
-        lastCount: j.lastCount || 0,
-        lastError: j.lastError || "",
-        autoStart: j.autoStart !== false,
-      };
+      return migrateConnectorConfig(j);
     } catch {
       return null;
     }
   }
-  async function saveCfg(cfg) {
+
+  async function saveRoot(root) {
     await fs.mkdir(dataDir, { recursive: true });
+    const platforms = {};
+    for (const [k, slot] of Object.entries(root.platforms || {})) {
+      if (!PLATFORMS.has(k) || !slot) continue;
+      platforms[k] = encodeSlot(slot);
+    }
     await fs.writeFile(
       cfgFile,
       JSON.stringify({
-        server: cfg.server,
-        tokenEnc: store.encrypt(cfg.token),
-        deviceId: cfg.deviceId,
-        lastSyncAtMs: cfg.lastSyncAtMs || 0,
-        lastCount: cfg.lastCount || 0,
-        lastError: cfg.lastError || "",
-        autoStart: cfg.autoStart !== false,
+        autoStart: root.autoStart !== false,
+        active: root.active && PLATFORMS.has(root.active) ? root.active : undefined,
+        platforms,
       })
     );
   }
-  async function patchCfg(patch) {
-    const cur = await loadCfg();
-    if (!cur) return null;
-    const next = { ...cur, ...patch };
-    await saveCfg(next);
-    return next;
+
+  /** Tüm slotlar + active; geriye uyum: loadCfg() → active slot veya ilk slot */
+  async function loadAll() {
+    const root = await loadRoot();
+    if (!root) return { autoStart: true, active: null, platforms: {} };
+    const platforms = {};
+    for (const [k, raw] of Object.entries(root.platforms || {})) {
+      const slot = decodeSlot(raw);
+      if (slot) platforms[k] = slot;
+    }
+    let active = root.active && platforms[root.active] ? root.active : null;
+    if (!active) {
+      if (platforms.epic) active = "epic";
+      else if (platforms.nintendo) active = "nintendo";
+    }
+    return { autoStart: root.autoStart !== false, active, platforms };
+  }
+
+  async function loadCfg(platform) {
+    const all = await loadAll();
+    const p = platform || all.active;
+    if (!p || !all.platforms[p]) return null;
+    return { ...all.platforms[p], platform: p, autoStart: all.autoStart };
+  }
+
+  async function patchCfg(platform, patch) {
+    const all = await loadAll();
+    const p = platform || all.active;
+    if (!p || !all.platforms[p]) return null;
+    all.platforms[p] = { ...all.platforms[p], ...patch };
+    await saveRoot(all);
+    return all.platforms[p];
+  }
+
+  async function setAutoStart(on) {
+    const all = await loadAll();
+    all.autoStart = !!on;
+    if (Object.keys(all.platforms).length) await saveRoot(all);
+    return all.autoStart;
   }
 
   async function post(server, route, headers, body) {
@@ -101,15 +175,42 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
   // ------------------------------------------------------------ eşleştirme
   async function pair(server, code, deviceName) {
     const r = await post(server, "/api/companion/redeem", {}, { code, deviceName: deviceName || "Connector" });
-    if (r.platform && r.platform !== "epic") {
-      throw new Error("Bu kod Epic için değil. Panelde Epic sayfasından yeni kod al.");
+    const platform = r.platform;
+    if (!PLATFORMS.has(platform)) {
+      throw new Error("Bu kod desteklenmeyen bir platform için. Epic veya Nintendo sayfasından kod al.");
     }
-    await saveCfg({ server, token: r.token, deviceId: r.deviceId, autoStart: true });
-    return { deviceId: r.deviceId };
+    const all = await loadAll();
+    const prev = all.platforms[platform] || {};
+    all.platforms[platform] = {
+      server,
+      token: r.token,
+      deviceId: r.deviceId,
+      lastSyncAtMs: prev.lastSyncAtMs || 0,
+      lastCount: prev.lastCount || 0,
+      lastError: "",
+      nintendoSession: platform === "nintendo" ? prev.nintendoSession || "" : "",
+    };
+    all.active = platform;
+    all.autoStart = true;
+    await saveRoot(all);
+    return { deviceId: r.deviceId, platform };
   }
 
-  async function forget() {
-    await fs.rm(cfgFile, { force: true });
+  async function forget(platform) {
+    if (!platform) {
+      await fs.rm(cfgFile, { force: true });
+      return;
+    }
+    const all = await loadAll();
+    delete all.platforms[platform];
+    if (all.active === platform) {
+      all.active = all.platforms.epic ? "epic" : all.platforms.nintendo ? "nintendo" : null;
+    }
+    if (!Object.keys(all.platforms).length) {
+      await fs.rm(cfgFile, { force: true });
+    } else {
+      await saveRoot(all);
+    }
   }
 
   // ------------------------------------------------------------ Epic (Legendary)
@@ -117,7 +218,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     return (await legendary(["--version"], 15_000)).ok;
   }
 
-  async function isLoggedIn() {
+  async function isEpicLoggedIn() {
     const s = await legendary(["status", "--json"], 30_000);
     try {
       const j = JSON.parse(s.stdout);
@@ -127,11 +228,15 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     }
   }
 
-  /** Epic'in kendi sayfasından alınan tek kullanımlık kodla giriş (kod yalnızca yerelde kullanılır) */
+  /** @deprecated isLoggedIn → isEpicLoggedIn (geriye uyum) */
+  async function isLoggedIn() {
+    return isEpicLoggedIn();
+  }
+
   async function loginWithCode(code) {
     if (!/^[a-f0-9]{32}$/i.test(code)) throw new Error("Geçersiz Epic kodu");
     const r = await legendary(["auth", "--code", code], 90_000);
-    if (!r.ok || !(await isLoggedIn())) throw new Error("Epic girişi tamamlanamadı");
+    if (!r.ok || !(await isEpicLoggedIn())) throw new Error("Epic girişi tamamlanamadı");
   }
 
   async function logoutEpic() {
@@ -171,11 +276,10 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
         g.achievements = { status: "error" };
       }
       onProgress({ phase: "achievements", done: n, total });
-      await sleep(600); // kibar aralık
+      await sleep(600);
     }
   }
 
-  /** Epic launcher servisinden oyun başına TOPLAM süre (yalnızca GET). Dönüş: {ok,items}|{ok:false,reason} */
   async function fetchPlaytime(games) {
     const t = await legendary(["get-token", "--bearer", "--json"], 60_000);
     if (!t.ok) return { ok: false, reason: "belirteç alınamadı" };
@@ -215,63 +319,156 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     return { ok: true, items };
   }
 
+  // ------------------------------------------------------------ Nintendo
+  function beginNintendoLogin() {
+    return createLoginRequest();
+  }
+
+  async function completeNintendoLogin(callbackUrl, verifier, expectedState) {
+    const { parseNintendoCallback } = require("./nintendo.js");
+    const parsed = parseNintendoCallback(callbackUrl);
+    if (!parsed) throw new Error("Nintendo geri dönüşü geçersiz");
+    if (expectedState && parsed.state && parsed.state !== expectedState) {
+      throw new Error("Nintendo oturum durumu uyuşmuyor");
+    }
+    const sessionToken = await exchangeSessionTokenCode(parsed.code, verifier);
+    const all = await loadAll();
+    if (!all.platforms.nintendo) {
+      throw new Error("Önce siteden Nintendo eşleştirmesi yap");
+    }
+    all.platforms.nintendo.nintendoSession = sessionToken;
+    all.platforms.nintendo.lastError = "";
+    all.active = "nintendo";
+    await saveRoot(all);
+    return true;
+  }
+
+  async function isNintendoLoggedIn() {
+    const cfg = await loadCfg("nintendo");
+    return !!(cfg && cfg.nintendoSession);
+  }
+
+  async function logoutNintendo() {
+    const all = await loadAll();
+    if (all.platforms.nintendo) {
+      all.platforms.nintendo.nintendoSession = "";
+      await saveRoot(all);
+    }
+  }
+
   // ------------------------------------------------------------ senkron
   let syncing = false;
-  async function sync({ achievements = true, playtime = true } = {}) {
+
+  async function uploadSnapshot(cfg, body, countHint) {
+    let payload = body;
+    if (payload && payload.games) {
+      const fitted = fitBody(payload);
+      if (!fitted) throw new Error("Veri çok büyük (başarım sayısı fazla)");
+      payload = JSON.parse(fitted);
+    }
+    onProgress({ phase: "upload" });
+    try {
+      const r = await post(
+        cfg.server,
+        "/api/companion/snapshots",
+        {
+          Authorization: `Bearer ${cfg.token}`,
+          "Idempotency-Key": `cn-${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`,
+        },
+        payload
+      );
+      await patchCfg(cfg.platform, {
+        lastSyncAtMs: Date.now(),
+        lastCount: r.count || countHint || 0,
+        lastError: "",
+      });
+      return { count: r.count || countHint || 0, platform: cfg.platform };
+    } catch (e) {
+      if (e.status === 401) throw new Error("Cihaz yetkisi geçersiz (iptal edilmiş). Siteden yeniden eşleştir.");
+      if (e.status === 429) throw new Error("Çok sık senkron: en az 1 dakika bekle.");
+      throw e;
+    }
+  }
+
+  async function syncEpic({ achievements = true, playtime = true } = {}) {
+    const cfg = await loadCfg("epic");
+    if (!cfg) throw new Error("Önce siteden Epic eşleştir");
+    onProgress({ phase: "library" });
+    const games = await epicList();
+    if (achievements) await fetchAchievements(games);
+    const body = { platform: "epic", format: "legendary_list", games };
+    if (playtime) {
+      onProgress({ phase: "playtime" });
+      const ep = await fetchPlaytime(games);
+      if (ep.ok) {
+        body.playtimeSource = "provider";
+        body.playtime = ep.items;
+      }
+    }
+    const raw = fitBody(body);
+    if (!raw) throw new Error("Veri çok büyük (başarım sayısı fazla)");
+    return uploadSnapshot(cfg, JSON.parse(raw), games.length);
+  }
+
+  async function syncNintendo() {
+    const cfg = await loadCfg("nintendo");
+    if (!cfg) throw new Error("Önce siteden Nintendo eşleştir");
+    if (!cfg.nintendoSession) throw new Error("Nintendo girişi yok. Connector'da giriş yap.");
+    onProgress({ phase: "library" });
+    const history = await fetchPlayHistories(cfg.nintendoSession);
+    const body = {
+      platform: "nintendo",
+      format: "nintendo_play_history",
+      history: {
+        playHistories: history.playHistories,
+        recentPlayHistories: history.recentPlayHistories,
+      },
+    };
+    return uploadSnapshot(cfg, body, history.playHistories.length);
+  }
+
+  async function sync(opts = {}) {
     if (syncing) throw new Error("Senkron zaten çalışıyor");
-    const cfg = await loadCfg();
-    if (!cfg) throw new Error("Önce siteden eşleştir");
+    const all = await loadAll();
+    const platform = opts.platform || all.active;
+    if (!platform) throw new Error("Önce siteden eşleştir");
     syncing = true;
     try {
-      onProgress({ phase: "library" });
-      const games = await epicList();
-      if (achievements) await fetchAchievements(games);
-      const body = { platform: "epic", format: "legendary_list", games };
-      if (playtime) {
-        onProgress({ phase: "playtime" });
-        const ep = await fetchPlaytime(games);
-        if (ep.ok) {
-          body.playtimeSource = "provider";
-          body.playtime = ep.items;
-        }
-      }
-      const raw = fitBody(body);
-      if (!raw) throw new Error("Veri çok büyük (başarım sayısı fazla)");
-      onProgress({ phase: "upload" });
-      try {
-        const r = await post(
-          cfg.server,
-          "/api/companion/snapshots",
-          {
-            Authorization: `Bearer ${cfg.token}`,
-            "Idempotency-Key": `cn-${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`,
-          },
-          raw
-        );
-        await patchCfg({ lastSyncAtMs: Date.now(), lastCount: r.count || games.length, lastError: "" });
-        return { count: r.count || games.length };
-      } catch (e) {
-        if (e.status === 401) throw new Error("Cihaz yetkisi geçersiz (iptal edilmiş). Siteden yeniden eşleştir.");
-        if (e.status === 429) throw new Error("Çok sık senkron: en az 1 dakika bekle.");
-        throw e;
-      }
+      if (platform === "nintendo") return await syncNintendo();
+      return await syncEpic(opts);
     } catch (e) {
-      await patchCfg({ lastError: String((e && e.message) || e).slice(0, 200) }).catch(() => {});
+      await patchCfg(platform, { lastError: String((e && e.message) || e).slice(0, 200) }).catch(() => {});
       throw e;
     } finally {
       syncing = false;
     }
   }
 
+  async function setActive(platform) {
+    if (!PLATFORMS.has(platform)) throw new Error("Geçersiz platform");
+    const all = await loadAll();
+    if (!all.platforms[platform]) throw new Error("Bu platform eşleşmemiş");
+    all.active = platform;
+    await saveRoot(all);
+  }
+
   return {
     loadCfg,
+    loadAll,
     patchCfg,
+    setAutoStart,
+    setActive,
     pair,
     forget,
     legendaryAvailable,
     isLoggedIn,
+    isEpicLoggedIn,
+    isNintendoLoggedIn,
     loginWithCode,
     logoutEpic,
+    logoutNintendo,
+    beginNintendoLogin,
+    completeNintendoLogin,
     sync,
     isSyncing: () => syncing,
   };

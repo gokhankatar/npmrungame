@@ -151,19 +151,21 @@ async function autoLaunch() {
   const t0 = Date.now();
   const opened = await openProtocol();
   if (opened || devicePaired.value) {
-    // Uygulama açıldı; 15 sn içinde eşleşmezse elle seçenekleri göster
+    // Connector açıldı → Nintendo Account girişi + senkron dakikalar sürebilir.
+    // Eski sürüm varsayıp Setup indirme: kullanıcıyı "sürekli indiriyor" döngüsüne sokuyordu.
+    // Takılırsa sadece yedek / elle güncelle butonunu göster.
     launchTimer = setTimeout(() => {
-      if (!devicePaired.value) showFallback.value = true;
-    }, 15_000);
+      if (devicePaired.value || connectedNow.value) return;
+      showFallback.value = true;
+    }, isNintendo.value ? 45_000 : 15_000);
     return;
   }
+  // Protocol açılmadı → kurulu değil say, Setup indir
   needInstall.value = true;
   downloadInstaller();
-  // İndirme otomatik başladı; 25 sn sonra hâlâ eşleşmediyse "tekrar indir" düğmesi görünür
   launchTimer = setTimeout(() => {
     if (!devicePaired.value) showFallback.value = true;
   }, 25_000);
-  // Kurulum bitince uygulama protokolü tanır: aralıklarla tekrar açmayı dene
   retryTimer = setInterval(async () => {
     if (devicePaired.value || connectedNow.value || Date.now() - t0 > 10 * 60_000) {
       clearLaunch();
@@ -172,6 +174,11 @@ async function autoLaunch() {
     if (await openProtocol()) {
       needInstall.value = false;
       clearLaunch();
+      // Açıldıktan sonra eşleşme bekle; Setup tekrar indirme
+      launchTimer = setTimeout(() => {
+        if (devicePaired.value || connectedNow.value) return;
+        showFallback.value = true;
+      }, isNintendo.value ? 45_000 : 15_000);
     }
   }, 7000);
 }
@@ -184,7 +191,7 @@ async function startConnect() {
   const baseline = new Set((status.value?.devices || []).map((d) => d.id));
   pair.value = await imp.createPairCode();
   wizard.value = true;
-  if (!isNintendo.value && pair.value) void autoLaunch();
+  if (pair.value) void autoLaunch();
   const startedAt = Date.now();
   const firstSeen = conn.value?.lastSyncAtMs || 0;
   if (pollTimer) clearInterval(pollTimer);
@@ -461,8 +468,8 @@ const dateTime = (ms: number) =>
         </button>
 
         <div v-if="wizard && pair" class="pip-wizard">
-          <!-- Epic: masaüstü Connector ile tek tık -->
-          <div v-if="!isNintendo && (showFallback || needInstall)" class="pip-connector">
+          <!-- Masaüstü Connector (Epic + Nintendo) -->
+          <div v-if="showFallback || needInstall" class="pip-connector">
             <template v-if="showFallback">
             <button
               v-if="needInstall"
@@ -471,7 +478,13 @@ const dateTime = (ms: number) =>
               @click="downloadInstaller"
             >
               <v-icon icon="mdi-download" size="22" />
-              {{ tx("panel.import.connector.get") }}
+              {{
+                tx(
+                  isNintendo
+                    ? "panel.import.connector.update"
+                    : "panel.import.connector.get"
+                )
+              }}
             </button>
             <a v-else class="pip-btn pip-btn--primary pip-btn--lg pip-connector__big" :href="connectorLink">
               <v-icon icon="mdi-open-in-app" size="22" />
@@ -481,20 +494,6 @@ const dateTime = (ms: number) =>
             <p v-if="needInstall" class="pip-muted pip-connector__dl">
               {{ tx("panel.import.connector.smartscreen") }}
             </p>
-          </div>
-          <div v-if="isNintendo">
-          <ol class="pip-steps">
-            <li>{{ tx("panel.import.connect.s1") }}</li>
-            <li>
-              {{ tx("panel.import.connect.s2") }}
-              <pre class="pip-pre">{{ oneLineCmd }}</pre>
-              <button type="button" class="pip-btn" @click="copyCmd">
-                <v-icon :icon="copied ? 'mdi-check' : 'mdi-content-copy'" size="16" />
-                {{ copied ? tx("panel.import.connect.copied") : tx("panel.import.connect.copy") }}
-              </button>
-            </li>
-            <li>{{ tx(isNintendo ? "panel.import.connect.s3n" : "panel.import.connect.s3") }}</li>
-          </ol>
           </div>
           <!-- Bağlantı kurulana kadar canlı yükleyici -->
           <div
@@ -514,11 +513,9 @@ const dateTime = (ms: number) =>
               <li :class="devicePaired ? 'is-done' : 'is-active'">
                 <v-icon :icon="devicePaired ? 'mdi-check-circle' : 'mdi-loading'" size="18" :class="{ 'pip-spin': !devicePaired }" />
                 {{
-                  isNintendo
-                    ? tx("panel.import.loader.s1n")
-                    : needInstall && !devicePaired
-                      ? tx("panel.import.loader.install")
-                      : tx("panel.import.loader.s1")
+                  needInstall && !devicePaired
+                    ? tx("panel.import.loader.install")
+                    : tx(isNintendo ? "panel.import.loader.s1n" : "panel.import.loader.s1")
                 }}
               </li>
               <li :class="connectedNow ? 'is-done' : devicePaired ? 'is-active' : 'is-todo'">
@@ -538,7 +535,9 @@ const dateTime = (ms: number) =>
               <v-icon icon="mdi-check-circle-outline" size="16" /> {{ tx("panel.import.connect.done") }}
             </p>
           </div>
-          <p v-if="!isNintendo" class="pip-muted pip-risk">{{ tx("panel.import.comp.risk") }}</p>
+          <p class="pip-muted pip-risk">
+            {{ tx(isNintendo ? "panel.import.comp.riskNintendo" : "panel.import.comp.risk") }}
+          </p>
         </div>
 
       </template>

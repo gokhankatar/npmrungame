@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PlatformInDevelopment from "~/components/panel/PlatformInDevelopment.vue";
+import PlatformImportPanel from "~/components/panel/PlatformImportPanel.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 
 definePageMeta({
@@ -17,8 +17,8 @@ useSeoMeta({
 </script>
 
 <template>
-  <!-- Nintendo entegrasyonu geliştirme aşamasında. Hazır olunca PlatformImportPanel geri açılır. -->
-  <PlatformInDevelopment
+  <PlatformImportPanel
+    platform="nintendo"
     icon="mdi-nintendo-switch"
     :title="tx('panel.nav.platforms.nintendo')"
   />

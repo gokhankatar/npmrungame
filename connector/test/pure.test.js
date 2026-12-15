@@ -88,3 +88,51 @@ test("Epic yönlendirme gövdesinden kod çıkarma", () => {
   assert.equal(extractAuthCode("<html>"), "");
   assert.equal(extractAuthCode(""), "");
 });
+
+const {
+  CLIENT_ID,
+  parseNintendoCallback,
+  migrateConnectorConfig,
+  createLoginRequest,
+} = require("../src/nintendo.js");
+
+test("Nintendo callback fragment parse", () => {
+  const url = `npf${CLIENT_ID}://auth#session_token_code=ABC123&state=xyz`;
+  assert.deepEqual(parseNintendoCallback(url), { code: "ABC123", state: "xyz" });
+  assert.equal(parseNintendoCallback("https://accounts.nintendo.com/"), null);
+  assert.equal(parseNintendoCallback(`npf${CLIENT_ID}://auth#state=only`), null);
+});
+
+test("Nintendo login request: PKCE alanları", () => {
+  const r = createLoginRequest();
+  assert.ok(r.url.includes("accounts.nintendo.com/connect"));
+  assert.ok(r.url.includes(CLIENT_ID));
+  assert.ok(r.verifier.length > 20);
+  assert.ok(r.state.length > 20);
+});
+
+test("connector config migrate: eski Epic → platforms.epic", () => {
+  const m = migrateConnectorConfig({
+    server: "https://www.npmrungame.com",
+    tokenEnc: "enc",
+    deviceId: "d1",
+    lastSyncAtMs: 10,
+    lastCount: 3,
+    autoStart: true,
+  });
+  assert.equal(m.active, "epic");
+  assert.equal(m.platforms.epic.server, "https://www.npmrungame.com");
+  assert.equal(m.platforms.epic.deviceId, "d1");
+  assert.equal(m.platforms.epic.lastCount, 3);
+});
+
+test("connector config migrate: zaten çok platform", () => {
+  const m = migrateConnectorConfig({
+    active: "nintendo",
+    autoStart: false,
+    platforms: { nintendo: { server: "http://localhost:4000", tokenEnc: "x" } },
+  });
+  assert.equal(m.active, "nintendo");
+  assert.equal(m.autoStart, false);
+  assert.ok(m.platforms.nintendo);
+});

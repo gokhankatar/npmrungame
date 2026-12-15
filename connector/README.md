@@ -1,19 +1,21 @@
 # npmrungame Connector
 
-Windows masaüstü uygulaması. Epic kütüphanesini, başarımlarını ve oyun sürelerini **kullanıcının kendi bilgisayarından** okuyup
-npmrungame hesabına gönderir. Sunucu tarafı mevcut `/api/companion/*` uçlarıdır (eşleştirme → cihaz belirteci → senkron).
+Windows masaüstü uygulaması. Epic ve/veya Nintendo oynama verisini **kullanıcının kendi bilgisayarından** okuyup
+npmrungame hesabına gönderir. Aynı kurulumda her iki platform da eşleşebilir. Sunucu: `/api/companion/*`.
 
 ## Akış
-1. Sitede **Platformlar → Epic Games → Bağla** → eşleştirme kodu üretilir.
-2. **Connector uygulamasını aç** butonu `npmrungame://pair?code=…&server=…` derin bağlantısını açar.
-3. Uygulama kodu ve sunucuyu doğrular (yalnızca `https://www.npmrungame.com`; yerel adres yalnızca geliştirmede) ve kullanıcıdan onay ister.
-4. Kullanıcı Epic'in **kendi giriş sayfasında** (ayrı, kalıcı olmayan oturum) giriş yapar; uygulama tek kullanımlık kodu yalnızca yerelde Legendary'ye verir.
-5. İlk senkron çalışır, sonra günde bir kez arka planda (tepside) yenilenir.
+1. Sitede **Platformlar → Epic** veya **Nintendo → Bağla** → eşleştirme kodu.
+2. `npmrungame://pair?code=…&server=…` Connector’ı açar.
+3. Onay → ilgili platform slot’una cihaz belirteci yazılır.
+4. **Epic:** Legendary ile Epic giriş sayfası → kütüphane + başarımlar + süre.
+5. **Nintendo:** Nintendo Account PKCE (ZNEJ) → play history (oyun + dakika). Başarım yok.
+6. İlk senkron; sonra günde bir (tepsi) her bağlı platform için yenilenir.
 
 ## Gizlilik
-- Epic parolası, çerezi, belirteci sunucuya gönderilmez ve yazılmaz. Cihaz belirteci Windows DPAPI ile şifreli saklanır (`safeStorage`).
-- Legendary yalnızca bu uygulamanın veri klasörünü kullanır (`LEGENDARY_CONFIG_PATH`); kullanıcının kendi Legendary kurulumuna dokunulmaz.
-- Yalnızca okuma yapılır; Epic'e yazma isteği yoktur.
+- Epic / Nintendo parolası, çerezi sunucuya gönderilmez. Cihaz belirteci ve Nintendo session token Windows DPAPI (`safeStorage`) ile şifrelenir.
+- Legendary yalnızca bu uygulamanın veri klasörünü kullanır (`LEGENDARY_CONFIG_PATH`).
+- Nintendo session token yalnızca yerelde; sunucuya yalnızca normalize oyun kayıtları gider.
+- Yalnızca okuma; Epic/Nintendo’ya yazma yok. Gizli Nintendo başlıkları okunmaz.
 
 ## Geliştirme
 ```powershell

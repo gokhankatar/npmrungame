@@ -1,8 +1,8 @@
 {
   "name": "npmrungame-connector",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "npmrungame Connector: Epic kütüphane, başarım ve oyun süresini kendi bilgisayarından okuyup npmrungame hesabına gönderir.",
+  "description": "npmrungame Connector: Epic ve Nintendo oynama verisini kendi bilgisayarından okuyup npmrungame hesabına gönderir.",
   "main": "src/main.js",
   "author": "npmrungame",
   "license": "UNLICENSED",

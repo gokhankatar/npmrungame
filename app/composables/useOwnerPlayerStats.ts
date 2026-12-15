@@ -39,6 +39,13 @@ export type PlayerOverviewRow = {
   displayName: string;
   photoURL: string | null;
   steamId: string | null;
+  psnOnlineId: string | null;
+  xboxGamertag: string | null;
+  youtubeChannelId: string | null;
+  /** Companion / import: Epic bağlı */
+  epicLinked: boolean;
+  /** Companion / import: Nintendo bağlı */
+  nintendoLinked: boolean;
   isOwner: boolean;
   /** user | manager — owner için yok sayılır */
   role: AppUserRole;
@@ -128,10 +135,28 @@ function pickPreferredPlayer(a: PlayerBaseRow, b: PlayerBaseRow): PlayerBaseRow 
       winner = aTs >= bTs ? a : b;
     }
   }
-  // steamId / hedef / rol hangi dokümanda varsa koru
+  // steamId / platform / hedef / rol hangi dokümanda varsa koru
   let next = winner;
   if (!next.steamId && (a.steamId || b.steamId)) {
     next = { ...next, steamId: a.steamId || b.steamId };
+  }
+  if (!next.psnOnlineId && (a.psnOnlineId || b.psnOnlineId)) {
+    next = { ...next, psnOnlineId: a.psnOnlineId || b.psnOnlineId };
+  }
+  if (!next.xboxGamertag && (a.xboxGamertag || b.xboxGamertag)) {
+    next = { ...next, xboxGamertag: a.xboxGamertag || b.xboxGamertag };
+  }
+  if (!next.youtubeChannelId && (a.youtubeChannelId || b.youtubeChannelId)) {
+    next = {
+      ...next,
+      youtubeChannelId: a.youtubeChannelId || b.youtubeChannelId,
+    };
+  }
+  if (a.epicLinked || b.epicLinked) {
+    next = { ...next, epicLinked: true };
+  }
+  if (a.nintendoLinked || b.nintendoLinked) {
+    next = { ...next, nintendoLinked: true };
   }
   if (a.role === "senior" || b.role === "senior") {
     next = { ...next, role: "senior" };
@@ -208,6 +233,11 @@ export async function fetchOwnerPlayerOverview(
       email.split("@")[0] ||
       "Oyuncu";
     const rawSteam = String(data.steamId || "").trim();
+    const rawPsn = String(data.psnOnlineId || "").trim();
+    const rawXbox =
+      String(data.xboxGamertag || "").trim() ||
+      (String(data.xboxXuid || "").trim() ? "Xbox" : "");
+    const rawYt = String(data.youtubeChannelId || "").trim();
     return {
       firestoreId: d.id,
       uid,
@@ -216,6 +246,11 @@ export async function fetchOwnerPlayerOverview(
       displayName: (data.displayName as string) || username,
       photoURL: (data.avatarUrl as string) || (data.photoURL as string) || null,
       steamId: /^\d{17}$/.test(rawSteam) ? rawSteam : null,
+      psnOnlineId: rawPsn || null,
+      xboxGamertag: rawXbox || null,
+      youtubeChannelId: rawYt.startsWith("UC") ? rawYt : null,
+      epicLinked: false,
+      nintendoLinked: false,
       isOwner: isChannelOwner(uid) || uid === CHANNEL_OWNER_UID,
       role: normalizeAppRole(data.role),
       createdAtMs: createdAtMs(data),
@@ -234,6 +269,11 @@ export async function fetchOwnerPlayerOverview(
       displayName: "npmrungame",
       photoURL: null,
       steamId: null,
+      psnOnlineId: null,
+      xboxGamertag: null,
+      youtubeChannelId: null,
+      epicLinked: false,
+      nintendoLinked: false,
       isOwner: true,
       role: "user",
       createdAtMs: null,
@@ -271,7 +311,41 @@ export async function fetchOwnerPlayerOverview(
     byEmail.set(email, prev ? pickPreferredCounted(prev, row) : row);
   }
 
-  const withCounts: PlayerOverviewRow[] = [...byEmail.values(), ...noEmail];
+  let withCounts: PlayerOverviewRow[] = [...byEmail.values(), ...noEmail];
+
+  // Companion Epic / Nintendo: staff platform_connections okuyabilir
+  try {
+    const connSnap = await getDocs(collection(firestore, "platform_connections"));
+    const epicUids = new Set<string>();
+    const nintendoUids = new Set<string>();
+    for (const c of connSnap.docs) {
+      const data = c.data() as Record<string, any>;
+      const uid = String(data.uid || "").trim();
+      const platform = String(data.platform || "").trim();
+      const id = c.id;
+      const isEpic = platform === "epic" || id.endsWith("_epic");
+      const isNintendo = platform === "nintendo" || id.endsWith("_nintendo");
+      const resolvedUid =
+        uid ||
+        (isEpic && id.endsWith("_epic")
+          ? id.slice(0, -"_epic".length)
+          : isNintendo && id.endsWith("_nintendo")
+            ? id.slice(0, -"_nintendo".length)
+            : "");
+      if (!resolvedUid) continue;
+      if (isEpic) epicUids.add(resolvedUid);
+      if (isNintendo) nintendoUids.add(resolvedUid);
+    }
+    if (epicUids.size || nintendoUids.size) {
+      withCounts = withCounts.map((r) => ({
+        ...r,
+        epicLinked: r.epicLinked || epicUids.has(r.uid),
+        nintendoLinked: r.nintendoLinked || nintendoUids.has(r.uid),
+      }));
+    }
+  } catch {
+    /* bağlantılar okunamazsa sütunda steam/psn/xbox yeter */
+  }
 
   return withCounts.sort((a, b) => {
     if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;

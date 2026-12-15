@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const { data, cache } = await cached(
-      cacheKeys.steamRecent(steamId),
+      `${cacheKeys.steamRecent(steamId)}:v2`,
       TTL_SEC,
       async () => {
         const steam = await steamGet<RecentResponse>(

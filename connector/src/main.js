@@ -4,27 +4,40 @@ const fs = require("node:fs");
 const { app, BrowserWindow, Tray, Menu, ipcMain, safeStorage, shell, nativeImage, session } = require("electron");
 const { createCore } = require("./core.js");
 const { SCHEME, findDeepLinkArg, extractAuthCode } = require("./pure.js");
+const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
 
-const ALLOW_LOCAL = !app.isPackaged || process.env.NPMRUNGAME_ALLOW_LOCAL === "1";
+// localhost da kabul: yerel Setup ile test; canlı site yalnızca prod origin gönderir
+const ALLOW_LOCAL = true;
 const SYNC_EVERY_MS = 24 * 60 * 60 * 1000;
 const EPIC_LOGIN_URL =
   "https://www.epicgames.com/id/login?redirectUrl=" +
   encodeURIComponent("https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code");
+const NPF_SCHEME = `npf${CLIENT_ID}`;
 
 let win = null;
 let tray = null;
 let loginWin = null;
 let quitting = false;
-let pendingPair = null; // { code, server } — kullanıcı onaylayana kadar bekler
-const view = { busy: false, progress: null, message: "", error: "", loggedIn: false, hasLegendary: true };
+let pendingPair = null; // { code, server }
+let pendingNintendoAuth = null; // { verifier, state }
+const view = {
+  busy: false,
+  progress: null,
+  message: "",
+  error: "",
+  platform: null,
+  epicLoggedIn: false,
+  nintendoLoggedIn: false,
+  hasLegendary: true,
+  platforms: [],
+};
 
-// ---------------------------------------------------------------- yardımcılar
 function legendaryBinPath() {
   const packaged = path.join(process.resourcesPath || "", "legendary.exe");
   if (app.isPackaged && fs.existsSync(packaged)) return packaged;
   const dev = path.join(__dirname, "..", "bin", "legendary.exe");
   if (fs.existsSync(dev)) return dev;
-  return "legendary"; // geliştirmede PATH
+  return "legendary";
 }
 
 const store = {
@@ -50,25 +63,38 @@ function initCore() {
   });
 }
 
-/** Legendary süreç başlattığı için sonuçlar önbellekte; yalnızca olaylardan sonra tazelenir */
 async function refreshLogin() {
   view.hasLegendary = await core.legendaryAvailable();
-  const cfg = await core.loadCfg();
-  view.loggedIn = cfg && view.hasLegendary ? await core.isLoggedIn() : false;
+  const all = await core.loadAll();
+  view.platform = all.active;
+  view.platforms = Object.keys(all.platforms || {});
+  view.epicLoggedIn = all.platforms.epic && view.hasLegendary ? await core.isEpicLoggedIn() : false;
+  view.nintendoLoggedIn = all.platforms.nintendo ? await core.isNintendoLoggedIn() : false;
+}
+
+function isActiveLoggedIn() {
+  if (view.platform === "nintendo") return view.nintendoLoggedIn;
+  if (view.platform === "epic") return view.epicLoggedIn;
+  return false;
 }
 
 async function snapshot() {
-  const cfg = await core.loadCfg();
+  const all = await core.loadAll();
+  const cfg = all.active ? all.platforms[all.active] : null;
   return {
     version: app.getVersion(),
     paired: !!cfg,
+    platform: all.active || null,
+    platforms: Object.keys(all.platforms || {}),
     server: cfg ? new URL(cfg.server).host : "",
-    loggedIn: !!view.loggedIn,
+    loggedIn: isActiveLoggedIn(),
+    epicLoggedIn: !!view.epicLoggedIn,
+    nintendoLoggedIn: !!view.nintendoLoggedIn,
     hasLegendary: view.hasLegendary !== false,
     lastSyncAtMs: cfg ? cfg.lastSyncAtMs : 0,
     lastCount: cfg ? cfg.lastCount : 0,
     lastError: cfg ? cfg.lastError : "",
-    autoStart: cfg ? cfg.autoStart : true,
+    autoStart: all.autoStart !== false,
     pending: pendingPair ? { host: new URL(pendingPair.server).host } : null,
     busy: view.busy,
     progress: view.progress,
@@ -93,11 +119,10 @@ function showWindow() {
   win.focus();
 }
 
-// ---------------------------------------------------------------- pencere / tepsi
 function createWindow(hidden = false) {
   win = new BrowserWindow({
     width: 460,
-    height: 640,
+    height: 680,
     show: !hidden,
     resizable: false,
     maximizable: false,
@@ -121,14 +146,16 @@ function createWindow(hidden = false) {
   win.on("close", (e) => {
     if (!quitting) {
       e.preventDefault();
-      win.hide(); // tepside çalışmaya devam eder
+      win.hide();
     }
   });
 }
 
 function createTray() {
   const iconPath = path.join(__dirname, "ui", "icon.png");
-  const img = fs.existsSync(iconPath) ? nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 }) : nativeImage.createEmpty();
+  const img = fs.existsSync(iconPath)
+    ? nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
+    : nativeImage.createEmpty();
   tray = new Tray(img);
   tray.setToolTip("npmrungame Connector");
   tray.setContextMenu(
@@ -148,8 +175,7 @@ function createTray() {
   tray.on("click", showWindow);
 }
 
-// ---------------------------------------------------------------- iş akışları
-async function runSync() {
+async function runSync(platform) {
   if (view.busy) return;
   view.busy = true;
   view.error = "";
@@ -157,13 +183,15 @@ async function runSync() {
   view.progress = { phase: "library" };
   await push();
   try {
-    const r = await core.sync();
-    view.message = `${r.count} oyun senkronlandı.`;
+    const r = await core.sync(platform ? { platform } : {});
+    const label = r.platform === "nintendo" ? "Nintendo" : "Epic";
+    view.message = `${label}: ${r.count} oyun senkronlandı.`;
   } catch (e) {
     view.error = String((e && e.message) || e);
   } finally {
     view.busy = false;
     view.progress = null;
+    await refreshLogin();
     await push();
   }
 }
@@ -174,30 +202,38 @@ async function confirmPair() {
   view.busy = true;
   view.error = "";
   await push();
+  let pairedPlatform = null;
   try {
-    await core.pair(server, code, require("node:os").hostname());
+    const r = await core.pair(server, code, require("node:os").hostname());
+    pairedPlatform = r.platform;
     pendingPair = null;
     applyAutoStart(true);
     await refreshLogin();
-    view.message = view.loggedIn ? "Eşleşti. İlk senkron başlıyor…" : "Eşleşti. Şimdi Epic hesabına giriş yap.";
+    if (pairedPlatform === "nintendo") {
+      view.message = view.nintendoLoggedIn
+        ? "Eşleşti. İlk senkron başlıyor…"
+        : "Eşleşti. Şimdi Nintendo Account ile giriş yap.";
+    } else {
+      view.message = view.epicLoggedIn
+        ? "Eşleşti. İlk senkron başlıyor…"
+        : "Eşleşti. Şimdi Epic hesabına giriş yap.";
+    }
   } catch (e) {
     view.error = String((e && e.message) || e);
   } finally {
     view.busy = false;
     await push();
   }
-  // Epic girişi zaten varsa (yeniden eşleştirme) doğrudan senkronla
-  if (view.loggedIn && !view.error) await runSync();
+  if (!view.error && isActiveLoggedIn()) await runSync(pairedPlatform);
 }
 
-/** Epic'in KENDİ giriş sayfası ayrı, kalıcı olmayan bir oturumda açılır; parola bize görünmez */
 async function epicLogin() {
   if (loginWin && !loginWin.isDestroyed()) {
     loginWin.focus();
     return;
   }
   view.error = "";
-  const partition = `epic-login-${Date.now()}`; // "persist:" yok → bellekte, kapanınca silinir
+  const partition = `epic-login-${Date.now()}`;
   const ses = session.fromPartition(partition);
   loginWin = new BrowserWindow({
     width: 520,
@@ -227,11 +263,12 @@ async function epicLogin() {
       view.message = "Epic girişi doğrulanıyor…";
       await push();
       await core.loginWithCode(code);
-      view.loggedIn = true;
+      await core.setActive("epic").catch(() => {});
+      view.epicLoggedIn = true;
       view.message = "Epic girişi tamam. İlk senkron başlıyor…";
       view.busy = false;
       await push();
-      await runSync();
+      await runSync("epic");
     } catch (e) {
       view.error = String((e && e.message) || e);
       view.busy = false;
@@ -249,18 +286,110 @@ async function epicLogin() {
   await loginWin.loadURL(EPIC_LOGIN_URL);
 }
 
+/** Nintendo Account PKCE — redirect npf…://auth#… yakalanır */
+async function nintendoLogin() {
+  if (loginWin && !loginWin.isDestroyed()) {
+    loginWin.focus();
+    return;
+  }
+  view.error = "";
+  const req = core.beginNintendoLogin();
+  pendingNintendoAuth = { verifier: req.verifier, state: req.state };
+
+  const partition = `nintendo-login-${Date.now()}`;
+  const ses = session.fromPartition(partition);
+  loginWin = new BrowserWindow({
+    width: 520,
+    height: 760,
+    parent: win && !win.isDestroyed() ? win : undefined,
+    modal: false,
+    title: "Nintendo Account girişi",
+    autoHideMenuBar: true,
+    webPreferences: { partition, contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  loginWin.removeMenu();
+
+  let handled = false;
+  const finish = async (url) => {
+    if (handled) return;
+    if (!url || !String(url).startsWith(`${NPF_SCHEME}:`)) return;
+    if (!parseNintendoCallback(url)) return;
+    handled = true;
+    const auth = pendingNintendoAuth;
+    pendingNintendoAuth = null;
+    try {
+      try {
+        loginWin.close();
+      } catch {}
+      view.busy = true;
+      view.message = "Nintendo girişi doğrulanıyor…";
+      await push();
+      await core.completeNintendoLogin(url, auth.verifier, auth.state);
+      await core.setActive("nintendo").catch(() => {});
+      view.nintendoLoggedIn = true;
+      view.message = "Nintendo girişi tamam. İlk senkron başlıyor…";
+      view.busy = false;
+      await push();
+      await runSync("nintendo");
+    } catch (e) {
+      view.error = String((e && e.message) || e);
+      view.busy = false;
+      await push();
+    }
+  };
+
+  loginWin.webContents.setWindowOpenHandler(({ url }) => {
+    if (String(url).startsWith(`${NPF_SCHEME}:`)) {
+      void finish(url);
+      return { action: "deny" };
+    }
+    if (/^https:\/\//.test(url)) loginWin.loadURL(url);
+    return { action: "deny" };
+  });
+  loginWin.webContents.on("will-navigate", (e, url) => {
+    if (String(url).startsWith(`${NPF_SCHEME}:`)) {
+      e.preventDefault();
+      void finish(url);
+    }
+  });
+  loginWin.webContents.on("will-redirect", (e, url) => {
+    if (String(url).startsWith(`${NPF_SCHEME}:`)) {
+      e.preventDefault();
+      void finish(url);
+    }
+  });
+  loginWin.webContents.on("did-fail-load", (_e, _code, _desc, url) => {
+    // Custom protocol genelde fail-load olarak gelir
+    if (String(url).startsWith(`${NPF_SCHEME}:`)) void finish(url);
+  });
+  loginWin.on("closed", async () => {
+    loginWin = null;
+    pendingNintendoAuth = null;
+    await ses.clearStorageData().catch(() => {});
+    await ses.clearCache().catch(() => {});
+  });
+  await loginWin.loadURL(req.url);
+}
+
 async function disconnect() {
-  await core.logoutEpic().catch(() => {});
-  await core.forget();
-  view.loggedIn = false;
-  applyAutoStart(false);
+  const all = await core.loadAll();
+  const p = all.active;
+  if (p === "nintendo") await core.logoutNintendo().catch(() => {});
+  if (p === "epic") await core.logoutEpic().catch(() => {});
+  await core.forget(p || undefined);
+  if (!p) {
+    await core.logoutEpic().catch(() => {});
+    await core.logoutNintendo().catch(() => {});
+    await core.forget();
+  }
+  await refreshLogin();
+  if (!Object.keys((await core.loadAll()).platforms).length) applyAutoStart(false);
   pendingPair = null;
   view.message = "Bağlantı kesildi. Siteden cihazı da iptal edebilirsin.";
   view.error = "";
   await push();
 }
 
-// ---------------------------------------------------------------- derin bağlantı / tek örnek
 function handleDeepLink(argv) {
   const link = findDeepLinkArg(argv, { allowLocal: ALLOW_LOCAL });
   if (!link) return;
@@ -295,17 +424,22 @@ if (!app.requestSingleInstanceLock()) {
       await push();
     });
     ipcMain.handle("epic:login", () => epicLogin());
+    ipcMain.handle("nintendo:login", () => nintendoLogin());
     ipcMain.handle("sync:now", () => runSync());
     ipcMain.handle("disconnect", () => disconnect());
     ipcMain.handle("autostart:set", async (_e, on) => {
-      await core.patchCfg({ autoStart: !!on });
+      await core.setAutoStart(!!on);
       applyAutoStart(!!on);
       await push();
     });
     ipcMain.handle("open:site", async () => {
       const cfg = await core.loadCfg();
       const origin = cfg ? cfg.server : "https://www.npmrungame.com";
-      if (/^https:\/\//.test(origin)) await shell.openExternal(`${origin}/dashboard/platforms/epic`);
+      const plat = cfg?.platform || "epic";
+      const pathSeg = plat === "nintendo" ? "nintendo" : "epic";
+      if (/^https:\/\//.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)/.test(origin)) {
+        await shell.openExternal(`${origin}/dashboard/platforms/${pathSeg}`);
+      }
     });
 
     const hidden = process.argv.includes("--hidden");
@@ -313,13 +447,18 @@ if (!app.requestSingleInstanceLock()) {
     createTray();
     handleDeepLink(process.argv);
 
-    // Günde bir kez sessiz senkron (giriş + eşleşme varsa)
     const tick = async () => {
-      const cfg = await core.loadCfg();
-      if (!cfg || view.busy) return;
-      if (Date.now() - cfg.lastSyncAtMs < SYNC_EVERY_MS) return;
-      if (!(view.loggedIn = await core.isLoggedIn())) return;
-      await runSync();
+      const all = await core.loadAll();
+      if (view.busy) return;
+      for (const [plat, slot] of Object.entries(all.platforms || {})) {
+        if (Date.now() - (slot.lastSyncAtMs || 0) < SYNC_EVERY_MS) continue;
+        if (plat === "epic") {
+          if (!(await core.isEpicLoggedIn())) continue;
+        } else if (plat === "nintendo") {
+          if (!(await core.isNintendoLoggedIn())) continue;
+        } else continue;
+        await runSync(plat);
+      }
     };
     setTimeout(() => void tick(), 15_000);
     setInterval(() => void tick(), 30 * 60 * 1000);

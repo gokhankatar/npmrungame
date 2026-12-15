@@ -24,14 +24,14 @@
 
       <!-- 1) Eşleşme yok -->
       <section id="v-idle" class="card" hidden>
-        <h2>Epic hesabını bağla</h2>
+        <h2>Hesabını bağla</h2>
         <p>
-          Bu uygulama, Epic kütüphaneni, başarımlarını ve oyun sürelerini <b>kendi bilgisayarından</b> okuyup npmrungame
-          hesabına gönderir.
+          Bu uygulama Epic veya Nintendo oyun geçmişini <b>kendi bilgisayarından</b> okuyup npmrungame hesabına
+          gönderir.
         </p>
         <ol class="steps">
-          <li>npmrungame'de <b>Platformlar → Epic Games</b> sayfasını aç.</li>
-          <li><b>Epic hesabını bağla</b> butonuna bas.</li>
+          <li>npmrungame'de <b>Platformlar → Epic</b> veya <b>Nintendo</b> sayfasını aç.</li>
+          <li><b>Hesabını bağla</b> butonuna bas.</li>
           <li>Burası otomatik açılır; geri kalanı kolay.</li>
         </ol>
         <button id="b-site" class="btn btn--primary">Siteyi aç</button>
@@ -49,8 +49,8 @@
         </div>
       </section>
 
-      <!-- 3) Eşleşti, Epic girişi yok -->
-      <section id="v-login" class="card" hidden>
+      <!-- 3) Epic girişi -->
+      <section id="v-login-epic" class="card" hidden>
         <h2>Epic'e giriş yap</h2>
         <p>Açılan pencere Epic'in <b>kendi giriş sayfasıdır</b>. Parolanı biz görmeyiz, saklamayız ve siteye göndermeyiz.</p>
         <h3>Okunacak veriler (yalnızca okuma)</h3>
@@ -60,12 +60,33 @@
           <li>Oyun başına toplam oynama süresi</li>
         </ul>
         <p class="note">
-          Epic'in resmî bir API'si olmadığı için topluluk aracı Legendary kullanılır. Verilerin yalnızca göstermek için
-          okunur; Epic hesabına hiçbir şey yazılmaz. Kullanım sorumluluğu sana aittir. İstediğin an bağlantıyı
+          Epic'in resmî bir API'si olmadığı için topluluk aracı Legendary kullanılır. Veriler yalnızca gösterim için
+          okunur; Epic hesabına hiçbir şey yazılmaz.
+        </p>
+        <label class="check"><input id="c-consent-epic" type="checkbox" /> Anladım, devam etmek istiyorum</label>
+        <button id="b-login-epic" class="btn btn--primary" disabled>Epic ile giriş yap</button>
+      </section>
+
+      <!-- 3b) Nintendo girişi -->
+      <section id="v-login-nintendo" class="card" hidden>
+        <h2>Nintendo Account ile giriş</h2>
+        <p>
+          Açılan pencere Nintendo'nun <b>kendi giriş sayfasıdır</b>. Parolanı biz görmeyiz. Oturum belirteci yalnızca
+          bu bilgisayarda şifreli saklanır; npmrungame sunucusuna gönderilmez.
+        </p>
+        <h3>Okunacak veriler (yalnızca okuma)</h3>
+        <ul class="list">
+          <li>Oynanan oyunlar (Switch / Switch 2)</li>
+          <li>Toplam oynama süresi</li>
+          <li>İlk / son oynama tarihleri</li>
+        </ul>
+        <p class="note">
+          Nintendo'da genel başarım API'si yoktur — başarımlar senkronlanmaz. Play Activity (ZNEJ) geçmişi okunur;
+          gizli başlıklar okunmaz. Resmî bir geliştirici API'si olmadığı için bu deneyseldir; istediğin an bağlantıyı
           kesebilirsin.
         </p>
-        <label class="check"><input id="c-consent" type="checkbox" /> Anladım, devam etmek istiyorum</label>
-        <button id="b-login" class="btn btn--primary" disabled>Epic ile giriş yap</button>
+        <label class="check"><input id="c-consent-nintendo" type="checkbox" /> Anladım, devam etmek istiyorum</label>
+        <button id="b-login-nintendo" class="btn btn--primary" disabled>Nintendo ile giriş yap</button>
       </section>
 
       <!-- 4) Bağlı -->
@@ -73,7 +94,7 @@
         <div class="status">
           <span class="dot dot--ok"></span>
           <div>
-            <h2>Bağlı</h2>
+            <h2 id="ready-title">Bağlı</h2>
             <p class="muted" id="ready-sub"></p>
           </div>
         </div>
@@ -87,7 +108,7 @@
         </div>
         <label class="check"><input id="c-auto" type="checkbox" /> Windows ile başlat ve günde bir kez otomatik senkronla</label>
         <p class="muted">Pencereyi kapatırsan uygulama sağ alttaki tepside çalışmaya devam eder.</p>
-        <button id="b-disc" class="btn btn--danger">Bağlantıyı kes</button>
+        <button id="b-disc" class="btn btn--danger">Bu platformun bağlantısını kes</button>
       </section>
     </main>
     <script src="ui.js"></script>

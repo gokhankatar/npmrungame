@@ -17,6 +17,7 @@ import {
 } from "~/composables/useOwnerPlayerStats";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 definePageMeta({
   layout: "panel",
@@ -124,7 +125,9 @@ const filtered = computed(() => {
       p.uid.toLowerCase().includes(q) ||
       (p.steamId && p.steamId.includes(q)) ||
       (p.steamLive?.personaname || "").toLowerCase().includes(q) ||
-      (p.steamLive?.gameName || "").toLowerCase().includes(q)
+      (p.steamLive?.gameName || "").toLowerCase().includes(q) ||
+      (p.psnOnlineId || "").toLowerCase().includes(q) ||
+      (p.xboxGamertag || "").toLowerCase().includes(q)
   );
 });
 
@@ -218,6 +221,67 @@ function avatarLetter(p: PlayerOverviewRow) {
 function playerAvatar(p: PlayerOverviewRow) {
   // Paneldeki gibi: yüklenen / Google avatar önce, Steam yedek
   return p.photoURL || p.steamLive?.avatar || null;
+}
+
+type PlatformChip = {
+  key: string;
+  icon: string;
+  label: string;
+  title: string;
+};
+
+function playerPlatforms(p: PlayerOverviewRow): PlatformChip[] {
+  const out: PlatformChip[] = [];
+  if (p.steamId) {
+    const name = p.steamLive?.personaname || "Steam";
+    out.push({
+      key: "steam",
+      icon: "mdi-steam",
+      label: name,
+      title: `Steam · ${name}`,
+    });
+  }
+  if (p.psnOnlineId) {
+    out.push({
+      key: "psn",
+      icon: "mdi-sony-playstation",
+      label: p.psnOnlineId,
+      title: `PlayStation · ${p.psnOnlineId}`,
+    });
+  }
+  if (p.xboxGamertag) {
+    out.push({
+      key: "xbox",
+      icon: "mdi-microsoft-xbox",
+      label: p.xboxGamertag,
+      title: `Xbox · ${p.xboxGamertag}`,
+    });
+  }
+  if (p.epicLinked) {
+    out.push({
+      key: "epic",
+      icon: EPIC_GAMES_ICON,
+      label: "Epic",
+      title: "Epic Games",
+    });
+  }
+  if (p.nintendoLinked) {
+    out.push({
+      key: "nintendo",
+      icon: "mdi-nintendo-switch",
+      label: "Nintendo",
+      title: "Nintendo",
+    });
+  }
+  if (p.youtubeChannelId) {
+    out.push({
+      key: "youtube",
+      icon: "mdi-youtube",
+      label: "YouTube",
+      title: "YouTube",
+    });
+  }
+  return out;
 }
 
 function onAvatarError(uid: string) {
@@ -643,7 +707,7 @@ async function confirmBanBulkDelete() {
               <th v-if="bulkDeleteMode" class="owner-players__th-check" />
               <th>Oyuncu</th>
               <th>Rol</th>
-              <th>Steam</th>
+              <th>Platformlar</th>
               <th>Toplam</th>
               <th>Kayıt</th>
               <th>Son giriş</th>
@@ -725,28 +789,62 @@ async function confirmBanBulkDelete() {
                 </span>
               </td>
               <td>
-                <div v-if="p.steamId" class="owner-players__steam">
-                  <span class="owner-players__steam-badge">
-                    <v-icon icon="mdi-steam" size="14" />
-                    {{ p.steamLive?.personaname || "Steam" }}
-                  </span>
-                  <small
-                    v-if="p.steamLive?.gameName"
-                    class="owner-players__steam-game"
+                <template
+                  v-for="plats in [playerPlatforms(p)]"
+                  :key="`plats-${p.uid}`"
+                >
+                  <div
+                    v-if="plats.length === 1 && plats[0].key === 'steam'"
+                    class="owner-players__steam"
                   >
-                    Şu an: {{ p.steamLive.gameName }}
-                  </small>
-                  <small
-                    v-else-if="p.steamLive?.privateOrUnavailable"
-                    class="owner-players__steam-muted"
+                    <span class="owner-players__steam-badge">
+                      <v-icon icon="mdi-steam" size="14" />
+                      {{ plats[0].label }}
+                    </span>
+                    <small
+                      v-if="p.steamLive?.gameName"
+                      class="owner-players__steam-game"
+                    >
+                      Şu an: {{ p.steamLive.gameName }}
+                    </small>
+                    <small
+                      v-else-if="p.steamLive?.privateOrUnavailable"
+                      class="owner-players__steam-muted"
+                    >
+                      Profil gizli / yok
+                    </small>
+                    <small v-else class="owner-players__steam-muted">
+                      Oyunda değil
+                    </small>
+                  </div>
+                  <div
+                    v-else-if="plats.length === 1"
+                    class="owner-players__steam"
                   >
-                    Profil gizli / yok
-                  </small>
-                  <small v-else class="owner-players__steam-muted">
-                    Oyunda değil
-                  </small>
-                </div>
-                <span v-else class="owner-players__steam-muted">—</span>
+                    <span
+                      class="owner-players__steam-badge"
+                      :title="plats[0].title"
+                    >
+                      <v-icon :icon="plats[0].icon" size="14" />
+                      {{ plats[0].label }}
+                    </span>
+                  </div>
+                  <div
+                    v-else-if="plats.length > 1"
+                    class="owner-players__plats"
+                    :title="plats.map((x) => x.title).join(' · ')"
+                  >
+                    <span
+                      v-for="plat in plats"
+                      :key="plat.key"
+                      class="owner-players__plat-ico"
+                      :title="plat.title"
+                    >
+                      <v-icon :icon="plat.icon" size="16" />
+                    </span>
+                  </div>
+                  <span v-else class="owner-players__steam-muted">—</span>
+                </template>
               </td>
               <td>
                 <strong class="owner-players__total">{{ p.totalGames }}</strong>
@@ -1789,6 +1887,24 @@ async function confirmBanBulkDelete() {
   flex-direction: column;
   gap: 0.2rem;
   min-width: 8.5rem;
+}
+
+.owner-players__plats {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.owner-players__plat-ico {
+  display: inline-grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.45rem;
+  border: 1px solid rgb(148 163 184 / 0.22);
+  background: rgb(15 23 42 / 0.45);
+  color: #e2e8f0;
 }
 
 .owner-players__steam-badge {

@@ -51,11 +51,178 @@ const searchQ = ref("");
 const searchBusy = ref(false);
 const searchError = ref("");
 const searchHits = ref<SearchHit[]>([]);
+const showSearch = ref(false);
+const searchInputEl = ref<HTMLInputElement | null>(null);
 const catalog = ref<
   { uid: string; name: string; username: string; photo: string | null; hay: string }[]
 >([]);
 const catalogLoaded = ref(false);
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
+
+function toggleSearch() {
+  showSearch.value = !showSearch.value;
+  if (!showSearch.value) {
+    searchQ.value = "";
+    searchHits.value = [];
+    searchError.value = "";
+    return;
+  }
+  nextTick(() => searchInputEl.value?.focus());
+}
+
+/** Ortak “yüzlerce saat” oyunu → arkadaş önerisi banner’ı */
+type PlaySuggest = {
+  uid: string;
+  name: string;
+  photo: string | null;
+  gameName: string;
+  appId: number;
+  hero: string;
+  myHours: number;
+  theirHours: number;
+};
+const MIN_SHARED_HOURS = 50;
+/** Herkesin yüzlerce saati var — öneride ancak başka ortak oyun yoksa */
+const COMMON_SUGGEST_APP_IDS = new Set<number>([
+  730, // Counter-Strike 2
+  570, // Dota 2
+  440, // Team Fortress 2
+  578080, // PUBG
+]);
+const suggest = ref<PlaySuggest | null>(null);
+const suggestBusy = ref(false);
+const suggestDismissed = ref(false);
+
+function suggestDismissKey(s: PlaySuggest) {
+  const me = String(_store.user?.uid || "").trim();
+  return `npmrun:friendSuggest:${me}:${s.uid}:${s.appId}`;
+}
+
+function dismissSuggest() {
+  if (!suggest.value) return;
+  try {
+    localStorage.setItem(suggestDismissKey(suggest.value), "1");
+  } catch {
+    /* yoksay */
+  }
+  suggestDismissed.value = true;
+  suggest.value = null;
+}
+
+async function loadPlaySuggest() {
+  const me = String(_store.user?.uid || "").trim();
+  if (!me || suggestBusy.value) return;
+  suggestBusy.value = true;
+  try {
+    type MpGame = {
+      appId: number;
+      name: string;
+      hero: string;
+      header: string;
+      players: {
+        uid: string;
+        name: string;
+        photo: string | null;
+        hours: number;
+      }[];
+    };
+    const mp = await $fetch<{ games?: MpGame[] }>("/api/most-played");
+    const games = mp?.games || [];
+    if (!games.length) return;
+
+    // Benim saatlerim: Steam kütüphanem + most-played satırları (üst sınır alınır)
+    const myHoursByApp = new Map<number, number>();
+    const steamId = String((_store.user as any)?.steamId || "").trim();
+    if (/^\d{17}$/.test(steamId)) {
+      try {
+        const owned = await $fetch<{
+          data?: { games?: { appId: number; playtimeForeverMin: number }[] };
+        }>("/api/steam/owned-games", { query: { steamId } });
+        for (const g of owned?.data?.games || []) {
+          const h = Math.round(Number(g.playtimeForeverMin || 0) / 60);
+          if (h >= MIN_SHARED_HOURS) myHoursByApp.set(g.appId, h);
+        }
+      } catch {
+        /* Steam gizli / hata */
+      }
+    }
+    for (const g of games) {
+      const meRow = g.players.find((p) => p.uid === me);
+      if (!meRow || meRow.hours < MIN_SHARED_HOURS) continue;
+      const prev = myHoursByApp.get(g.appId) || 0;
+      if (meRow.hours > prev) myHoursByApp.set(g.appId, meRow.hours);
+    }
+    if (!myHoursByApp.size) return;
+
+    const blocked = new Set<string>();
+    for (const r of socialRows.value) {
+      if (
+        r.direction === "friends" ||
+        r.direction === "out" ||
+        r.direction === "in"
+      ) {
+        blocked.add(r.otherUid);
+      }
+    }
+    blocked.add(me);
+
+    let bestNiche: PlaySuggest | null = null;
+    let bestNicheScore = 0;
+    let bestCommon: PlaySuggest | null = null;
+    let bestCommonScore = 0;
+    for (const g of games) {
+      const myH = myHoursByApp.get(g.appId);
+      if (!myH) continue;
+      const isCommon = COMMON_SUGGEST_APP_IDS.has(g.appId);
+      for (const p of g.players) {
+        if (blocked.has(p.uid) || p.hours < MIN_SHARED_HOURS) continue;
+        try {
+          if (
+            localStorage.getItem(
+              `npmrun:friendSuggest:${me}:${p.uid}:${g.appId}`
+            )
+          )
+            continue;
+        } catch {
+          /* yoksay */
+        }
+        const score = Math.min(myH, p.hours) * 2 + Math.max(myH, p.hours);
+        const row: PlaySuggest = {
+          uid: p.uid,
+          name: p.name,
+          photo: p.photo,
+          gameName: g.name,
+          appId: g.appId,
+          hero: g.hero || g.header,
+          myHours: myH,
+          theirHours: p.hours,
+        };
+        if (isCommon) {
+          if (score > bestCommonScore) {
+            bestCommonScore = score;
+            bestCommon = row;
+          }
+        } else if (score > bestNicheScore) {
+          bestNicheScore = score;
+          bestNiche = row;
+        }
+      }
+    }
+    // CS2 vb. herkes oynuyor → önce Arc Raiders gibi “niş” ortak manyaklık
+    suggest.value = bestNiche || bestCommon;
+  } catch {
+    suggest.value = null;
+  } finally {
+    suggestBusy.value = false;
+  }
+}
+
+async function onSuggestAdd() {
+  if (!suggest.value) return;
+  const uid = suggest.value.uid;
+  await sendFriendRequest(uid);
+  dismissSuggest();
+}
 
 function norm(s: string) {
   return s
@@ -153,14 +320,29 @@ async function onSearchInput() {
 
 watch(socialRows, () => {
   if (searchHits.value.length) runSearch(searchQ.value);
+  // Öneri artık arkadaş / bekleyen olduysa kapat, başka aday ara
+  if (
+    suggest.value &&
+    socialRows.value.some(
+      (r) =>
+        r.otherUid === suggest.value!.uid &&
+        (r.direction === "friends" ||
+          r.direction === "out" ||
+          r.direction === "in")
+    )
+  ) {
+    suggest.value = null;
+    void loadPlaySuggest();
+  }
 });
 
 async function onAdd(uid: string) {
   await sendFriendRequest(uid);
 }
 
-onMounted(() => {
-  void refresh();
+onMounted(async () => {
+  await refresh();
+  void loadPlaySuggest();
 });
 
 onUnmounted(() => {
@@ -185,16 +367,34 @@ onUnmounted(() => {
           <v-icon icon="mdi-refresh" size="16" />
           {{ tx("panel.notify.refresh") }}
         </button>
-        <NuxtLink to="/kesfet" class="friends__btn friends__btn--ok">
-          <v-icon icon="mdi-compass-outline" size="16" />
-          {{ tx("panel.friends.toDiscover") }}
-        </NuxtLink>
+        <button
+          type="button"
+          class="friends__btn friends__btn--ok"
+          :aria-expanded="showSearch"
+          aria-controls="friends-search-panel"
+          @click="toggleSearch"
+        >
+          <v-icon
+            :icon="showSearch ? 'mdi-close' : 'mdi-account-plus-outline'"
+            size="16"
+          />
+          {{
+            showSearch
+              ? tx("panel.friends.searchClose")
+              : tx("panel.friends.add")
+          }}
+        </button>
       </div>
     </header>
 
     <p v-if="pollError" class="friends__err">{{ pollError }}</p>
 
-    <section class="friends__search" aria-labelledby="friends-search-title">
+    <section
+      v-if="showSearch"
+      id="friends-search-panel"
+      class="friends__search"
+      aria-labelledby="friends-search-title"
+    >
       <h2 id="friends-search-title" class="friends__h2">
         {{ tx("panel.friends.searchTitle") }}
       </h2>
@@ -202,6 +402,7 @@ onUnmounted(() => {
       <label class="friends__search-box">
         <v-icon icon="mdi-magnify" size="18" class="friends__search-ico" />
         <input
+          ref="searchInputEl"
           v-model="searchQ"
           type="search"
           autocomplete="off"
@@ -276,6 +477,86 @@ onUnmounted(() => {
         </li>
       </ul>
     </section>
+
+    <!-- Ortak çok oynanan oyun → arkadaş önerisi -->
+    <aside
+      v-if="suggest && !suggestDismissed"
+      class="friends__suggest"
+      :style="{ '--sg-bg': `url(${suggest.hero})` }"
+      aria-label="Arkadaş önerisi"
+    >
+      <div class="friends__suggest-veil" aria-hidden="true" />
+      <button
+        type="button"
+        class="friends__suggest-x"
+        :aria-label="tx('panel.friends.suggestDismiss')"
+        @click="dismissSuggest"
+      >
+        <v-icon icon="mdi-close" size="18" />
+      </button>
+      <div class="friends__suggest-body">
+        <div class="friends__suggest-people">
+          <img
+            v-if="suggest.photo"
+            :src="suggest.photo"
+            alt=""
+            class="friends__av friends__av--lg"
+          />
+          <span v-else class="friends__av friends__av--lg friends__av--fb">{{
+            suggest.name.slice(0, 1)
+          }}</span>
+        </div>
+        <div class="friends__suggest-copy">
+          <p class="friends__suggest-eyebrow">
+            <v-icon icon="mdi-fire" size="15" />
+            {{ tx("panel.friends.suggestEyebrow") }}
+          </p>
+          <h2 class="friends__suggest-title">
+            {{
+              tx("panel.friends.suggestTitle")
+                .replace("{name}", suggest.name)
+                .replace("{game}", suggest.gameName)
+            }}
+          </h2>
+          <p class="friends__suggest-lead">
+            {{ tx("panel.friends.suggestLead") }}
+          </p>
+          <div class="friends__suggest-hours">
+            <span
+              >{{ tx("panel.friends.suggestYou") }}
+              <b
+                >{{ suggest.myHours.toLocaleString() }}
+                {{ tx("panel.friends.suggestHoursUnit") }}</b
+              ></span
+            >
+            <span
+              >{{ suggest.name }}
+              <b
+                >{{ suggest.theirHours.toLocaleString() }}
+                {{ tx("panel.friends.suggestHoursUnit") }}</b
+              ></span
+            >
+          </div>
+          <div class="friends__suggest-actions">
+            <button
+              type="button"
+              class="friends__btn friends__btn--ok"
+              :disabled="busyUid === suggest.uid"
+              @click="onSuggestAdd"
+            >
+              <v-icon icon="mdi-account-plus-outline" size="16" />
+              {{ tx("panel.friends.add") }}
+            </button>
+            <NuxtLink
+              :to="`/oyuncu/${suggest.uid}`"
+              class="friends__btn friends__btn--ghost"
+            >
+              {{ tx("panel.friends.suggestProfile") }}
+            </NuxtLink>
+          </div>
+        </div>
+      </div>
+    </aside>
 
     <section
       v-if="incomingRequests.length"
@@ -756,5 +1037,142 @@ onUnmounted(() => {
   max-width: 24rem;
   font-size: 0.88rem;
   line-height: 1.45;
+}
+
+.friends__suggest {
+  position: relative;
+  isolation: isolate;
+  margin-top: 1.35rem;
+  min-height: 11.5rem;
+  overflow: hidden;
+  border-radius: 1.15rem;
+  border: 1px solid
+    color-mix(in srgb, var(--panel-accent, #69f0ae) 28%, transparent);
+  background:
+    linear-gradient(
+      105deg,
+      rgb(6 10 18 / 0.92) 0%,
+      rgb(6 10 18 / 0.72) 48%,
+      rgb(6 10 18 / 0.45) 100%
+    ),
+    var(--sg-bg) center / cover no-repeat;
+  box-shadow: 0 12px 40px rgb(0 0 0 / 0.28);
+}
+
+.friends__suggest-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(
+      70% 90% at 100% 50%,
+      color-mix(in srgb, var(--panel-accent, #69f0ae) 18%, transparent),
+      transparent 60%
+    );
+  pointer-events: none;
+}
+
+.friends__suggest-x {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.45);
+  color: #e8eef7;
+  cursor: pointer;
+}
+
+.friends__suggest-x:hover {
+  background: rgb(0 0 0 / 0.65);
+}
+
+.friends__suggest-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.15rem;
+  padding: 1.15rem 1.2rem 1.25rem;
+  padding-right: 2.6rem;
+}
+
+.friends__suggest-people {
+  flex-shrink: 0;
+}
+
+.friends__suggest-copy {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.friends__suggest-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--panel-accent, #69f0ae);
+}
+
+.friends__suggest-title {
+  margin: 0;
+  font-size: clamp(1.05rem, 2.4vw, 1.35rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: #f4f7fb;
+  text-wrap: balance;
+}
+
+.friends__suggest-lead {
+  margin: 0.4rem 0 0;
+  font-size: 0.92rem;
+  font-weight: 650;
+  color: rgb(226 232 240 / 0.88);
+}
+
+.friends__suggest-hours {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem 0.75rem;
+  margin-top: 0.65rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: rgb(203 213 225 / 0.92);
+}
+
+.friends__suggest-hours b {
+  color: var(--panel-accent, #69f0ae);
+  font-weight: 850;
+}
+
+.friends__suggest-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.85rem;
+}
+
+.friends__suggest .friends__btn--ghost {
+  background: rgb(255 255 255 / 0.08);
+  border-color: rgb(255 255 255 / 0.22);
+  color: #f1f5f9;
+}
+
+@media (max-width: 560px) {
+  .friends__suggest-body {
+    padding: 1rem 1rem 1.1rem;
+    padding-right: 2.4rem;
+  }
 }
 </style>

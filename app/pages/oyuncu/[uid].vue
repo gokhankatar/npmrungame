@@ -114,6 +114,7 @@ type SteamRecentRow = {
   playtimeForeverMin: number;
   headerUrl: string;
   coverUrls: string[];
+  iconUrl?: string | null;
 };
 
 const platformTab = ref<PlatformTab>("steam");
@@ -156,11 +157,30 @@ const visibleAchievements = computed(() => {
   return [];
 });
 
-const steamNowCover = computed(() => {
+const steamNowCoverCandidates = computed(() => {
   const id = steamNowAppId.value;
-  if (!id) return "";
-  return `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`;
+  if (!id) return [] as string[];
+  return [
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_hero.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_616x353.jpg`,
+  ];
 });
+const steamNowCover = computed(() => {
+  const list = steamNowCoverCandidates.value;
+  const idx = coverFailIndex.value["steam-now"] || 0;
+  if (idx >= list.length) return "";
+  return list[idx] || "";
+});
+function onSteamNowCoverError() {
+  const list = steamNowCoverCandidates.value;
+  const cur = coverFailIndex.value["steam-now"] || 0;
+  coverFailIndex.value = {
+    ...coverFailIndex.value,
+    "steam-now": Math.min(cur + 1, list.length),
+  };
+}
 
 useSeoMeta({
   title: () =>
@@ -204,7 +224,8 @@ function coverSrc(g: ProfileGame) {
   const list = g.coverCandidates.length
     ? g.coverCandidates
     : [g.cover].filter(Boolean);
-  return list[Math.min(idx, list.length - 1)] || g.cover;
+  if (idx >= list.length) return "";
+  return list[idx] || "";
 }
 
 function onCoverError(g: ProfileGame) {
@@ -212,9 +233,11 @@ function onCoverError(g: ProfileGame) {
     ? g.coverCandidates
     : [g.cover].filter(Boolean);
   const cur = coverFailIndex.value[g.id] || 0;
-  if (cur < list.length - 1) {
-    coverFailIndex.value = { ...coverFailIndex.value, [g.id]: cur + 1 };
-  }
+  // Tüm adaylar bitince index = length → coverSrc boş → yer tutucu
+  coverFailIndex.value = {
+    ...coverFailIndex.value,
+    [g.id]: Math.min(cur + 1, list.length),
+  };
 }
 
 async function loadGames(
@@ -452,6 +475,29 @@ async function loadSteamActivity(steamId: string) {
     steamRecent.value = Array.isArray(recent?.data?.games)
       ? recent!.data!.games!
       : [];
+    // Klasik header.jpg 404 olan yeni oyunlar: store hash’li kapak
+    if (steamRecent.value.length) {
+      try {
+        const appIds = steamRecent.value.map((g) => g.appId).join(",");
+        const res = await $fetch<{
+          success: boolean;
+          data: Record<string, string>;
+        }>("/api/steam/store-images", { query: { appIds } });
+        const map = res?.data || {};
+        steamRecent.value = steamRecent.value.map((g) => {
+          const storeUrl = map[String(g.appId)];
+          if (!storeUrl) return g;
+          const rest = (g.coverUrls || []).filter((u) => u !== storeUrl);
+          return {
+            ...g,
+            headerUrl: storeUrl,
+            coverUrls: [storeUrl, ...rest],
+          };
+        });
+      } catch {
+        /* CDN / icon yedekleri kalır */
+      }
+    }
   } catch (e: any) {
     steamError.value =
       e?.data?.message || e?.message || "Steam aktivitesi alınamadı";
@@ -474,12 +520,39 @@ function selectPlatform(tab: PlatformTab) {
   }
 }
 
+/** Klasik header.jpg olmayan (yeni) oyunlar için tüm Steam kapak adayları */
+function steamRecentCandidates(g: SteamRecentRow): string[] {
+  const id = g.appId;
+  const list = [
+    ...(g.coverUrls || []),
+    g.headerUrl,
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/header.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/header.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_hero.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/capsule_616x353.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`,
+    g.iconUrl || "",
+  ].filter(Boolean);
+  return [...new Set(list)];
+}
+
 function steamRecentCover(g: SteamRecentRow) {
-  return (
-    g.headerUrl ||
-    g.coverUrls?.[0] ||
-    `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/header.jpg`
-  );
+  const id = `st-${g.appId}`;
+  const list = steamRecentCandidates(g);
+  const idx = coverFailIndex.value[id] || 0;
+  if (idx >= list.length) return "";
+  return list[Math.min(idx, list.length - 1)] || "";
+}
+
+function onSteamRecentCoverError(g: SteamRecentRow) {
+  const id = `st-${g.appId}`;
+  const list = steamRecentCandidates(g);
+  const cur = coverFailIndex.value[id] || 0;
+  // Son adaya geçince de bir artır → boş src → yer tutucu
+  coverFailIndex.value = {
+    ...coverFailIndex.value,
+    [id]: Math.min(cur + 1, list.length),
+  };
 }
 
 /** Alt grid: Steam son 2 hafta varsa onu göster; yoksa panel oynama listesi */
@@ -493,12 +566,8 @@ const profileGameShelf = computed(() => {
       items: recent.slice(0, 8).map((g) => ({
         id: String(g.appId),
         name: g.name,
-        cover: steamRecentCover(g),
-        coverCandidates: [
-          g.headerUrl,
-          ...(g.coverUrls || []),
-          `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/header.jpg`,
-        ].filter(Boolean),
+        cover: steamRecentCandidates(g)[0] || "",
+        coverCandidates: steamRecentCandidates(g),
       })),
     };
   }
@@ -838,11 +907,20 @@ watch(
               <article v-if="steamNowPlaying" class="oprof__now">
                 <img
                   v-if="steamNowCover"
+                  :key="`now-${coverFailIndex['steam-now'] || 0}`"
                   :src="steamNowCover"
                   alt=""
                   class="oprof__now-cover"
                   loading="lazy"
+                  @error="onSteamNowCoverError"
                 />
+                <span
+                  v-else
+                  class="oprof__now-cover oprof__cover-ph"
+                  aria-hidden="true"
+                >
+                  <v-icon icon="mdi-gamepad-variant-outline" size="28" />
+                </span>
                 <div>
                   <span class="oprof__now-live">Şu an oynuyor</span>
                   <strong>{{ steamNowPlaying }}</strong>
@@ -863,10 +941,20 @@ watch(
                   class="oprof__act-game"
                 >
                   <img
+                    v-if="steamRecentCover(g)"
+                    :key="`st-img-${g.appId}-${coverFailIndex[`st-${g.appId}`] || 0}`"
                     :src="steamRecentCover(g)"
                     :alt="g.name"
                     loading="lazy"
+                    @error="onSteamRecentCoverError(g)"
                   />
+                  <span
+                    v-else
+                    class="oprof__cover-ph"
+                    aria-hidden="true"
+                  >
+                    <v-icon icon="mdi-gamepad-variant-outline" size="22" />
+                  </span>
                   <div>
                     <strong>{{ g.name }}</strong>
                     <span>
@@ -1058,11 +1146,16 @@ watch(
               class="oprof__game"
             >
               <img
+                v-if="coverSrc(g)"
+                :key="`c-img-${g.id}-${coverFailIndex[g.id] || 0}`"
                 :src="coverSrc(g)"
                 :alt="g.name"
                 loading="lazy"
                 @error="onCoverError(g)"
               />
+              <span v-else class="oprof__cover-ph oprof__cover-ph--lg" aria-hidden="true">
+                <v-icon icon="mdi-gamepad-variant-outline" size="36" />
+              </span>
               <span>{{ g.name }}</span>
             </article>
           </div>
@@ -1477,12 +1570,29 @@ watch(
   min-width: 0;
 }
 
-.oprof__act-game img {
+.oprof__act-game img,
+.oprof__act-game .oprof__cover-ph {
   width: 4.6rem;
   aspect-ratio: 460 / 215;
   object-fit: cover;
   border-radius: 0.4rem;
   flex-shrink: 0;
+}
+
+.oprof__cover-ph {
+  display: grid;
+  place-items: center;
+  color: rgba(102, 192, 244, 0.55);
+  background:
+    radial-gradient(circle at 30% 20%, rgba(102, 192, 244, 0.22), transparent 60%),
+    linear-gradient(135deg, #0f1a2b, #0a0f18);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.oprof__cover-ph--lg {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.55rem;
 }
 
 .oprof__act-game div {
@@ -1501,7 +1611,7 @@ watch(
   overflow: hidden;
 }
 
-.oprof__act-game span {
+.oprof__act-game div span {
   font-size: 0.72rem;
   color: var(--muted);
   font-weight: 650;
@@ -1779,7 +1889,8 @@ watch(
   min-width: 0;
 }
 
-.oprof__game img {
+.oprof__game img,
+.oprof__game .oprof__cover-ph--lg {
   width: 100%;
   aspect-ratio: 16 / 9;
   object-fit: cover;
