@@ -46,6 +46,12 @@ export const panelNavItems: PanelNavItem[] = [
     icon: "mdi-account-group-outline",
   },
   {
+    title: "Mesajlar",
+    titleKey: "panel.nav.messages",
+    to: "/dashboard/messages",
+    icon: "mdi-message-text-outline",
+  },
+  {
     title: "Top 9 listem",
     titleKey: "panel.nav.top9",
     to: "/top-10",
@@ -73,12 +79,6 @@ export const panelNavItems: PanelNavItem[] = [
         titleKey: "panel.nav.radar",
         to: "/dashboard/radar",
         icon: "mdi-radar",
-      },
-      {
-        title: "Bir ara oynayacaklarım",
-        titleKey: "panel.nav.toPlay",
-        to: "/dashboard/to-play",
-        icon: "mdi-playlist-play",
       },
       {
         title: "Bu yıl bitirdiklerim",

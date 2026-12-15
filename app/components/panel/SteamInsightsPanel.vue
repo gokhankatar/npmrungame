@@ -42,7 +42,6 @@ const {
   libraryValue,
   libraryValueDisplay,
   libraryValueStats,
-  setDisplayCurrency,
   yearRecap,
   radarMatch,
   friendsLive,
@@ -249,25 +248,6 @@ watch(
                 <h2>{{ tx("panel.steam.valueTitle") }}</h2>
                 <p class="si-card__hint">{{ tx("panel.steam.valueHint") }}</p>
               </div>
-            </div>
-            <div class="si-fx" role="group" :aria-label="tx('panel.steam.valueFx')">
-              <button
-                type="button"
-                class="si-fx__btn"
-                :class="{ 'si-fx__btn--on': libraryValue.displayCurrency === 'TRY' }"
-                @click="setDisplayCurrency('TRY')"
-              >
-                TRY
-              </button>
-              <button
-                type="button"
-                class="si-fx__btn"
-                :class="{ 'si-fx__btn--on': libraryValue.displayCurrency === 'USD' }"
-                :disabled="!libraryValue.usdTryRate"
-                @click="setDisplayCurrency('USD')"
-              >
-                USD
-              </button>
             </div>
           </div>
           <p v-if="libraryValue.loading" class="si-card__muted">…</p>

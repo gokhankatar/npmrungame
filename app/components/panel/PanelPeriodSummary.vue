@@ -26,6 +26,7 @@ import {
   type YearTrophyCounts,
 } from "~/utils/psnYearScore";
 import { persistPlayerCardScore } from "~/utils/playerCardScore";
+import { RANK_VERSION } from "~/utils/rankScore";
 import {
   parseReleaseDate,
   resolveGameReleaseIso,
@@ -427,6 +428,8 @@ const yearCardAvatarDataUrl = ref("");
 const yearCardTrophies = ref<YearTrophyCounts>(emptyYearTrophies());
 /** Steam: bu yıl unlock + %100 tamamlanan oyun (kartta “platin”) */
 const yearCardSteamAch = ref({ unlocked: 0, platinums: 0 });
+/** Tüm zamanlar platin (Steam %100 oyun + PSN platin) — Keşfet sıralaması için */
+const lifetimePlat = ref({ psn: 0, steam: 0 });
 
 const YEAR_CARD_RENDER_MS = 3500;
 const YEAR_CARD_TITLE_MS = 1100;
@@ -652,20 +655,38 @@ async function scanSteamYearAchievementsForCard(silent = false) {
     )
     .slice(0, 28);
 
-  if (!candidates.length) return result;
+  // Sıralama için tüm zamanların %100 oyunları (platin): bu yıl oynanmayanlar da dahil
+  const picked = new Set(candidates.map((g) => g.appId));
+  const lifeOnly = [...games]
+    .filter(
+      (g) =>
+        !picked.has(g.appId) && Number(g.playtimeForeverMin || 0) >= 120
+    )
+    .sort(
+      (a, b) =>
+        Number(b.playtimeForeverMin || 0) - Number(a.playtimeForeverMin || 0)
+    )
+    .slice(0, 32);
+
+  if (!candidates.length && !lifeOnly.length) return result;
 
   let unlocked = 0;
   let platinums = 0;
+  let lifePlatinums = 0;
   let failed = 0;
   let done = 0;
-  const total = candidates.length;
+  const total = candidates.length + lifeOnly.length;
   if (!silent) setYearCardScanProgress(0, total);
-  const queue = [...candidates];
+  const queue: Array<{ g: (typeof games)[number]; life: boolean }> = [
+    ...candidates.map((g) => ({ g, life: false })),
+    ...lifeOnly.map((g) => ({ g, life: true })),
+  ];
 
   async function worker() {
     while (queue.length) {
-      const g = queue.shift();
-      if (!g) return;
+      const item = queue.shift();
+      if (!item) return;
+      const { g, life } = item;
       try {
         const res = await $fetch<{
           success: boolean;
@@ -683,12 +704,15 @@ async function scanSteamYearAchievementsForCard(silent = false) {
           },
         });
         if (res?.success && res.data) {
-          unlocked += Number(res.data.unlockedThisYear || 0);
-          if (
-            res.data.isComplete &&
-            Number(res.data.lastUnlockThisYear || 0) >= startSec
-          ) {
-            platinums += 1;
+          if (res.data.isComplete) lifePlatinums += 1;
+          if (!life) {
+            unlocked += Number(res.data.unlockedThisYear || 0);
+            if (
+              res.data.isComplete &&
+              Number(res.data.lastUnlockThisYear || 0) >= startSec
+            ) {
+              platinums += 1;
+            }
           }
         }
       } catch {
@@ -704,6 +728,7 @@ async function scanSteamYearAchievementsForCard(silent = false) {
     Array.from({ length: Math.min(YEAR_CARD_WORKERS, total) }, () => worker())
   );
   if (!silent) yearCardSteamAch.value = { unlocked, platinums };
+  lifetimePlat.value.steam = Math.max(lifePlatinums, platinums);
   return { unlocked, platinums, failed };
 }
 
@@ -721,6 +746,7 @@ async function scanPsnYearTrophiesForCard(silent = false) {
         npCommunicationId: string;
         npServiceName: string;
         lastUpdatedDateTime?: string | null;
+        earnedTrophies?: { platinum?: number };
       }>;
     };
     refreshedToken?: any;
@@ -729,6 +755,10 @@ async function scanPsnYearTrophiesForCard(silent = false) {
     body: { ...authBody(), limit: 200 },
   });
   await persistRefreshed(titlesRes.refreshedToken);
+  lifetimePlat.value.psn = (titlesRes.data?.titles || []).reduce(
+    (s, t) => s + Number(t.earnedTrophies?.platinum || 0),
+    0
+  );
   const candidates = [...(titlesRes.data?.titles || [])]
     .filter((t) => {
       if (!t.lastUpdatedDateTime) return false;
@@ -813,7 +843,7 @@ async function autoComputeRankOnce() {
   if (yearCardHoursTotal.value <= 0 && yearCardGamesTotal.value <= 0) return;
 
   const year = yearCardYear.value;
-  const doneKey = `npmrun:autoRank:${uid}:${year}`;
+  const doneKey = `npmrun:autoRank:v${RANK_VERSION}:${uid}:${year}`;
   const triesKey = `${doneKey}:tries`;
   try {
     if (localStorage.getItem(doneKey)) return;
@@ -826,7 +856,12 @@ async function autoComputeRankOnce() {
   try {
     const snap = await getDoc(doc($firestore as any, "registered_users", uid));
     const d = (snap.exists() ? snap.data() : {}) as Record<string, unknown>;
-    if (Number(d.playerRankPoints) > 0 && Number(d.playerRankYear) === year) {
+    // v2: platin artık tüm zamanlar — eski (v1) hesaplar bir kez yeniden hesaplanır
+    if (
+      Number(d.playerRankPoints) > 0 &&
+      Number(d.playerRankYear) === year &&
+      Number(d.playerRankVersion || 1) >= RANK_VERSION
+    ) {
       try {
         localStorage.setItem(doneKey, String(Date.now()));
       } catch {
@@ -869,7 +904,10 @@ async function autoComputeRankOnce() {
       year,
       source: "combined",
       rank: {
-        platinum: trophies.platinum,
+        platinum: Math.max(
+          trophies.platinum,
+          lifetimePlat.value.psn + lifetimePlat.value.steam
+        ),
         gold: trophies.gold,
         silver: trophies.silver,
         bronze: trophies.bronze,
@@ -1070,7 +1108,10 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
         year: yearCardYear.value,
         source: "combined",
         rank: {
-          platinum: yearCardScoreTrophies.value.platinum,
+          platinum: Math.max(
+            yearCardScoreTrophies.value.platinum,
+            lifetimePlat.value.psn + lifetimePlat.value.steam
+          ),
           gold: yearCardScoreTrophies.value.gold,
           silver: yearCardScoreTrophies.value.silver,
           bronze: yearCardScoreTrophies.value.bronze,

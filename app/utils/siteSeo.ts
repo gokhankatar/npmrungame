@@ -81,6 +81,12 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
       "Steam istek listesi ve başarımların npmrungame’de görünmesi için Game details ve Wishlist’i Public yap — adım adım rehber.",
   },
   {
+    path: "/en-cok-oynananlar",
+    title: "En Çok Oynanan Oyunlar – Kim Kaç Saat Oynadı? | npmrungame",
+    description:
+      "npmrungame oyuncularının Steam'de en çok oynadığı oyunlar: Counter-Strike 2, ARC Raiders, Elden Ring ve daha fazlası — kim hangi oyunda kaç saat geçirdi.",
+  },
+  {
     path: "/top-9",
     title: "Top 9 Oyun Listesi Oluştur | npmrungame",
     description:

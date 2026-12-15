@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import { useDiscoverSocial } from "~/composables/useDiscoverSocial";
 import { useDiscoverModeration } from "~/composables/useDiscoverModeration";
 import { useFriendInbox } from "~/composables/useFriendInbox";
@@ -12,6 +11,7 @@ import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import { DISCOVER_FEED_PREVIEW } from "~/utils/discoverFeed";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { playerCardTitleKey } from "~/utils/playerCardTitle";
 
 definePageMeta({
   layout: false,
@@ -106,6 +106,11 @@ const {
 
 const _store = store();
 const { tx } = useAppLocale();
+
+/** Kart puanına göre unvan (Efsane Gamer, Harbi Oyuncu…) — harf notu yerine */
+function cardTitle(score: number | null | undefined) {
+  return tx(playerCardTitleKey(Number(score) || 0));
+}
 const { displayName } = useUserProfile();
 const isOwner = computed(() => isChannelOwner(_store.user?.uid));
 
@@ -255,6 +260,17 @@ async function onLiveImgError(appId: string) {
   liveBroken.value = { ...liveBroken.value, [appId]: true };
 }
 
+/** Hero banner arka planı: Steam kütüphane görselleri (Witcher 3, God of War, TLOU, Elden Ring, Cyberpunk) */
+const HERO_GAMES = [
+  { id: 292030, name: "The Witcher 3" },
+  { id: 1593500, name: "God of War" },
+  { id: 1888930, name: "The Last of Us Part I" },
+  { id: 1245620, name: "Elden Ring" },
+  { id: 1091500, name: "Cyberpunk 2077" },
+];
+const heroImg = (id: number) =>
+  `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_hero.jpg`;
+
 /** "En Zengin Kütüphane" — tahmini kütüphane değeri en yüksek ilk 10 */
 const RICH_ICONS = {
   steam: "mdi-steam",
@@ -297,6 +313,14 @@ const richBoard = computed(() => {
   }
   return rows.sort((a, b) => b.cents - a.cents).slice(0, BOARD_LIMIT);
 });
+/** İlk 5: genişlik, 1. sıraya göre değer oranı (ör. 109k / 126k ≈ %87) */
+const RICH_BAR_COUNT = 5;
+function richBarPct(place: number, cents: number) {
+  if (place >= RICH_BAR_COUNT) return 100;
+  const top = richBoard.value[0]?.cents || 0;
+  if (!top) return 100;
+  return Math.max(38, Math.min(100, Math.round((cents / top) * 1000) / 10));
+}
 function formatLibValue(cents: number) {
   return `₺${Math.round(cents / 100).toLocaleString("tr-TR")}`;
 }
@@ -415,7 +439,6 @@ onMounted(() => {
         </span>
       </NuxtLink>
       <div class="disc__nav-end">
-        <PanelNotifyBell v-if="meUid" variant="bar" />
         <button
           type="button"
           class="disc__menu-btn"
@@ -429,7 +452,7 @@ onMounted(() => {
         <nav class="disc__nav-links disc__nav-links--desktop" aria-label="Keşfet menü">
           <NuxtLink to="/">Anasayfa</NuxtLink>
           <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-          <NuxtLink to="/top-9">Top 9</NuxtLink>
+          <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
           <NuxtLink v-if="meUid" to="/dashboard" class="disc__nav-panel"
             >Panele dön</NuxtLink
           >
@@ -472,7 +495,7 @@ onMounted(() => {
       <nav class="disc__nav-sheet__links" aria-label="Mobil menü">
         <NuxtLink to="/" @click="closeNav">Anasayfa</NuxtLink>
         <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
-        <NuxtLink to="/top-9" @click="closeNav">Top 9</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
         <NuxtLink
           v-if="meUid"
           to="/dashboard"
@@ -495,30 +518,30 @@ onMounted(() => {
     <main class="disc__main">
       <header class="disc__hero">
         <div class="disc__hero-banner">
+          <div class="disc__hero-art" aria-hidden="true">
+            <span
+              v-for="g in HERO_GAMES"
+              :key="g.id"
+              class="disc__hero-shot"
+              :style="{ backgroundImage: `url(${heroImg(g.id)})` }"
+            />
+          </div>
           <div class="disc__hero-copy">
-            <p class="disc__eyebrow">
-              <v-icon icon="mdi-compass-outline" size="15" />
-              Sosyal keşif
-            </p>
             <h1 class="disc__title">
-              <span class="disc__title-brand">npmrungame</span>
               <span class="disc__title-main">Keşfet</span>
             </h1>
             <p class="disc__lead">
               Canlı oturumlar, bitirme anları ve başarımlar — topluluğun nabzı
               buradan. Beğendiğini arkadaş ekle.
             </p>
-            <div v-if="!loading && !errorMsg" class="disc__hero-meta">
-              <span
-                v-if="liveCount"
-                class="disc__meta-pill disc__meta-pill--live"
-              >
+            <div
+              v-if="!loading && !errorMsg && liveCount"
+              class="disc__hero-meta"
+            >
+              <span class="disc__meta-pill disc__meta-pill--live">
                 <span class="disc__live-dot" />
                 {{ liveCount }} canlı
               </span>
-              <span v-if="feed.length" class="disc__meta-pill"
-                >{{ feed.length }} hareket</span
-              >
             </div>
           </div>
           <div class="disc__hero-panels" aria-hidden="true">
@@ -629,6 +652,7 @@ onMounted(() => {
               class="disc__podium-card"
               :class="{ 'disc__podium-card--self': p.isSelf }"
               :data-place="place + 1"
+              :style="{ '--rich-w': `${richBarPct(place, p.cents)}%` }"
             >
               <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
                 <span class="disc__podium-place" aria-hidden="true">
@@ -923,10 +947,8 @@ onMounted(() => {
               <div>
                 <strong>{{ featuredPlayer.displayName }}</strong>
                 <p v-if="featuredPlayer.playerCardScore != null">
-                  Skor {{ featuredPlayer.playerCardScore
-                  }}<template v-if="featuredPlayer.playerCardGrade"
-                    >/{{ featuredPlayer.playerCardGrade }}</template
-                  >
+                  Skor {{ featuredPlayer.playerCardScore }} ·
+                  {{ cardTitle(featuredPlayer.playerCardScore) }}
                 </p>
               </div>
             </article>
@@ -947,10 +969,8 @@ onMounted(() => {
               <div>
                 <strong>{{ weekScorePlayer.displayName }}</strong>
                 <p v-if="weekScorePlayer.playerCardScore != null">
-                  Skor {{ weekScorePlayer.playerCardScore
-                  }}<template v-if="weekScorePlayer.playerCardGrade"
-                    >/{{ weekScorePlayer.playerCardGrade }}</template
-                  >
+                  Skor {{ weekScorePlayer.playerCardScore }} ·
+                  {{ cardTitle(weekScorePlayer.playerCardScore) }}
                 </p>
               </div>
             </article>
@@ -1011,11 +1031,7 @@ onMounted(() => {
                   class="disc__rank"
                   :title="`Kart puanı ${p.playerCardYear || ''}`.trim()"
                 >
-                  <em>#{{ i + 1 }}</em>
                   <strong>{{ p.playerCardScore }}</strong>
-                  <span v-if="p.playerCardGrade && /^[SABCD]$/i.test(p.playerCardGrade)">{{
-                    p.playerCardGrade
-                  }}</span>
                 </div>
                 <div
                   v-if="
@@ -1097,14 +1113,8 @@ onMounted(() => {
                       icon="mdi-card-account-details-outline"
                       size="13"
                     />
-                    Kart puanı {{ p.playerCardScore }}
-                    <template
-                      v-if="
-                        p.playerCardGrade &&
-                        /^[SABCD]$/i.test(p.playerCardGrade)
-                      "
-                      >/{{ p.playerCardGrade }}</template
-                    >
+                    Kart puanı {{ p.playerCardScore }} ·
+                    {{ cardTitle(p.playerCardScore) }}
                   </span>
                   <span v-if="p.psnTrophyLevel">
                     <v-icon icon="mdi-trophy-outline" size="13" />
@@ -1603,6 +1613,66 @@ onMounted(() => {
   pointer-events: none;
 }
 
+/* Oyun görselleri: eğik şeritler, soldan sağa okunaklılık için koyulaşır */
+.disc__hero-art {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  display: flex;
+  gap: 6px;
+  margin: 0 -3rem 0 -1rem;
+  pointer-events: none;
+}
+
+.disc__hero-shot {
+  flex: 1 1 0;
+  min-width: 0;
+  background-size: cover;
+  background-position: center;
+  transform: skewX(-12deg) scale(1.05);
+  opacity: 0.85;
+  filter: saturate(1.1) contrast(1.05);
+  animation: disc-hero-pan 22s ease-in-out infinite alternate;
+}
+
+.disc__hero-shot:nth-child(2) { animation-delay: -4s; }
+.disc__hero-shot:nth-child(3) { animation-delay: -8s; }
+.disc__hero-shot:nth-child(4) { animation-delay: -12s; }
+.disc__hero-shot:nth-child(5) { animation-delay: -16s; }
+
+@keyframes disc-hero-pan {
+  from { background-position: 35% 50%; }
+  to { background-position: 65% 50%; }
+}
+
+.disc__hero-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(
+      90deg,
+      rgba(5, 12, 12, 0.96) 0%,
+      rgba(5, 12, 12, 0.82) 34%,
+      rgba(5, 12, 12, 0.35) 70%,
+      rgba(5, 12, 12, 0.55) 100%
+    ),
+    linear-gradient(0deg, rgba(5, 12, 12, 0.7), transparent 45%),
+    radial-gradient(70% 90% at 0% 0%, rgba(52, 211, 153, 0.22), transparent 60%);
+}
+
+@media (max-width: 860px) {
+  .disc__hero-shot:nth-child(n + 4) {
+    display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc__hero-shot {
+    animation: none;
+  }
+}
+
 @media (max-width: 860px) {
   .disc__hero-banner {
     grid-template-columns: 1fr;
@@ -1715,6 +1785,8 @@ onMounted(() => {
   border-radius: 1.05rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(10px) saturate(1.2);
+  -webkit-backdrop-filter: blur(10px) saturate(1.2);
   text-align: center;
 }
 
@@ -1735,20 +1807,26 @@ onMounted(() => {
 
 .disc__hero-panel--live {
   color: var(--disc-accent-soft);
-  border-color: rgba(52, 211, 153, 0.28);
-  background: rgba(52, 211, 153, 0.1);
+  border-color: rgba(52, 211, 153, 0.35);
+  background:
+    linear-gradient(rgba(5, 12, 12, 0.62), rgba(5, 12, 12, 0.62)),
+    rgba(52, 211, 153, 0.12);
 }
 
 .disc__hero-panel--done {
   color: #93c5fd;
-  border-color: rgba(96, 165, 250, 0.28);
-  background: rgba(59, 130, 246, 0.1);
+  border-color: rgba(96, 165, 250, 0.35);
+  background:
+    linear-gradient(rgba(5, 12, 12, 0.62), rgba(5, 12, 12, 0.62)),
+    rgba(59, 130, 246, 0.12);
 }
 
 .disc__hero-panel--trophy {
   color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.3);
-  background: rgba(251, 191, 36, 0.1);
+  border-color: rgba(251, 191, 36, 0.38);
+  background:
+    linear-gradient(rgba(5, 12, 12, 0.62), rgba(5, 12, 12, 0.62)),
+    rgba(251, 191, 36, 0.12);
 }
 
 .disc__toast {
@@ -2274,6 +2352,7 @@ onMounted(() => {
 }
 
 .disc__rank span {
+  white-space: nowrap;
   font-size: 0.72rem;
   font-weight: 850;
   color: #a7f3d0;
@@ -2529,7 +2608,7 @@ onMounted(() => {
   overflow: hidden;
 }
 
-/* 1. sıra tam genişlik; diğerleri geniş ekranda 3'lü, orta ekranda 2'li */
+/* İlk 3 sıra tam genişlik (col-12, 1. ile aynı); 4. ve sonrası geniş ekranda 3'lü, orta ekranda 2'li */
 .disc__podium.disc__rich-grid {
   grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: 0.75rem;
@@ -2540,19 +2619,30 @@ onMounted(() => {
 }
 
 @media (min-width: 600px) {
-  .disc__rich-grid > li:not(:first-child) {
+  .disc__rich-grid > li:nth-child(n + 6) {
     grid-column: span 6;
+  }
+  /* ilk 5: tam satır, genişlik 1. sıraya göre değer oranında (--rich-w) */
+  .disc__rich-grid > li:nth-child(-n + 5) {
+    width: var(--rich-w, 100%);
+    justify-self: start;
   }
 }
 
 @media (min-width: 1100px) {
-  .disc__rich-grid > li:not(:first-child) {
+  .disc__rich-grid > li:nth-child(n + 6) {
     grid-column: span 4;
   }
 }
 
-.disc__rich-grid > li:first-child .disc__podium-link {
+/* ilk 5: aynı yükseklik, satırı doldur */
+.disc__rich-grid > li:nth-child(-n + 5) .disc__podium-link {
   min-height: 6rem;
+  width: 100%;
+}
+
+.disc__rich-grid > li {
+  transition: width 0.4s ease;
 }
 
 .disc__section--rich .disc__podium-score b {

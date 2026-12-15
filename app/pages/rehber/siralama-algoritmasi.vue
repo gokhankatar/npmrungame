@@ -25,7 +25,7 @@ const weights = [
     icon: "mdi-trophy",
     name: "Platin / %100 başarım",
     value: `${W.platinum} puan`,
-    note: "Her platin kupa ve Steam’de %100 bitirilen her oyun. En yüksek ağırlık bu.",
+    note: "Her platin kupa ve Steam’de %100 bitirilen her oyun — tüm zamanlar, sadece bu yıl değil. En yüksek ağırlık bu.",
     tone: "gold",
   },
   {

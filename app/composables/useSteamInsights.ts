@@ -1,5 +1,6 @@
 import { getDocs } from "firebase/firestore";
 import { useUserProfile } from "~/composables/useUserProfile";
+import { useDisplayCurrency } from "~/composables/useDisplayCurrency";
 import { useSteamHub, type SteamGame } from "~/composables/useSteamHub";
 import store from "~/store/store";
 import {
@@ -167,10 +168,6 @@ export function useSteamInsights() {
     };
   }
 
-  function setDisplayCurrency(cur: "TRY" | "USD") {
-    libraryValue.value = { ...libraryValue.value, displayCurrency: cur };
-  }
-
   /** Ham Steam toplamını TRY kuruşa çevir */
   function toTryCents(
     cents: number,
@@ -263,21 +260,10 @@ export function useSteamInsights() {
     }
   }
 
+  /** Para birimi panel genelinde tek yerden seçilir (navbar altındaki sekme) */
+  const { convertTry } = useDisplayCurrency();
   function tryCentsToDisplay(tryCents: number | null) {
-    const v = libraryValue.value;
-    if (tryCents == null) {
-      return { cents: null as number | null, currency: v.displayCurrency };
-    }
-    if (v.displayCurrency === "USD") {
-      if (!v.usdTryRate || v.usdTryRate <= 0) {
-        return { cents: null as number | null, currency: "USD" as const };
-      }
-      return {
-        cents: Math.round(tryCents / v.usdTryRate),
-        currency: "USD" as const,
-      };
-    }
-    return { cents: tryCents, currency: "TRY" as const };
+    return convertTry(tryCents);
   }
 
   /** Gösterilecek tutar (kuruş, seçili para biriminde) */
@@ -502,7 +488,6 @@ export function useSteamInsights() {
     libraryValue,
     libraryValueDisplay,
     libraryValueStats,
-    setDisplayCurrency,
     loadLibraryValue,
     yearRecap,
     radarMatch,

@@ -9,6 +9,10 @@ export const footer_links: Footer_Link[] = [
         path: "/",
       },
       {
+        subtitle: "En çok oynananlar",
+        path: "/en-cok-oynananlar",
+      },
+      {
         subtitle: "Top 9",
         path: "/top-9",
       },

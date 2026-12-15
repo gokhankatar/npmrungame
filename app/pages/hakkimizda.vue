@@ -90,7 +90,7 @@ const features = [
       <nav class="about__nav-links about__nav-links--desktop" aria-label="Ana menü">
         <NuxtLink to="/rehber">Rehber</NuxtLink>
         <NuxtLink to="/iletisim">İletişim</NuxtLink>
-        <NuxtLink to="/top-9">Top 9</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
         <NuxtLink to="/basla" class="about__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />
           Başla
@@ -128,7 +128,7 @@ const features = [
       <nav class="about__nav-sheet__links" aria-label="Mobil menü">
         <NuxtLink to="/rehber" @click="closeNav">Rehber</NuxtLink>
         <NuxtLink to="/iletisim" @click="closeNav">İletişim</NuxtLink>
-        <NuxtLink to="/top-9" @click="closeNav">Top 9</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
         <NuxtLink to="/basla" class="about__cta-sm" @click="closeNav">
           <v-icon icon="mdi-rocket-launch" size="16" />
           Başla
@@ -202,6 +202,12 @@ const features = [
       <section class="about__section" aria-labelledby="about-links">
         <h2 id="about-links">Hızlı bağlantılar</h2>
         <ul class="about__sitelinks">
+          <li>
+            <NuxtLink to="/en-cok-oynananlar">
+              <span class="about__sl-name">En çok oynananlar</span>
+              <span class="about__sl-desc">Kim hangi oyunda kaç saat geçirdi</span>
+            </NuxtLink>
+          </li>
           <li>
             <NuxtLink to="/top-9">
               <span class="about__sl-name">Top 9</span>

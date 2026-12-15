@@ -9,7 +9,6 @@ export const QUICK_ACCESS_DEFAULTS = [
   "/dashboard/playing",
   "/dashboard/completed",
   "/dashboard/radar",
-  "/dashboard/to-play",
   "/dashboard/target-2026",
   "/kesfet",
 ];

@@ -62,7 +62,7 @@ function uniqChannels(ids: string[], ownerId: string) {
  * Trend videolar + Shorts.
  * - Owner kanal (YOUTUBE_CHANNEL_ID)
  * - İsteğe bağlı community channelId listesi (`channels=UC..,UC..`)
- * Mix: ~yarısı owner, kalanı community’den en çok izlenenler.
+ * Eşit havuz: owner + community, son yüklemeler içinde en çok izlenenler (kanal başına ≤2).
  * Shorts: süre ≤60sn veya #shorts — ayrı dizi.
  */
 export default defineEventHandler(async (event) => {
@@ -76,7 +76,7 @@ export default defineEventHandler(async (event) => {
     12,
     Math.max(1, Number(q.maxResults) || 6)
   );
-  const shortsMax = Math.min(8, Math.max(0, Number(q.shortsMax) || 6));
+  const shortsMax = Math.min(12, Math.max(0, Number(q.shortsMax) || 6));
   const fresh =
     q.fresh === "1" || q.fresh === "true" || q.fresh === true;
   const communityIds = uniqChannels(
@@ -84,7 +84,7 @@ export default defineEventHandler(async (event) => {
       .split(",")
       .map((s) => s.trim()),
     ownerId
-  ).slice(0, 6);
+  ).slice(0, 10);
 
   if (!ownerId || !apiKey) {
     throw createError({
@@ -94,7 +94,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const thinKey = `yt:trend-mix:v4:${ownerId}:${communityIds.join(",")}:${maxResults}:${shortsMax}`;
+  const thinKey = `yt:trend-mix:v6:${ownerId}:${[...communityIds].sort().join(",")}:${maxResults}:${shortsMax}`;
   if (!fresh) {
     const hit = await ytCacheGet<{
       success: true;
@@ -129,7 +129,8 @@ export default defineEventHandler(async (event) => {
             apiKey,
             channelId: id,
             listSize: 8,
-            poolSize: 24,
+            // Shorts satırını doldurmak için daha geniş son-yükleme havuzu
+            poolSize: 40,
             fresh: Boolean(fresh),
           });
           return { id, hub };
@@ -165,59 +166,46 @@ export default defineEventHandler(async (event) => {
       }
     }
 
-    communityLong.sort((a, b) => b.viewCount - a.viewCount);
-    communityShorts.sort((a, b) => b.viewCount - a.viewCount);
-
-    // Mix: en az 2 owner slot, kalanı community (yoksa owner ile doldur)
-    const ownerSlots = Math.max(
-      2,
-      Math.min(ownerLong.length, Math.ceil(maxResults / 2))
-    );
-    const communitySlots = Math.max(0, maxResults - ownerSlots);
-    const picked: TrendVideo[] = [];
-    const seen = new Set<string>();
-
-    const pushUnique = (list: TrendVideo[], n: number) => {
-      let added = 0;
-      for (const v of list) {
-        if (added >= n) break;
-        if (seen.has(v.id)) continue;
-        seen.add(v.id);
-        picked.push(v);
-        added += 1;
-      }
-      return added;
-    };
-
-    pushUnique(ownerLong, ownerSlots);
-    const gotCommunity = pushUnique(communityLong, communitySlots);
-    if (gotCommunity < communitySlots) {
-      pushUnique(ownerLong, communitySlots - gotCommunity);
-    }
-    // hâlâ eksikse owner recent
-    if (picked.length < maxResults) {
-      pushUnique(
-        (ownerHub.recentVideos || [])
-          .filter((v) => !v.isShort)
-          .map((v) => mapVideo(v, ownerMeta)),
-        maxResults - picked.length
-      );
-    }
-
+    // Eşit havuz: sahip kanal da diğerleri gibi — sadece (son yüklemeler içinde) izlenmeye göre.
+    // Tek kanal listeyi doldurmasın diye kanal başına en fazla PER_CHANNEL; eksik kalırsa kural gevşer.
+    const PER_CHANNEL = 2;
     const ownerShorts = (ownerHub.popularShorts || []).map((v) =>
       mapVideo(v, ownerMeta)
     );
-    const shortsPool = [...ownerShorts, ...communityShorts].sort(
-      (a, b) => b.viewCount - a.viewCount
-    );
-    const shorts: TrendVideo[] = [];
-    const shortSeen = new Set<string>();
-    for (const v of shortsPool) {
-      if (shorts.length >= shortsMax) break;
-      if (shortSeen.has(v.id)) continue;
-      shortSeen.add(v.id);
-      shorts.push(v);
+    const pickTop = (list: TrendVideo[], limit: number) => {
+      const sorted = [...list].sort((a, b) => b.viewCount - a.viewCount);
+      const out: TrendVideo[] = [];
+      const seen = new Set<string>();
+      const perChannel = new Map<string, number>();
+      for (const v of sorted) {
+        if (out.length >= limit) break;
+        if (seen.has(v.id)) continue;
+        if ((perChannel.get(v.channelId) || 0) >= PER_CHANNEL) continue;
+        seen.add(v.id);
+        perChannel.set(v.channelId, (perChannel.get(v.channelId) || 0) + 1);
+        out.push(v);
+      }
+      for (const v of sorted) {
+        if (out.length >= limit) break;
+        if (seen.has(v.id)) continue;
+        seen.add(v.id);
+        out.push(v);
+      }
+      // seçilenleri yine izlenmeye göre diz
+      return out.sort((a, b) => b.viewCount - a.viewCount);
+    };
+
+    let picked = pickTop([...ownerLong, ...communityLong], maxResults);
+    // hâlâ eksikse sahip kanalın son videoları
+    if (picked.length < maxResults) {
+      const have = new Set(picked.map((v) => v.id));
+      const fill = (ownerHub.recentVideos || [])
+        .filter((v) => !v.isShort && !have.has(v.id))
+        .map((v) => mapVideo(v, ownerMeta))
+        .slice(0, maxResults - picked.length);
+      picked = [...picked, ...fill];
     }
+    const shorts = pickTop([...ownerShorts, ...communityShorts], shortsMax);
 
     const payload = {
       success: true as const,
@@ -226,8 +214,7 @@ export default defineEventHandler(async (event) => {
       meta: {
         ownerChannelId: ownerId,
         communityChannels: communityIds.length,
-        ownerSlots,
-        communityFilled: gotCommunity,
+        mode: "equal" as const,
       },
     };
     await ytCacheSet(thinKey, payload);

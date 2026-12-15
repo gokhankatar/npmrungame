@@ -549,111 +549,6 @@ watch(
           </div>
         </div>
         <div class="xb-hero__actions">
-          <v-menu
-            location="bottom end"
-            :offset="10"
-            :disabled="loading || cardBuilding"
-          >
-            <template #activator="{ props: menuProps }">
-              <button
-                v-bind="menuProps"
-                type="button"
-                class="xb-share-btn"
-                :disabled="loading || cardBuilding"
-              >
-                <span class="xb-share-btn__glow" aria-hidden="true" />
-                <span class="xb-share-btn__icon" aria-hidden="true">
-                  <v-progress-circular
-                    v-if="cardBuilding"
-                    indeterminate
-                    size="18"
-                    width="2"
-                    color="#031018"
-                  />
-                  <v-icon
-                    v-else
-                    icon="mdi-card-account-details-outline"
-                    size="20"
-                  />
-                </span>
-                <span class="xb-share-btn__copy">
-                  <small>{{ cardYear }}</small>
-                  <strong>
-                    {{
-                      cardBuilding
-                        ? cardScanProgress
-                          ? tx("panel.xbox.cardScanning").replace(
-                              "{p}",
-                              cardScanProgress
-                            )
-                          : tx("panel.xbox.cardBuilding")
-                        : tx("panel.xbox.cardBtn")
-                    }}
-                  </strong>
-                </span>
-                <v-icon
-                  class="xb-share-btn__chev"
-                  icon="mdi-chevron-down"
-                  size="18"
-                />
-              </button>
-            </template>
-            <v-list
-              density="comfortable"
-              class="xb-share-menu"
-              min-width="248"
-            >
-              <v-list-item
-                class="xb-share-item"
-                @click="buildPlayerCard('download')"
-              >
-                <template #prepend>
-                  <span class="xb-share-ico xb-share-ico--dl">
-                    <v-icon icon="mdi-download" size="18" />
-                  </span>
-                </template>
-                <v-list-item-title>{{
-                  tx("panel.home.yearCardDownload")
-                }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item class="xb-share-item" @click="buildPlayerCard('x')">
-                <template #prepend>
-                  <span class="xb-share-ico xb-share-ico--x">
-                    <v-icon icon="mdi-twitter" size="18" />
-                  </span>
-                </template>
-                <v-list-item-title>{{
-                  tx("panel.home.yearCardShareX")
-                }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item
-                class="xb-share-item"
-                @click="buildPlayerCard('whatsapp')"
-              >
-                <template #prepend>
-                  <span class="xb-share-ico xb-share-ico--wa">
-                    <v-icon icon="mdi-whatsapp" size="18" />
-                  </span>
-                </template>
-                <v-list-item-title>{{
-                  tx("panel.home.yearCardShareWa")
-                }}</v-list-item-title>
-              </v-list-item>
-              <v-list-item
-                class="xb-share-item"
-                @click="buildPlayerCard('instagram')"
-              >
-                <template #prepend>
-                  <span class="xb-share-ico xb-share-ico--ig">
-                    <v-icon icon="mdi-instagram" size="18" />
-                  </span>
-                </template>
-                <v-list-item-title>{{
-                  tx("panel.home.yearCardShareIg")
-                }}</v-list-item-title>
-              </v-list-item>
-            </v-list>
-          </v-menu>
           <button
             type="button"
             class="xb-btn xb-btn--ghost"
@@ -665,23 +560,6 @@ watch(
           </button>
         </div>
       </header>
-
-      <div class="xb-card-export-wrap" aria-hidden="true">
-        <div ref="cardExportRef">
-          <PanelPlayerTradingCard
-            platform="xbox"
-            :persona="gamertag || 'Xbox'"
-            :year="cardYear"
-            :rating="yearScore.score"
-            :grade="yearScore.grade"
-            :grade-label="yearScoreGradeLabel"
-            :avatar-url="cardAvatarDataUrl"
-            :cover-url="cardCoverDataUrl"
-            :stats="cardTradingStats"
-            :tag-line="tx('panel.xbox.cardTag')"
-          />
-        </div>
-      </div>
 
       <p v-if="errorMsg" class="xb-error">{{ errorMsg }}</p>
 

@@ -7,6 +7,12 @@
  * değiştirirsen oradaki metni de güncelle (RANK_WEIGHTS tek kaynak).
  */
 
+/**
+ * Sıralama verisi sürümü. 2: platin tüm zamanlar (Steam %100 oyun + PSN platin);
+ * v1 hesaplar bir kez yeniden hesaplanır.
+ */
+export const RANK_VERSION = 2;
+
 export const RANK_WEIGHTS = {
   /** Her platin / %100 başarım */
   platinum: 100,

@@ -901,111 +901,6 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         <p class="psn-hub__sub">{{ tx("panel.psn.subtitle") }}</p>
       </div>
       <div v-if="linked" class="psn-hub__actions">
-        <v-menu
-          location="bottom end"
-          :offset="10"
-          :disabled="loading || cardBuilding"
-        >
-          <template #activator="{ props: menuProps }">
-            <button
-              v-bind="menuProps"
-              type="button"
-              class="psn-share-btn"
-              :disabled="loading || cardBuilding"
-            >
-              <span class="psn-share-btn__glow" aria-hidden="true" />
-              <span class="psn-share-btn__icon" aria-hidden="true">
-                <v-progress-circular
-                  v-if="cardBuilding"
-                  indeterminate
-                  size="18"
-                  width="2"
-                  color="#031018"
-                />
-                <v-icon
-                  v-else
-                  icon="mdi-card-account-details-outline"
-                  size="20"
-                />
-              </span>
-              <span class="psn-share-btn__copy">
-                <small>{{ cardYear }}</small>
-                <strong>
-                  {{
-                    cardBuilding
-                      ? cardScanProgress
-                        ? tx("panel.psn.cardScanning").replace(
-                            "{p}",
-                            cardScanProgress
-                          )
-                        : tx("panel.psn.cardBuilding")
-                      : tx("panel.psn.cardBtn")
-                  }}
-                </strong>
-              </span>
-              <v-icon
-                class="psn-share-btn__chev"
-                icon="mdi-chevron-down"
-                size="18"
-              />
-            </button>
-          </template>
-          <v-list
-            density="comfortable"
-            class="psn-share-menu"
-            min-width="248"
-          >
-            <v-list-item
-              class="psn-share-item"
-              @click="buildPlayerCard('download')"
-            >
-              <template #prepend>
-                <span class="psn-share-ico psn-share-ico--dl">
-                  <v-icon icon="mdi-download" size="18" />
-                </span>
-              </template>
-              <v-list-item-title>{{
-                tx("panel.home.yearCardDownload")
-              }}</v-list-item-title>
-            </v-list-item>
-            <v-list-item class="psn-share-item" @click="buildPlayerCard('x')">
-              <template #prepend>
-                <span class="psn-share-ico psn-share-ico--x">
-                  <v-icon icon="mdi-twitter" size="18" />
-                </span>
-              </template>
-              <v-list-item-title>{{
-                tx("panel.home.yearCardShareX")
-              }}</v-list-item-title>
-            </v-list-item>
-            <v-list-item
-              class="psn-share-item"
-              @click="buildPlayerCard('whatsapp')"
-            >
-              <template #prepend>
-                <span class="psn-share-ico psn-share-ico--wa">
-                  <v-icon icon="mdi-whatsapp" size="18" />
-                </span>
-              </template>
-              <v-list-item-title>{{
-                tx("panel.home.yearCardShareWa")
-              }}</v-list-item-title>
-            </v-list-item>
-            <v-list-item
-              class="psn-share-item"
-              @click="buildPlayerCard('instagram')"
-            >
-              <template #prepend>
-                <span class="psn-share-ico psn-share-ico--ig">
-                  <v-icon icon="mdi-instagram" size="18" />
-                </span>
-              </template>
-              <v-list-item-title>{{
-                tx("panel.home.yearCardShareIg")
-              }}</v-list-item-title>
-            </v-list-item>
-          </v-list>
-        </v-menu>
         <button
           type="button"
           class="psn-btn"
@@ -1114,24 +1009,6 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       </section>
 
       <p v-if="errorMsg" class="psn-err">{{ errorMsg }}</p>
-
-      <!-- PNG export: FIFA tarzı oyuncu kartı -->
-      <div class="psn-card-export-wrap" aria-hidden="true">
-        <div ref="cardExportRef">
-          <PanelPlayerTradingCard
-            platform="psn"
-            :persona="onlineId || 'PlayStation'"
-            :year="cardYear"
-            :rating="yearScore.score"
-            :grade="yearScore.grade"
-            :grade-label="yearScoreGradeLabel"
-            :avatar-url="cardAvatarDataUrl"
-            :cover-url="cardCoverDataUrl"
-            :stats="cardTradingStats"
-            :tag-line="tx('panel.psn.cardTag')"
-          />
-        </div>
-      </div>
 
       <div class="psn-tabs" role="tablist">
         <button

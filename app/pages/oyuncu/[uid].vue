@@ -10,6 +10,8 @@ import {
 } from "firebase/firestore";
 import { useAuthReady } from "~/composables/useAuthReady";
 import { useFriendInbox } from "~/composables/useFriendInbox";
+import { useAppLocale } from "~/composables/useAppLocale";
+import { playerCardTitleKey } from "~/utils/playerCardTitle";
 import store from "~/store/store";
 import {
   resolveGameCardImage,
@@ -39,6 +41,12 @@ const { $firestore } = useNuxtApp();
 const { waitForAuth } = useAuthReady();
 const _store = store();
 const { refresh: refreshInbox } = useFriendInbox();
+const { tx } = useAppLocale();
+
+/** Kart puanına göre unvan (Harbi Oyuncu, Kral Oyuncu…) — harf notu yerine */
+function cardTitle(score: number | null | undefined) {
+  return tx(playerCardTitleKey(Number(score) || 0));
+}
 
 const targetUid = computed(() => String(route.params.uid || "").trim());
 
@@ -697,9 +705,7 @@ watch(
               class="oprof__score"
             >
               <strong>{{ profile.playerCardScore }}</strong>
-              <span v-if="profile.playerCardGrade">{{
-                profile.playerCardGrade
-              }}</span>
+              <span>{{ cardTitle(profile.playerCardScore) }}</span>
             </div>
           </div>
 
@@ -737,6 +743,13 @@ watch(
                 <v-icon icon="mdi-account-check" size="16" />
                 Arkadaşlar
               </span>
+              <NuxtLink
+                :to="`/dashboard/messages?with=${targetUid}`"
+                class="oprof__btn oprof__btn--ok"
+              >
+                <v-icon icon="mdi-message-text-outline" size="16" />
+                Mesaj gönder
+              </NuxtLink>
               <button
                 type="button"
                 class="oprof__btn oprof__btn--danger"
@@ -1511,6 +1524,7 @@ watch(
 }
 
 .oprof__score span {
+  white-space: nowrap;
   color: #a7f3d0;
   font-size: 0.75rem;
   font-weight: 800;

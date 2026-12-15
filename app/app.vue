@@ -24,6 +24,7 @@ const isBareLayout = computed(
     route.path.startsWith("/dashboard") ||
     route.path.startsWith("/top-10") ||
     route.path.startsWith("/top-9") ||
+    route.path.startsWith("/en-cok-oynananlar") ||
     route.path.startsWith("/hakkimizda") ||
     route.path.startsWith("/iletisim") ||
     route.path.startsWith("/gizlilik") ||

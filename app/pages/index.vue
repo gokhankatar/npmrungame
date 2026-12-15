@@ -6,6 +6,7 @@
 import { collection, getDocs, type Firestore } from "firebase/firestore";
 import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
 import { CHANNEL_OWNER_UID } from "~/utils/channelOwnerGames";
+import PwaInstallButton from "~/components/pwa/PwaInstallButton.vue";
 
 definePageMeta({
   layout: false,
@@ -33,7 +34,10 @@ watch(
 );
 
 onUnmounted(() => {
-  if (import.meta.client) document.documentElement.style.overflow = "";
+  if (import.meta.client) {
+    document.documentElement.style.overflow = "";
+    window.removeEventListener("resize", syncShortCols);
+  }
 });
 
 type TrendVideo = {
@@ -76,9 +80,13 @@ async function loadCommunityChannelIds(): Promise<string[]> {
       if (seen.has(yt)) continue;
       seen.add(yt);
       ids.push(yt);
-      if (ids.length >= 6) break;
     }
-    return ids;
+    // Her yenilemede farklı kanallar öne çıksın (çok kanal varsa rastgele 10)
+    for (let i = ids.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    }
+    return ids.slice(0, 10);
   } catch {
     return [];
   }
@@ -95,7 +103,8 @@ async function loadTrendVideos() {
     }>("/api/youtube-videos", {
       query: {
         maxResults: 6,
-        shortsMax: 6,
+        // Satırı doldurmak için fazladan çek; ekranda sütun sayısı kadar gösterilir
+        shortsMax: 12,
         ...(community.length ? { channels: community.join(",") } : {}),
       },
     });
@@ -111,7 +120,27 @@ async function loadTrendVideos() {
   }
 }
 
+/** 1.234 → "1,2 B", 3.400.000 → "3,4 Mn" */
+function fmtViews(n: number) {
+  const f = (x: number) =>
+    x.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+  if (n >= 1_000_000_000) return `${f(n / 1_000_000_000)} Mr`;
+  if (n >= 1_000_000) return `${f(n / 1_000_000)} Mn`;
+  if (n >= 1_000) return `${f(n / 1_000)} B`;
+  return String(n);
+}
+
+/** Shorts ızgarası sütun sayısı (CSS breakpoint'leriyle aynı) — satır tam dolsun */
+const shortCols = ref(6);
+function syncShortCols() {
+  const w = window.innerWidth;
+  shortCols.value = w <= 480 ? 2 : w <= 720 ? 3 : w <= 1100 ? 4 : 6;
+}
+const shortsShown = computed(() => shorts.value.slice(0, shortCols.value));
+
 onMounted(async () => {
+  syncShortCols();
+  window.addEventListener("resize", syncShortCols);
   loadTrendVideos();
   const uid = await waitForAuth();
   isLoggedIn.value = !!uid;
@@ -191,7 +220,7 @@ const features = [
       <nav class="land__nav-links land__nav-links--desktop" aria-label="Ana menü">
         <NuxtLink to="/kesfet">Keşfet</NuxtLink>
         <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-        <NuxtLink to="/top-9">Top 9</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
         <NuxtLink
           v-if="isLoggedIn"
           to="/dashboard"
@@ -241,7 +270,7 @@ const features = [
       <nav class="land__nav-sheet__links" aria-label="Mobil menü">
         <NuxtLink to="/kesfet" @click="closeNav">Keşfet</NuxtLink>
         <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
-        <NuxtLink to="/top-9" @click="closeNav">Top 9</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
         <NuxtLink
           v-if="isLoggedIn"
           to="/dashboard"
@@ -312,6 +341,7 @@ const features = [
             <span class="land__btn-label">Keşfet</span>
           </NuxtLink>
                 </div>
+        <PwaInstallButton />
               </div>
         <div class="land__hero-visual">
           <LandingHeroFlow />
@@ -407,6 +437,14 @@ const features = [
                 <span class="land__video-channel-name">{{
                   v.channelTitle
                 }}</span>
+                <span
+                  v-if="v.viewCount"
+                  class="land__video-views"
+                  :title="`${v.viewCount.toLocaleString('tr-TR')} görüntülenme`"
+                >
+                  <v-icon icon="mdi-eye-outline" size="14" />
+                  {{ fmtViews(v.viewCount) }}
+                </span>
               </span>
             </a>
               </div>
@@ -421,7 +459,7 @@ const features = [
             </div>
             <div class="land__shorts">
               <a
-                v-for="s in shorts"
+                v-for="s in shortsShown"
                 :key="s.id"
                 class="land__short"
                 :href="`https://www.youtube.com/shorts/${s.id}`"
@@ -486,7 +524,7 @@ const features = [
           <div class="land__foot-col">
             <h4>Keşfet</h4>
             <NuxtLink to="/kesfet">Oyuncular</NuxtLink>
-            <NuxtLink to="/top-9">Top 9</NuxtLink>
+            <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
             <NuxtLink to="/basla">Başla</NuxtLink>
         </div>
           <div class="land__foot-col">
@@ -1266,11 +1304,25 @@ main,
 }
 
 .land__video-channel {
-  display: inline-flex;
+  display: flex;
   align-items: center;
   gap: 0.45rem;
   margin-top: -0.15rem;
   min-width: 0;
+  width: 100%;
+}
+
+/* görüntülenme: kanal adıyla aynı satırda, en sağda */
+.land__video-views {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-left: auto;
+  flex-shrink: 0;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--land-muted);
+  font-variant-numeric: tabular-nums;
 }
 
 .land__video-channel-av {

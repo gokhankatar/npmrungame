@@ -6,7 +6,11 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
-import { computeRankPoints, type RankStats } from "~/utils/rankScore";
+import {
+  computeRankPoints,
+  RANK_VERSION,
+  type RankStats,
+} from "~/utils/rankScore";
 
 export type PlayerCardScoreSource = "combined" | "steam" | "psn" | "xbox";
 
@@ -62,11 +66,17 @@ export async function persistPlayerCardScore(
       const points = computeRankPoints(payload.rank);
       const prevPts = Number(prev.playerRankPoints || 0);
       const prevRankYear = Number(prev.playerRankYear || 0);
+      const prevVersion = Number(prev.playerRankVersion || 1);
+      // Eski sürüm (v1) hesaplar yeni formülle her durumda üzerine yazılır
       const keepRank =
-        prevRankYear === year && Number.isFinite(prevPts) && prevPts > points;
+        prevVersion >= RANK_VERSION &&
+        prevRankYear === year &&
+        Number.isFinite(prevPts) &&
+        prevPts > points;
       if (!keepRank && points > 0) {
         update.playerRankPoints = points;
         update.playerRankYear = year;
+        update.playerRankVersion = RANK_VERSION;
         update.playerRankStats = {
           platinum: Math.round(payload.rank.platinum || 0),
           gold: Math.round(payload.rank.gold || 0),

@@ -2,6 +2,7 @@ User-agent: *
 Allow: /
 Allow: /hakkimizda
 Allow: /top-9
+Allow: /en-cok-oynananlar
 Allow: /kesfet
 Allow: /rehber
 Allow: /rehber/

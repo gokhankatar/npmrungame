@@ -89,6 +89,69 @@ service cloud.firestore {
       }
     }
 
+    // ---------- arkadaslar arasi mesajlasma ----------
+    // conversations/{uidA_uidB}  (uid'ler alfabetik sirali, '_' ile birlesik)
+    //   participants: [uidA, uidB], lastText, lastFrom, lastAtMs, updatedAt, readAt: { uid: ms }
+    // conversations/{id}/messages/{msgId}: from, text (<=1000), createdAt, createdAtMs
+    // Sadece KABUL EDILMIS arkadaslar yazabilir; sadece iki katilimci okur.
+    function friendsWith(other) {
+      return exists(/databases/$(database)/documents/registered_users/$(me())/social/$(other))
+        && get(/databases/$(database)/documents/registered_users/$(me())/social/$(other)).data.get('status', '') == 'accepted';
+    }
+
+    match /conversations/{cid} {
+      allow read: if signedIn() && me() in resource.data.participants;
+
+      allow create: if signedIn()
+        && request.resource.data.participants.size() == 2
+        && me() in request.resource.data.participants
+        && request.resource.data.participants[0] < request.resource.data.participants[1]
+        && cid == request.resource.data.participants[0] + '_' + request.resource.data.participants[1]
+        && friendsWith(request.resource.data.participants[0] == me()
+             ? request.resource.data.participants[1]
+             : request.resource.data.participants[0])
+        && request.resource.data.get('lastFrom', '') == me();
+
+      // son mesaj ozeti + okundu bilgisi guncellenebilir; katilimcilar degistirilemez
+      allow update: if signedIn()
+        && me() in resource.data.participants
+        && request.resource.data.participants == resource.data.participants
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['lastText', 'lastFrom', 'lastAtMs', 'updatedAt', 'readAt'])
+        && (request.resource.data.get('lastFrom', '') == me()
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']));
+
+      allow delete: if false;
+
+      match /messages/{mid} {
+        function convData() {
+          return get(/databases/$(database)/documents/conversations/$(cid)).data;
+        }
+        function convExists() {
+          return exists(/databases/$(database)/documents/conversations/$(cid));
+        }
+
+        // henuz konusma yoksa (ilk mesaj oncesi) bos liste dinlenebilsin
+        allow read: if signedIn()
+          && ((convExists() && me() in convData().participants)
+              || (!convExists() && (cid.split('_')[0] == me() || cid.split('_')[1] == me())));
+
+        allow create: if signedIn()
+          && convExists()
+          && me() in convData().participants
+          && request.resource.data.get('from', '') == me()
+          && request.resource.data.get('text', '') is string
+          && request.resource.data.get('text', '').size() > 0
+          && request.resource.data.get('text', '').size() <= 1000
+          && friendsWith(convData().participants[0] == me()
+               ? convData().participants[1]
+               : convData().participants[0]);
+
+        allow update: if false;
+        allow delete: if signedIn() && resource.data.get('from', '') == me();
+      }
+    }
+
     // ---------- kullanici oyun listeleri ----------
     match /user_games/{uid}/{listKey}/{gameId} {
       // profil/kesfet sayfalari bunu okuyor (gizlilik istemci tarafinda)

@@ -162,7 +162,7 @@ onMounted(() => {
         </button>
         <nav class="akis__nav-links" aria-label="Akış menü">
           <NuxtLink to="/kesfet">Keşfet</NuxtLink>
-          <NuxtLink to="/top-9">Top 9</NuxtLink>
+          <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
           <NuxtLink v-if="meUid" to="/dashboard" class="akis__cta"
             >Panele dön</NuxtLink
           >
@@ -181,7 +181,7 @@ onMounted(() => {
     >
       <nav class="akis__sheet-links" aria-label="Mobil menü">
         <NuxtLink to="/kesfet" @click="closeNav">Keşfet</NuxtLink>
-        <NuxtLink to="/top-9" @click="closeNav">Top 9</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
         <NuxtLink
           v-if="meUid"
           to="/dashboard"

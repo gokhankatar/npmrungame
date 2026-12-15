@@ -407,12 +407,21 @@ onUnmounted(() => {
             >
             <strong>{{ f.otherName }}</strong>
           </NuxtLink>
-          <NuxtLink
-            :to="`/oyuncu/${f.otherUid}`"
-            class="friends__btn friends__btn--ghost friends__btn--sm"
-          >
-            Profil
-          </NuxtLink>
+          <div class="friends__card-actions">
+            <NuxtLink
+              :to="`/dashboard/messages?with=${f.otherUid}`"
+              class="friends__btn friends__btn--ok friends__btn--sm"
+            >
+              <v-icon icon="mdi-message-text-outline" size="15" />
+              {{ tx("panel.messages.write") }}
+            </NuxtLink>
+            <NuxtLink
+              :to="`/oyuncu/${f.otherUid}`"
+              class="friends__btn friends__btn--ghost friends__btn--sm"
+            >
+              Profil
+            </NuxtLink>
+          </div>
         </li>
       </ul>
     </section>
@@ -619,6 +628,13 @@ onUnmounted(() => {
   border-radius: 1rem;
   border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
   background: var(--panel-card, #0c1220);
+}
+
+.friends__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem;
 }
 
 .friends__card-link {

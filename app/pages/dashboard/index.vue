@@ -168,7 +168,6 @@ const counts = ref<Record<string, number>>({
   playing: 0,
   completed: 0,
   radar: 0,
-  toPlay: 0,
   target2026: 0,
 });
 const loadingCounts = ref(true);
@@ -177,7 +176,6 @@ const collectionByPath: Record<string, UserGameListKey> = {
   "/dashboard/playing": "current_games",
   "/dashboard/completed": "completed_games",
   "/dashboard/radar": "upcoming_games",
-  "/dashboard/to-play": "to_play_games",
   "/dashboard/target-2026": "target_2026_games",
 };
 
@@ -185,7 +183,6 @@ const countKeyByPath: Record<string, keyof typeof counts.value> = {
   "/dashboard/playing": "playing",
   "/dashboard/completed": "completed",
   "/dashboard/radar": "radar",
-  "/dashboard/to-play": "toPlay",
   "/dashboard/target-2026": "target2026",
 };
 

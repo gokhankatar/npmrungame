@@ -62,6 +62,11 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
       "İstek listesi ve başarımlar için Steam gizlilik ayarları rehberi.",
   },
   {
+    name: "En çok oynananlar",
+    path: "/en-cok-oynananlar",
+    description: "npmrungame oyuncularının en çok oynadığı oyunlar ve kim kaç saat oynadı.",
+  },
+  {
     name: "Top 9",
     path: "/top-9",
     description: "En sevdiğin 9 oyunu seç, görsel üret ve paylaş.",

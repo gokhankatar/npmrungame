@@ -8,6 +8,8 @@ import { useQuickAccess } from "~/composables/useQuickAccess";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
+import PanelCurrencyTab from "~/components/panel/PanelCurrencyTab.vue";
+import { useChatInbox } from "~/composables/useChatInbox";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/appVersion";
@@ -27,6 +29,7 @@ const route = useRoute();
 const { displayName, avatarSrc, user } = useUserProfile();
 const { touchPanelVisit } = usePanelStreak();
 const quickAccess = useQuickAccess();
+const { unreadCount: chatUnread } = useChatInbox();
 const userEmail = computed(() => String(user.value?.email || "").trim());
 const userInitials = computed(() => {
   const n = displayName.value.trim();
@@ -96,6 +99,14 @@ function syncOpenNavGroups() {
 function onGroupToggle(ev: Event) {
   const el = ev.target as HTMLDetailsElement;
   if (!(el instanceof HTMLDetailsElement) || !el.open) return;
+  // Akordeon: biri açılınca açık olan diğer grupları kapat (rail modunda hepsi açık kalır)
+  if (!rail.value) {
+    document
+      .querySelectorAll<HTMLDetailsElement>(".panel-nav__group[open]")
+      .forEach((other) => {
+        if (other !== el) other.open = false;
+      });
+  }
   nextTick(() => {
     el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
@@ -140,7 +151,18 @@ watch(
   }
 );
 
-watch(rail, () => {
+watch(rail, (isRail) => {
+  if (!isRail) {
+    // Rail'den çıkınca sadece aktif alt rotası olan grup açık kalsın
+    nextTick(() => {
+      document.querySelectorAll<HTMLDetailsElement>(".panel-nav__group").forEach((el) => {
+        el.open = !!el.querySelector(
+          ".panel-nav__link--child.panel-nav__link--active"
+        );
+      });
+    });
+    return;
+  }
   syncOpenNavGroups();
 });
 </script>
@@ -190,6 +212,8 @@ watch(rail, () => {
         <PanelProfileMenu />
       </div>
     </header>
+
+    <PanelCurrencyTab />
 
     <div
       v-if="mobileOpen"
@@ -298,6 +322,11 @@ watch(rail, () => {
           >
             <v-icon :icon="item.icon" size="20" />
             <span class="panel-nav__label">{{ tx(item.titleKey) }}</span>
+            <span
+              v-if="item.to === '/dashboard/messages' && chatUnread > 0"
+              class="panel-nav__badge"
+              >{{ chatUnread > 9 ? "9+" : chatUnread }}</span
+            >
           </NuxtLink>
         </template>
       </nav>
@@ -755,6 +784,20 @@ watch(rail, () => {
   white-space: nowrap;
 }
 
+.panel-nav__badge {
+  flex-shrink: 0;
+  min-width: 1.15rem;
+  height: 1.15rem;
+  padding: 0 0.3rem;
+  border-radius: 999px;
+  background: var(--panel-accent);
+  color: var(--panel-accent-ink, #07140f);
+  font-size: 0.65rem;
+  font-weight: 900;
+  line-height: 1.15rem;
+  text-align: center;
+}
+
 .panel-nav__icon {
   flex-shrink: 0;
   width: 1.25rem;
@@ -875,21 +918,22 @@ watch(rail, () => {
   max-width: 100%;
   min-width: 0;
   box-sizing: border-box;
-  padding: 0.75rem 0.65rem 2rem;
+  /* üstte navbar'a yapışık para birimi sekmesine yer aç */
+  padding: 1.9rem 0.65rem 2rem;
   overflow-x: clip;
   transition: margin-left 0.2s ease;
 }
 
 @media (max-width: 520px) {
   .panel-main {
-    padding: 0.65rem 0.7rem 2rem;
+    padding: 1.8rem 0.7rem 2rem;
   }
 }
 
 @media (min-width: 1024px) {
   .panel-main {
     margin-left: var(--panel-side-w);
-    padding: 1.25rem 1.5rem 2.5rem;
+    padding: 2.15rem 1.5rem 2.5rem;
   }
 
   .panel-shell--rail .panel-main {
@@ -908,7 +952,8 @@ watch(rail, () => {
   }
 
   .panel-sidebar--rail .panel-user__meta,
-  .panel-sidebar--rail .panel-nav__label {
+  .panel-sidebar--rail .panel-nav__label,
+  .panel-sidebar--rail .panel-nav__badge {
     display: none;
   }
 

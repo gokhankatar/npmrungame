@@ -39,7 +39,7 @@ const guides = [
       </NuxtLink>
       <nav class="guides__nav-links" aria-label="Ana menü">
         <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-        <NuxtLink to="/top-9">Top 9</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
         <NuxtLink to="/basla" class="guides__cta">Başla</NuxtLink>
       </nav>
     </header>

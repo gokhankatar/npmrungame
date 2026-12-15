@@ -8,6 +8,7 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import { useAuthReady } from "~/composables/useAuthReady";
+import { refreshChatConversations } from "~/composables/useChatInbox";
 import store from "~/store/store";
 import {
   friendNotifRef,
@@ -243,6 +244,10 @@ export function useFriendInbox() {
 
       notifications.value = notifs.sort((a, b) => b.createdAtMs - a.createdAtMs);
       lastPollAt.value = Date.now();
+      // Mesaj kutusu aynı aralıkla yoklanır (arkadaşı olan kullanıcılar için)
+      if (rows.some((r) => r.direction === "friends")) {
+        await refreshChatConversations(firestore, uid);
+      }
     } catch (e: any) {
       pollError.value = e?.message || "Bildirimler alınamadı";
     } finally {
