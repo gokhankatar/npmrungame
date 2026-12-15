@@ -4,7 +4,11 @@ import {
   fsGet,
   fsList,
 } from "../utils/firestoreAdmin";
-import { steamHeaderUrl, steamLibraryHeroUrl } from "../utils/steamApi";
+import {
+  fetchSteamStoreHeader,
+  steamHeaderUrl,
+  steamLibraryHeroUrl,
+} from "../utils/steamApi";
 
 /**
  * Herkese açık "En çok oynananlar" — sitede Steam bağlı ve profili açık
@@ -189,7 +193,16 @@ async function build(): Promise<MostPlayedPayload> {
     if (counted) playersCounted++;
   }
 
-  const games: MostPlayedGame[] = [...byApp.entries()]
+  const imageOk = async (url: string) => {
+    try {
+      await $fetch(url, { method: "HEAD", timeout: 5_000 });
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const top: MostPlayedGame[] = [...byApp.entries()]
     .sort((a, b) => b[1].minutes - a[1].minutes)
     .slice(0, MAX_GAMES)
     .map(([appId, v]) => ({
@@ -204,6 +217,22 @@ async function build(): Promise<MostPlayedPayload> {
         .slice(0, MAX_PLAYERS_PER_GAME),
     }));
 
+  // Klasik görseli olmayan (hash'li kapak kullanan) oyunlar için store'dan gerçek URL
+  const games = await mapPool(top, 6, async (g) => {
+    const [headerOk, heroOk] = await Promise.all([
+      imageOk(g.header),
+      imageOk(g.hero),
+    ]);
+    if (headerOk && heroOk) return g;
+    const store = headerOk ? null : await fetchSteamStoreHeader(g.appId);
+    const header = headerOk ? g.header : store || "";
+    return {
+      ...g,
+      header,
+      hero: heroOk ? g.hero : header,
+    };
+  });
+
   return {
     success: true,
     generatedAt: new Date().toISOString(),
@@ -216,13 +245,13 @@ async function build(): Promise<MostPlayedPayload> {
 export default defineEventHandler(async (event) => {
   const fresh = wantsFresh(getQuery(event) as Record<string, unknown>);
   const { data, cache } = await cached<MostPlayedPayload>(
-    "most-played:v1",
+    "most-played:v2",
     TTL_SEC,
     build,
     { fresh }
   );
   // Geçici hata / boş sonuç uzun süre cache'te kalmasın
-  if (!data.games.length) await cacheDel("most-played:v1");
+  if (!data.games.length) await cacheDel("most-played:v2");
   setHeader(event, "X-Cache", cache);
   setHeader(
     event,

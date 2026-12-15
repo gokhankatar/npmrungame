@@ -34,7 +34,8 @@ type MpPayload = {
 const { data, pending, error } = await useFetch<MpPayload>("/api/most-played", {
   key: "most-played",
   server: true,
-  lazy: false,
+  // Sayfa hemen açılsın, veri gelene kadar skeleton görünsün (SSR'da veri HTML'e gömülür)
+  lazy: true,
 });
 
 const games = computed(() => data.value?.games || []);
@@ -50,9 +51,19 @@ function barPct(g: MpGame, p: MpPlayer) {
   return Math.max(6, Math.round((p.hours / max) * 100));
 }
 
-/** Kapak yüklenemezse hero görseline düş */
-const brokenHeader = reactive<Record<number, boolean>>({});
-const coverOf = (g: MpGame) => (brokenHeader[g.appId] ? g.hero : g.header);
+/** Kapak yüklenemezse sırayla hero → kapsül → yer tutucu */
+const coverStage = reactive<Record<number, number>>({});
+function coverOf(g: MpGame) {
+  const stage = coverStage[g.appId] || 0;
+  if (stage === 0) return g.header;
+  if (stage === 1) return g.hero;
+  if (stage === 2)
+    return `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/capsule_616x353.jpg`;
+  return "";
+}
+function coverFailed(g: MpGame) {
+  coverStage[g.appId] = (coverStage[g.appId] || 0) + 1;
+}
 
 const title = "En Çok Oynanan Oyunlar – Kim Kaç Saat Oynadı? | npmrungame";
 const description = computed(() => {
@@ -175,7 +186,41 @@ useHead(() => ({
         </div>
       </header>
 
-      <p v-if="pending && !data" class="mp__state">Yükleniyor…</p>
+      <div
+        v-if="pending && !data"
+        class="mp__skel"
+        role="status"
+        aria-label="Yükleniyor"
+      >
+        <section class="mp__top mp__skel-top">
+          <div class="mp__skel-row">
+            <span class="mp__sk mp__sk--rank" />
+            <div class="mp__skel-col">
+              <span class="mp__sk mp__sk--title" />
+              <span class="mp__sk mp__sk--sub" />
+            </div>
+          </div>
+          <div v-for="n in 5" :key="n" class="mp__skel-player">
+            <span class="mp__sk mp__sk--av" />
+            <span class="mp__sk mp__sk--name" />
+            <span class="mp__sk mp__sk--bar" :style="{ width: `${100 - n * 14}%` }" />
+          </div>
+        </section>
+        <div class="mp__grid">
+          <article v-for="n in 4" :key="n" class="mp__card">
+            <span class="mp__sk mp__sk--cover" />
+            <div class="mp__card-body">
+              <span class="mp__sk mp__sk--title mp__sk--title-sm" />
+              <span class="mp__sk mp__sk--sub" />
+              <div v-for="m in 2" :key="m" class="mp__skel-player">
+                <span class="mp__sk mp__sk--av" />
+                <span class="mp__sk mp__sk--name" />
+                <span class="mp__sk mp__sk--bar" :style="{ width: `${90 - m * 25}%` }" />
+              </div>
+            </div>
+          </article>
+        </div>
+      </div>
       <p v-else-if="error || !games.length" class="mp__state">
         Henüz yeterli veri yok. Steam hesabını bağlayıp profilini herkese açık
         yaparsan bu listede yer alırsın.
@@ -228,11 +273,16 @@ useHead(() => ({
           <li v-for="(g, i) in rest" :key="g.appId" class="mp__card">
             <div class="mp__card-cover">
               <img
+                v-if="coverOf(g)"
+                :key="`${g.appId}-${coverStage[g.appId] || 0}`"
                 :src="coverOf(g)"
                 :alt="`${g.name} kapak görseli`"
                 loading="lazy"
-                @error="brokenHeader[g.appId] = true"
+                @error="coverFailed(g)"
               />
+              <div v-else class="mp__card-ph" aria-hidden="true">
+                <v-icon icon="mdi-gamepad-variant-outline" size="44" />
+              </div>
               <span class="mp__rank">{{ i + 2 }}</span>
             </div>
             <div class="mp__card-body">
@@ -487,6 +537,59 @@ useHead(() => ({
   color: var(--mp-muted);
 }
 
+/* ── Skeleton ── */
+.mp__top.mp__skel-top::before {
+  display: none;
+}
+.mp__skel-row {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.mp__skel-col {
+  display: grid;
+  gap: 0.5rem;
+  flex: 1;
+}
+.mp__skel-player {
+  display: grid;
+  grid-template-columns: auto 8rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+  margin-top: 0.55rem;
+}
+.mp__sk {
+  display: block;
+  border-radius: 0.6rem;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.05) 30%,
+    rgba(52, 211, 153, 0.14) 50%,
+    rgba(255, 255, 255, 0.05) 70%
+  );
+  background-size: 220% 100%;
+  animation: mp-shimmer 1.4s linear infinite;
+}
+@keyframes mp-shimmer {
+  from { background-position: 120% 0; }
+  to { background-position: -120% 0; }
+}
+.mp__sk--rank { width: 3.2rem; height: 3.2rem; flex-shrink: 0; }
+.mp__sk--title { width: min(18rem, 70%); height: 1.8rem; }
+.mp__sk--title-sm { height: 1.2rem; width: min(12rem, 60%); }
+.mp__sk--sub { width: 8rem; height: 0.8rem; margin-top: 0.4rem; }
+.mp__sk--av { width: 1.7rem; height: 1.7rem; border-radius: 50%; }
+.mp__sk--name { height: 0.8rem; width: 100%; }
+.mp__sk--bar { height: 0.5rem; border-radius: 999px; }
+.mp__sk--cover {
+  width: 100%;
+  aspect-ratio: 460 / 215;
+  border-radius: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp__sk { animation: none; }
+}
+
 /* ── 1. sıra ── */
 .mp__top {
   position: relative;
@@ -662,6 +765,16 @@ useHead(() => ({
   height: 100%;
   object-fit: cover;
   display: block;
+}
+.mp__card-ph {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  color: rgba(52, 211, 153, 0.5);
+  background:
+    radial-gradient(circle at 30% 20%, rgba(16, 185, 129, 0.25), transparent 60%),
+    linear-gradient(135deg, #0f1a2b, #0a0f18);
 }
 .mp__card-cover::after {
   content: "";
