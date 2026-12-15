@@ -116,16 +116,24 @@ export function scoreCombinedYear(opts: {
   psnGames: number;
   xboxHours?: number;
   xboxGames?: number;
+  epicHours?: number;
+  epicGames?: number;
+  nintendoHours?: number;
+  nintendoGames?: number;
   trophies: YearTrophyCounts;
 }): PsnYearScoreResult {
   const hours =
     Math.max(0, opts.steamHours) +
     Math.max(0, opts.psnHours) +
-    Math.max(0, opts.xboxHours || 0);
+    Math.max(0, opts.xboxHours || 0) +
+    Math.max(0, opts.epicHours || 0) +
+    Math.max(0, opts.nintendoHours || 0);
   const games =
     Math.max(0, opts.steamGames) +
     Math.max(0, opts.psnGames) +
-    Math.max(0, opts.xboxGames || 0);
+    Math.max(0, opts.xboxGames || 0) +
+    Math.max(0, opts.epicGames || 0) +
+    Math.max(0, opts.nintendoGames || 0);
   return scorePsnYear({
     yearHours: hours,
     gamesTouched: games,

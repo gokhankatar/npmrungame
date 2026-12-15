@@ -9,6 +9,8 @@ import { useUserProfile } from "~/composables/useUserProfile";
 import { useAppLocale } from "~/composables/useAppLocale";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
+import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
+import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
 import { DISCOVER_FEED_PREVIEW } from "~/utils/discoverFeed";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 import { playerCardTitleKey } from "~/utils/playerCardTitle";
@@ -603,9 +605,13 @@ onMounted(() => {
               v-for="(p, place) in scoreboardTop"
               :key="`board-${p.uid}`"
               class="disc__podium-card"
-              :class="{ 'disc__podium-card--self': p.isSelf }"
+              :class="{
+                'disc__podium-card--self': p.isSelf,
+                'disc__podium-card--fire': place === 0,
+              }"
               :data-place="place + 1"
             >
+              <DiscoverRankFireBg v-if="place === 0" />
               <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
                 <span class="disc__podium-place" aria-hidden="true">
                   {{ place + 1 }}.
@@ -650,10 +656,14 @@ onMounted(() => {
               v-for="(p, place) in richBoard"
               :key="`rich-${p.uid}`"
               class="disc__podium-card"
-              :class="{ 'disc__podium-card--self': p.isSelf }"
+              :class="{
+                'disc__podium-card--self': p.isSelf,
+                'disc__podium-card--money': place === 0,
+              }"
               :data-place="place + 1"
               :style="{ '--rich-w': `${richBarPct(place, p.cents)}%` }"
             >
+              <DiscoverRichMoneyBg v-if="place === 0" />
               <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
                 <span class="disc__podium-place" aria-hidden="true">
                   {{ place + 1 }}.
@@ -2490,36 +2500,80 @@ onMounted(() => {
 }
 
 .disc__podium-card[data-place="1"] {
-  border-color: rgba(251, 191, 36, 0.45);
-  background:
-    radial-gradient(
-      100% 90% at 50% 0%,
-      rgba(251, 191, 36, 0.18),
-      transparent 55%
-    ),
-    rgba(12, 10, 6, 0.9);
+  border-color: rgba(251, 146, 60, 0.55);
+  box-shadow:
+    0 0 0 1px rgba(251, 146, 60, 0.2),
+    0 12px 36px rgba(234, 88, 12, 0.22);
+  background: rgba(10, 6, 4, 0.92);
 }
 
+.disc__podium-card--fire .disc__podium-link,
+.disc__podium-card--money .disc__podium-link {
+  position: relative;
+  z-index: 1;
+}
+
+/* 2. sıra: 1.'ye yakın turuncu, daha yumuşak */
 .disc__podium-card[data-place="2"] {
-  border-color: rgba(203, 213, 225, 0.35);
+  border-color: rgba(251, 146, 60, 0.38);
+  box-shadow:
+    0 0 0 1px rgba(251, 146, 60, 0.1),
+    0 8px 24px rgba(234, 88, 12, 0.12);
   background:
     radial-gradient(
-      100% 90% at 50% 0%,
-      rgba(203, 213, 225, 0.12),
-      transparent 55%
+      110% 95% at 20% 0%,
+      rgba(251, 146, 60, 0.22),
+      transparent 58%
     ),
-    rgba(8, 12, 20, 0.86);
+    radial-gradient(
+      80% 70% at 100% 100%,
+      rgba(180, 83, 9, 0.12),
+      transparent 50%
+    ),
+    rgba(12, 8, 5, 0.9);
 }
 
+/* 3. sıra: daha sönük bronz */
 .disc__podium-card[data-place="3"] {
-  border-color: rgba(217, 119, 6, 0.4);
+  border-color: rgba(180, 83, 9, 0.28);
+  box-shadow: 0 4px 16px rgba(120, 53, 15, 0.08);
   background:
     radial-gradient(
-      100% 90% at 50% 0%,
-      rgba(217, 119, 6, 0.14),
+      100% 90% at 30% 0%,
+      rgba(180, 83, 9, 0.12),
       transparent 55%
     ),
-    rgba(12, 8, 4, 0.88);
+    rgba(10, 9, 8, 0.88);
+}
+
+/* 4+ : en sönük */
+.disc__podium-card[data-place="4"],
+.disc__podium-card[data-place="5"],
+.disc__podium-card[data-place="6"],
+.disc__podium-card[data-place="7"],
+.disc__podium-card[data-place="8"],
+.disc__podium-card[data-place="9"],
+.disc__podium-card[data-place="10"] {
+  border-color: rgba(148, 163, 184, 0.14);
+  background:
+    radial-gradient(
+      90% 80% at 0% 0%,
+      rgba(105, 240, 174, 0.05),
+      transparent 55%
+    ),
+    rgba(8, 12, 20, 0.78);
+  opacity: 0.92;
+}
+
+/* En Zengin 1. — para teması (ateş turuncusu yerine) */
+.disc__section--rich .disc__podium-card[data-place="1"],
+.disc__podium-card--money {
+  border-color: rgba(52, 211, 153, 0.5);
+  box-shadow:
+    0 0 0 1px rgba(251, 191, 36, 0.18),
+    0 12px 36px rgba(16, 185, 129, 0.2);
+  background: rgba(4, 14, 12, 0.92);
+  opacity: 1;
 }
 
 .disc__podium-link {
@@ -2570,11 +2624,21 @@ onMounted(() => {
 }
 
 .disc__podium-card[data-place="2"] .disc__podium-place {
-  color: #e2e8f0;
+  color: #fdba74;
 }
 
 .disc__podium-card[data-place="3"] .disc__podium-place {
-  color: #fdba74;
+  color: rgba(253, 186, 116, 0.55);
+}
+
+.disc__podium-card[data-place="4"] .disc__podium-place,
+.disc__podium-card[data-place="5"] .disc__podium-place {
+  color: rgba(232, 238, 247, 0.22);
+}
+
+.disc__section--rich .disc__podium-card[data-place="1"] .disc__podium-place,
+.disc__podium-card--money .disc__podium-place {
+  color: #fbbf24;
 }
 
 .disc__podium-meta {
@@ -2677,6 +2741,62 @@ onMounted(() => {
 
 .disc__podium-card[data-place="1"] .disc__podium-score b {
   color: #fbbf24;
+}
+
+.disc__podium-card[data-place="2"] .disc__podium-score b {
+  color: #fb923c;
+}
+
+.disc__podium-card[data-place="3"] .disc__podium-score b {
+  color: rgba(105, 240, 174, 0.85);
+}
+
+.disc__section--rich .disc__podium-card[data-place="1"] .disc__podium-score b,
+.disc__podium-card--money .disc__podium-score b {
+  color: #fbbf24;
+}
+
+.disc__section--rich .disc__podium-card[data-place="2"] {
+  border-color: rgba(52, 211, 153, 0.32);
+  box-shadow:
+    0 0 0 1px rgba(52, 211, 153, 0.08),
+    0 8px 22px rgba(16, 185, 129, 0.1);
+  background:
+    radial-gradient(
+      110% 95% at 20% 0%,
+      rgba(52, 211, 153, 0.16),
+      transparent 58%
+    ),
+    radial-gradient(
+      80% 70% at 100% 100%,
+      rgba(251, 191, 36, 0.08),
+      transparent 50%
+    ),
+    rgba(4, 14, 12, 0.9);
+}
+
+.disc__section--rich .disc__podium-card[data-place="2"] .disc__podium-place {
+  color: #6ee7b7;
+}
+
+.disc__section--rich .disc__podium-card[data-place="2"] .disc__podium-score b {
+  color: #34d399;
+}
+
+.disc__section--rich .disc__podium-card[data-place="3"] {
+  border-color: rgba(52, 211, 153, 0.2);
+  box-shadow: none;
+  background:
+    radial-gradient(
+      100% 90% at 30% 0%,
+      rgba(16, 185, 129, 0.08),
+      transparent 55%
+    ),
+    rgba(6, 12, 11, 0.88);
+}
+
+.disc__section--rich .disc__podium-card[data-place="3"] .disc__podium-place {
+  color: rgba(110, 231, 183, 0.45);
 }
 
 .disc__card:hover {

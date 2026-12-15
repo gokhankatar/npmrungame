@@ -286,7 +286,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.platformYearGames": "oyun",
     "panel.summary.platformYearShare": "Toplam saat dağılımı",
     "panel.summary.platformYearHint":
-      "Steam/PlayStation yıllık saat vermez — bu yıl oynadığın oyunların toplam (ömür boyu) saati.",
+      "Steam/PSN/Xbox yıllık saat vermez — bu yıl dokunduğun oyunların ömür boyu saati. Epic/Nintendo Connector kaydından gelir.",
     "panel.summary.yearCard": "Yıl kartı hazırla",
     "panel.summary.yearCardBuilding": "Yıl kartı hazırlanıyor…",
     "panel.summary.yearCardBuildingLead":
@@ -298,7 +298,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.yearCardTitle": "{y} oyun yılı",
     "panel.summary.yearCardScore": "Yıllık skor (0–100)",
     "panel.summary.yearCardScoreHow":
-      "Steam + PlayStation + Xbox saatleri. 250+ saat → en az 80. Kalan 20: oyun + başarım.",
+      "Steam + PlayStation + Xbox + Epic + Nintendo saatleri. 250+ saat → en az 80. Kalan 20: oyun + başarım.",
     "panel.summary.yearCardHours":
       "Bu yıl platformlarda yaklaşık {h} saat oynamışsın.",
     "panel.summary.yearCardGames": "Bu yıl {n} oyun oynamışsın.",
@@ -585,6 +585,10 @@ export const messages: Record<Locale, Dict> = {
     "panel.card.statLib": "Kütüphane",
     "panel.card.statLvl": "Seviye",
     "panel.card.statGs": "Gamerscore",
+    "panel.epic.cardTag": "Epic oyuncu kartı",
+    "panel.nintendo.cardTag": "Nintendo oyuncu kartı",
+    "panel.card.statEpc": "Epic saat",
+    "panel.card.statNsw": "Nintendo saat",
     "panel.card.statStm": "Steam saat",
     "panel.card.statPsn": "PS saat",
     "panel.card.statXbx": "Xbox saat",
@@ -891,6 +895,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.nintendo.noAch": "Nintendo’da başarım yok",
     "panel.nintendo.cardTop": "En çok",
     "panel.nintendo.cardLast": "Son",
+    "panel.nintendo.mostPlayed": "En çok oynanan",
+    "panel.nintendo.lastPlayed": "En son oynanan",
     "panel.import.comp.limit": "Companion senkronu bilgisayarının açık olmasını gerektirir ve web'den tetiklenemez. Bu veri cihazdan gelir, sunucu tarafından doğrulanmış sayılmaz.",
     "panel.import.comp.lastSeen": "son görülme",
     "panel.import.comp.revoke": "Cihazı iptal et",
@@ -1793,7 +1799,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.platformYearGames": "games",
     "panel.summary.platformYearShare": "Total hours split",
     "panel.summary.platformYearHint":
-      "Steam/PlayStation don’t expose yearly hours — sum of lifetime hours on titles you touched this year.",
+      "Steam/PSN/Xbox don’t expose yearly hours — lifetime hours on titles touched this year. Epic/Nintendo come from Connector.",
     "panel.summary.yearCard": "Make year card",
     "panel.summary.yearCardBuilding": "Building year card…",
     "panel.summary.yearCardBuildingLead":
@@ -1805,7 +1811,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.summary.yearCardTitle": "{y} gaming year",
     "panel.summary.yearCardScore": "Yearly score (0–100)",
     "panel.summary.yearCardScoreHow":
-      "Steam + PlayStation + Xbox hours. 250+ hours → at least 80. Remaining 20: games + trophies.",
+      "Steam + PlayStation + Xbox + Epic + Nintendo hours. 250+ hours → at least 80. Remaining 20: games + trophies.",
     "panel.summary.yearCardHours":
       "You played about {h} hours across platforms this year.",
     "panel.summary.yearCardGames": "You played {n} games this year.",
@@ -2092,6 +2098,10 @@ export const messages: Record<Locale, Dict> = {
     "panel.card.statLib": "Library",
     "panel.card.statLvl": "Level",
     "panel.card.statGs": "Gamerscore",
+    "panel.epic.cardTag": "Epic player card",
+    "panel.nintendo.cardTag": "Nintendo player card",
+    "panel.card.statEpc": "Epic hours",
+    "panel.card.statNsw": "Nintendo hours",
     "panel.card.statStm": "Steam hours",
     "panel.card.statPsn": "PS hours",
     "panel.card.statXbx": "Xbox hours",
@@ -2398,6 +2408,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.nintendo.noAch": "No achievements on Nintendo",
     "panel.nintendo.cardTop": "Most played",
     "panel.nintendo.cardLast": "Last",
+    "panel.nintendo.mostPlayed": "Most played",
+    "panel.nintendo.lastPlayed": "Last played",
     "panel.import.comp.limit": "Companion sync needs your computer to be on and cannot be triggered from the web. This data comes from the device and is not server-verified.",
     "panel.import.comp.lastSeen": "last seen",
     "panel.import.comp.revoke": "Revoke device",

@@ -13,6 +13,10 @@ import { getGameTimestampMs } from "~/utils/gameYear";
 import { resolveMonthlyGameGoal } from "~/utils/monthlyGoal";
 import {
   calendarYearBounds,
+  epicYearAchievements,
+  epicYearTouch,
+  hoursPct,
+  nintendoYearTouch,
   pickPlatformYearLeader,
   psnYearTouch,
   steamYearTouch,
@@ -33,6 +37,8 @@ import {
 } from "~/utils/upcomingGames";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useXboxAuth } from "~/composables/useXboxAuth";
+import { usePlatformImport } from "~/composables/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
@@ -45,6 +51,21 @@ const {
   authBody: xboxAuthBody,
   persistRefreshed: persistXboxRefreshed,
 } = useXboxAuth();
+
+const epicImp = usePlatformImport("epic");
+const nintendoImp = usePlatformImport("nintendo");
+const epicLinked = computed(
+  () =>
+    epicImp.games.value.length > 0 ||
+    !!epicImp.connection.value ||
+    !!epicImp.status.value?.connection
+);
+const nintendoLinked = computed(
+  () =>
+    nintendoImp.games.value.length > 0 ||
+    !!nintendoImp.connection.value ||
+    !!nintendoImp.status.value?.connection
+);
 
 const period = ref<"week" | "month">("week");
 const loading = ref(true);
@@ -69,10 +90,22 @@ const platformYear = ref(new Date().getFullYear());
 const steamYear = ref<PlatformYearSlice>(emptySlice());
 const psnYear = ref<PlatformYearSlice>(emptySlice());
 const xboxYear = ref<PlatformYearSlice>(emptySlice());
+const epicYear = ref<PlatformYearSlice>(emptySlice());
+const nintendoYear = ref<PlatformYearSlice>(emptySlice());
+const yearCardEpicAch = ref({ unlocked: 0, platinums: 0 });
+const yearCardSteamAch = ref({ unlocked: 0, platinums: 0 });
+/** Tüm zamanlar platin (Steam %100 / PSN platin / Epic %100) — Keşfet sıralaması */
+const lifetimePlat = ref({ psn: 0, steam: 0, epic: 0 });
 const platformYearLoading = ref(false);
 
 const platformLeader = computed<PlatformYearLeader>(() =>
-  pickPlatformYearLeader(steamYear.value, psnYear.value, xboxYear.value)
+  pickPlatformYearLeader({
+    steam: steamYear.value,
+    psn: psnYear.value,
+    xbox: xboxYear.value,
+    epic: epicYear.value,
+    nintendo: nintendoYear.value,
+  })
 );
 
 const showPlatformYear = computed(
@@ -80,9 +113,13 @@ const showPlatformYear = computed(
     steamLinked.value ||
     psnLinked.value ||
     xboxLinked.value ||
+    epicLinked.value ||
+    nintendoLinked.value ||
     steamYear.value.gamesTouched > 0 ||
     psnYear.value.gamesTouched > 0 ||
-    xboxYear.value.gamesTouched > 0
+    xboxYear.value.gamesTouched > 0 ||
+    epicYear.value.gamesTouched > 0 ||
+    nintendoYear.value.gamesTouched > 0
 );
 
 const platformLeaderLabel = computed(() => {
@@ -90,8 +127,16 @@ const platformLeaderLabel = computed(() => {
   if (L === "steam") return "Steam";
   if (L === "psn") return "PlayStation";
   if (L === "xbox") return "Xbox";
+  if (L === "epic") return "Epic";
+  if (L === "nintendo") return "Nintendo";
   if (L === "tie") return tx("panel.summary.platformYearTie");
-  if (steamLinked.value || psnLinked.value || xboxLinked.value) {
+  if (
+    steamLinked.value ||
+    psnLinked.value ||
+    xboxLinked.value ||
+    epicLinked.value ||
+    nintendoLinked.value
+  ) {
     return tx("panel.summary.platformYearPrivacyHint");
   }
   return tx("panel.summary.platformYearNone");
@@ -102,34 +147,69 @@ const platformLeaderIcon = computed(() => {
   if (L === "steam") return "mdi-steam";
   if (L === "psn") return "mdi-sony-playstation";
   if (L === "xbox") return "mdi-microsoft-xbox";
+  if (L === "epic") return EPIC_GAMES_ICON;
+  if (L === "nintendo") return "mdi-nintendo-switch";
   if (L === "tie") return "mdi-scale-balance";
-  return "mdi-controller-classic-outline";
+  return "mdi-gamepad";
 });
 
 const platformHoursTotal = computed(
   () =>
     steamYear.value.hoursApprox +
     psnYear.value.hoursApprox +
-    xboxYear.value.hoursApprox
+    xboxYear.value.hoursApprox +
+    epicYear.value.hoursApprox +
+    nintendoYear.value.hoursApprox
 );
 
-const steamHoursPct = computed(() => {
-  const t = platformHoursTotal.value;
-  if (t <= 0) return Math.round(100 / 3);
-  return Math.round((steamYear.value.hoursApprox / t) * 100);
+const activePlatCount = computed(() => {
+  let n = 0;
+  if (steamLinked.value || steamYear.value.hoursApprox || steamYear.value.gamesTouched)
+    n += 1;
+  if (psnLinked.value || psnYear.value.hoursApprox || psnYear.value.gamesTouched)
+    n += 1;
+  if (xboxLinked.value || xboxYear.value.hoursApprox || xboxYear.value.gamesTouched)
+    n += 1;
+  if (epicLinked.value || epicYear.value.hoursApprox || epicYear.value.gamesTouched)
+    n += 1;
+  if (
+    nintendoLinked.value ||
+    nintendoYear.value.hoursApprox ||
+    nintendoYear.value.gamesTouched
+  )
+    n += 1;
+  return Math.max(1, n);
 });
 
-const psnHoursPct = computed(() => {
-  const t = platformHoursTotal.value;
-  if (t <= 0) return Math.round(100 / 3);
-  return Math.round((psnYear.value.hoursApprox / t) * 100);
-});
+const steamHoursPct = computed(() =>
+  hoursPct(steamYear.value.hoursApprox, platformHoursTotal.value, activePlatCount.value)
+);
+const psnHoursPct = computed(() =>
+  hoursPct(psnYear.value.hoursApprox, platformHoursTotal.value, activePlatCount.value)
+);
+const xboxHoursPct = computed(() =>
+  hoursPct(xboxYear.value.hoursApprox, platformHoursTotal.value, activePlatCount.value)
+);
+const epicHoursPct = computed(() =>
+  hoursPct(epicYear.value.hoursApprox, platformHoursTotal.value, activePlatCount.value)
+);
+const nintendoHoursPct = computed(() =>
+  hoursPct(
+    nintendoYear.value.hoursApprox,
+    platformHoursTotal.value,
+    activePlatCount.value
+  )
+);
 
-const xboxHoursPct = computed(() => {
-  const t = platformHoursTotal.value;
-  if (t <= 0) return Math.max(0, 100 - steamHoursPct.value - psnHoursPct.value);
-  return Math.max(0, 100 - steamHoursPct.value - psnHoursPct.value);
-});
+function rankPlatformCount() {
+  return [
+    steamYear.value,
+    psnYear.value,
+    xboxYear.value,
+    epicYear.value,
+    nintendoYear.value,
+  ].filter((s) => s.hoursApprox > 0 || s.gamesTouched > 0).length;
+}
 
 async function loadPlatformYear() {
   platformYear.value = new Date().getFullYear();
@@ -137,6 +217,9 @@ async function loadPlatformYear() {
   steamYear.value = emptySlice();
   psnYear.value = emptySlice();
   xboxYear.value = emptySlice();
+  epicYear.value = emptySlice();
+  nintendoYear.value = emptySlice();
+  yearCardEpicAch.value = { unlocked: 0, platinums: 0 };
   try {
     const tasks: Promise<void>[] = [];
 
@@ -270,6 +353,53 @@ async function loadPlatformYear() {
         })()
       );
     }
+
+    tasks.push(
+      (async () => {
+        try {
+          await Promise.all([epicImp.load(), epicImp.loadStatus()]);
+          epicYear.value = epicYearTouch(
+            epicImp.games.value,
+            platformYear.value
+          );
+          const ach = epicYearAchievements(
+            epicImp.games.value,
+            platformYear.value
+          );
+          yearCardEpicAch.value = {
+            unlocked: ach.unlocked,
+            platinums: ach.platinums,
+          };
+          lifetimePlat.value = {
+            ...lifetimePlat.value,
+            epic: ach.lifetimePlatinums,
+          };
+        } catch (e) {
+          Sentry.captureException(e, {
+            tags: { feature: "platform-year-epic" },
+          });
+          epicYear.value = emptySlice();
+          yearCardEpicAch.value = { unlocked: 0, platinums: 0 };
+        }
+      })()
+    );
+
+    tasks.push(
+      (async () => {
+        try {
+          await Promise.all([nintendoImp.load(), nintendoImp.loadStatus()]);
+          nintendoYear.value = nintendoYearTouch(
+            nintendoImp.games.value,
+            platformYear.value
+          );
+        } catch (e) {
+          Sentry.captureException(e, {
+            tags: { feature: "platform-year-nintendo" },
+          });
+          nintendoYear.value = emptySlice();
+        }
+      })()
+    );
 
     await Promise.all(tasks);
   } finally {
@@ -409,6 +539,8 @@ watch(
       steamLinked.value,
       psnLinked.value,
       xboxLinked.value,
+      epicLinked.value,
+      nintendoLinked.value,
       String(_store.user?.psnAccessToken || ""),
       String(_store.user?.xboxAccessToken || ""),
     ] as const,
@@ -427,10 +559,6 @@ const yearCardCoverDataUrl = ref("");
 const yearCardAvatarDataUrl = ref("");
 const yearCardTrophies = ref<YearTrophyCounts>(emptyYearTrophies());
 /** Steam: bu yıl unlock + %100 tamamlanan oyun (kartta “platin”) */
-const yearCardSteamAch = ref({ unlocked: 0, platinums: 0 });
-/** Tüm zamanlar platin (Steam %100 oyun + PSN platin) — Keşfet sıralaması için */
-const lifetimePlat = ref({ psn: 0, steam: 0 });
-
 const YEAR_CARD_RENDER_MS = 3500;
 const YEAR_CARD_TITLE_MS = 1100;
 const YEAR_CARD_WORKERS = 3;
@@ -518,13 +646,17 @@ const yearCardHoursTotal = computed(
   () =>
     steamYear.value.hoursApprox +
     psnYear.value.hoursApprox +
-    xboxYear.value.hoursApprox
+    xboxYear.value.hoursApprox +
+    epicYear.value.hoursApprox +
+    nintendoYear.value.hoursApprox
 );
 const yearCardGamesTotal = computed(
   () =>
     steamYear.value.gamesTouched +
     psnYear.value.gamesTouched +
-    xboxYear.value.gamesTouched
+    xboxYear.value.gamesTouched +
+    epicYear.value.gamesTouched +
+    nintendoYear.value.gamesTouched
 );
 const yearCardTrophyTotal = computed(
   () =>
@@ -533,14 +665,18 @@ const yearCardTrophyTotal = computed(
     yearCardTrophies.value.gold +
     yearCardTrophies.value.platinum
 );
-/** Skor: PSN kupaları + Steam unlock’ları (bronze) + Steam %100 (platin) */
+/** Skor: PSN + Steam + Epic unlock / %100 */
 const yearCardScoreTrophies = computed((): YearTrophyCounts => ({
   bronze:
-    yearCardTrophies.value.bronze + yearCardSteamAch.value.unlocked,
+    yearCardTrophies.value.bronze +
+    yearCardSteamAch.value.unlocked +
+    yearCardEpicAch.value.unlocked,
   silver: yearCardTrophies.value.silver,
   gold: yearCardTrophies.value.gold,
   platinum:
-    yearCardTrophies.value.platinum + yearCardSteamAch.value.platinums,
+    yearCardTrophies.value.platinum +
+    yearCardSteamAch.value.platinums +
+    yearCardEpicAch.value.platinums,
 }));
 const yearCardScore = computed(() =>
   scoreCombinedYear({
@@ -550,6 +686,10 @@ const yearCardScore = computed(() =>
     psnGames: psnYear.value.gamesTouched,
     xboxHours: xboxYear.value.hoursApprox,
     xboxGames: xboxYear.value.gamesTouched,
+    epicHours: epicYear.value.hoursApprox,
+    epicGames: epicYear.value.gamesTouched,
+    nintendoHours: nintendoYear.value.hoursApprox,
+    nintendoGames: nintendoYear.value.gamesTouched,
     trophies: yearCardScoreTrophies.value,
   })
 );
@@ -563,24 +703,32 @@ const yearCardGradeLabel = computed(() => {
 });
 
 /** Özet kartında baskın platform (logo + renk) */
-const yearCardPlatform = computed<"steam" | "psn" | "xbox">(() => {
+const yearCardPlatform = computed<
+  "steam" | "psn" | "xbox" | "epic" | "nintendo"
+>(() => {
   const L = platformLeader.value;
+  if (L === "nintendo" && nintendoLinked.value) return "nintendo";
+  if (L === "epic" && epicLinked.value) return "epic";
   if (L === "xbox" && xboxLinked.value) return "xbox";
   if (L === "psn" && psnLinked.value) return "psn";
   if (L === "steam" && steamLinked.value) return "steam";
-  if (xboxLinked.value && !steamLinked.value && !psnLinked.value) return "xbox";
-  if (psnLinked.value && !steamLinked.value) return "psn";
   if (steamLinked.value) return "steam";
-  if (xboxLinked.value) return "xbox";
   if (psnLinked.value) return "psn";
+  if (xboxLinked.value) return "xbox";
+  if (epicLinked.value) return "epic";
+  if (nintendoLinked.value) return "nintendo";
   return "steam";
 });
 
 const yearCardTradingStats = computed(() => {
   const plats =
-    yearCardTrophies.value.platinum + yearCardSteamAch.value.platinums;
+    yearCardTrophies.value.platinum +
+    yearCardSteamAch.value.platinums +
+    yearCardEpicAch.value.platinums;
   const ach =
-    yearCardSteamAch.value.unlocked + yearCardTrophyTotal.value;
+    yearCardSteamAch.value.unlocked +
+    yearCardEpicAch.value.unlocked +
+    yearCardTrophyTotal.value;
   const stats = [
     { code: "HRS", value: yearCardHoursTotal.value },
     { code: "GMS", value: yearCardGamesTotal.value },
@@ -592,12 +740,20 @@ const yearCardTradingStats = computed(() => {
   if (xboxLinked.value || xboxYear.value.hoursApprox > 0) {
     stats.push({ code: "XBX", value: xboxYear.value.hoursApprox });
   }
+  if (epicLinked.value || epicYear.value.hoursApprox > 0) {
+    stats.push({ code: "EPC", value: epicYear.value.hoursApprox });
+  }
+  if (nintendoLinked.value || nintendoYear.value.hoursApprox > 0) {
+    stats.push({ code: "NSW", value: nintendoYear.value.hoursApprox });
+  }
   return stats;
 });
 
 const yearCardTagLine = computed(() => {
   if (yearCardPlatform.value === "xbox") return tx("panel.xbox.cardTag");
   if (yearCardPlatform.value === "psn") return tx("panel.psn.cardTag");
+  if (yearCardPlatform.value === "epic") return tx("panel.epic.cardTag");
+  if (yearCardPlatform.value === "nintendo") return tx("panel.nintendo.cardTag");
   return tx("panel.steam.cardTag");
 });
 
@@ -839,7 +995,16 @@ async function autoComputeRankOnce() {
   if (autoRankRunning || yearCardBuilding.value || platformYearLoading.value) return;
   const uid = String(_store.user?.uid || "").trim();
   if (!uid || !$firestore) return;
-  if (!(steamLinked.value || psnLinked.value || xboxLinked.value)) return;
+  if (
+    !(
+      steamLinked.value ||
+      psnLinked.value ||
+      xboxLinked.value ||
+      epicLinked.value ||
+      nintendoLinked.value
+    )
+  )
+    return;
   if (yearCardHoursTotal.value <= 0 && yearCardGamesTotal.value <= 0) return;
 
   const year = yearCardYear.value;
@@ -856,7 +1021,7 @@ async function autoComputeRankOnce() {
   try {
     const snap = await getDoc(doc($firestore as any, "registered_users", uid));
     const d = (snap.exists() ? snap.data() : {}) as Record<string, unknown>;
-    // v2: platin artık tüm zamanlar — eski (v1) hesaplar bir kez yeniden hesaplanır
+    // v3: Epic + Nintendo dahil — eski hesaplar bir kez yeniden hesaplanır
     if (
       Number(d.playerRankPoints) > 0 &&
       Number(d.playerRankYear) === year &&
@@ -884,10 +1049,16 @@ async function autoComputeRankOnce() {
     }
 
     const trophies = {
-      bronze: psn.counts.bronze + steam.unlocked,
+      bronze:
+        psn.counts.bronze +
+        steam.unlocked +
+        yearCardEpicAch.value.unlocked,
       silver: psn.counts.silver,
       gold: psn.counts.gold,
-      platinum: psn.counts.platinum + steam.platinums,
+      platinum:
+        psn.counts.platinum +
+        steam.platinums +
+        yearCardEpicAch.value.platinums,
     };
     const score = scoreCombinedYear({
       steamHours: steamYear.value.hoursApprox,
@@ -896,6 +1067,10 @@ async function autoComputeRankOnce() {
       psnGames: psnYear.value.gamesTouched,
       xboxHours: xboxYear.value.hoursApprox,
       xboxGames: xboxYear.value.gamesTouched,
+      epicHours: epicYear.value.hoursApprox,
+      epicGames: epicYear.value.gamesTouched,
+      nintendoHours: nintendoYear.value.hoursApprox,
+      nintendoGames: nintendoYear.value.gamesTouched,
       trophies,
     });
     await persistPlayerCardScore($firestore as any, uid, {
@@ -906,16 +1081,16 @@ async function autoComputeRankOnce() {
       rank: {
         platinum: Math.max(
           trophies.platinum,
-          lifetimePlat.value.psn + lifetimePlat.value.steam
+          lifetimePlat.value.psn +
+            lifetimePlat.value.steam +
+            lifetimePlat.value.epic
         ),
         gold: trophies.gold,
         silver: trophies.silver,
         bronze: trophies.bronze,
         hours: yearCardHoursTotal.value,
         games: yearCardGamesTotal.value,
-        platforms: [steamYear.value, psnYear.value, xboxYear.value].filter(
-          (s) => s.hoursApprox > 0 || s.gamesTouched > 0
-        ).length,
+        platforms: rankPlatformCount(),
       },
     });
     try {
@@ -1110,16 +1285,16 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
         rank: {
           platinum: Math.max(
             yearCardScoreTrophies.value.platinum,
-            lifetimePlat.value.psn + lifetimePlat.value.steam
+            lifetimePlat.value.psn +
+              lifetimePlat.value.steam +
+              lifetimePlat.value.epic
           ),
           gold: yearCardScoreTrophies.value.gold,
           silver: yearCardScoreTrophies.value.silver,
           bronze: yearCardScoreTrophies.value.bronze,
           hours: yearCardHoursTotal.value,
           games: yearCardGamesTotal.value,
-          platforms: [steamYear.value, psnYear.value, xboxYear.value].filter(
-            (s) => s.hoursApprox > 0 || s.gamesTouched > 0
-          ).length,
+          platforms: rankPlatformCount(),
         },
       });
     }
@@ -1303,6 +1478,8 @@ async function shareCard() {
             'pps-platform--steam': platformLeader === 'steam',
             'pps-platform--psn': platformLeader === 'psn',
             'pps-platform--xbox': platformLeader === 'xbox',
+            'pps-platform--epic': platformLeader === 'epic',
+            'pps-platform--nintendo': platformLeader === 'nintendo',
           }"
         >
           <div class="pps-platform__top">
@@ -1387,6 +1564,50 @@ async function shareCard() {
                 · %{{ xboxHoursPct }}
               </em>
             </div>
+            <div
+              v-if="epicLinked || epicYear.gamesTouched || epicYear.hoursApprox"
+              class="pps-plat"
+              :class="{ 'pps-plat--lead': platformLeader === 'epic' }"
+            >
+              <span class="pps-plat__name">
+                <v-icon :icon="EPIC_GAMES_ICON" size="22" />
+                Epic
+              </span>
+              <strong class="pps-plat__hours">
+                <v-icon icon="mdi-clock-outline" size="18" />
+                {{ epicYear.hoursApprox }}
+                <small>{{ tx("panel.summary.platformYearHours") }}</small>
+              </strong>
+              <em class="pps-plat__games">
+                {{ epicYear.gamesTouched }}
+                {{ tx("panel.summary.platformYearGames") }}
+                · %{{ epicHoursPct }}
+              </em>
+            </div>
+            <div
+              v-if="
+                nintendoLinked ||
+                nintendoYear.gamesTouched ||
+                nintendoYear.hoursApprox
+              "
+              class="pps-plat"
+              :class="{ 'pps-plat--lead': platformLeader === 'nintendo' }"
+            >
+              <span class="pps-plat__name">
+                <v-icon icon="mdi-nintendo-switch" size="22" />
+                Nintendo
+              </span>
+              <strong class="pps-plat__hours">
+                <v-icon icon="mdi-clock-outline" size="18" />
+                {{ nintendoYear.hoursApprox }}
+                <small>{{ tx("panel.summary.platformYearHours") }}</small>
+              </strong>
+              <em class="pps-plat__games">
+                {{ nintendoYear.gamesTouched }}
+                {{ tx("panel.summary.platformYearGames") }}
+                · %{{ nintendoHoursPct }}
+              </em>
+            </div>
           </div>
 
           <div class="pps-platform__share" aria-hidden="true">
@@ -1400,16 +1621,29 @@ async function shareCard() {
             </div>
             <div class="pps-platform__bar">
               <i
+                v-if="steamHoursPct"
                 class="pps-platform__bar-steam"
                 :style="{ width: `${steamHoursPct}%` }"
               />
               <i
+                v-if="psnHoursPct"
                 class="pps-platform__bar-psn"
                 :style="{ width: `${psnHoursPct}%` }"
               />
               <i
+                v-if="xboxHoursPct"
                 class="pps-platform__bar-xbox"
                 :style="{ width: `${xboxHoursPct}%` }"
+              />
+              <i
+                v-if="epicHoursPct"
+                class="pps-platform__bar-epic"
+                :style="{ width: `${epicHoursPct}%` }"
+              />
+              <i
+                v-if="nintendoHoursPct"
+                class="pps-platform__bar-nintendo"
+                :style="{ width: `${nintendoHoursPct}%` }"
               />
             </div>
             <div class="pps-platform__share-legend">
@@ -1421,6 +1655,12 @@ async function shareCard() {
               >
               <span v-if="xboxLinked || xboxHoursPct" class="xbox"
                 ><i />Xbox %{{ xboxHoursPct }}</span
+              >
+              <span v-if="epicLinked || epicHoursPct" class="epic"
+                ><i />Epic %{{ epicHoursPct }}</span
+              >
+              <span v-if="nintendoLinked || nintendoHoursPct" class="nintendo"
+                ><i />Nintendo %{{ nintendoHoursPct }}</span
               >
             </div>
           </div>
@@ -1484,7 +1724,11 @@ async function shareCard() {
     <div class="pps-year-export-wrap" aria-hidden="true">
       <div ref="yearCardExportRef">
         <PanelPlayerTradingCard
-          :platform="yearCardPlatform"
+          :platform="
+            yearCardPlatform === 'epic' || yearCardPlatform === 'nintendo'
+              ? 'steam'
+              : yearCardPlatform
+          "
           :persona="displayName || 'npmrungame'"
           :year="yearCardYear"
           :rating="yearCardScore.score"
@@ -1848,6 +2092,16 @@ async function shareCard() {
   background: rgba(8, 40, 16, 0.4);
 }
 
+.pps-platform--epic {
+  border-color: rgba(167, 139, 250, 0.45);
+  background: rgba(40, 20, 70, 0.4);
+}
+
+.pps-platform--nintendo {
+  border-color: rgba(230, 0, 18, 0.45);
+  background: rgba(50, 10, 16, 0.4);
+}
+
 .pps-platform__top {
   display: flex;
   align-items: flex-start;
@@ -1975,6 +2229,14 @@ async function shareCard() {
   background: linear-gradient(90deg, #0e7a0d, #52b043);
 }
 
+.pps-platform__bar-epic {
+  background: linear-gradient(90deg, #6d28d9, #a78bfa);
+}
+
+.pps-platform__bar-nintendo {
+  background: linear-gradient(90deg, #b00010, #e60012);
+}
+
 .pps-platform__share-legend {
   display: flex;
   flex-wrap: wrap;
@@ -2013,6 +2275,18 @@ async function shareCard() {
 }
 .pps-platform__share-legend .xbox i {
   background: #107c10;
+}
+.pps-platform__share-legend .epic {
+  color: #c4b5fd;
+}
+.pps-platform__share-legend .epic i {
+  background: #a78bfa;
+}
+.pps-platform__share-legend .nintendo {
+  color: #ff8a95;
+}
+.pps-platform__share-legend .nintendo i {
+  background: #e60012;
 }
 
 .pps-platform__hint {

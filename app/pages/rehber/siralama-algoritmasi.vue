@@ -46,7 +46,7 @@ const weights = [
     icon: "mdi-star-circle-outline",
     name: "Bronz kupa + Steam başarımı",
     value: `${W.bronze} puan`,
-    note: "Bronz kupalar ve Steam’de açılan her başarım.",
+    note: "Bronz kupalar, Steam ve Epic’te açılan her başarım.",
     tone: "",
   },
   {
@@ -66,9 +66,11 @@ const weights = [
 ] as const;
 
 const multipliers = [
-  { platforms: "1 platform", mult: W.platformMultiplier[1], hint: "Sadece Steam, PlayStation veya Xbox" },
-  { platforms: "2 platform", mult: W.platformMultiplier[2], hint: "Örn. Steam + PlayStation" },
-  { platforms: "3 platform", mult: W.platformMultiplier[3], hint: "Steam + PlayStation + Xbox" },
+  { platforms: "1 platform", mult: W.platformMultiplier[1], hint: "Tek platform (Steam / PSN / Xbox / Epic / Nintendo)" },
+  { platforms: "2 platform", mult: W.platformMultiplier[2], hint: "Örn. Steam + Nintendo" },
+  { platforms: "3 platform", mult: W.platformMultiplier[3], hint: "Örn. Steam + PSN + Xbox" },
+  { platforms: "4 platform", mult: W.platformMultiplier[4], hint: "Örn. + Epic" },
+  { platforms: "5 platform", mult: W.platformMultiplier[5], hint: "Steam + PSN + Xbox + Epic + Nintendo" },
 ] as const;
 
 const examples: { title: string; text: string; stats: RankStats }[] = [
@@ -87,6 +89,11 @@ const examples: { title: string; text: string; stats: RankStats }[] = [
     text: "Aynı avcı, Steam + PlayStation + Xbox’ta oynuyor.",
     stats: { platinum: 12, gold: 40, silver: 60, bronze: 300, hours: 400, games: 55, platforms: 3 },
   },
+  {
+    title: "Beş platform",
+    text: "Aynı avcıya Epic + Nintendo saat/oyun da eklenince.",
+    stats: { platinum: 12, gold: 40, silver: 60, bronze: 380, hours: 520, games: 80, platforms: 5 },
+  },
 ];
 
 const exampleRows = examples.map((e) => ({
@@ -97,7 +104,7 @@ const exampleRows = examples.map((e) => ({
 const faq = [
   {
     q: "Puan ne zaman güncellenir?",
-    a: "Panel → Özet sayfasında yıllık oyuncu kartını oluşturduğunda. Kart; Steam, PlayStation ve Xbox verini tarar, puanı hesaplar ve profiline yazar.",
+    a: "Panel → Özet sayfasında yıllık oyuncu kartını oluşturduğunda. Kart; Steam, PlayStation, Xbox, Epic ve Nintendo verini tarar, puanı hesaplar ve profiline yazar.",
   },
   {
     q: "Puanım neden düşmüyor?",
@@ -219,7 +226,7 @@ const faq = [
         <h2>Platform çarpanı</h2>
         <p class="guide__muted">
           Bir platform; o yıl orada en az bir oyun oynadıysan veya saat
-          biriktirdiysen sayılır (Steam, PlayStation, Xbox).
+          biriktirdiysen sayılır (Steam, PlayStation, Xbox, Epic, Nintendo).
         </p>
         <div class="guide__mult">
           <article v-for="m in multipliers" :key="m.platforms" class="guide__mult-card">

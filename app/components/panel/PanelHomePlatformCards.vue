@@ -969,12 +969,8 @@ const nintendoTopGame = computed(() => {
   }
   return best?.title ? best : null;
 });
-const nintendoLastPlayed = computed(() => {
-  const dates = nintendoImp.games.value
-    .map((g) => String(g.lastPlayedDate || "").trim())
-    .filter(Boolean)
-    .sort();
-  const iso = dates[dates.length - 1] || "";
+function formatNintendoDay(isoRaw: string) {
+  const iso = String(isoRaw || "").trim();
   if (!iso) return "";
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return iso;
@@ -983,7 +979,34 @@ const nintendoLastPlayed = computed(() => {
     month: "short",
     year: "numeric",
   });
+}
+
+/** En son oynanan oyun (başlık + tarih) */
+const nintendoLastGame = computed(() => {
+  let best: {
+    title: string;
+    dateLabel: string;
+    hours: number;
+    img: string | null;
+  } | null = null;
+  let bestIso = "";
+  for (const g of nintendoImp.games.value) {
+    const iso = String(g.lastPlayedDate || "").trim();
+    if (!iso) continue;
+    if (!bestIso || iso > bestIso) {
+      bestIso = iso;
+      const sec = Number(g.playtimeSeconds);
+      best = {
+        title: String(g.title || "").trim(),
+        dateLabel: formatNintendoDay(iso),
+        hours: Number.isFinite(sec) && sec > 0 ? Math.round(sec / 3600) : 0,
+        img: g.imageUrl || null,
+      };
+    }
+  }
+  return best?.title ? best : null;
 });
+
 const nintendoRecent = computed(() => {
   return [...nintendoImp.games.value]
     .filter((g) => String(g.lastPlayedDate || "").trim())
@@ -1914,20 +1937,64 @@ watch(
         </div>
         <template v-else>
           <p class="phpc-card__big phpc-card__big--nintendo">
-            {{ nintendoHours.toLocaleString("tr-TR") }}
-            <span class="phpc-card__unit">{{ tx("panel.nintendo.libHours") }}</span>
+            <span class="phpc-card__big-num">{{
+              nintendoHours.toLocaleString("tr-TR")
+            }}</span>
+            <span class="phpc-card__unit">{{
+              tx("panel.nintendo.libHours")
+            }}</span>
           </p>
-          <p v-if="nintendoTopGame || nintendoLastPlayed" class="phpc-card__persona">
-            <template v-if="nintendoTopGame">
-              {{ nintendoTopGame.title }}
-              <template v-if="nintendoTopGame.hours">
-                · {{ nintendoTopGame.hours.toLocaleString("tr-TR") }}
+
+          <div
+            v-if="nintendoTopGame || nintendoLastGame"
+            class="phpc-nintendo-highlights"
+          >
+            <div
+              v-if="nintendoTopGame"
+              class="phpc-nintendo-chip"
+              :title="nintendoTopGame.title"
+            >
+              <span class="phpc-nintendo-chip__label">
+                <v-icon icon="mdi-fire" size="12" />
+                {{ tx("panel.nintendo.mostPlayed") }}
+              </span>
+              <strong class="phpc-nintendo-chip__title">{{
+                nintendoTopGame.title
+              }}</strong>
+              <em v-if="nintendoTopGame.hours" class="phpc-nintendo-chip__meta">
+                {{ nintendoTopGame.hours.toLocaleString("tr-TR") }}
                 {{ tx("panel.nintendo.libHours") }}
-              </template>
-            </template>
-            <template v-if="nintendoTopGame && nintendoLastPlayed"> · </template>
-            <template v-if="nintendoLastPlayed">{{ nintendoLastPlayed }}</template>
-          </p>
+              </em>
+            </div>
+            <div
+              v-if="nintendoLastGame"
+              class="phpc-nintendo-chip"
+              :title="nintendoLastGame.title"
+            >
+              <span class="phpc-nintendo-chip__label">
+                <v-icon icon="mdi-calendar-clock" size="12" />
+                {{ tx("panel.nintendo.lastPlayed") }}
+              </span>
+              <strong class="phpc-nintendo-chip__title">{{
+                nintendoLastGame.title
+              }}</strong>
+              <em class="phpc-nintendo-chip__meta">
+                <template v-if="nintendoLastGame.dateLabel">{{
+                  nintendoLastGame.dateLabel
+                }}</template>
+                <template
+                  v-if="nintendoLastGame.dateLabel && nintendoLastGame.hours"
+                >
+                  ·
+                </template>
+                <template v-if="nintendoLastGame.hours">
+                  {{ nintendoLastGame.hours.toLocaleString("tr-TR") }}
+                  {{ tx("panel.nintendo.libHours") }}
+                </template>
+              </em>
+            </div>
+          </div>
+
           <ul class="phpc-stats">
             <li>
               <span
@@ -1936,22 +2003,6 @@ watch(
                 }}</span
               >
               <strong>{{ nintendoGames }}</strong>
-            </li>
-            <li v-if="nintendoTopGame">
-              <span
-                ><v-icon icon="mdi-fire" size="14" />{{
-                  tx("panel.nintendo.cardTop")
-                }}</span
-              >
-              <strong>{{ nintendoTopGame.hours.toLocaleString("tr-TR") }}</strong>
-            </li>
-            <li v-if="nintendoLastPlayed">
-              <span
-                ><v-icon icon="mdi-calendar-clock" size="14" />{{
-                  tx("panel.nintendo.cardLast")
-                }}</span
-              >
-              <strong>{{ nintendoLastPlayed }}</strong>
             </li>
           </ul>
           <div v-if="nintendoRecent.length" class="phpc-nintendo-recent">
@@ -3403,18 +3454,79 @@ watch(
 .phpc-card__big--nintendo {
   color: #ff8a95;
   display: flex;
-  align-items: baseline;
-  gap: 0.45rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.2rem;
+  line-height: 1;
+}
+.phpc-card__big--nintendo .phpc-card__big-num {
+  display: block;
+  letter-spacing: -0.06em;
+}
+.phpc-card__big--nintendo .phpc-card__unit {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.7;
+  color: #ffb3bb;
 }
 .phpc-card__unit {
   font-size: 0.85rem;
   font-weight: 700;
   opacity: 0.75;
 }
+.phpc-nintendo-highlights {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin-top: 0.55rem;
+}
+.phpc-nintendo-chip {
+  display: grid;
+  gap: 0.18rem;
+  min-width: 0;
+  padding: 0.45rem 0.55rem 0.5rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(230, 0, 18, 0.28);
+  background: rgba(230, 0, 18, 0.1);
+}
+.phpc-nintendo-chip__label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.22rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ff8a95;
+}
+.phpc-nintendo-chip__title {
+  margin: 0;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: #f8fafc;
+  line-height: 1.25;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.phpc-nintendo-chip__meta {
+  font-style: normal;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+@media (max-width: 420px) {
+  .phpc-nintendo-highlights {
+    grid-template-columns: 1fr;
+  }
+}
 .phpc-nintendo-recent {
   display: flex;
   gap: 0.4rem;
-  margin-top: 0.15rem;
+  margin-top: 0.35rem;
 }
 .phpc-nintendo-recent__item {
   display: block;

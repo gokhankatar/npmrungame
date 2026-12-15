@@ -9,7 +9,7 @@ export type TradingStat = {
 };
 
 const props = defineProps<{
-  platform: "steam" | "psn" | "xbox";
+  platform: "steam" | "psn" | "xbox" | "epic" | "nintendo";
   persona: string;
   year: number;
   rating: number;
@@ -26,6 +26,8 @@ const { tx } = useAppLocale();
 const platformLabel = computed(() => {
   if (props.platform === "psn") return "PlayStation";
   if (props.platform === "xbox") return "Xbox";
+  if (props.platform === "epic") return "Epic";
+  if (props.platform === "nintendo") return "Nintendo";
   return "Steam";
 });
 
@@ -58,6 +60,8 @@ const STAT_META: Record<string, { labelKey: string; icon: string }> = {
   STM: { labelKey: "panel.card.statStm", icon: "steam" },
   PSN: { labelKey: "panel.card.statPsn", icon: "psn" },
   XBX: { labelKey: "panel.card.statXbx", icon: "xbox" },
+  EPC: { labelKey: "panel.card.statEpc", icon: "gamepad" },
+  NSW: { labelKey: "panel.card.statNsw", icon: "gamepad" },
 };
 
 const XBOX_LOGO_PATH =

@@ -34,6 +34,13 @@
 - `scripts/add-release-note.mjs` `releaseNotes.ts` yolunu kullanıyor; taşınırsa script de güncellenmeli.
 - Tek seferde değil, klasör klasör taşı ve her adımda build al.
 
+## Sıralama kartı — Epic + Nintendo puan katkısı
+
+- [x] **Epic:** saat + oyun + başarımlar (bronze / %100 platin)
+- [x] **Nintendo:** saat + oyun
+- [x] **Platform çarpanı:** 4–5 platform (`RANK_VERSION` 3)
+- [x] `PanelPeriodSummary` + rehber güncellendi
+
 ## Connector — sürüm / kurulum kontrolü (sonraki aşama)
 
 İlgili sayfalarda (Epic / Nintendo hub, PlatformImportPanel, hesap ayarları bağlı platformlar, belki Özet kartları) Connector’ın kullanıcı PC’sinde **yok** veya **eski sürüm** olup olmadığını kontrol et; kullanıcıya uyarı çıkar.

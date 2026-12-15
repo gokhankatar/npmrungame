@@ -8,10 +8,11 @@
  */
 
 /**
- * Sıralama verisi sürümü. 2: platin tüm zamanlar (Steam %100 oyun + PSN platin);
- * v1 hesaplar bir kez yeniden hesaplanır.
+ * Sıralama verisi sürümü.
+ * 3: Epic + Nintendo saat/oyun (+ Epic başarım) platform çarpanına dahil.
+ * 2: platin tüm zamanlar (Steam %100 oyun + PSN platin).
  */
-export const RANK_VERSION = 2;
+export const RANK_VERSION = 3;
 
 export const RANK_WEIGHTS = {
   /** Her platin / %100 başarım */
@@ -20,7 +21,7 @@ export const RANK_WEIGHTS = {
   gold: 8,
   /** Gümüş kupa */
   silver: 3,
-  /** Bronz kupa + Steam başarımı */
+  /** Bronz kupa + Steam / Epic başarımı */
   bronze: 1,
   /** Oynama saati başına puan */
   hour: 0.5,
@@ -30,8 +31,12 @@ export const RANK_WEIGHTS = {
   game: 1.5,
   /** Oyun puanı tavanı (≈ 100 oyun) */
   gamesCap: 150,
-  /** Platin + başarım puanına uygulanan platform çarpanı */
-  platformMultiplier: [1, 1, 1.2, 1.4] as const,
+  /**
+   * Platin + başarım puanına uygulanan platform çarpanı.
+   * index = bu yıl hareketi olan platform sayısı (0…5):
+   * Steam / PSN / Xbox / Epic / Nintendo
+   */
+  platformMultiplier: [1, 1, 1.2, 1.4, 1.55, 1.7] as const,
   /** Eski (0–100) kart puanı için geçici tahmin katsayısı */
   legacyFactor: 10,
 } as const;
@@ -43,7 +48,7 @@ export type RankStats = {
   bronze: number;
   hours: number;
   games: number;
-  /** Bu yıl hareketi olan platform sayısı (Steam / PSN / Xbox) */
+  /** Bu yıl hareketi olan platform sayısı (Steam / PSN / Xbox / Epic / Nintendo) */
   platforms: number;
 };
 
@@ -63,7 +68,8 @@ function num(v: unknown) {
 }
 
 export function platformMultiplierFor(platforms: number) {
-  const idx = Math.max(0, Math.min(3, Math.round(num(platforms))));
+  const max = RANK_WEIGHTS.platformMultiplier.length - 1;
+  const idx = Math.max(0, Math.min(max, Math.round(num(platforms))));
   return RANK_WEIGHTS.platformMultiplier[idx];
 }
 
