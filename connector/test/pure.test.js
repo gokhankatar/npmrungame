@@ -24,13 +24,22 @@ test("sunucu izin listesi: yalnızca canlı alan, yerel sadece geliştirmede", (
 
 test("derin bağlantı: geçerli, geçersiz kod, yabancı sunucu", () => {
   const ok = parseDeepLink("npmrungame://pair?code=abcd2345&server=https%3A%2F%2Fwww.npmrungame.com");
-  assert.deepEqual(ok, { code: "ABCD2345", server: "https://www.npmrungame.com" });
+  assert.deepEqual(ok, {
+    action: "pair",
+    code: "ABCD2345",
+    server: "https://www.npmrungame.com",
+  });
   assert.equal(parseDeepLink("npmrungame://pair?code=abcd2345&server=https%3A%2F%2Fevil.example"), null);
   assert.equal(parseDeepLink("npmrungame://pair?code=!!&server=https%3A%2F%2Fwww.npmrungame.com"), null);
   assert.equal(parseDeepLink("npmrungame://other?code=ABCD2345&server=https%3A%2F%2Fwww.npmrungame.com"), null);
   assert.equal(parseDeepLink("https://www.npmrungame.com"), null);
   const local = parseDeepLink("npmrungame://pair?code=ABCD2345&server=http%3A%2F%2Flocalhost%3A4000", { allowLocal: true });
   assert.equal(local.server, "http://localhost:4000");
+  assert.deepEqual(parseDeepLink("npmrungame://sync?platform=nintendo"), {
+    action: "sync",
+    platform: "nintendo",
+  });
+  assert.equal(parseDeepLink("npmrungame://sync?platform=xbox"), null);
 });
 
 test("komut satırından derin bağlantı bulma", () => {

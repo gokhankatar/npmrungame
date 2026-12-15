@@ -6,6 +6,7 @@ import {
 } from "../../utils/cache";
 import {
   fetchPsnTitles,
+  mapPsnUpstreamFailure,
   psnError,
   readPsnTokensFromBody,
 } from "../../utils/psnApi";
@@ -231,11 +232,6 @@ export default defineEventHandler(async (event) => {
       refreshedToken: cache === "hit" ? null : refreshedToken,
     };
   } catch (error: any) {
-    if (error?.statusCode) throw error;
-    throw psnError(
-      error?.message || "PSN bitirme önerileri alınamadı",
-      502,
-      error
-    );
+    throw mapPsnUpstreamFailure(error, "PSN bitirme önerileri alınamadı");
   }
 });

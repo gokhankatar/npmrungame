@@ -6,6 +6,7 @@ import {
 } from "../../utils/cache";
 import {
   fetchPsnWishlist,
+  mapPsnUpstreamFailure,
   psnError,
   readPsnTokensFromBody,
 } from "../../utils/psnApi";
@@ -58,11 +59,9 @@ export default defineEventHandler(async (event) => {
       refreshedToken: cache === "hit" ? null : refreshedToken,
     };
   } catch (error: any) {
-    if (error?.statusCode) throw error;
-    throw psnError(
-      error?.message || "PlayStation istek listesi alınamadı",
-      502,
-      error
+    throw mapPsnUpstreamFailure(
+      error,
+      "PlayStation istek listesi alınamadı"
     );
   }
 });

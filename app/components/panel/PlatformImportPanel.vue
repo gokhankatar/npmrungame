@@ -14,6 +14,7 @@ import {
   type ImportParseResult,
   type ImportPlatform,
 } from "~/utils/platformImport";
+import { requestConnectorLocalSync } from "~/utils/connectorLocal";
 
 const props = defineProps<{
   platform: ImportPlatform;
@@ -295,11 +296,43 @@ const dataRows = computed(() => {
 /** Durum + kütüphane gelene kadar iskelet göster (aksi halde eski "manuel içe aktar" ekranı yanıp söner) */
 const booting = ref(true);
 let booted = false;
+const pageSyncHint = ref("");
+
+/** Connector tepsideyse sayfa açılışında sessiz senkron (Epic + Nintendo) */
+async function triggerLocalPageSync() {
+  if (!status.value?.companion?.enabled || !conn.value) return;
+  if (props.platform !== "epic" && props.platform !== "nintendo") return;
+  const before = Number(conn.value.lastSyncAtMs || 0);
+  const res = await requestConnectorLocalSync(props.platform, {
+    lastSyncAtMs: before,
+  });
+  if (!res || res.skipped || !res.started) {
+    pageSyncHint.value = "";
+    return;
+  }
+  pageSyncHint.value = tx("panel.import.comp.localSyncing");
+  // Senkron bitince lastSyncAtMs artar → mevcut watch listeyi yeniler
+  for (let i = 0; i < 45; i++) {
+    await new Promise((r) => setTimeout(r, 2000));
+    await imp.loadStatus();
+    const after = Number(imp.connection.value?.lastSyncAtMs || 0);
+    if (after > before) {
+      pageSyncHint.value = tx("panel.import.comp.localSynced");
+      setTimeout(() => {
+        pageSyncHint.value = "";
+      }, 4000);
+      return;
+    }
+  }
+  pageSyncHint.value = "";
+}
+
 async function boot() {
   if (booted) return;
   booted = true;
   try {
     await Promise.allSettled([imp.load(), imp.loadStatus()]);
+    void triggerLocalPageSync();
   } finally {
     booting.value = false;
   }
@@ -566,6 +599,7 @@ const dateTime = (ms: number) =>
       :platform="isNintendo ? 'nintendo' : 'epic'"
       :games="imp.games.value"
       :sync-text="conn ? syncText : ''"
+      :page-sync-hint="pageSyncHint"
     >
       <template v-if="conn" #manage>
         <PlatformManage

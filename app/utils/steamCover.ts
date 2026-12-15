@@ -29,12 +29,17 @@ export function steamGameCoverList(g: {
   iconUrl?: string | null;
   coverUrls?: string[];
 }): string[] {
+  // Klasik /header.jpg birçok yeni oyunda 404 — store hash + capsule önce
   const list = [
     ...(g.coverUrls || []),
     g.headerUrl || "",
+    g.capsuleUrl || "",
+    `${STEAM_CDN_AK}/${g.appId}/capsule_616x353.jpg`,
+    `${STEAM_CDN_CF}/${g.appId}/capsule_616x353.jpg`,
+    `${STEAM_CDN_AK}/${g.appId}/library_hero.jpg`,
+    `${STEAM_CDN_CF}/${g.appId}/library_hero.jpg`,
     steamHeaderCdnUrl(g.appId),
     steamHeaderCdnUrlCf(g.appId),
-    g.capsuleUrl || "",
     g.iconUrl || "",
   ].filter(Boolean);
   return [...new Set(list)];

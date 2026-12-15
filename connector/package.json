@@ -1,6 +1,6 @@
 {
   "name": "npmrungame-connector",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "private": true,
   "description": "npmrungame Connector: Epic ve Nintendo oynama verisini kendi bilgisayarından okuyup npmrungame hesabına gönderir.",
   "main": "src/main.js",

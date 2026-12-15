@@ -25,7 +25,8 @@ function isAllowedServer(server, { allowLocal = false } = {}) {
 
 /**
  * npmrungame://pair?code=ABCD2345&server=https%3A%2F%2Fwww.npmrungame.com
- * Dönüş: { code, server } | null (geçersiz / izinsiz)
+ * npmrungame://sync?platform=nintendo
+ * Dönüş: { action, ... } | null
  */
 function parseDeepLink(raw, opts = {}) {
   let u;
@@ -36,6 +37,15 @@ function parseDeepLink(raw, opts = {}) {
   }
   if (u.protocol !== `${SCHEME}:`) return null;
   const action = (u.hostname || u.pathname.replace(/^\/+/, "")).toLowerCase();
+
+  if (action === "sync") {
+    const platform = String(u.searchParams.get("platform") || "")
+      .trim()
+      .toLowerCase();
+    if (platform && platform !== "epic" && platform !== "nintendo") return null;
+    return { action: "sync", platform: platform || null };
+  }
+
   if (action !== "pair") return null;
   const code = String(u.searchParams.get("code") || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{6,16}$/.test(code)) return null;
@@ -46,7 +56,7 @@ function parseDeepLink(raw, opts = {}) {
     return null;
   }
   if (!isAllowedServer(server, opts)) return null;
-  return { code, server };
+  return { action: "pair", code, server };
 }
 
 /** Komut satırı argümanlarından derin bağlantıyı bul (Windows ikinci örnek / ilk açılış) */

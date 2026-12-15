@@ -89,7 +89,11 @@ const trophyTitles = ref<TrophyTitleRow[]>([]);
 const played = ref<PlayedRow[]>([]);
 
 const onlineId = computed(() => String(user.value?.psnOnlineId || "").trim());
-const avatarUrl = computed(() => String(user.value?.psnAvatarUrl || "").trim());
+const avatarUrl = computed(() => {
+  const raw = String(user.value?.psnAvatarUrl || "").trim();
+  if (!raw) return "";
+  return raw.startsWith("http://") ? `https://${raw.slice(7)}` : raw;
+});
 const trophyLevel = computed(() => Number(user.value?.psnTrophyLevel || 0));
 const isPlus = computed(() => Boolean(user.value?.psnIsPlus));
 const trophiesEarned = computed(() => {

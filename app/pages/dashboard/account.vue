@@ -535,7 +535,9 @@ async function connectPsn() {
     await updateDoc(doc($firestore, "registered_users", uid), {
       psnOnlineId: d.onlineId,
       psnAccountId: d.accountId || null,
-      psnAvatarUrl: d.avatarUrl || null,
+      psnAvatarUrl: d.avatarUrl
+        ? String(d.avatarUrl).replace(/^http:\/\//i, "https://")
+        : null,
       psnIsPlus: Boolean(d.isPlus),
       psnTrophyLevel: Number(d.trophySummary?.level || 0),
       psnTrophyProgress: Number(d.trophySummary?.progress || 0),
@@ -552,7 +554,9 @@ async function connectPsn() {
       ..._store.user,
       psnOnlineId: d.onlineId,
       psnAccountId: d.accountId || null,
-      psnAvatarUrl: d.avatarUrl || null,
+      psnAvatarUrl: d.avatarUrl
+        ? String(d.avatarUrl).replace(/^http:\/\//i, "https://")
+        : null,
       psnIsPlus: Boolean(d.isPlus),
       psnTrophyLevel: Number(d.trophySummary?.level || 0),
       psnTrophyProgress: Number(d.trophySummary?.progress || 0),
@@ -1291,7 +1295,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         <template v-if="psnLinked">
           <div v-if="user?.psnAvatarUrl" class="account-yt-row">
             <img
-              :src="user.psnAvatarUrl"
+              :src="String(user.psnAvatarUrl).replace(/^http:\/\//i, 'https://')"
               alt=""
               class="account-yt-av"
               referrerpolicy="no-referrer"

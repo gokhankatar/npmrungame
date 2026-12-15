@@ -7,11 +7,12 @@ import {
   getProfileFromUserName,
   getTitleTrophies,
   getUserPlayedGames,
-  getUserTitles,
   getUserTrophiesEarnedForTitle,
   getUserTrophyProfileSummary,
   type AuthTokensResponse,
 } from "psn-api";
+
+const PSN_TROPHY_API = "https://m.np.playstation.com/api/trophy";
 
 export type PsnStoredTokens = {
   accessToken: string;
@@ -55,6 +56,105 @@ export function psnError(message: string, statusCode = 400, cause?: unknown) {
             : undefined,
     },
   });
+}
+
+/** Eski psn-api `.json()` SyntaxError’ları (geçiş / diğer çağrılar). */
+export function isPsnUpstreamHtmlError(err: unknown) {
+  const msg = String(
+    (err as { message?: unknown })?.message ?? err ?? ""
+  );
+  return (
+    /Unexpected token\s*'<'/i.test(msg) ||
+    (/is not valid JSON/i.test(msg) && /<\s*html/i.test(msg)) ||
+    /"<HTML><HEA/i.test(msg) ||
+    /PSN_NON_JSON/i.test(msg)
+  );
+}
+
+export function mapPsnUpstreamFailure(
+  err: unknown,
+  fallback = "PlayStation Network isteği başarısız"
+) {
+  if (err && typeof err === "object" && "statusCode" in err) {
+    return err as ReturnType<typeof createError>;
+  }
+  if (isPsnUpstreamHtmlError(err)) {
+    // Yutma yok: Sentry’de görünsün; mesaj anlaşılır olsun (ham SyntaxError değil)
+    return psnError(
+      "PlayStation Network şu an düzgün yanıt vermiyor — biraz sonra tekrar dene",
+      502,
+      err
+    );
+  }
+  const msg = String(
+    (err as { message?: unknown })?.message || fallback
+  ).trim();
+  return psnError(msg || fallback, 502, err);
+}
+
+function sleep(ms: number) {
+  return new Promise<void>((r) => setTimeout(r, ms));
+}
+
+/**
+ * psn-api kör `.json()` kullanıyor; Sony HTML/WAF dönünce SyntaxError oluyor.
+ * Status + content-type kontrolü ile gerçek hatayı yüzeye çıkarırız.
+ */
+async function psnFetchJson<T>(
+  url: string,
+  accessToken: string,
+  headerOverrides?: Record<string, string>
+): Promise<T> {
+  const res = await fetch(url, {
+    method: "GET",
+    headers: {
+      Authorization: `Bearer ${accessToken}`,
+      "Content-Type": "application/json",
+      ...headerOverrides,
+    },
+  });
+
+  const ct = String(res.headers.get("content-type") || "");
+  const body = await res.text();
+  const preview = body.replace(/\s+/g, " ").slice(0, 160);
+  const looksHtml =
+    /^\s*</.test(body) || /html/i.test(ct) || /<\s*html/i.test(body);
+
+  if (res.status === 401 || res.status === 403) {
+    throw psnError(
+      "PSN oturumu geçersiz veya süresi dolmuş — Hesap’tan yeniden bağla",
+      401,
+      `HTTP ${res.status}`
+    );
+  }
+  if (res.status === 429) {
+    throw psnError(
+      "PlayStation Network rate limit — biraz sonra tekrar dene",
+      429,
+      preview
+    );
+  }
+  if (!res.ok) {
+    console.warn(`[psn] upstream ${res.status} ${ct} :: ${preview}`);
+    throw psnError(
+      `PlayStation Network hata verdi (${res.status})`,
+      502,
+      preview
+    );
+  }
+  if (looksHtml || (!/json/i.test(ct) && /^\s*</.test(body))) {
+    console.warn(`[psn] non-json ${res.status} ${ct} :: ${preview}`);
+    throw new Error(
+      `PSN_NON_JSON status=${res.status} ct=${ct || "?"} body=${preview}`
+    );
+  }
+
+  try {
+    return JSON.parse(body) as T;
+  } catch (e) {
+    console.warn(`[psn] json-parse fail ${ct} :: ${preview}`);
+    throw e;
+  }
 }
 
 function mapAuth(tokens: AuthTokensResponse) {
@@ -149,23 +249,50 @@ async function withAuthRetry<T>(
 ): Promise<{ data: T; refreshed: PsnAuthBundle["refreshed"] }> {
   let { accessToken, refreshed } = await resolvePsnAccessToken(opts);
 
+  const run = async (token: string) => {
+    try {
+      return await fn(token);
+    } catch (e: any) {
+      // Geçici Sony HTML / WAF — kısa bekleme sonrası bir kez daha dene
+      if (isPsnUpstreamHtmlError(e)) {
+        await sleep(450);
+        try {
+          return await fn(token);
+        } catch (e2: any) {
+          throw mapPsnUpstreamFailure(e2);
+        }
+      }
+      throw e;
+    }
+  };
+
   try {
-    return { data: await fn(accessToken), refreshed };
+    return { data: await run(accessToken), refreshed };
   } catch (e: any) {
+    if (e?.statusCode) throw e;
     const msg = String(e?.message || e || "");
     const looksExpired =
       /401|unauthorized|expired|invalid.?token|access.?token/i.test(msg);
-    if (!looksExpired || !opts.refreshToken || refreshed) throw e;
+    if (!looksExpired || !opts.refreshToken || refreshed) {
+      throw mapPsnUpstreamFailure(e);
+    }
 
     const tokens = await exchangeRefreshTokenForAuthTokens(
       String(opts.refreshToken)
     );
     const mapped = mapAuth(tokens);
     return {
-      data: await fn(mapped.accessToken),
+      data: await run(mapped.accessToken),
       refreshed: mapped,
     };
   }
+}
+
+function ensureHttpsUrl(url: string | null | undefined) {
+  const u = String(url || "").trim();
+  if (!u) return null;
+  if (u.startsWith("http://")) return `https://${u.slice("http://".length)}`;
+  return u;
 }
 
 function pickAvatar(
@@ -175,9 +302,9 @@ function pickAvatar(
   const prefer = ["xl", "l", "m", "s"];
   for (const size of prefer) {
     const hit = avatars.find((a) => String(a.size || "").toLowerCase() === size);
-    if (hit?.url) return hit.url;
+    if (hit?.url) return ensureHttpsUrl(hit.url);
   }
-  return avatars[0]?.url || null;
+  return ensureHttpsUrl(avatars[0]?.url || null);
 }
 
 /**
@@ -256,10 +383,11 @@ export async function fetchPsnLinkProfile(accessToken: string) {
       const full = await getProfileFromUserName(auth, onlineId);
       if (!avatarUrl) {
         const urls = full?.profile?.avatarUrls;
-        avatarUrl =
+        avatarUrl = ensureHttpsUrl(
           urls?.find((a) => a.size === "xl")?.avatarUrl ||
-          urls?.[0]?.avatarUrl ||
-          null;
+            urls?.[0]?.avatarUrl ||
+            null
+        );
       }
       if (full?.profile?.plus != null) isPlus = Boolean(full.profile.plus);
       if (full?.profile?.trophySummary && !trophySummary) {
@@ -364,11 +492,30 @@ export async function fetchPsnTitles(
   const headerOverrides = psnLangHeaders(query?.lang);
 
   return withAuthRetry(opts, async (accessToken) => {
-    const res = await getUserTitles(
-      { accessToken },
-      "me",
-      { limit, offset, headerOverrides }
-    );
+    const qs = new URLSearchParams({
+      limit: String(limit),
+      offset: String(offset),
+    });
+    const url = `${PSN_TROPHY_API}/v1/users/me/trophyTitles?${qs}`;
+    const res = await psnFetchJson<{
+      trophyTitles?: Array<{
+        npCommunicationId: string;
+        npServiceName?: string;
+        trophyTitleName?: string;
+        trophyTitleDetail?: string | null;
+        trophyTitleIconUrl?: string | null;
+        trophyTitlePlatform?: string;
+        progress?: number;
+        definedTrophies?: unknown;
+        earnedTrophies?: unknown;
+        hasTrophyGroups?: boolean;
+        lastUpdatedDateTime?: string | null;
+        hiddenFlag?: boolean;
+      }>;
+      totalItemCount?: number;
+      nextOffset?: number | null;
+    }>(url, accessToken, headerOverrides);
+
     const titles = (res?.trophyTitles || []).map((t) => ({
       npCommunicationId: t.npCommunicationId,
       npServiceName: t.npServiceName,

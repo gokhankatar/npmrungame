@@ -276,9 +276,11 @@ const psnValue = ref<{
 const psnOnlineId = computed(() =>
   String(user.value?.psnOnlineId || "").trim()
 );
-const psnAvatar = computed(() =>
-  String(user.value?.psnAvatarUrl || "").trim()
-);
+const psnAvatar = computed(() => {
+  const raw = String(user.value?.psnAvatarUrl || "").trim();
+  if (!raw) return "";
+  return raw.startsWith("http://") ? `https://${raw.slice(7)}` : raw;
+});
 const psnLevel = computed(() => Number(user.value?.psnTrophyLevel || 0));
 const psnTrophies = computed(() => {
   const t = user.value?.psnEarnedTrophies as

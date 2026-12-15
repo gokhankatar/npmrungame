@@ -1,6 +1,8 @@
 /**
  * Panel genelinde tek para birimi seçimi (TRY / USD / EUR).
  * Tutarlar TRY kuruş olarak tutulur; gösterimde `convertTry` ile seçili birime çevrilir.
+ *
+ * Cookie kullanırız ki SSR + client aynı değeri görsün (localStorage hydration mismatch olmasın).
  */
 export type DisplayCurrency = "TRY" | "USD" | "EUR";
 
@@ -8,25 +10,45 @@ export const DISPLAY_CURRENCIES: DisplayCurrency[] = ["TRY", "USD", "EUR"];
 
 const STORAGE_KEY = "npmrungame.currency";
 
-let hydrated = false;
+let migratedLs = false;
 let ratesPromise: Promise<void> | null = null;
 
+function isCurrency(v: unknown): v is DisplayCurrency {
+  return v === "TRY" || v === "USD" || v === "EUR";
+}
+
 export function useDisplayCurrency() {
-  const currency = useState<DisplayCurrency>("display-currency", () => "TRY");
+  const currencyCookie = useCookie<DisplayCurrency>(STORAGE_KEY, {
+    default: () => "TRY",
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+
+  const currency = useState<DisplayCurrency>("display-currency", () =>
+    isCurrency(currencyCookie.value) ? currencyCookie.value : "TRY"
+  );
   const rates = useState<{
     usdTry: number | null;
     eurTry: number | null;
     loaded: boolean;
   }>("display-fx", () => ({ usdTry: null, eurTry: null, loaded: false }));
 
-  if (import.meta.client && !hydrated) {
-    hydrated = true;
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as DisplayCurrency | null;
-      if (saved && DISPLAY_CURRENCIES.includes(saved)) currency.value = saved;
-    } catch {
-      /* ignore */
-    }
+  // Eski localStorage tercihi → cookie (bir kez, mount sonrası — hydrate bozmasın)
+  if (import.meta.client) {
+    onMounted(() => {
+      if (migratedLs) return;
+      migratedLs = true;
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (isCurrency(saved) && saved !== currency.value) {
+          currency.value = saved;
+          currencyCookie.value = saved;
+        }
+        if (isCurrency(saved)) localStorage.removeItem(STORAGE_KEY);
+      } catch {
+        /* ignore */
+      }
+    });
   }
 
   async function loadRates() {
@@ -59,8 +81,9 @@ export function useDisplayCurrency() {
   function setCurrency(next: DisplayCurrency) {
     if (!DISPLAY_CURRENCIES.includes(next)) return;
     currency.value = next;
+    currencyCookie.value = next;
     try {
-      localStorage.setItem(STORAGE_KEY, next);
+      localStorage.removeItem(STORAGE_KEY);
     } catch {
       /* ignore */
     }

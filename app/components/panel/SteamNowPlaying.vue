@@ -6,6 +6,7 @@ import { gamesCollection } from "~/utils/channelOwnerGames";
 import { getGameTimestampMs } from "~/utils/gameYear";
 import { logPanelActivity } from "~/utils/panelActivity";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
+import { enrichSteamCoversFromStore } from "~/utils/steamCover";
 import store from "~/store/store";
 
 type RecentGame = {
@@ -93,13 +94,13 @@ function coverCandidates(
     ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
   }
 
-  // Yatay Steam header/capsule önce — portrait listCover sonda (16:9’da kırpılmasın)
+  // Store/hash + capsule önce; klasik header.jpg yeni oyunlarda sık 404
   return [
     header || "",
     ...(urls || []),
-    ...steam("header.jpg"),
     ...steam("capsule_616x353.jpg"),
     ...steam("library_hero.jpg"),
+    ...steam("header.jpg"),
     listCover || "",
   ].filter((u, i, arr) => Boolean(u) && arr.indexOf(u) === i) as string[];
 }
@@ -323,6 +324,8 @@ async function load() {
     ]);
 
     recent.value = recentRes?.data?.games || [];
+    // Yeni oyunlar: klasik header.jpg 404 — store hash’li kapakları öne al
+    await enrichSteamCoversFromStore(recent.value as any);
 
     const info = String(sumRes?.data?.gameextrainfo || "").trim();
     let gid = Number(sumRes?.data?.gameid || 0) || null;
@@ -335,6 +338,43 @@ async function load() {
     nowPlaying.value = info
       ? { name: info, appId: gid && gid > 0 ? gid : null }
       : null;
+
+    // Canlı oyun recent’te yoksa / kapaksızsa store hash kapağı çek (header.jpg 404 önle)
+    const liveId = nowPlaying.value?.appId;
+    if (liveId) {
+      const hit = recent.value.find((g) => g.appId === liveId);
+      if (!hit?.headerUrl && !(hit?.coverUrls && hit.coverUrls.length)) {
+        try {
+          const res = await $fetch<{
+            success: boolean;
+            data: Record<string, string>;
+          }>("/api/steam/store-images", {
+            query: { appIds: String(liveId) },
+          });
+          const storeUrl = res?.data?.[String(liveId)];
+          if (storeUrl) {
+            if (hit) {
+              hit.headerUrl = storeUrl;
+              hit.coverUrls = [storeUrl, ...(hit.coverUrls || [])];
+            } else {
+              recent.value = [
+                {
+                  appId: liveId,
+                  name: info,
+                  playtime2WeeksMin: 0,
+                  playtimeForeverMin: 0,
+                  headerUrl: storeUrl,
+                  coverUrls: [storeUrl],
+                },
+                ...recent.value,
+              ];
+            }
+          }
+        } catch {
+          /* sessiz */
+        }
+      }
+    }
   } catch (e: any) {
     errorMsg.value =
       e?.data?.message || e?.message || tx("panel.steamNow.loadFail");

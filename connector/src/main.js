@@ -5,10 +5,12 @@ const { app, BrowserWindow, Tray, Menu, ipcMain, safeStorage, shell, nativeImage
 const { createCore } = require("./core.js");
 const { SCHEME, findDeepLinkArg, extractAuthCode } = require("./pure.js");
 const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
+const { startLocalAgent } = require("./localAgent.js");
 
 // localhost da kabul: yerel Setup ile test; canlı site yalnızca prod origin gönderir
 const ALLOW_LOCAL = true;
-const SYNC_EVERY_MS = 24 * 60 * 60 * 1000;
+/** Epic + Nintendo: tepside arka plan senkron aralığı (PC açık + Connector çalışıyor olmalı) */
+const SYNC_EVERY_MS = 2 * 60 * 60 * 1000;
 const EPIC_LOGIN_URL =
   "https://www.epicgames.com/id/login?redirectUrl=" +
   encodeURIComponent("https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code");
@@ -176,7 +178,7 @@ function createTray() {
 }
 
 async function runSync(platform) {
-  if (view.busy) return;
+  if (view.busy) return { ok: false, reason: "busy" };
   view.busy = true;
   view.error = "";
   view.message = "";
@@ -186,8 +188,10 @@ async function runSync(platform) {
     const r = await core.sync(platform ? { platform } : {});
     const label = r.platform === "nintendo" ? "Nintendo" : "Epic";
     view.message = `${label}: ${r.count} oyun senkronlandı.`;
+    return { ok: true, platform: r.platform, count: r.count };
   } catch (e) {
     view.error = String((e && e.message) || e);
+    return { ok: false, error: view.error };
   } finally {
     view.busy = false;
     view.progress = null;
@@ -393,11 +397,20 @@ async function disconnect() {
 function handleDeepLink(argv) {
   const link = findDeepLinkArg(argv, { allowLocal: ALLOW_LOCAL });
   if (!link) return;
-  pendingPair = link;
-  view.message = "";
-  view.error = "";
-  showWindow();
-  void push();
+  if (link.action === "sync") {
+    // Sessiz: pencere açma / focus etme — sadece tepside senkron
+    view.message = "";
+    view.error = "";
+    void runSync(link.platform || undefined);
+    return;
+  }
+  if (link.action === "pair") {
+    pendingPair = { code: link.code, server: link.server };
+    view.message = "";
+    view.error = "";
+    showWindow();
+    void push();
+  }
 }
 
 if (process.defaultApp && process.argv.length >= 2) {
@@ -410,6 +423,12 @@ if (!app.requestSingleInstanceLock()) {
   app.quit();
 } else {
   app.on("second-instance", (_e, argv) => {
+    const link = findDeepLinkArg(argv, { allowLocal: ALLOW_LOCAL });
+    // Sayfa tetiklemeli sync → pencereyi GÖSTERME (sessiz arka plan)
+    if (link?.action === "sync") {
+      handleDeepLink(argv);
+      return;
+    }
     showWindow();
     handleDeepLink(argv);
   });
@@ -442,10 +461,20 @@ if (!app.requestSingleInstanceLock()) {
       }
     });
 
-    const hidden = process.argv.includes("--hidden");
+    const bootLink = findDeepLinkArg(process.argv, { allowLocal: ALLOW_LOCAL });
+    // sync deep link ile ilk açılışta da gizli başla (pencere zıplamasın)
+    const hidden =
+      process.argv.includes("--hidden") || bootLink?.action === "sync";
     createWindow(hidden);
     createTray();
     handleDeepLink(process.argv);
+
+    // Site (Epic/Nintendo sayfası) → sessiz senkron: http://127.0.0.1:17432
+    startLocalAgent({
+      getSnapshot: () => snapshot(),
+      runSync: (platform) => runSync(platform),
+      isBusy: () => !!view.busy,
+    });
 
     const tick = async () => {
       const all = await core.loadAll();

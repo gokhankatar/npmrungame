@@ -8,9 +8,11 @@ const props = withDefaults(
   defineProps<{
     games: StoredPlatformGame[];
     syncText?: string;
+    /** Connector yerel senkron durumu (sayfa açılışı) */
+    pageSyncHint?: string;
     platform?: "epic" | "nintendo";
   }>(),
-  { platform: "epic" }
+  { platform: "epic", pageSyncHint: "" }
 );
 const { tx, locale } = useAppLocale();
 const manageOpen = ref(false);
@@ -180,6 +182,7 @@ watch(
             <span class="ep-banner__ok"><v-icon icon="mdi-check-circle" size="13" /> {{ tx("panel.import.comp.connected") }}</span>
             {{ syncText }}
           </span>
+          <p v-if="pageSyncHint" class="ep-banner__hint ep-banner__hint--live">{{ pageSyncHint }}</p>
         </div>
         <button
           v-if="$slots.manage"
@@ -393,6 +396,16 @@ watch(
   gap: 0.2rem 0.55rem;
   font-size: 0.76rem;
   color: #94a3b8;
+}
+.ep-banner__hint {
+  margin: 0.2rem 0 0;
+  font-size: 0.72rem;
+  line-height: 1.35;
+  color: #64748b;
+  max-width: 36rem;
+}
+.ep-banner__hint--live {
+  color: #34d399;
 }
 .ep-banner__ok {
   display: inline-flex;
