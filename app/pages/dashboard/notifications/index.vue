@@ -59,81 +59,8 @@ function filterCount(id: Filter) {
   return allItems.value.length;
 }
 
-// ---- Demo: veritabanına yazmadan örnek okunmamış bildirimler (sadece bu ekranda)
 type Notif = (typeof notifications.value)[number];
-const demoOn = ref(false);
-const demoItems = ref<Notif[]>([]);
-
-function buildDemo(): Notif[] {
-  const now = Date.now();
-  const me = { name: "Demo Oyuncu", photo: null };
-  return [
-    {
-      id: "demo_live_steam",
-      type: "friend_live",
-      fromUid: "demo",
-      fromName: "Patates- Bey",
-      fromPhoto: null,
-      read: false,
-      createdAtMs: now - 60_000,
-      game: "Counter-Strike 2",
-      platform: "steam",
-      gameImage: "https://cdn.akamai.steamstatic.com/steam/apps/730/header.jpg",
-    },
-    {
-      id: "demo_live_psn",
-      type: "friend_live",
-      fromUid: "demo",
-      fromName: "Tezcan Eray",
-      fromPhoto: null,
-      read: false,
-      createdAtMs: now - 8 * 60_000,
-      game: "ELDEN RING",
-      platform: "psn",
-      gameImage: "https://cdn.akamai.steamstatic.com/steam/apps/1245620/header.jpg",
-    },
-    {
-      id: "demo_req",
-      type: "friend_request",
-      fromUid: "demo",
-      fromName: me.name,
-      fromPhoto: me.photo,
-      read: false,
-      createdAtMs: now - 40 * 60_000,
-      isTest: true,
-    },
-    {
-      id: "demo_acc",
-      type: "friend_accepted",
-      fromUid: "demo",
-      fromName: "Nochhh7",
-      fromPhoto: null,
-      read: false,
-      createdAtMs: now - 2 * 3600_000,
-    },
-    {
-      id: "demo_role",
-      type: "role_manager",
-      fromUid: "demo",
-      fromName: "Gokhan Katar",
-      fromPhoto: null,
-      read: true,
-      createdAtMs: now - 26 * 3600_000,
-    },
-  ] as Notif[];
-}
-
-function toggleDemo() {
-  demoOn.value = !demoOn.value;
-  demoItems.value = demoOn.value ? buildDemo() : [];
-  clearSelection();
-}
-
-const isDemo = (id: string) => id.startsWith("demo_");
-
-const allItems = computed<Notif[]>(() =>
-  demoOn.value ? [...demoItems.value, ...notifications.value] : notifications.value
-);
+const allItems = computed<Notif[]>(() => notifications.value);
 
 const filtered = computed(() => {
   if (filter.value === "unread") {
@@ -145,26 +72,16 @@ const filtered = computed(() => {
   return allItems.value;
 });
 
-/** Demo öğesinde Firestore'a dokunma */
 async function readOne(id: string) {
-  if (isDemo(id)) {
-    const d = demoItems.value.find((n) => n.id === id);
-    if (d) d.read = true;
-    return;
-  }
   await markRead(id);
 }
 
 function onLiveClick(n: Notif) {
   if (!n.read) void readOne(n.id);
-  if (!isDemo(n.id)) void navigateTo(`/oyuncu/${n.fromUid}`);
+  void navigateTo(`/oyuncu/${n.fromUid}`);
 }
 
 async function removeOne(id: string) {
-  if (isDemo(id)) {
-    demoItems.value = demoItems.value.filter((n) => n.id !== id);
-    return;
-  }
   await dismissNotification(id);
 }
 
@@ -185,7 +102,6 @@ const emptyLead = computed(() =>
 /** Arkadaşlık isteğine hâlâ yanıt verilebilir mi? (kabul edilmişse butonlar çıkmaz) */
 function canRespond(n: (typeof notifications.value)[number]) {
   if (n.type !== "friend_request" || n.resolved) return false;
-  if (isDemo(n.id)) return true;
   if (n.isTest) return true;
   return incomingRequests.value.some((r) => r.otherUid === n.fromUid);
 }
@@ -195,10 +111,6 @@ const whenFull = (ms: number) =>
   formatNotifFull(ms, locale.value as "tr" | "en");
 
 async function onAccept(fromUid: string, id: string) {
-  if (isDemo(id)) {
-    await removeOne(id);
-    return;
-  }
   if (fromUid === "test_user") {
     await dismissNotification(id);
     return;
@@ -208,10 +120,6 @@ async function onAccept(fromUid: string, id: string) {
 }
 
 async function onDecline(fromUid: string, id: string) {
-  if (isDemo(id)) {
-    await removeOne(id);
-    return;
-  }
   if (fromUid === "test_user") {
     await dismissNotification(id);
     return;
@@ -321,16 +229,6 @@ onMounted(() => {
         <p class="ncenter__lead">{{ tx("panel.notify.centerLead") }}</p>
       </div>
       <div class="ncenter__head-actions">
-        <button
-          type="button"
-          class="ncenter__btn"
-          :class="{ 'ncenter__btn--ghost': demoOn }"
-          :title="tx('panel.notify.demoHint')"
-          @click="toggleDemo"
-        >
-          <v-icon :icon="demoOn ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" size="16" />
-          {{ demoOn ? tx("panel.notify.demoOff") : tx("panel.notify.demo") }}
-        </button>
         <button
           type="button"
           class="ncenter__btn ncenter__btn--ghost"
@@ -499,8 +397,7 @@ onMounted(() => {
             <p>
               <strong>{{ n.fromName }}</strong>
               <span class="ncenter__txt">{{ notifText(n) }}</span>
-              <em v-if="isDemo(n.id)" class="ncenter__demo-tag">demo</em>
-              <em v-else-if="n.isTest"> (test)</em>
+              <em v-if="n.isTest"> (test)</em>
             </p>
             <time :title="whenFull(n.createdAtMs)">{{
               when(n.createdAtMs)
@@ -1030,18 +927,6 @@ onMounted(() => {
 
 .ncenter__item[data-type="friend_live"] {
   border-color: rgba(239, 68, 68, 0.28);
-}
-
-.ncenter__demo-tag {
-  margin-left: 0.35rem;
-  padding: 0 0.35rem;
-  border-radius: 0.3rem;
-  font-size: 0.62rem;
-  font-weight: 800;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: #fbbf24 !important;
-  background: rgba(251, 191, 36, 0.12);
 }
 
 .ncenter__txt {
