@@ -235,7 +235,6 @@ async function syncNow(p: LinkedInfo) {
     <header class="sy__head">
       <div>
         <PanelPageTitle :text="tx('panel.sync.title')" />
-        <p class="sy__lead">{{ tx("panel.sync.lead") }}</p>
       </div>
       <button
         type="button"
@@ -460,13 +459,6 @@ async function syncNow(p: LinkedInfo) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
-}
-.sy__lead {
-  margin: 0.35rem 0 0;
-  max-width: 44rem;
-  color: var(--panel-muted, #94a3b8);
-  font-size: 0.92rem;
-  line-height: 1.45;
 }
 .sy__btn {
   display: inline-flex;
