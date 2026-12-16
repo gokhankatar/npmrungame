@@ -111,6 +111,37 @@ function typeLabel(t: string) {
   return t;
 }
 
+function typeKey(t: string) {
+  const k = String(t || "").toLowerCase();
+  if (k === "platinum" || k === "gold" || k === "silver" || k === "bronze") {
+    return k;
+  }
+  return "bronze";
+}
+
+/** PSN earned rate → enderlik etiketi */
+function rarityLabel(rateRaw: string | null | undefined) {
+  const n = Number(String(rateRaw || "").replace(",", "."));
+  if (!Number.isFinite(n)) return null;
+  if (n <= 1) return tx("panel.psn.rarity.ultra");
+  if (n <= 5) return tx("panel.psn.rarity.very");
+  if (n <= 20) return tx("panel.psn.rarity.rare");
+  return tx("panel.psn.rarity.common");
+}
+
+function rarityPlayers(rateRaw: string | null | undefined) {
+  const n = Number(String(rateRaw || "").replace(",", "."));
+  if (!Number.isFinite(n)) return "";
+  const pct = n < 10 ? n.toFixed(1).replace(/\.0$/, "") : String(Math.round(n));
+  return tx("panel.psn.rarityPlayers").replace("{pct}", pct);
+}
+
+function ratePctLabel(rateRaw: string | null | undefined) {
+  const n = Number(String(rateRaw || "").replace(",", "."));
+  if (!Number.isFinite(n)) return "";
+  return n < 10 ? n.toFixed(1).replace(/\.0$/, "") : String(Math.round(n));
+}
+
 function canShowTrophyGuide(t: TrophyRow) {
   if (t.earned) return false;
   if (t.trophyHidden) return false;
@@ -330,65 +361,106 @@ watch(locale, () => {
         v-for="t in visible"
         :key="t.trophyId"
         class="psn-trophy"
-        :class="{ 'psn-trophy--earned': t.earned }"
+        :class="[
+          `psn-trophy--${typeKey(t.trophyType)}`,
+          { 'psn-trophy--earned': t.earned },
+        ]"
       >
-        <img
-          v-if="t.trophyIconUrl"
-          :src="t.trophyIconUrl"
-          alt=""
-          loading="lazy"
-          referrerpolicy="no-referrer"
-        />
-        <span v-else class="psn-trophy__ph" />
-        <div class="psn-trophy__body">
-          <strong>
-            {{
-              t.trophyHidden && !t.earned
-                ? tx("panel.psn.hiddenTrophy")
-                : t.trophyName || `#${t.trophyId}`
-            }}
-          </strong>
-          <p v-if="!(t.trophyHidden && !t.earned)">{{ t.trophyDetail }}</p>
-          <time
-            v-if="t.earned && formatEarnedAt(t.earnedDateTime)"
-            class="psn-trophy__when"
-            :datetime="t.earnedDateTime || undefined"
-          >
-            <v-icon icon="mdi-calendar-check" size="13" />
-            {{
-              tx("panel.psn.earnedAt").replace(
-                "{date}",
-                formatEarnedAt(t.earnedDateTime)
-              )
-            }}
-          </time>
-          <a
-            v-if="canShowTrophyGuide(t)"
-            class="psn-trophy__yt"
-            :href="youtubeGuideUrl(t.trophyName || '')"
-            target="_blank"
-            rel="noopener noreferrer"
-            :title="tx('panel.home.missedAch.ytTitle')"
-          >
-            <v-icon icon="mdi-youtube" size="15" />
-            {{ tx("panel.home.missedAch.ytCta") }}
-          </a>
-          <small>
-            <em :style="{ color: typeColor(t.trophyType) }">
-              <v-icon icon="mdi-trophy" size="12" />
-              {{ typeLabel(t.trophyType) }}
-            </em>
-            <template v-if="t.trophyEarnedRate">
-              · {{ t.trophyEarnedRate }}%
-            </template>
-          </small>
+        <div class="psn-trophy__main">
+          <div class="psn-trophy__icon">
+            <img
+              v-if="t.trophyIconUrl"
+              :src="t.trophyIconUrl"
+              alt=""
+              loading="lazy"
+              referrerpolicy="no-referrer"
+            />
+            <span v-else class="psn-trophy__ph" />
+            <span v-if="ratePctLabel(t.trophyEarnedRate)" class="psn-trophy__rate">
+              %{{ ratePctLabel(t.trophyEarnedRate) }}
+            </span>
+          </div>
+
+          <div class="psn-trophy__body">
+            <div class="psn-trophy__title-row">
+              <strong>
+                {{
+                  t.trophyHidden && !t.earned
+                    ? tx("panel.psn.hiddenTrophy")
+                    : t.trophyName || `#${t.trophyId}`
+                }}
+              </strong>
+              <v-icon
+                v-if="t.earned"
+                icon="mdi-check-circle"
+                size="18"
+                color="#69f0ae"
+              />
+            </div>
+
+            <div class="psn-trophy__meta">
+              <span
+                class="psn-trophy__medal"
+                :style="{ color: typeColor(t.trophyType) }"
+              >
+                <v-icon icon="mdi-trophy" size="14" />
+                {{ typeLabel(t.trophyType) }}
+              </span>
+              <span
+                v-if="t.trophyEarnedRate && rarityLabel(t.trophyEarnedRate)"
+                class="psn-trophy__rarity"
+              >
+                <v-icon icon="mdi-triangle" size="11" />
+                {{ rarityLabel(t.trophyEarnedRate) }}
+                <template v-if="rarityPlayers(t.trophyEarnedRate)">
+                  · {{ rarityPlayers(t.trophyEarnedRate) }}
+                </template>
+              </span>
+            </div>
+
+            <time
+              v-if="t.earned && formatEarnedAt(t.earnedDateTime)"
+              class="psn-trophy__when"
+              :datetime="t.earnedDateTime || undefined"
+            >
+              <v-icon icon="mdi-calendar-check" size="13" />
+              {{
+                tx("panel.psn.earnedAt").replace(
+                  "{date}",
+                  formatEarnedAt(t.earnedDateTime)
+                )
+              }}
+            </time>
+
+            <a
+              v-if="canShowTrophyGuide(t)"
+              class="psn-trophy__yt"
+              :href="youtubeGuideUrl(t.trophyName || '')"
+              target="_blank"
+              rel="noopener noreferrer"
+              :title="tx('panel.home.missedAch.ytTitle')"
+            >
+              <v-icon icon="mdi-youtube" size="15" />
+              {{ tx("panel.home.missedAch.ytCta") }}
+            </a>
+          </div>
         </div>
-        <v-icon
-          v-if="t.earned"
-          icon="mdi-check-circle"
-          size="20"
-          color="#69f0ae"
-        />
+
+        <aside class="psn-trophy__side" aria-label="trophy detail">
+          <div class="psn-trophy__side-medal">
+            <v-icon icon="mdi-trophy" size="22" />
+            <em>{{ typeLabel(t.trophyType) }}</em>
+          </div>
+          <p
+            v-if="!(t.trophyHidden && !t.earned) && t.trophyDetail"
+            class="psn-trophy__side-desc"
+          >
+            {{ t.trophyDetail }}
+          </p>
+          <p v-else-if="t.trophyHidden && !t.earned" class="psn-trophy__side-desc">
+            {{ tx("panel.psn.hiddenTrophy") }}
+          </p>
+        </aside>
       </li>
     </ul>
   </div>
@@ -645,80 +717,170 @@ watch(locale, () => {
   padding: 0;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 0.75rem;
+  gap: 0.85rem;
 }
 
-@media (min-width: 700px) {
+/* Büyük ekranda col-6 (2 sütun) — PS kupa kartı gibi */
+@media (min-width: 960px) {
   .psn-trophy-list {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1100px) {
-  .psn-trophy-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
+.psn-trophy {
+  --medal: #cd7f32;
+  --medal-soft: rgba(205, 127, 50, 0.22);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  min-height: 100%;
+  overflow: hidden;
+  border-radius: 1rem;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  background:
+    linear-gradient(
+      105deg,
+      rgba(16, 24, 36, 0.98) 0%,
+      rgba(12, 18, 28, 0.95) 55%,
+      color-mix(in srgb, var(--medal) 10%, #0b1018) 100%
+    );
+  opacity: 0.78;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    opacity 0.15s ease;
 }
 
-.psn-trophy {
-  display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  column-gap: 0.95rem;
-  align-items: start;
-  min-height: 100%;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: #101418;
-  opacity: 0.72;
+.psn-trophy--bronze {
+  --medal: #cd7f32;
+  --medal-soft: rgba(205, 127, 50, 0.28);
+}
+.psn-trophy--silver {
+  --medal: #c0c0c0;
+  --medal-soft: rgba(192, 192, 192, 0.26);
+}
+.psn-trophy--gold {
+  --medal: #ffd700;
+  --medal-soft: rgba(255, 215, 0, 0.28);
+}
+.psn-trophy--platinum {
+  --medal: #e8e8e8;
+  --medal-soft: rgba(232, 232, 232, 0.24);
 }
 
 .psn-trophy--earned {
   opacity: 1;
-  border-color: rgba(148, 163, 184, 0.22);
-  background: #12161c;
+  border-color: color-mix(in srgb, var(--medal) 35%, rgba(148, 163, 184, 0.2));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--medal) 18%, transparent);
 }
 
-.psn-trophy img,
-.psn-trophy__ph {
-  width: 72px;
-  height: 72px;
-  border-radius: 12px;
-  object-fit: contain;
-  background: #000;
+.psn-trophy:hover {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--medal) 45%, transparent);
+}
+
+@media (min-width: 560px) {
+  .psn-trophy {
+    grid-template-columns: minmax(0, 1.15fr) minmax(7.5rem, 0.85fr);
+  }
+}
+
+.psn-trophy__main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+  padding: 0.95rem 1rem;
+  min-width: 0;
+}
+
+.psn-trophy__icon {
+  position: relative;
   flex-shrink: 0;
 }
 
+.psn-trophy__icon img,
 .psn-trophy__ph {
-  background: rgba(0, 112, 209, 0.15);
+  width: 64px;
+  height: 64px;
+  border-radius: 0.75rem;
+  object-fit: contain;
+  background: #000;
+  display: block;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.psn-trophy__ph {
+  background: rgba(0, 112, 209, 0.18);
+}
+
+.psn-trophy__rate {
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  transform: translateX(-50%);
+  padding: 0.1rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(8, 12, 20, 0.92);
+  border: 1px solid rgba(126, 200, 255, 0.35);
+  color: #9fd4ff;
+  font-size: 0.62rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
 }
 
 .psn-trophy__body {
   min-width: 0;
 }
 
-.psn-trophy__body strong {
-  display: block;
-  font-size: 0.88rem;
-  line-height: 1.25;
+.psn-trophy__title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem;
 }
 
-.psn-trophy__body p {
-  margin: 0.2rem 0 0;
+.psn-trophy__body strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 850;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+  color: #f1f5f9;
+}
+
+.psn-trophy__meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.28rem;
+  margin-top: 0.45rem;
+}
+
+.psn-trophy__medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.psn-trophy__rarity {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
   color: #94a3b8;
-  font-size: 0.75rem;
-  line-height: 1.35;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.3;
 }
 
 .psn-trophy__when {
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  margin-top: 0.35rem;
+  margin-top: 0.4rem;
   color: #69f0ae;
   font-size: 0.72rem;
   font-weight: 750;
@@ -729,7 +891,7 @@ watch(locale, () => {
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  margin-top: 0.4rem;
+  margin-top: 0.45rem;
   padding: 0.22rem 0.5rem;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
@@ -747,18 +909,61 @@ watch(locale, () => {
   background: color-mix(in srgb, #ff0033 18%, transparent);
 }
 
-.psn-trophy__body small {
-  display: block;
-  margin-top: 0.2rem;
-  color: #64748b;
-  font-size: 0.7rem;
+/* Sağ panel: madalya + açıklama (PS tarzı) */
+.psn-trophy__side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.9rem 1rem;
+  border-top: 1px solid rgba(148, 163, 184, 0.12);
+  background:
+    repeating-linear-gradient(
+      -32deg,
+      transparent,
+      transparent 7px,
+      color-mix(in srgb, var(--medal) 9%, transparent) 7px,
+      color-mix(in srgb, var(--medal) 9%, transparent) 14px
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--medal) 14%, #0c121a) 0%,
+      rgba(8, 12, 18, 0.55) 100%
+    );
+  min-width: 0;
 }
 
-.psn-trophy__body em {
+@media (min-width: 560px) {
+  .psn-trophy__side {
+    border-top: 0;
+    border-left: 1px solid rgba(148, 163, 184, 0.14);
+  }
+}
+
+.psn-trophy__side-medal {
   display: inline-flex;
   align-items: center;
-  gap: 0.2rem;
+  gap: 0.4rem;
+  color: var(--medal);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.psn-trophy__side-medal em {
   font-style: normal;
-  font-weight: 800;
+  font-size: 0.92rem;
+}
+
+.psn-trophy__side-desc {
+  margin: 0;
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 </style>

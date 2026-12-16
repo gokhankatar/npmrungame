@@ -1,16 +1,27 @@
 <script setup lang="ts">
 import { doc, updateDoc } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
+import { usePlatformImport } from "~/composables/usePlatformImport";
 import { usePsnAuth } from "~/composables/usePsnAuth";
 import { useSteamHub } from "~/composables/useSteamHub";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { useXboxAuth } from "~/composables/useXboxAuth";
 import {
+  isAchievementFresh,
   lastAchievementHref,
   parseLastAchievement,
+  parseRecentAchievements,
+  RECENT_ACH_SCAN_WINDOW_MS,
+  RECENT_ACH_STORE_MAX,
+  trophyTypeColor,
   type LastAchievement,
+  type PsnTrophyType,
 } from "~/utils/lastAchievement";
 import { steamHeaderCdnUrl } from "~/utils/steamCover";
+
+const emit = defineEmits<{
+  synced: [count: number];
+}>();
 
 const { $firestore } = useNuxtApp();
 const { tx, locale } = useAppLocale();
@@ -18,28 +29,53 @@ const { user } = useUserProfile();
 const steamHub = useSteamHub();
 const psn = usePsnAuth();
 const xbox = useXboxAuth();
+const epicImp = usePlatformImport("epic");
 
 const loading = ref(false);
 const item = ref<LastAchievement | null>(null);
 const errorMsg = ref("");
+const props = withDefaults(
+  defineProps<{
+    /** true: UI gösterme, sadece tarama + persist (Keşfet akış doldurma) */
+    syncOnly?: boolean;
+  }>(),
+  { syncOnly: false }
+);
+
+const epicLinked = computed(
+  () =>
+    !!epicImp.connection.value ||
+    epicImp.games.value.length > 0
+);
 
 const visible = computed(
   () =>
     steamHub.steamLinked.value ||
     psn.linked.value ||
-    xbox.linked.value
+    xbox.linked.value ||
+    epicLinked.value
 );
 
 function platformLabel(p: LastAchievement["platform"]) {
   if (p === "steam") return "Steam";
   if (p === "psn") return "PlayStation";
+  if (p === "epic") return "Epic";
   return "Xbox";
 }
 
 function platformIcon(p: LastAchievement["platform"]) {
   if (p === "steam") return "mdi-steam";
   if (p === "psn") return "mdi-sony-playstation";
+  if (p === "epic") return "mdi-alpha-e-circle";
   return "mdi-microsoft-xbox";
+}
+
+function medalLabel(t: PsnTrophyType | null | undefined) {
+  if (t === "platinum") return tx("panel.psn.trophyPlatinum");
+  if (t === "gold") return tx("panel.psn.trophyGold");
+  if (t === "silver") return tx("panel.psn.trophySilver");
+  if (t === "bronze") return tx("panel.psn.trophyBronze");
+  return "";
 }
 
 function formatWhen(iso: string) {
@@ -57,12 +93,14 @@ function formatWhen(iso: string) {
   );
 }
 
-async function persist(row: LastAchievement) {
+async function persist(rows: LastAchievement[]) {
   const uid = String(user.value?.uid || "").trim();
-  if (!uid || !$firestore) return;
+  if (!uid || !$firestore || !rows.length) return;
+  const recent = rows.slice(0, RECENT_ACH_STORE_MAX);
   try {
     await updateDoc(doc($firestore, "registered_users", uid), {
-      lastAchievement: row,
+      lastAchievement: recent[0],
+      recentAchievements: recent,
     });
   } catch {
     /* profil yazımı opsiyonel */
@@ -71,26 +109,45 @@ async function persist(row: LastAchievement) {
 
 type Candidate = LastAchievement & { ms: number };
 
-async function scanSteam(): Promise<Candidate | null> {
-  if (!steamHub.steamLinked.value) return null;
+function withinScanWindow(ms: number, now = Date.now()) {
+  return isAchievementFresh(ms, now, RECENT_ACH_SCAN_WINDOW_MS);
+}
+
+function dedupeCandidates(rows: Candidate[]) {
+  const seen = new Set<string>();
+  const out: Candidate[] = [];
+  for (const r of rows.sort((a, b) => b.ms - a.ms)) {
+    const key = `${r.platform}|${r.gameId}|${r.name}|${r.unlockedAt}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(r);
+  }
+  return out.slice(0, RECENT_ACH_STORE_MAX);
+}
+
+/** Sadece taze unlock’lar — eski cache (Deadpool Kasım vb.) yazılmaz */
+function freshOnly(rows: Candidate[], now = Date.now()) {
+  return dedupeCandidates(rows.filter((r) => withinScanWindow(r.ms, now)));
+}
+
+async function scanSteam(): Promise<Candidate[]> {
+  if (!steamHub.steamLinked.value) return [];
   await steamHub.loadOwnedGames();
   const games = [...steamHub.library.value]
     .filter((g) => (g.playtimeForeverMin || 0) >= 30)
     .sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0))
     .slice(0, 10);
-  if (!games.length) return null;
+  if (!games.length) return [];
 
   type Hit = {
     appId: number;
     gameName: string;
-    apiName: string;
     unlockTime: number;
   };
-  let best: Hit | null = null;
-
+  const recentGames: Hit[] = [];
   const queue = [...games];
   const concurrency = 4;
-  async function worker() {
+  async function summaryWorker() {
     while (queue.length) {
       const g = queue.shift();
       if (!g) return;
@@ -109,15 +166,14 @@ async function scanSteam(): Promise<Candidate | null> {
           },
         });
         const lu = res?.data?.latestUnlock;
-        if (!lu?.unlockTime || !lu.apiName) continue;
-        if (!best || lu.unlockTime > best.unlockTime) {
-          best = {
-            appId: g.appId,
-            gameName: res.data?.gameName || g.name,
-            apiName: lu.apiName,
-            unlockTime: lu.unlockTime,
-          };
-        }
+        if (!lu?.unlockTime) continue;
+        const ms = lu.unlockTime * 1000;
+        if (!withinScanWindow(ms)) continue;
+        recentGames.push({
+          appId: g.appId,
+          gameName: res.data?.gameName || g.name,
+          unlockTime: lu.unlockTime,
+        });
       } catch {
         /* tek oyun */
       }
@@ -125,65 +181,132 @@ async function scanSteam(): Promise<Candidate | null> {
   }
   await Promise.all(
     Array.from({ length: Math.min(concurrency, games.length) }, () =>
-      worker()
+      summaryWorker()
     )
   );
-  if (!best) return null;
 
-  try {
-    const detail = await $fetch<{
-      success?: boolean;
-      data?: {
-        gameName?: string | null;
-        achievements?: Array<{
-          apiName: string;
-          achieved: boolean;
-          unlockTime: number;
-          displayName: string;
-          description: string;
-          icon: string | null;
-        }>;
-      } | null;
-    }>("/api/steam/player-achievements", {
-      query: {
-        steamId: steamHub.steamId.value,
-        appId: best.appId,
-      },
-    });
-    const ach = (detail?.data?.achievements || []).find(
-      (a) => a.apiName === best!.apiName && a.achieved
-    );
-    const unlockSec = ach?.unlockTime || best.unlockTime;
-    return {
-      platform: "steam",
-      name: ach?.displayName || best.apiName,
-      description: ach?.description || null,
-      icon: ach?.icon || steamHeaderCdnUrl(best.appId),
-      gameName: detail?.data?.gameName || best.gameName,
-      gameId: String(best.appId),
-      unlockedAt: new Date(unlockSec * 1000).toISOString(),
-      updatedAt: new Date().toISOString(),
-      ms: unlockSec * 1000,
-    };
-  } catch {
-    return {
-      platform: "steam",
-      name: best.apiName,
-      description: null,
-      icon: steamHeaderCdnUrl(best.appId),
-      gameName: best.gameName,
-      gameId: String(best.appId),
-      unlockedAt: new Date(best.unlockTime * 1000).toISOString(),
-      updatedAt: new Date().toISOString(),
-      ms: best.unlockTime * 1000,
-    };
+  // En az bir aday yoksa en yeni oyunu yine de dene (tek last için)
+  const detailTargets = (
+    recentGames.length
+      ? recentGames
+      : games.slice(0, 1).map((g) => ({
+          appId: g.appId,
+          gameName: g.name,
+          unlockTime: 0,
+        }))
+  )
+    .sort((a, b) => b.unlockTime - a.unlockTime)
+    .slice(0, 8);
+
+  const out: Candidate[] = [];
+  for (const hit of detailTargets) {
+    try {
+      const detail = await $fetch<{
+        success?: boolean;
+        data?: {
+          gameName?: string | null;
+          unlocked?: number;
+          total?: number;
+          completionPct?: number;
+          achievements?: Array<{
+            apiName: string;
+            achieved: boolean;
+            unlockTime: number;
+            displayName: string;
+            description: string;
+            icon: string | null;
+          }>;
+        } | null;
+      }>("/api/steam/player-achievements", {
+        query: {
+          steamId: steamHub.steamId.value,
+          appId: hit.appId,
+        },
+      });
+      const list = detail?.data?.achievements || [];
+      const unlocked =
+        Number(detail?.data?.unlocked) ||
+        list.filter((a) => a.achieved).length ||
+        0;
+      const total = Number(detail?.data?.total) || list.length || 0;
+      const completionPct =
+        Number(detail?.data?.completionPct) ||
+        (total ? Math.round((unlocked / total) * 100) : 0);
+      let rarityMap = new Map<string, number>();
+      try {
+        const glob = await $fetch<{
+          success?: boolean;
+          data?: { achievements?: Array<{ name: string; percent: number }> };
+        }>("/api/steam/global-achievements", {
+          query: { appId: hit.appId },
+        });
+        for (const r of glob?.data?.achievements || []) {
+          if (Number.isFinite(r.percent)) rarityMap.set(r.name, Number(r.percent));
+        }
+      } catch {
+        /* nadirlik opsiyonel */
+      }
+      const gameName = detail?.data?.gameName || hit.gameName;
+      const now = Date.now();
+      let anyInWindow = false;
+      for (const a of list) {
+        if (!a.achieved || !a.unlockTime) continue;
+        const ms = a.unlockTime * 1000;
+        if (!withinScanWindow(ms, now)) continue;
+        anyInWindow = true;
+        out.push({
+          platform: "steam",
+          name: a.displayName || a.apiName,
+          description: a.description || null,
+          icon: a.icon || steamHeaderCdnUrl(hit.appId),
+          gameName,
+          gameId: String(hit.appId),
+          unlockedAt: new Date(ms).toISOString(),
+          updatedAt: new Date().toISOString(),
+          unlocked: total ? unlocked : null,
+          total: total || null,
+          completionPct: total ? completionPct : null,
+          gameIcon: steamHeaderCdnUrl(hit.appId),
+          rarityPercent: rarityMap.get(a.apiName) ?? null,
+          ms,
+        });
+      }
+      // Pencere dışıysa yine en son tek başarıyı ekle (profil empty kalmasın)
+      if (!anyInWindow && list.length) {
+        const latest = [...list]
+          .filter((a) => a.achieved && a.unlockTime)
+          .sort((a, b) => b.unlockTime - a.unlockTime)[0];
+        if (latest) {
+          const ms = latest.unlockTime * 1000;
+          out.push({
+            platform: "steam",
+            name: latest.displayName || latest.apiName,
+            description: latest.description || null,
+            icon: latest.icon || steamHeaderCdnUrl(hit.appId),
+            gameName,
+            gameId: String(hit.appId),
+            unlockedAt: new Date(ms).toISOString(),
+            updatedAt: new Date().toISOString(),
+            unlocked: total ? unlocked : null,
+            total: total || null,
+            completionPct: total ? completionPct : null,
+            gameIcon: steamHeaderCdnUrl(hit.appId),
+            rarityPercent: rarityMap.get(latest.apiName) ?? null,
+            ms,
+          });
+        }
+      }
+    } catch {
+      /* tek oyun */
+    }
   }
+  return out;
 }
 
-async function scanXbox(): Promise<Candidate | null> {
-  if (!xbox.linked.value) return null;
+async function scanXbox(): Promise<Candidate[]> {
+  if (!xbox.linked.value) return [];
   const body = xbox.authBody();
-  if (!body.accessToken) return null;
+  if (!body.accessToken) return [];
   try {
     const titlesRes = await $fetch<{
       titles?: Array<{
@@ -208,10 +331,11 @@ async function scanXbox(): Promise<Candidate | null> {
         (a, b) =>
           Date.parse(String(b.lastPlayed)) - Date.parse(String(a.lastPlayed))
       )
-      .slice(0, 8);
-    if (!titles.length) return null;
+      .slice(0, 14);
+    if (!titles.length) return [];
 
-    let best: Candidate | null = null;
+    const hits: Candidate[] = [];
+    let fallback: Candidate | null = null;
     const queue = [...titles];
     const concurrency = 3;
     async function worker() {
@@ -226,6 +350,8 @@ async function scanXbox(): Promise<Candidate | null> {
               unlocked?: boolean;
               unlockedAt?: string | null;
               iconUrl?: string | null;
+              gamerscore?: number;
+              rarityPercent?: number | null;
             }>;
             refreshed?: {
               accessToken: string;
@@ -237,22 +363,41 @@ async function scanXbox(): Promise<Candidate | null> {
             body: { ...xbox.authBody(), titleId: t.titleId },
           });
           await xbox.persistRefreshed(res.refreshed || null);
-          for (const a of res.achievements || []) {
+          const list = res.achievements || [];
+          const total = list.length;
+          const unlocked = list.filter((x) => x.unlocked).length;
+          const completionPct = total
+            ? Math.round((unlocked / total) * 100)
+            : 0;
+          const now = Date.now();
+          for (const a of list) {
             if (!a.unlocked || !a.unlockedAt) continue;
             const ms = Date.parse(a.unlockedAt);
             if (!Number.isFinite(ms)) continue;
-            if (best && ms <= best.ms) continue;
-            best = {
+            const gs = Number(a.gamerscore || 0);
+            const rarity =
+              a.rarityPercent != null && Number.isFinite(Number(a.rarityPercent))
+                ? Number(a.rarityPercent)
+                : null;
+            const row: Candidate = {
               platform: "xbox",
               name: String(a.name || "Achievement").trim(),
               description: String(a.description || "").trim() || null,
+              unlocked: total ? unlocked : null,
+              total: total || null,
+              completionPct: total ? completionPct : null,
+              gameIcon: t.displayImage || null,
               icon: a.iconUrl || t.displayImage || null,
               gameName: String(t.name || "Xbox").trim(),
               gameId: String(t.titleId),
               unlockedAt: new Date(ms).toISOString(),
               updatedAt: new Date().toISOString(),
+              gamerscore: gs > 0 ? gs : null,
+              rarityPercent: rarity,
               ms,
             };
+            if (!fallback || ms > fallback.ms) fallback = row;
+            if (withinScanWindow(ms, now)) hits.push(row);
           }
         } catch {
           /* tek title */
@@ -264,16 +409,18 @@ async function scanXbox(): Promise<Candidate | null> {
         worker()
       )
     );
-    return best;
+    if (hits.length) return hits;
+    if (fallback && withinScanWindow(fallback.ms)) return [fallback];
+    return [];
   } catch {
-    return null;
+    return [];
   }
 }
 
-async function scanPsn(): Promise<Candidate | null> {
-  if (!psn.linked.value) return null;
+async function scanPsn(): Promise<Candidate[]> {
+  if (!psn.linked.value) return [];
   const body = psn.authBody();
-  if (!body.accessToken) return null;
+  if (!body.accessToken) return [];
   try {
     const titlesRes = await $fetch<{
       success?: boolean;
@@ -284,6 +431,19 @@ async function scanPsn(): Promise<Candidate | null> {
           name?: string;
           iconUrl?: string | null;
           lastUpdatedDateTime?: string | null;
+          progress?: number;
+          definedTrophies?: {
+            bronze?: number;
+            silver?: number;
+            gold?: number;
+            platinum?: number;
+          };
+          earnedTrophies?: {
+            bronze?: number;
+            silver?: number;
+            gold?: number;
+            platinum?: number;
+          };
         }>;
       } | null;
       refreshedToken?: {
@@ -298,6 +458,16 @@ async function scanPsn(): Promise<Candidate | null> {
     if (titlesRes.refreshedToken) {
       await psn.persistRefreshed(titlesRes.refreshedToken);
     }
+    const trophySum = (raw?: {
+      bronze?: number;
+      silver?: number;
+      gold?: number;
+      platinum?: number;
+    } | null) =>
+      Number(raw?.bronze || 0) +
+      Number(raw?.silver || 0) +
+      Number(raw?.gold || 0) +
+      Number(raw?.platinum || 0);
     const titles = [...(titlesRes.data?.titles || [])]
       .filter((t) => t.npCommunicationId)
       .sort(
@@ -305,19 +475,24 @@ async function scanPsn(): Promise<Candidate | null> {
           Date.parse(String(b.lastUpdatedDateTime || 0)) -
           Date.parse(String(a.lastUpdatedDateTime || 0))
       )
-      .slice(0, 6);
-    if (!titles.length) return null;
+      // Daha fazla title: son 3–4 günlük kupalar kaçmasın
+      .slice(0, 24);
+    if (!titles.length) return [];
 
-    let best: Candidate | null = null;
+    const hits: Candidate[] = [];
+    let fallback: Candidate | null = null;
     for (const t of titles) {
       try {
         const res = await $fetch<{
           success?: boolean;
           data?: {
+            progressPct?: number;
             trophies?: Array<{
               trophyName?: string | null;
               trophyDetail?: string | null;
               trophyIconUrl?: string | null;
+              trophyType?: string | null;
+              trophyEarnedRate?: string | null;
               earned?: boolean;
               earnedDateTime?: string | null;
             }>;
@@ -336,12 +511,28 @@ async function scanPsn(): Promise<Candidate | null> {
           },
         });
         if (res.refreshedToken) await psn.persistRefreshed(res.refreshedToken);
-        for (const tr of res.data?.trophies || []) {
+        const trophies = res.data?.trophies || [];
+        const totalFromList = trophies.length;
+        const unlockedFromList = trophies.filter((x) => x.earned).length;
+        const defined = trophySum(t.definedTrophies);
+        const earned = trophySum(t.earnedTrophies);
+        const total = totalFromList || defined || 0;
+        const unlocked = totalFromList ? unlockedFromList : earned;
+        const completionPct = total
+          ? Math.round(
+              Number(res.data?.progressPct ?? t.progress ?? (unlocked / total) * 100)
+            )
+          : 0;
+        const now = Date.now();
+        for (const tr of trophies) {
           if (!tr.earned || !tr.earnedDateTime) continue;
           const ms = Date.parse(tr.earnedDateTime);
           if (!Number.isFinite(ms)) continue;
-          if (best && ms <= best.ms) continue;
-          best = {
+          const typ = String(tr.trophyType || "")
+            .toLowerCase()
+            .trim();
+          const rateRaw = Number(String(tr.trophyEarnedRate || "").replace("%", ""));
+          const row: Candidate = {
             platform: "psn",
             name: String(tr.trophyName || "Trophy").trim(),
             description: String(tr.trophyDetail || "").trim() || null,
@@ -350,16 +541,88 @@ async function scanPsn(): Promise<Candidate | null> {
             gameId: String(t.npCommunicationId),
             unlockedAt: new Date(ms).toISOString(),
             updatedAt: new Date().toISOString(),
+            trophyType:
+              typ === "bronze" ||
+              typ === "silver" ||
+              typ === "gold" ||
+              typ === "platinum"
+                ? typ
+                : null,
+            unlocked: total ? unlocked : null,
+            total: total || null,
+            completionPct: total ? Math.min(100, completionPct) : null,
+            gameIcon: t.iconUrl || null,
+            rarityPercent: Number.isFinite(rateRaw) ? rateRaw : null,
             ms,
           };
+          if (!fallback || ms > fallback.ms) fallback = row;
+          if (withinScanWindow(ms, now)) hits.push(row);
         }
       } catch {
         /* tek title */
       }
     }
-    return best;
+    // Sadece taze kupalar; fallback aylar öncesiyse boş dön (Deadpool’u recent’e yazma)
+    if (hits.length) return hits;
+    if (fallback && withinScanWindow(fallback.ms)) return [fallback];
+    return [];
   } catch {
-    return null;
+    return [];
+  }
+}
+
+async function scanEpic(): Promise<Candidate[]> {
+  try {
+    if (!epicImp.games.value.length) {
+      await epicImp.load().catch(() => null);
+    }
+    const hits: Candidate[] = [];
+    let fallback: Candidate | null = null;
+    const now = Date.now();
+    for (const g of epicImp.games.value) {
+      const ach = g.achievements;
+      if (!ach || ach.state !== "known" || !ach.items?.length) continue;
+      const total = Number(ach.total) || ach.items.length;
+      const unlocked =
+        Number(ach.unlocked) ||
+        ach.items.filter((i) => i.unlocked === true).length;
+      const completionPct = total
+        ? Math.round((unlocked / total) * 100)
+        : 0;
+      for (const a of ach.items) {
+        if (a.unlocked !== true || !a.unlockedAt) continue;
+        const ms = Date.parse(a.unlockedAt);
+        if (!Number.isFinite(ms)) continue;
+        const xp = Number(a.xp);
+        const row: Candidate = {
+          platform: "epic",
+          name: String(a.name || "Achievement").trim(),
+          description: String(a.description || "").trim() || null,
+          icon: a.iconUrl || g.imageUrl || null,
+          gameName: String(g.title || "Epic").trim(),
+          gameId: String(g.id || g.externalGameId || ""),
+          unlockedAt: new Date(ms).toISOString(),
+          updatedAt: new Date().toISOString(),
+          unlocked: total ? unlocked : null,
+          total: total || null,
+          completionPct: total ? completionPct : null,
+          gameIcon: g.imageUrl || null,
+          rarityPercent:
+            a.rarityPercent != null && Number.isFinite(Number(a.rarityPercent))
+              ? Number(a.rarityPercent)
+              : null,
+          xp: Number.isFinite(xp) && xp > 0 ? Math.round(xp) : null,
+          ms,
+        };
+        if (!fallback || ms > fallback.ms) fallback = row;
+        if (withinScanWindow(ms, now)) hits.push(row);
+      }
+    }
+    if (hits.length) return hits;
+    if (fallback && withinScanWindow(fallback.ms)) return [fallback];
+    return [];
+  } catch {
+    return [];
   }
 }
 
@@ -374,26 +637,48 @@ async function load() {
     const cached = parseLastAchievement(user.value?.lastAchievement);
     if (cached) item.value = cached;
 
-    const [steam, xbx, psnHit] = await Promise.all([
+    const [steam, xbx, psnHit, epicHit] = await Promise.all([
       scanSteam(),
       scanXbox(),
       scanPsn(),
+      scanEpic(),
     ]);
-    const best = [steam, xbx, psnHit]
-      .filter(Boolean)
-      .sort((a, b) => (b!.ms - a!.ms))[0];
-    if (best) {
-      const { ms: _ms, ...row } = best;
-      item.value = row;
-      void persist(row);
-    } else if (!cached) {
-      item.value = null;
+    const now = Date.now();
+    const scanned = [...steam, ...xbx, ...psnHit, ...epicHit];
+    // Cache’ten yalnızca hâlâ taze olanlar — Kasım Deadpool vs. taşınmasın
+    const cachedRecent = parseRecentAchievements(
+      (user.value as Record<string, unknown> | null)?.recentAchievements
+    );
+    for (const c of cachedRecent) {
+      const ms = Date.parse(c.unlockedAt);
+      if (!Number.isFinite(ms) || !withinScanWindow(ms, now)) continue;
+      scanned.push({ ...c, ms });
+    }
+    const recent = freshOnly(scanned, now);
+    // Panel “son başarım”: taze yoksa eski lastAchievement kalsın ama recent temizlenir
+    if (recent.length) {
+      const rows = recent.map(({ ms: _ms, ...row }) => row);
+      item.value = rows[0] || null;
+      await persist(rows);
+      emit("synced", rows.length);
+    } else {
+      // Eski recentAchievements’ı sil — akışa Deadpool basılmasın
+      const uid = String(user.value?.uid || "").trim();
+      if (uid && $firestore) {
+        await updateDoc(doc($firestore, "registered_users", uid), {
+          recentAchievements: [],
+          ...(cached ? {} : { lastAchievement: null }),
+        }).catch(() => null);
+      }
+      if (!cached) item.value = null;
+      emit("synced", 0);
     }
   } catch (e: any) {
     errorMsg.value = e?.message || "";
     if (!item.value) {
       item.value = parseLastAchievement(user.value?.lastAchievement);
     }
+    emit("synced", 0);
   } finally {
     loading.value = false;
   }
@@ -406,12 +691,18 @@ watch(
       steamHub.steamLinked.value,
       psn.linked.value,
       xbox.linked.value,
+      epicImp.connection.value?.publishedSyncId || "",
+      epicImp.games.value.length,
     ] as const,
   () => {
     void load();
   },
   { immediate: true }
 );
+
+onMounted(() => {
+  void epicImp.load().catch(() => null);
+});
 
 const href = computed(() =>
   item.value ? lastAchievementHref(item.value) : "#"
@@ -420,7 +711,7 @@ const href = computed(() =>
 
 <template>
   <section
-    v-if="visible"
+    v-if="visible && !props.syncOnly"
     class="pla"
     :aria-busy="loading"
     :aria-label="tx('panel.home.lastAch.title')"
@@ -431,6 +722,12 @@ const href = computed(() =>
       :to="href"
       class="pla__card"
       :data-plat="item.platform"
+      :data-medal="item.trophyType || undefined"
+      :style="
+        item.trophyType
+          ? { '--pla-medal': trophyTypeColor(item.trophyType) }
+          : undefined
+      "
     >
       <div class="pla__media">
         <img
@@ -449,6 +746,15 @@ const href = computed(() =>
           <v-icon :icon="platformIcon(item.platform)" size="14" />
           {{ tx("panel.home.lastAch.title") }}
           · {{ platformLabel(item.platform) }}
+          <template v-if="item.trophyType && medalLabel(item.trophyType)">
+            ·
+            <span
+              class="pla__medal"
+              :style="{ color: trophyTypeColor(item.trophyType) }"
+            >
+              {{ medalLabel(item.trophyType) }}
+            </span>
+          </template>
         </span>
         <h3 class="pla__name">{{ item.name }}</h3>
         <p class="pla__game">{{ item.gameName }}</p>
@@ -545,12 +851,38 @@ const href = computed(() =>
     var(--panel-card, #0c1220);
 }
 
+.pla__card[data-plat="psn"][data-medal] {
+  border-color: color-mix(in srgb, var(--pla-medal, #5eb3ff) 42%, transparent);
+  background:
+    radial-gradient(
+      90% 80% at 0% 0%,
+      color-mix(in srgb, var(--pla-medal, #5eb3ff) 18%, transparent),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.pla__medal {
+  font-weight: 900;
+}
+
 .pla__card[data-plat="xbox"] {
   border-color: color-mix(in srgb, #34d399 30%, transparent);
   background:
     radial-gradient(
       90% 80% at 0% 0%,
       rgba(16, 185, 129, 0.12),
+      transparent 55%
+    ),
+    var(--panel-card, #0c1220);
+}
+
+.pla__card[data-plat="epic"] {
+  border-color: color-mix(in srgb, #a78bfa 35%, transparent);
+  background:
+    radial-gradient(
+      90% 80% at 0% 0%,
+      rgba(109, 40, 217, 0.16),
       transparent 55%
     ),
     var(--panel-card, #0c1220);

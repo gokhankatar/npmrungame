@@ -142,6 +142,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.title": "Profilin",
     "panel.account.subtitle":
       "İstediğin gibi görünsün: avatar, ad-soyad ve telefon bilgini güncelle.",
+    "panel.account.previewProfile": "Profilim nasıl görünür?",
+    "panel.account.previewProfileHint":
+      "Başkalarının Keşfet / oyuncu sayfasında seni nasıl gördüğünü açar.",
     "panel.account.personal": "Kişisel bilgiler",
     "panel.account.firstName": "Ad",
     "panel.account.lastName": "Soyad",
@@ -608,6 +611,12 @@ export const messages: Record<Locale, Dict> = {
     "panel.psn.catPs4Ps5": "PS4 / PS5 oyunu",
     "panel.psn.hiddenTrophy": "Gizli kupa",
     "panel.psn.earnedAt": "Kazanıldı: {date}",
+    "panel.psn.rarity.ultra": "Aşırı ender",
+    "panel.psn.rarity.very": "Çok ender",
+    "panel.psn.rarity.rare": "Ender",
+    "panel.psn.rarity.common": "Yaygın",
+    "panel.psn.rarityPlayers": "{pct}% oyuncu kazandı",
+    "panel.psn.trophyReq": "Gereksinim",
     "panel.youtube.title": "YouTube kanalım",
     "panel.youtube.subtitle":
       "Bağlı kanalının abone, izlenme ve video özeti + popüler / son içerikler.",
@@ -1659,6 +1668,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.title": "Your profile",
     "panel.account.subtitle":
       "Make it yours: update avatar, name, and phone number.",
+    "panel.account.previewProfile": "How does my profile look?",
+    "panel.account.previewProfileHint":
+      "Opens how others see you on Discover / your player page.",
     "panel.account.personal": "Personal info",
     "panel.account.firstName": "First name",
     "panel.account.lastName": "Last name",
@@ -2125,6 +2137,12 @@ export const messages: Record<Locale, Dict> = {
     "panel.psn.catPs4Ps5": "PS4 / PS5 game",
     "panel.psn.hiddenTrophy": "Hidden trophy",
     "panel.psn.earnedAt": "Unlocked: {date}",
+    "panel.psn.rarity.ultra": "Ultra rare",
+    "panel.psn.rarity.very": "Very rare",
+    "panel.psn.rarity.rare": "Rare",
+    "panel.psn.rarity.common": "Common",
+    "panel.psn.rarityPlayers": "{pct}% of players earned this",
+    "panel.psn.trophyReq": "Requirement",
     "panel.youtube.title": "My YouTube channel",
     "panel.youtube.subtitle":
       "Subscriber, view and video summary for your linked channel, plus popular / recent uploads.",

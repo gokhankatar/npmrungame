@@ -28,7 +28,9 @@ import {
 import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
 import {
   parseLastAchievement,
+  trophyTypeColor,
   type LastAchievement,
+  type PsnTrophyType,
 } from "~/utils/lastAchievement";
 
 definePageMeta({
@@ -61,10 +63,14 @@ type ProfileGame = {
 
 type ProfileAchievement = {
   id: string;
-  kind: "psn" | "xbox" | "completed";
+  kind: "psn" | "xbox" | "steam";
   title: string;
   subtitle: string;
   cover: string | null;
+  /** ISO — sıralama için (Steam son başarımlar) */
+  unlockedAt?: string | null;
+  /** Tam genişlik (PSN özet vb.) */
+  wide?: boolean;
 };
 
 type XboxShowcaseRow = {
@@ -125,6 +131,71 @@ const steamPersona = ref<string | null>(null);
 const steamRecent = ref<SteamRecentRow[]>([]);
 const steamError = ref("");
 
+/** Canlı oyun yokken: son oynanan oyunun başarım tamamlanma % */
+type SteamAchProgress = {
+  appId: number;
+  gameName: string;
+  unlocked: number;
+  total: number;
+  completionPct: number;
+};
+const steamAchProgress = ref<SteamAchProgress | null>(null);
+const steamAchProgressLoading = ref(false);
+
+const steamProgressGame = computed(() => {
+  const p = steamAchProgress.value;
+  if (!p) return null;
+  return steamRecent.value.find((g) => g.appId === p.appId) || null;
+});
+
+/** Son kazanılan başarının oyunundaki kupa/başarım ilerlemesi */
+const lastAchGameProgress = computed(() => {
+  const a = profile.value?.lastAchievement;
+  if (!a) return null;
+  const total = Number(a.total || 0);
+  if (!total) return null;
+  const unlocked = Math.max(0, Number(a.unlocked || 0));
+  const completionPct = Math.min(
+    100,
+    Number(
+      a.completionPct != null
+        ? a.completionPct
+        : Math.round((unlocked / total) * 100)
+    )
+  );
+  return {
+    platform: a.platform,
+    gameName: a.gameName,
+    unlocked,
+    total,
+    completionPct,
+    cover: a.gameIcon || a.icon || null,
+  };
+});
+
+/** Canlı yoksa progress; boş “oynamıyor” metni göstermeyiz */
+const activityVisible = computed(() => {
+  if (steamNowPlaying.value) return true;
+  if (steamAchProgressLoading.value) return true;
+  if (lastAchGameProgress.value) return true;
+  if (steamAchProgress.value) return true;
+  return false;
+});
+
+function activityPlatformLabel(p: "steam" | "psn" | "xbox" | "epic") {
+  if (p === "steam") return "Steam";
+  if (p === "psn") return "PlayStation";
+  if (p === "epic") return "Epic";
+  return "Xbox";
+}
+
+function activityPlatformIcon(p: "steam" | "psn" | "xbox" | "epic") {
+  if (p === "steam") return "mdi-steam";
+  if (p === "psn") return "mdi-sony-playstation";
+  if (p === "epic") return "mdi-alpha-e-circle";
+  return "mdi-microsoft-xbox";
+}
+
 const isSelf = computed(
   () => !!meUid.value && meUid.value === targetUid.value
 );
@@ -147,15 +218,42 @@ const defaultPlatform = computed<PlatformTab | null>(() => {
   return tabs[0] || null;
 });
 
-/** Sekmeye göre başarımlar — Xbox’ta Steam bitirmeleri karışmasın */
+/** Sekmeye göre başarımlar — platformlar karışmasın */
 const visibleAchievements = computed(() => {
   const list = profile.value?.achievements || [];
   const tab = platformTab.value;
   if (tab === "xbox") return list.filter((a) => a.kind === "xbox");
   if (tab === "psn") return list.filter((a) => a.kind === "psn");
-  if (tab === "steam") return list.filter((a) => a.kind === "completed");
+  if (tab === "steam") {
+    return list
+      .filter((a) => a.kind === "steam")
+      .slice()
+      .sort((a, b) => {
+        const am = Date.parse(String(a.unlockedAt || 0)) || 0;
+        const bm = Date.parse(String(b.unlockedAt || 0)) || 0;
+        return bm - am;
+      });
+  }
   return [];
 });
+
+function formatAchWhen(iso: string | null | undefined) {
+  const ms = Date.parse(String(iso || ""));
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  return new Date(ms).toLocaleString("tr-TR", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function lastAchMedalLabel(t: PsnTrophyType | null | undefined) {
+  if (t === "platinum") return tx("panel.psn.trophyPlatinum");
+  if (t === "gold") return tx("panel.psn.trophyGold");
+  if (t === "silver") return tx("panel.psn.trophySilver");
+  if (t === "bronze") return tx("panel.psn.trophyBronze");
+  return "Kazanıldı";
+}
 
 const steamNowCoverCandidates = computed(() => {
   const id = steamNowAppId.value;
@@ -341,18 +439,44 @@ async function loadProfile() {
     const xboxShowcase = parseXboxShowcase(data.xboxShowcase);
     const xboxGamerpic = String(data.xboxGamerpic || "").trim() || null;
 
+    const lastAch = parseLastAchievement(data.lastAchievement);
     const achievements: ProfileAchievement[] = [];
     if (psnTrophyLevel || psnTrophyTotal) {
+      // Kapak: son PSN başarımının oyunu — completed_games (Steam) karışmasın
+      const psnCover =
+        (lastAch?.platform === "psn" &&
+          (lastAch.gameIcon || lastAch.icon)) ||
+        null;
       achievements.push({
         id: `psn-${uid}`,
         kind: "psn",
         title: psnTrophyTotal
-          ? `${psnTrophyTotal} kez başarım aldı`
+          ? `${psnTrophyTotal.toLocaleString("tr-TR")} kez başarım aldı`
           : `PSN seviye ${psnTrophyLevel}`,
-        subtitle: psnTrophyLevel
-          ? `PlayStation · seviye ${psnTrophyLevel}`
-          : String(data.psnOnlineId || "PlayStation kupaları"),
-        cover: completedGames[0]?.cover || null,
+        subtitle: [
+          psnTrophyLevel ? `Seviye ${psnTrophyLevel}` : null,
+          lastAch?.platform === "psn" ? lastAch.gameName : null,
+          String(data.psnOnlineId || "").trim() || null,
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        cover: psnCover,
+        wide: true,
+      });
+    }
+    if (lastAch?.platform === "psn") {
+      achievements.push({
+        id: `psn-last-${lastAch.gameId}-${lastAch.unlockedAt}`,
+        kind: "psn",
+        title: lastAch.name,
+        subtitle: [
+          lastAch.gameName,
+          formatAchWhen(lastAch.unlockedAt),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        cover: lastAch.icon,
+        unlockedAt: lastAch.unlockedAt,
       });
     }
     if (xboxGamerscore != null || xboxShowcase.length) {
@@ -380,13 +504,35 @@ async function loadProfile() {
         });
       }
     }
-    for (const g of completedGames.slice(0, 6)) {
+    if (lastAch?.platform === "xbox") {
       achievements.push({
-        id: `done-${g.id}`,
-        kind: "completed",
-        title: g.name,
-        subtitle: "Bu oyunu bitirdi",
-        cover: g.cover,
+        id: `xbox-last-${lastAch.gameId}-${lastAch.unlockedAt}`,
+        kind: "xbox",
+        title: lastAch.name,
+        subtitle: [
+          lastAch.gameName,
+          formatAchWhen(lastAch.unlockedAt),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        cover: lastAch.icon,
+        unlockedAt: lastAch.unlockedAt,
+      });
+    }
+    // Steam: eski “bitirme” kartları yok — son başarımlar Steam API’den gelir
+    if (lastAch?.platform === "steam") {
+      achievements.push({
+        id: `steam-last-${lastAch.gameId}-${lastAch.unlockedAt}`,
+        kind: "steam",
+        title: lastAch.name,
+        subtitle: [
+          lastAch.gameName,
+          formatAchWhen(lastAch.unlockedAt),
+        ]
+          .filter(Boolean)
+          .join(" · "),
+        cover: lastAch.icon,
+        unlockedAt: lastAch.unlockedAt,
       });
     }
 
@@ -413,7 +559,7 @@ async function loadProfile() {
       currentGames,
       completedGames,
       achievements,
-      lastAchievement: parseLastAchievement(data.lastAchievement),
+      lastAchievement: lastAch,
     };
 
     platformTab.value = defaultPlatform.value || "steam";
@@ -421,6 +567,7 @@ async function loadProfile() {
     steamNowAppId.value = null;
     steamPersona.value = null;
     steamRecent.value = [];
+    steamAchProgress.value = null;
     steamError.value = "";
 
     if (meUid.value && meUid.value !== uid) {
@@ -444,11 +591,137 @@ async function loadProfile() {
   }
 }
 
+/** Son oynanan oyunlardan en yeni bireysel başarımları çek */
+async function loadSteamRecentAchievements(
+  steamId: string,
+  games: SteamRecentRow[]
+) {
+  if (!profile.value || !games.length) return;
+  const targets = games.slice(0, 4);
+  type Hit = {
+    id: string;
+    title: string;
+    gameName: string;
+    icon: string | null;
+    unlockTime: number;
+  };
+  const hits: Hit[] = [];
+
+  await Promise.all(
+    targets.map(async (g) => {
+      try {
+        const res = await $fetch<{
+          success?: boolean;
+          data?: {
+            gameName?: string | null;
+            achievements?: Array<{
+              apiName: string;
+              achieved: boolean;
+              unlockTime: number;
+              displayName: string;
+              icon: string | null;
+            }>;
+          } | null;
+        }>("/api/steam/player-achievements", {
+          query: { steamId, appId: g.appId },
+        });
+        if (!res?.success || !res.data?.achievements?.length) return;
+        const gameName = String(res.data.gameName || g.name || "Steam").trim();
+        for (const a of res.data.achievements) {
+          if (!a.achieved || !a.unlockTime) continue;
+          hits.push({
+            id: `steam-${g.appId}-${a.apiName}`,
+            title: String(a.displayName || a.apiName).trim(),
+            gameName,
+            icon: a.icon || g.iconUrl || null,
+            unlockTime: Number(a.unlockTime) || 0,
+          });
+        }
+      } catch {
+        /* tek oyun */
+      }
+    })
+  );
+
+  if (!hits.length || !profile.value) return;
+
+  hits.sort((a, b) => b.unlockTime - a.unlockTime);
+  const recentRows: ProfileAchievement[] = hits.slice(0, 8).map((h) => {
+    const unlockedAt = new Date(h.unlockTime * 1000).toISOString();
+    return {
+      id: h.id,
+      kind: "steam" as const,
+      title: h.title,
+      subtitle: [h.gameName, formatAchWhen(unlockedAt)].filter(Boolean).join(" · "),
+      cover: h.icon,
+      unlockedAt,
+    };
+  });
+
+  const keep = (profile.value.achievements || []).filter(
+    (a) => a.kind !== "steam"
+  );
+  // lastAchievement seed’i varsa ve listede yoksa üste ekle
+  const ids = new Set(recentRows.map((r) => r.id));
+  const seed = (profile.value.achievements || []).filter(
+    (a) =>
+      a.kind === "steam" &&
+      a.id.startsWith("steam-last-") &&
+      !ids.has(a.id) &&
+      !recentRows.some(
+        (r) =>
+          r.title === a.title &&
+          r.unlockedAt === a.unlockedAt
+      )
+  );
+  profile.value = {
+    ...profile.value,
+    achievements: [...keep, ...recentRows, ...seed],
+  };
+}
+
+async function loadSteamAchProgress(steamId: string, game: SteamRecentRow) {
+  steamAchProgressLoading.value = true;
+  steamAchProgress.value = null;
+  try {
+    const res = await $fetch<{
+      success?: boolean;
+      data?: {
+        gameName?: string | null;
+        unlocked?: number;
+        total?: number;
+        completionPct?: number;
+      } | null;
+    }>("/api/steam/player-achievements", {
+      query: {
+        steamId,
+        appId: game.appId,
+        summary: "1",
+      },
+    });
+    const total = Number(res?.data?.total || 0);
+    const unlocked = Number(res?.data?.unlocked || 0);
+    if (!res?.success || !total) return;
+    steamAchProgress.value = {
+      appId: game.appId,
+      gameName: String(res.data?.gameName || game.name || "Steam").trim(),
+      unlocked,
+      total,
+      completionPct: Number(res.data?.completionPct ?? 0),
+    };
+  } catch {
+    steamAchProgress.value = null;
+  } finally {
+    steamAchProgressLoading.value = false;
+  }
+}
+
 async function loadSteamActivity(steamId: string) {
   const id = String(steamId || "").trim();
   if (!/^\d{17}$/.test(id)) return;
   steamLoading.value = true;
   steamError.value = "";
+  steamAchProgress.value = null;
   try {
     const [sum, recent] = await Promise.all([
       $fetch<{
@@ -498,10 +771,19 @@ async function loadSteamActivity(steamId: string) {
         /* CDN / icon yedekleri kalır */
       }
     }
+    // Canlı oyun yoksa: son oynanan oyunun başarım progress’i
+    if (!steamNowPlaying.value && steamRecent.value[0]) {
+      void loadSteamAchProgress(id, steamRecent.value[0]);
+    }
+    // Başarımlar: son oynanan oyunlardan en yeni unlock’lar
+    if (steamRecent.value.length) {
+      void loadSteamRecentAchievements(id, steamRecent.value);
+    }
   } catch (e: any) {
     steamError.value =
       e?.data?.message || e?.message || "Steam aktivitesi alınamadı";
     steamRecent.value = [];
+    steamAchProgress.value = null;
   } finally {
     steamLoading.value = false;
   }
@@ -536,6 +818,17 @@ function steamRecentCandidates(g: SteamRecentRow): string[] {
   return [...new Set(list)];
 }
 
+/** Dikey kartlar için library kapak önce */
+function steamPortraitCandidates(g: SteamRecentRow): string[] {
+  const id = g.appId;
+  const portrait = [
+    `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${id}/library_600x900.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900.jpg`,
+    `https://cdn.cloudflare.steamstatic.com/steam/apps/${id}/library_600x900_2x.jpg`,
+  ];
+  return [...new Set([...portrait, ...steamRecentCandidates(g)].filter(Boolean))];
+}
+
 function steamRecentCover(g: SteamRecentRow) {
   const id = `st-${g.appId}`;
   const list = steamRecentCandidates(g);
@@ -562,12 +855,11 @@ const profileGameShelf = computed(() => {
     return {
       source: "steam" as const,
       title: "Son 2 haftada oynadığı oyunlar",
-      lead: "Steam’den — şu an oyunda olması gerekmez.",
       items: recent.slice(0, 8).map((g) => ({
         id: String(g.appId),
         name: g.name,
-        cover: steamRecentCandidates(g)[0] || "",
-        coverCandidates: steamRecentCandidates(g),
+        cover: steamPortraitCandidates(g)[0] || "",
+        coverCandidates: steamPortraitCandidates(g),
       })),
     };
   }
@@ -576,14 +868,12 @@ const profileGameShelf = computed(() => {
     return {
       source: "list" as const,
       title: "Oynama listesi",
-      lead: "Panelde ekledikleri — şu an canlı oynuyor demek değil.",
       items: list,
     };
   }
   return {
     source: "none" as const,
     title: "",
-    lead: "",
     items: [] as ProfileGame[],
   };
 });
@@ -841,259 +1131,267 @@ watch(
           <article
             class="oprof__last-ach-card"
             :data-plat="profile.lastAchievement.platform"
+            :data-medal="profile.lastAchievement.trophyType || undefined"
+            :style="
+              profile.lastAchievement.trophyType
+                ? {
+                    '--ach-accent': trophyTypeColor(
+                      profile.lastAchievement.trophyType
+                    ),
+                  }
+                : undefined
+            "
           >
-            <img
-              v-if="profile.lastAchievement.icon"
-              :src="profile.lastAchievement.icon"
-              alt=""
-              class="oprof__last-ach-icon"
-              referrerpolicy="no-referrer"
-            />
-            <span
-              v-else
-              class="oprof__last-ach-icon oprof__last-ach-icon--fb"
-              aria-hidden="true"
-            >
-              <v-icon icon="mdi-trophy" size="26" />
-            </span>
-            <div>
-              <span class="oprof__last-ach-plat">
-                {{
-                  profile.lastAchievement.platform === "steam"
-                    ? "Steam"
-                    : profile.lastAchievement.platform === "psn"
-                      ? "PlayStation"
-                      : "Xbox"
-                }}
+            <div class="oprof__last-ach-main">
+              <img
+                v-if="profile.lastAchievement.icon"
+                :src="profile.lastAchievement.icon"
+                alt=""
+                class="oprof__last-ach-icon"
+                referrerpolicy="no-referrer"
+              />
+              <span
+                v-else
+                class="oprof__last-ach-icon oprof__last-ach-icon--fb"
+                aria-hidden="true"
+              >
+                <v-icon icon="mdi-trophy" size="26" />
               </span>
-              <strong>{{ profile.lastAchievement.name }}</strong>
-              <p>{{ profile.lastAchievement.gameName }}</p>
-              <time :datetime="profile.lastAchievement.unlockedAt">
-                {{
-                  new Date(
-                    profile.lastAchievement.unlockedAt
-                  ).toLocaleString("tr-TR", {
-                    day: "numeric",
-                    month: "short",
-                    year: "numeric",
-                    hour: "2-digit",
-                    minute: "2-digit",
-                  })
-                }}
-              </time>
+              <div class="oprof__last-ach-body">
+                <div class="oprof__last-ach-title-row">
+                  <strong>{{ profile.lastAchievement.name }}</strong>
+                  <v-icon
+                    icon="mdi-check-circle"
+                    size="18"
+                    color="#69f0ae"
+                  />
+                </div>
+                <div class="oprof__last-ach-meta">
+                  <span
+                    v-if="profile.lastAchievement.trophyType"
+                    class="oprof__last-ach-medal"
+                    :style="{
+                      color: trophyTypeColor(
+                        profile.lastAchievement.trophyType
+                      ),
+                    }"
+                  >
+                    <v-icon icon="mdi-trophy" size="14" />
+                    {{
+                      lastAchMedalLabel(profile.lastAchievement.trophyType)
+                    }}
+                  </span>
+                  <span class="oprof__last-ach-plat">
+                    <v-icon
+                      :icon="
+                        profile.lastAchievement.platform === 'steam'
+                          ? 'mdi-steam'
+                          : profile.lastAchievement.platform === 'psn'
+                            ? 'mdi-sony-playstation'
+                            : 'mdi-microsoft-xbox'
+                      "
+                      size="14"
+                    />
+                    {{
+                      profile.lastAchievement.platform === "steam"
+                        ? "Steam"
+                        : profile.lastAchievement.platform === "psn"
+                          ? "PlayStation"
+                          : "Xbox"
+                    }}
+                  </span>
+                  <span class="oprof__last-ach-game">{{
+                    profile.lastAchievement.gameName
+                  }}</span>
+                </div>
+                <time
+                  class="oprof__last-ach-when"
+                  :datetime="profile.lastAchievement.unlockedAt"
+                >
+                  <v-icon icon="mdi-calendar-check" size="13" />
+                  {{
+                    new Date(
+                      profile.lastAchievement.unlockedAt
+                    ).toLocaleString("tr-TR", {
+                      day: "numeric",
+                      month: "short",
+                      year: "numeric",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })
+                  }}
+                </time>
+              </div>
             </div>
+            <aside class="oprof__last-ach-side" aria-label="Başarım detayı">
+              <div class="oprof__last-ach-side-medal">
+                <v-icon icon="mdi-trophy" size="22" />
+                <em>{{
+                  lastAchMedalLabel(profile.lastAchievement.trophyType)
+                }}</em>
+              </div>
+              <p
+                v-if="profile.lastAchievement.description"
+                class="oprof__last-ach-side-desc"
+              >
+                {{ profile.lastAchievement.description }}
+              </p>
+              <p v-else class="oprof__last-ach-side-desc">
+                {{ profile.lastAchievement.gameName }}
+              </p>
+            </aside>
           </article>
         </section>
 
         <section
-          v-if="linkedPlatforms.length"
+          v-if="activityVisible"
           class="oprof__section oprof__activity"
         >
           <h2>Aktivite</h2>
+          <div class="oprof__act">
+            <article v-if="steamNowPlaying" class="oprof__now">
+              <img
+                v-if="steamNowCover"
+                :key="`now-${coverFailIndex['steam-now'] || 0}`"
+                :src="steamNowCover"
+                alt=""
+                class="oprof__now-cover"
+                loading="lazy"
+                @error="onSteamNowCoverError"
+              />
+              <span
+                v-else
+                class="oprof__now-cover oprof__cover-ph"
+                aria-hidden="true"
+              >
+                <v-icon icon="mdi-gamepad-variant-outline" size="28" />
+              </span>
+              <div>
+                <span class="oprof__now-live">Şu an oynuyor</span>
+                <strong>{{ steamNowPlaying }}</strong>
+                <p v-if="steamPersona">{{ steamPersona }}</p>
+              </div>
+            </article>
 
-          <!-- Steam -->
-          <div v-if="platformTab === 'steam' && profile.steamId" class="oprof__act">
-            <div v-if="steamLoading" class="oprof__act-loading">
+            <article
+              v-else-if="lastAchGameProgress"
+              class="oprof__ach-progress"
+              :data-plat="lastAchGameProgress.platform"
+            >
+              <img
+                v-if="lastAchGameProgress.cover"
+                :src="lastAchGameProgress.cover"
+                :alt="lastAchGameProgress.gameName"
+                class="oprof__ach-progress-cover oprof__ach-progress-cover--sq"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
+              <span
+                v-else
+                class="oprof__ach-progress-cover oprof__ach-progress-cover--sq oprof__cover-ph"
+                aria-hidden="true"
+              >
+                <v-icon icon="mdi-trophy-outline" size="28" />
+              </span>
+              <div class="oprof__ach-progress-body">
+                <span class="oprof__ach-progress-label">
+                  <v-icon
+                    :icon="activityPlatformIcon(lastAchGameProgress.platform)"
+                    size="14"
+                  />
+                  {{ activityPlatformLabel(lastAchGameProgress.platform) }}
+                  · başarım durumu
+                </span>
+                <strong>{{ lastAchGameProgress.gameName }}</strong>
+                <p>
+                  Kupaların
+                  <b>%{{ lastAchGameProgress.completionPct }}</b>’ini kaptı
+                  <span class="oprof__ach-progress-count">
+                    ({{ lastAchGameProgress.unlocked }}/{{
+                      lastAchGameProgress.total
+                    }})
+                  </span>
+                </p>
+                <div
+                  class="oprof__ach-progress-bar"
+                  role="progressbar"
+                  :aria-valuenow="lastAchGameProgress.completionPct"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  <i
+                    :style="{
+                      width: `${Math.min(100, lastAchGameProgress.completionPct)}%`,
+                    }"
+                  />
+                </div>
+              </div>
+            </article>
+
+            <article
+              v-else-if="steamAchProgress"
+              class="oprof__ach-progress"
+              data-plat="steam"
+            >
+              <img
+                v-if="steamProgressGame && steamRecentCover(steamProgressGame)"
+                :key="`achp-${steamAchProgress.appId}-${coverFailIndex[`st-${steamAchProgress.appId}`] || 0}`"
+                :src="steamRecentCover(steamProgressGame)"
+                :alt="steamAchProgress.gameName"
+                class="oprof__ach-progress-cover"
+                loading="lazy"
+                @error="onSteamRecentCoverError(steamProgressGame)"
+              />
+              <span
+                v-else
+                class="oprof__ach-progress-cover oprof__cover-ph"
+                aria-hidden="true"
+              >
+                <v-icon icon="mdi-trophy-outline" size="28" />
+              </span>
+              <div class="oprof__ach-progress-body">
+                <span class="oprof__ach-progress-label">
+                  <v-icon icon="mdi-steam" size="14" />
+                  Steam · başarım durumu
+                </span>
+                <strong>{{ steamAchProgress.gameName }}</strong>
+                <p>
+                  Başarımların
+                  <b>%{{ steamAchProgress.completionPct }}</b>’ini kaptı
+                  <span class="oprof__ach-progress-count">
+                    ({{ steamAchProgress.unlocked }}/{{
+                      steamAchProgress.total
+                    }})
+                  </span>
+                </p>
+                <div
+                  class="oprof__ach-progress-bar"
+                  role="progressbar"
+                  :aria-valuenow="steamAchProgress.completionPct"
+                  aria-valuemin="0"
+                  aria-valuemax="100"
+                >
+                  <i
+                    :style="{
+                      width: `${Math.min(100, steamAchProgress.completionPct)}%`,
+                    }"
+                  />
+                </div>
+              </div>
+            </article>
+
+            <p
+              v-else-if="steamAchProgressLoading"
+              class="oprof__act-loading"
+            >
               <v-progress-circular
                 indeterminate
                 color="#66c0f4"
-                size="28"
+                size="22"
                 width="3"
               />
-              <span>Steam aktivitesi yükleniyor…</span>
-            </div>
-            <p v-else-if="steamError" class="oprof__act-empty">{{ steamError }}</p>
-            <template v-else>
-              <article v-if="steamNowPlaying" class="oprof__now">
-                <img
-                  v-if="steamNowCover"
-                  :key="`now-${coverFailIndex['steam-now'] || 0}`"
-                  :src="steamNowCover"
-                  alt=""
-                  class="oprof__now-cover"
-                  loading="lazy"
-                  @error="onSteamNowCoverError"
-                />
-                <span
-                  v-else
-                  class="oprof__now-cover oprof__cover-ph"
-                  aria-hidden="true"
-                >
-                  <v-icon icon="mdi-gamepad-variant-outline" size="28" />
-                </span>
-                <div>
-                  <span class="oprof__now-live">Şu an oynuyor</span>
-                  <strong>{{ steamNowPlaying }}</strong>
-                  <p v-if="steamPersona">{{ steamPersona }}</p>
-                </div>
-              </article>
-              <p v-else class="oprof__act-empty">
-                Şu an Steam’de oyun oynamıyor (veya profil gizli).
-              </p>
-
-              <h3 v-if="steamRecent.length" class="oprof__act-h3">
-                Son 2 haftada oynadığı oyunlar
-              </h3>
-              <div v-if="steamRecent.length" class="oprof__act-grid">
-                <article
-                  v-for="g in steamRecent"
-                  :key="`st-${g.appId}`"
-                  class="oprof__act-game"
-                >
-                  <img
-                    v-if="steamRecentCover(g)"
-                    :key="`st-img-${g.appId}-${coverFailIndex[`st-${g.appId}`] || 0}`"
-                    :src="steamRecentCover(g)"
-                    :alt="g.name"
-                    loading="lazy"
-                    @error="onSteamRecentCoverError(g)"
-                  />
-                  <span
-                    v-else
-                    class="oprof__cover-ph"
-                    aria-hidden="true"
-                  >
-                    <v-icon icon="mdi-gamepad-variant-outline" size="22" />
-                  </span>
-                  <div>
-                    <strong>{{ g.name }}</strong>
-                    <span>
-                      {{ formatPlayHours(g.playtime2WeeksMin) }}
-                      · toplam {{ formatPlayHours(g.playtimeForeverMin) }}
-                    </span>
-                  </div>
-                </article>
-              </div>
-              <p
-                v-else-if="!steamLoading"
-                class="oprof__act-empty"
-              >
-                Son oynanan Steam oyunu yok veya profil gizli.
-              </p>
-            </template>
-          </div>
-
-          <!-- PlayStation -->
-          <div v-else-if="platformTab === 'psn'" class="oprof__act">
-            <div class="oprof__act-meta">
-              <span class="oprof__act-chip oprof__act-chip--psn">
-                <v-icon icon="mdi-sony-playstation" size="15" />
-                {{ profile.psnOnlineId }}
-              </span>
-              <span v-if="profile.psnTrophyLevel" class="oprof__act-chip">
-                Seviye {{ profile.psnTrophyLevel }}
-              </span>
-              <span v-if="profile.psnTrophyTotal" class="oprof__act-chip">
-                {{ profile.psnTrophyTotal }} kupa
-              </span>
-            </div>
-            <p class="oprof__act-note">
-              PlayStation canlı aktivitesi herkese açık API ile gelmiyor —
-              panel listelerindeki bitirmeler aşağıda.
+              <span>Başarım ilerlemesi yükleniyor…</span>
             </p>
-            <div
-              v-if="profile.completedGames.length"
-              class="oprof__act-grid"
-            >
-              <article
-                v-for="g in profile.completedGames.slice(0, 6)"
-                :key="`psn-${g.id}`"
-                class="oprof__act-game"
-              >
-                <img
-                  :src="coverSrc(g)"
-                  :alt="g.name"
-                  loading="lazy"
-                  @error="onCoverError(g)"
-                />
-                <div>
-                  <strong>{{ g.name }}</strong>
-                  <span>Bitirdi</span>
-                </div>
-              </article>
-            </div>
-            <p v-else class="oprof__act-empty">Henüz bitirme kaydı yok.</p>
-          </div>
-
-          <!-- Xbox -->
-          <div v-else-if="platformTab === 'xbox'" class="oprof__act">
-            <div class="oprof__act-meta">
-              <span class="oprof__act-chip oprof__act-chip--xbox">
-                <v-icon icon="mdi-microsoft-xbox" size="15" />
-                {{ profile.xboxGamertag }}
-              </span>
-              <span
-                v-if="profile.xboxGamerscore != null"
-                class="oprof__act-chip"
-              >
-                {{ profile.xboxGamerscore.toLocaleString("tr-TR") }} GS
-              </span>
-            </div>
-            <template v-if="profile.xboxShowcase.length">
-              <h3 class="oprof__act-h3">Başarım ilerlemesi</h3>
-              <div class="oprof__act-grid">
-                <article
-                  v-for="t in profile.xboxShowcase"
-                  :key="`xb-${t.titleId}`"
-                  class="oprof__act-game"
-                >
-                  <img
-                    v-if="t.image"
-                    :src="t.image"
-                    :alt="t.name"
-                    loading="lazy"
-                  />
-                  <div>
-                    <strong>{{ t.name }}</strong>
-                    <span>
-                      %{{ Math.round(t.progressPercentage) }}
-                      ·
-                      {{ t.currentGamerscore.toLocaleString("tr-TR") }}
-                      <template v-if="t.totalGamerscore">
-                        / {{ t.totalGamerscore.toLocaleString("tr-TR") }}
-                      </template>
-                      GS
-                    </span>
-                    <div
-                      class="oprof__xb-bar"
-                      :aria-valuenow="t.progressPercentage"
-                      aria-valuemin="0"
-                      aria-valuemax="100"
-                      role="progressbar"
-                    >
-                      <i
-                        :style="{
-                          width: `${Math.min(100, t.progressPercentage)}%`,
-                        }"
-                      />
-                    </div>
-                  </div>
-                </article>
-              </div>
-            </template>
-            <p v-else class="oprof__act-note">
-              Xbox oyun başarımları henüz paylaşılmamış. Oyuncu Xbox panelini
-              bir kez açınca burada görünür.
-            </p>
-          </div>
-
-          <!-- YouTube -->
-          <div v-else-if="platformTab === 'youtube'" class="oprof__act">
-            <div class="oprof__act-meta">
-              <span class="oprof__act-chip oprof__act-chip--yt">
-                <v-icon icon="mdi-youtube" size="15" />
-                YouTube bağlı
-              </span>
-            </div>
-            <a
-              class="oprof__btn oprof__btn--ok"
-              :href="`https://www.youtube.com/channel/${profile.youtubeChannelId}`"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              <v-icon icon="mdi-open-in-new" size="16" />
-              Kanalı aç
-            </a>
           </div>
         </section>
 
@@ -1101,28 +1399,55 @@ watch(
           v-if="visibleAchievements.length"
           class="oprof__section"
         >
-          <h2>Başarımlar</h2>
+          <h2>
+            {{
+              platformTab === "steam"
+                ? "Son başarımlar"
+                : "Başarımlar"
+            }}
+          </h2>
+          <p
+            v-if="platformTab === 'steam'"
+            class="oprof__section-lead"
+          >
+            Son oynadığı oyunlarda kazandığı başarımlar.
+          </p>
           <div class="oprof__achs">
             <article
               v-for="a in visibleAchievements"
               :key="a.id"
               class="oprof__ach"
+              :class="{ 'oprof__ach--wide': a.wide }"
               :data-kind="a.kind"
             >
+              <div
+                v-if="a.wide && a.cover"
+                class="oprof__ach-banner"
+                :style="{ backgroundImage: `url(${a.cover})` }"
+                aria-hidden="true"
+              />
               <img
                 v-if="a.cover"
                 :src="a.cover"
                 alt=""
                 class="oprof__ach-cover"
                 loading="lazy"
+                referrerpolicy="no-referrer"
               />
+              <span
+                v-else
+                class="oprof__ach-cover oprof__cover-ph"
+                aria-hidden="true"
+              >
+                <v-icon icon="mdi-trophy" size="22" />
+              </span>
               <div class="oprof__ach-body">
                 <span class="oprof__ach-tag">{{
                   a.kind === "psn"
                     ? "PSN"
                     : a.kind === "xbox"
                       ? "Xbox"
-                      : "Bitirme"
+                      : "Steam"
                 }}</span>
                 <strong>{{ a.title }}</strong>
                 <p>{{ a.subtitle }}</p>
@@ -1136,9 +1461,6 @@ watch(
           class="oprof__section"
         >
           <h2>{{ profileGameShelf.title }}</h2>
-          <p v-if="profileGameShelf.lead" class="oprof__section-lead">
-            {{ profileGameShelf.lead }}
-          </p>
           <div class="oprof__games">
             <article
               v-for="g in profileGameShelf.items"
@@ -1169,9 +1491,6 @@ watch(
           class="oprof__section"
         >
           <h2>Oynama listesi</h2>
-          <p class="oprof__section-lead">
-            Panelde ekledikleri — şu an canlı oynuyor demek değil.
-          </p>
           <div class="oprof__games">
             <article
               v-for="g in profile.currentGames"
@@ -1659,32 +1978,51 @@ watch(
 }
 
 .oprof__last-ach-card {
+  --ach-accent: #fbbf24;
+  --ach-soft: rgba(251, 191, 36, 0.22);
   display: grid;
-  grid-template-columns: 4rem minmax(0, 1fr);
-  gap: 0.85rem;
-  align-items: center;
-  padding: 0.9rem 1rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  overflow: hidden;
   border-radius: 1rem;
-  border: 1px solid rgba(251, 191, 36, 0.28);
+  border: 1px solid color-mix(in srgb, var(--ach-accent) 32%, var(--line));
   background:
-    radial-gradient(
-      90% 80% at 0% 0%,
-      rgba(251, 191, 36, 0.1),
-      transparent 55%
-    ),
-    rgba(8, 12, 20, 0.72);
+    linear-gradient(
+      105deg,
+      color-mix(in srgb, var(--panel-card, #101824) 92%, transparent) 0%,
+      color-mix(in srgb, var(--ach-accent) 8%, transparent) 100%
+    );
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ach-accent) 12%, transparent);
 }
 
 .oprof__last-ach-card[data-plat="steam"] {
-  border-color: rgba(102, 192, 244, 0.35);
+  --ach-accent: #66c0f4;
+  --ach-soft: rgba(102, 192, 244, 0.22);
 }
 
 .oprof__last-ach-card[data-plat="psn"] {
-  border-color: rgba(94, 179, 255, 0.35);
+  --ach-accent: #5eb3ff;
+  --ach-soft: rgba(0, 112, 209, 0.22);
 }
 
 .oprof__last-ach-card[data-plat="xbox"] {
-  border-color: rgba(52, 211, 153, 0.35);
+  --ach-accent: #34d399;
+  --ach-soft: rgba(52, 211, 153, 0.22);
+}
+
+@media (min-width: 560px) {
+  .oprof__last-ach-card {
+    grid-template-columns: minmax(0, 1.2fr) minmax(7.5rem, 0.8fr);
+  }
+}
+
+.oprof__last-ach-main {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.85rem;
+  align-items: start;
+  padding: 0.95rem 1rem;
+  min-width: 0;
 }
 
 .oprof__last-ach-icon {
@@ -1692,46 +2030,252 @@ watch(
   height: 4rem;
   border-radius: 0.8rem;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--panel-card, #0a0f18) 90%, #000);
 }
 
 .oprof__last-ach-icon--fb {
   display: grid;
   place-items: center;
-  color: #fbbf24;
-  background: rgba(251, 191, 36, 0.12);
+  color: var(--ach-accent);
+  background: color-mix(in srgb, var(--ach-accent) 14%, transparent);
 }
 
-.oprof__last-ach-plat {
-  display: block;
-  font-size: 0.68rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
+.oprof__last-ach-body {
+  min-width: 0;
 }
 
-.oprof__last-ach-card strong {
+.oprof__last-ach-title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.45rem;
+}
+
+.oprof__last-ach-title-row strong {
   display: block;
-  margin-top: 0.2rem;
   font-size: 1rem;
   font-weight: 850;
   letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ink);
 }
 
-.oprof__last-ach-card p {
-  margin: 0.2rem 0 0;
+.oprof__last-ach-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 0.22rem;
+  margin-top: 0.4rem;
+}
+
+.oprof__last-ach-medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.oprof__last-ach-plat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: var(--muted);
+}
+
+.oprof__last-ach-card[data-plat="psn"]:not([data-medal]) .oprof__last-ach-plat {
+  color: var(--ach-accent);
+  font-size: 0.78rem;
+  font-weight: 850;
+}
+
+.oprof__last-ach-game {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--muted);
+  line-height: 1.3;
+}
+
+.oprof__last-ach-when {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  margin-top: 0.4rem;
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: #69f0ae;
+}
+
+.oprof__last-ach-side {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.45rem;
+  padding: 0.9rem 1rem;
+  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
+  background:
+    repeating-linear-gradient(
+      -32deg,
+      transparent,
+      transparent 7px,
+      color-mix(in srgb, var(--ach-accent) 9%, transparent) 7px,
+      color-mix(in srgb, var(--ach-accent) 9%, transparent) 14px
+    ),
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--ach-accent) 14%, transparent) 0%,
+      color-mix(in srgb, var(--panel-card, #0c121a) 55%, transparent) 100%
+    );
+  min-width: 0;
+}
+
+@media (min-width: 560px) {
+  .oprof__last-ach-side {
+    border-top: 0;
+    border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  }
+}
+
+.oprof__last-ach-side-medal {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: var(--ach-accent);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+}
+
+.oprof__last-ach-side-medal em {
+  font-style: normal;
+  font-size: 0.92rem;
+}
+
+.oprof__last-ach-side-desc {
+  margin: 0;
+  color: var(--ink);
+  font-size: 0.8rem;
+  font-weight: 650;
+  line-height: 1.4;
+  opacity: 0.88;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.oprof__ach-progress {
+  display: flex;
+  gap: 0.75rem;
+  align-items: stretch;
+  padding: 0.65rem;
+  border-radius: 0.9rem;
+  border: 1px solid color-mix(in srgb, #66c0f4 35%, var(--line));
+  background: color-mix(in srgb, #66c0f4 8%, transparent);
+  overflow: hidden;
+}
+
+.oprof__ach-progress-cover {
+  width: 9.5rem;
+  max-width: 42%;
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  border-radius: 0.55rem;
+  flex-shrink: 0;
+}
+
+.oprof__ach-progress-cover--sq {
+  width: 4.5rem;
+  max-width: none;
+  aspect-ratio: 1;
+  border-radius: 0.75rem;
+}
+
+.oprof__ach-progress[data-plat="psn"] {
+  border-color: color-mix(in srgb, #5eb3ff 38%, var(--line));
+  background: color-mix(in srgb, #0070d1 10%, transparent);
+}
+
+.oprof__ach-progress[data-plat="psn"] .oprof__ach-progress-label {
+  color: #93c5fd;
+}
+
+.oprof__ach-progress[data-plat="psn"] .oprof__ach-progress-bar > i {
+  background: linear-gradient(90deg, #003087, #5eb3ff);
+}
+
+.oprof__ach-progress[data-plat="xbox"] {
+  border-color: color-mix(in srgb, #34d399 38%, var(--line));
+  background: color-mix(in srgb, #107c10 10%, transparent);
+}
+
+.oprof__ach-progress[data-plat="xbox"] .oprof__ach-progress-label {
+  color: #9ae69a;
+}
+
+.oprof__ach-progress[data-plat="xbox"] .oprof__ach-progress-bar > i {
+  background: linear-gradient(90deg, #107c10, #52b043);
+}
+
+.oprof__ach-progress-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 0.2rem;
+  min-width: 0;
+  flex: 1;
+}
+
+.oprof__ach-progress-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.68rem;
+  font-weight: 850;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #66c0f4;
+}
+
+.oprof__ach-progress-body strong {
+  font-size: 1rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.oprof__ach-progress-body p {
+  margin: 0;
   font-size: 0.82rem;
   font-weight: 650;
   color: var(--muted);
+  line-height: 1.35;
 }
 
-.oprof__last-ach-card time {
-  display: block;
+.oprof__ach-progress-body p b {
+  color: var(--ink);
+  font-weight: 850;
+}
+
+.oprof__ach-progress-count {
+  opacity: 0.85;
+}
+
+.oprof__ach-progress-bar {
   margin-top: 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--muted);
+  height: 0.38rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 10%, transparent);
+  overflow: hidden;
+}
+
+.oprof__ach-progress-bar > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #1b2838, #66c0f4);
 }
 
 .oprof__btn {
@@ -1811,6 +2355,7 @@ watch(
 }
 
 .oprof__ach {
+  position: relative;
   display: flex;
   gap: 0.75rem;
   align-items: center;
@@ -1819,6 +2364,36 @@ watch(
   border-radius: 0.95rem;
   border: 1px solid var(--line);
   background: rgba(8, 12, 20, 0.72);
+  overflow: hidden;
+}
+
+.oprof__ach--wide {
+  grid-column: 1 / -1;
+  min-height: 5.5rem;
+  padding: 1rem 1.05rem;
+  gap: 0.95rem;
+}
+
+.oprof__ach-banner {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: center;
+  opacity: 0.22;
+  filter: saturate(1.05) blur(0.5px);
+  pointer-events: none;
+}
+
+.oprof__ach-banner::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    rgba(8, 12, 20, 0.92) 0%,
+    rgba(8, 12, 20, 0.72) 45%,
+    rgba(8, 12, 20, 0.45) 100%
+  );
 }
 
 .oprof__ach[data-kind="psn"] {
@@ -1828,13 +2403,37 @@ watch(
     rgba(8, 12, 20, 0.72);
 }
 
+.oprof__ach[data-kind="steam"] {
+  border-color: rgba(102, 192, 244, 0.35);
+  background:
+    radial-gradient(120% 80% at 0% 0%, rgba(102, 192, 244, 0.12), transparent 55%),
+    rgba(8, 12, 20, 0.72);
+}
+
 .oprof__ach-cover {
+  position: relative;
+  z-index: 1;
   width: 3.5rem;
   height: 3.5rem;
   object-fit: cover;
   border-radius: 0.55rem;
   border: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
+}
+
+.oprof__ach--wide .oprof__ach-cover {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 0.75rem;
+}
+
+.oprof__ach--wide .oprof__ach-body {
+  position: relative;
+  z-index: 1;
+}
+
+.oprof__ach--wide .oprof__ach-body strong {
+  font-size: 1.05rem;
 }
 
 .oprof__ach-body {
@@ -1860,6 +2459,12 @@ watch(
   background: rgba(96, 165, 250, 0.1);
 }
 
+.oprof__ach[data-kind="steam"] .oprof__ach-tag {
+  color: #9fd4ff;
+  border-color: rgba(102, 192, 244, 0.4);
+  background: rgba(102, 192, 244, 0.12);
+}
+
 .oprof__ach-body strong {
   display: block;
   font-size: 0.88rem;
@@ -1878,33 +2483,44 @@ watch(
 
 .oprof__games {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 0.65rem;
+  grid-template-columns: repeat(auto-fill, minmax(7.25rem, 1fr));
+  gap: 0.75rem;
+}
+
+@media (min-width: 720px) {
+  .oprof__games {
+    grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr));
+  }
 }
 
 .oprof__game {
   display: flex;
   flex-direction: column;
-  gap: 0.35rem;
+  gap: 0.4rem;
   min-width: 0;
 }
 
 .oprof__game img,
 .oprof__game .oprof__cover-ph--lg {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 2 / 3;
   object-fit: cover;
-  border-radius: 0.55rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  object-position: center top;
+  border-radius: 0.7rem;
+  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
+  background: color-mix(in srgb, var(--panel-card, #0a1018) 90%, #000);
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
 }
 
 .oprof__game span {
-  font-size: 0.75rem;
-  font-weight: 700;
+  font-size: 0.74rem;
+  font-weight: 750;
   color: var(--muted);
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .oprof__toast {

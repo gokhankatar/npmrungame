@@ -11,7 +11,12 @@ import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
 import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
-import { DISCOVER_FEED_PREVIEW } from "~/utils/discoverFeed";
+import PanelLastAchievement from "~/components/panel/PanelLastAchievement.vue";
+import {
+  DISCOVER_FEED_PREVIEW,
+  discoverFeedHasMore,
+  pickDiscoverFeedPreview,
+} from "~/utils/discoverFeed";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 import { playerCardTitleKey } from "~/utils/playerCardTitle";
 
@@ -328,9 +333,23 @@ function formatLibValue(cents: number) {
 }
 
 const feedPreview = computed(() =>
-  feed.value.slice(0, DISCOVER_FEED_PREVIEW)
+  pickDiscoverFeedPreview(feed.value, DISCOVER_FEED_PREVIEW)
 );
-const feedHasMore = computed(() => feed.value.length > DISCOVER_FEED_PREVIEW);
+const feedHasMore = computed(() =>
+  discoverFeedHasMore(feed.value, DISCOVER_FEED_PREVIEW)
+);
+
+/** Giriş yapan kullanıcının platform başarımlarını tara → akış dolsun */
+let achSyncBusy = false;
+async function onAchievementsSynced(count: number) {
+  if (achSyncBusy || count <= 0) return;
+  achSyncBusy = true;
+  try {
+    await loadDiscover({ silent: true });
+  } finally {
+    achSyncBusy = false;
+  }
+}
 
 function showToast(msg: string) {
   toast.value = msg;
@@ -406,13 +425,17 @@ async function onModAction(
   }
 }
 
-onMounted(() => {
-  loadDiscover();
-});
 </script>
 
 <template>
   <div class="disc">
+    <ClientOnly>
+      <PanelLastAchievement
+        sync-only
+        class="disc__ach-sync"
+        @synced="onAchievementsSynced"
+      />
+    </ClientOnly>
     <div class="disc__bg" aria-hidden="true">
       <img
         src="/media/misc/auth-bg.jpg"
@@ -819,7 +842,10 @@ onMounted(() => {
           aria-labelledby="disc-feed"
         >
           <div class="disc__section-head disc__section-head--row">
-            <h2 id="disc-feed" class="disc__h2">Akış</h2>
+            <h2 id="disc-feed" class="disc__h2 disc__h2--feed">
+              <v-icon icon="mdi-timeline-text" size="22" class="disc__h2-ico" />
+              <span class="disc__h2-shine">Akış</span>
+            </h2>
             <NuxtLink
               v-if="feedHasMore || feed.length"
               to="/kesfet/akis"
@@ -829,7 +855,10 @@ onMounted(() => {
               <v-icon icon="mdi-arrow-right" size="16" />
             </NuxtLink>
           </div>
-          <div v-if="feedPreview.length" class="disc__feed disc__feed--compact">
+          <div
+            v-if="feedPreview.length"
+            class="disc__feed disc__feed--compact"
+          >
             <DiscoverFeedRow
               v-for="(item, i) in feedPreview"
               :key="item.id"
@@ -839,10 +868,10 @@ onMounted(() => {
           </div>
           <div v-else class="disc__empty-card">
             <v-icon icon="mdi-timeline-clock-outline" size="36" />
-            <strong>Son günlerde hareket yok</strong>
+            <strong>Son günlerde başarım yok</strong>
             <span>
-              Oyuncular oyun bitirdikçe, liste ekledikçe veya başarım
-              kazandıkça akış dolacak.
+              Bağlı platformların taranıyor olabilir — az sonra dolacak.
+              Bitirmeler için Tümünü gör.
             </span>
           </div>
         </section>
@@ -853,8 +882,8 @@ onMounted(() => {
         >
           <div class="disc__section-head">
             <h2 id="disc-ach" class="disc__h2">
-              <v-icon icon="mdi-trophy-variant-outline" size="22" />
-              Başarımlar &amp; bitirmeler
+              <v-icon icon="mdi-flag-checkered" size="22" />
+              Son bitirilen oyunlar
             </h2>
           </div>
           <div v-if="achievements.length" class="disc__ach-grid">
@@ -1300,6 +1329,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.disc__ach-sync {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .disc {
   --disc-ink: #e8eef7;
   --disc-muted: #8b97a8;
@@ -1912,6 +1950,50 @@ onMounted(() => {
   letter-spacing: -0.03em;
 }
 
+.disc__h2--feed {
+  gap: 0.5rem;
+}
+
+.disc__h2--feed .disc__h2-ico {
+  color: #69f0ae;
+  filter: drop-shadow(0 0 10px rgba(105, 240, 174, 0.35));
+}
+
+.disc__h2-shine {
+  background: linear-gradient(
+    105deg,
+    #ffffff 0%,
+    #a7f3d0 28%,
+    #69f0ae 48%,
+    #e8fff5 62%,
+    #86efac 82%,
+    #ffffff 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: disc-feed-shimmer 2.4s linear infinite;
+}
+
+@keyframes disc-feed-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc__h2-shine {
+    animation: none;
+    background: linear-gradient(180deg, #fff 20%, #a7f3d0 100%);
+    background-size: 100% 100%;
+  }
+}
+
 .disc__section-lead {
   margin: 0;
   color: var(--disc-faint);
@@ -2092,11 +2174,21 @@ onMounted(() => {
 
 .disc__feed {
   display: grid;
-  gap: 0.45rem;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+  width: 100%;
 }
 
 .disc__feed--compact {
   grid-template-columns: 1fr;
+}
+
+.disc__feed--compact :deep(.dff-toast),
+.disc__feed--compact :deep(.dff-steam),
+.disc__feed--compact :deep(.dff-epic),
+.disc__feed--compact :deep(.dff-psn),
+.disc__feed--compact :deep(.dff-row) {
+  width: 100%;
 }
 
 .disc__feed-who {

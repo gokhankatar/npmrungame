@@ -111,7 +111,16 @@ export function decodeFields(fields: Record<string, any>): Record<string, any> {
 // ---------------------------------------------------------------- işlemler
 
 export type WriteOp =
-  | { type: "set"; path: string; data: Record<string, unknown>; mustExist?: boolean; mustNotExist?: boolean; ifUpdateTime?: string }
+  | {
+      type: "set";
+      path: string;
+      data: Record<string, unknown>;
+      /** Verilirse yalnızca bu alanlar güncellenir (doc silinmez) */
+      updateMask?: string[];
+      mustExist?: boolean;
+      mustNotExist?: boolean;
+      ifUpdateTime?: string;
+    }
   | { type: "delete"; path: string; mustExist?: boolean };
 
 export class FirestoreError extends Error {
@@ -203,7 +212,15 @@ export async function fsCommit(ops: WriteOp[], cfg = adminConfig()): Promise<voi
     if (op.type === "delete") return { delete: name, ...precondition };
     const fields: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(op.data)) if (v !== undefined) fields[k] = encodeValue(v);
-    return { update: { name, fields }, ...precondition };
+    const maskPaths =
+      Array.isArray(op.updateMask) && op.updateMask.length
+        ? op.updateMask
+        : Object.keys(fields);
+    return {
+      update: { name, fields },
+      updateMask: { fieldPaths: maskPaths },
+      ...precondition,
+    };
   });
   void base;
   await call(cfg, `${origin}/v1/projects/${cfg.projectId}/databases/(default)/documents:commit`, {

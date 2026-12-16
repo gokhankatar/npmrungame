@@ -37,6 +37,12 @@ const hasCustomAvatar = computed(() =>
   Boolean(String(user.value?.avatarUrl || "").trim())
 );
 
+/** Başkalarının gördüğü genel profil sayfası */
+const publicProfileTo = computed(() => {
+  const uid = String(user.value?.uid || _store.user?.uid || "").trim();
+  return uid ? `/oyuncu/${uid}` : "";
+});
+
 useSeoMeta({
   title: () => `${tx("panel.account.title")} | npmrungame`,
   robots: "noindex, nofollow",
@@ -721,9 +727,22 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 <template>
   <div class="account-page">
     <header class="account-hero">
-      <p class="account-hero__eyebrow">{{ tx("panel.account.eyebrow") }}</p>
-      <h1 class="account-hero__title">{{ tx("panel.account.title") }}</h1>
-      <p class="account-hero__sub">{{ tx("panel.account.subtitle") }}</p>
+      <div class="account-hero__top">
+        <div class="account-hero__copy">
+          <p class="account-hero__eyebrow">{{ tx("panel.account.eyebrow") }}</p>
+          <h1 class="account-hero__title">{{ tx("panel.account.title") }}</h1>
+          <p class="account-hero__sub">{{ tx("panel.account.subtitle") }}</p>
+        </div>
+        <NuxtLink
+          v-if="publicProfileTo"
+          :to="publicProfileTo"
+          class="account-btn account-btn--preview"
+          :title="tx('panel.account.previewProfileHint')"
+        >
+          <v-icon icon="mdi-eye-outline" size="18" />
+          {{ tx("panel.account.previewProfile") }}
+        </NuxtLink>
+      </div>
     </header>
 
     <section class="account-card account-card--avatar">
@@ -764,8 +783,9 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         <div class="account-avatar-copy">
           <h2>{{ displayName }}</h2>
           <p>{{ user?.email }}</p>
-          <div v-if="!hasCustomAvatar" class="account-avatar-actions">
+          <div class="account-avatar-actions">
             <button
+              v-if="!hasCustomAvatar"
               type="button"
               class="account-btn account-btn--primary"
               :disabled="uploading"
@@ -777,6 +797,14 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
                   : tx("panel.account.changeAvatar")
               }}
             </button>
+            <NuxtLink
+              v-if="publicProfileTo"
+              :to="publicProfileTo"
+              class="account-btn account-btn--ghost account-btn--preview-sm"
+            >
+              <v-icon icon="mdi-account-eye-outline" size="16" />
+              {{ tx("panel.account.previewProfile") }}
+            </NuxtLink>
           </div>
           <p class="account-hint">{{ tx("panel.account.avatarHint") }}</p>
         </div>
@@ -1635,6 +1663,19 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   margin-bottom: 1.35rem;
 }
 
+.account-hero__top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.85rem 1rem;
+}
+
+.account-hero__copy {
+  min-width: 0;
+  flex: 1 1 14rem;
+}
+
 .account-hero__eyebrow {
   margin: 0 0 0.35rem;
   font-size: 0.72rem;
@@ -1648,6 +1689,30 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   margin: 0 0 0.4rem;
   font-size: clamp(1.45rem, 3vw, 1.85rem);
   font-weight: 800;
+}
+
+.account-btn--preview {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  flex-shrink: 0;
+  text-decoration: none;
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent);
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.account-btn--preview:hover {
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 22%, transparent);
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 65%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+
+.account-btn--preview-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  text-decoration: none;
 }
 
 .account-hero__sub {
@@ -1935,9 +2000,9 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   min-height: 1.9rem;
   padding: 0.28rem 0.65rem 0.28rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgba(105, 240, 174, 0.28);
-  background: rgba(105, 240, 174, 0.08);
-  color: #b9f6ca;
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent);
+  color: var(--panel-accent, #69f0ae);
   font: inherit;
   font-size: 0.74rem;
   font-weight: 700;
@@ -1959,14 +2024,15 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 }
 
 .account-username-chip:hover {
-  border-color: rgba(105, 240, 174, 0.55);
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 65%, transparent);
   transform: translateY(-1px);
 }
 
 .account-username-chip--on {
-  border-color: rgba(105, 240, 174, 0.7);
-  background: rgba(105, 240, 174, 0.18);
-  box-shadow: 0 0 0 2px rgba(105, 240, 174, 0.18);
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 75%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 22%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--panel-accent, #69f0ae) 22%, transparent);
+  color: var(--panel-accent, #69f0ae);
 }
 
 .account-form__foot {
@@ -2446,5 +2512,127 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   clip: rect(0, 0, 0, 0);
   white-space: nowrap;
   border: 0;
+}
+
+/* —— Aydınlık mod: pastel / açık mürekkep kontrastı —— */
+:global(.panel-shell[data-theme="light"]) .account-username-chip,
+:global(html:not(.dark)) .account-username-chip {
+  color: #065f46;
+  border-color: rgba(4, 120, 87, 0.4);
+  background: rgba(4, 120, 87, 0.12);
+}
+
+:global(.panel-shell[data-theme="light"]) .account-username-chip--on,
+:global(html:not(.dark)) .account-username-chip--on {
+  color: #064e3b;
+  border-color: rgba(4, 120, 87, 0.55);
+  background: rgba(4, 120, 87, 0.18);
+  box-shadow: 0 0 0 2px rgba(4, 120, 87, 0.16);
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platform__badge--on,
+:global(html:not(.dark)) .account-platform__badge--on {
+  color: #047857;
+  font-weight: 800;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platform__facts dt,
+:global(html:not(.dark)) .account-platform__facts dt {
+  color: #475569;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platforms__guide,
+:global(.panel-shell[data-theme="light"]) .account-platforms__lead,
+:global(.panel-shell[data-theme="light"]) .account-psn-steps,
+:global(.panel-shell[data-theme="light"]) .account-yt-row small,
+:global(.panel-shell[data-theme="light"]) .account-hint,
+:global(html:not(.dark)) .account-platforms__guide,
+:global(html:not(.dark)) .account-platforms__lead,
+:global(html:not(.dark)) .account-psn-steps,
+:global(html:not(.dark)) .account-yt-row small,
+:global(html:not(.dark)) .account-hint {
+  color: #334155;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platforms__guide a,
+:global(.panel-shell[data-theme="light"]) .account-psn-steps a,
+:global(html:not(.dark)) .account-platforms__guide a,
+:global(html:not(.dark)) .account-psn-steps a {
+  color: #0369a1;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-btn--yt-link,
+:global(html:not(.dark)) .account-btn--yt-link {
+  background: rgba(220, 38, 38, 0.12);
+  border-color: rgba(185, 28, 28, 0.45);
+  color: #b91c1c;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-btn--xbox-link,
+:global(html:not(.dark)) .account-btn--xbox-link {
+  background: rgba(16, 124, 16, 0.14);
+  border-color: rgba(13, 106, 13, 0.5);
+  color: #0d6a0d;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-btn--epic-link,
+:global(html:not(.dark)) .account-btn--epic-link {
+  background: rgba(109, 40, 217, 0.12);
+  border-color: rgba(91, 33, 182, 0.45);
+  color: #5b21b6;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-btn--nintendo-link,
+:global(html:not(.dark)) .account-btn--nintendo-link {
+  background: rgba(230, 0, 18, 0.12);
+  border-color: rgba(196, 0, 16, 0.45);
+  color: #b91c1c;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-btn--psn-link,
+:global(html:not(.dark)) .account-btn--psn-link {
+  background: rgba(0, 112, 209, 0.12);
+  border-color: rgba(0, 91, 171, 0.45);
+  color: #005bab;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platform__icon--yt,
+:global(html:not(.dark)) .account-platform__icon--yt {
+  background: rgba(220, 38, 38, 0.14) !important;
+  color: #b91c1c !important;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platform__icon--xbox,
+:global(html:not(.dark)) .account-platform__icon--xbox {
+  background: rgba(16, 124, 16, 0.16) !important;
+  color: #0d6a0d !important;
+  border-color: rgba(13, 106, 13, 0.45) !important;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platform__icon--epic,
+:global(html:not(.dark)) .account-platform__icon--epic {
+  background: rgba(109, 40, 217, 0.14) !important;
+  color: #5b21b6 !important;
+  border-color: rgba(91, 33, 182, 0.42) !important;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platform__icon--nintendo,
+:global(html:not(.dark)) .account-platform__icon--nintendo {
+  background: rgba(230, 0, 18, 0.12) !important;
+  color: #b91c1c !important;
+  border-color: rgba(196, 0, 16, 0.42) !important;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-platform__icon--psn,
+:global(html:not(.dark)) .account-platform__icon--psn {
+  background: rgba(0, 112, 209, 0.14) !important;
+  color: #005bab !important;
+  border-color: rgba(0, 91, 171, 0.42) !important;
+}
+
+:global(.panel-shell[data-theme="light"]) .account-steam-auto,
+:global(html:not(.dark)) .account-steam-auto {
+  border-color: rgba(15, 23, 42, 0.12);
+  background: rgba(15, 23, 42, 0.04);
 }
 </style>

@@ -158,6 +158,8 @@ export default defineNuxtConfig({
     enableCompanionSync: process.env.ENABLE_COMPANION_SYNC === "true",
     steam_web_api_key:
       process.env.STEAM_WEB_API_KEY || process.env.STEAM_API_KEY,
+    /** Keşfet başarım worker — POST /api/cron/discover-achievements */
+    cronSecret: process.env.CRON_SECRET,
     public: {
       firebaseApiKey: process.env.FIREBASE_API_KEY,
       supabaseUrl: process.env.SUPABASE_URL,

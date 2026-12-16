@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
+import PanelLastAchievement from "~/components/panel/PanelLastAchievement.vue";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import Discover_Pagination from "~/components/common/Discover_Pagination.vue";
@@ -18,11 +19,28 @@ definePageMeta({
 useSeoMeta({
   title: "Akış · Keşfet · npmrungame",
   description:
-    "Topluluk akışı — radar eklemeleri, bitirmeler, liste hareketleri ve canlı oturumlar.",
+    "Topluluk akışı — son kazanılan başarımlar ve oyun bitirmeleri.",
   robots: "index, follow",
 });
 
-const { loading, errorMsg, meUid, feed, loadDiscover } = useDiscoverSocial();
+const {
+  loading,
+  errorMsg,
+  meUid,
+  feed,
+  loadDiscover,
+} = useDiscoverSocial();
+
+let achSyncBusy = false;
+async function onAchievementsSynced(count: number) {
+  if (achSyncBusy || count <= 0) return;
+  achSyncBusy = true;
+  try {
+    await loadDiscover({ silent: true });
+  } finally {
+    achSyncBusy = false;
+  }
+}
 
 const route = useRoute();
 const router = useRouter();
@@ -79,16 +97,16 @@ const pageItems = computed(() => {
 });
 
 const filterCounts = computed(() => {
+  const pool = filterDiscoverFeed(feed.value, "all");
   const counts: Record<DiscoverFeedFilter, number> = {
-    all: feed.value.length,
-    radar: 0,
+    all: pool.length,
     completed: 0,
-    playing: 0,
-    steam_live: 0,
     achievement: 0,
   };
-  for (const item of feed.value) {
-    counts[item.type] += 1;
+  for (const item of pool) {
+    if (item.type === "achievement" || item.type === "completed") {
+      counts[item.type] += 1;
+    }
   }
   return counts;
 });
@@ -116,13 +134,17 @@ watch([totalPages, page], ([tp, p]) => {
   if (p > tp) void goPage(tp);
 });
 
-onMounted(() => {
-  loadDiscover();
-});
 </script>
 
 <template>
   <div class="akis">
+    <ClientOnly>
+      <PanelLastAchievement
+        sync-only
+        class="akis__ach-sync"
+        @synced="onAchievementsSynced"
+      />
+    </ClientOnly>
     <div class="akis__bg" aria-hidden="true">
       <img
         src="/media/misc/auth-bg.jpg"
@@ -200,13 +222,18 @@ onMounted(() => {
 
     <main class="akis__main">
       <header class="akis__hero">
-        <NuxtLink to="/kesfet" class="akis__back">
-          <v-icon icon="mdi-arrow-left" size="16" />
-          Keşfet’e dön
-        </NuxtLink>
-        <h1 class="akis__title">Akış</h1>
+        <div class="akis__hero-top">
+          <h1 class="akis__title">
+            <v-icon icon="mdi-timeline-text" size="28" class="akis__title-ico" />
+            <span class="akis__title-shine">Akış</span>
+          </h1>
+          <NuxtLink to="/kesfet" class="akis__back">
+            Keşfet’e dön
+            <v-icon icon="mdi-arrow-right" size="16" />
+          </NuxtLink>
+        </div>
         <p class="akis__lead">
-          Radar eklemeleri, bitirmeler, liste hareketleri ve canlı oturumlar.
+          Son kazanılan başarımlar ve bitirmeler — filtreyle ayırabilirsin.
         </p>
       </header>
 
@@ -250,7 +277,7 @@ onMounted(() => {
         <div v-else class="akis__empty">
           <v-icon icon="mdi-timeline-clock-outline" size="36" />
           <strong>Bu filtrede hareket yok</strong>
-          <span>Başka bir filtre dene veya biraz sonra bak.</span>
+          <span>Yeni başarım veya bitirme gelince burada görünür.</span>
         </div>
 
         <div v-if="filteredFeed.length > DISCOVER_FEED_PAGE_SIZE" class="akis__pager">
@@ -272,6 +299,15 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.akis__ach-sync {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
 .akis {
   --akis-ink: #e8eef7;
   --akis-muted: rgba(232, 238, 247, 0.68);
@@ -442,11 +478,19 @@ onMounted(() => {
   margin-bottom: 1.25rem;
 }
 
+.akis__hero-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.85rem;
+  margin-bottom: 0.35rem;
+}
+
 .akis__back {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  margin-bottom: 0.65rem;
+  flex-shrink: 0;
   color: rgba(110, 231, 183, 0.9);
   text-decoration: none;
   font-size: 0.82rem;
@@ -454,10 +498,53 @@ onMounted(() => {
 }
 
 .akis__title {
-  margin: 0 0 0.35rem;
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
   font-size: clamp(1.7rem, 4vw, 2.2rem);
   font-weight: 900;
   letter-spacing: -0.04em;
+}
+
+.akis__title-ico {
+  color: #69f0ae;
+  filter: drop-shadow(0 0 12px rgba(105, 240, 174, 0.4));
+}
+
+.akis__title-shine {
+  background: linear-gradient(
+    105deg,
+    #ffffff 0%,
+    #a7f3d0 28%,
+    #69f0ae 48%,
+    #e8fff5 62%,
+    #86efac 82%,
+    #ffffff 100%
+  );
+  background-size: 220% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: akis-title-shimmer 2.4s linear infinite;
+}
+
+@keyframes akis-title-shimmer {
+  0% {
+    background-position: 120% 0;
+  }
+  100% {
+    background-position: -120% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .akis__title-shine {
+    animation: none;
+    background: linear-gradient(180deg, #fff 20%, #a7f3d0 100%);
+    background-size: 100% 100%;
+  }
 }
 
 .akis__lead {
@@ -514,15 +601,6 @@ onMounted(() => {
   color: #fbbf24;
 }
 
-.akis__filter[data-type="radar"][data-active="1"] {
-  border-color: rgba(96, 165, 250, 0.45);
-  background: rgba(96, 165, 250, 0.1);
-}
-
-.akis__filter[data-type="radar"][data-active="1"] small {
-  color: #93c5fd;
-}
-
 .akis__filter[data-type="achievement"][data-active="1"] {
   border-color: rgba(251, 191, 36, 0.5);
   background: rgba(251, 191, 36, 0.12);
@@ -534,7 +612,17 @@ onMounted(() => {
 
 .akis__feed {
   display: grid;
-  gap: 0.45rem;
+  grid-template-columns: 1fr;
+  gap: 0.55rem;
+  width: 100%;
+}
+
+.akis__feed :deep(.dff-toast),
+.akis__feed :deep(.dff-steam),
+.akis__feed :deep(.dff-epic),
+.akis__feed :deep(.dff-psn),
+.akis__feed :deep(.dff-row) {
+  width: 100%;
 }
 
 .akis__pager {
