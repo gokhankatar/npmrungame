@@ -352,6 +352,7 @@ onMounted(() => {
           'ncenter__item--sel': selected.has(n.id),
         }"
         :data-type="n.type"
+        :style="n.type === 'friend_live' && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
       >
         <button
           type="button"
@@ -393,26 +394,23 @@ onMounted(() => {
             class="ncenter__live"
             @click="!n.read && markRead(n.id)"
           >
-            <span class="ncenter__live-img">
-              <img v-if="n.gameImage" :src="n.gameImage" alt="" loading="lazy" />
-              <v-icon v-else :icon="PLATFORM_ICON[n.platform || 'steam']" size="22" />
+            <span class="ncenter__live-badge">
+              <span class="ncenter__live-dot" aria-hidden="true" />
+              {{ tx("panel.notify.liveBadge") }}
             </span>
-            <span class="ncenter__live-copy">
-              <span class="ncenter__live-badge">
-                <span class="ncenter__live-dot" aria-hidden="true" />
-                {{ tx("panel.notify.liveBadge") }}
-                <v-icon
-                  v-if="n.platform"
-                  :icon="PLATFORM_ICON[n.platform]"
-                  size="13"
-                />
-              </span>
-              <strong>{{ n.game }}</strong>
-            </span>
+            <v-icon
+              v-if="n.platform"
+              :icon="PLATFORM_ICON[n.platform]"
+              size="15"
+              class="ncenter__live-plat"
+            />
+            <strong>{{ n.game }}</strong>
           </NuxtLink>
 
-          <div class="ncenter__foot">
-            <div class="ncenter__actions">
+          <div
+            v-if="canRespond(n) || (n.type === 'friend_request' && n.resolved)"
+            class="ncenter__actions"
+          >
               <span
                 v-if="n.type === 'friend_request' && n.resolved"
                 class="ncenter__tag"
@@ -449,8 +447,8 @@ onMounted(() => {
                   }}
                 </button>
               </template>
-            </div>
-            <div class="ncenter__icons">
+          </div>
+          <div class="ncenter__icons">
               <button
                 v-if="!n.read"
                 type="button"
@@ -470,7 +468,6 @@ onMounted(() => {
               >
                 <v-icon icon="mdi-delete-outline" size="18" />
               </button>
-            </div>
           </div>
         </div>
       </li>
@@ -741,8 +738,9 @@ onMounted(() => {
   grid-template-columns: 1.3rem 3rem minmax(0, 1fr);
   align-items: start;
   gap: 0.85rem;
-  padding: 0.95rem 1rem 0.75rem;
+  padding: 0.8rem 3.2rem 0.8rem 1rem;
   overflow: hidden;
+  isolation: isolate;
   transition: border-color 0.15s ease, background 0.15s ease;
   border-radius: 1rem;
   border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
@@ -786,7 +784,7 @@ onMounted(() => {
   place-items: center;
   width: 1.15rem;
   height: 1.15rem;
-  margin-top: 0.9rem;
+  margin-top: 0.7rem;
   padding: 0;
   border-radius: 0.35rem;
   border: 1.5px solid rgba(148, 163, 184, 0.45);
@@ -877,9 +875,31 @@ onMounted(() => {
 }
 
 .ncenter__icons {
+  position: absolute;
+  z-index: 2;
+  right: 0.5rem;
+  bottom: 0.45rem;
   display: flex;
-  gap: 0.15rem;
-  margin-left: auto;
+  gap: 0.1rem;
+}
+
+.ncenter__item[data-type="friend_live"]::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: min(60%, 26rem);
+  background-image: var(--nbg, none);
+  background-size: cover;
+  background-position: center;
+  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 35%, #000 75%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 35%, #000 75%);
+  pointer-events: none;
+}
+
+.ncenter__item[data-type="friend_live"] {
+  border-color: rgba(239, 68, 68, 0.28);
 }
 
 .ncenter__txt {
@@ -888,56 +908,31 @@ onMounted(() => {
 }
 
 .ncenter__live {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 0.7rem;
-  max-width: 26rem;
-  margin-top: 0.55rem;
-  padding: 0.4rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgba(239, 68, 68, 0.3);
-  background: linear-gradient(90deg, rgba(239, 68, 68, 0.1), transparent 80%);
+  gap: 0.4rem;
+  max-width: 100%;
+  margin-top: 0.3rem;
   color: inherit;
   text-decoration: none;
-  transition: border-color 0.15s ease;
 }
 
-.ncenter__live:hover {
-  border-color: rgba(239, 68, 68, 0.65);
-}
-
-.ncenter__live-img {
-  display: grid;
-  place-items: center;
-  flex: 0 0 auto;
-  width: 6.4rem;
-  height: 3rem;
+.ncenter__live strong {
   overflow: hidden;
-  border-radius: 0.5rem;
-  background: rgba(0, 0, 0, 0.35);
-  color: rgba(255, 255, 255, 0.45);
-}
-
-.ncenter__live-img img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.ncenter__live-copy {
-  display: flex;
-  flex-direction: column;
-  gap: 0.2rem;
-  min-width: 0;
-}
-
-.ncenter__live-copy strong {
-  overflow: hidden;
-  font-size: 0.92rem;
+  font-size: 0.95rem;
   font-weight: 850;
   white-space: nowrap;
   text-overflow: ellipsis;
   color: #fecaca;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+}
+
+.ncenter__live:hover strong {
+  text-decoration: underline;
+}
+
+.ncenter__live-plat {
+  color: rgba(255, 255, 255, 0.75);
 }
 
 .ncenter__live-badge {
@@ -1063,6 +1058,21 @@ onMounted(() => {
 }
 
 .ncenter__actions {
-  margin-top: 0;
+  margin-top: 0.5rem;
+}
+
+.ncenter__row time {
+  position: relative;
+  z-index: 2;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+}
+
+.ncenter__item[data-type="friend_live"] .ncenter__row time {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.ncenter__item[data-type="friend_live"] .ncenter__ibtn {
+  color: rgba(255, 255, 255, 0.85);
+  background: rgba(0, 0, 0, 0.45);
 }
 </style>
