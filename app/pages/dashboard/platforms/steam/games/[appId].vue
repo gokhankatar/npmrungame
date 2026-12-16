@@ -639,22 +639,22 @@ watch(
   align-items: center;
   gap: 0.5rem;
   margin: 0;
-  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+  padding: 0.32rem 0.85rem 0.32rem 0.7rem;
   border-radius: 999px;
   color: #fff;
   font-size: 0.82rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  background: rgba(14, 6, 8, 0.82);
+  background: #ef4444;
+  box-shadow: 0 4px 14px rgb(239 68 68 / 0.3);
 }
 .sg-live__badge {
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  padding: 0.15rem 0.5rem;
-  border-radius: 999px;
-  background: #ef4444;
+  padding-right: 0.5rem;
+  border-right: 1px solid rgb(255 255 255 / 0.4);
   font-size: 0.68rem;
   font-weight: 900;
   letter-spacing: 0.08em;
