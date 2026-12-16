@@ -257,6 +257,8 @@ export const cacheKeys = {
   xboxAchievements: (xuid: string, titleId: string) =>
     `xbox:achievements:${xuid}:${titleId}`,
   xboxPresence: (xuid: string) => `xbox:presence:${xuid}`,
+  /** Keşfet home snapshot — kısa TTL, cron invalidate */
+  discoverHome: () => `discover:home:v1`,
   fxUsdTry: () => `fx:usd-try`,
   steamEstimateByNames: (cc: string, fingerprint: string) =>
     `steam:estimate-names:${cc}:${fingerprint}`,

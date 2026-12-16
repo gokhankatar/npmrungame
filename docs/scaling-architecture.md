@@ -19,24 +19,27 @@
 
 ```
 [Tarayıcı]
-   │  Firestore client SDK (Keşfet: registered_users + alt koleksiyonlar)
+   │  GET /api/discover/home (Keşfet — Redis 75s)
+   │  Firestore client SDK (kendi social / completed_games hydrate)
    │  /api/* (Nitro on Vercel)
    ▼
 [Vercel Serverless] ── Redis (Upstash) ── Steam / PSN / Xbox / YouTube
-   │
-   └── Cron (/api/cron/discover-achievements) → recentAchievements yazar
+   │                    discover:home:v1
+   └── Cron (/api/cron/discover-achievements)
+         → recentAchievements yazar + discover:home cache invalidate
 ```
 
 ### Ne iyi
 
 - API yanıt cache’i (`server/utils/cache.ts` + `REDIS_URL`)
+- Keşfet home: server aggregate + Redis (`/api/discover/home`)
 - Keşfet başarımları için arka plan cron (istemci sync-only’ye bağımlı değil)
 - Presence soft-fail + TTL (Sentry / 429 baskısı azalır)
 
 ### Ne ölçeklenmez (bilinçli borç)
 
-1. **Keşfet client `getDocs(registered_users)`** — kullanıcı sayısı arttıkça her ziyaret daha pahalı / yavaş.
-2. **Oyuncu başına alt koleksiyon okuma (N+1)** — completed/current games sample.
+1. ~~**Keşfet client `getDocs(registered_users)`**~~ — Faz 1 ile kalktı (`/api/discover/home`).
+2. **Oyuncu başına alt koleksiyon okuma (N+1)** — completed games sample hâlâ client hydrate (arka plan; ilk boyayı bloklamaz).
 3. **İstek anında platform taraması** — Panel’de Steam+PSN+Xbox+Epic paralel scan (cooldown ile yumuşatıldı; cron asıl kaynak olmalı).
 4. **Vercel fonksiyon süresi / concurrency** — uzun tarama job’ları serverless’a sığmaz.
 
@@ -84,19 +87,22 @@ Zaten yönümüz bu; tamamla / sıkılaştır:
 
 **Sunucu alma. VPS alma.**
 
-### Faz 1 — Keşfet “fişek” okuma yolu (~100+ kullanıcıda zorunlu)
+### Faz 1 — Keşfet “fişek” okuma yolu (~100+ kullanıcıda zorunlu) ✅ (MVP)
 
 Amaç: tarayıcı **asla** tüm `registered_users` koleksiyonunu taramasın.
 
-1. **Özet doküman(lar)** (Firestore):
-   - `discover/feed_preview` — son N başarım + bitirme (cron yazar)
-   - `discover/leaderboard` — top rank / zengin kütüphane (cron veya Cloud Function yazar)
+1. **Özet doküman(lar)** (Firestore) — MVP’de şart değil; Redis + `fsList` yeterli:
+   - [ ] `discover/feed_preview` — son N başarım + bitirme (cron yazar) — sonraki iterasyon
+   - [ ] `discover/leaderboard` — top rank / zengin kütüphane — sonraki iterasyon
    - opsiyonel: `discover/live_now` — presence aggregate
-2. **Redis snapshot** (TTL 30–120 sn):
-   - aynı payload’u `cacheKeys.discoverHome` altında tut; Keşfet API’si Redis’ten dönsün
-3. **Client:** `GET /api/discover/home` → tek round-trip; alt koleksiyon N+1 yok (veya sadece “Tümünü gör” sayfasında)
+2. **Redis snapshot** (TTL ~75 sn): ✅
+   - `GET /api/discover/home` → `cacheKeys.discoverHome` (`discover:home:v1`); miss’te `buildDiscoverHome`
+   - discover achievement cron batch sonunda `cacheDel(discover:home:v1)`
+3. **Client:** ✅ `useDiscoverSocial` → `$fetch("/api/discover/home")`; `getDocs(registered_users)` yok; completed_games hydrate arka planda
 
 Bu faz tek başına Keşfet’i yüzlerce kullanıcıda hızlı tutar.
+
+**Prod hatırlatma:** Vercel Cron `discover-achievements` schedule’ının prod’da çalıştığını doğrula (`CRON_SECRET`).
 
 ### Faz 2 — Gerçek kuyruk (platform sync)
 
@@ -164,9 +170,9 @@ Aylık maliyet + DevOps’u göze alıyor musun?
 
 ### Kısa vade (mimari borç)
 
-- [ ] `GET /api/discover/home` — server aggregate + Redis
-- [ ] Cron’un `discover/feed_preview` + `discover/leaderboard` yazması
-- [ ] Keşfet client’tan `getDocs(registered_users)` kaldırma
+- [x] `GET /api/discover/home` — server aggregate + Redis (`discover:home:v1`, TTL 75s)
+- [ ] Cron’un `discover/feed_preview` + `discover/leaderboard` yazması (opsiyonel; Redis invalidate yeterli)
+- [x] Keşfet client’tan `getDocs(registered_users)` kaldırma
 - [x] Panel: başarım deep-scan cache-first (cron asıl kaynak; boşsa cooldown’lu tarama)
 - [x] Panel home platform kartları: sıralı hydrate (paralel fırtına / `ERR_NETWORK_CHANGED` azaltır)
 - [ ] Vercel Cron schedule dokümante + prod’da doğrula (`discover-achievements`)

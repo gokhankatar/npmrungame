@@ -9,6 +9,7 @@ import {
   type LastAchievement,
   type PsnTrophyType,
 } from "~/utils/lastAchievement";
+import { cacheDel, cacheKeys } from "./cache";
 import {
   adminConfig,
   firestoreAdminConfigured,
@@ -689,6 +690,13 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
     );
   } catch (e: any) {
     errors.push(`state:${e?.message || "fail"}`);
+  }
+
+  // Sonraki Keşfet miss'te taze recentAchievements / rank görünsün
+  try {
+    await cacheDel(cacheKeys.discoverHome());
+  } catch (e: any) {
+    errors.push(`cache:${e?.message || "fail"}`);
   }
 
   return {

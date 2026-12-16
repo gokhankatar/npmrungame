@@ -5,16 +5,8 @@ import {
   query,
   type Firestore,
 } from "firebase/firestore";
-import {
-  CHANNEL_OWNER_UID,
-  gamesCollection,
-  isChannelOwner,
-} from "~/utils/channelOwnerGames";
-import {
-  hasDiscoverPlatform,
-  resolveDiscoverPrivacy,
-  type DiscoverPrivacy,
-} from "~/utils/discoverPrivacy";
+import { gamesCollection } from "~/utils/channelOwnerGames";
+import { type DiscoverPrivacy } from "~/utils/discoverPrivacy";
 import {
   friendProfileLabel,
   friendProfilePhoto,
@@ -29,27 +21,11 @@ import {
   resolveGameCardImage,
   resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
-import { fetchDiscoverModSettings } from "~/composables/useDiscoverModeration";
 import { canAccessAdminArea } from "~/utils/userRoles";
 import type { DiscoverModSettings } from "~/utils/managerOps";
-import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
-import { effectiveRankFromDoc } from "~/utils/rankScore";
+import { type LivePresencePlatform } from "~/utils/livePresence";
+import { type LibraryValueParts } from "~/utils/libraryValuePublic";
 import {
-  parseLivePresence,
-  type LivePresence,
-  type LivePresencePlatform,
-} from "~/utils/livePresence";
-import {
-  libraryValueFromDoc,
-  type LibraryValueParts,
-} from "~/utils/libraryValuePublic";
-import {
-  achievementFeedKey,
-  FEED_ACH_MAX_AGE_MS,
-  FEED_ACH_PER_USER,
-  isAchievementFresh,
-  parseLastAchievement,
-  parseRecentAchievements,
   type LastAchievement,
   type PsnTrophyType,
 } from "~/utils/lastAchievement";
@@ -456,434 +432,91 @@ export function useDiscoverSocial() {
       const uid = await waitForAuth();
       meUid.value = uid;
 
-      const [usersSnap, discoverMod] = await Promise.all([
-        getDocs(collection(firestore, "registered_users")),
-        fetchDiscoverModSettings(firestore),
+      const [home, socialMap] = await Promise.all([
+        $fetch<{
+          success?: boolean;
+          modSettings?: DiscoverModSettings;
+          players?: DiscoverPlayer[];
+          liveNow?: DiscoverPlayer[];
+          feed?: DiscoverFeedItem[];
+        }>("/api/discover/home"),
+        uid
+          ? loadMySocialMap(firestore, uid)
+          : Promise.resolve(new Map<string, SocialDoc>()),
       ]);
-      modSettings.value = discoverMod;
-      const staffView = canAccessAdminArea(
-        uid,
-        _store.user?.role
-      );
-      const hiddenSet = new Set(discoverMod.hiddenUids);
-      const reportedSet = new Set(discoverMod.reports.map((r) => r.uid));
-      const socialMap = uid
-        ? await loadMySocialMap(firestore, uid)
-        : new Map<string, SocialDoc>();
 
-      type Base = {
-        uid: string;
-        displayName: string;
-        username: string;
-        photoURL: string | null;
-        steamId: string | null;
-        psnOnlineId: string | null;
-        youtubeChannelId: string | null;
-        isOwner: boolean;
-        privacy: DiscoverPrivacy;
-        psnTrophyLevel: number | null;
-        psnTrophyTotal: number | null;
-        playerCardScore: number | null;
-        playerCardGrade: string | null;
-        playerCardYear: number | null;
-        lastAchievement: LastAchievement | null;
-        recentAchievements: LastAchievement[];
-        livePresence: LivePresence | null;
-      } & DiscoverRank;
+      modSettings.value = home.modSettings || null;
 
-      const byUid = new Map<string, Base>();
-      meCard.value = null;
-      for (const d of usersSnap.docs) {
-        const data = d.data() as Record<string, any>;
-        const rowUid = String(data.uid || d.id).trim();
-        if (!rowUid) continue;
-
-        const scoreRaw = Number(data.playerCardScore);
-        const playerCardScore =
-          Number.isFinite(scoreRaw) && scoreRaw > 0
-            ? Math.min(100, Math.round(scoreRaw))
-            : null;
-        const playerCardGrade = normalizePlayerCardGrade(
-          data.playerCardGrade,
-          playerCardScore
-        );
-        const rk = effectiveRankFromDoc(data);
-        const lv = libraryValueFromDoc(data);
-        const rank: DiscoverRank = {
-          rankPoints: rk.points,
-          rankEstimated: rk.estimated,
-          rankPlatinum: rk.platinum,
-          rankAchievements: rk.achievements,
-          rankPlatforms: rk.platforms,
-          libraryValueCents: lv.total,
-          libraryValueParts: lv.parts,
-        };
-        const yearRaw = Number(data.playerCardYear || 0);
-        const playerCardYear =
-          Number.isFinite(yearRaw) && yearRaw > 2000 ? yearRaw : null;
-
-        const email = String(data.email || "").trim().toLowerCase();
-        const username =
-          String(data.username || data.displayName || "").trim() ||
-          email.split("@")[0] ||
-          "Oyuncu";
-        const displayName = String(data.displayName || username);
-        const photoURL =
-          (data.photoURL as string) || (data.avatarUrl as string) || null;
-
-        // Kendi kartın sıralamada görünsün; akışa da girsin (grid’den sonra elenir)
-        const isSelf = !!(uid && rowUid === uid);
-        if (isSelf) {
-          meCard.value = {
-            uid: rowUid,
-            displayName: friendProfileLabel(data, displayName),
-            photoURL: friendProfilePhoto(data) || photoURL,
-            playerCardScore,
-            playerCardGrade,
-            playerCardYear,
-            ...rank,
-          };
-        }
-
-        const rawSteam = String(data.steamId || "").trim();
-        const rawPsn = String(data.psnOnlineId || "").trim();
-        const rawYt = String(data.youtubeChannelId || "").trim();
-        const steamId = /^\d{17}$/.test(rawSteam) ? rawSteam : null;
-        const psnOnlineId = rawPsn || null;
-        const youtubeChannelId = rawYt.startsWith("UC") ? rawYt : null;
-
-        // En az bir platform bağlı değilse Keşfet'te gösterme (kendi akışın hariç)
-        if (
-          !isSelf &&
-          !hasDiscoverPlatform({
-            steamId,
-            psnOnlineId,
-            youtubeChannelId,
-          })
-        ) {
-          continue;
-        }
-
-        // Gizlenenler — public’te yok; yönetici/owner bayrakla görür
-        if (!isSelf && hiddenSet.has(rowUid) && !staffView) continue;
-
-        const privacy = resolveDiscoverPrivacy(data);
-        // Kendi başarım/akışın her zaman; başkalarında gizlilik geçerli
-        if (!isSelf && !privacy.visible) continue;
-
-        const levelRaw = Number(data.psnTrophyLevel || 0);
-        const psnTrophyLevel =
-          Number.isFinite(levelRaw) && levelRaw > 0 ? levelRaw : null;
-        const psnTrophyTotal = psnTrophyTotalFrom(data.psnEarnedTrophies);
-
-        byUid.set(rowUid, {
-          uid: rowUid,
-          displayName,
-          username,
-          photoURL,
-          steamId,
-          psnOnlineId,
-          youtubeChannelId,
-          isOwner: isChannelOwner(rowUid) || rowUid === CHANNEL_OWNER_UID,
-          privacy,
-          psnTrophyLevel,
-          psnTrophyTotal,
-          playerCardScore,
-          playerCardGrade,
-          playerCardYear,
-          ...rank,
-          lastAchievement: parseLastAchievement(data.lastAchievement),
-          recentAchievements: (() => {
-            const nowMs = Date.now();
-            // recentAchievements + taze lastAchievement (Steam/Xbox/PSN/Epic hepsi)
-            const list = parseRecentAchievements(data.recentAchievements).filter(
-              (a) => isAchievementFresh(a.unlockedAt, nowMs, FEED_ACH_MAX_AGE_MS)
-            );
-            const last = parseLastAchievement(data.lastAchievement);
-            if (
-              last &&
-              isAchievementFresh(last.unlockedAt, nowMs, FEED_ACH_MAX_AGE_MS) &&
-              !list.some(
-                (a) =>
-                  a.name === last.name &&
-                  a.unlockedAt === last.unlockedAt &&
-                  a.platform === last.platform
-              )
-            ) {
-              return parseRecentAchievements([last, ...list]);
-            }
-            return list;
-          })(),
-          livePresence: parseLivePresence(data.livePresence),
-        });
-      }
-
-      const baseList = [...byUid.values()]
-        .sort((a, b) => {
-          const sa = a.rankPoints ?? -1;
-          const sb = b.rankPoints ?? -1;
-          if (sa !== sb) return sb - sa;
-          if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
-          return a.displayName.localeCompare(b.displayName, "tr");
-        });
-      // İlk 40 (puana göre) + en zengin kütüphaneler (puanı olmasa da listeye girsin)
-      const richest = [...baseList]
-        .filter((r) => (r.libraryValueCents ?? 0) > 0)
-        .sort((a, b) => (b.libraryValueCents ?? 0) - (a.libraryValueCents ?? 0))
-        .slice(0, 20);
-      const keep = new Set<string>([
-        ...baseList.slice(0, 40).map((r) => r.uid),
-        ...richest.map((r) => r.uid),
-      ]);
-      // Kendi + taze başarımı olanlar top-40 dışında da akışta kalsın
-      if (uid) keep.add(uid);
-      for (const r of baseList) {
-        if (r.recentAchievements?.length) keep.add(r.uid);
-        else if (
-          r.lastAchievement &&
-          isAchievementFresh(r.lastAchievement.unlockedAt, Date.now(), FEED_ACH_MAX_AGE_MS)
-        ) {
-          keep.add(r.uid);
-        }
-      }
-      const baseTrimmed = baseList.filter((r) => keep.has(r.uid));
-
-      type RowWithGames = Base & {
-        currentGames: DiscoverGame[];
-        completedGames: DiscoverGame[];
-        radarGames: DiscoverGame[];
-      };
-      type SteamLiveRow = {
-        gameName: string | null;
-        gameId: string | null;
-        avatar: string | null;
-      };
-
-      const publishDiscover = (
-        withGames: RowWithGames[],
-        steamLive: Map<string, SteamLiveRow>
-      ) => {
-        const nextPlayers: DiscoverPlayer[] = withGames.map((row) => {
-          const live = steamLive.get(row.uid);
-          const priv = row.privacy;
-          const selfRow = !!(uid && row.uid === uid);
-          const currentGames =
-            selfRow || priv.showLists ? row.currentGames : [];
-          const completedGames =
-            selfRow || priv.showLists ? row.completedGames : [];
-          const radarGames = selfRow || priv.showLists ? row.radarGames : [];
-          const steamLiveName =
-            selfRow || priv.showLive ? live?.gameName || null : null;
-          const consoleLive =
-            (selfRow || priv.showLive) && !steamLiveName
-              ? row.livePresence
-              : null;
-          const liveName = steamLiveName || consoleLive?.game || null;
-          const showTrophy = selfRow || priv.showPlatforms;
-          return {
-            uid: row.uid,
-            displayName:
-              selfRow && meCard.value
-                ? meCard.value.displayName
-                : row.displayName,
-            username: row.username,
-            photoURL: live?.avatar || row.photoURL,
-            steamId: showTrophy ? row.steamId : null,
-            psnOnlineId: showTrophy ? row.psnOnlineId : null,
-            youtubeChannelId: showTrophy ? row.youtubeChannelId : null,
-            isOwner: row.isOwner,
-            playingNow: liveName,
-            playingAppId:
-              selfRow || priv.showLive ? live?.gameId || null : null,
-            playingPlatform: steamLiveName
-              ? "steam"
-              : consoleLive
-                ? consoleLive.platform
-                : null,
-            playingIcon: consoleLive?.iconUrl || null,
-            steamAvatar: live?.avatar || null,
-            currentGames,
-            completedGames,
-            radarGames,
-            lastAchievement:
-              selfRow || priv.showPlatforms || priv.showLists
-                ? row.lastAchievement
-                : null,
-            recentAchievements:
-              selfRow || priv.showPlatforms || priv.showLists
-                ? row.recentAchievements
-                : [],
-            friendStatus: friendStatusFrom(socialMap.get(row.uid), uid),
-            privacy: priv,
-            psnTrophyLevel: showTrophy ? row.psnTrophyLevel : null,
-            psnTrophyTotal: showTrophy ? row.psnTrophyTotal : null,
-            playerCardScore: row.playerCardScore,
-            playerCardGrade: row.playerCardGrade,
-            playerCardYear: row.playerCardYear,
-            rankPoints: row.rankPoints,
-            rankEstimated: row.rankEstimated,
-            rankPlatinum: row.rankPlatinum,
-            rankAchievements: row.rankAchievements,
-            rankPlatforms: row.rankPlatforms,
-            libraryValueCents: priv.showPlatforms
-              ? row.libraryValueCents
-              : null,
-            libraryValueParts: priv.showPlatforms
-              ? row.libraryValueParts
-              : {},
-            modHidden: hiddenSet.has(row.uid),
-            modReported: reportedSet.has(row.uid),
-            isFeatured: discoverMod.featuredUid === row.uid,
-            isWeekScore: discoverMod.weekScoreUid === row.uid,
-          };
-        });
-
-        players.value = [...nextPlayers]
-          .filter((p) => p.uid !== meUid.value)
-          .sort((a, b) => {
-            const pin = (p: DiscoverPlayer) =>
-              p.isFeatured ? 2 : p.isWeekScore ? 1 : 0;
-            const pd = pin(b) - pin(a);
-            if (pd) return pd;
-            const sa = a.rankPoints ?? -1;
-            const sb = b.rankPoints ?? -1;
-            if (sa !== sb) return sb - sa;
-            if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
-            return a.displayName.localeCompare(b.displayName, "tr");
-          });
-
-        liveNow.value = nextPlayers
-          .filter((p) => !!p.playingNow && !!p.privacy.showLive)
-          .sort((a, b) => {
-            const selfA = a.uid === meUid.value ? 1 : 0;
-            const selfB = b.uid === meUid.value ? 1 : 0;
-            if (selfA !== selfB) return selfB - selfA;
-            return a.displayName.localeCompare(b.displayName, "tr");
-          })
-          .slice(0, 12);
-
-        const feedItems: DiscoverFeedItem[] = [];
-        const now = Date.now();
-        for (const p of nextPlayers) {
-          const isRecent = (ms: number | null, maxAge = FEED_MAX_AGE_MS) =>
-            ms != null && ms <= now + 60_000 && now - ms <= maxAge;
-
-          const selfFeed = !!(uid && p.uid === uid);
-          const achList = (
-            p.recentAchievements?.length
-              ? p.recentAchievements
-              : p.lastAchievement &&
-                  isAchievementFresh(
-                    p.lastAchievement.unlockedAt,
-                    Date.now(),
-                    FEED_ACH_MAX_AGE_MS
-                  )
-                ? [p.lastAchievement]
-                : []
-          )
-            .slice()
-            .sort(
-              (a, b) => Date.parse(b.unlockedAt) - Date.parse(a.unlockedAt)
-            );
-          let achPushed = 0;
-          for (const ach of achList) {
-            if (achPushed >= FEED_ACH_PER_USER) break;
-            const achMs = Date.parse(ach.unlockedAt);
-            if (
-              !isRecent(
-                Number.isFinite(achMs) ? achMs : null,
-                FEED_ACH_MAX_AGE_MS
-              )
-            ) {
-              continue;
-            }
-            if (
-              !(selfFeed || p.privacy.showPlatforms || p.privacy.showLists)
-            ) {
-              continue;
-            }
-            const unlockedMs = Number.isFinite(achMs) ? achMs : Date.now();
-            const icon = ach.icon || null;
-            feedItems.push({
-              id: `ach-${p.uid}-${achievementFeedKey(ach)}`,
-              type: "achievement",
-              uid: p.uid,
-              displayName: p.displayName,
-              photoURL: p.photoURL,
-              gameName: ach.gameName,
-              platform: ach.platform,
-              achievementName: ach.name,
-              achievementDescription: ach.description || null,
-              trophyType: ach.trophyType || null,
-              rarityPercent:
-                ach.rarityPercent != null &&
-                Number.isFinite(ach.rarityPercent)
-                  ? Number(ach.rarityPercent)
-                  : null,
-              gamerscore:
-                ach.gamerscore != null && Number.isFinite(ach.gamerscore)
-                  ? Number(ach.gamerscore)
-                  : null,
-              xp:
-                ach.xp != null && Number.isFinite(ach.xp)
-                  ? Number(ach.xp)
-                  : null,
-              cover: icon,
-              coverCandidates: icon ? [icon] : [],
-              atMs: unlockedMs,
-            });
-            achPushed += 1;
-          }
-
-          if (p.privacy.showLists) {
-            for (const g of p.completedGames) {
-              const at = g.finishedMs ?? g.atMs;
-              if (!isRecent(at)) continue;
-              feedItems.push({
-                id: `done-${p.uid}-${g.id}`,
-                type: "completed",
-                uid: p.uid,
-                displayName: p.displayName,
-                photoURL: p.photoURL,
-                gameName: g.name,
-                platform: g.platform,
-                cover: g.cover,
-                coverCandidates: g.coverCandidates || [],
-                atMs: at as number,
-              });
-            }
-          }
-        }
-
-        feed.value = feedItems
-          .sort((a, b) => {
-            const ra = feedTypeRank(a.type);
-            const rb = feedTypeRank(b.type);
-            if (ra !== rb) return ra - rb;
-            return b.atMs - a.atMs;
-          })
-          .slice(0, 240);
-        lastFetchAt = Date.now();
-      };
-
-      // 1) Hızlı boya: user doc’taki rank + recentAchievements (N+1 / Steam yok)
-      // Sessiz yenilemede boş completed ile flash etme — eski UI kalsın
-      const emptySteam = new Map<string, SteamLiveRow>();
-      if (!silent) {
-        const fastRows: RowWithGames[] = baseTrimmed.map((row) => ({
-          ...row,
-          currentGames: [] as DiscoverGame[],
-          completedGames: [] as DiscoverGame[],
-          radarGames: [] as DiscoverGame[],
+      const applyFriends = (list: DiscoverPlayer[]) =>
+        list.map((p) => ({
+          ...p,
+          currentGames: p.currentGames || [],
+          completedGames: p.completedGames || [],
+          radarGames: p.radarGames || [],
+          recentAchievements: p.recentAchievements || [],
+          friendStatus: friendStatusFrom(socialMap.get(p.uid), uid),
         }));
-        publishDiscover(fastRows, emptySteam);
-        loading.value = false;
+
+      let nextPlayers = applyFriends(home.players || []).filter(
+        (p) => p.uid !== uid
+      );
+      let nextLive = applyFriends(home.liveNow || []);
+      let nextFeed = [...(home.feed || [])] as DiscoverFeedItem[];
+
+      const selfRow = (home.players || []).find((p) => p.uid === uid);
+      if (selfRow) {
+        meCard.value = {
+          uid: selfRow.uid,
+          displayName:
+            friendProfileLabel(_store.user as any, selfRow.displayName) ||
+            selfRow.displayName,
+          photoURL:
+            friendProfilePhoto(_store.user as any) || selfRow.photoURL,
+          playerCardScore: selfRow.playerCardScore,
+          playerCardGrade: selfRow.playerCardGrade,
+          playerCardYear: selfRow.playerCardYear,
+          rankPoints: selfRow.rankPoints,
+          rankEstimated: selfRow.rankEstimated,
+          rankPlatinum: selfRow.rankPlatinum,
+          rankAchievements: selfRow.rankAchievements,
+          rankPlatforms: selfRow.rankPlatforms,
+          libraryValueCents: selfRow.libraryValueCents,
+          libraryValueParts: selfRow.libraryValueParts || {},
+        };
+      } else if (uid && _store.user) {
+        const u = _store.user as Record<string, any>;
+        meCard.value = {
+          uid,
+          displayName: friendProfileLabel(u, "Oyuncu"),
+          photoURL: friendProfilePhoto(u),
+          playerCardScore: Number(u.playerCardScore) || null,
+          playerCardGrade: (u.playerCardGrade as string) || null,
+          playerCardYear: Number(u.playerCardYear) || null,
+          rankPoints: Number(u.rankPoints) || null,
+          rankEstimated: !!u.rankEstimated,
+          rankPlatinum: Number(u.rankPlatinum) || null,
+          rankAchievements: Number(u.rankAchievements) || null,
+          rankPlatforms: Number(u.rankPlatforms) || null,
+          libraryValueCents: Number(u.libraryValueCents) || null,
+          libraryValueParts: (u.libraryValueParts as any) || {},
+        };
+      } else {
+        meCard.value = null;
       }
 
-      // 2) Oyun listeleri — sadece completed (akış + son bitirilen); current atlanır
-      const withGames = await mapChunk(baseTrimmed, 8, async (row) => {
+      players.value = nextPlayers;
+      liveNow.value = nextLive;
+      feed.value = nextFeed;
+      lastFetchAt = Date.now();
+      if (!silent) loading.value = false;
+
+      const hydrateTargets = applyFriends([...(home.players || [])]).filter(
+        (p) => p.privacy?.showLists || p.uid === uid
+      );
+
+      const withGames = await mapChunk(hydrateTargets, 8, async (row) => {
         const completedGames =
-          row.privacy.showLists || (uid && row.uid === uid)
+          row.privacy?.showLists || row.uid === uid
             ? await loadSampleGames(
                 firestore,
                 row.uid,
@@ -893,18 +526,80 @@ export function useDiscoverSocial() {
             : [];
         return {
           ...row,
-          currentGames: [] as DiscoverGame[],
           completedGames,
+          currentGames: [] as DiscoverGame[],
           radarGames: [] as DiscoverGame[],
         };
       });
-      publishDiscover(withGames, emptySteam);
 
-      // 3) Steam canlı — ilk boyadan sonra, sessiz yenilemede yok (rate limit)
-      const steamLive = new Map<string, SteamLiveRow>();
+      const byUid = new Map(withGames.map((p) => [p.uid, p]));
+      nextPlayers = nextPlayers.map((p) => {
+        const g = byUid.get(p.uid);
+        return g
+          ? {
+              ...p,
+              completedGames: g.completedGames,
+              currentGames: [],
+              radarGames: [],
+            }
+          : p;
+      });
+      nextLive = nextLive.map((p) => {
+        const g = byUid.get(p.uid);
+        return g ? { ...p, completedGames: g.completedGames } : p;
+      });
+
+      const now = Date.now();
+      const completedFeed: DiscoverFeedItem[] = [];
+      for (const p of withGames) {
+        if (!p.privacy?.showLists) continue;
+        for (const g of p.completedGames) {
+          const at = g.finishedMs ?? g.atMs;
+          if (
+            at == null ||
+            at > now + 60_000 ||
+            now - at > FEED_MAX_AGE_MS
+          ) {
+            continue;
+          }
+          completedFeed.push({
+            id: "done-" + p.uid + "-" + g.id,
+            type: "completed",
+            uid: p.uid,
+            displayName: p.displayName,
+            photoURL: p.photoURL,
+            gameName: g.name,
+            platform: g.platform,
+            cover: g.cover,
+            coverCandidates: g.coverCandidates || [],
+            atMs: at,
+          });
+        }
+      }
+      nextFeed = [...nextFeed, ...completedFeed]
+        .sort((a, b) => {
+          const ra = feedTypeRank(a.type);
+          const rb = feedTypeRank(b.type);
+          if (ra !== rb) return ra - rb;
+          return b.atMs - a.atMs;
+        })
+        .slice(0, 240);
+
+      players.value = nextPlayers;
+      liveNow.value = nextLive;
+      feed.value = nextFeed;
+
       if (!silent) {
+        const steamLive = new Map<
+          string,
+          {
+            gameName: string | null;
+            gameId: string | null;
+            avatar: string | null;
+          }
+        >();
         await mapChunk(
-          withGames.filter((r) => r.steamId && r.privacy.showLive),
+          withGames.filter((r) => r.steamId && r.privacy?.showLive),
           3,
           async (row) => {
             try {
@@ -920,7 +615,7 @@ export function useDiscoverSocial() {
               });
               const rawName = String(res?.data?.gameextrainfo || "").trim();
               const rawId = String(res?.data?.gameid || "").trim();
-              const inGame = !!rawName && /^\d+$/.test(rawId);
+              const inGame = !!rawName && /^[0-9]+$/.test(rawId);
               steamLive.set(row.uid, {
                 gameName: inGame ? rawName : null,
                 gameId: inGame ? rawId : null,
@@ -938,13 +633,53 @@ export function useDiscoverSocial() {
             }
           }
         );
-        if (steamLive.size) publishDiscover(withGames, steamLive);
+        if (steamLive.size) {
+          const patch = (p: DiscoverPlayer): DiscoverPlayer => {
+            const live = steamLive.get(p.uid);
+            if (!live) return p;
+            const steamLiveName = live.gameName || null;
+            return {
+              ...p,
+              photoURL: live.avatar || p.photoURL,
+              steamAvatar: live.avatar || p.steamAvatar,
+              playingNow: steamLiveName || p.playingNow,
+              playingAppId: steamLiveName ? live.gameId : p.playingAppId,
+              playingPlatform: steamLiveName ? "steam" : p.playingPlatform,
+              playingIcon: steamLiveName ? null : p.playingIcon,
+            };
+          };
+          const patchedPlayers = players.value.map(patch);
+          const selfPatched = withGames.find((p) => p.uid === uid);
+          players.value = patchedPlayers;
+          liveNow.value = [
+            ...patchedPlayers.filter(
+              (p) => !!p.playingNow && !!p.privacy.showLive
+            ),
+            ...(selfPatched
+              ? [patch(selfPatched)].filter(
+                  (p) => !!p.playingNow && !!p.privacy.showLive
+                )
+              : []),
+          ]
+            .filter(
+              (p, i, arr) => arr.findIndex((x) => x.uid === p.uid) === i
+            )
+            .sort((a, b) => {
+              const selfA = a.uid === uid ? 1 : 0;
+              const selfB = b.uid === uid ? 1 : 0;
+              if (selfA !== selfB) return selfB - selfA;
+              return a.displayName.localeCompare(b.displayName, "tr");
+            })
+            .slice(0, 12);
+        }
       }
+      lastFetchAt = Date.now();
     } catch (e: any) {
       if (!silent) {
         errorMsg.value =
+          e?.data?.message ||
           e?.message ||
-          "Keşfet verisi yüklenemedi. Firestore kurallarını kontrol et.";
+          "Keşfet verisi yüklenemedi.";
         players.value = [];
         liveNow.value = [];
         feed.value = [];
