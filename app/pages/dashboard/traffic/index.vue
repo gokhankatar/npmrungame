@@ -22,6 +22,7 @@ type Overview =
       pages: Array<{ path: string; views: number; users: number }>;
       clicks: Array<{ name: string; count: number }>;
       userTypes: Array<{ type: string; users: number; views: number }> | null;
+      guests24h?: { last: number; prev: number } | null;
     };
 
 const { tx, locale } = useAppLocale();
@@ -32,6 +33,19 @@ const { $auth } = useNuxtApp() as any;
 useSeoMeta({
   title: () => `${tx("panel.traffic.title")} | npmrungame`,
   robots: "noindex, nofollow",
+});
+
+const numLocale = computed(() => (locale.value === "en" ? "en-US" : "tr-TR"));
+/** Son 24 saat vs önceki 24 saat (misafir) */
+const guestTrend = computed(() => {
+  const d = data.value;
+  if (!d || !d.configured || !d.guests24h) return null;
+  const { last, prev } = d.guests24h;
+  if (!prev && !last) return null;
+  if (!prev) return { dir: "up" as const, text: tx("panel.traffic.guests24hNew") };
+  const pct = Math.round(((last - prev) / prev) * 100);
+  const dir = pct > 0 ? ("up" as const) : pct < 0 ? ("down" as const) : ("flat" as const);
+  return { dir, text: `${pct > 0 ? "+" : ""}${pct}%` };
 });
 
 const loading = ref(true);
@@ -441,6 +455,36 @@ const stamp = computed(() => {
           <p v-else class="tr__empty">{{ tx("panel.traffic.empty") }}</p>
         </section>
       </div>
+
+      <section
+        v-if="ready.guests24h"
+        class="tr-guests"
+        role="status"
+      >
+        <span class="tr-guests__ico" aria-hidden="true">
+          <v-icon icon="mdi-account-plus-outline" size="24" />
+        </span>
+        <div class="tr-guests__text">
+          <span class="tr-guests__label">{{ tx("panel.traffic.guests24hTitle") }}</span>
+          <strong>
+            <span class="tr-guests__n">{{ ready.guests24h.last.toLocaleString(numLocale) }}</span>
+            {{ tx("panel.traffic.guests24hUnit") }}
+          </strong>
+          <span class="tr-guests__hint">{{ tx("panel.traffic.guests24hHint") }}</span>
+        </div>
+        <span
+          v-if="guestTrend"
+          class="tr-guests__trend"
+          :data-dir="guestTrend.dir"
+          :title="tx('panel.traffic.guests24hPrev').replace('{n}', ready.guests24h.prev.toLocaleString(numLocale))"
+        >
+          <v-icon
+            :icon="guestTrend.dir === 'up' ? 'mdi-trending-up' : guestTrend.dir === 'down' ? 'mdi-trending-down' : 'mdi-trending-neutral'"
+            size="18"
+          />
+          {{ guestTrend.text }}
+        </span>
+      </section>
     </template>
   </div>
 </template>
@@ -454,6 +498,83 @@ const stamp = computed(() => {
   max-width: 72rem;
   margin: 0 auto;
   padding: 0.5rem 0.25rem 2rem;
+}
+/* Alt bilgi kutusu: son 24 saatte gelen yeni misafirler */
+.tr-guests {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding: 1rem 1.25rem;
+  border-radius: 16px;
+  border: 1px solid rgb(96 165 250 / 0.3);
+  background:
+    radial-gradient(80% 160% at 0% 50%, rgb(96 165 250 / 0.14), transparent 65%),
+    var(--panel-card, #0c1220);
+}
+.tr-guests__ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 2.8rem;
+  height: 2.8rem;
+  border-radius: 12px;
+  color: #60a5fa;
+  background: rgb(96 165 250 / 0.14);
+}
+.tr-guests__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.tr-guests__label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--panel-muted, #94a3b8);
+}
+.tr-guests__text strong {
+  font-size: 1rem;
+  color: var(--panel-text, #e8eef7);
+}
+.tr-guests__n {
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-size: 1.6rem;
+  font-weight: 900;
+  color: #60a5fa;
+  font-variant-numeric: tabular-nums;
+}
+.tr-guests__hint {
+  font-size: 0.78rem;
+  color: var(--panel-muted, #94a3b8);
+}
+.tr-guests__trend {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-shrink: 0;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #94a3b8;
+  background: rgb(148 163 184 / 0.12);
+}
+.tr-guests__trend[data-dir="up"] {
+  color: #34d399;
+  background: rgb(52 211 153 / 0.12);
+}
+.tr-guests__trend[data-dir="down"] {
+  color: #f87171;
+  background: rgb(248 113 113 / 0.12);
+}
+@media (max-width: 600px) {
+  .tr-guests {
+    flex-wrap: wrap;
+  }
 }
 .tr__head {
   display: flex;

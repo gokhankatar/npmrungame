@@ -29,7 +29,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const { data } = await cached(
-      "admin:ga4:overview:v1",
+      "admin:ga4:overview:v2",
       300,
       async () => {
         const [totals, daily, pages, clicks] = await ga4BatchReports([
@@ -94,6 +94,56 @@ export default defineEventHandler(async (event) => {
           userTypes = null;
         }
 
+        /*
+         * Son 24 saatte gelen yeni misafirler (kayıtlı olmayan ziyaretçiler).
+         * GA4 saat bazında verir (mülk saat dilimi: Europe/Istanbul);
+         * son 24 saati ve bir önceki 24 saati karşılaştırırız.
+         */
+        let guests24h: { last: number; prev: number } | null = null;
+        try {
+          const [gh] = await ga4BatchReports([
+            {
+              dateRanges: [{ startDate: "2daysAgo", endDate: "today" }],
+              dimensions: [
+                { name: "dateHour" },
+                { name: "customUser:user_type" },
+              ],
+              metrics: [{ name: "newUsers" }],
+              limit: 500,
+            },
+          ]);
+          const hourKey = (ms: number) => {
+            const p = Object.fromEntries(
+              new Intl.DateTimeFormat("en-GB", {
+                timeZone: "Europe/Istanbul",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                hourCycle: "h23",
+              })
+                .formatToParts(new Date(ms))
+                .map((x) => [x.type, x.value])
+            );
+            return `${p.year}${p.month}${p.day}${p.hour}`;
+          };
+          const now = Date.now();
+          const cut1 = hourKey(now - 24 * 3600_000);
+          const cut2 = hourKey(now - 48 * 3600_000);
+          let last = 0;
+          let prev = 0;
+          for (const r of gh || []) {
+            if (r.dims[1] !== "guest") continue;
+            const h = r.dims[0] || "";
+            const n = r.mets[0] || 0;
+            if (h > cut1) last += n;
+            else if (h > cut2) prev += n;
+          }
+          guests24h = { last, prev };
+        } catch {
+          guests24h = null;
+        }
+
         const pick = (name: string) => {
           const r = (totals || []).find((x) => x.dims[0] === name);
           return {
@@ -123,6 +173,7 @@ export default defineEventHandler(async (event) => {
             count: r.mets[0] || 0,
           })),
           userTypes,
+          guests24h,
         };
       },
       { fresh }

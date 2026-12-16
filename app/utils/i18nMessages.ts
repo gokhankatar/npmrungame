@@ -1009,6 +1009,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.traffic.tip.newVisitors":
       "Yeni: siteye ilk kez gelen ziyaretçiler (bu cihaz/tarayıcı daha önce hiç gelmemiş). Kayıt olup olmadıklarına bakılmaz.",
     "panel.traffic.typeGuest": "Misafir",
+    "panel.traffic.guests24hTitle": "Son 24 saat",
+    "panel.traffic.guests24hUnit": "yeni misafir geldi",
+    "panel.traffic.guests24hHint": "Siteye ilk kez gelen, kayıtlı olmayan ziyaretçiler. Google Analytics verisi birkaç saat gecikebilir.",
+    "panel.traffic.guests24hPrev": "Önceki 24 saat: {n}",
+    "panel.traffic.guests24hNew": "Yeni",
     "panel.traffic.typeMember": "Üye",
     "panel.traffic.typeOwner": "Owner",
     "panel.traffic.typeUnknown": "Etiketlenmemiş",
@@ -2621,6 +2626,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.traffic.tip.newVisitors":
       "New: first-time visitors (this device/browser has never visited before). Whether they registered doesn't matter.",
     "panel.traffic.typeGuest": "Guest",
+    "panel.traffic.guests24hTitle": "Last 24 hours",
+    "panel.traffic.guests24hUnit": "new guests",
+    "panel.traffic.guests24hHint": "First-time visitors who aren't signed in. Google Analytics data can lag by a few hours.",
+    "panel.traffic.guests24hPrev": "Previous 24 hours: {n}",
+    "panel.traffic.guests24hNew": "New",
     "panel.traffic.typeMember": "Member",
     "panel.traffic.typeOwner": "Owner",
     "panel.traffic.typeUnknown": "Untagged",
