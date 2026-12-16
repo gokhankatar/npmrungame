@@ -1,11 +1,12 @@
 <script lang="ts" setup>
-import Site_JsonLd from "~/components/seo/Site_JsonLd.vue";
 import PwaShellBars from "~/components/pwa/PwaShellBars.vue";
 import CookieConsent from "~/components/common/CookieConsent.vue";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
 import { useAppTheme } from "~/composables/useAppTheme";
 
 const { theme } = useAppTheme();
+// Site geneli JSON-LD (<head>) — bileşen değil: boş şablon hydration kaydırıyordu
+useSiteJsonLd();
 // PSN / Xbox'ta oynanan oyunu Keşfet "canlı" için Firestore'a yazar (giriş + bağlı hesap varsa)
 useLivePresenceReporter();
 const route = useRoute();
@@ -46,7 +47,6 @@ useSiteSeo();
 <template>
   <v-app :theme="theme || 'dark'">
     <NuxtPwaManifest />
-    <Site_JsonLd />
     <NuxtLayout v-if="isBareLayout">
       <NuxtPage />
     </NuxtLayout>

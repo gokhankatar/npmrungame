@@ -332,6 +332,13 @@ export default defineNuxtConfig({
     "/dashboard/**": { ssr: false },
     "/top-10": { ssr: false },
     "/top-10/**": { ssr: false },
+    // Sayfada definePageMeta({ ssr: false }) yazıyor ama Nuxt onu okumaz →
+    // sunucu "bulunamadı" çiziyor, istemci yükleniyor → hydration hatası
+    "/oyuncu/**": { ssr: false },
+    "/game-detail/**": { ssr: false },
+    "/auth/steam/callback": { ssr: false },
+    "/auth/xbox/callback": { ssr: false },
+    "/auth/youtube/callback": { ssr: false },
     // Eski marketing URL'leri → panel
     "/about": { redirect: "/dashboard" },
     "/blogs": { redirect: "/dashboard" },
