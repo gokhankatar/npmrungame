@@ -440,7 +440,6 @@ async function syncNow(p: LinkedInfo) {
         </div>
       </section>
 
-      <p class="sy__foot">{{ tx("panel.sync.foot") }}</p>
     </template>
   </div>
 </template>
@@ -880,12 +879,6 @@ async function syncNow(p: LinkedInfo) {
   .sy-update {
     flex-wrap: wrap;
   }
-}
-.sy__foot {
-  margin: 0;
-  font-size: 0.78rem;
-  line-height: 1.5;
-  color: var(--panel-muted, #94a3b8);
 }
 
 /* Açık tema: koyu renkli metinler */
