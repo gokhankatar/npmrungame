@@ -588,11 +588,10 @@ watch(
 .sg-hero__inner > .sg-score {
   grid-area: score;
   margin-top: 0;
-  padding: 0.6rem 0.9rem 0.6rem 0.6rem;
+  gap: 0.75rem;
+  padding: 0.3rem 1.1rem 0.3rem 0.3rem;
   border-radius: 999px;
-  background: rgba(4, 14, 10, 0.55);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(6px);
+  background: rgba(6, 12, 10, 0.82);
 }
 @media (max-width: 640px) {
   .sg-hero__inner {
@@ -647,9 +646,7 @@ watch(
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  background: rgba(20, 4, 6, 0.6);
-  border: 1px solid rgba(248, 113, 113, 0.45);
-  backdrop-filter: blur(6px);
+  background: rgba(14, 6, 8, 0.82);
 }
 .sg-live__badge {
   display: inline-flex;

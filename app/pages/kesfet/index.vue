@@ -150,6 +150,77 @@ onUnmounted(() => {
 });
 
 const liveCount = computed(() => liveNow.value.length);
+
+/* ── Şu an canlıda: aynı oyunu oynayan 2+ kişi tek geniş kartta ── */
+type LivePerson = (typeof liveNow.value)[number];
+type LiveGroup = {
+  key: string;
+  name: string;
+  platform: LivePerson["playingPlatform"];
+  appId: string | null;
+  icon: string | null;
+  players: LivePerson[];
+};
+function liveGameKey(p: LivePerson) {
+  if (p.playingPlatform === "steam" && p.playingAppId) return `steam:${p.playingAppId}`;
+  const name = String(p.playingNow || "").trim().toLocaleLowerCase("tr-TR");
+  return name ? `${p.playingPlatform || "x"}:${name}` : `uid:${p.uid}`;
+}
+const liveSplit = computed(() => {
+  const map = new Map<string, LiveGroup>();
+  for (const p of liveNow.value) {
+    const key = liveGameKey(p);
+    let g = map.get(key);
+    if (!g) {
+      g = {
+        key,
+        name: p.playingNow || "",
+        platform: p.playingPlatform,
+        appId: p.playingPlatform === "steam" ? p.playingAppId : null,
+        icon: p.playingIcon || null,
+        players: [],
+      };
+      map.set(key, g);
+    }
+    g.players.push(p);
+  }
+  const groups: LiveGroup[] = [];
+  const singles: LivePerson[] = [];
+  for (const g of map.values()) {
+    if (g.players.length > 1) groups.push(g);
+    else singles.push(g.players[0]!);
+  }
+  groups.sort((a, b) => b.players.length - a.players.length);
+  return { groups, singles };
+});
+function livePlayerNames(g: LiveGroup) {
+  const names = g.players.map((p) => p.displayName);
+  if (names.length <= 3) return names.slice(0, -1).join(", ") + " ve " + names.at(-1);
+  return `${names.slice(0, 2).join(", ")} ve ${names.length - 2} kişi daha`;
+}
+
+/** Steam'de o oyunu şu an oynayan toplam kişi (grup kartlarında) */
+const steamLiveCounts = ref<Record<string, number | null>>({});
+watch(
+  () =>
+    liveSplit.value.groups
+      .map((g) => g.appId)
+      .filter((x): x is string => !!x)
+      .sort()
+      .join(","),
+  async (ids) => {
+    if (!ids || !import.meta.client) return;
+    const res = await $fetch<{ players: Record<string, number | null> }>(
+      "/api/steam/current-players",
+      { query: { appIds: ids } },
+    ).catch(() => null);
+    if (res?.players) steamLiveCounts.value = { ...steamLiveCounts.value, ...res.players };
+  },
+  { immediate: true },
+);
+function fmtCount(n: number) {
+  return n.toLocaleString("tr-TR");
+}
 const playerCount = computed(() => players.value.length);
 const trophyHunterCount = computed(
   () => achievements.value.filter((a) => a.kind === "psn_level").length
@@ -746,8 +817,61 @@ async function onModAction(
             </h2>
           </div>
           <div class="disc__live-rail">
+            <article
+              v-for="(g, gi) in liveSplit.groups"
+              :key="`live-g-${g.key}`"
+              class="disc__live-group"
+              :style="{ '--i': gi }"
+            >
+              <img
+                v-if="g.appId && !liveBroken[g.appId]"
+                class="disc__live-game"
+                :src="liveImgSrc(g.appId)"
+                :alt="g.name"
+                loading="lazy"
+                @error="onLiveImgError(g.appId)"
+              />
+              <img
+                v-else-if="g.icon"
+                class="disc__live-game disc__live-game--console"
+                :src="g.icon"
+                :alt="g.name"
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
+              <div class="disc__live-group-copy">
+                <strong>{{ g.name }}</strong>
+                <div class="disc__live-group-people">
+                  <span class="disc__live-stack">
+                    <NuxtLink
+                      v-for="p in g.players.slice(0, 5)"
+                      :key="`lg-${g.key}-${p.uid}`"
+                      :to="`/oyuncu/${p.uid}`"
+                      :title="p.displayName"
+                      class="disc__live-stack-av"
+                    >
+                      <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av" />
+                    </NuxtLink>
+                  </span>
+                  <span class="disc__live-group-names">
+                    {{ livePlayerNames(g) }} birlikte oynuyor
+                  </span>
+                </div>
+              </div>
+              <span
+                v-if="g.appId && steamLiveCounts[g.appId] != null"
+                class="disc__live-count"
+                title="Steam'de şu an bu oyunu oynayan kişi sayısı"
+              >
+                <span class="disc__live-count-badge">
+                  <span class="disc__live-count-dot" aria-hidden="true" />
+                  Canlı
+                </span>
+                Steam'de {{ fmtCount(steamLiveCounts[g.appId]!) }} kişi
+              </span>
+            </article>
             <NuxtLink
-              v-for="(p, i) in liveNow"
+              v-for="(p, i) in liveSplit.singles"
               :key="`live-${p.uid}`"
               :to="`/oyuncu/${p.uid}`"
               class="disc__live"
@@ -1982,6 +2106,134 @@ async function onModAction(
   transition:
     border-color 0.15s ease,
     transform 0.15s ease;
+}
+
+/* Aynı oyunu oynayan 2+ kişi: tam genişlik kompakt kart */
+.disc__live-group {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-width: 0;
+  padding: 0.75rem 1rem;
+  border-radius: 1.15rem;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  background:
+    radial-gradient(90% 140% at 0% 50%, rgba(52, 211, 153, 0.18), transparent 60%),
+    rgba(6, 18, 14, 0.9);
+  animation: disc-rise 0.45s ease both;
+  animation-delay: calc(var(--i, 0) * 0.05s);
+}
+.disc__live-group .disc__live-game {
+  width: 7.5rem;
+  order: -1;
+}
+.disc__live-group-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+.disc__live-group-copy strong {
+  font-size: 0.98rem;
+  font-weight: 850;
+  color: var(--disc-accent-soft);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.disc__live-group-people {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 0;
+}
+.disc__live-stack {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+.disc__live-stack-av {
+  display: grid;
+  line-height: 0;
+  border-radius: 999px;
+  box-shadow: 0 0 0 2px rgba(6, 18, 14, 0.95);
+  transition: transform 0.15s ease;
+}
+.disc__live-stack-av + .disc__live-stack-av {
+  margin-left: -0.55rem;
+}
+.disc__live-stack-av:hover {
+  transform: translateY(-2px);
+  z-index: 1;
+}
+.disc__live-stack-av .disc__av {
+  width: 1.9rem;
+  height: 1.9rem;
+}
+.disc__live-group-names {
+  min-width: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: rgba(226, 232, 240, 0.85);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.disc__live-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-shrink: 0;
+  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: rgba(14, 6, 8, 0.82);
+}
+.disc__live-count-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #ef4444;
+  font-size: 0.66rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.disc__live-count-dot {
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 999px;
+  background: #fff;
+  animation: disc-live-blink 1.4s ease-in-out infinite;
+}
+@keyframes disc-live-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .disc__live-count-dot {
+    animation: none;
+  }
+}
+@media (max-width: 640px) {
+  .disc__live-group {
+    flex-wrap: wrap;
+  }
+  .disc__live-count {
+    margin-left: auto;
+  }
 }
 
 .disc__live:hover {
