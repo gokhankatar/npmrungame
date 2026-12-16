@@ -147,7 +147,27 @@ const visible = computed(() => {
   return sorted.value;
 });
 
+/** Steam'de şu an bu oyunu oynayan kişi sayısı (5 dk önbellekli) */
+const currentPlayers = ref<number | null>(null);
+async function loadCurrentPlayers(id: number) {
+  currentPlayers.value = null;
+  const res = await $fetch<{ players: Record<string, number | null> }>(
+    "/api/steam/current-players",
+    { query: { appIds: String(id) } },
+  ).catch(() => null);
+  if (id === appId.value) currentPlayers.value = res?.players?.[String(id)] ?? null;
+}
+const currentPlayersText = computed(() =>
+  currentPlayers.value == null
+    ? ""
+    : tx("panel.steam.liveCount").replace(
+        "{n}",
+        currentPlayers.value.toLocaleString(locale.value === "en" ? "en-US" : "tr-TR"),
+      ),
+);
+
 async function load() {
+  void loadCurrentPlayers(appId.value);
   if (!steamLinked.value || !appId.value) {
     loading.value = false;
     errorMsg.value = tx("panel.steam.connectCta");
@@ -261,6 +281,10 @@ watch(
         <p v-if="playtimeMin" class="sg-hero__hours">
           <v-icon icon="mdi-clock-outline" size="16" />
           {{ steamHours(playtimeMin) }} {{ tx("panel.steam.hours") }}
+        </p>
+        <p v-if="currentPlayersText" class="sg-hero__live">
+          <span class="sg-hero__live-dot" aria-hidden="true" />
+          {{ currentPlayersText }}
         </p>
 
         <div v-if="achData" class="sg-score">
@@ -510,6 +534,31 @@ watch(
   margin: 0;
   color: rgba(200, 255, 224, 0.7);
   font-size: 0.88rem;
+}
+.sg-hero__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  color: rgba(200, 255, 224, 0.85);
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+.sg-hero__live-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #34d399;
+  box-shadow: 0 0 0 0 rgb(52 211 153 / 0.6);
+  animation: sg-live 1.8s ease-out infinite;
+}
+@keyframes sg-live {
+  70% {
+    box-shadow: 0 0 0 6px rgb(52 211 153 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(52 211 153 / 0);
+  }
 }
 .sg-score {
   display: flex;
