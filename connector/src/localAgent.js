@@ -69,6 +69,8 @@ function send(res, status, body) {
  *   getSnapshot: () => Promise<object>,
  *   runSync: (platform?: string) => Promise<void>,
  *   isBusy: () => boolean,
+ *   requestUpdate?: () => { ok: boolean, state: string },
+ *   getUpdateState?: () => { state: string, version: string },
  * }} api
  */
 function startLocalAgent(api) {
@@ -96,6 +98,9 @@ function startLocalAgent(api) {
           nintendoLoggedIn: !!snap.nintendoLoggedIn,
           busy: !!snap.busy,
           lastSyncAtMs: snap.lastSyncAtMs || 0,
+          // Panel bu alanı görünce "Güncelle" butonunu tek tıkla çalıştırır
+          canUpdate: !!api.requestUpdate,
+          update: api.getUpdateState ? api.getUpdateState() : null,
         });
         return;
       }
@@ -127,6 +132,17 @@ function startLocalAgent(api) {
           void api.runSync(platform).catch(() => {});
         });
         send(res, 202, { ok: true, started: true, platform: platform || null });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/update") {
+        // Yalnızca izinli sitelerden (CORS ile tarayıcı zaten kısıtlar)
+        const origin = String(req.headers.origin || "");
+        if (!ALLOW_ORIGINS.has(origin) || !api.requestUpdate) {
+          send(res, 403, { ok: false, error: "forbidden" });
+          return;
+        }
+        send(res, 202, api.requestUpdate());
         return;
       }
 

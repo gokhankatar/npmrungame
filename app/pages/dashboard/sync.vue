@@ -9,8 +9,10 @@ import {
   type ConnectorSyncPlatform,
 } from "~/composables/useConnectorSync";
 import {
+  compareVersions,
   pingConnectorLocal,
   requestConnectorLocalSync,
+  requestConnectorLocalUpdate,
   type ConnectorLocalHealth,
 } from "~/utils/connectorLocal";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
@@ -43,9 +45,64 @@ let clock: ReturnType<typeof setInterval> | null = null;
 onMounted(async () => {
   clock = setInterval(() => (now.value = Date.now()), 30_000);
   await sync.load(true);
-  local.value = await pingConnectorLocal(900);
+  const [health, latest] = await Promise.all([
+    pingConnectorLocal(900),
+    $fetch<{ version: string | null }>("/api/connector/latest").catch(() => null),
+  ]);
+  local.value = health;
+  latestVersion.value = latest?.version || null;
   localChecked.value = true;
 });
+
+/* ── Connector sürümü ── */
+const latestVersion = ref<string | null>(null);
+const updating = ref(false);
+const updateMsg = ref("");
+const outdated = computed(
+  () =>
+    !!local.value?.ok &&
+    !!latestVersion.value &&
+    compareVersions(local.value.version || "0.0.0", latestVersion.value) < 0,
+);
+
+async function updateConnector() {
+  // Eski sürümlerde (0.2.2 ve öncesi) uzaktan güncelleme yok → kurulum dosyası
+  if (!local.value?.canUpdate) {
+    window.location.href = "/api/connector/download";
+    return;
+  }
+  updating.value = true;
+  updateMsg.value = tx("panel.sync.updating");
+  const from = local.value.version || "";
+  const res = await requestConnectorLocalUpdate();
+  if (!res?.ok) {
+    updating.value = false;
+    updateMsg.value = tx("panel.sync.updateFail");
+    return;
+  }
+  // İndirme + sessiz kurulum + yeniden başlama: birkaç dakika sürebilir
+  for (let i = 0; i < 60; i++) {
+    await new Promise((r) => setTimeout(r, 5000));
+    try {
+      sessionStorage.removeItem("npmrg.connector.localAgent");
+    } catch {}
+    const h = await pingConnectorLocal(1500);
+    if (h?.ok && h.version && compareVersions(h.version, from) > 0) {
+      local.value = h;
+      updating.value = false;
+      updateMsg.value = tx("panel.sync.updated").replace("{v}", h.version);
+      // Yeni sürüm açılır açılmaz senkronlar; günlüğü birkaç kez tazele
+      for (let k = 0; k < 6; k++) {
+        await new Promise((r) => setTimeout(r, 10_000));
+        await sync.load(true);
+      }
+      return;
+    }
+    if (h?.update?.state === "error") break;
+  }
+  updating.value = false;
+  updateMsg.value = tx("panel.sync.updateSlow");
+}
 onBeforeUnmount(() => {
   if (clock) clearInterval(clock);
 });
@@ -117,13 +174,6 @@ function absolute(ms: number | null) {
   });
 }
 
-function everyLabel(p: ConnectorSyncPlatform) {
-  const min = CONNECTOR_SYNC_EVERY_MS[p] / 60_000;
-  return min >= 60
-    ? tx("panel.sync.everyHours").replace("{n}", String(min / 60))
-    : tx("panel.sync.everyMinutes").replace("{n}", String(min));
-}
-
 const STATUS_ICON: Record<ConnectorSyncLogEntry["status"], string> = {
   uploaded: "mdi-cloud-upload-outline",
   unchanged: "mdi-check",
@@ -152,6 +202,18 @@ function timeOf(ms: number) {
     hour: "2-digit",
     minute: "2-digit",
   });
+}
+/** Günlük satırının açıklaması: "37 oyun · tüm başarımlar ve oynama saatleri tarandı…" */
+function rowDetail(platform: ConnectorSyncPlatform, e: ConnectorSyncLogEntry) {
+  const scope = tx(
+    platform === "nintendo" ? "panel.sync.scopePlaytime" : "panel.sync.scopeFull",
+  );
+  const tail = tx(
+    e.status === "uploaded" ? "panel.sync.detailUploaded" : "panel.sync.detailUnchanged",
+  ).replace("{scope}", scope);
+  return e.count != null
+    ? `${tx("panel.sync.rowGames").replace("{n}", String(e.count))} · ${tail}`
+    : tail.charAt(0).toLocaleUpperCase(intl()) + tail.slice(1);
 }
 function groupedEntries(entries: ConnectorSyncLogEntry[]) {
   const out: Array<{ key: string; label: string; rows: ConnectorSyncLogEntry[] }> = [];
@@ -228,6 +290,30 @@ async function syncNow(p: LinkedInfo) {
 
     <p v-if="notice" class="sy__notice" role="status">{{ notice }}</p>
 
+    <div v-if="outdated || updateMsg" class="sy-update" role="status">
+      <v-icon icon="mdi-update" size="20" />
+      <div class="sy-update__text">
+        <strong v-if="outdated">
+          {{
+            tx("panel.sync.outdated")
+              .replace("{cur}", local?.version || "?")
+              .replace("{new}", latestVersion || "")
+          }}
+        </strong>
+        <span>{{ updateMsg || tx("panel.sync.outdatedHint") }}</span>
+      </div>
+      <button
+        v-if="outdated"
+        type="button"
+        class="sy__btn sy__btn--accent"
+        :disabled="updating"
+        @click="updateConnector"
+      >
+        <v-icon icon="mdi-download" size="17" :class="{ sy__spin: updating }" />
+        {{ updating ? tx("panel.sync.updatingShort") : tx("panel.sync.update") }}
+      </button>
+    </div>
+
     <div
       v-if="!sync.loaded.value && sync.loading.value"
       class="sy__grid"
@@ -302,10 +388,6 @@ async function syncNow(p: LinkedInfo) {
               <dt>{{ tx("panel.sync.games") }}</dt>
               <dd>{{ p.gameCount }}</dd>
             </div>
-            <div>
-              <dt>{{ tx("panel.sync.auto") }}</dt>
-              <dd>{{ everyLabel(p.platform) }}</dd>
-            </div>
             <div v-if="p.devices[0]">
               <dt>{{ tx("panel.sync.device") }}</dt>
               <dd :title="p.devices[0].name">{{ p.devices[0].name }}</dd>
@@ -353,7 +435,7 @@ async function syncNow(p: LinkedInfo) {
       </div>
 
       <section
-        v-for="p in sync.linked.value"
+        v-for="p in sync.linked.value.filter((x) => x.entries.length)"
         :key="`log-${p.platform}`"
         class="sy-log"
       >
@@ -361,10 +443,7 @@ async function syncNow(p: LinkedInfo) {
           <v-icon :icon="PLAT_META[p.platform].icon" size="17" />
           {{ tx("panel.sync.logTitle").replace("{p}", PLAT_META[p.platform].name) }}
         </h2>
-        <p v-if="!p.entries.length" class="sy-log__empty">
-          {{ tx("panel.sync.logEmpty") }}
-        </p>
-        <div v-else class="sy-log__days">
+        <div class="sy-log__days">
           <div
             v-for="g in groupedEntries(p.entries)"
             :key="g.key"
@@ -378,21 +457,23 @@ async function syncNow(p: LinkedInfo) {
                 class="sy-row"
                 :data-status="e.status"
               >
-                <time class="sy-row__time" :datetime="new Date(e.atMs).toISOString()">
-                  {{ timeOf(e.atMs) }}
-                </time>
                 <span class="sy-row__dot" aria-hidden="true">
-                  <v-icon :icon="STATUS_ICON[e.status]" size="14" />
+                  <v-icon :icon="STATUS_ICON[e.status]" size="16" />
                 </span>
                 <div class="sy-row__body">
                   <strong>{{ tx(`panel.sync.status.${e.status}`) }}</strong>
-                  <span v-if="e.status !== 'error' && e.count != null" class="sy-row__meta">
-                    {{ tx("panel.sync.rowGames").replace("{n}", String(e.count)) }}
+                  <span v-if="e.status !== 'error'" class="sy-row__meta">
+                    {{ rowDetail(p.platform, e) }}
                   </span>
+                  <p v-if="e.message" class="sy-row__msg">{{ e.message }}</p>
+                </div>
+                <div class="sy-row__side">
+                  <time class="sy-row__time" :datetime="new Date(e.atMs).toISOString()">
+                    {{ timeOf(e.atMs) }}
+                  </time>
                   <span v-if="e.trigger" class="sy-row__tag">
                     {{ tx(`panel.sync.trigger.${e.trigger}`) }}
                   </span>
-                  <p v-if="e.message" class="sy-row__msg">{{ e.message }}</p>
                 </div>
               </li>
             </ul>
@@ -503,8 +584,8 @@ async function syncNow(p: LinkedInfo) {
   --plat: #94a3b8;
   display: flex;
   flex-direction: column;
-  gap: 0.85rem;
-  padding: 1.1rem 1.2rem;
+  gap: 0.65rem;
+  padding: 0.9rem 1rem;
   border-radius: 16px;
   border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.16));
   background:
@@ -549,9 +630,9 @@ async function syncNow(p: LinkedInfo) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 10px;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 9px;
   color: var(--plat);
   background: color-mix(in srgb, var(--plat) 14%, transparent);
   border: 1px solid color-mix(in srgb, var(--plat) 30%, transparent);
@@ -595,7 +676,7 @@ async function syncNow(p: LinkedInfo) {
 }
 .sy-card__when {
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
-  font-size: clamp(1.6rem, 3.4vw, 2.1rem);
+  font-size: clamp(1.3rem, 2.6vw, 1.6rem);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1.1;
@@ -620,9 +701,9 @@ async function syncNow(p: LinkedInfo) {
   align-items: flex-start;
   gap: 0.4rem;
   margin: 0;
-  padding: 0.55rem 0.7rem;
-  border-radius: 10px;
-  font-size: 0.82rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 9px;
+  font-size: 0.78rem;
   line-height: 1.4;
 }
 .sy-card__err {
@@ -636,17 +717,16 @@ async function syncNow(p: LinkedInfo) {
   border: 1px solid rgb(251 191 36 / 0.28);
 }
 .sy-card__facts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.55rem;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 1.4rem;
   margin: 0;
+  padding-top: 0.55rem;
+  border-top: 1px solid var(--panel-border, rgb(148 163 184 / 0.12));
 }
 .sy-card__facts div {
   min-width: 0;
-  padding: 0.5rem 0.65rem;
-  border-radius: 10px;
-  background: var(--panel-soft, rgb(255 255 255 / 0.03));
-  border: 1px solid var(--panel-border, rgb(148 163 184 / 0.12));
+  max-width: 100%;
 }
 .sy-card__facts dt {
   font-size: 0.68rem;
@@ -654,8 +734,8 @@ async function syncNow(p: LinkedInfo) {
   color: var(--panel-muted, #94a3b8);
 }
 .sy-card__facts dd {
-  margin: 0.15rem 0 0;
-  font-size: 0.9rem;
+  margin: 0.1rem 0 0;
+  font-size: 0.86rem;
   font-weight: 800;
   white-space: nowrap;
   overflow: hidden;
@@ -738,28 +818,21 @@ async function syncNow(p: LinkedInfo) {
   list-style: none;
   margin: 0;
   padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
 }
 .sy-row {
   --c: #94a3b8;
-  position: relative;
   display: grid;
-  grid-template-columns: 3.2rem 1.6rem minmax(0, 1fr);
-  align-items: start;
-  gap: 0.5rem;
-  padding: 0.4rem 0;
-}
-/* Zaman çizgisi */
-.sy-row::before {
-  content: "";
-  position: absolute;
-  left: calc(3.2rem + 0.5rem + 0.8rem - 1px);
-  top: 1.6rem;
-  bottom: -0.4rem;
-  width: 2px;
-  background: var(--panel-border, rgb(148 163 184 / 0.16));
-}
-.sy-row:last-child::before {
-  display: none;
+  grid-template-columns: 2.1rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.65rem 0.85rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--c) 22%, transparent);
+  background: color-mix(in srgb, var(--c) 6%, transparent);
 }
 .sy-row[data-status="uploaded"] {
   --c: #34d399;
@@ -770,21 +843,12 @@ async function syncNow(p: LinkedInfo) {
 .sy-row[data-status="error"] {
   --c: #f87171;
 }
-.sy-row__time {
-  padding-top: 0.15rem;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: var(--panel-muted, #94a3b8);
-  font-variant-numeric: tabular-nums;
-}
 .sy-row__dot {
-  position: relative;
-  z-index: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 2.1rem;
+  height: 2.1rem;
   border-radius: 999px;
   color: var(--c);
   background: color-mix(in srgb, var(--c) 14%, var(--panel-card, #0c1220));
@@ -792,19 +856,30 @@ async function syncNow(p: LinkedInfo) {
 }
 .sy-row__body {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.55rem;
-  padding-top: 0.12rem;
+  flex-direction: column;
+  gap: 0.15rem;
   min-width: 0;
 }
 .sy-row__body strong {
-  font-size: 0.86rem;
+  font-size: 0.9rem;
   color: var(--c);
 }
 .sy-row__meta {
   font-size: 0.8rem;
+  line-height: 1.4;
   color: var(--panel-text, #e8eef7);
+}
+.sy-row__side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.25rem;
+}
+.sy-row__time {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+  font-variant-numeric: tabular-nums;
 }
 .sy-row__tag {
   padding: 0.05rem 0.45rem;
@@ -815,11 +890,37 @@ async function syncNow(p: LinkedInfo) {
   border: 1px solid var(--panel-border, rgb(148 163 184 / 0.2));
 }
 .sy-row__msg {
-  flex-basis: 100%;
   margin: 0;
   font-size: 0.8rem;
   line-height: 1.4;
   color: #fecaca;
+}
+.sy-update {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  color: #93c5fd;
+  background: rgb(96 165 250 / 0.08);
+  border: 1px solid rgb(96 165 250 / 0.3);
+}
+.sy-update__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+  font-size: 0.82rem;
+  color: var(--panel-text, #e8eef7);
+}
+.sy-update__text strong {
+  font-size: 0.9rem;
+}
+@media (max-width: 600px) {
+  .sy-update {
+    flex-wrap: wrap;
+  }
 }
 .sy__foot {
   margin: 0;
@@ -842,9 +943,4 @@ async function syncNow(p: LinkedInfo) {
   --plat: #334155;
 }
 
-@media (max-width: 600px) {
-  .sy-card__facts {
-    grid-template-columns: 1fr;
-  }
-}
 </style>

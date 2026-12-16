@@ -22,7 +22,41 @@ export type ConnectorLocalHealth = {
   nintendoLoggedIn?: boolean;
   busy?: boolean;
   lastSyncAtMs?: number;
+  /** 0.2.3+: panelden tek tıkla güncellenebilir */
+  canUpdate?: boolean;
+  update?: { state: string; version: string } | null;
 };
+
+/** "0.2.10" > "0.2.9" — eksik/bozuk sürüm 0 sayılır */
+export function compareVersions(a: string, b: string): number {
+  const pa = String(a || "").replace(/^v/i, "").split(".").map((x) => parseInt(x, 10) || 0);
+  const pb = String(b || "").replace(/^v/i, "").split(".").map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+/** Connector'a "güncellemeyi indir, kur, yeniden başla" der (0.2.3+) */
+export async function requestConnectorLocalUpdate(): Promise<{
+  ok: boolean;
+  state?: string;
+} | null> {
+  if (!import.meta.client) return null;
+  try {
+    const res = await fetch(`${CONNECTOR_LOCAL_ORIGIN}/update`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(2_500),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as { ok: boolean; state?: string };
+  } catch {
+    return null;
+  }
+}
 
 function sessionGetAgent(): "ok" | "down" | null {
   try {
