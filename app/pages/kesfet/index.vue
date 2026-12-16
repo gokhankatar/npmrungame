@@ -199,25 +199,50 @@ function livePlayerNames(g: LiveGroup) {
   return `${names.slice(0, 2).join(", ")} ve ${names.length - 2} kişi daha`;
 }
 
-/** Steam'de o oyunu şu an oynayan toplam kişi (grup kartlarında) */
+/**
+ * Steam'de o oyunu şu an oynayan toplam kişi.
+ * Steam oyunu: appId ile · PSN/Xbox: Steam'de birebir aynı adlı oyun varsa onun sayısı
+ */
 const steamLiveCounts = ref<Record<string, number | null>>({});
+const nameLiveCounts = ref<Record<string, number | null>>({});
 watch(
-  () =>
-    liveSplit.value.groups
-      .map((g) => g.appId)
-      .filter((x): x is string => !!x)
-      .sort()
-      .join(","),
-  async (ids) => {
-    if (!ids || !import.meta.client) return;
-    const res = await $fetch<{ players: Record<string, number | null> }>(
-      "/api/steam/current-players",
-      { query: { appIds: ids } },
-    ).catch(() => null);
+  () => {
+    const ids = new Set<string>();
+    const names = new Set<string>();
+    for (const p of liveNow.value) {
+      if (p.playingPlatform === "steam" && p.playingAppId) ids.add(p.playingAppId);
+      else if (p.playingNow) names.add(p.playingNow.trim());
+    }
+    return [[...ids].sort().join(","), [...names].sort().slice(0, 10).join("|")] as const;
+  },
+  async ([ids, names]) => {
+    if ((!ids && !names) || !import.meta.client) return;
+    const res = await $fetch<{
+      players: Record<string, number | null>;
+      byName?: Record<string, { n: number | null }>;
+    }>("/api/steam/current-players", {
+      query: { ...(ids ? { appIds: ids } : {}), ...(names ? { names } : {}) },
+    }).catch(() => null);
     if (res?.players) steamLiveCounts.value = { ...steamLiveCounts.value, ...res.players };
+    if (res?.byName) {
+      const next = { ...nameLiveCounts.value };
+      for (const [k, v] of Object.entries(res.byName)) next[k] = v?.n ?? null;
+      nameLiveCounts.value = next;
+    }
   },
   { immediate: true },
 );
+/** Kişinin oynadığı oyunun Steam'deki anlık oyuncu sayısı (bilinmiyorsa null) */
+function liveCountOf(p: { playingPlatform: string | null; playingAppId: string | null; playingNow: string | null }) {
+  if (p.playingPlatform === "steam" && p.playingAppId) {
+    return steamLiveCounts.value[p.playingAppId] ?? null;
+  }
+  const name = String(p.playingNow || "").trim();
+  return name ? (nameLiveCounts.value[name] ?? null) : null;
+}
+function groupLiveCount(g: LiveGroup) {
+  return g.players[0] ? liveCountOf(g.players[0]) : null;
+}
 function fmtCount(n: number) {
   return n.toLocaleString("tr-TR");
 }
@@ -859,7 +884,7 @@ async function onModAction(
                 </div>
               </div>
               <span
-                v-if="g.appId && steamLiveCounts[g.appId] != null"
+                v-if="groupLiveCount(g) != null"
                 class="disc__live-count"
                 title="Steam'de şu an bu oyunu oynayan kişi sayısı"
               >
@@ -867,7 +892,7 @@ async function onModAction(
                   <span class="disc__live-count-dot" aria-hidden="true" />
                   Canlı
                 </span>
-                {{ fmtCount(steamLiveCounts[g.appId]!) }} kişi oynuyor
+                {{ fmtCount(groupLiveCount(g)!) }} kişi oynuyor
               </span>
             </article>
             <NuxtLink
@@ -884,10 +909,20 @@ async function onModAction(
               <div class="disc__live-copy">
                 <strong>{{ p.displayName }}</strong>
                 <p>{{ p.playingNow }}</p>
-                <span class="disc__live-src">
-                  <v-icon :icon="LIVE_SRC[p.playingPlatform || 'steam'].icon" size="13" />
-                  {{ LIVE_SRC[p.playingPlatform || "steam"].label }}
-                </span>
+                <div class="disc__live-foot">
+                  <span class="disc__live-src">
+                    <v-icon :icon="LIVE_SRC[p.playingPlatform || 'steam'].icon" size="13" />
+                    {{ LIVE_SRC[p.playingPlatform || "steam"].label }}
+                  </span>
+                  <span
+                    v-if="liveCountOf(p) != null"
+                    class="disc__live-count disc__live-count--sm"
+                    title="Steam'de şu an bu oyunu oynayan kişi sayısı"
+                  >
+                    <span class="disc__live-count-dot" aria-hidden="true" />
+                    {{ fmtCount(liveCountOf(p)!) }} kişi
+                  </span>
+                </div>
               </div>
               <img
                 v-if="p.playingPlatform === 'steam' && p.playingAppId && !liveBroken[p.playingAppId]"
@@ -2226,6 +2261,22 @@ async function onModAction(
   .disc__live-count-dot {
     animation: none;
   }
+}
+.disc__live-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.55rem;
+  margin-top: 0.3rem;
+}
+.disc__live-foot .disc__live-src {
+  margin-top: 0;
+}
+.disc__live-count--sm {
+  gap: 0.35rem;
+  padding: 0.12rem 0.5rem;
+  font-size: 0.68rem;
+  box-shadow: none;
 }
 @media (max-width: 640px) {
   .disc__live-group {

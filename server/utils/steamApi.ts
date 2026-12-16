@@ -301,7 +301,7 @@ export async function fetchSteamStorePrice(
   return rows[0] || null;
 }
 
-function normalizeSteamSearchName(name: string) {
+export function normalizeSteamSearchName(name: string) {
   return String(name || "")
     .toLowerCase()
     .normalize("NFKD")
@@ -314,7 +314,7 @@ function normalizeSteamSearchName(name: string) {
 /** Store search → en yakın appId (PSN isimlerinden fiyat tahmini için) */
 export async function searchSteamStoreAppId(
   term: string,
-  opts?: { cc?: string }
+  opts?: { cc?: string; strict?: boolean }
 ): Promise<number | null> {
   const q = String(term || "").trim();
   if (q.length < 2) return null;
@@ -336,6 +336,8 @@ export async function searchSteamStoreAppId(
       (i) => normalizeSteamSearchName(String(i.name || "")) === nq
     );
     if (exact?.id) return Number(exact.id);
+    // strict: yalnızca birebir ad (yanlış oyunun oyuncu sayısını göstermeyelim)
+    if (opts?.strict) return null;
     const contains = items.find((i) => {
       const n = normalizeSteamSearchName(String(i.name || ""));
       return n.includes(nq) || nq.includes(n);
