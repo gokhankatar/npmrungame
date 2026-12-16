@@ -58,6 +58,12 @@ onMounted(async () => {
   localChecked.value = true;
 });
 
+/** Bu bilgisayarda Connector bulunamadı (kapalı ya da yerel servisi olmayan eski sürüm) */
+const connectorMissing = computed(
+  () =>
+    localChecked.value && !local.value?.ok && sync.linked.value.length > 0,
+);
+
 /* ── Tümünü senkronla (Connector açık ve güncelse) ── */
 const syncingAll = ref(false);
 const canSyncAll = computed(
@@ -312,6 +318,26 @@ async function syncNow(p: LinkedInfo) {
 
     <p v-if="notice" class="sy__notice" role="status">{{ notice }}</p>
 
+    <div
+      v-if="connectorMissing"
+      class="sy-update sy-update--warn"
+      role="status"
+    >
+      <v-icon icon="mdi-lan-disconnect" size="20" />
+      <div class="sy-update__text">
+        <strong>{{ tx("panel.sync.localOff") }}</strong>
+        <span>{{ tx("panel.sync.missingHint") }}</span>
+      </div>
+      <a class="sy__btn" href="/api/connector/download">
+        <v-icon icon="mdi-download" size="17" />
+        {{
+          latestVersion
+            ? tx("panel.sync.downloadV").replace("{v}", latestVersion)
+            : tx("panel.sync.download")
+        }}
+      </a>
+    </div>
+
     <div v-if="outdated || updateMsg" class="sy-update" role="status">
       <v-icon icon="mdi-update" size="20" />
       <div class="sy-update__text">
@@ -395,26 +421,9 @@ async function syncNow(p: LinkedInfo) {
             <v-icon icon="mdi-alert-outline" size="16" />
             {{ p.lastError }}
           </p>
-          <p v-else-if="health(p) === 'late'" class="sy-card__warn">
+          <p v-else-if="health(p) === 'late' && !connectorMissing" class="sy-card__warn">
             {{ tx("panel.sync.lateHint") }}
           </p>
-
-          <dl class="sy-card__facts">
-            <div>
-              <dt>{{ tx("panel.sync.lastUpload") }}</dt>
-              <dd :title="absolute(p.lastUploadAtMs)">
-                {{ relative(p.lastUploadAtMs) }}
-              </dd>
-            </div>
-            <div>
-              <dt>{{ tx("panel.sync.games") }}</dt>
-              <dd>{{ p.gameCount }}</dd>
-            </div>
-            <div v-if="p.devices[0]">
-              <dt>{{ tx("panel.sync.device") }}</dt>
-              <dd :title="p.devices[0].name">{{ p.devices[0].name }}</dd>
-            </div>
-          </dl>
 
           <p v-if="p.platform === 'nintendo'" class="sy-card__note">
             <v-icon icon="mdi-information-outline" size="15" />
@@ -422,18 +431,6 @@ async function syncNow(p: LinkedInfo) {
           </p>
 
           <div class="sy-card__actions">
-            <span
-              v-if="localChecked"
-              class="sy-local"
-              :data-on="localHas(p.platform)"
-            >
-              <i aria-hidden="true" />
-              {{
-                localHas(p.platform)
-                  ? tx("panel.sync.localOn")
-                  : tx("panel.sync.localOff")
-              }}
-            </span>
             <button
               v-if="localHas(p.platform)"
               type="button"
@@ -452,6 +449,22 @@ async function syncNow(p: LinkedInfo) {
                   : tx("panel.sync.syncNow")
               }}
             </button>
+            <dl class="sy-card__facts">
+              <div>
+                <dt>{{ tx("panel.sync.lastUpload") }}</dt>
+                <dd :title="absolute(p.lastUploadAtMs)">
+                  {{ relative(p.lastUploadAtMs) }}
+                </dd>
+              </div>
+              <div>
+                <dt>{{ tx("panel.sync.games") }}</dt>
+                <dd>{{ p.gameCount }}</dd>
+              </div>
+              <div v-if="p.devices[0]">
+                <dt>{{ tx("panel.sync.device") }}</dt>
+                <dd :title="p.devices[0].name">{{ p.devices[0].name }}</dd>
+              </div>
+            </dl>
           </div>
         </article>
       </div>
@@ -730,13 +743,14 @@ async function syncNow(p: LinkedInfo) {
   background: rgb(251 191 36 / 0.08);
   border: 1px solid rgb(251 191 36 / 0.28);
 }
+/* Kartın sağ altı: son gönderim · oyun · cihaz */
 .sy-card__facts {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: 0.4rem 1.4rem;
-  margin: 0;
-  padding-top: 0.55rem;
-  border-top: 1px solid var(--panel-border, rgb(148 163 184 / 0.12));
+  margin: 0 0 0 auto;
+  text-align: right;
 }
 .sy-card__facts div {
   min-width: 0;
@@ -767,28 +781,12 @@ async function syncNow(p: LinkedInfo) {
 .sy-card__actions {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-end;
   justify-content: space-between;
-  gap: 0.5rem;
+  gap: 0.75rem;
   margin-top: auto;
-}
-.sy-local {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--panel-muted, #94a3b8);
-}
-.sy-local i {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #64748b;
-}
-.sy-local[data-on="true"] i {
-  background: #22c55e;
-  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.25);
+  padding-top: 0.65rem;
+  border-top: 1px solid var(--panel-border, rgb(148 163 184 / 0.12));
 }
 
 /* ── Günlük ── */
@@ -930,6 +928,15 @@ async function syncNow(p: LinkedInfo) {
 }
 .sy-update__text strong {
   font-size: 0.9rem;
+}
+.sy-update--warn {
+  color: #fbbf24;
+  background: rgb(251 191 36 / 0.07);
+  border-color: rgb(251 191 36 / 0.3);
+}
+.sy-update .sy__btn {
+  text-decoration: none;
+  white-space: nowrap;
 }
 @media (max-width: 600px) {
   .sy-update {
