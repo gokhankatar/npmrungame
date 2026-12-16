@@ -88,6 +88,23 @@ async function onMarkRead(id: string) {
   await markRead(id);
 }
 
+/** Yanıt gerektirmeyen bildirime tıklayınca okundu say */
+function onItemClick(n: (typeof notifications.value)[number]) {
+  if (canRespond(n) || n.read) return;
+  void markRead(n.id);
+}
+
+const PLATFORM_ICON: Record<string, string> = {
+  steam: "mdi-steam",
+  psn: "mdi-sony-playstation",
+  xbox: "mdi-microsoft-xbox",
+};
+
+function onLiveOpen(n: (typeof notifications.value)[number]) {
+  open.value = false;
+  if (!n.read) void markRead(n.id);
+}
+
 /** Zil listesi: yalnızca okunmamışlar */
 const bellItems = computed(() => notifications.value.filter((n) => !n.read));
 
@@ -130,6 +147,15 @@ const whenFull = (ms: number) =>
             <strong>{{ tx("panel.notify.title") }}</strong>
           </div>
           <div class="pnb__head-actions">
+            <NuxtLink
+              class="pnb__center-link"
+              to="/dashboard/notifications"
+              :title="tx('panel.notify.openCenter')"
+              @click="open = false"
+            >
+              <v-icon icon="mdi-bell-ring-outline" size="15" />
+              {{ tx("panel.notify.allLink") }}
+            </NuxtLink>
             <button
               type="button"
               class="pnb__ghost pnb__ghost--icon"
@@ -179,11 +205,47 @@ const whenFull = (ms: number) =>
         </ul>
 
         <ul v-if="bellItems.length" class="pnb__list">
-          <li
-            v-for="n in bellItems"
-            :key="n.id"
+          <li v-for="n in bellItems" :key="n.id" class="pnb__li">
+          <NuxtLink
+            v-if="n.type === 'friend_live'"
+            :to="`/oyuncu/${n.fromUid}`"
+            class="pnb__lcard"
+            @click="onLiveOpen(n)"
+          >
+            <div class="pnb__lcard-media">
+              <img v-if="n.gameImage" :src="n.gameImage" alt="" loading="lazy" />
+              <span v-else class="pnb__lcard-ph">
+                <v-icon :icon="PLATFORM_ICON[n.platform || 'steam']" size="34" />
+              </span>
+              <span class="pnb__lcard-live">
+                <span class="pnb__live-dot" aria-hidden="true" />
+                {{ tx("panel.notify.liveBadge") }}
+              </span>
+              <v-icon
+                v-if="n.platform"
+                :icon="PLATFORM_ICON[n.platform]"
+                size="16"
+                class="pnb__lcard-plat"
+              />
+            </div>
+            <div class="pnb__lcard-body">
+              <img v-if="n.fromPhoto" :src="n.fromPhoto" alt="" class="pnb__lcard-av" />
+              <span v-else class="pnb__lcard-av pnb__av--fb">{{ n.fromName.slice(0, 1) }}</span>
+              <div class="pnb__lcard-copy">
+                <p>
+                  <strong>{{ n.fromName }}</strong>
+                  {{ tx("panel.notify.friendLiveShort") }}
+                </p>
+                <strong class="pnb__lcard-game">{{ n.game }}</strong>
+                <small :title="whenFull(n.createdAtMs)">{{ when(n.createdAtMs) }}</small>
+              </div>
+            </div>
+          </NuxtLink>
+          <div
+            v-else
             class="pnb__item"
-            :class="{ 'pnb__item--unread': !n.read }"
+            :class="{ 'pnb__item--unread': !n.read, 'pnb__item--click': !canRespond(n) }"
+            @click="onItemClick(n)"
           >
             <span
               v-if="!n.read"
@@ -220,14 +282,6 @@ const whenFull = (ms: number) =>
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.roleUser") }}
               </p>
-              <p v-else-if="n.type === 'friend_live'" class="pnb__live">
-                <strong>{{ n.fromName }}</strong>
-                {{ tx("panel.notify.friendLive") }}
-                <NuxtLink :to="`/oyuncu/${n.fromUid}`" class="pnb__live-game">
-                  <span class="pnb__live-dot" aria-hidden="true" />
-                  {{ n.game }}
-                </NuxtLink>
-              </p>
               <p v-else>
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.friendAccepted") }}
@@ -262,17 +316,8 @@ const whenFull = (ms: number) =>
                   }}
                 </button>
               </div>
-              <div v-else class="pnb__actions">
-                <button
-                  type="button"
-                  class="pnb__btn"
-                  @click="onMarkRead(n.id)"
-                >
-                  <v-icon icon="mdi-check" size="15" />
-                  {{ tx("panel.notify.read") }}
-                </button>
-              </div>
             </div>
+          </div>
           </li>
         </ul>
 
@@ -301,15 +346,6 @@ const whenFull = (ms: number) =>
           </NuxtLink>
         </div>
 
-        <NuxtLink
-          v-if="notifications.length"
-          class="pnb__center-link"
-          to="/dashboard/notifications"
-          @click="open = false"
-        >
-          <v-icon icon="mdi-bell-ring-outline" size="16" />
-          {{ tx("panel.notify.openCenter") }}
-        </NuxtLink>
       </div>
     </Transition>
   </div>
@@ -414,6 +450,7 @@ const whenFull = (ms: number) =>
 
 .pnb__head-actions {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 0.35rem;
   justify-content: flex-end;
@@ -556,6 +593,144 @@ const whenFull = (ms: number) =>
   font-weight: 800;
 }
 
+.pnb__li {
+  list-style: none;
+}
+
+.pnb__item--click {
+  cursor: pointer;
+}
+
+.pnb__lcard {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: #0b111c;
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.pnb__lcard:hover {
+  border-color: rgba(239, 68, 68, 0.7);
+  transform: translateY(-1px);
+}
+
+.pnb__lcard-media {
+  position: relative;
+  height: 5.4rem;
+  overflow: hidden;
+  background: radial-gradient(120% 120% at 0% 0%, rgba(239, 68, 68, 0.25), #0b111c 70%);
+}
+
+.pnb__lcard-media img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.pnb__lcard-media::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(11, 17, 28, 0) 35%, #0b111c 100%);
+}
+
+.pnb__lcard-ph {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  color: rgba(255, 255, 255, 0.35);
+}
+
+.pnb__lcard-live {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  left: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: rgba(220, 38, 38, 0.92);
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+}
+
+.pnb__lcard-live .pnb__live-dot {
+  background: #fff;
+}
+
+.pnb__lcard-plat {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.55rem;
+  color: rgba(255, 255, 255, 0.85);
+  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
+}
+
+.pnb__lcard-body {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 0.6rem;
+  margin-top: -1.4rem;
+  padding: 0 0.75rem 0.7rem;
+}
+
+.pnb__lcard-av {
+  flex: 0 0 auto;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2px solid #ef4444;
+  box-shadow: 0 0 0 3px #0b111c;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+}
+
+.pnb__lcard-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.pnb__lcard-copy p {
+  margin: 0;
+  font-size: 0.74rem;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.pnb__lcard-copy p strong {
+  color: #fff;
+}
+
+.pnb__lcard-game {
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 850;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fca5a5;
+}
+
+.pnb__lcard-copy small {
+  font-size: 0.66rem;
+  color: rgba(255, 255, 255, 0.45);
+}
+
 .pnb__live-game {
   display: inline-flex;
   align-items: center;
@@ -652,16 +827,16 @@ const whenFull = (ms: number) =>
 .pnb__center-link {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  margin-top: 0.75rem;
-  padding: 0.45rem 0.65rem;
-  border-radius: 0.65rem;
+  gap: 0.3rem;
+  padding: 0.3rem 0.6rem;
+  border-radius: 999px;
   border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 35%, transparent);
   background: color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent);
   color: var(--panel-accent, #69f0ae);
   text-decoration: none;
-  font-size: 0.78rem;
-  font-weight: 750;
+  font-size: 0.72rem;
+  font-weight: 800;
+  white-space: nowrap;
 }
 
 .pnb__center-link:hover {

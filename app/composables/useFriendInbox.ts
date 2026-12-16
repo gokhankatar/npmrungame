@@ -41,6 +41,7 @@ export type FriendNotification = {
   /** friend_live: oynamaya başladığı oyun + platform */
   game?: string;
   platform?: "steam" | "psn" | "xbox";
+  gameImage?: string | null;
 };
 
 export type FriendSocialRow = {
@@ -229,6 +230,7 @@ export function useFriendInbox() {
             isTest: Boolean(data.isTest),
             resolved: data.resolved === "accepted" ? "accepted" : undefined,
             game: data.game ? String(data.game) : undefined,
+            gameImage: data.gameImage ? String(data.gameImage) : null,
             platform:
               data.platform === "psn" || data.platform === "xbox" || data.platform === "steam"
                 ? data.platform

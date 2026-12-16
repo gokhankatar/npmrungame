@@ -13,6 +13,22 @@
 import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
 import { parseLivePresence } from "~/utils/livePresence";
 import { type AdminConfig, fsCommit, fsGet, fsList, type WriteOp } from "./firestoreAdmin";
+import { searchSteamStoreAppId, steamHeaderUrl } from "./steamApi";
+
+/** PSN/Xbox görseli yoksa Steam'de birebir aynı adlı oyunun kapağı */
+async function steamImageByName(game: string): Promise<string | null> {
+  const name = game
+    .replace(/[™®©]/g, "")
+    .replace(/\s*[-–:(]?\s*(PS4|PS5|PlayStation\s*[45]|Xbox( Series X\|S| One)?)\s*(Edition)?\)?\s*$/i, "")
+    .trim();
+  if (name.length < 2) return null;
+  try {
+    const appId = await searchSteamStoreAppId(name, { strict: true });
+    return appId ? steamHeaderUrl(appId) : null;
+  } catch {
+    return null;
+  }
+}
 
 const STATE_PATH = "ops/live_notify";
 /** Aynı oyuncu + aynı oyun için tekrar bildirim aralığı */
@@ -20,7 +36,7 @@ const LIVE_RENOTIFY_MS = 3 * 60 * 60 * 1000;
 /** Bir turda en fazla bu kadar "oyuna girdi" olayı işlenir */
 const MAX_EVENTS_PER_RUN = 25;
 
-type LiveNow = { game: string; platform: "steam" | "psn" | "xbox" };
+type LiveNow = { game: string; platform: "steam" | "psn" | "xbox"; image: string | null };
 type StateDoc = {
   players?: Record<string, { game: string; atMs: number }>;
   notified?: Record<string, { game: string; atMs: number }>;
@@ -66,11 +82,18 @@ export async function runLiveFriendNotify(
     const sid = String(d.steamId || "").trim();
     const steam = /^\d{17}$/.test(sid) ? steamPlaying.get(sid) : undefined;
     if (steam?.name) {
-      current.set(uid, { game: steam.name, platform: "steam", data: d });
+      current.set(uid, {
+        game: steam.name,
+        platform: "steam",
+        image: steam.appId > 0 ? steamHeaderUrl(steam.appId) : null,
+        data: d,
+      });
       continue;
     }
     const lp = parseLivePresence(d.livePresence, now);
-    if (lp) current.set(uid, { game: lp.game, platform: lp.platform, data: d });
+    if (lp) {
+      current.set(uid, { game: lp.game, platform: lp.platform, image: lp.iconUrl, data: d });
+    }
   }
 
   const players: StateDoc["players"] = {};
@@ -109,6 +132,7 @@ export async function runLiveFriendNotify(
     }
     if (!friends.length) continue;
     const d = c.data;
+    if (!c.image && c.platform !== "steam") c.image = await steamImageByName(c.game);
     const payload = {
       type: "friend_live",
       fromUid: uid,
@@ -116,6 +140,7 @@ export async function runLiveFriendNotify(
       fromPhoto: (d.avatarUrl || d.photoURL || null) as string | null,
       game: c.game,
       platform: c.platform,
+      gameImage: c.image,
       read: false,
       createdAtMs: now,
     };
