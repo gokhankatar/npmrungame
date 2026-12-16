@@ -277,15 +277,24 @@ watch(
           <v-icon icon="mdi-arrow-left" size="18" />
           {{ tx("panel.steam.backLibrary") }}
         </NuxtLink>
-        <h1>{{ gameName || `App ${appId}` }}</h1>
-        <p v-if="playtimeMin" class="sg-hero__hours">
-          <v-icon icon="mdi-clock-outline" size="16" />
-          {{ steamHours(playtimeMin) }} {{ tx("panel.steam.hours") }}
-        </p>
-        <p v-if="currentPlayersText" class="sg-hero__live">
-          <span class="sg-hero__live-dot" aria-hidden="true" />
+        <p
+          v-if="currentPlayersText"
+          class="sg-live"
+          :title="tx('panel.steam.liveTitle')"
+        >
+          <span class="sg-live__badge">
+            <span class="sg-live__dot" aria-hidden="true" />
+            {{ tx("panel.steam.live") }}
+          </span>
           {{ currentPlayersText }}
         </p>
+        <div class="sg-hero__id">
+          <h1>{{ gameName || `App ${appId}` }}</h1>
+          <p v-if="playtimeMin" class="sg-hero__hours">
+            <v-icon icon="mdi-clock-outline" size="16" />
+            {{ steamHours(playtimeMin) }} {{ tx("panel.steam.hours") }}
+          </p>
+        </div>
 
         <div v-if="achData" class="sg-score">
           <div
@@ -501,15 +510,61 @@ watch(
     rgba(4, 14, 10, 0.4) 100%
   );
 }
+/* Sol üst: geri · sağ üst: canlı oyuncu · sol alt: ad + saat · sağ alt: başarım halkası */
 .sg-hero__inner {
   position: relative;
   z-index: 1;
   min-height: 300px;
-  padding: 1.45rem 1.5rem 1.6rem;
+  padding: 1.35rem 1.5rem 1.5rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto 1fr auto;
+  grid-template-areas:
+    "back live"
+    ". ."
+    "id score";
+  align-items: end;
+  gap: 0.75rem 1.25rem;
+}
+.sg-hero__inner > .sg-back {
+  grid-area: back;
+  align-self: start;
+}
+.sg-hero__inner > .sg-live {
+  grid-area: live;
+  align-self: start;
+}
+.sg-hero__id {
+  grid-area: id;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
-  gap: 0.55rem;
+  gap: 0.35rem;
+  min-width: 0;
+}
+.sg-hero__inner > .sg-score {
+  grid-area: score;
+  margin-top: 0;
+  padding: 0.6rem 0.9rem 0.6rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(4, 14, 10, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(6px);
+}
+@media (max-width: 640px) {
+  .sg-hero__inner {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "back"
+      "live"
+      "."
+      "id"
+      "score";
+    grid-template-rows: auto auto 1fr auto auto;
+  }
+  .sg-hero__inner > .sg-live,
+  .sg-hero__inner > .sg-score {
+    justify-self: start;
+  }
 }
 .sg-back {
   display: inline-flex;
@@ -535,29 +590,56 @@ watch(
   color: rgba(200, 255, 224, 0.7);
   font-size: 0.88rem;
 }
-.sg-hero__live {
+/* Canlı oyuncu çipi (kırmızı, nabız animasyonlu) */
+.sg-live {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
+  gap: 0.5rem;
   margin: 0;
-  color: rgba(200, 255, 224, 0.85);
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-.sg-hero__live-dot {
-  width: 0.5rem;
-  height: 0.5rem;
+  padding: 0.3rem 0.75rem 0.3rem 0.3rem;
   border-radius: 999px;
-  background: #34d399;
-  box-shadow: 0 0 0 0 rgb(52 211 153 / 0.6);
-  animation: sg-live 1.8s ease-out infinite;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  background: rgba(20, 4, 6, 0.6);
+  border: 1px solid rgba(248, 113, 113, 0.45);
+  backdrop-filter: blur(6px);
+}
+.sg-live__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #ef4444;
+  font-size: 0.68rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.sg-live__dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 999px;
+  background: #fff;
+  animation: sg-live 1.4s ease-in-out infinite;
 }
 @keyframes sg-live {
-  70% {
-    box-shadow: 0 0 0 6px rgb(52 211 153 / 0);
-  }
+  0%,
   100% {
-    box-shadow: 0 0 0 0 rgb(52 211 153 / 0);
+    opacity: 1;
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.7);
+  }
+  50% {
+    opacity: 0.45;
+    box-shadow: 0 0 0 4px rgb(255 255 255 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sg-live__dot {
+    animation: none;
   }
 }
 .sg-score {
