@@ -25,14 +25,13 @@ function cleanTitle(name: string) {
 async function appIdForName(name: string): Promise<number | null> {
   const key = normalizeSteamSearchName(cleanTitle(name));
   if (key.length < 2) return null;
-  const { data } = await cached<{ id: number | null }>(
-    `steam:appid-by-name:${key}`,
-    7 * 24 * 3600,
-    async () => ({
-      id: await searchSteamStoreAppId(cleanTitle(name), { strict: true }),
-    })
-  );
-  return data.id;
+  // Bulunan ad 7 gün; bulunamayan (ya da Steam o an yanıt vermediyse) 6 saat
+  const cacheKey = `steam:appid-by-name:v3:${key}`;
+  const hit = await cacheGet<{ id: number | null }>(cacheKey).catch(() => null);
+  if (hit) return hit.id;
+  const id = await searchSteamStoreAppId(cleanTitle(name), { strict: true });
+  await cacheSet(cacheKey, { id }, id ? 7 * 24 * 3600 : 6 * 3600).catch(() => {});
+  return id;
 }
 
 async function countFor(appId: number): Promise<number | null> {

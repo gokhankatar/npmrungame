@@ -311,6 +311,10 @@ export function normalizeSteamSearchName(name: string) {
     .trim();
 }
 
+/** Mağaza adındaki sürüm ekleri (normalize edilmiş) — strict eşleşmede kabul edilir */
+const STEAM_EDITION_SUFFIX =
+  /^((goty|game of the year|deluxe|complete|definitive|ultimate|gold|standard|digital deluxe|enhanced|director s cut|directors cut|remastered|anniversary)( edition)?|edition)$/;
+
 /** Store search → en yakın appId (PSN isimlerinden fiyat tahmini için) */
 export async function searchSteamStoreAppId(
   term: string,
@@ -336,8 +340,15 @@ export async function searchSteamStoreAppId(
       (i) => normalizeSteamSearchName(String(i.name || "")) === nq
     );
     if (exact?.id) return Number(exact.id);
-    // strict: yalnızca birebir ad (yanlış oyunun oyuncu sayısını göstermeyelim)
-    if (opts?.strict) return null;
+    // strict: birebir ad, ya da aynı ad + yalnızca sürüm eki ("- GOTY Edition" vb.)
+    if (opts?.strict) {
+      const edition = items.find((i) => {
+        const n = normalizeSteamSearchName(String(i.name || ""));
+        if (!n.startsWith(nq + " ")) return false;
+        return STEAM_EDITION_SUFFIX.test(n.slice(nq.length).trim());
+      });
+      return edition?.id ? Number(edition.id) : null;
+    }
     const contains = items.find((i) => {
       const n = normalizeSteamSearchName(String(i.name || ""));
       return n.includes(nq) || nq.includes(n);

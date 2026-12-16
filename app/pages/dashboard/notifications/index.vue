@@ -54,20 +54,119 @@ const FILTERS = [
 ] as const;
 
 function filterCount(id: Filter) {
-  if (id === "unread") return unreadCount.value;
-  if (id === "read") return readCount.value;
-  return notifications.value.length;
+  if (id === "unread") return allItems.value.filter((n) => !n.read).length;
+  if (id === "read") return allItems.value.filter((n) => n.read).length;
+  return allItems.value.length;
 }
+
+// ---- Demo: veritabanına yazmadan örnek okunmamış bildirimler (sadece bu ekranda)
+type Notif = (typeof notifications.value)[number];
+const demoOn = ref(false);
+const demoItems = ref<Notif[]>([]);
+
+function buildDemo(): Notif[] {
+  const now = Date.now();
+  const me = { name: "Demo Oyuncu", photo: null };
+  return [
+    {
+      id: "demo_live_steam",
+      type: "friend_live",
+      fromUid: "demo",
+      fromName: "Patates- Bey",
+      fromPhoto: null,
+      read: false,
+      createdAtMs: now - 60_000,
+      game: "Counter-Strike 2",
+      platform: "steam",
+      gameImage: "https://cdn.akamai.steamstatic.com/steam/apps/730/header.jpg",
+    },
+    {
+      id: "demo_live_psn",
+      type: "friend_live",
+      fromUid: "demo",
+      fromName: "Tezcan Eray",
+      fromPhoto: null,
+      read: false,
+      createdAtMs: now - 8 * 60_000,
+      game: "ELDEN RING",
+      platform: "psn",
+      gameImage: "https://cdn.akamai.steamstatic.com/steam/apps/1245620/header.jpg",
+    },
+    {
+      id: "demo_req",
+      type: "friend_request",
+      fromUid: "demo",
+      fromName: me.name,
+      fromPhoto: me.photo,
+      read: false,
+      createdAtMs: now - 40 * 60_000,
+      isTest: true,
+    },
+    {
+      id: "demo_acc",
+      type: "friend_accepted",
+      fromUid: "demo",
+      fromName: "Nochhh7",
+      fromPhoto: null,
+      read: false,
+      createdAtMs: now - 2 * 3600_000,
+    },
+    {
+      id: "demo_role",
+      type: "role_manager",
+      fromUid: "demo",
+      fromName: "Gokhan Katar",
+      fromPhoto: null,
+      read: true,
+      createdAtMs: now - 26 * 3600_000,
+    },
+  ] as Notif[];
+}
+
+function toggleDemo() {
+  demoOn.value = !demoOn.value;
+  demoItems.value = demoOn.value ? buildDemo() : [];
+  clearSelection();
+}
+
+const isDemo = (id: string) => id.startsWith("demo_");
+
+const allItems = computed<Notif[]>(() =>
+  demoOn.value ? [...demoItems.value, ...notifications.value] : notifications.value
+);
 
 const filtered = computed(() => {
   if (filter.value === "unread") {
-    return notifications.value.filter((n) => !n.read);
+    return allItems.value.filter((n) => !n.read);
   }
   if (filter.value === "read") {
-    return notifications.value.filter((n) => n.read);
+    return allItems.value.filter((n) => n.read);
   }
-  return notifications.value;
+  return allItems.value;
 });
+
+/** Demo öğesinde Firestore'a dokunma */
+async function readOne(id: string) {
+  if (isDemo(id)) {
+    const d = demoItems.value.find((n) => n.id === id);
+    if (d) d.read = true;
+    return;
+  }
+  await markRead(id);
+}
+
+function onLiveClick(n: Notif) {
+  if (!n.read) void readOne(n.id);
+  if (!isDemo(n.id)) void navigateTo(`/oyuncu/${n.fromUid}`);
+}
+
+async function removeOne(id: string) {
+  if (isDemo(id)) {
+    demoItems.value = demoItems.value.filter((n) => n.id !== id);
+    return;
+  }
+  await dismissNotification(id);
+}
 
 const emptyTitle = computed(() => {
   if (filter.value === "unread" && notifications.value.length) {
@@ -86,6 +185,7 @@ const emptyLead = computed(() =>
 /** Arkadaşlık isteğine hâlâ yanıt verilebilir mi? (kabul edilmişse butonlar çıkmaz) */
 function canRespond(n: (typeof notifications.value)[number]) {
   if (n.type !== "friend_request" || n.resolved) return false;
+  if (isDemo(n.id)) return true;
   if (n.isTest) return true;
   return incomingRequests.value.some((r) => r.otherUid === n.fromUid);
 }
@@ -95,6 +195,10 @@ const whenFull = (ms: number) =>
   formatNotifFull(ms, locale.value as "tr" | "en");
 
 async function onAccept(fromUid: string, id: string) {
+  if (isDemo(id)) {
+    await removeOne(id);
+    return;
+  }
   if (fromUid === "test_user") {
     await dismissNotification(id);
     return;
@@ -104,6 +208,10 @@ async function onAccept(fromUid: string, id: string) {
 }
 
 async function onDecline(fromUid: string, id: string) {
+  if (isDemo(id)) {
+    await removeOne(id);
+    return;
+  }
   if (fromUid === "test_user") {
     await dismissNotification(id);
     return;
@@ -155,7 +263,7 @@ async function onBulkRead() {
   if (!selectedUnread.value.length) return;
   bulkBusy.value = true;
   try {
-    await Promise.all(selectedUnread.value.map((n) => markRead(n.id)));
+    await Promise.all(selectedUnread.value.map((n) => readOne(n.id)));
     clearSelection();
   } finally {
     bulkBusy.value = false;
@@ -170,7 +278,7 @@ async function onBulkDelete() {
   }
   bulkBusy.value = true;
   try {
-    for (const id of ids) await dismissNotification(id);
+    for (const id of ids) await removeOne(id);
     clearSelection();
   } finally {
     bulkBusy.value = false;
@@ -213,6 +321,16 @@ onMounted(() => {
         <p class="ncenter__lead">{{ tx("panel.notify.centerLead") }}</p>
       </div>
       <div class="ncenter__head-actions">
+        <button
+          type="button"
+          class="ncenter__btn"
+          :class="{ 'ncenter__btn--ghost': demoOn }"
+          :title="tx('panel.notify.demoHint')"
+          @click="toggleDemo"
+        >
+          <v-icon :icon="demoOn ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" size="16" />
+          {{ demoOn ? tx("panel.notify.demoOff") : tx("panel.notify.demo") }}
+        </button>
         <button
           type="button"
           class="ncenter__btn ncenter__btn--ghost"
@@ -381,7 +499,8 @@ onMounted(() => {
             <p>
               <strong>{{ n.fromName }}</strong>
               <span class="ncenter__txt">{{ notifText(n) }}</span>
-              <em v-if="n.isTest"> (test)</em>
+              <em v-if="isDemo(n.id)" class="ncenter__demo-tag">demo</em>
+              <em v-else-if="n.isTest"> (test)</em>
             </p>
             <time :title="whenFull(n.createdAtMs)">{{
               when(n.createdAtMs)
@@ -392,7 +511,7 @@ onMounted(() => {
             v-if="n.type === 'friend_live'"
             :to="`/oyuncu/${n.fromUid}`"
             class="ncenter__live"
-            @click="!n.read && markRead(n.id)"
+            @click.prevent="onLiveClick(n)"
           >
             <v-icon
               v-if="n.platform"
@@ -451,7 +570,7 @@ onMounted(() => {
                 class="ncenter__ibtn"
                 :title="tx('panel.notify.markOne')"
                 :aria-label="tx('panel.notify.markOne')"
-                @click="markRead(n.id)"
+                @click="readOne(n.id)"
               >
                 <v-icon icon="mdi-email-open-outline" size="18" />
               </button>
@@ -460,7 +579,7 @@ onMounted(() => {
                 class="ncenter__ibtn ncenter__ibtn--danger"
                 :title="tx('panel.notify.delete')"
                 :aria-label="tx('panel.notify.delete')"
-                @click="dismissNotification(n.id)"
+                @click="removeOne(n.id)"
               >
                 <v-icon icon="mdi-delete-outline" size="18" />
               </button>
@@ -734,7 +853,7 @@ onMounted(() => {
   grid-template-columns: 1.3rem 3rem minmax(0, 1fr);
   align-items: start;
   gap: 0.85rem;
-  padding: 0.8rem 3.2rem 0.8rem 1rem;
+  padding: 0.8rem 0.85rem 0.8rem 1rem;
   overflow: hidden;
   isolation: isolate;
   transition: border-color 0.15s ease, background 0.15s ease;
@@ -873,8 +992,8 @@ onMounted(() => {
 .ncenter__icons {
   position: absolute;
   z-index: 2;
-  right: 0.5rem;
-  bottom: 0.45rem;
+  right: 0.85rem;
+  bottom: 0.55rem;
   display: flex;
   gap: 0.1rem;
 }
@@ -898,6 +1017,18 @@ onMounted(() => {
   border-color: rgba(239, 68, 68, 0.28);
 }
 
+.ncenter__demo-tag {
+  margin-left: 0.35rem;
+  padding: 0 0.35rem;
+  border-radius: 0.3rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fbbf24 !important;
+  background: rgba(251, 191, 36, 0.12);
+}
+
 .ncenter__txt {
   margin-left: 0.3rem;
   color: var(--panel-muted, #cbd5e1);
@@ -907,7 +1038,7 @@ onMounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  max-width: 100%;
+  max-width: calc(100% - 5.5rem);
   margin-top: 0.3rem;
   color: inherit;
   text-decoration: none;

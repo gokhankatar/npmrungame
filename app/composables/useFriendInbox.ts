@@ -135,6 +135,38 @@ export function useFriendInbox() {
     }
   }
 
+  /** Görselsiz (eski) canlı bildirimler: Steam'de aynı adlı oyunun kapağı */
+  const liveImageCache = new Map<string, string | null>();
+  async function fillLiveImages(list: FriendNotification[]) {
+    const need = list.filter((n) => n.type === "friend_live" && !n.gameImage && n.game);
+    if (!need.length) return;
+    const missing = [
+      ...new Set(need.map((n) => n.game!).filter((g) => !liveImageCache.has(g))),
+    ].slice(0, 10);
+    if (missing.length) {
+      try {
+        const res = await $fetch<{
+          byName?: Record<string, { appId?: number | null }>;
+        }>("/api/steam/current-players", { query: { names: missing.join("|") } });
+        for (const g of missing) {
+          const appId = Number(res?.byName?.[g]?.appId || 0);
+          liveImageCache.set(
+            g,
+            appId > 0
+              ? `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`
+              : null
+          );
+        }
+      } catch {
+        /* görsel yoksa ikon gösterilir */
+      }
+    }
+    for (const n of need) {
+      const img = liveImageCache.get(n.game!);
+      if (img) n.gameImage = img;
+    }
+  }
+
   async function refresh() {
     const firestore = $firestore as Firestore | undefined;
     const uid = await resolveUid();
@@ -255,6 +287,7 @@ export function useFriendInbox() {
       }
 
       notifications.value = notifs.sort((a, b) => b.createdAtMs - a.createdAtMs);
+      void fillLiveImages(notifications.value);
       lastPollAt.value = Date.now();
       // Mesaj kutusu aynı aralıkla yoklanır (arkadaşı olan kullanıcılar için)
       if (rows.some((r) => r.direction === "friends")) {
