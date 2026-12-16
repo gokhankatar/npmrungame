@@ -29,6 +29,7 @@ import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
 import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
+import { getGameTimestampMs } from "~/utils/gameYear";
 import {
   parseLastAchievement,
   type LastAchievement,
@@ -126,6 +127,8 @@ type SteamRecentRow = {
 
 const platformTab = ref<PlatformTab>("steam");
 const steamLoading = ref(false);
+/** Steam son başarımları yükleniyor (iskelet kart için) */
+const steamAchLoading = ref(false);
 const steamNowPlaying = ref<string | null>(null);
 const steamNowAppId = ref<string | null>(null);
 const steamPersona = ref<string | null>(null);
@@ -345,6 +348,17 @@ async function loadGames(
   max = 6
 ) {
   try {
+    // Bitirilenler: en son bitirilen başta. Firestore'da tarih alanı
+    // eski/yeni kayıtlarda farklı (createdAt / added_at / completed_at),
+    // bu yüzden hepsini alıp istemcide sıralıyoruz (liste küçük).
+    if (listKey === "completed_games") {
+      const snap = await getDocs(gamesCollection(firestore, uid, listKey));
+      return snap.docs
+        .map((d) => ({ d, ms: getGameTimestampMs(d.data()) ?? 0 }))
+        .sort((a, b) => b.ms - a.ms)
+        .slice(0, max)
+        .map(({ d }) => mapGame(d));
+    }
     const snap = await getDocs(
       query(gamesCollection(firestore, uid, listKey), limit(max))
     );
@@ -597,6 +611,8 @@ async function loadSteamRecentAchievements(
   games: SteamRecentRow[]
 ) {
   if (!profile.value || !games.length) return;
+  steamAchLoading.value = true;
+  try {
   const targets = games.slice(0, 4);
   type Hit = {
     id: string;
@@ -678,6 +694,9 @@ async function loadSteamRecentAchievements(
     ...profile.value,
     achievements: [...keep, ...recentRows, ...seed],
   };
+  } finally {
+    steamAchLoading.value = false;
+  }
 }
 
 async function loadSteamAchProgress(steamId: string, game: SteamRecentRow) {
@@ -1280,6 +1299,28 @@ watch(
               />
               <span>Başarım ilerlemesi yükleniyor…</span>
             </p>
+          </div>
+        </section>
+
+        <section
+          v-if="
+            platformTab === 'steam' &&
+            !visibleAchievements.length &&
+            (steamAchLoading || steamLoading)
+          "
+          class="oprof__section"
+          aria-busy="true"
+          aria-label="Başarımlar yükleniyor"
+        >
+          <h2>Son başarımlar</h2>
+          <div class="oprof__achs">
+            <div v-for="n in 4" :key="n" class="oprof__ach oprof__ach--skel">
+              <span class="oprof__skel oprof__skel--cover" />
+              <div class="oprof__ach-body">
+                <span class="oprof__skel oprof__skel--line" />
+                <span class="oprof__skel oprof__skel--line oprof__skel--short" />
+              </div>
+            </div>
           </div>
         </section>
 
@@ -2043,6 +2084,48 @@ watch(
   font-weight: 850;
 }
 
+.oprof__ach--skel {
+  pointer-events: none;
+}
+.oprof__skel {
+  display: block;
+  border-radius: 0.5rem;
+  background: linear-gradient(
+    90deg,
+    rgba(148, 163, 184, 0.08) 0%,
+    rgba(148, 163, 184, 0.18) 50%,
+    rgba(148, 163, 184, 0.08) 100%
+  );
+  background-size: 200% 100%;
+  animation: oprof-skel 1.3s ease-in-out infinite;
+}
+.oprof__skel--cover {
+  flex-shrink: 0;
+  width: 3.4rem;
+  height: 3.4rem;
+  border-radius: 0.7rem;
+}
+.oprof__skel--line {
+  height: 0.8rem;
+  width: 80%;
+}
+.oprof__skel--short {
+  width: 50%;
+  margin-top: 0.45rem;
+}
+@keyframes oprof-skel {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oprof__skel {
+    animation: none;
+  }
+}
 .oprof__achs {
   display: grid;
   gap: 0.65rem;
