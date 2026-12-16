@@ -8,10 +8,10 @@ import {
  * POST dahil kısa aralıkla birkaç kez dene (4xx kimlik hataları denenmez).
  */
 const xfetch = $fetch.create({
-  retry: 2,
-  retryDelay: 700,
+  retry: 3,
+  retryDelay: 900,
   retryStatusCodes: [408, 425, 429, 500, 502, 503, 504],
-  timeout: 15_000,
+  timeout: 22_000,
 });
 
 export type XboxSession = {

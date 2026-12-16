@@ -551,13 +551,22 @@ function youtubeGuideUrl(achName: string) {
   return `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}`;
 }
 
+/** Panel home’daki platform kartlarından sonra gelsin — paralel fırtına olmasın */
+let missedTimer: ReturnType<typeof setTimeout> | null = null;
 watch(
   [steamId, psnLinked],
   () => {
-    void load();
+    if (missedTimer) clearTimeout(missedTimer);
+    missedTimer = setTimeout(() => {
+      missedTimer = null;
+      void load();
+    }, 900);
   },
   { immediate: true }
 );
+onBeforeUnmount(() => {
+  if (missedTimer) clearTimeout(missedTimer);
+});
 </script>
 
 <template>

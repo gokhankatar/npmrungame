@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
-import PanelLastAchievement from "~/components/panel/PanelLastAchievement.vue";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import Discover_Pagination from "~/components/common/Discover_Pagination.vue";
@@ -28,19 +27,7 @@ const {
   errorMsg,
   meUid,
   feed,
-  loadDiscover,
 } = useDiscoverSocial();
-
-let achSyncBusy = false;
-async function onAchievementsSynced(count: number) {
-  if (achSyncBusy || count <= 0) return;
-  achSyncBusy = true;
-  try {
-    await loadDiscover({ silent: true });
-  } finally {
-    achSyncBusy = false;
-  }
-}
 
 const route = useRoute();
 const router = useRouter();
@@ -138,13 +125,6 @@ watch([totalPages, page], ([tp, p]) => {
 
 <template>
   <div class="akis">
-    <ClientOnly>
-      <PanelLastAchievement
-        sync-only
-        class="akis__ach-sync"
-        @synced="onAchievementsSynced"
-      />
-    </ClientOnly>
     <div class="akis__bg" aria-hidden="true">
       <img
         src="/media/misc/auth-bg.jpg"
@@ -280,19 +260,17 @@ watch([totalPages, page], ([tp, p]) => {
           <span>Yeni başarım veya bitirme gelince burada görünür.</span>
         </div>
 
-        <div v-if="filteredFeed.length > DISCOVER_FEED_PAGE_SIZE" class="akis__pager">
-          <Discover_Pagination
-            :current-page="safePage"
-            :total-pages="totalPages"
-            :total-count="filteredFeed.length"
-            count-label="hareket"
-            :can-prev="safePage > 1"
-            :can-next="safePage < totalPages"
-            @prev="goPage(safePage - 1)"
-            @next="goPage(safePage + 1)"
-            @go="goPage"
-          />
-        </div>
+        <Discover_Pagination
+          :current-page="safePage"
+          :total-pages="totalPages"
+          :total-count="filteredFeed.length"
+          count-label="kayıt"
+          :can-prev="safePage > 1"
+          :can-next="safePage < totalPages"
+          @prev="goPage(safePage - 1)"
+          @next="goPage(safePage + 1)"
+          @go="goPage"
+        />
       </template>
     </main>
   </div>

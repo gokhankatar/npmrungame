@@ -27,8 +27,11 @@ export function useLivePresenceReporter() {
       const res = await $fetch<{
         data?: { game?: { name?: string; iconUrl?: string | null } | null };
         refreshedToken?: any;
+        soft?: boolean;
+        success?: boolean;
       }>("/api/psn/presence", { method: "POST", body: psn.authBody() });
       await psn.persistRefreshed(res.refreshedToken);
+      if (res?.soft || res?.success === false) return null;
       const name = String(res?.data?.game?.name || "").trim();
       if (!name) return null;
       return {
@@ -49,8 +52,11 @@ export function useLivePresenceReporter() {
           game?: { name?: string; iconUrl?: string | null } | null;
         };
         refreshed?: any;
+        soft?: boolean;
+        success?: boolean;
       }>("/api/xbox/presence", { method: "POST", body: xbox.authBody() });
       await xbox.persistRefreshed(res.refreshed);
+      if (res?.soft || res?.success === false) return null;
       const name = String(res?.data?.game?.name || "").trim();
       if (!name) return null;
       return {

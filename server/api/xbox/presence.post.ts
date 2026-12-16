@@ -1,11 +1,15 @@
+import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
 import { fetchXboxPresence, xboxSessionFromMsa } from "../../utils/xboxApi";
 
-/** Şu an oynanan Xbox oyunu — Keşfet "canlı" için istemci düzenli yoklar */
+/** Presence — Redis TTL; Xbox Live 502 spam olmasın */
+const TTL_SEC = 180;
+
 export default defineEventHandler(async (event) => {
   const body = await readBody<{
     accessToken?: string;
     refreshToken?: string | null;
     expiresAt?: number | null;
+    fresh?: boolean | string | number;
   }>(event);
 
   const accessToken = String(body?.accessToken || "").trim();
@@ -16,7 +20,15 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  const fresh = wantsFresh(body as Record<string, unknown>);
+
   try {
+    let refreshedOut: {
+      accessToken: string;
+      refreshToken: string | null;
+      expiresAt: number;
+    } | null = null;
+
     const {
       session,
       refreshed,
@@ -28,27 +40,50 @@ export default defineEventHandler(async (event) => {
       refreshToken: body?.refreshToken,
       expiresAt: body?.expiresAt,
     });
-    const presence = await fetchXboxPresence(session);
+
+    if (refreshed) {
+      refreshedOut = {
+        accessToken: refreshed.accessToken,
+        refreshToken: refreshed.refreshToken,
+        expiresAt: refreshed.expiresAt,
+      };
+    } else if (nextAccess !== accessToken) {
+      refreshedOut = {
+        accessToken: nextAccess,
+        refreshToken: refreshToken || null,
+        expiresAt: expiresAt || Date.now() + 3600_000,
+      };
+    }
+
+    const { data, cache } = await cached(
+      cacheKeys.xboxPresence(session.xuid),
+      TTL_SEC,
+      async () => {
+        const presence = await fetchXboxPresence(session);
+        return { success: true as const, data: presence };
+      },
+      { fresh }
+    );
+
+    setHeader(event, "X-Cache", cache);
     return {
-      success: true,
-      data: presence,
-      refreshed: refreshed
-        ? {
-            accessToken: refreshed.accessToken,
-            refreshToken: refreshed.refreshToken,
-            expiresAt: refreshed.expiresAt,
-          }
-        : nextAccess !== accessToken
-          ? {
-              accessToken: nextAccess,
-              refreshToken: refreshToken || null,
-              expiresAt: expiresAt || Date.now() + 3600_000,
-            }
-          : null,
+      ...data,
+      refreshed: cache === "hit" ? null : refreshedOut,
     };
   } catch (e: any) {
+    const status = Number(e?.statusCode || 502);
+    // Geçici Xbox / ağ — Sentry + panel konsol spam olmasın
+    if (status >= 500 || status === 429 || !e?.statusCode) {
+      setHeader(event, "X-Cache", "upstream-soft");
+      return {
+        success: false,
+        data: null,
+        refreshed: null,
+        soft: true,
+      };
+    }
     throw createError({
-      statusCode: e?.statusCode || 502,
+      statusCode: status,
       statusMessage: e?.statusMessage || "Xbox durumu alınamadı",
     });
   }

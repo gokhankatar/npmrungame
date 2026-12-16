@@ -11,7 +11,6 @@ import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
 import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
-import PanelLastAchievement from "~/components/panel/PanelLastAchievement.vue";
 import {
   DISCOVER_FEED_PREVIEW,
   discoverFeedHasMore,
@@ -339,18 +338,6 @@ const feedHasMore = computed(() =>
   discoverFeedHasMore(feed.value, DISCOVER_FEED_PREVIEW)
 );
 
-/** Giriş yapan kullanıcının platform başarımlarını tara → akış dolsun */
-let achSyncBusy = false;
-async function onAchievementsSynced(count: number) {
-  if (achSyncBusy || count <= 0) return;
-  achSyncBusy = true;
-  try {
-    await loadDiscover({ silent: true });
-  } finally {
-    achSyncBusy = false;
-  }
-}
-
 function showToast(msg: string) {
   toast.value = msg;
   window.setTimeout(() => {
@@ -429,13 +416,6 @@ async function onModAction(
 
 <template>
   <div class="disc">
-    <ClientOnly>
-      <PanelLastAchievement
-        sync-only
-        class="disc__ach-sync"
-        @synced="onAchievementsSynced"
-      />
-    </ClientOnly>
     <div class="disc__bg" aria-hidden="true">
       <img
         src="/media/misc/auth-bg.jpg"

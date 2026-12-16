@@ -359,32 +359,60 @@ watch(
       </div>
       <ul class="sg-list">
         <li
-          v-for="a in visible"
+          v-for="(a, i) in visible"
           :key="a.apiName"
-          class="sg-row"
+          class="sg-steam"
           :class="{
-            'sg-row--off': !a.achieved,
-            'sg-row--rare': isUltraRare(a.apiName),
+            'sg-steam--off': !a.achieved,
+            'sg-steam--rare': isUltraRare(a.apiName),
           }"
+          :style="{ '--i': i }"
         >
-          <img
-            :src="(a.achieved ? a.icon : a.iconGray) || a.icon || ''"
-            alt=""
-            width="64"
-            height="64"
-            decoding="async"
-            loading="lazy"
-            class="sg-row__icon"
-          />
-          <div class="sg-row__meta">
-            <strong>{{ a.displayName }}</strong>
-            <p>{{ a.description || (a.hidden && !a.achieved ? "…" : "") }}</p>
+          <span class="sg-steam__wm" aria-hidden="true">
+            <v-icon icon="mdi-steam" size="108" />
+          </span>
+          <div class="sg-steam__icon-wrap">
+            <img
+              v-if="(a.achieved ? a.icon : a.iconGray) || a.icon"
+              :src="(a.achieved ? a.icon : a.iconGray) || a.icon || ''"
+              alt=""
+              width="72"
+              height="72"
+              decoding="async"
+              loading="lazy"
+              class="sg-steam__icon"
+            />
+            <span
+              v-else
+              class="sg-steam__icon sg-steam__icon--fb"
+              aria-hidden="true"
+            >
+              <v-icon icon="mdi-trophy" size="26" />
+            </span>
+            <span
+              v-if="rarityLabel(a.apiName)"
+              class="sg-steam__rate"
+              :title="tx('panel.steam.rareGlobal')"
+            >
+              {{ rarityLabel(a.apiName) }}
+            </span>
+          </div>
+          <div class="sg-steam__body">
+            <p class="sg-steam__line">
+              <b>{{ a.displayName }}</b>
+              <span v-if="a.achieved"> isimli başarımı kazandın</span>
+            </p>
+            <p
+              v-if="a.description || (a.hidden && !a.achieved)"
+              class="sg-steam__desc"
+            >
+              {{ a.description || "…" }}
+            </p>
             <time
               v-if="a.achieved && formatUnlockAt(a.unlockTime)"
-              class="sg-when"
+              class="sg-steam__time"
               :datetime="new Date(a.unlockTime * 1000).toISOString()"
             >
-              <v-icon icon="mdi-calendar-check" size="13" />
               {{
                 tx("panel.steam.unlockedAt").replace(
                   "{date}",
@@ -404,18 +432,11 @@ watch(
               {{ tx("panel.home.missedAch.ytCta") }}
             </a>
           </div>
-          <span
-            v-if="rarityLabel(a.apiName)"
-            class="sg-rare"
-            :title="tx('panel.steam.rareGlobal')"
-          >
-            {{ rarityLabel(a.apiName) }}
-          </span>
           <v-icon
             v-if="a.achieved"
+            class="sg-steam__check"
             icon="mdi-check-circle"
-            size="22"
-            color="#69f0ae"
+            size="20"
           />
         </li>
       </ul>
@@ -600,14 +621,9 @@ watch(
   grid-template-columns: 1fr;
   gap: 0.75rem;
 }
-@media (min-width: 700px) {
+@media (min-width: 720px) {
   .sg-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (min-width: 1100px) {
-  .sg-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr)); /* ~col-4 */
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* col-6 */
   }
 }
 .sg-friends {
@@ -658,76 +674,135 @@ watch(
   font-size: 0.68rem;
   color: var(--panel-muted);
 }
-.sg-rare {
-  align-self: center;
-  padding: 0.22rem 0.5rem;
+/* Akış Steam kartı (dff-steam) ile aynı dil — col-6 grid */
+.sg-steam {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.85rem;
+  align-items: center;
+  min-height: 100%;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.35rem;
+  background: linear-gradient(90deg, #1b2838 0%, #171a21 55%, #1b2838 100%);
+  border: 1px solid rgba(102, 192, 244, 0.22);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: #c7d0db;
+  animation: sg-rise 0.35s ease both;
+  animation-delay: calc(var(--i, 0) * 0.018s);
+}
+.sg-steam--rare {
+  border-color: rgba(245, 215, 110, 0.5);
+  box-shadow:
+    inset 0 0 0 1px rgba(0, 0, 0, 0.25),
+    0 0 0 1px rgba(245, 215, 110, 0.12);
+}
+.sg-steam--off {
+  opacity: 0.72;
+  filter: saturate(0.7);
+}
+.sg-steam__wm {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -1.05rem;
+  z-index: 0;
+  color: #66c0f4;
+  opacity: 0.2;
+  transform: rotate(-12deg);
+  pointer-events: none;
+  filter: drop-shadow(0 0 22px rgba(102, 192, 244, 0.35));
+  -webkit-mask-image: linear-gradient(135deg, transparent 5%, #000 52%);
+  mask-image: linear-gradient(135deg, transparent 5%, #000 52%);
+}
+.sg-steam > :not(.sg-steam__wm) {
+  position: relative;
+  z-index: 1;
+}
+.sg-steam__icon-wrap {
+  position: relative;
+  flex-shrink: 0;
+}
+.sg-steam__icon {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 0.35rem;
+  object-fit: cover;
+  border: 2px solid #5c7e10;
+  background: #000;
+  display: block;
+}
+.sg-steam--off .sg-steam__icon {
+  border-color: rgba(102, 192, 244, 0.28);
+  filter: grayscale(0.35);
+}
+.sg-steam__icon--fb {
+  display: grid;
+  place-items: center;
+  color: #c4b550;
+  background: #0e141c;
+}
+.sg-steam__rate {
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  transform: translateX(-50%);
+  padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  font-size: 0.72rem;
-  font-weight: 800;
-  color: #ca8a04;
-  background: rgb(245 215 110 / 0.16);
-  border: 1px solid rgb(202 138 4 / 0.35);
+  background: rgba(8, 14, 20, 0.92);
+  border: 1px solid rgba(102, 192, 244, 0.45);
+  color: #9fd4ff;
+  font-size: 0.6rem;
+  font-weight: 850;
   white-space: nowrap;
 }
-.sg-row {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr) auto auto;
-  column-gap: 1rem;
-  row-gap: 0.45rem;
-  align-items: start;
-  min-height: 100%;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
-  /* Kazanılan: düz koyu zemin — bulanık yeşil wash yok */
-  background: #101418;
-  border: 1px solid rgba(148, 163, 184, 0.16);
-}
-.sg-row--rare {
-  border-color: rgba(245, 215, 110, 0.45);
-}
-.sg-row--off {
-  opacity: 0.72;
-  background: #0c0e10;
-  border-color: rgba(148, 163, 184, 0.08);
-}
-/* Steam schema ikonu genelde 64–256px; CSS’te 64 tut, cover ile kırpma */
-.sg-row__icon {
-  width: 64px;
-  height: 64px;
-  flex-shrink: 0;
-  border-radius: 12px;
-  background: #000;
-  object-fit: contain;
-  image-rendering: auto;
-}
-.sg-row__meta {
+.sg-steam__body {
   min-width: 0;
+  align-self: center;
 }
-.sg-row strong {
-  display: block;
-  color: #eafff2;
-  font-size: 0.9rem;
-  line-height: 1.25;
-}
-.sg-row p {
-  margin: 0.25rem 0 0;
-  color: rgba(200, 255, 224, 0.55);
-  font-size: 0.78rem;
+.sg-steam__line {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
   line-height: 1.35;
+  color: #c7d0db;
+}
+.sg-steam__line b {
+  font-weight: 850;
+  color: #fff;
+}
+.sg-steam__desc {
+  margin: 0.28rem 0 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #acb2b8;
   display: -webkit-box;
-  -webkit-line-clamp: 3;
+  -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.sg-when {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  margin-top: 0.4rem;
-  color: #69f0ae;
-  font-size: 0.72rem;
-  font-weight: 750;
-  line-height: 1.2;
+.sg-steam__time {
+  display: block;
+  margin-top: 0.22rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: #7a8490;
+}
+.sg-steam__check {
+  color: #66c0f4;
+  align-self: center;
+  flex-shrink: 0;
+}
+@keyframes sg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .sg-yt {
@@ -749,20 +824,5 @@ watch(
   color: #fff;
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
-}
-:global(.panel-shell[data-theme="light"] .sg-row) {
-  background: #ced5e0;
-  border-color: rgb(15 23 42 / 0.14);
-  box-shadow: none;
-}
-:global(.panel-shell[data-theme="light"] .sg-row strong) {
-  color: #0f172a;
-}
-:global(.panel-shell[data-theme="light"] .sg-row p) {
-  color: #475569;
-}
-:global(.panel-shell[data-theme="light"] .sg-row--off) {
-  background: #c2cad6;
-  opacity: 0.78;
 }
 </style>

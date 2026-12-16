@@ -254,6 +254,9 @@ export const cacheKeys = {
     `psn:wishlist:${subject}:${lang}`,
   psnCompletedSuggest: (subject: string, lang: string) =>
     `psn:completed-suggest:${subject}:${lang}`,
+  xboxAchievements: (xuid: string, titleId: string) =>
+    `xbox:achievements:${xuid}:${titleId}`,
+  xboxPresence: (xuid: string) => `xbox:presence:${xuid}`,
   fxUsdTry: () => `fx:usd-try`,
   steamEstimateByNames: (cc: string, fingerprint: string) =>
     `steam:estimate-names:${cc}:${fingerprint}`,

@@ -929,13 +929,7 @@ async function loadEpicLib() {
   }
 }
 
-watch(
-  () => epicImp.uid.value,
-  (id) => {
-    if (id) void loadEpicLib();
-  },
-  { immediate: true }
-);
+/* Epic hydrate: staggered home queue içinde (aşağıda) */
 
 /* ── Nintendo (companion ZNEJ) ── */
 const nintendoImp = usePlatformImport("nintendo");
@@ -1039,13 +1033,7 @@ async function loadNintendoLib() {
     nintendoLoading.value = false;
   }
 }
-watch(
-  () => nintendoImp.uid.value,
-  (id) => {
-    if (id) void loadNintendoLib();
-  },
-  { immediate: true }
-);
+/* Nintendo hydrate: staggered home queue içinde */
 
 const steamHoursTotal = computed(() =>
   Math.round(Number(steamHub.totalPlaytimeMin.value || 0) / 60)
@@ -1390,65 +1378,100 @@ watch(
   },
   { immediate: true }
 );
-onBeforeUnmount(() => {
-  if (libraryValueTimer) clearTimeout(libraryValueTimer);
-});
+/** Paralel PSN+Xbox+Steam+Epic → ERR_NETWORK_CHANGED; sırayla hydrate */
+const HOME_CARD_GAP_MS = 140;
+let homeHydrateGen = 0;
+let homeHydrateTimer: ReturnType<typeof setTimeout> | null = null;
+
+function sleep(ms: number) {
+  return new Promise<void>((r) => setTimeout(r, ms));
+}
+
+async function hydrateHomePlatformCards() {
+  const gen = ++homeHydrateGen;
+  const gap = () => sleep(HOME_CARD_GAP_MS);
+
+  if (steamLinked.value) {
+    steamBooted.value = false;
+    await Promise.allSettled([loadSteamProfile(), loadSteamValue()]);
+  } else {
+    steamBooted.value = false;
+    steamError.value = false;
+    steamProfile.value = null;
+  }
+  if (gen !== homeHydrateGen) return;
+  await gap();
+
+  if (psnLinked.value) {
+    psnBooted.value = false;
+    await loadPsnLib().catch(() => null);
+  } else {
+    psnBooted.value = false;
+  }
+  if (gen !== homeHydrateGen) return;
+  await gap();
+
+  if (xboxLinked.value) {
+    xboxBooted.value = false;
+    await loadXboxLib().catch(() => null);
+  } else {
+    xboxGames.value = 0;
+    xboxRecent.value = null;
+    resetXboxValue();
+    xboxBooted.value = false;
+  }
+  if (gen !== homeHydrateGen) return;
+  await gap();
+
+  if (epicImp.uid.value) {
+    await loadEpicLib().catch(() => null);
+  }
+  if (gen !== homeHydrateGen) return;
+  await gap();
+
+  if (nintendoImp.uid.value) {
+    await loadNintendoLib().catch(() => null);
+  }
+  if (gen !== homeHydrateGen) return;
+  await gap();
+
+  if (youtubeLinked.value) {
+    ytBooted.value = false;
+    await loadYoutube().catch(() => null);
+  } else {
+    youtubeDash.value = null;
+    ytBooted.value = false;
+  }
+}
+
+function scheduleHomeHydrate() {
+  if (homeHydrateTimer) clearTimeout(homeHydrateTimer);
+  homeHydrateTimer = setTimeout(() => {
+    homeHydrateTimer = null;
+    void hydrateHomePlatformCards();
+  }, 250);
+}
 
 watch(
-  steamLinked,
-  (v) => {
-    if (v) {
-      steamBooted.value = false;
-      loadSteamProfile();
-      loadSteamValue();
-    } else {
-      steamBooted.value = false;
-      steamError.value = false;
-      steamProfile.value = null;
-    }
+  [
+    steamLinked,
+    psnLinked,
+    xboxLinked,
+    youtubeLinked,
+    () => epicImp.uid.value,
+    () => nintendoImp.uid.value,
+  ],
+  () => {
+    scheduleHomeHydrate();
   },
   { immediate: true }
 );
-watch(
-  psnLinked,
-  (v) => {
-    if (v) {
-      psnBooted.value = false;
-      loadPsnLib();
-    } else {
-      psnBooted.value = false;
-    }
-  },
-  { immediate: true }
-);
-watch(
-  youtubeLinked,
-  (v) => {
-    if (v) {
-      ytBooted.value = false;
-      loadYoutube();
-    } else {
-      youtubeDash.value = null;
-      ytBooted.value = false;
-    }
-  },
-  { immediate: true }
-);
-watch(
-  xboxLinked,
-  (v) => {
-    if (v) {
-      xboxBooted.value = false;
-      loadXboxLib();
-    } else {
-      xboxGames.value = 0;
-      xboxRecent.value = null;
-      resetXboxValue();
-      xboxBooted.value = false;
-    }
-  },
-  { immediate: true }
-);
+
+onBeforeUnmount(() => {
+  if (libraryValueTimer) clearTimeout(libraryValueTimer);
+  if (homeHydrateTimer) clearTimeout(homeHydrateTimer);
+  homeHydrateGen += 1;
+});
 </script>
 
 <template>

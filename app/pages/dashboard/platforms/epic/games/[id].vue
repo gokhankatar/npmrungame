@@ -209,14 +209,46 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
 
         <p v-if="!items.length" class="eg-empty">{{ tx("panel.epic.empty") }}</p>
         <ul v-else class="eg-list">
-          <li v-for="a in items" :key="a.id" class="eg-ach" :class="{ 'eg-ach--on': a.unlocked === true }">
-            <img v-if="a.iconUrl" :src="a.iconUrl" alt="" loading="lazy" referrerpolicy="no-referrer" />
-            <span v-else class="eg-ach__ph" aria-hidden="true"><v-icon icon="mdi-trophy-outline" size="18" /></span>
-            <div class="eg-ach__body">
-              <strong>{{ a.name || tx("panel.epic.d.hidden") }}</strong>
-              <p v-if="a.description">{{ a.description }}</p>
-              <time v-if="a.unlocked && dateFmt(a.unlockedAt)" class="eg-ach__when" :datetime="a.unlockedAt || undefined">
-                <v-icon icon="mdi-calendar-check" size="13" />
+          <li
+            v-for="(a, i) in items"
+            :key="a.id"
+            class="eg-epic"
+            :class="{ 'eg-epic--off': a.unlocked !== true }"
+            :style="{ '--i': i }"
+          >
+            <span class="eg-epic__wm" aria-hidden="true">
+              <v-icon :icon="EPIC_GAMES_ICON" size="108" />
+            </span>
+            <div class="eg-epic__icon-wrap">
+              <img
+                v-if="a.iconUrl"
+                class="eg-epic__icon"
+                :src="a.iconUrl"
+                alt=""
+                loading="lazy"
+                referrerpolicy="no-referrer"
+              />
+              <div v-else class="eg-epic__glyph" aria-hidden="true">
+                <v-icon icon="mdi-trophy-variant" size="26" />
+              </div>
+              <span
+                v-if="rarityLabel(a.rarityPercent)"
+                class="eg-epic__rate"
+              >
+                {{ rarityLabel(a.rarityPercent) }}
+              </span>
+            </div>
+            <div class="eg-epic__body">
+              <p class="eg-epic__line">
+                <b>{{ a.name || tx("panel.epic.d.hidden") }}</b>
+                <span v-if="a.unlocked === true"> isimli başarımı kazandın</span>
+              </p>
+              <p v-if="a.description" class="eg-epic__desc">{{ a.description }}</p>
+              <time
+                v-if="a.unlocked && dateFmt(a.unlockedAt)"
+                class="eg-epic__time"
+                :datetime="a.unlockedAt || undefined"
+              >
                 {{ fmt("panel.epic.d.unlockedOn", { d: dateFmt(a.unlockedAt) }) }}
               </time>
               <a
@@ -230,12 +262,11 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
                 <v-icon icon="mdi-youtube" size="15" />
                 {{ tx("panel.home.missedAch.ytCta") }}
               </a>
-              <small>
-                <em><v-icon icon="mdi-star-four-points" size="12" /> {{ a.xp ?? 0 }} XP</em>
-                <template v-if="rarityLabel(a.rarityPercent)"> · {{ rarityLabel(a.rarityPercent) }}</template>
-              </small>
             </div>
-            <v-icon v-if="a.unlocked" icon="mdi-check-circle" size="20" color="#7fd6ff" />
+            <span v-if="a.xp" class="eg-epic__xp">
+              <v-icon icon="mdi-star-four-points" size="16" />
+              {{ a.xp }} XP
+            </span>
           </li>
         </ul>
       </template>
@@ -440,76 +471,146 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   grid-template-columns: 1fr;
   gap: 0.75rem;
 }
-@media (min-width: 700px) {
+@media (min-width: 720px) {
   .eg-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* col-6 */
   }
 }
-@media (min-width: 1100px) {
-  .eg-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-.eg-ach {
+
+/* Akış Epic kartı (dff-epic) */
+.eg-epic {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  column-gap: 0.95rem;
-  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.85rem;
+  align-items: center;
   min-height: 100%;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
-  border: 1px solid rgb(148 163 184 / 0.14);
-  background: #101418;
+  padding: 0.85rem 1rem;
+  border-radius: 0.55rem;
+  background: linear-gradient(
+    105deg,
+    #121212 0%,
+    #16141c 55%,
+    #1a1524 100%
+  );
+  border: 1px solid rgba(167, 139, 250, 0.22);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: rgba(226, 232, 240, 0.88);
+  animation: eg-rise 0.35s ease both;
+  animation-delay: calc(var(--i, 0) * 0.018s);
+}
+.eg-epic--off {
   opacity: 0.72;
+  filter: saturate(0.75);
 }
-.eg-ach--on {
-  opacity: 1;
-  border-color: rgb(148 163 184 / 0.22);
-  background: #12161c;
+.eg-epic__wm {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -1.05rem;
+  z-index: 0;
+  color: #a78bfa;
+  opacity: 0.2;
+  transform: rotate(-12deg);
+  pointer-events: none;
+  filter: drop-shadow(0 0 22px rgba(167, 139, 250, 0.35));
+  -webkit-mask-image: linear-gradient(135deg, transparent 5%, #000 52%);
+  mask-image: linear-gradient(135deg, transparent 5%, #000 52%);
 }
-.eg-ach img,
-.eg-ach__ph {
-  width: 72px;
-  height: 72px;
-  border-radius: 12px;
-  object-fit: contain;
-  background: #000;
+.eg-epic > :not(.eg-epic__wm) {
+  position: relative;
+  z-index: 1;
+}
+.eg-epic__icon-wrap {
+  position: relative;
   flex-shrink: 0;
 }
-.eg-ach__ph {
+.eg-epic__icon {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 0.7rem;
+  object-fit: cover;
+  border: 1px solid rgba(167, 139, 250, 0.35);
+  background: #0a0a0a;
+  display: block;
+}
+.eg-epic__glyph {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 0.7rem;
   display: grid;
   place-items: center;
-  background: rgb(38 187 255 / 0.16);
-  color: #7fd6ff;
+  color: #fff;
+  background:
+    radial-gradient(circle at 50% 30%, rgba(96, 165, 250, 0.55), transparent 55%),
+    radial-gradient(circle at 50% 70%, rgba(109, 40, 217, 0.35), #1a1a1a 70%);
+  border: 1px solid rgba(167, 139, 250, 0.35);
 }
-.eg-ach__body {
+.eg-epic__rate {
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  transform: translateX(-50%);
+  padding: 0.08rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(12, 8, 20, 0.92);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #c4b5fd;
+  font-size: 0.6rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.eg-epic__body {
   min-width: 0;
+  align-self: center;
 }
-.eg-ach__body strong {
-  display: block;
-  font-size: 0.88rem;
-  line-height: 1.25;
-  color: #e8eef7;
-}
-.eg-ach__body p {
-  margin: 0.2rem 0 0;
-  color: #94a3b8;
-  font-size: 0.75rem;
+.eg-epic__line {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
   line-height: 1.35;
+}
+.eg-epic__line b {
+  font-weight: 850;
+  color: #fff;
+}
+.eg-epic__desc {
+  margin: 0.15rem 0 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(203, 213, 225, 0.85);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.eg-ach__when {
+.eg-epic__time {
+  display: block;
+  margin-top: 0.18rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgba(148, 163, 184, 0.85);
+}
+.eg-epic__xp {
   display: inline-flex;
   align-items: center;
   gap: 0.28rem;
-  margin-top: 0.35rem;
-  color: #7fd6ff;
-  font-size: 0.72rem;
-  font-weight: 750;
-  line-height: 1.2;
+  align-self: center;
+  font-size: 0.92rem;
+  font-weight: 850;
+  color: #c4b5fd;
+  white-space: nowrap;
+}
+@keyframes eg-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 .eg-ach__yt {
   display: inline-flex;
@@ -530,20 +631,6 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   color: #fff;
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
-}
-.eg-ach__body small {
-  display: block;
-  margin-top: 0.2rem;
-  color: #64748b;
-  font-size: 0.7rem;
-}
-.eg-ach__body em {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  font-style: normal;
-  font-weight: 800;
-  color: #7fd6ff;
 }
 .eg-skel__head {
   display: flex;

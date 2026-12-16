@@ -9,9 +9,10 @@ export type LivePresence = {
 };
 
 /** İstemci bu aralıkta yeniler */
-export const LIVE_PRESENCE_POLL_MS = 60_000;
+/** PSN/Xbox rate limit — poll ≥ Redis presence TTL ile uyumlu */
+export const LIVE_PRESENCE_POLL_MS = 180_000;
 /** Bu süreden eski kayıt "canlı" sayılmaz (sekme kapandıysa kendiliğinden düşer) */
-export const LIVE_PRESENCE_MAX_AGE_MS = 150_000;
+export const LIVE_PRESENCE_MAX_AGE_MS = 270_000;
 
 export function parseLivePresence(
   raw: unknown,

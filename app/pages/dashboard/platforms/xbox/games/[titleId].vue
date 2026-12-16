@@ -34,11 +34,15 @@ type AchRow = {
 
 const loading = ref(true);
 const errorMsg = ref("");
+const staleHint = ref(false);
+const coverBroken = ref(false);
 const filter = ref<"all" | "earned" | "locked">("all");
 const achSearch = ref("");
 const achievements = ref<AchRow[]>([]);
 const unlocked = ref(0);
 const total = ref(0);
+/** Xbox CDN ERR_NETWORK_CHANGED / broken img → glyph */
+const iconFailed = reactive<Record<string, boolean>>({});
 
 useSeoMeta({
   title: () => `${gameName.value} · Xbox | npmrungame`,
@@ -123,7 +127,7 @@ function achDesc(a: AchRow) {
   return a.lockedDescription || a.description;
 }
 
-async function load() {
+async function load(opts?: { fresh?: boolean }) {
   if (!linked.value || !titleId.value) {
     errorMsg.value = tx("panel.xbox.needReconnect");
     loading.value = false;
@@ -138,6 +142,7 @@ async function load() {
 
   loading.value = true;
   errorMsg.value = "";
+  staleHint.value = false;
   try {
     type AchRes = {
       unlocked?: number;
@@ -148,37 +153,55 @@ async function load() {
         refreshToken: string | null;
         expiresAt: number;
       } | null;
+      soft?: boolean;
+      stale?: boolean;
     };
-    const call = () =>
+    const call = (fresh?: boolean) =>
       $fetch<AchRes>("/api/xbox/achievements", {
         method: "POST",
-        body: { ...body, titleId: titleId.value },
+        body: {
+          ...body,
+          titleId: titleId.value,
+          ...(fresh ? { fresh: 1 } : {}),
+        },
       });
-    // Geçici 5xx/ağ hatalarında sayfayı yenilemeden bir kez daha dene
+    // Geçici 5xx/ağ: bir kez daha dene
     let res: AchRes;
     try {
-      res = await call();
+      res = await call(opts?.fresh);
     } catch (first: any) {
       const code = Number(first?.statusCode || first?.response?.status || 0);
       if (code && code < 500) throw first;
-      await new Promise((r) => setTimeout(r, 900));
-      res = await call();
+      await new Promise((r) => setTimeout(r, 1200));
+      res = await call(opts?.fresh);
     }
     achievements.value = res.achievements || [];
+    for (const k of Object.keys(iconFailed)) delete iconFailed[k];
     unlocked.value = Number(res.unlocked || 0);
     total.value = Number(res.total || 0);
+    staleHint.value = !!(res.stale || res.soft);
     await persistRefreshed(res.refreshed || null);
   } catch (err: any) {
     errorMsg.value =
-      err?.data?.message || err?.message || tx("panel.xbox.achLoadFail");
+      err?.data?.message ||
+      err?.data?.data?.message ||
+      err?.message ||
+      tx("panel.xbox.achLoadFail");
   } finally {
     loading.value = false;
   }
 }
 
+function retryLoad() {
+  void load({ fresh: true });
+}
+
 watch(
   () => titleId.value,
-  () => load(),
+  () => {
+    coverBroken.value = false;
+    void load();
+  },
   { immediate: true }
 );
 </script>
@@ -193,12 +216,21 @@ watch(
     <header class="xb-game__head">
       <div class="xb-game__title-row">
         <img
-          v-if="cover"
+          v-if="cover && !coverBroken"
           :src="cover"
           :alt="gameName"
           class="xb-game__cover"
           referrerpolicy="no-referrer"
+          loading="lazy"
+          @error="coverBroken = true"
         />
+        <span
+          v-else
+          class="xb-game__cover xb-game__cover--fb"
+          aria-hidden="true"
+        >
+          <v-icon icon="mdi-microsoft-xbox" size="28" />
+        </span>
         <div class="xb-game__title-block">
           <PanelPageTitle :text="gameName" />
           <div class="xb-game__meta">
@@ -251,7 +283,24 @@ watch(
       </div>
     </header>
 
-    <p v-if="errorMsg" class="xb-game__err">{{ errorMsg }}</p>
+    <div v-if="errorMsg" class="xb-game__err-box" role="alert">
+      <p class="xb-game__err">{{ errorMsg }}</p>
+      <button
+        type="button"
+        class="xb-game__retry"
+        :disabled="loading"
+        @click="retryLoad"
+      >
+        <v-icon icon="mdi-refresh" size="16" />
+        Yenile
+      </button>
+    </div>
+    <p v-else-if="staleHint" class="xb-game__stale">
+      Xbox Live yavaşladı — önbellekten gösteriliyor. Güncel için Yenile.
+      <button type="button" class="xb-game__retry xb-game__retry--inline" :disabled="loading" @click="retryLoad">
+        Yenile
+      </button>
+    </p>
 
     <div class="xb-game__toolbar">
       <div class="xb-game__filters">
@@ -301,30 +350,52 @@ watch(
 
     <ul v-else-if="!errorMsg" class="xb-ach-list">
       <li
-        v-for="a in visible"
+        v-for="(a, i) in visible"
         :key="a.id"
-        class="xb-ach"
-        :class="{ 'xb-ach--earned': a.unlocked }"
+        class="xb-toast"
+        :class="{ 'xb-toast--off': !a.unlocked }"
+        :style="{ '--i': i }"
       >
-        <img
-          v-if="a.iconUrl"
-          :src="a.iconUrl"
-          alt=""
-          loading="lazy"
-          referrerpolicy="no-referrer"
-        />
-        <span v-else class="xb-ach__ph" aria-hidden="true">
-          <v-icon icon="mdi-trophy-outline" size="18" />
+        <span class="xb-toast__wm" aria-hidden="true">
+          <v-icon icon="mdi-microsoft-xbox" size="108" />
         </span>
-        <div class="xb-ach__body">
-          <strong>{{ a.name }}</strong>
-          <p>{{ achDesc(a) }}</p>
+        <div class="xb-toast__icon-wrap">
+          <img
+            v-if="a.iconUrl && !iconFailed[a.id]"
+            class="xb-toast__icon"
+            :src="a.iconUrl"
+            alt=""
+            loading="lazy"
+            decoding="async"
+            referrerpolicy="no-referrer"
+            @error="iconFailed[a.id] = true"
+          />
+          <div
+            v-else
+            class="xb-toast__glyph"
+            aria-hidden="true"
+          >
+            <v-icon icon="mdi-trophy-variant" size="28" />
+          </div>
+          <span
+            v-if="rarityLabel(a)"
+            class="xb-toast__rate"
+            :title="rarityLabel(a)"
+          >
+            {{ rarityLabel(a) }}
+          </span>
+        </div>
+        <div class="xb-toast__body">
+          <p class="xb-toast__line">
+            <b>{{ a.name }}</b>
+            <span v-if="a.unlocked"> isimli başarımı kazandın</span>
+          </p>
+          <p v-if="achDesc(a)" class="xb-toast__desc">{{ achDesc(a) }}</p>
           <time
             v-if="a.unlocked && formatDate(a.unlockedAt)"
-            class="xb-ach__when"
+            class="xb-toast__time"
             :datetime="a.unlockedAt || undefined"
           >
-            <v-icon icon="mdi-calendar-check" size="13" />
             {{
               tx("panel.xbox.earnedAt").replace(
                 "{date}",
@@ -343,21 +414,19 @@ watch(
             <v-icon icon="mdi-youtube" size="15" />
             {{ tx("panel.home.missedAch.ytCta") }}
           </a>
-          <small>
-            <em>
-              <v-icon icon="mdi-trophy" size="12" />
-              {{ a.gamerscore || 0 }}
-              {{ tx("panel.xbox.scoreShort") }}
-            </em>
-            <template v-if="rarityLabel(a)"> · {{ rarityLabel(a) }}</template>
-          </small>
         </div>
-        <v-icon
-          v-if="a.unlocked"
-          icon="mdi-check-circle"
-          size="20"
-          color="#69f0ae"
-        />
+        <span
+          v-if="a.gamerscore"
+          class="xb-toast__gs"
+          :title="`${a.gamerscore} Gamerscore`"
+        >
+          <v-icon
+            class="xb-toast__gs-ico"
+            icon="mdi-alpha-g-circle"
+            size="18"
+          />
+          <em>{{ a.gamerscore }}</em>
+        </span>
       </li>
     </ul>
   </div>
@@ -395,6 +464,53 @@ watch(
   object-fit: cover;
   flex-shrink: 0;
   border: 1px solid rgb(16 124 16 / 0.35);
+}
+.xb-game__cover--fb {
+  display: grid;
+  place-items: center;
+  background: rgba(16, 124, 16, 0.16);
+  color: #9ae69a;
+}
+.xb-game__err-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.65rem;
+  margin: 0.75rem 0 0;
+}
+.xb-game__err {
+  margin: 0;
+  color: #fda4af;
+  font-size: 0.88rem;
+  font-weight: 700;
+}
+.xb-game__stale {
+  margin: 0.65rem 0 0;
+  color: #94a3b8;
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.xb-game__retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  border: 1px solid rgba(154, 230, 154, 0.45);
+  border-radius: 999px;
+  padding: 0.35rem 0.85rem;
+  background: rgba(16, 124, 16, 0.2);
+  color: #9ae69a;
+  font: inherit;
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+.xb-game__retry:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+.xb-game__retry--inline {
+  margin-left: 0.35rem;
+  vertical-align: middle;
 }
 
 .xb-game__title-block {
@@ -505,11 +621,6 @@ watch(
   border-color: rgba(105, 240, 174, 0.28);
 }
 
-.xb-game__err {
-  color: #f87171;
-  font-weight: 650;
-}
-
 .xb-game__toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -605,85 +716,168 @@ watch(
   gap: 0.75rem;
 }
 
-@media (min-width: 700px) {
+@media (min-width: 720px) {
   .xb-ach-list {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* col-6 */
   }
 }
 
-@media (min-width: 1100px) {
-  .xb-ach-list {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-.xb-ach {
+/* Akış Xbox toast (dff-toast--xbox) */
+.xb-toast {
   display: grid;
-  grid-template-columns: 72px minmax(0, 1fr) auto;
-  column-gap: 0.95rem;
-  align-items: start;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 0.9rem;
+  align-items: center;
   min-height: 100%;
-  padding: 0.9rem 1rem;
-  border-radius: 14px;
-  border: 1px solid rgba(148, 163, 184, 0.14);
-  background: #101418;
+  padding: 0.85rem 1rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(82, 176, 67, 0.55);
+  background: linear-gradient(
+    105deg,
+    rgba(18, 22, 18, 0.96) 0%,
+    rgba(12, 28, 14, 0.92) 55%,
+    rgba(10, 32, 14, 0.95) 100%
+  );
+  box-shadow:
+    0 0 0 1px rgba(16, 124, 16, 0.18),
+    0 10px 28px rgba(0, 0, 0, 0.35);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  color: rgba(226, 232, 240, 0.9);
+  animation: xb-rise 0.35s ease both;
+  animation-delay: calc(var(--i, 0) * 0.018s);
+}
+.xb-toast--off {
   opacity: 0.72;
+  filter: saturate(0.75);
 }
-
-.xb-ach--earned {
-  opacity: 1;
-  border-color: rgba(148, 163, 184, 0.22);
-  background: #12161c;
+.xb-toast__wm {
+  position: absolute;
+  right: -0.55rem;
+  bottom: -1.05rem;
+  z-index: 0;
+  color: #52b043;
+  opacity: 0.22;
+  transform: rotate(-12deg);
+  pointer-events: none;
+  filter: drop-shadow(0 0 22px rgba(82, 176, 67, 0.4));
+  -webkit-mask-image: linear-gradient(135deg, transparent 5%, #000 52%);
+  mask-image: linear-gradient(135deg, transparent 5%, #000 52%);
 }
-
-.xb-ach img,
-.xb-ach__ph {
-  width: 72px;
-  height: 72px;
-  border-radius: 12px;
-  object-fit: contain;
-  background: #000;
+.xb-toast > :not(.xb-toast__wm) {
+  position: relative;
+  z-index: 1;
+}
+.xb-toast__icon-wrap {
+  position: relative;
   flex-shrink: 0;
 }
-
-.xb-ach__ph {
+.xb-toast__icon {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 0.7rem;
+  object-fit: cover;
+  border: 1px solid rgba(82, 176, 67, 0.35);
+  background: #0a120c;
+  display: block;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+}
+.xb-toast__glyph {
+  width: 4.25rem;
+  height: 4.25rem;
+  border-radius: 0.7rem;
   display: grid;
   place-items: center;
-  background: rgba(16, 124, 16, 0.16);
   color: #9ae69a;
+  background: radial-gradient(
+    circle at 50% 40%,
+    rgba(82, 176, 67, 0.28),
+    rgba(16, 124, 16, 0.08)
+  );
+  border: 1px solid rgba(82, 176, 67, 0.4);
 }
-
-.xb-ach__body {
+.xb-toast__rate {
+  position: absolute;
+  left: 50%;
+  bottom: -0.35rem;
+  transform: translateX(-50%);
+  padding: 0.08rem 0.35rem;
+  border-radius: 999px;
+  background: rgba(8, 20, 12, 0.92);
+  border: 1px solid rgba(82, 176, 67, 0.45);
+  color: #bbf7d0;
+  font-size: 0.6rem;
+  font-weight: 850;
+  white-space: nowrap;
+}
+.xb-toast__body {
   min-width: 0;
+  align-self: center;
 }
-
-.xb-ach__body strong {
-  display: block;
-  font-size: 0.88rem;
-  line-height: 1.25;
-  color: #e8eef7;
-}
-
-.xb-ach__body p {
-  margin: 0.2rem 0 0;
-  color: #94a3b8;
-  font-size: 0.75rem;
+.xb-toast__line {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 650;
   line-height: 1.35;
+}
+.xb-toast__line b {
+  font-weight: 850;
+  color: #fff;
+}
+.xb-toast__desc {
+  margin: 0.2rem 0 0;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: rgba(203, 213, 225, 0.88);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-
-.xb-ach__when {
+.xb-toast__time {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: rgba(148, 163, 184, 0.9);
+}
+.xb-toast__gs {
   display: inline-flex;
   align-items: center;
-  gap: 0.28rem;
-  margin-top: 0.35rem;
-  color: #69f0ae;
-  font-size: 0.72rem;
-  font-weight: 750;
-  line-height: 1.2;
+  gap: 0.22rem;
+  align-self: center;
+  line-height: 1;
+  font-size: 0.95rem;
+  font-weight: 850;
+  color: #bbf7d0;
+  white-space: nowrap;
+}
+.xb-toast__gs-ico {
+  flex-shrink: 0;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 1.125rem !important;
+  height: 1.125rem !important;
+  font-size: 1.125rem !important;
+  line-height: 1 !important;
+}
+.xb-toast__gs em {
+  font-style: normal;
+  font-weight: inherit;
+  font-size: inherit;
+  line-height: 1;
+}
+@keyframes xb-rise {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .xb-ach__yt {
@@ -706,22 +900,6 @@ watch(
   color: #fff;
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
-}
-
-.xb-ach__body small {
-  display: block;
-  margin-top: 0.2rem;
-  color: #64748b;
-  font-size: 0.7rem;
-}
-
-.xb-ach__body em {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.2rem;
-  font-style: normal;
-  font-weight: 800;
-  color: #9ae69a;
 }
 
 @media (max-width: 560px) {

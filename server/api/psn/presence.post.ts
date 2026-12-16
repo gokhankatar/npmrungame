@@ -11,8 +11,8 @@ import {
   readPsnTokensFromBody,
 } from "../../utils/psnApi";
 
-/** Presence hızlı değişir — kısa TTL */
-const TTL_SEC = 45;
+/** Presence — Redis/TTL; kısa tutma PSN’i döver (429 / Sentry spam) */
+const TTL_SEC = 180;
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{

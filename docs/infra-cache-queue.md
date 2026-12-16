@@ -71,11 +71,17 @@ REDIS_URL=redis://127.0.0.1:6379
 
 ## Sonraki (henüz yok)
 
-- [ ] PSN titles / played TTL
+- [ ] PSN titles / played TTL (çoğu var; gözden geçir)
 - [ ] BullMQ kuyruk (Steam achievement tarama) — Vercel’de ayrı worker veya QStash gerekir
-- [ ] Manuel “Yenile” UI → `?fresh=1`
+- [x] Manuel “Yenile” UI → `fresh: 1` (Xbox başarım sayfası)
+- [ ] Keşfet özet feed + Redis — bkz. [scaling-architecture.md](./scaling-architecture.md)
+- [x] Xbox achievements + presence Redis / soft-fail
+- [x] PSN presence soft-fail + uzun TTL
 
 ## Bilinçli şimdilik
 
-- Her endpoint’e Redis yok — hot Steam path önce
-- Tam job worker yok — önce cache
+- Her endpoint’e Redis yok — hot Steam/PSN/Xbox path önce
+- Tam job worker yok — önce cache + cron
+- Xbox CDN ikonları istemcide; 502/timeout’ta glyph fallback
+
+> Ölçek / VPS / kuyruk / bilinen 502 gürültüsü: [`scaling-architecture.md`](./scaling-architecture.md)

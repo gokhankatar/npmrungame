@@ -626,43 +626,103 @@ async function scanEpic(): Promise<Candidate[]> {
   }
 }
 
+/**
+ * Cron/worker yazar. Panel home’da deep scan (PSN/Xbox titles × N) Chrome’da
+ * ERR_NETWORK_CHANGED / Failed to fetch üretiyor — cache varsa ASLA tarama.
+ */
+const CLIENT_SCAN_COOLDOWN_MS = 6 * 60 * 60_000;
+const SCAN_STORAGE_KEY = "pla:lastClientScanAt";
+
+function readLastScanAt(): number {
+  if (!import.meta.client) return 0;
+  try {
+    const n = Number(sessionStorage.getItem(SCAN_STORAGE_KEY) || 0);
+    return Number.isFinite(n) ? n : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeLastScanAt(at = Date.now()) {
+  if (!import.meta.client) return;
+  try {
+    sessionStorage.setItem(SCAN_STORAGE_KEY, String(at));
+  } catch {
+    /* ignore */
+  }
+}
+
+let loadGen = 0;
+let loadTimer: ReturnType<typeof setTimeout> | null = null;
+
 async function load() {
   if (!visible.value) {
     item.value = parseLastAchievement(user.value?.lastAchievement);
     return;
   }
+  const gen = ++loadGen;
   loading.value = true;
   errorMsg.value = "";
   try {
+    const now = Date.now();
     const cached = parseLastAchievement(user.value?.lastAchievement);
     if (cached) item.value = cached;
 
-    const [steam, xbx, psnHit, epicHit] = await Promise.all([
-      scanSteam(),
-      scanXbox(),
-      scanPsn(),
-      scanEpic(),
-    ]);
-    const now = Date.now();
-    const scanned = [...steam, ...xbx, ...psnHit, ...epicHit];
-    // Cache’ten yalnızca hâlâ taze olanlar — Kasım Deadpool vs. taşınmasın
     const cachedRecent = parseRecentAchievements(
       (user.value as Record<string, unknown> | null)?.recentAchievements
     );
-    for (const c of cachedRecent) {
-      const ms = Date.parse(c.unlockedAt);
-      if (!Number.isFinite(ms) || !withinScanWindow(ms, now)) continue;
-      scanned.push({ ...c, ms });
+    const freshCached = cachedRecent
+      .map((c) => {
+        const ms = Date.parse(c.unlockedAt);
+        return Number.isFinite(ms) && withinScanWindow(ms, now)
+          ? { ...c, ms }
+          : null;
+      })
+      .filter(Boolean) as Array<LastAchievement & { ms: number }>;
+
+    // Herhangi bir cache → sadece göster (cron günceller)
+    if (!props.syncOnly && (freshCached.length || cached)) {
+      const rows = freshOnly(freshCached, now).map(({ ms: _ms, ...row }) => row);
+      item.value = rows[0] || cached;
+      emit("synced", rows.length || (cached ? 1 : 0));
+      return;
     }
+
+    const lastScan = readLastScanAt();
+    if (
+      !props.syncOnly &&
+      lastScan > 0 &&
+      now - lastScan < CLIENT_SCAN_COOLDOWN_MS
+    ) {
+      item.value = cached;
+      emit("synced", 0);
+      return;
+    }
+
+    // Boş cache: sırayla tara (paralel 4 platform = network collapse)
+    if (epicLinked.value) {
+      await epicImp.load().catch(() => null);
+      if (gen !== loadGen) return;
+    }
+    const steam = await scanSteam();
+    if (gen !== loadGen) return;
+    const xbx = await scanXbox();
+    if (gen !== loadGen) return;
+    const psnHit = await scanPsn();
+    if (gen !== loadGen) return;
+    const epicHit = await scanEpic();
+    if (gen !== loadGen) return;
+
+    writeLastScanAt(Date.now());
+    const scanned = [...steam, ...xbx, ...psnHit, ...epicHit];
+    for (const c of freshCached) scanned.push(c);
     const recent = freshOnly(scanned, now);
-    // Panel “son başarım”: taze yoksa eski lastAchievement kalsın ama recent temizlenir
     if (recent.length) {
       const rows = recent.map(({ ms: _ms, ...row }) => row);
       item.value = rows[0] || null;
       await persist(rows);
       emit("synced", rows.length);
     } else {
-      // Eski recentAchievements’ı sil — akışa Deadpool basılmasın
       const uid = String(user.value?.uid || "").trim();
       if (uid && $firestore) {
         await updateDoc(doc($firestore, "registered_users", uid), {
@@ -680,8 +740,16 @@ async function load() {
     }
     emit("synced", 0);
   } finally {
-    loading.value = false;
+    if (gen === loadGen) loading.value = false;
   }
+}
+
+function scheduleLoad() {
+  if (loadTimer) clearTimeout(loadTimer);
+  loadTimer = setTimeout(() => {
+    loadTimer = null;
+    void load();
+  }, 450);
 }
 
 watch(
@@ -692,16 +760,16 @@ watch(
       psn.linked.value,
       xbox.linked.value,
       epicImp.connection.value?.publishedSyncId || "",
-      epicImp.games.value.length,
     ] as const,
   () => {
-    void load();
+    scheduleLoad();
   },
   { immediate: true }
 );
 
-onMounted(() => {
-  void epicImp.load().catch(() => null);
+onBeforeUnmount(() => {
+  if (loadTimer) clearTimeout(loadTimer);
+  loadGen += 1;
 });
 
 const href = computed(() =>

@@ -18,6 +18,7 @@ npmrungame panelinde oyuncu platform hesaplarını bağlama ve canlı durum gös
 | [epic-games.md](./epic-games.md) | Hedef / araştırma |
 | [nintendo.md](./nintendo.md) | Hedef / araştırma |
 | [infra-cache-queue.md](./infra-cache-queue.md) | Cache / kuyruk / Redis / Docker — **plan** |
+| [scaling-architecture.md](./scaling-architecture.md) | **ÖNEMLİ** · yüzlerce kullanıcı / VPS vs kuyruk / Keşfet okuma modeli |
 
 ## Ortak ilkeler
 

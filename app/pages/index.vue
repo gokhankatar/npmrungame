@@ -266,7 +266,7 @@ const features = [
         >
           <v-icon icon="mdi-close" size="22" />
         </button>
-      </div>
+                </div>
       <nav class="land__nav-sheet__links" aria-label="Mobil menü">
         <NuxtLink to="/kesfet" @click="closeNav">Keşfet</NuxtLink>
         <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
@@ -287,8 +287,8 @@ const features = [
       </nav>
       <div class="land__nav-sheet__prefs">
         <CommonAppPreferences variant="inline" />
-      </div>
-    </div>
+              </div>
+              </div>
 
     <main>
       <section class="land__hero">
@@ -340,9 +340,9 @@ const features = [
             <v-icon icon="mdi-compass-outline" size="18" />
             <span class="land__btn-label">Keşfet</span>
           </NuxtLink>
-                </div>
+          </div>
         <PwaInstallButton />
-              </div>
+        </div>
         <div class="land__hero-visual">
           <LandingHeroFlow />
         </div>
@@ -436,7 +436,7 @@ const features = [
                 >
                 <span class="land__video-channel-name">{{
                   v.channelTitle
-                }}</span>
+            }}</span>
                 <span
                   v-if="v.viewCount"
                   class="land__video-views"
@@ -447,7 +447,7 @@ const features = [
                 </span>
               </span>
             </a>
-              </div>
+          </div>
 
           <div
             v-if="shorts.length"
@@ -492,8 +492,8 @@ const features = [
                   }}</span>
                 </span>
               </a>
-            </div>
           </div>
+        </div>
         </template>
       </section>
 
@@ -552,7 +552,7 @@ const features = [
             >
             tarafından geliştirildi
           </span>
-        </div>
+          </div>
         <nav class="land__foot-legal" aria-label="Yasal linkler">
           <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
           <NuxtLink to="/kullanim-kosullari">Koşullar</NuxtLink>
