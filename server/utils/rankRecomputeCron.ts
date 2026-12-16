@@ -26,6 +26,7 @@ import {
   type AdminConfig,
   firestoreAdminConfigured,
   fsCommit,
+  fsGet,
   fsGetMeta,
   fsList,
   type WriteOp,
@@ -252,6 +253,201 @@ async function acquireLock(cfg: AdminConfig, now: number) {
   }
 }
 
+// ---------------------------------------------------------------- tek oyuncu
+
+type Job = {
+  uid: string;
+  d: Record<string, any>;
+  state: RankScanState;
+  steamId: string | null;
+  psn: boolean;
+  xbox: boolean;
+  epicGen: number | null;
+  nintendoGen: number | null;
+};
+
+const USER_RANK_FIELDS = [
+  "uid",
+  "steamId",
+  "psnAccessToken",
+  "psnRefreshToken",
+  "psnTokenExpiresAt",
+  "xboxAccessToken",
+  "xboxRefreshToken",
+  "xboxTokenExpiresAt",
+  "playerRankPoints",
+  "playerRankUpdatedAtMs",
+  "playerRankVersion",
+];
+
+function buildJob(
+  uid: string,
+  d: Record<string, any>,
+  stateRaw: Record<string, any> | undefined,
+  epicGen: number | null,
+  nintendoGen: number | null
+): Job | null {
+  const steamId = String(d.steamId || "").trim();
+  const job: Job = {
+    uid,
+    d,
+    state: readState(stateRaw),
+    steamId: /^\d{17}$/.test(steamId) ? steamId : null,
+    psn: !!String(d.psnAccessToken || d.psnRefreshToken || "").trim(),
+    xbox: !!String(d.xboxAccessToken || d.xboxRefreshToken || "").trim(),
+    epicGen,
+    nintendoGen,
+  };
+  const any =
+    job.steamId || job.psn || job.xbox || job.epicGen != null || job.nintendoGen != null;
+  return any ? job : null;
+}
+
+type JobResult = {
+  /** Yazılan puan; eksik veri / 0 puan → null (eskisi kalır) */
+  points: number | null;
+  incomplete: boolean;
+  errors: string[];
+};
+
+/** Bir oyuncunun tüm zamanlar puanını hesaplar ve (tam veriyse) yazar */
+async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
+  const now = Date.now();
+  const errors: string[] = [];
+  const st: RankScanState = { ...j.state, computedAt: now, errors: {} };
+  const slices: RankPlatformSlice[] = [];
+  const tokenPatch: Record<string, unknown> = {};
+  let incomplete = false;
+
+  const tasks: Array<[string, () => Promise<void>]> = [];
+  if (j.steamId) {
+    const sid = j.steamId;
+    tasks.push(["steam", async () => {
+      const r = await steamSlice(sid, j.state.steam);
+      st.steam = r.games;
+      slices.push(r.slice);
+    }]);
+  }
+  if (j.psn) {
+    tasks.push(["psn", async () => {
+      const r = await psnSlice(j.d);
+      Object.assign(tokenPatch, r.tokenPatch);
+      slices.push(r.slice);
+    }]);
+  }
+  if (j.xbox) {
+    tasks.push(["xbox", async () => {
+      const r = await xboxSlice(j.d);
+      Object.assign(tokenPatch, r.tokenPatch);
+      slices.push(r.slice);
+    }]);
+  }
+  for (const plat of ["epic", "nintendo"] as const) {
+    const gen = plat === "epic" ? j.epicGen : j.nintendoGen;
+    if (gen == null) continue;
+    tasks.push([plat, async () => {
+      const r = await companionSlice(j.uid, plat, gen, j.state[plat], cfg);
+      st[plat] = r;
+      slices.push(r.slice);
+    }]);
+  }
+
+  const settled = await Promise.allSettled(tasks.map(([, fn]) => fn()));
+  settled.forEach((s, i) => {
+    if (s.status === "rejected") {
+      incomplete = true;
+      const plat = tasks[i]![0];
+      st.errors[plat] = errText(s.reason);
+      errors.push(`${plat}:${j.uid}:${st.errors[plat]}`);
+    }
+  });
+
+  const userPatch: Record<string, unknown> = { ...tokenPatch };
+  let points: number | null = null;
+  if (!incomplete) {
+    const stats = combineRankSlices(slices);
+    const p = computeRankPoints(stats);
+    if (p > 0) {
+      points = p;
+      Object.assign(userPatch, {
+        playerRankPoints: p,
+        playerRankVersion: RANK_VERSION,
+        playerRankYear: new Date(now).getFullYear(),
+        playerRankStats: stats,
+        playerRankUpdatedAtMs: now,
+      });
+    }
+  }
+
+  const ops: WriteOp[] = [];
+  const mask = Object.keys(userPatch);
+  if (mask.length) {
+    ops.push({
+      type: "set",
+      path: `registered_users/${j.uid}`,
+      data: userPatch,
+      updateMask: mask,
+      mustExist: true,
+    });
+  }
+  ops.push({ type: "set", path: `${SCAN_STATE_COLL}/${j.uid}`, data: st });
+  try {
+    await fsCommit(ops, cfg);
+  } catch (e: any) {
+    errors.push(`write:${j.uid}:${errText(e)}`);
+    points = null;
+  }
+  return { points, incomplete, errors };
+}
+
+// ---------------------------------------------------------------- kendi puanı
+
+/** Aynı oyuncu panelden en fazla bu sıklıkla sunucuya hesaplatabilir */
+const SELF_MIN_GAP_MS = 10 * 60 * 1000;
+
+export type SelfRankResult = {
+  ok: boolean;
+  skipped?: "no_platforms" | "recent";
+  points: number | null;
+  incomplete: boolean;
+};
+
+/**
+ * Panelden "puanımı şimdi hesapla": tarayıcı 50+ istek atmak yerine
+ * cron'la aynı hesabı sunucuda tek oyuncu için çalıştırır. Steam oyun
+ * sonuçları `rank_scan_state`te saklandığı için tekrar hesap ucuzdur.
+ */
+export async function computeRankForUser(uid: string): Promise<SelfRankResult> {
+  const cfg = adminConfig();
+  const [d, stateRaw, epic, nintendo] = await Promise.all([
+    fsGet(`registered_users/${uid}`, cfg),
+    fsGet(`${SCAN_STATE_COLL}/${uid}`, cfg),
+    fsGet(`platform_connections/${uid}_epic`, cfg),
+    fsGet(`platform_connections/${uid}_nintendo`, cfg),
+  ]);
+  const current = Number(d?.playerRankPoints) > 0 ? Number(d!.playerRankPoints) : null;
+  if (!d) return { ok: true, skipped: "no_platforms", points: null, incomplete: false };
+
+  const gen = (c: Record<string, any> | null) =>
+    c && Number(c.count || 0) > 0 ? Number(c.generation || 0) : null;
+  const job = buildJob(uid, d, stateRaw || undefined, gen(epic), gen(nintendo));
+  if (!job) return { ok: true, skipped: "no_platforms", points: current, incomplete: false };
+
+  const now = Date.now();
+  const lastSelf =
+    Number(d.playerRankVersion || 0) >= RANK_VERSION ? Number(d.playerRankUpdatedAtMs || 0) : 0;
+  if (now - Math.max(job.state.computedAt, lastSelf) < SELF_MIN_GAP_MS) {
+    return { ok: true, skipped: "recent", points: current, incomplete: false };
+  }
+
+  const r = await computeJob(job, cfg);
+  if (r.errors.length) {
+    console.warn("[rank/me]", r.errors.slice(0, 3).join(" | ").slice(0, 300));
+  }
+  if (r.points != null) await cacheDel(cacheKeys.discoverHome()).catch(() => {});
+  return { ok: true, points: r.points ?? current, incomplete: r.incomplete };
+}
+
 // ---------------------------------------------------------------- ana akış
 
 export async function runRankRecomputeCron(): Promise<RankCronResult> {
@@ -286,22 +482,7 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
   }
 
   const [users, states, conns] = await Promise.all([
-    fsList(
-      "registered_users",
-      [
-        "uid",
-        "steamId",
-        "psnAccessToken",
-        "psnRefreshToken",
-        "psnTokenExpiresAt",
-        "xboxAccessToken",
-        "xboxRefreshToken",
-        "xboxTokenExpiresAt",
-        "playerRankUpdatedAtMs",
-        "playerRankVersion",
-      ],
-      cfg
-    ),
+    fsList("registered_users", USER_RANK_FIELDS, cfg),
     fsList(SCAN_STATE_COLL, [], cfg),
     fsList("platform_connections", ["uid", "platform", "generation", "count"], cfg),
   ]);
@@ -315,34 +496,18 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
     }
   }
 
-  type Job = {
-    uid: string;
-    d: Record<string, any>;
-    state: RankScanState;
-    steamId: string | null;
-    psn: boolean;
-    xbox: boolean;
-    epicGen: number | null;
-    nintendoGen: number | null;
-  };
   const jobs: Job[] = [];
   for (const u of users) {
     const d = u.data || {};
     const uid = String(d.uid || u.id).trim() || u.id;
-    const steamId = String(d.steamId || "").trim();
-    const job: Job = {
+    const job = buildJob(
       uid,
       d,
-      state: readState(stateById.get(uid)),
-      steamId: /^\d{17}$/.test(steamId) ? steamId : null,
-      psn: !!String(d.psnAccessToken || d.psnRefreshToken || "").trim(),
-      xbox: !!String(d.xboxAccessToken || d.xboxRefreshToken || "").trim(),
-      epicGen: connGen.get(`${uid}_epic`) ?? null,
-      nintendoGen: connGen.get(`${uid}_nintendo`) ?? null,
-    };
-    if (job.steamId || job.psn || job.xbox || job.epicGen != null || job.nintendoGen != null) {
-      jobs.push(job);
-    }
+      stateById.get(uid),
+      connGen.get(`${uid}_epic`) ?? null,
+      connGen.get(`${uid}_nintendo`) ?? null
+    );
+    if (job) jobs.push(job);
   }
   result.eligible = jobs.length;
 
@@ -366,92 +531,12 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
     Array.from({ length: Math.min(CONCURRENCY, due.length) }, async () => {
       while (next < due.length && Date.now() < deadline - STOP_MARGIN_MS) {
         const j = due[next++]!;
-        const now = Date.now();
-        const st: RankScanState = { ...j.state, computedAt: now, errors: {} };
-        const slices: RankPlatformSlice[] = [];
-        const tokenPatch: Record<string, unknown> = {};
-        let incomplete = false;
-
-        const tasks: Array<[string, () => Promise<void>]> = [];
-        if (j.steamId) {
-          const sid = j.steamId;
-          tasks.push(["steam", async () => {
-            const r = await steamSlice(sid, j.state.steam);
-            st.steam = r.games;
-            slices.push(r.slice);
-          }]);
-        }
-        if (j.psn) {
-          tasks.push(["psn", async () => {
-            const r = await psnSlice(j.d);
-            Object.assign(tokenPatch, r.tokenPatch);
-            slices.push(r.slice);
-          }]);
-        }
-        if (j.xbox) {
-          tasks.push(["xbox", async () => {
-            const r = await xboxSlice(j.d);
-            Object.assign(tokenPatch, r.tokenPatch);
-            slices.push(r.slice);
-          }]);
-        }
-        for (const plat of ["epic", "nintendo"] as const) {
-          const gen = plat === "epic" ? j.epicGen : j.nintendoGen;
-          if (gen == null) continue;
-          tasks.push([plat, async () => {
-            const r = await companionSlice(j.uid, plat, gen, j.state[plat], cfg);
-            st[plat] = r;
-            slices.push(r.slice);
-          }]);
-        }
-
-        const settled = await Promise.allSettled(tasks.map(([, fn]) => fn()));
-        settled.forEach((s, i) => {
-          if (s.status === "rejected") {
-            incomplete = true;
-            const plat = tasks[i]![0];
-            st.errors[plat] = errText(s.reason);
-            errors.push(`${plat}:${j.uid}:${st.errors[plat]}`);
-          }
-        });
-
-        const userPatch: Record<string, unknown> = { ...tokenPatch };
-        if (!incomplete) {
-          const stats = combineRankSlices(slices);
-          const points = computeRankPoints(stats);
-          if (points > 0) {
-            Object.assign(userPatch, {
-              playerRankPoints: points,
-              playerRankVersion: RANK_VERSION,
-              playerRankYear: new Date(now).getFullYear(),
-              playerRankStats: stats,
-              playerRankUpdatedAtMs: now,
-            });
-          }
-        } else {
-          result.incomplete += 1;
-        }
-
-        const ops: WriteOp[] = [];
-        const mask = Object.keys(userPatch);
-        if (mask.length) {
-          ops.push({
-            type: "set",
-            path: `registered_users/${j.uid}`,
-            data: userPatch,
-            updateMask: mask,
-            mustExist: true,
-          });
-        }
-        ops.push({ type: "set", path: `${SCAN_STATE_COLL}/${j.uid}`, data: st });
-        try {
-          await fsCommit(ops, cfg);
-          if (userPatch.playerRankPoints != null) {
-            result.computed += 1;
-            changed = true;
-          }
-        } catch (e: any) {
-          errors.push(`write:${j.uid}:${errText(e)}`);
+        const r = await computeJob(j, cfg);
+        errors.push(...r.errors);
+        if (r.incomplete) result.incomplete += 1;
+        if (r.points != null) {
+          result.computed += 1;
+          changed = true;
         }
       }
     })

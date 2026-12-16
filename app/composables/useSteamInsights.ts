@@ -1,3 +1,4 @@
+import { sharedFetch } from "~/utils/sharedFetch";
 import { getDocs } from "firebase/firestore";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { useDisplayCurrency } from "~/composables/useDisplayCurrency";
@@ -205,13 +206,13 @@ export function useSteamInsights() {
       const appIds = sample.map((g) => g.appId).join(",");
 
       const [res, fx] = await Promise.all([
-        $fetch<{
+        sharedFetch<{
           success: boolean;
           data: { currency: string; items: SteamPriceRow[] };
         }>("/api/steam/store-prices", {
           query: { appIds, cc: "TR" },
         }),
-        $fetch<{
+        sharedFetch<{
           success: boolean;
           data: { rate: number } | null;
         }>("/api/fx/usd-try").catch(() => null),
@@ -390,7 +391,7 @@ export function useSteamInsights() {
 
       let fromRadar: typeof fromWish = [];
       if (radarIds.length) {
-        const res = await $fetch<{
+        const res = await sharedFetch<{
           data: { items: SteamPriceRow[] };
         }>("/api/steam/store-prices", {
           query: { appIds: radarIds.join(","), cc: "TR" },
@@ -433,7 +434,7 @@ export function useSteamInsights() {
     friendsLive.value.loading = true;
     friendsLive.value.privateOrFail = false;
     try {
-      const res = await $fetch<{
+      const res = await sharedFetch<{
         success: boolean;
         data: {
           total: number;

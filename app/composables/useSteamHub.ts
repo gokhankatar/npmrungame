@@ -1,3 +1,4 @@
+import { sharedFetch } from "~/utils/sharedFetch";
 import { useUserProfile } from "~/composables/useUserProfile";
 
 export type SteamGame = {
@@ -92,6 +93,11 @@ export function useSteamHub() {
     return library.value.find((g) => g.appId === appId);
   }
 
+  /**
+   * Oynanan oyunların başarım özeti. Eskiden oyun başına bir istek atılıyordu
+   * (~40 istek, her panel açılışında); artık 120'lik gruplarla toplu uç
+   * kullanılıyor ve sonuç sunucuda Redis'te saklanıyor.
+   */
   async function scanAchievementProgress(games: SteamGame[]) {
     const gen = progressGen.value + 1;
     progressGen.value = gen;
@@ -99,77 +105,52 @@ export function useSteamHub() {
     const queue = [...games].sort(
       (a, b) => b.playtimeForeverMin - a.playtimeForeverMin
     );
-    const concurrency = 4;
-    let i = 0;
-
-    async function worker() {
-      while (i < queue.length) {
-        if (gen !== progressGen.value) return;
-        const idx = i++;
-        const g = queue[idx];
-        if (!g) continue;
+    const CHUNK = 120;
+    type Summary = {
+      unlocked: number;
+      total: number;
+      completionPct: number;
+      isComplete: boolean;
+    } | null;
+    try {
+      for (let i = 0; i < queue.length; i += CHUNK) {
+        const part = queue.slice(i, i + CHUNK);
+        let data: Record<string, Summary> = {};
         try {
-          const res = await $fetch<{
-            success: boolean;
-            data: {
-              unlocked: number;
-              total: number;
-              completionPct: number;
-              isComplete: boolean;
-            } | null;
-          }>("/api/steam/player-achievements", {
-            query: {
-              steamId: steamId.value,
-              appId: g.appId,
-              summary: "1",
-            },
-          });
-          if (gen !== progressGen.value) return;
-          if (res?.success && res.data && res.data.total > 0) {
-            progressByApp.value = {
-              ...progressByApp.value,
-              [g.appId]: {
-                unlocked: res.data.unlocked,
-                total: res.data.total,
-                completionPct: res.data.completionPct,
-                isComplete: res.data.isComplete,
-                status: "ready",
+          const res = await $fetch<{ data?: Record<string, Summary> }>(
+            "/api/steam/achievement-summaries",
+            {
+              method: "POST",
+              body: {
+                steamId: steamId.value,
+                games: part.map((g) => [g.appId, g.playtimeForeverMin]),
               },
-            };
-          } else {
-            progressByApp.value = {
-              ...progressByApp.value,
-              [g.appId]: {
-                unlocked: 0,
-                total: 0,
-                completionPct: 0,
-                isComplete: false,
-                status: "none",
-              },
-            };
-          }
+            }
+          );
+          data = res?.data || {};
         } catch {
-          if (gen !== progressGen.value) return;
-          progressByApp.value = {
-            ...progressByApp.value,
-            [g.appId]: {
-              unlocked: 0,
-              total: 0,
-              completionPct: 0,
-              isComplete: false,
-              status: "none",
-            },
-          };
+          data = {};
         }
+        if (gen !== progressGen.value) return;
+        const next = { ...progressByApp.value };
+        for (const g of part) {
+          const r = data[String(g.appId)];
+          next[g.appId] =
+            r && r.total > 0
+              ? { ...r, status: "ready" }
+              : {
+                  unlocked: 0,
+                  total: 0,
+                  completionPct: 0,
+                  isComplete: false,
+                  status: "none",
+                };
+        }
+        progressByApp.value = next;
       }
+    } finally {
+      if (gen === progressGen.value) progressScanning.value = false;
     }
-
-    await Promise.all(
-      Array.from({ length: Math.min(concurrency, queue.length) }, () =>
-        worker()
-      )
-    );
-    if (gen === progressGen.value) progressScanning.value = false;
   }
 
   async function loadOwnedGames(force = false) {
@@ -186,7 +167,7 @@ export function useSteamHub() {
     }
 
     const req = (async () => {
-      const ownedRes = await $fetch<{
+      const ownedRes = await sharedFetch<{
         success: boolean;
         data: {
           gameCount: number;
@@ -198,7 +179,7 @@ export function useSteamHub() {
           steamId: steamId.value,
           ...(force ? { fresh: "1" } : {}),
         },
-      });
+      }, { force: !!force });
 
       const games = ownedRes?.data?.games || [];
       library.value = games;

@@ -6,11 +6,6 @@ import {
   type Firestore,
 } from "firebase/firestore";
 import { normalizePlayerCardGrade } from "~/utils/psnYearScore";
-import {
-  computeRankPoints,
-  RANK_VERSION,
-  type RankStats,
-} from "~/utils/rankScore";
 
 export type PlayerCardScoreSource = "combined" | "steam" | "psn" | "xbox";
 
@@ -64,40 +59,5 @@ export async function persistPlayerCardScore(
     await updateDoc(ref, update);
   } catch (e) {
     console.warn("[playerCardScore] persist failed", e);
-  }
-}
-
-/**
- * Keşfet "En İyi Oyuncular" puanı (RANK_VERSION, tüm zamanlar) — profile yaz.
- * Çağıran yalnızca eksiksiz taramada çağırır; tüm zamanlar verisi olduğu için
- * yıl kontrolü yok, her başarılı hesap üzerine yazar.
- */
-export async function persistPlayerRank(
-  firestore: Firestore,
-  uid: string,
-  stats: RankStats
-) {
-  const id = String(uid || "").trim();
-  if (!id || !firestore) return;
-  const points = computeRankPoints(stats);
-  if (points <= 0) return;
-  try {
-    await updateDoc(doc(firestore, "registered_users", id), {
-      playerRankPoints: points,
-      playerRankVersion: RANK_VERSION,
-      playerRankYear: new Date().getFullYear(),
-      playerRankStats: {
-        platinum: Math.round(stats.platinum || 0),
-        gold: Math.round(stats.gold || 0),
-        silver: Math.round(stats.silver || 0),
-        bronze: Math.round(stats.bronze || 0),
-        hours: Math.round(stats.hours || 0),
-        games: Math.round(stats.games || 0),
-        platforms: Math.round(stats.platforms || 0),
-      },
-      playerRankUpdatedAtMs: Date.now(),
-    });
-  } catch (e) {
-    console.warn("[playerCardScore] rank persist failed", e);
   }
 }

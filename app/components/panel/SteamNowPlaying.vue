@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sharedFetch } from "~/utils/sharedFetch";
 import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
@@ -294,7 +295,8 @@ async function loadCompletedFill() {
   }
 }
 
-async function load() {
+/** force: "Yenile" butonu — paylaşılan Steam özetini atla */
+async function load(force = false) {
   if (!steamLinked.value) {
     nowPlaying.value = null;
     recent.value = [];
@@ -307,14 +309,14 @@ async function load() {
 
   try {
     const [sumRes, recentRes] = await Promise.all([
-      $fetch<{
+      sharedFetch<{
         data?: {
           gameextrainfo?: string;
           gameid?: string;
         } | null;
       }>("/api/steam/player-summary", {
         query: { steamId: steamId.value },
-      }),
+      }, { force }),
       $fetch<{
         data?: { games?: RecentGame[] };
       }>("/api/steam/recently-played", {
@@ -599,7 +601,7 @@ watch(
           class="snp-recent__refresh"
           :disabled="loading"
           :title="tx('panel.steamNow.refresh')"
-          @click="load"
+          @click="load(true)"
         >
           <v-icon icon="mdi-refresh" size="18" />
         </button>

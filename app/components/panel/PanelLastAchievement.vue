@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sharedFetch } from "~/utils/sharedFetch";
 import { doc, updateDoc } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { usePlatformImport } from "~/composables/usePlatformImport";
@@ -308,7 +309,7 @@ async function scanXbox(): Promise<Candidate[]> {
   const body = xbox.authBody();
   if (!body.accessToken) return [];
   try {
-    const titlesRes = await $fetch<{
+    const titlesRes = await sharedFetch<{
       titles?: Array<{
         titleId?: string;
         name?: string;
@@ -322,7 +323,8 @@ async function scanXbox(): Promise<Candidate[]> {
       } | null;
     }>("/api/xbox/titles", {
       method: "POST",
-      body: { ...body, maxItems: 40 },
+      // 100: panel kartlarıyla aynı istek paylaşılır (aşağıda zaten ilk 14 alınıyor)
+      body: { ...body, maxItems: 100 },
     });
     await xbox.persistRefreshed(titlesRes.refreshed || null);
     const titles = [...(titlesRes.titles || [])]

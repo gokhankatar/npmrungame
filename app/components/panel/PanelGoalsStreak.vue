@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sharedFetch } from "~/utils/sharedFetch";
 import { getDocs } from "firebase/firestore";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -90,7 +91,7 @@ async function loadPlatformHours() {
       tasks.push(
         (async () => {
           try {
-            const res = await $fetch<{
+            const res = await sharedFetch<{
               success: boolean;
               data?: {
                 titles?: Array<{

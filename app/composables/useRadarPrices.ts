@@ -1,3 +1,4 @@
+import { sharedFetch } from "~/utils/sharedFetch";
 import {
   extractSteamAppId,
   formatSteamMoney,
@@ -81,7 +82,7 @@ function shopKind(shop: string) {
 let usdTryPromise: Promise<number | null> | null = null;
 function getUsdTry(): Promise<number | null> {
   if (!usdTryPromise) {
-    usdTryPromise = $fetch<{ success?: boolean; data?: { rate?: number } | null }>(
+    usdTryPromise = sharedFetch<{ success?: boolean; data?: { rate?: number } | null }>(
       "/api/fx/usd-try"
     )
       .then((fx) => {
@@ -205,7 +206,7 @@ export function useRadarPrices(games: Readonly<Ref<any[]>>) {
     }
 
     if (byAppId.size) {
-      const res = await $fetch<{ data?: { items?: StorePriceRow[] } }>(
+      const res = await sharedFetch<{ data?: { items?: StorePriceRow[] } }>(
         "/api/steam/store-prices",
         {
           query: { appIds: [...byAppId.keys()].slice(0, 48).join(","), cc: "TR" },

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sharedFetch } from "~/utils/sharedFetch";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { usePsnAuth } from "~/composables/usePsnAuth";
 import { useUserProfile } from "~/composables/useUserProfile";
@@ -269,7 +270,7 @@ async function collectSteamTargets(): Promise<TargetGame[]> {
   const sid = steamId.value;
 
   try {
-    const summary = await $fetch<{
+    const summary = await sharedFetch<{
       data?: {
         gameextrainfo?: string;
         gameid?: string;
@@ -320,7 +321,7 @@ async function collectSteamTargets(): Promise<TargetGame[]> {
 
   if (out.filter((x) => x.platform === "steam").length < 4) {
     try {
-      const owned = await $fetch<{
+      const owned = await sharedFetch<{
         data?: {
           games?: Array<{
             appId: number;

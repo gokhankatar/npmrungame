@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sharedFetch } from "~/utils/sharedFetch";
 import { getCountFromServer } from "firebase/firestore";
 import store from "~/store/store";
 import { useQuickAccess } from "~/composables/useQuickAccess";
@@ -83,7 +84,7 @@ async function loadSteamLive() {
     return;
   }
   try {
-    const res = await $fetch<{
+    const res = await sharedFetch<{
       success: boolean;
       data: {
         personaname?: string;

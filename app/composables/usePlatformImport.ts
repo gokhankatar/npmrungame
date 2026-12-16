@@ -1,3 +1,4 @@
+import { sharedFetch } from "~/utils/sharedFetch";
 import {
   collection,
   deleteDoc,
@@ -176,11 +177,20 @@ export function usePlatformImport(platform: ImportPlatform) {
     return token ? { Authorization: `Bearer ${token}` } : undefined;
   }
 
-  async function loadStatus() {
+  /**
+   * shared: panel özetleri gibi salt-okur yerler aynı anda çağırınca tek istek.
+   * Eşleştirme / bağla-kes akışları varsayılan (taze) çağrıyı kullanır.
+   */
+  async function loadStatus(opts?: { shared?: boolean }) {
     const headers = await authHeaders();
     if (!headers) return;
+    const url = `/api/platforms/${platform}/status`;
     try {
-      status.value = await $fetch<PlatformStatus>(`/api/platforms/${platform}/status`, { headers });
+      status.value = await sharedFetch<PlatformStatus>(
+        url,
+        { headers },
+        { force: !opts?.shared }
+      );
     } catch {
       status.value = null;
     }

@@ -363,6 +363,7 @@ const bannerPlaying = computed(() =>
   String(summary.value?.gameextrainfo || "").trim()
 );
 
+/** Başarım özetleri: toplu uç, 120'lik gruplar (eskiden oyun başına istek) */
 async function scanAchievementProgress(games: SteamGame[]) {
   const gen = ++progressGen;
   progressByApp.value = {};
@@ -370,85 +371,65 @@ async function scanAchievementProgress(games: SteamGame[]) {
   const queue = [...games].sort(
     (a, b) => b.playtimeForeverMin - a.playtimeForeverMin
   );
-  const concurrency = 4;
-  let i = 0;
-
-  async function worker() {
-    while (i < queue.length) {
-      if (gen !== progressGen) return;
-      const idx = i++;
-      const g = queue[idx];
-      if (!g) continue;
+  const CHUNK = 120;
+  type Summary = {
+    unlocked: number;
+    total: number;
+    completionPct: number;
+    isComplete: boolean;
+  } | null;
+  try {
+    for (let i = 0; i < queue.length; i += CHUNK) {
+      const part = queue.slice(i, i + CHUNK);
+      let data: Record<string, Summary> = {};
       try {
-        const res = await $fetch<{
-          success: boolean;
-          data: {
-            unlocked: number;
-            total: number;
-            completionPct: number;
-            isComplete: boolean;
-          } | null;
-        }>("/api/steam/player-achievements", {
-          query: {
-            steamId: steamId.value,
-            appId: g.appId,
-            summary: "1",
-          },
-        });
-        if (gen !== progressGen) return;
-        if (res?.success && res.data && res.data.total > 0) {
-          const row = {
-            unlocked: res.data.unlocked,
-            total: res.data.total,
-            completionPct: res.data.completionPct,
-            isComplete: res.data.isComplete,
-            status: "ready" as const,
-          };
-          progressByApp.value = { ...progressByApp.value, [g.appId]: row };
-          steamHub.progressByApp.value = {
-            ...steamHub.progressByApp.value,
-            [g.appId]: row,
-          };
-        } else {
-          const row = {
-            unlocked: 0,
-            total: 0,
-            completionPct: 0,
-            isComplete: false,
-            status: "none" as const,
-          };
-          progressByApp.value = { ...progressByApp.value, [g.appId]: row };
-          steamHub.progressByApp.value = {
-            ...steamHub.progressByApp.value,
-            [g.appId]: row,
-          };
-        }
+        const res = await $fetch<{ data?: Record<string, Summary> }>(
+          "/api/steam/achievement-summaries",
+          {
+            method: "POST",
+            body: {
+              steamId: steamId.value,
+              games: part.map((g) => [g.appId, g.playtimeForeverMin]),
+            },
+          }
+        );
+        data = res?.data || {};
       } catch {
-        if (gen !== progressGen) return;
-        const row = {
-          unlocked: 0,
-          total: 0,
-          completionPct: 0,
-          isComplete: false,
-          status: "none" as const,
-        };
-        progressByApp.value = { ...progressByApp.value, [g.appId]: row };
-        steamHub.progressByApp.value = {
-          ...steamHub.progressByApp.value,
-          [g.appId]: row,
-        };
+        data = {};
       }
+      if (gen !== progressGen) return;
+      const rows: Record<number, SteamAchProgressRow> = {};
+      for (const g of part) {
+        const r = data[String(g.appId)];
+        rows[g.appId] =
+          r && r.total > 0
+            ? { ...r, status: "ready" as const }
+            : {
+                unlocked: 0,
+                total: 0,
+                completionPct: 0,
+                isComplete: false,
+                status: "none" as const,
+              };
+      }
+      progressByApp.value = { ...progressByApp.value, ...rows };
+      steamHub.progressByApp.value = { ...steamHub.progressByApp.value, ...rows };
+    }
+  } finally {
+    if (gen === progressGen) {
+      progressScanning.value = false;
+      steamHub.progressScanning.value = false;
     }
   }
-
-  await Promise.all(
-    Array.from({ length: Math.min(concurrency, queue.length) }, () => worker())
-  );
-  if (gen === progressGen) {
-    progressScanning.value = false;
-    steamHub.progressScanning.value = false;
-  }
 }
+
+type SteamAchProgressRow = {
+  unlocked: number;
+  total: number;
+  completionPct: number;
+  isComplete: boolean;
+  status: "ready" | "none";
+};
 
 async function loadAll() {
   if (!steamLinked.value) return;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { sharedFetch } from "~/utils/sharedFetch";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { usePsnAuth } from "~/composables/usePsnAuth";
@@ -173,7 +174,7 @@ async function loadSteamProfile() {
     return;
   }
   try {
-    const res = await $fetch<{
+    const res = await sharedFetch<{
       success?: boolean;
       data?: {
         personaname?: string;
@@ -350,7 +351,7 @@ async function loadPsnLib() {
   }
   psnLoading.value = true;
   try {
-    const res = await $fetch<{
+    const res = await sharedFetch<{
       success?: boolean;
       data?: {
         titles?: Array<{
@@ -406,7 +407,7 @@ async function loadPsnLib() {
             body: { names: topNames, cc: "TR" },
           })
         : Promise.resolve(null),
-      $fetch<{ success?: boolean; data?: { rate?: number } | null }>(
+      sharedFetch<{ success?: boolean; data?: { rate?: number } | null }>(
         "/api/fx/usd-try"
       ).catch(() => null),
     ]);
@@ -690,7 +691,7 @@ async function loadXboxLib() {
   }
   xboxLoading.value = true;
   try {
-    const res = await $fetch<{
+    const res = await sharedFetch<{
       titles?: Array<{
         titleId?: string;
         name?: string;
@@ -773,7 +774,7 @@ async function loadXboxLib() {
             body: { names: topNames, cc: "TR" },
           })
         : Promise.resolve(null),
-      $fetch<{ success?: boolean; data?: { rate?: number } | null }>(
+      sharedFetch<{ success?: boolean; data?: { rate?: number } | null }>(
         "/api/fx/usd-try"
       ).catch(() => null),
     ]);
@@ -899,7 +900,7 @@ async function loadEpicLib() {
         method: "POST",
         body: { names: topNames, cc: "TR" },
       }),
-      $fetch<{ success?: boolean; data?: { rate?: number } | null }>(
+      sharedFetch<{ success?: boolean; data?: { rate?: number } | null }>(
         "/api/fx/usd-try"
       ).catch(() => null),
     ]);
