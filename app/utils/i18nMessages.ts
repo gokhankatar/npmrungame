@@ -364,6 +364,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.discover.showPlatformsHint":
       "Steam / PlayStation / YouTube ikonları ve PSN adı kartta görünsün.",
     "panel.account.discover.saved": "Keşfet gizlilik ayarı güncellendi",
+    "panel.account.notify.title": "Bildirim tercihleri",
+    "panel.account.notify.friendLive": "Arkadaşım canlı oyuna girince bildir",
+    "panel.account.notify.friendLiveHint":
+      "Bir arkadaşın Steam, PlayStation veya Xbox'ta oyuna girdiğinde bildirim zilinde görürsün.",
+    "panel.account.notify.saved": "Bildirim tercihi güncellendi",
     "panel.steamWishSuggest.title": "Steam istek listesi önerileri",
     "panel.steamWishSuggest.subtitle":
       "İstek listendekiler — Ekle dersen radarına eklenir. Otomatik eklenmez.",
@@ -1982,6 +1987,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.discover.showPlatformsHint":
       "Show Steam / PlayStation / YouTube icons and PSN name on the card.",
     "panel.account.discover.saved": "Discover privacy updated",
+    "panel.account.notify.title": "Notification preferences",
+    "panel.account.notify.friendLive": "Notify me when a friend starts playing",
+    "panel.account.notify.friendLiveHint":
+      "See it in the notification bell when a friend starts a game on Steam, PlayStation or Xbox.",
+    "panel.account.notify.saved": "Notification preference updated",
     "panel.steamWishSuggest.title": "Steam wishlist suggestions",
     "panel.steamWishSuggest.subtitle":
       "From your wishlist — Add puts them on your radar. Nothing is auto-added.",

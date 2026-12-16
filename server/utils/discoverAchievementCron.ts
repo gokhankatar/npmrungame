@@ -585,6 +585,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         // canlı bildirim (liveFriendNotify)
         "livePresence",
         "discoverShowLive",
+        "notifyFriendLive",
         "firstName",
         "lastName",
         "displayName",

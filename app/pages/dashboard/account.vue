@@ -707,6 +707,27 @@ type DiscoverPrivacyKey =
   | "discoverShowLists"
   | "discoverShowPlatforms";
 
+/** Bildirim tercihleri — alan yoksa açık sayılır */
+const notifyFriendLive = computed(
+  () => (user.value as any)?.notifyFriendLive !== false
+);
+
+async function onNotifyPrefChange(key: "notifyFriendLive", e: Event) {
+  privacyBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    const checked = Boolean((e.target as HTMLInputElement)?.checked);
+    await patchProfile({ [key]: checked });
+    okMsg.value = tx("panel.account.notify.saved");
+  } catch (err: any) {
+    localError.value =
+      err?.message || error.value || tx("panel.account.saveFail");
+  } finally {
+    privacyBusy.value = false;
+  }
+}
+
 async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   privacyBusy.value = true;
   localError.value = "";
@@ -1038,6 +1059,22 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         <span>
           <strong>{{ tx("panel.account.discover.showPlatforms") }}</strong>
           <small>{{ tx("panel.account.discover.showPlatformsHint") }}</small>
+        </span>
+      </label>
+    </section>
+
+    <section class="account-card">
+      <h2 class="account-card__title">{{ tx("panel.account.notify.title") }}</h2>
+      <label class="account-steam-auto">
+        <input
+          type="checkbox"
+          :checked="notifyFriendLive"
+          :disabled="privacyBusy || saving"
+          @change="onNotifyPrefChange('notifyFriendLive', $event)"
+        />
+        <span>
+          <strong>{{ tx("panel.account.notify.friendLive") }}</strong>
+          <small>{{ tx("panel.account.notify.friendLiveHint") }}</small>
         </span>
       </label>
     </section>

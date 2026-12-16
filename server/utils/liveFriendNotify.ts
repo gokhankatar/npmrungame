@@ -45,6 +45,15 @@ export async function runLiveFriendNotify(
   now = Date.now()
 ): Promise<LiveNotifyResult> {
   const raw = (await fsGet(STATE_PATH, cfg)) as StateDoc | null;
+  /** Bildirimi kapatanlar (Ayarlar → Bildirim tercihleri) */
+  const optedOut = new Set<string>();
+  for (const u of users) {
+    if (u.data?.notifyFriendLive === false) {
+      optedOut.add(u.id);
+      const id = String(u.data?.uid || "").trim();
+      if (id) optedOut.add(id);
+    }
+  }
   const prevPlayers = raw?.players || {};
   const notified = { ...(raw?.notified || {}) };
 
@@ -94,7 +103,7 @@ export async function runLiveFriendNotify(
       friends = social
         .filter((s) => String(s.data?.status || "") === "accepted")
         .map((s) => s.id)
-        .filter((id) => id && id !== uid);
+        .filter((id) => id && id !== uid && !optedOut.has(id));
     } catch {
       continue;
     }
