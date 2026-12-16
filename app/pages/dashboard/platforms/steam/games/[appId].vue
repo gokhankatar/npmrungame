@@ -537,11 +537,14 @@ watch(
   border-radius: 20px;
   min-height: 300px;
   background: #0d1f18 center / cover no-repeat;
-  border: 1px solid rgba(20, 40, 32, 0.12);
+  /* Kenar çizgisi yok: çizginin altında kapak karartılmadan kalıp ince şerit gibi görünüyordu */
+  border: 0;
   box-shadow: 0 18px 40px rgba(8, 24, 18, 0.16);
 }
-.sg-hero--plat {
-  border-color: rgba(245, 215, 110, 0.45);
+/* Platin: altın halka karartmanın üstünde dursun diye perdeye çizilir */
+.sg-hero--plat .sg-hero__veil {
+  box-shadow: inset 0 0 0 1px rgba(245, 215, 110, 0.5);
+  border-radius: inherit;
 }
 .sg-hero__veil {
   position: absolute;

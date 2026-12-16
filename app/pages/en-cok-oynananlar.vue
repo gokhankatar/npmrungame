@@ -45,6 +45,91 @@ const heroShots = computed(() => games.value.slice(0, 5));
 
 const nf = (n: number) => n.toLocaleString("tr-TR");
 
+/* ── Canlı banner: Steam'in 1 numarası; yoksa listemizdeki en kalabalık oyun ── */
+type LiveTop = {
+  appId: number;
+  name: string;
+  current: number;
+  peakToday: number | null;
+  hero: string;
+  header: string;
+  source: "steam" | "list";
+};
+const liveTop = ref<LiveTop | null>(null);
+const liveHeroFailed = ref(false);
+const liveShown = ref(0);
+let liveRaf = 0;
+
+async function loadLiveTop() {
+  const res = await $fetch<{
+    game: (Omit<LiveTop, "source" | "peakToday"> & { peakToday: number }) | null;
+  }>("/api/steam/top-live").catch(() => null);
+  if (res?.game) {
+    liveTop.value = { ...res.game, source: "steam" };
+    return;
+  }
+  // Yedek: en çok oynananlar listemizdeki oyunların anlık oyuncu sayıları
+  const list = games.value.slice(0, 30);
+  if (!list.length) return;
+  const counts = await $fetch<{ players: Record<string, number | null> }>(
+    "/api/steam/current-players",
+    { query: { appIds: list.map((g) => g.appId).join(",") } },
+  ).catch(() => null);
+  let best: MpGame | null = null;
+  let bestN = 0;
+  for (const g of list) {
+    const n = counts?.players?.[String(g.appId)] || 0;
+    if (n > bestN) {
+      best = g;
+      bestN = n;
+    }
+  }
+  if (best) {
+    liveTop.value = {
+      appId: best.appId,
+      name: best.name,
+      current: bestN,
+      peakToday: null,
+      hero: best.hero,
+      header: best.header,
+      source: "list",
+    };
+  }
+}
+// Sayı sayarak yükselsin
+watch(liveTop, (t) => {
+  if (!t || !import.meta.client) return;
+  cancelAnimationFrame(liveRaf);
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) {
+    liveShown.value = t.current;
+    return;
+  }
+  const t0 = performance.now();
+  const step = (now: number) => {
+    const p = Math.min(1, (now - t0) / 1400);
+    liveShown.value = Math.round(t.current * (1 - Math.pow(1 - p, 3)));
+    if (p < 1) liveRaf = requestAnimationFrame(step);
+  };
+  liveRaf = requestAnimationFrame(step);
+});
+onMounted(() => {
+  // Liste lazy gelir; yedek yol listeye ihtiyaç duyarsa onu bekle
+  if (games.value.length) void loadLiveTop();
+  else {
+    const stop = watch(games, (g) => {
+      if (g.length) {
+        stop();
+        void loadLiveTop();
+      }
+    });
+    // Liste hiç gelmese de Steam'in 1 numarası gösterilsin
+    setTimeout(() => {
+      if (!liveTop.value) void loadLiveTop();
+    }, 2500);
+  }
+});
+onBeforeUnmount(() => cancelAnimationFrame(liveRaf));
+
 /** Oyuncunun payı: o oyunun en çok oynayanına göre çubuk genişliği */
 function barPct(g: MpGame, p: MpPlayer) {
   const max = g.players[0]?.hours || 1;
@@ -185,6 +270,60 @@ useHead(() => ({
           </div>
         </div>
       </header>
+
+      <a
+        v-if="liveTop"
+        class="mp__live"
+        :href="`https://store.steampowered.com/app/${liveTop.appId}/`"
+        target="_blank"
+        rel="noopener"
+      >
+        <span
+          class="mp__live-bg"
+          :style="{
+            backgroundImage: `url(${liveHeroFailed ? liveTop.header : liveTop.hero})`,
+          }"
+          aria-hidden="true"
+        />
+        <img
+          v-if="!liveHeroFailed"
+          :src="liveTop.hero"
+          alt=""
+          class="mp__live-probe"
+          @error="liveHeroFailed = true"
+        />
+        <span class="mp__live-veil" aria-hidden="true" />
+        <div class="mp__live-body">
+          <p class="mp__live-eyebrow">
+            <v-icon icon="mdi-steam" size="16" />
+            {{
+              liveTop.source === "steam"
+                ? "Steam'de şu an en çok oynanan"
+                : "Listemizde şu an en çok oynanan"
+            }}
+          </p>
+          <h2 class="mp__live-title">{{ liveTop.name }}</h2>
+          <div class="mp__live-meta">
+            <span class="mp__live-chip">
+              <span class="mp__live-chip-badge">
+                <span class="mp__live-dot" aria-hidden="true" />
+                Canlı
+              </span>
+              {{ nf(liveShown) }} kişi oynuyor
+            </span>
+            <span v-if="liveTop.peakToday" class="mp__live-peak">
+              <v-icon icon="mdi-chart-line-variant" size="15" />
+              Bugünün zirvesi {{ nf(liveTop.peakToday) }}
+            </span>
+          </div>
+        </div>
+        <img
+          :src="liveTop.header"
+          :alt="liveTop.name"
+          class="mp__live-cover"
+          loading="lazy"
+        />
+      </a>
 
       <div
         v-if="pending && !data"
@@ -422,6 +561,159 @@ useHead(() => ({
   max-width: 1180px;
   margin: 0 auto;
   padding: 0.25rem 1.25rem 4rem;
+}
+
+/* ── Canlı banner (Steam'in 1 numarası) ── */
+.mp__live {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.5rem;
+  margin-top: 1.25rem;
+  padding: 1.6rem 1.75rem;
+  min-height: 11rem;
+  border-radius: 1.4rem;
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: #0b0d14;
+  color: #fff;
+  text-decoration: none;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+  transition:
+    transform 0.2s ease,
+    border-color 0.2s ease;
+}
+.mp__live:hover {
+  transform: translateY(-2px);
+  border-color: rgba(239, 68, 68, 0.6);
+}
+.mp__live-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background: center / cover no-repeat;
+  transform: scale(1.03);
+  transition: transform 0.6s ease;
+}
+.mp__live:hover .mp__live-bg {
+  transform: scale(1.07);
+}
+.mp__live-probe {
+  display: none;
+}
+.mp__live-veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(8, 8, 14, 0.94) 0%, rgba(8, 8, 14, 0.75) 45%, rgba(8, 8, 14, 0.35) 100%),
+    radial-gradient(60% 120% at 0% 100%, rgba(239, 68, 68, 0.22), transparent 70%);
+}
+.mp__live-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  min-width: 0;
+}
+.mp__live-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #fca5a5;
+}
+.mp__live-title {
+  margin: 0;
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.6rem, 4vw, 2.6rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.05;
+}
+.mp__live-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+}
+.mp__live-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.38rem 0.95rem 0.38rem 0.75rem;
+  border-radius: 999px;
+  background: #ef4444;
+  box-shadow: 0 6px 18px rgb(239 68 68 / 0.35);
+  font-size: 0.9rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.mp__live-chip-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding-right: 0.55rem;
+  border-right: 1px solid rgb(255 255 255 / 0.4);
+  font-size: 0.7rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.mp__live-dot {
+  width: 0.48rem;
+  height: 0.48rem;
+  border-radius: 999px;
+  background: #fff;
+  animation: mp-live-blink 1.4s ease-in-out infinite;
+}
+@keyframes mp-live-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.35;
+  }
+}
+.mp__live-peak {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: rgba(226, 232, 240, 0.8);
+}
+.mp__live-cover {
+  flex-shrink: 0;
+  width: min(30%, 17rem);
+  aspect-ratio: 460 / 215;
+  object-fit: cover;
+  border-radius: 0.9rem;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+}
+@media (max-width: 640px) {
+  .mp__live {
+    padding: 1.25rem;
+  }
+  .mp__live-cover {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp__live-dot {
+    animation: none;
+  }
+  .mp__live,
+  .mp__live-bg {
+    transition: none;
+  }
 }
 
 /* ── Banner ── */
