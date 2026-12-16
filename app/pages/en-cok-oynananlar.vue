@@ -4,10 +4,19 @@ import {
   SITE_URL,
   buildPageUrl,
 } from "~/utils/siteSeo";
+import store from "~/store/store";
 
 definePageMeta({
   layout: false,
 });
+
+/** Giriş yapmışsa "Başla" yerine "Panele dön" (SSR uyumsuzluğu olmasın diye mount sonrası) */
+const _store = store();
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
+const signedIn = computed(() => mounted.value && !!_store.user?.uid);
 
 type MpPlayer = {
   uid: string;
@@ -230,7 +239,11 @@ useHead(() => ({
         <NuxtLink to="/en-cok-oynananlar" class="mp__active">
           En çok oynananlar
         </NuxtLink>
-        <NuxtLink to="/basla" class="mp__cta-sm">
+        <NuxtLink v-if="signedIn" to="/dashboard" class="mp__cta-sm">
+          <v-icon icon="mdi-view-dashboard-outline" size="16" />
+          Panele dön
+        </NuxtLink>
+        <NuxtLink v-else to="/basla" class="mp__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />
           Başla
         </NuxtLink>
@@ -456,7 +469,7 @@ useHead(() => ({
           </li>
         </ol>
 
-        <section class="mp__join">
+        <section v-if="!signedIn" class="mp__join">
           <div>
             <h2>Sen de listeye gir</h2>
             <p>
