@@ -74,6 +74,19 @@ const draftPriority = ref<SuggestionPriority>("medium");
 const items = ref<SuggestionRow[]>([]);
 const filterKind = ref<"all" | SuggestionKind>("all");
 
+const KIND_ICON: Record<string, string> = {
+  all: "mdi-view-grid-outline",
+  bug: "mdi-bug-outline",
+  idea: "mdi-lightbulb-on-outline",
+};
+const PRIORITY_ICON: Record<string, string> = {
+  high: "mdi-chevron-double-up",
+  medium: "mdi-equal",
+  low: "mdi-chevron-down",
+};
+const kindCount = (k: string) =>
+  k === "all" ? items.value.length : items.value.filter((r) => r.kind === k).length;
+
 const filteredItems = computed(() => {
   if (filterKind.value === "all") return items.value;
   return items.value.filter((r) => r.kind === filterKind.value);
@@ -242,9 +255,11 @@ watch(
               :key="k"
               type="button"
               class="sug__chip"
+              :data-kind="k"
               :class="{ 'sug__chip--on': draftKind === k }"
               @click="draftKind = k"
             >
+              <v-icon :icon="KIND_ICON[k]" size="15" />
               {{ tx(`panel.suggestions.kind.${k}`) }}
             </button>
           </div>
@@ -259,9 +274,11 @@ watch(
               :key="p"
               type="button"
               class="sug__chip"
+              :data-priority="p"
               :class="{ 'sug__chip--on': draftPriority === p }"
               @click="draftPriority = p"
             >
+              <v-icon :icon="PRIORITY_ICON[p]" size="15" />
               {{ tx(`panel.suggestions.priority.${p}`) }}
             </button>
           </div>
@@ -421,17 +438,22 @@ watch(
             :class="{ 'sug__chip--on': filterKind === 'all' }"
             @click="filterKind = 'all'"
           >
+            <v-icon :icon="KIND_ICON.all" size="15" />
             {{ tx("panel.suggestions.filterAll") }}
+            <span class="sug__chip-n">{{ kindCount("all") }}</span>
           </button>
           <button
             v-for="k in SUGGESTION_KINDS"
             :key="k"
             type="button"
             class="sug__chip"
+            :data-kind="k"
             :class="{ 'sug__chip--on': filterKind === k }"
             @click="filterKind = k"
           >
+            <v-icon :icon="KIND_ICON[k]" size="15" />
             {{ tx(`panel.suggestions.kind.${k}`) }}
+            <span class="sug__chip-n">{{ kindCount(k) }}</span>
           </button>
         </div>
         <p v-if="!filteredItems.length" class="sug__filter-empty">
@@ -442,6 +464,7 @@ watch(
             v-for="row in filteredItems"
             :key="row.id"
             class="sug__item"
+            :data-kind="row.kind"
             :class="{ 'sug__item--new': row.status === 'new' }"
           >
             <div class="sug__item-head">
@@ -449,12 +472,14 @@ watch(
                 <strong>{{ row.displayName }}</strong>
                 <small>{{ row.email || row.uid }}</small>
                 <div class="sug__badges">
-                  <span class="sug__badge" :data-kind="row.kind">{{
-                    tx(`panel.suggestions.kind.${row.kind}`)
-                  }}</span>
-                  <span class="sug__badge" :data-priority="row.priority">{{
-                    tx(`panel.suggestions.priority.${row.priority}`)
-                  }}</span>
+                  <span class="sug__badge" :data-kind="row.kind">
+                    <v-icon :icon="KIND_ICON[row.kind]" size="13" />
+                    {{ tx(`panel.suggestions.kind.${row.kind}`) }}
+                  </span>
+                  <span class="sug__badge" :data-priority="row.priority">
+                    <v-icon :icon="PRIORITY_ICON[row.priority]" size="13" />
+                    {{ tx(`panel.suggestions.priority.${row.priority}`) }}
+                  </span>
                 </div>
               </div>
               <div class="sug__item-meta">
@@ -598,6 +623,10 @@ watch(
 }
 
 .sug__chip {
+  --cc: var(--panel-accent, #69f0ae);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   min-height: 2rem;
   padding: 0.3rem 0.7rem;
   border-radius: 999px;
@@ -610,10 +639,47 @@ watch(
   cursor: pointer;
 }
 
+.sug__chip[data-kind="bug"] { --cc: #f87171; }
+.sug__chip[data-kind="idea"] { --cc: #fbbf24; }
+.sug__chip[data-priority="high"] { --cc: #fb7185; }
+.sug__chip[data-priority="medium"] { --cc: #60a5fa; }
+.sug__chip[data-priority="low"] { --cc: #94a3b8; }
+
+.sug__chip .v-icon {
+  color: var(--cc);
+  opacity: 0.85;
+}
+
+.sug__chip:hover {
+  border-color: color-mix(in srgb, var(--cc) 35%, transparent);
+}
+
 .sug__chip--on {
-  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
-  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent);
-  color: var(--panel-accent, #69f0ae);
+  border-color: color-mix(in srgb, var(--cc) 50%, transparent);
+  background: color-mix(in srgb, var(--cc) 15%, transparent);
+  color: var(--cc);
+}
+
+.sug__chip--on .v-icon {
+  opacity: 1;
+}
+
+.sug__chip-n {
+  min-width: 1.2rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.66rem;
+  font-weight: 850;
+  text-align: center;
+  background: rgba(0, 0, 0, 0.25);
+}
+
+.sug__item[data-kind="bug"] {
+  border-left: 3px solid rgba(248, 113, 113, 0.65);
+}
+
+.sug__item[data-kind="idea"] {
+  border-left: 3px solid rgba(251, 191, 36, 0.65);
 }
 
 .sug__badges {
@@ -625,6 +691,8 @@ watch(
 
 .sug__badge {
   display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
   font-size: 0.68rem;
