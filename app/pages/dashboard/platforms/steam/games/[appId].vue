@@ -151,18 +151,62 @@ const visible = computed(() => {
 const currentPlayers = ref<number | null>(null);
 async function loadCurrentPlayers(id: number) {
   currentPlayers.value = null;
+  shownPlayers.value = 0;
   const res = await $fetch<{ players: Record<string, number | null> }>(
     "/api/steam/current-players",
     { query: { appIds: String(id) } },
   ).catch(() => null);
   if (id === appId.value) currentPlayers.value = res?.players?.[String(id)] ?? null;
 }
+/** Sayı sayarak yükselsin (count-up); yeni değer gelince eskisinden kayar */
+const shownPlayers = ref(0);
+let countRaf = 0;
+watch(currentPlayers, (to) => {
+  if (!import.meta.client || to == null) return;
+  cancelAnimationFrame(countRaf);
+  const from = shownPlayers.value;
+  const reduce = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  if (reduce || from === to) {
+    shownPlayers.value = to;
+    return;
+  }
+  const dur = from === 0 ? 1400 : 900;
+  const t0 = performance.now();
+  const step = (t: number) => {
+    const p = Math.min(1, (t - t0) / dur);
+    const eased = 1 - Math.pow(1 - p, 3);
+    shownPlayers.value = Math.round(from + (to - from) * eased);
+    if (p < 1) countRaf = requestAnimationFrame(step);
+  };
+  countRaf = requestAnimationFrame(step);
+});
+// Sayfa açıkken 5 dk'da bir tazele (sunucu önbelleği de 5 dk)
+let livePoll: ReturnType<typeof setInterval> | null = null;
+onMounted(() => {
+  livePoll = setInterval(() => {
+    if (document.visibilityState === "visible" && appId.value) {
+      void refreshCurrentPlayers(appId.value);
+    }
+  }, 5 * 60_000);
+});
+onBeforeUnmount(() => {
+  cancelAnimationFrame(countRaf);
+  if (livePoll) clearInterval(livePoll);
+});
+async function refreshCurrentPlayers(id: number) {
+  const res = await $fetch<{ players: Record<string, number | null> }>(
+    "/api/steam/current-players",
+    { query: { appIds: String(id) } },
+  ).catch(() => null);
+  const n = res?.players?.[String(id)];
+  if (id === appId.value && n != null) currentPlayers.value = n;
+}
 const currentPlayersText = computed(() =>
   currentPlayers.value == null
     ? ""
     : tx("panel.steam.liveCount").replace(
         "{n}",
-        currentPlayers.value.toLocaleString(locale.value === "en" ? "en-US" : "tr-TR"),
+        shownPlayers.value.toLocaleString(locale.value === "en" ? "en-US" : "tr-TR"),
       ),
 );
 
