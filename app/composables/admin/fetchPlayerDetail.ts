@@ -14,6 +14,7 @@ import {
   type UserGameListKey,
 } from "~/utils/channelOwnerGames";
 import {
+  lastActiveAtMs,
   PLAYER_LIST_KEYS,
   PLAYER_LIST_LABELS,
   type PlayerListCounts,
@@ -36,6 +37,8 @@ export type PlayerDetailProfile = {
   role: AppUserRole;
   yearlyGameGoal: number;
   createdAtMs: number | null;
+  /** Siteye en son girdiği an (lastSeenAt; yoksa son giriş) */
+  lastSeenAtMs: number | null;
 };
 
 export type PlayerListGame = {
@@ -129,6 +132,7 @@ export async function fetchPlayerProfile(
     role: normalizeAppRole(data?.role),
     yearlyGameGoal: resolveYearlyGameGoal(data?.yearlyGameGoal),
     createdAtMs: data ? createdAtMs(data) : null,
+    lastSeenAtMs: data ? lastActiveAtMs(data) : null,
   };
 }
 

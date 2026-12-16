@@ -172,6 +172,23 @@ function formatMinutes(min: number) {
   return m ? `${h} sa ${m} dk` : `${h} sa`;
 }
 
+/** "az önce / 12 dk önce / 3 saat önce / 2 gün önce" — 30 günden eskiyse tarih */
+function formatSeen(ms: number | null) {
+  if (!ms) return "—";
+  const min = Math.round((Date.now() - ms) / 60_000);
+  if (min < 2) return "az önce";
+  if (min < 60) return `${min} dk önce`;
+  const h = Math.round(min / 60);
+  if (h < 24) return `${h} saat önce`;
+  const d = Math.round(h / 24);
+  if (d < 30) return `${d} gün önce`;
+  return formatJoined(ms);
+}
+/** Son 15 dakikada görüldüyse yeşil nokta */
+function isRecentlySeen(ms: number | null) {
+  return !!ms && Date.now() - ms < 15 * 60_000;
+}
+
 function formatJoined(ms: number | null) {
   if (ms == null) return "—";
   return new Date(ms).toLocaleDateString("tr-TR", {
@@ -351,6 +368,15 @@ watch(activeTab, (tab) => {
             <span>{{ profile.email || "—" }}</span>
             <span>·</span>
             <span>Kayıt: {{ formatJoined(profile.createdAtMs) }}</span>
+            <span>·</span>
+            <span
+              class="player-detail__seen"
+              :data-fresh="isRecentlySeen(profile.lastSeenAtMs)"
+              :title="profile.lastSeenAtMs ? new Date(profile.lastSeenAtMs).toLocaleString('tr-TR') : ''"
+            >
+              <i aria-hidden="true" />
+              Son görülme: {{ formatSeen(profile.lastSeenAtMs) }}
+            </span>
             <span v-if="profile.steamId">·</span>
             <span v-if="profile.steamId" class="player-detail__steam-pill">
               <v-icon icon="mdi-steam" size="14" />
@@ -816,6 +842,24 @@ watch(activeTab, (tab) => {
   margin-top: 0.35rem;
   font-size: 0.78rem;
   color: rgba(255, 255, 255, 0.5);
+}
+.player-detail__seen {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.player-detail__seen i {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #64748b;
+}
+.player-detail__seen[data-fresh="true"] {
+  color: #6ee7b7;
+}
+.player-detail__seen[data-fresh="true"] i {
+  background: #34d399;
+  box-shadow: 0 0 0 3px rgb(52 211 153 / 0.25);
 }
 
 .player-detail__steam-pill {

@@ -106,8 +106,10 @@ function createdAtMs(data: Record<string, any>): number | null {
   );
 }
 
-function lastActiveAtMs(data: Record<string, any>): number | null {
+export function lastActiveAtMs(data: Record<string, any>): number | null {
   return (
+    // lastSeenAt: siteyi her açışta (10 dk'da bir) yazılır — en güncel bilgi
+    firestoreMs(data.lastSeenAt) ??
     firestoreMs(data.lastLoginAt) ??
     firestoreMs(data.lastSignInTime) ??
     firestoreMs(data.updatedAt) ??
