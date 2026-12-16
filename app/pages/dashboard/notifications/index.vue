@@ -394,10 +394,6 @@ onMounted(() => {
             class="ncenter__live"
             @click="!n.read && markRead(n.id)"
           >
-            <span class="ncenter__live-badge">
-              <span class="ncenter__live-dot" aria-hidden="true" />
-              {{ tx("panel.notify.liveBadge") }}
-            </span>
             <v-icon
               v-if="n.platform"
               :icon="PLATFORM_ICON[n.platform]"
