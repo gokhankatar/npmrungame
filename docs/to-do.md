@@ -1,5 +1,6 @@
 # Yapılacaklar (kısa indeks)
 
+- [ ] **Listeleri otomatikleştirme** (Oynadıklarım / Bitirdiklerim / Bu yıl) — plan: [`auto-lists-plan.md`](./auto-lists-plan.md)
 - [ ] **Cache / kuyruk / Redis / Docker** — her girişte canlı API; kalıcı cache yok. Plan: [`infra-cache-queue.md`](./infra-cache-queue.md)
 
 ## En son kazanılan başarım
