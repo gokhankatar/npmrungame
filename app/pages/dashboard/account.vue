@@ -754,15 +754,6 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
           <h1 class="account-hero__title">{{ tx("panel.account.title") }}</h1>
           <p class="account-hero__sub">{{ tx("panel.account.subtitle") }}</p>
         </div>
-        <NuxtLink
-          v-if="publicProfileTo"
-          :to="publicProfileTo"
-          class="account-btn account-btn--preview"
-          :title="tx('panel.account.previewProfileHint')"
-        >
-          <v-icon icon="mdi-eye-outline" size="18" />
-          {{ tx("panel.account.previewProfile") }}
-        </NuxtLink>
       </div>
     </header>
 
@@ -822,8 +813,9 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
               v-if="publicProfileTo"
               :to="publicProfileTo"
               class="account-btn account-btn--ghost account-btn--preview-sm"
+              :title="tx('panel.account.previewProfileHint')"
             >
-              <v-icon icon="mdi-account-eye-outline" size="16" />
+              <v-icon icon="mdi-eye-outline" size="16" />
               {{ tx("panel.account.previewProfile") }}
             </NuxtLink>
           </div>
