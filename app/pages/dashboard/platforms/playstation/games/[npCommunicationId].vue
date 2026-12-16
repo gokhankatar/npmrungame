@@ -76,7 +76,7 @@ function toggleMedal(type: "platinum" | "gold" | "silver" | "bronze") {
 
 const visible = computed(() => {
   const q = trophySearch.value.trim().toLocaleLowerCase("tr");
-  return trophies.value.filter((t) => {
+  const rows = trophies.value.filter((t) => {
     if (filter.value === "earned" && !t.earned) return false;
     if (filter.value === "missing" && t.earned) return false;
     if (
@@ -93,6 +93,15 @@ const visible = computed(() => {
       return hiddenLabel.includes(q) || name.includes(q) || detail.includes(q);
     }
     return name.includes(q) || detail.includes(q);
+  });
+  // Kazanılanlar üstte, en son kazanılan ilk (Steam / Epic / Xbox ile aynı);
+  // kazanılmayanlar PSN sırasını korur (sort stabil).
+  return rows.sort((a, b) => {
+    if (a.earned !== b.earned) return a.earned ? -1 : 1;
+    if (!a.earned) return 0;
+    const ta = a.earnedDateTime ? Date.parse(a.earnedDateTime) || 0 : 0;
+    const tb = b.earnedDateTime ? Date.parse(b.earnedDateTime) || 0 : 0;
+    return tb - ta;
   });
 });
 

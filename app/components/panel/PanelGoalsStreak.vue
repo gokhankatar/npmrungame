@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { sharedFetch } from "~/utils/sharedFetch";
 import { getDocs } from "firebase/firestore";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
-import { usePsnAuth } from "~/composables/usePsnAuth";
-import { useSteamHub } from "~/composables/useSteamHub";
+import { usePlatformYearHours } from "~/composables/usePlatformYearHours";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { gamesCollection } from "~/utils/channelOwnerGames";
 import { getGameTimestampMs } from "~/utils/gameYear";
@@ -14,40 +12,23 @@ import {
   MIN_MONTHLY_GAME_GOAL,
   resolveMonthlyGameGoal,
 } from "~/utils/monthlyGoal";
-import {
-  psnYearTouch,
-  steamYearTouch,
-  type PlatformYearSlice,
-} from "~/utils/platformYearTouch";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { yearlyGameGoal, patchProfile, saving } = useUserProfile();
-const { steamLinked, loadOwnedGames } = useSteamHub();
-const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
 
 const monthDone = ref(0);
 const yearDone = ref(0);
 const loading = ref(true);
-const hoursLoading = ref(true);
 const goalOpen = ref(false);
 const draftMonthly = ref(DEFAULT_MONTHLY_GAME_GOAL);
 
-const emptySlice = (): PlatformYearSlice => ({
-  hoursApprox: 0,
-  gamesTouched: 0,
-});
-const steamYear = ref<PlatformYearSlice>(emptySlice());
-const psnYear = ref<PlatformYearSlice>(emptySlice());
-
-const platformHoursTotal = computed(
-  () => steamYear.value.hoursApprox + psnYear.value.hoursApprox
-);
-
-const platformHoursLinked = computed(
-  () => steamLinked.value || psnLinked.value
-);
+/** Dönem özetinin hesapladığı 5 platform (Steam, PSN, Xbox, Epic, Nintendo) toplamı */
+const yearHours = usePlatformYearHours();
+const hoursLoading = computed(() => yearHours.value.loading);
+const platformHoursTotal = computed(() => yearHours.value.total);
+const platformHoursLinked = computed(() => yearHours.value.linked);
 
 const monthlyGoal = computed(() =>
   resolveMonthlyGameGoal(_store.user?.monthlyGameGoal)
@@ -64,59 +45,6 @@ function monthStartMs() {
   d.setDate(1);
   d.setHours(0, 0, 0, 0);
   return d.getTime();
-}
-
-async function loadPlatformHours() {
-  hoursLoading.value = true;
-  steamYear.value = emptySlice();
-  psnYear.value = emptySlice();
-  const year = new Date().getFullYear();
-  try {
-    const tasks: Promise<void>[] = [];
-
-    if (steamLinked.value) {
-      tasks.push(
-        (async () => {
-          try {
-            const data = await loadOwnedGames();
-            steamYear.value = steamYearTouch(data?.games || [], year);
-          } catch {
-            steamYear.value = emptySlice();
-          }
-        })()
-      );
-    }
-
-    if (psnLinked.value && authBody().accessToken) {
-      tasks.push(
-        (async () => {
-          try {
-            const res = await sharedFetch<{
-              success: boolean;
-              data?: {
-                titles?: Array<{
-                  playDuration?: string | null;
-                  lastPlayedDateTime?: string | null;
-                }>;
-              };
-              refreshedToken?: any;
-            }>("/api/psn/played", {
-              method: "POST",
-              body: { ...authBody(), limit: 200 },
-            });
-            await persistRefreshed(res.refreshedToken);
-            psnYear.value = psnYearTouch(res.data?.titles || [], year);
-          } catch {
-            psnYear.value = emptySlice();
-          }
-        })()
-      );
-    }
-
-    await Promise.all(tasks);
-  } finally {
-    hoursLoading.value = false;
-  }
 }
 
 async function load() {
@@ -159,17 +87,11 @@ async function saveMonthlyGoal() {
 watch(
   () => _store.user?.uid,
   (uid) => {
-    if (uid) {
-      load();
-      loadPlatformHours();
-    }
+    if (uid) load();
   },
   { immediate: true }
 );
 
-watch([steamLinked, psnLinked], () => {
-  if (_store.user?.uid) loadPlatformHours();
-});
 </script>
 
 <template>

@@ -471,8 +471,8 @@ export function useSteamInsights() {
     }>;
   }) {
     yearRecap.value = buildYearRecap(opts.games, opts.platinumCount);
+    // Kütüphane değeri Özet kartında (PanelHomePlatformCards) — Keşif'te tekrar çekilmez.
     await Promise.all([
-      loadLibraryValue(opts.games),
       loadFriendsPlaying(),
       (async () => {
         await loadRadarMatch(

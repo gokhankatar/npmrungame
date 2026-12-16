@@ -349,15 +349,12 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 
     <PanelLastAchievement />
 
-    <PanelFriendsCard />
-
     <div class="dash-home__spotlight">
       <PanelSpotlight />
     </div>
 
     <PanelPeriodSummary ref="periodSummaryRef" />
     <PanelGoalsStreak />
-    <PanelActivityFeed />
 
     <div v-if="steamLive || youtubeDash || xboxDash" class="dash-platform-row">
       <NuxtLink

@@ -4,7 +4,6 @@ import * as Sentry from "@sentry/nuxt";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
-import SteamAchievementsPanel from "~/components/panel/SteamAchievementsPanel.vue";
 import SteamGameSkeleton from "~/components/panel/SteamGameSkeleton.vue";
 import SteamInsightsPanel from "~/components/panel/SteamInsightsPanel.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -66,7 +65,7 @@ const steamHub = useSteamHub();
 const steamId = computed(() => String(user.value?.steamId || "").trim());
 const steamLinked = computed(() => /^\d{17}$/.test(steamId.value));
 
-const tab = ref<"library" | "recent" | "insights" | "achievements">(
+const tab = ref<"library" | "recent" | "insights">(
   "insights"
 );
 const loading = ref(false);
@@ -77,8 +76,9 @@ const sortMenuOpen = ref(false);
 const sortRoot = ref<HTMLElement | null>(null);
 const filterPlatinum = ref(false);
 const filterUnderOneHour = ref(false);
-const LIBRARY_VIEW_KEY = "npmrungame.steam.libraryView";
-const libraryView = ref<"grid" | "list">("grid");
+/** v2: varsayılan liste görünümüne geçildi — eski "grid" kayıtları bir kez sıfırlansın */
+const LIBRARY_VIEW_KEY = "npmrungame.steam.libraryView.v2";
+const libraryView = ref<"grid" | "list">("list");
 
 function clearAllListCoverFits() {
   document
@@ -557,13 +557,11 @@ watch(
 const route = useRoute();
 onMounted(() => {
   const q = String(route.query.tab || "");
-  if (
-    q === "insights" ||
-    q === "recent" ||
-    q === "library" ||
-    q === "achievements"
-  ) {
+  if (q === "insights" || q === "recent" || q === "library") {
     tab.value = q;
+  } else if (q === "achievements") {
+    // Başarımlar sekmesi kaldırıldı — eski linkler kütüphaneye düşsün
+    tab.value = "library";
   }
 });
 
@@ -911,7 +909,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     class="steam-hub"
     :class="{
       'steam-hub--shelf':
-        tab === 'library' || tab === 'achievements' || tab === 'recent',
+        tab === 'library' || tab === 'recent',
     }"
   >
     <header class="steam-hub__head">
@@ -1036,17 +1034,6 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           type="button"
           role="tab"
           class="steam-tab"
-          :class="{ 'steam-tab--on': tab === 'achievements' }"
-          :aria-selected="tab === 'achievements'"
-          @click="tab = 'achievements'"
-        >
-          <v-icon icon="mdi-trophy-outline" size="16" />
-          {{ tx("panel.steam.allAchievements") }}
-        </button>
-        <button
-          type="button"
-          role="tab"
-          class="steam-tab"
           :class="{ 'steam-tab--on': tab === 'recent' }"
           :aria-selected="tab === 'recent'"
           @click="tab = 'recent'"
@@ -1074,20 +1061,10 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         :platinum-count="platinumCount"
         :wishlist="wishlist"
         :ready="!loading"
+        :progress-by-app="progressByApp"
+        :progress-scanning="progressScanning"
+        @open-tab="(t) => (tab = t)"
       />
-
-      <div
-        v-else-if="tab === 'achievements'"
-        class="steam-pane steam-pane--ach"
-      >
-        <SteamAchievementsPanel
-          :games="playedLibrary"
-          :platinum-count="platinumCount"
-          :progress-scanning="progressScanning"
-          :loading="loading"
-          :get-progress="getProgress"
-        />
-      </div>
 
       <div
         v-else-if="tab === 'library'"
@@ -1249,12 +1226,6 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
                     <v-icon icon="mdi-trophy" size="14" />
                     {{ tx("panel.steam.platinum") }} · %100
                   </span>
-                  <span
-                    v-else-if="progressLabel(g.appId)"
-                    class="steam-card__pct"
-                  >
-                    {{ progressLabel(g.appId) }}
-                  </span>
                 </template>
               </div>
               <div class="steam-card__body">
@@ -1339,7 +1310,18 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
                       }"
                     />
                   </span>
-                  <em>{{ cardAchMeta(g.appId).label }}</em>
+                  <span class="steam-card__bar-meta">
+                    <em>{{ cardAchMeta(g.appId).label }}</em>
+                    <b
+                      v-if="
+                        cardAchMeta(g.appId).kind === 'ready' &&
+                        !getProgress(g.appId)?.isComplete
+                      "
+                      class="steam-card__bar-pct"
+                    >
+                      %{{ Math.floor(cardAchMeta(g.appId).pct) }}
+                    </b>
+                  </span>
                 </span>
                 <v-icon
                   v-if="libraryView === 'list'"
@@ -2779,6 +2761,26 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.steam-card__bar-meta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+}
+.steam-card__bar-pct {
+  flex-shrink: 0;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #f5d76e;
+  font-variant-numeric: tabular-nums;
+}
+.steam-card--list .steam-card__bar-pct {
+  color: #ca8a04;
+}
+:global(.panel-shell[data-theme="dark"]) .steam-card--list .steam-card__bar-pct {
+  color: #f5d76e;
 }
 .steam-card__bar-track {
   display: block;

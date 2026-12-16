@@ -110,7 +110,7 @@ function build(): ChartConfiguration {
       hoverBackgroundColor: color,
       borderRadius: 8,
       borderSkipped: false,
-      maxBarThickness: 26,
+      maxBarThickness: props.horizontal ? 26 : 44,
     };
   });
 
@@ -233,13 +233,23 @@ function build(): ChartConfiguration {
             x: {
               grid: { display: props.horizontal, color: grid },
               border: { display: false },
-              ticks: {
-                color: muted,
-                maxRotation: 0,
-                autoSkip: true,
-                maxTicksLimit: props.horizontal ? 6 : 8,
-                font: { size: 11 },
-              },
+              ticks:
+                props.type === "bar" && !props.horizontal
+                  ? {
+                      // Dikey çubuk: her kategori görünsün, uzun etiketler eğik
+                      color: text,
+                      autoSkip: false,
+                      maxRotation: 50,
+                      minRotation: 0,
+                      font: { size: 11 },
+                    }
+                  : {
+                      color: muted,
+                      maxRotation: 0,
+                      autoSkip: true,
+                      maxTicksLimit: props.horizontal ? 6 : 8,
+                      font: { size: 11 },
+                    },
               beginAtZero: true,
             },
             y: {

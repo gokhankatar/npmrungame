@@ -11,7 +11,7 @@ const { startLocalAgent } = require("./localAgent.js");
 const ALLOW_LOCAL = true;
 /** Epic + Nintendo: tepside arka plan senkron aralığı (PC açık + Connector çalışıyor olmalı) */
 /** Epic: başarımlar Keşfet akışına hızlı düşsün. Nintendo: başarım yok, seyrek yeter. */
-const SYNC_EVERY_MS = { epic: 20 * 60 * 1000, nintendo: 2 * 60 * 60 * 1000 };
+const SYNC_EVERY_MS = { epic: 20 * 60 * 1000, nintendo: 60 * 60 * 1000 };
 /** Zamanlayıcının kontrol aralığı (senkron yalnızca SYNC_EVERY_MS dolunca başlar) */
 const TICK_MS = 5 * 60 * 1000;
 const EPIC_LOGIN_URL =

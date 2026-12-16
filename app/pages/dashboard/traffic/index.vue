@@ -396,12 +396,11 @@ const stamp = computed(() => {
           <PanelChart
             v-if="ready.pages.length"
             type="bar"
-            horizontal
             :labels="pageLabels"
             :full-labels="pageLabels"
             :series="pageSeries"
-            :height="Math.max(160, ready.pages.length * 34 + 30)"
-            :max-label="20"
+            :height="300"
+            :max-label="18"
           />
           <p v-else class="tr__empty">{{ tx("panel.traffic.empty") }}</p>
         </section>
@@ -414,16 +413,16 @@ const stamp = computed(() => {
           <PanelChart
             v-if="ready.clicks.length"
             type="bar"
-            horizontal
             :labels="clickLabels"
+            :full-labels="clickLabels"
             :series="clickSeries"
-            :height="Math.max(160, ready.clicks.length * 34 + 30)"
-            :max-label="20"
+            :height="300"
+            :max-label="18"
           />
           <p v-else class="tr__empty">{{ tx("panel.traffic.emptyClicks") }}</p>
         </section>
 
-        <section class="tr__panel">
+        <section class="tr__panel tr__panel--center">
           <h2 class="tr__h">
             <v-icon icon="mdi-account-multiple-outline" size="18" />
             {{ tx("panel.traffic.userTypes") }}
@@ -434,7 +433,7 @@ const stamp = computed(() => {
             :labels="typeLabels"
             :series="typeSeries"
             :colors="typeColors"
-            :height="190"
+            :height="300"
           />
           <p v-else-if="ready.userTypes === null" class="tr__empty">
             {{ tx("panel.traffic.userTypesHint") }}
@@ -548,6 +547,15 @@ const stamp = computed(() => {
   border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
   background: var(--panel-soft, rgba(8, 12, 20, 0.55));
   min-width: 0;
+}
+/* Halka grafik: kartın kalan alanında dikey + yatay ortalı */
+.tr__panel--center {
+  display: flex;
+  flex-direction: column;
+}
+.tr__panel--center > .pc,
+.tr__panel--center > .tr__empty {
+  margin-block: auto;
 }
 .tr__card-title,
 .tr__h {

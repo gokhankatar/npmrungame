@@ -85,8 +85,11 @@ export function useQuickAccess() {
         if (item.seniorAccess && !senior) return;
         if (item.managerOnly && !manager) return;
         if (item.adminAccess && !admin) return;
+        // Bağlantıya bağlı sayfa: hızlı erişimde gösterme (menüde koşullu)
+        if (item.connectorOnly) return;
         // Yönetim grubu hızlı erişimde gösterilmez
         if (parent?.adminAccess || item.adminAccess) return;
+        if (parent?.noQuickAccess || item.noQuickAccess) return;
         if (item.children?.length) {
           item.children.forEach((c) => visit(c, item));
           return;

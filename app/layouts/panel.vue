@@ -9,6 +9,7 @@ import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import PanelCurrencyTab from "~/components/panel/PanelCurrencyTab.vue";
 import { useChatInbox } from "~/composables/useChatInbox";
+import { useConnectorSync } from "~/composables/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/appVersion";
@@ -42,8 +43,19 @@ const userInitials = computed(() => {
 const _store = store();
 const mobileOpen = ref(false);
 const rail = ref(false);
+/** Epic / Nintendo connector bağlıysa "Senkronizasyonlar" menüde görünür */
+const connectorSync = useConnectorSync();
+watch(
+  () => _store.user?.uid,
+  (uid) => {
+    if (uid) void connectorSync.load();
+  },
+  { immediate: true }
+);
+
 const visibleNavItems = computed(() => {
   const uid = _store.user?.uid;
+  const connectorLinked = connectorSync.hasLinked.value;
   const owner = isChannelOwner(uid);
   const manager = isAppManager(uid, _store.user?.role);
   const admin = owner || manager;
@@ -54,6 +66,7 @@ const visibleNavItems = computed(() => {
     if (item.seniorAccess && !senior) return false;
     if (item.managerOnly && !manager) return false;
     if (item.adminAccess && !admin) return false;
+    if (item.connectorOnly && !connectorLinked) return false;
     return true;
   }
 

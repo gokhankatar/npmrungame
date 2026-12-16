@@ -28,6 +28,7 @@ import {
 import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
 import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
+import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
 import {
   parseLastAchievement,
   type LastAchievement,
@@ -250,29 +251,8 @@ function formatAchWhen(iso: string | null | undefined) {
 /** Son başarım — Keşfet akışındaki platforma özel kartla aynı tasarım */
 const lastAchFeedItem = computed<DiscoverFeedItem | null>(() => {
   const p = profile.value;
-  const ach = p?.lastAchievement;
-  if (!p || !ach) return null;
-  const atMs = Date.parse(ach.unlockedAt);
-  const num = (n: unknown) =>
-    n != null && Number.isFinite(Number(n)) ? Number(n) : null;
-  return {
-    id: `ach-${p.uid}-last`,
-    type: "achievement",
-    uid: p.uid,
-    displayName: p.displayName,
-    photoURL: p.photoURL,
-    gameName: ach.gameName,
-    platform: ach.platform,
-    achievementName: ach.name,
-    achievementDescription: ach.description || null,
-    trophyType: ach.trophyType || null,
-    rarityPercent: num(ach.rarityPercent),
-    gamerscore: num(ach.gamerscore),
-    xp: num(ach.xp),
-    cover: ach.icon || null,
-    coverCandidates: ach.icon ? [ach.icon] : [],
-    atMs: Number.isFinite(atMs) ? atMs : Date.now(),
-  };
+  if (!p?.lastAchievement) return null;
+  return lastAchievementToFeedItem(p.lastAchievement, p);
 });
 
 const steamNowCoverCandidates = computed(() => {

@@ -7,7 +7,7 @@ definePageMeta({
 
 await navigateTo({
   path: "/dashboard/platforms/steam",
-  query: { tab: "achievements" },
+  query: { tab: "library" },
   replace: true,
 });
 </script>

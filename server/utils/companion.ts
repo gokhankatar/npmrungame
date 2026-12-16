@@ -401,7 +401,14 @@ export async function disconnectPlatform(uid: string, platform: Platform, cfg: A
     400,
     cfg
   );
-  await fsCommit([{ type: "delete", path: `${CONNECTIONS}/${connectionId(uid, platform)}` }], cfg);
+  await fsCommit(
+    [
+      { type: "delete", path: `${CONNECTIONS}/${connectionId(uid, platform)}` },
+      // Senkron günlüğü (companionSyncLog.SYNC_LOGS) — bağlantıyla birlikte gider
+      { type: "delete", path: `companion_sync_logs/${connectionId(uid, platform)}` },
+    ],
+    cfg
+  );
 }
 
 /** Ham gövde → doğrulanmış normalize görüntü → yayım */

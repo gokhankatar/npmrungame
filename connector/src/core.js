@@ -413,6 +413,24 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
 
   // ------------------------------------------------------------ senkron
   let syncing = false;
+  /** Bu senkronu kim başlattı — sitedeki "Senkronizasyonlar" günlüğü için */
+  let currentTrigger = "auto";
+
+  /**
+   * Siteye "çalıştım" bildirimi (veri gönderilmeyen durumlar): değişiklik yok / hata.
+   * En iyi çaba: başarısız olursa senkronu etkilemez.
+   */
+  async function heartbeat(cfg, status, { count = null, message = null } = {}) {
+    if (!cfg || !cfg.server || !cfg.token) return;
+    try {
+      await post(
+        cfg.server,
+        "/api/companion/heartbeat",
+        { Authorization: `Bearer ${cfg.token}`, "X-Sync-Trigger": currentTrigger },
+        { status, count, message: message ? String(message).slice(0, 180) : null }
+      );
+    } catch {}
+  }
 
   /**
    * Değişiklik yoksa gönderimi atlar (Firestore'da her gönderim ~2× oyun sayısı yazma).
@@ -431,6 +449,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     ) {
       // Gönderilmedi ama kontrol edildi: otomatik zamanlayıcı hemen tekrar denemesin
       await patchCfg(cfg.platform, { lastSyncAtMs: now, lastError: "" });
+      await heartbeat(cfg, "unchanged", { count: countHint || 0 });
       return { count: countHint || 0, platform: cfg.platform, skipped: true };
     }
     const r = await uploadSnapshot(cfg, body, countHint);
@@ -453,6 +472,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
         "/api/companion/snapshots",
         {
           Authorization: `Bearer ${cfg.token}`,
+          "X-Sync-Trigger": currentTrigger,
           "Idempotency-Key": `cn-${Date.now().toString(36)}-${randomBytes(6).toString("hex")}`,
         },
         payload
@@ -464,9 +484,11 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
       });
       return { count: r.count || countHint || 0, platform: cfg.platform };
     } catch (e) {
-      if (e.status === 401) throw new Error("Cihaz yetkisi geçersiz (iptal edilmiş). Siteden yeniden eşleştir.");
-      if (e.status === 429) throw new Error("Çok sık senkron: en az 1 dakika bekle.");
-      throw e;
+      // Sunucu yanıt verdiyse hatayı kendi günlüğüne zaten yazdı → tekrar bildirme
+      const logged = (err) => Object.assign(err, { status: e.status, serverLogged: !!e.status });
+      if (e.status === 401) throw logged(new Error("Cihaz yetkisi geçersiz (iptal edilmiş). Siteden yeniden eşleştir."));
+      if (e.status === 429) throw logged(new Error("Çok sık senkron: en az 1 dakika bekle."));
+      throw logged(e);
     }
   }
 
@@ -591,11 +613,15 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     const platform = opts.platform || all.active;
     if (!platform) throw new Error("Önce siteden eşleştir");
     syncing = true;
+    currentTrigger = opts.manual ? "manual" : "auto";
     try {
       if (platform === "nintendo") return await syncNintendo();
       return await syncEpic(opts);
     } catch (e) {
-      await patchCfg(platform, { lastError: String((e && e.message) || e).slice(0, 200) }).catch(() => {});
+      const message = String((e && e.message) || e).slice(0, 200);
+      await patchCfg(platform, { lastError: message }).catch(() => {});
+      // Epic / Nintendo tarafı hatası (oturum düştü vb.): siteye bildir
+      if (!(e && e.serverLogged)) await heartbeat(await loadCfg(platform).catch(() => null), "error", { message });
       throw e;
     } finally {
       syncing = false;

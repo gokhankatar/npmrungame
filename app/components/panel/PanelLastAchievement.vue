@@ -14,18 +14,19 @@ import {
   parseRecentAchievements,
   RECENT_ACH_SCAN_WINDOW_MS,
   RECENT_ACH_STORE_MAX,
-  trophyTypeColor,
   type LastAchievement,
-  type PsnTrophyType,
+
 } from "~/utils/lastAchievement";
 import { steamHeaderCdnUrl } from "~/utils/steamCover";
+import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
+import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
 
 const emit = defineEmits<{
   synced: [count: number];
 }>();
 
 const { $firestore } = useNuxtApp();
-const { tx, locale } = useAppLocale();
+const { tx } = useAppLocale();
 const { user } = useUserProfile();
 const steamHub = useSteamHub();
 const psn = usePsnAuth();
@@ -56,43 +57,6 @@ const visible = computed(
     xbox.linked.value ||
     epicLinked.value
 );
-
-function platformLabel(p: LastAchievement["platform"]) {
-  if (p === "steam") return "Steam";
-  if (p === "psn") return "PlayStation";
-  if (p === "epic") return "Epic";
-  return "Xbox";
-}
-
-function platformIcon(p: LastAchievement["platform"]) {
-  if (p === "steam") return "mdi-steam";
-  if (p === "psn") return "mdi-sony-playstation";
-  if (p === "epic") return "mdi-alpha-e-circle";
-  return "mdi-microsoft-xbox";
-}
-
-function medalLabel(t: PsnTrophyType | null | undefined) {
-  if (t === "platinum") return tx("panel.psn.trophyPlatinum");
-  if (t === "gold") return tx("panel.psn.trophyGold");
-  if (t === "silver") return tx("panel.psn.trophySilver");
-  if (t === "bronze") return tx("panel.psn.trophyBronze");
-  return "";
-}
-
-function formatWhen(iso: string) {
-  const ms = Date.parse(iso);
-  if (!Number.isFinite(ms)) return "";
-  return new Date(ms).toLocaleString(
-    locale.value === "en" ? "en-GB" : "tr-TR",
-    {
-      day: "numeric",
-      month: "short",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-    }
-  );
-}
 
 async function persist(rows: LastAchievement[]) {
   const uid = String(user.value?.uid || "").trim();
@@ -778,6 +742,17 @@ onBeforeUnmount(() => {
 const href = computed(() =>
   item.value ? lastAchievementHref(item.value) : "#"
 );
+
+/** Keşfet ile aynı platforma özel kart (Steam / PSN / Xbox / Epic) */
+const feedItem = computed(() =>
+  item.value
+    ? lastAchievementToFeedItem(item.value, {
+        uid: user.value?.uid || "me",
+        displayName: user.value?.displayName,
+        photoURL: user.value?.photoURL,
+      })
+    : null
+);
 </script>
 
 <template>
@@ -788,59 +763,15 @@ const href = computed(() =>
     :aria-label="tx('panel.home.lastAch.title')"
   >
     <div v-if="loading && !item" class="pla__skel" aria-hidden="true" />
-    <NuxtLink
-      v-else-if="item"
-      :to="href"
-      class="pla__card"
-      :data-plat="item.platform"
-      :data-medal="item.trophyType || undefined"
-      :style="
-        item.trophyType
-          ? { '--pla-medal': trophyTypeColor(item.trophyType) }
-          : undefined
-      "
-    >
-      <div class="pla__media">
-        <img
-          v-if="item.icon"
-          :src="item.icon"
-          alt=""
-          class="pla__icon"
-          referrerpolicy="no-referrer"
-        />
-        <span v-else class="pla__icon pla__icon--fb" aria-hidden="true">
-          <v-icon icon="mdi-trophy" size="28" />
-        </span>
-      </div>
-      <div class="pla__body">
-        <span class="pla__eyebrow">
-          <v-icon :icon="platformIcon(item.platform)" size="14" />
-          {{ tx("panel.home.lastAch.title") }}
-          · {{ platformLabel(item.platform) }}
-          <template v-if="item.trophyType && medalLabel(item.trophyType)">
-            ·
-            <span
-              class="pla__medal"
-              :style="{ color: trophyTypeColor(item.trophyType) }"
-            >
-              {{ medalLabel(item.trophyType) }}
-            </span>
-          </template>
-        </span>
-        <h3 class="pla__name">{{ item.name }}</h3>
-        <p class="pla__game">{{ item.gameName }}</p>
-        <p v-if="item.description" class="pla__desc">{{ item.description }}</p>
-        <time class="pla__when" :datetime="item.unlockedAt">
-          {{ formatWhen(item.unlockedAt) }}
-        </time>
-      </div>
-      <v-icon
-        icon="mdi-chevron-right"
-        size="22"
-        class="pla__chev"
-        aria-hidden="true"
-      />
-    </NuxtLink>
+    <div v-else-if="item && feedItem" class="pla__wrap">
+      <h3 class="pla__title">
+        <v-icon icon="mdi-trophy-outline" size="16" />
+        {{ tx("panel.home.lastAch.title") }}
+      </h3>
+      <NuxtLink :to="href" class="pla__link" :aria-label="item.name">
+        <DiscoverFeedRow :item="feedItem" plain />
+      </NuxtLink>
+    </div>
     <p v-else-if="!loading" class="pla__empty">
       {{ tx("panel.home.lastAch.empty") }}
     </p>
@@ -873,156 +804,33 @@ const href = computed(() =>
   }
 }
 
-.pla__card {
-  display: grid;
-  grid-template-columns: 4.25rem minmax(0, 1fr) auto;
-  gap: 0.85rem;
+.pla__title {
+  display: flex;
   align-items: center;
-  padding: 0.95rem 1rem;
-  border-radius: 1.1rem;
-  text-decoration: none;
-  color: inherit;
-  border: 1px solid color-mix(in srgb, #fbbf24 28%, transparent);
-  background:
-    radial-gradient(
-      90% 80% at 0% 0%,
-      rgba(251, 191, 36, 0.12),
-      transparent 55%
-    ),
-    var(--panel-card, #0c1220);
-  transition:
-    border-color 0.15s ease,
-    transform 0.15s ease;
-}
-
-.pla__card:hover {
-  border-color: color-mix(in srgb, #fbbf24 55%, transparent);
-  transform: translateY(-1px);
-}
-
-.pla__card[data-plat="steam"] {
-  border-color: color-mix(in srgb, #66c0f4 30%, transparent);
-  background:
-    radial-gradient(
-      90% 80% at 0% 0%,
-      rgba(102, 192, 244, 0.12),
-      transparent 55%
-    ),
-    var(--panel-card, #0c1220);
-}
-
-.pla__card[data-plat="psn"] {
-  border-color: color-mix(in srgb, #5eb3ff 30%, transparent);
-  background:
-    radial-gradient(
-      90% 80% at 0% 0%,
-      rgba(0, 112, 209, 0.14),
-      transparent 55%
-    ),
-    var(--panel-card, #0c1220);
-}
-
-.pla__card[data-plat="psn"][data-medal] {
-  border-color: color-mix(in srgb, var(--pla-medal, #5eb3ff) 42%, transparent);
-  background:
-    radial-gradient(
-      90% 80% at 0% 0%,
-      color-mix(in srgb, var(--pla-medal, #5eb3ff) 18%, transparent),
-      transparent 55%
-    ),
-    var(--panel-card, #0c1220);
-}
-
-.pla__medal {
-  font-weight: 900;
-}
-
-.pla__card[data-plat="xbox"] {
-  border-color: color-mix(in srgb, #34d399 30%, transparent);
-  background:
-    radial-gradient(
-      90% 80% at 0% 0%,
-      rgba(16, 185, 129, 0.12),
-      transparent 55%
-    ),
-    var(--panel-card, #0c1220);
-}
-
-.pla__card[data-plat="epic"] {
-  border-color: color-mix(in srgb, #a78bfa 35%, transparent);
-  background:
-    radial-gradient(
-      90% 80% at 0% 0%,
-      rgba(109, 40, 217, 0.16),
-      transparent 55%
-    ),
-    var(--panel-card, #0c1220);
-}
-
-.pla__icon {
-  width: 4.25rem;
-  height: 4.25rem;
-  border-radius: 0.85rem;
-  object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: #0a0f18;
-}
-
-.pla__icon--fb {
-  display: grid;
-  place-items: center;
-  color: #fbbf24;
-  background: rgba(251, 191, 36, 0.1);
-}
-
-.pla__eyebrow {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.68rem;
+  gap: 0.4rem;
+  margin: 0 0 0.55rem;
+  font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--panel-muted, #94a3b8);
 }
 
-.pla__name {
-  margin: 0.25rem 0 0;
-  font-size: 1.05rem;
-  font-weight: 850;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-}
-
-.pla__game {
-  margin: 0.2rem 0 0;
-  font-size: 0.82rem;
-  font-weight: 700;
-  color: var(--panel-muted, #94a3b8);
-}
-
-.pla__desc {
-  margin: 0.35rem 0 0;
-  font-size: 0.78rem;
-  line-height: 1.4;
-  color: var(--panel-muted, #64748b);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.pla__when {
+.pla__link {
   display: block;
-  margin-top: 0.4rem;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: var(--panel-muted, #64748b);
+  color: inherit;
+  text-decoration: none;
+  border-radius: 1.1rem;
+  transition: transform 0.15s ease;
 }
 
-.pla__chev {
-  color: var(--panel-muted, #64748b);
-  opacity: 0.7;
+.pla__link:hover {
+  transform: translateY(-1px);
+}
+
+.pla__link:focus-visible {
+  outline: 2px solid var(--panel-accent, #69f0ae);
+  outline-offset: 3px;
 }
 
 .pla__empty {

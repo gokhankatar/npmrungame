@@ -1,3 +1,5 @@
+import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
+
 /** PSN kupa tipi — bronz / gümüş / altın / platin */
 export type PsnTrophyType = "bronze" | "silver" | "gold" | "platinum";
 
@@ -189,4 +191,35 @@ export function lastAchievementHref(a: LastAchievement) {
   if (a.platform === "psn") return "/dashboard/platforms/playstation";
   if (a.platform === "epic") return "/dashboard/platforms/epic";
   return "/dashboard/platforms/xbox";
+}
+
+/**
+ * Son başarımı Keşfet akış kartı (DiscoverFeedRow) biçimine çevir —
+ * profil ve Özet aynı platforma özel kart tasarımını kullanır.
+ */
+export function lastAchievementToFeedItem(
+  ach: LastAchievement,
+  owner: { uid: string; displayName?: string | null; photoURL?: string | null }
+): DiscoverFeedItem {
+  const atMs = Date.parse(ach.unlockedAt);
+  const num = (n: unknown) =>
+    n != null && Number.isFinite(Number(n)) ? Number(n) : null;
+  return {
+    id: `ach-${owner.uid}-last`,
+    type: "achievement",
+    uid: owner.uid,
+    displayName: owner.displayName || "",
+    photoURL: owner.photoURL || null,
+    gameName: ach.gameName,
+    platform: ach.platform,
+    achievementName: ach.name,
+    achievementDescription: ach.description || null,
+    trophyType: ach.trophyType || null,
+    rarityPercent: num(ach.rarityPercent),
+    gamerscore: num(ach.gamerscore),
+    xp: num(ach.xp),
+    cover: ach.icon || null,
+    coverCandidates: ach.icon ? [ach.icon] : [],
+    atMs: Number.isFinite(atMs) ? atMs : Date.now(),
+  };
 }

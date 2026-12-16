@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { sharedFetch } from "~/utils/sharedFetch";
+import { usePlatformYearHours } from "~/composables/usePlatformYearHours";
 import { doc, getDoc, getDocs } from "firebase/firestore";
 import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
@@ -162,6 +163,25 @@ const platformHoursTotal = computed(
     epicYear.value.hoursApprox +
     nintendoYear.value.hoursApprox
 );
+
+/**
+ * Bu yılın 5 platform saat toplamı → PanelGoalsStreak "Bu yıl platform saati" kartı
+ * aynı sayıyı gösterir (ayrı Steam/PSN isteği atmaz).
+ */
+const platformYearLoadedOnce = ref(false);
+const sharedYearHours = usePlatformYearHours();
+watchEffect(() => {
+  sharedYearHours.value = {
+    loading: platformYearLoading.value || !platformYearLoadedOnce.value,
+    total: platformHoursTotal.value,
+    linked:
+      steamLinked.value ||
+      psnLinked.value ||
+      xboxLinked.value ||
+      epicLinked.value ||
+      nintendoLinked.value,
+  };
+});
 
 const activePlatCount = computed(() => {
   let n = 0;
@@ -396,6 +416,7 @@ async function loadPlatformYear() {
     await Promise.all(tasks);
   } finally {
     platformYearLoading.value = false;
+    platformYearLoadedOnce.value = true;
   }
 }
 

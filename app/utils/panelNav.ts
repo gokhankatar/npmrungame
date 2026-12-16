@@ -16,6 +16,10 @@ export type PanelNavItem = {
   managerOnly?: boolean;
   /** Owner veya üst yönetici görür */
   seniorAccess?: boolean;
+  /** Yalnızca Epic / Nintendo connector bağlı kullanıcı görür */
+  connectorOnly?: boolean;
+  /** Grup hızlı erişim önerilerinde gösterilmez */
+  noQuickAccess?: boolean;
   /** Parent menü — alt öğeler */
   children?: PanelNavItem[];
 };
@@ -135,8 +139,16 @@ export const panelNavItems: PanelNavItem[] = [
     title: "Yönetim",
     titleKey: "panel.nav.admin",
     icon: "mdi-shield-account",
-    adminAccess: true,
+    // Grup herkese açık; her alt öğe kendi yetkisiyle süzülür (boş grup gizlenir)
+    noQuickAccess: true,
     children: [
+      {
+        title: "Senkronizasyonlar",
+        titleKey: "panel.nav.sync",
+        to: "/dashboard/sync",
+        icon: "mdi-sync",
+        connectorOnly: true,
+      },
       {
         title: "Dashboard",
         titleKey: "panel.nav.players",
@@ -177,6 +189,7 @@ export const panelNavItems: PanelNavItem[] = [
         titleKey: "panel.nav.roadmap",
         to: "/dashboard/roadmap",
         icon: "mdi-map-marker-path",
+        adminAccess: true,
       },
       {
         title: "Duyurular",

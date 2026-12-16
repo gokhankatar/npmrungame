@@ -1,0 +1,847 @@
+<script setup lang="ts">
+import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import { useAppLocale } from "~/composables/useAppLocale";
+import {
+  CONNECTOR_SYNC_EVERY_MS,
+  useConnectorSync,
+  type ConnectorSyncInfo,
+  type ConnectorSyncLogEntry,
+  type ConnectorSyncPlatform,
+} from "~/composables/useConnectorSync";
+import {
+  pingConnectorLocal,
+  requestConnectorLocalSync,
+  type ConnectorLocalHealth,
+} from "~/utils/connectorLocal";
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+
+definePageMeta({
+  layout: "panel",
+  ssr: false,
+  middleware: "auth",
+});
+
+const { tx, locale } = useAppLocale();
+useSeoMeta({
+  title: () => `${tx("panel.sync.title")} | npmrungame`,
+  robots: "noindex, nofollow",
+});
+
+const sync = useConnectorSync();
+type LinkedInfo = Extract<ConnectorSyncInfo, { linked: true }>;
+
+/** Bu bilgisayarda connector açık mı (yerel ajan) */
+const local = ref<ConnectorLocalHealth | null>(null);
+const localChecked = ref(false);
+const syncingPlat = ref<ConnectorSyncPlatform | null>(null);
+const notice = ref("");
+
+/** "x dk önce" metinleri canlı kalsın */
+const now = ref(Date.now());
+let clock: ReturnType<typeof setInterval> | null = null;
+
+onMounted(async () => {
+  clock = setInterval(() => (now.value = Date.now()), 30_000);
+  await sync.load(true);
+  local.value = await pingConnectorLocal(900);
+  localChecked.value = true;
+});
+onBeforeUnmount(() => {
+  if (clock) clearInterval(clock);
+});
+
+async function refresh() {
+  notice.value = "";
+  await sync.load(true);
+  now.value = Date.now();
+}
+
+const PLAT_META: Record<
+  ConnectorSyncPlatform,
+  { name: string; icon: string; href: string }
+> = {
+  epic: { name: "Epic Games", icon: EPIC_GAMES_ICON, href: "/dashboard/platforms/epic" },
+  nintendo: {
+    name: "Nintendo",
+    icon: "mdi-nintendo-switch",
+    href: "/dashboard/platforms/nintendo",
+  },
+};
+
+/** Connector'ın son çalışması: gönderim veya "değişiklik yok" kontrolü */
+function lastRunMs(p: LinkedInfo) {
+  return Math.max(p.lastCheckAtMs || 0, p.lastUploadAtMs || 0) || null;
+}
+
+type Health = "ok" | "late" | "error" | "never";
+function health(p: LinkedInfo): Health {
+  const last = lastRunMs(p);
+  if (!last) return "never";
+  if (p.lastStatus === "error") return "error";
+  // Aralığın 2 katı + 10 dk pay: bir tur kaçırmak normal (bilgisayar uykuda vb.)
+  const grace = CONNECTOR_SYNC_EVERY_MS[p.platform] * 2 + 10 * 60 * 1000;
+  return now.value - last > grace ? "late" : "ok";
+}
+
+const HEALTH_ICON: Record<Health, string> = {
+  ok: "mdi-check-circle",
+  late: "mdi-clock-alert-outline",
+  error: "mdi-alert-circle",
+  never: "mdi-help-circle-outline",
+};
+
+function intl() {
+  return locale.value === "en" ? "en-GB" : "tr-TR";
+}
+
+function relative(ms: number | null) {
+  if (!ms) return tx("panel.sync.never");
+  const diff = Math.max(0, now.value - ms);
+  const min = Math.round(diff / 60_000);
+  const rtf = new Intl.RelativeTimeFormat(intl(), { numeric: "auto" });
+  if (min < 1) return tx("panel.sync.justNow");
+  if (min < 60) return rtf.format(-min, "minute");
+  const h = Math.round(min / 60);
+  if (h < 48) return rtf.format(-h, "hour");
+  return rtf.format(-Math.round(h / 24), "day");
+}
+
+function absolute(ms: number | null) {
+  if (!ms) return "";
+  return new Date(ms).toLocaleString(intl(), {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function everyLabel(p: ConnectorSyncPlatform) {
+  const min = CONNECTOR_SYNC_EVERY_MS[p] / 60_000;
+  return min >= 60
+    ? tx("panel.sync.everyHours").replace("{n}", String(min / 60))
+    : tx("panel.sync.everyMinutes").replace("{n}", String(min));
+}
+
+const STATUS_ICON: Record<ConnectorSyncLogEntry["status"], string> = {
+  uploaded: "mdi-cloud-upload-outline",
+  unchanged: "mdi-check",
+  error: "mdi-alert-outline",
+};
+
+/** Günlükte gün başlıkları: Bugün / Dün / tarih */
+function dayKey(ms: number) {
+  const d = new Date(ms);
+  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+}
+function dayLabel(ms: number) {
+  const today = new Date(now.value);
+  const y = new Date(now.value - 86_400_000);
+  const k = dayKey(ms);
+  if (k === dayKey(today.getTime())) return tx("panel.sync.today");
+  if (k === dayKey(y.getTime())) return tx("panel.sync.yesterday");
+  return new Date(ms).toLocaleDateString(intl(), {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+}
+function timeOf(ms: number) {
+  return new Date(ms).toLocaleTimeString(intl(), {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+function groupedEntries(entries: ConnectorSyncLogEntry[]) {
+  const out: Array<{ key: string; label: string; rows: ConnectorSyncLogEntry[] }> = [];
+  for (const e of entries) {
+    const key = dayKey(e.atMs);
+    let g = out[out.length - 1];
+    if (!g || g.key !== key) {
+      g = { key, label: dayLabel(e.atMs), rows: [] };
+      out.push(g);
+    }
+    g.rows.push(e);
+  }
+  return out;
+}
+
+const localHas = (p: ConnectorSyncPlatform) =>
+  !!local.value?.ok && (local.value.platforms || []).includes(p);
+
+async function syncNow(p: LinkedInfo) {
+  notice.value = "";
+  syncingPlat.value = p.platform;
+  try {
+    const before = lastRunMs(p) || 0;
+    const res = await requestConnectorLocalSync(p.platform, {
+      lastSyncAtMs: before,
+    });
+    if (!res) {
+      notice.value = tx("panel.sync.localUnavailable");
+      return;
+    }
+    if (res.skipped) {
+      notice.value = tx("panel.sync.cooldown");
+      return;
+    }
+    // Connector bitince günlüğe yeni kayıt düşer
+    for (let i = 0; i < 40; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      await sync.load(true);
+      const fresh = sync.linked.value.find((x) => x.platform === p.platform);
+      if (fresh && (lastRunMs(fresh) || 0) > before) {
+        notice.value = tx("panel.sync.done");
+        return;
+      }
+    }
+    notice.value = tx("panel.sync.slow");
+  } finally {
+    syncingPlat.value = null;
+    now.value = Date.now();
+  }
+}
+</script>
+
+<template>
+  <div class="sy">
+    <header class="sy__head">
+      <div>
+        <PanelPageTitle :text="tx('panel.sync.title')" />
+        <p class="sy__lead">{{ tx("panel.sync.lead") }}</p>
+      </div>
+      <button
+        type="button"
+        class="sy__btn"
+        :disabled="sync.loading.value"
+        @click="refresh"
+      >
+        <v-icon
+          icon="mdi-refresh"
+          size="18"
+          :class="{ 'sy__spin': sync.loading.value }"
+        />
+        {{ tx("panel.sync.refresh") }}
+      </button>
+    </header>
+
+    <p v-if="notice" class="sy__notice" role="status">{{ notice }}</p>
+
+    <div
+      v-if="!sync.loaded.value && sync.loading.value"
+      class="sy__grid"
+      aria-busy="true"
+    >
+      <div v-for="n in 2" :key="n" class="sy-card sy-card--skel" />
+    </div>
+
+    <p v-else-if="sync.error.value" class="sy__empty">
+      {{ tx("panel.sync.loadFail") }}
+    </p>
+
+    <div v-else-if="!sync.linked.value.length" class="sy__empty">
+      <v-icon icon="mdi-link-variant-off" size="28" />
+      <p>{{ tx("panel.sync.none") }}</p>
+      <div class="sy__empty-links">
+        <NuxtLink to="/dashboard/platforms/epic">Epic Games</NuxtLink>
+        <NuxtLink to="/dashboard/platforms/nintendo">Nintendo</NuxtLink>
+      </div>
+    </div>
+
+    <template v-else>
+      <div class="sy__grid">
+        <article
+          v-for="p in sync.linked.value"
+          :key="p.platform"
+          class="sy-card"
+          :data-plat="p.platform"
+          :data-health="health(p)"
+        >
+          <div class="sy-card__top">
+            <NuxtLink :to="PLAT_META[p.platform].href" class="sy-card__plat">
+              <span class="sy-card__ico">
+                <v-icon :icon="PLAT_META[p.platform].icon" size="20" />
+              </span>
+              {{ PLAT_META[p.platform].name }}
+            </NuxtLink>
+            <span class="sy-badge" :data-health="health(p)">
+              <v-icon :icon="HEALTH_ICON[health(p)]" size="15" />
+              {{ tx(`panel.sync.health.${health(p)}`) }}
+            </span>
+          </div>
+
+          <div class="sy-card__main">
+            <span class="sy-card__label">{{ tx("panel.sync.lastRun") }}</span>
+            <strong class="sy-card__when">{{ relative(lastRunMs(p)) }}</strong>
+            <time
+              v-if="lastRunMs(p)"
+              class="sy-card__abs"
+              :datetime="new Date(lastRunMs(p)!).toISOString()"
+            >
+              {{ absolute(lastRunMs(p)) }}
+            </time>
+          </div>
+
+          <p v-if="health(p) === 'error' && p.lastError" class="sy-card__err">
+            <v-icon icon="mdi-alert-outline" size="16" />
+            {{ p.lastError }}
+          </p>
+          <p v-else-if="health(p) === 'late'" class="sy-card__warn">
+            {{ tx("panel.sync.lateHint") }}
+          </p>
+
+          <dl class="sy-card__facts">
+            <div>
+              <dt>{{ tx("panel.sync.lastUpload") }}</dt>
+              <dd :title="absolute(p.lastUploadAtMs)">
+                {{ relative(p.lastUploadAtMs) }}
+              </dd>
+            </div>
+            <div>
+              <dt>{{ tx("panel.sync.games") }}</dt>
+              <dd>{{ p.gameCount }}</dd>
+            </div>
+            <div>
+              <dt>{{ tx("panel.sync.auto") }}</dt>
+              <dd>{{ everyLabel(p.platform) }}</dd>
+            </div>
+            <div v-if="p.devices[0]">
+              <dt>{{ tx("panel.sync.device") }}</dt>
+              <dd :title="p.devices[0].name">{{ p.devices[0].name }}</dd>
+            </div>
+          </dl>
+
+          <p v-if="p.platform === 'nintendo'" class="sy-card__note">
+            <v-icon icon="mdi-information-outline" size="15" />
+            {{ tx("panel.sync.nintendoDelay") }}
+          </p>
+
+          <div class="sy-card__actions">
+            <span
+              v-if="localChecked"
+              class="sy-local"
+              :data-on="localHas(p.platform)"
+            >
+              <i aria-hidden="true" />
+              {{
+                localHas(p.platform)
+                  ? tx("panel.sync.localOn")
+                  : tx("panel.sync.localOff")
+              }}
+            </span>
+            <button
+              v-if="localHas(p.platform)"
+              type="button"
+              class="sy__btn sy__btn--accent"
+              :disabled="!!syncingPlat"
+              @click="syncNow(p)"
+            >
+              <v-icon
+                icon="mdi-sync"
+                size="17"
+                :class="{ 'sy__spin': syncingPlat === p.platform }"
+              />
+              {{
+                syncingPlat === p.platform
+                  ? tx("panel.sync.syncing")
+                  : tx("panel.sync.syncNow")
+              }}
+            </button>
+          </div>
+        </article>
+      </div>
+
+      <section
+        v-for="p in sync.linked.value"
+        :key="`log-${p.platform}`"
+        class="sy-log"
+      >
+        <h2 class="sy-log__title">
+          <v-icon :icon="PLAT_META[p.platform].icon" size="17" />
+          {{ tx("panel.sync.logTitle").replace("{p}", PLAT_META[p.platform].name) }}
+        </h2>
+        <p v-if="!p.entries.length" class="sy-log__empty">
+          {{ tx("panel.sync.logEmpty") }}
+        </p>
+        <div v-else class="sy-log__days">
+          <div
+            v-for="g in groupedEntries(p.entries)"
+            :key="g.key"
+            class="sy-log__day"
+          >
+            <h3>{{ g.label }}</h3>
+            <ul>
+              <li
+                v-for="e in g.rows"
+                :key="`${e.atMs}-${e.status}`"
+                class="sy-row"
+                :data-status="e.status"
+              >
+                <time class="sy-row__time" :datetime="new Date(e.atMs).toISOString()">
+                  {{ timeOf(e.atMs) }}
+                </time>
+                <span class="sy-row__dot" aria-hidden="true">
+                  <v-icon :icon="STATUS_ICON[e.status]" size="14" />
+                </span>
+                <div class="sy-row__body">
+                  <strong>{{ tx(`panel.sync.status.${e.status}`) }}</strong>
+                  <span v-if="e.status !== 'error' && e.count != null" class="sy-row__meta">
+                    {{ tx("panel.sync.rowGames").replace("{n}", String(e.count)) }}
+                  </span>
+                  <span v-if="e.trigger" class="sy-row__tag">
+                    {{ tx(`panel.sync.trigger.${e.trigger}`) }}
+                  </span>
+                  <p v-if="e.message" class="sy-row__msg">{{ e.message }}</p>
+                </div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <p class="sy__foot">{{ tx("panel.sync.foot") }}</p>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.sy {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  max-width: 1100px;
+}
+.sy__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.sy__lead {
+  margin: 0.35rem 0 0;
+  max-width: 44rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.92rem;
+  line-height: 1.45;
+}
+.sy__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.5rem 0.9rem;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border, rgb(148 163 184 / 0.2));
+  background: var(--panel-soft, rgb(255 255 255 / 0.04));
+  color: var(--panel-text, #e8eef7);
+  font: inherit;
+  font-size: 0.86rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.sy__btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.sy__btn--accent {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent);
+  color: var(--panel-accent, #69f0ae);
+}
+.sy__spin {
+  animation: sy-spin 0.9s linear infinite;
+}
+@keyframes sy-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.sy__notice {
+  margin: 0;
+  padding: 0.65rem 0.9rem;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #69f0ae) 30%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 8%, transparent);
+  font-size: 0.86rem;
+}
+.sy__empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 2rem 1rem;
+  border-radius: 16px;
+  border: 1px dashed var(--panel-border, rgb(148 163 184 / 0.25));
+  color: var(--panel-muted, #94a3b8);
+  text-align: center;
+}
+.sy__empty p {
+  margin: 0;
+}
+.sy__empty-links {
+  display: flex;
+  gap: 0.75rem;
+}
+.sy__empty-links a {
+  color: var(--panel-accent, #69f0ae);
+  font-weight: 700;
+  text-decoration: none;
+}
+.sy__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+  gap: 1rem;
+}
+
+/* ── Platform kartı ── */
+.sy-card {
+  --plat: #94a3b8;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  padding: 1.1rem 1.2rem;
+  border-radius: 16px;
+  border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.16));
+  background:
+    radial-gradient(
+      110% 80% at 0% 0%,
+      color-mix(in srgb, var(--plat) 12%, transparent),
+      transparent 60%
+    ),
+    var(--panel-card, #0c1220);
+}
+.sy-card[data-plat="epic"] {
+  --plat: #e2e8f0;
+}
+.sy-card[data-plat="nintendo"] {
+  --plat: #e60012;
+}
+.sy-card--skel {
+  min-height: 15rem;
+  animation: sy-pulse 1.3s ease-in-out infinite;
+}
+@keyframes sy-pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+.sy-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+.sy-card__plat {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  color: var(--panel-text, #e8eef7);
+  font-weight: 800;
+  font-size: 1rem;
+  text-decoration: none;
+}
+.sy-card__ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  height: 2.2rem;
+  border-radius: 10px;
+  color: var(--plat);
+  background: color-mix(in srgb, var(--plat) 14%, transparent);
+  border: 1px solid color-mix(in srgb, var(--plat) 30%, transparent);
+}
+.sy-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border: 1px solid currentColor;
+}
+.sy-badge[data-health="ok"] {
+  color: #34d399;
+  background: rgb(52 211 153 / 0.1);
+}
+.sy-badge[data-health="late"] {
+  color: #fbbf24;
+  background: rgb(251 191 36 / 0.1);
+}
+.sy-badge[data-health="error"] {
+  color: #f87171;
+  background: rgb(248 113 113 / 0.1);
+}
+.sy-badge[data-health="never"] {
+  color: #94a3b8;
+}
+.sy-card__main {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.sy-card__label {
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--panel-muted, #94a3b8);
+}
+.sy-card__when {
+  font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.6rem, 3.4vw, 2.1rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+  color: var(--panel-text, #e8eef7);
+}
+.sy-card[data-health="ok"] .sy-card__when {
+  color: #34d399;
+}
+.sy-card[data-health="late"] .sy-card__when {
+  color: #fbbf24;
+}
+.sy-card[data-health="error"] .sy-card__when {
+  color: #f87171;
+}
+.sy-card__abs {
+  font-size: 0.8rem;
+  color: var(--panel-muted, #94a3b8);
+}
+.sy-card__err,
+.sy-card__warn {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+.sy-card__err {
+  color: #fecaca;
+  background: rgb(248 113 113 / 0.1);
+  border: 1px solid rgb(248 113 113 / 0.3);
+}
+.sy-card__warn {
+  color: #fde68a;
+  background: rgb(251 191 36 / 0.08);
+  border: 1px solid rgb(251 191 36 / 0.28);
+}
+.sy-card__facts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  margin: 0;
+}
+.sy-card__facts div {
+  min-width: 0;
+  padding: 0.5rem 0.65rem;
+  border-radius: 10px;
+  background: var(--panel-soft, rgb(255 255 255 / 0.03));
+  border: 1px solid var(--panel-border, rgb(148 163 184 / 0.12));
+}
+.sy-card__facts dt {
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+.sy-card__facts dd {
+  margin: 0.15rem 0 0;
+  font-size: 0.9rem;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sy-card__note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.45;
+  color: var(--panel-muted, #94a3b8);
+}
+.sy-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: auto;
+}
+.sy-local {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+.sy-local i {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #64748b;
+}
+.sy-local[data-on="true"] i {
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgb(34 197 94 / 0.25);
+}
+
+/* ── Günlük ── */
+.sy-log {
+  padding: 1rem 1.2rem;
+  border-radius: 16px;
+  border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.16));
+  background: var(--panel-card, #0c1220);
+}
+.sy-log__title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0 0 0.75rem;
+  font-size: 0.8rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--panel-muted, #94a3b8);
+}
+.sy-log__empty {
+  margin: 0;
+  font-size: 0.86rem;
+  color: var(--panel-muted, #94a3b8);
+}
+.sy-log__days {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  max-height: 32rem;
+  overflow-y: auto;
+  padding-right: 0.25rem;
+}
+.sy-log__day h3 {
+  margin: 0 0 0.35rem;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--panel-text, #e8eef7);
+}
+.sy-log__day ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.sy-row {
+  --c: #94a3b8;
+  position: relative;
+  display: grid;
+  grid-template-columns: 3.2rem 1.6rem minmax(0, 1fr);
+  align-items: start;
+  gap: 0.5rem;
+  padding: 0.4rem 0;
+}
+/* Zaman çizgisi */
+.sy-row::before {
+  content: "";
+  position: absolute;
+  left: calc(3.2rem + 0.5rem + 0.8rem - 1px);
+  top: 1.6rem;
+  bottom: -0.4rem;
+  width: 2px;
+  background: var(--panel-border, rgb(148 163 184 / 0.16));
+}
+.sy-row:last-child::before {
+  display: none;
+}
+.sy-row[data-status="uploaded"] {
+  --c: #34d399;
+}
+.sy-row[data-status="unchanged"] {
+  --c: #60a5fa;
+}
+.sy-row[data-status="error"] {
+  --c: #f87171;
+}
+.sy-row__time {
+  padding-top: 0.15rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+  font-variant-numeric: tabular-nums;
+}
+.sy-row__dot {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 999px;
+  color: var(--c);
+  background: color-mix(in srgb, var(--c) 14%, var(--panel-card, #0c1220));
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+.sy-row__body {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.55rem;
+  padding-top: 0.12rem;
+  min-width: 0;
+}
+.sy-row__body strong {
+  font-size: 0.86rem;
+  color: var(--c);
+}
+.sy-row__meta {
+  font-size: 0.8rem;
+  color: var(--panel-text, #e8eef7);
+}
+.sy-row__tag {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+  border: 1px solid var(--panel-border, rgb(148 163 184 / 0.2));
+}
+.sy-row__msg {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: #fecaca;
+}
+.sy__foot {
+  margin: 0;
+  font-size: 0.78rem;
+  line-height: 1.5;
+  color: var(--panel-muted, #94a3b8);
+}
+
+/* Açık tema: koyu renkli metinler */
+:global(.panel-shell[data-theme="light"]) .sy-card__err {
+  color: #991b1b;
+}
+:global(.panel-shell[data-theme="light"]) .sy-card__warn {
+  color: #92400e;
+}
+:global(.panel-shell[data-theme="light"]) .sy-row__msg {
+  color: #b91c1c;
+}
+:global(.panel-shell[data-theme="light"]) .sy-card[data-plat="epic"] {
+  --plat: #334155;
+}
+
+@media (max-width: 600px) {
+  .sy-card__facts {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

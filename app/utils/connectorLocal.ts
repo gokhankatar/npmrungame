@@ -4,7 +4,7 @@
  *
  * Canlı (https://www.npmrungame.com): tarayıcı localhost’u engelleyebilir
  * (Private Network Access). O zaman sayfa senkronu çalışmaz; Connector
- * tepsideyse arka plan tick (≈2 saatte bir) yine günceller.
+ * tepsideyse arka plan zamanlayıcısı (Epic 20 dk, Nintendo 1 saat) yine günceller.
  */
 export const CONNECTOR_LOCAL_ORIGIN = "http://127.0.0.1:17432";
 

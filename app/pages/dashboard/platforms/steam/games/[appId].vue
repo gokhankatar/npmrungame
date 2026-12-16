@@ -67,8 +67,8 @@ useSeoMeta({
 const crumbs = computed(() => [
   { label: tx("panel.nav.platforms.steam"), to: "/dashboard/platforms/steam" },
   {
-    label: tx("panel.steam.allAchievements"),
-    to: "/dashboard/platforms/steam?tab=achievements",
+    label: tx("panel.steam.library"),
+    to: "/dashboard/platforms/steam?tab=library",
   },
   { label: gameName.value || `#${appId.value}` },
 ]);
@@ -251,11 +251,11 @@ watch(
       <div class="sg-hero__veil" />
       <div class="sg-hero__inner">
         <NuxtLink
-          to="/dashboard/platforms/steam?tab=achievements"
+          to="/dashboard/platforms/steam?tab=library"
           class="sg-back"
         >
           <v-icon icon="mdi-arrow-left" size="18" />
-          {{ tx("panel.steam.allAchievements") }}
+          {{ tx("panel.steam.backLibrary") }}
         </NuxtLink>
         <h1>{{ gameName || `App ${appId}` }}</h1>
         <p v-if="playtimeMin" class="sg-hero__hours">

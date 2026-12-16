@@ -125,21 +125,6 @@ const compareHasSteam = computed(() =>
 const compareHasNintendo = computed(() =>
   comparePlatforms.value.includes("nintendo")
 );
-const compareTitleText = computed(() =>
-  comparePlatforms.value
-    .map((p) =>
-      p === "steam"
-        ? "Steam"
-        : p === "epic"
-          ? "Epic"
-          : p === "psn"
-            ? "PlayStation"
-            : p === "nintendo"
-              ? "Nintendo"
-              : "Xbox"
-    )
-    .join(" ↔ ")
-);
 
 /* ── Steam ── */
 const steamLoading = ref(false);
@@ -1189,9 +1174,6 @@ const valueRank = computed(() =>
 function cmpOrder(map: Record<ComparePlat, number>, p: ComparePlat) {
   return { order: map[p] * 2 };
 }
-const cmpTotalOrder = computed(() => ({
-  order: Math.floor(comparePlatforms.value.length / 2) * 2 - 1,
-}));
 
 function pickLeader(
   scores: Partial<Record<ComparePlat, number | null>>
@@ -2187,7 +2169,7 @@ onBeforeUnmount(() => {
             <v-icon icon="mdi-compare-horizontal" size="18" />
           </span>
           <div>
-            <h3>{{ compareTitleText }}</h3>
+            <h3>{{ tx("panel.home.compareTitle") }}</h3>
             <p>{{ tx("panel.home.compareLead") }}</p>
           </div>
         </div>
@@ -2204,7 +2186,13 @@ onBeforeUnmount(() => {
       <template v-else>
         <section class="phpc-cmp__block">
           <div class="phpc-cmp__block-head">
-            <strong>{{ tx("panel.home.compareValue") }}</strong>
+            <div class="phpc-cmp__block-title">
+              <strong>{{ tx("panel.home.compareValue") }}</strong>
+              <span class="phpc-cmp__sum">
+                {{ tx("panel.home.compareTotal") }}
+                <b>{{ formatSteamMoney(valueCompareTotal, compareCurrency) }}</b>
+              </span>
+            </div>
             <span class="phpc-cmp__leader" :data-lead="valueLeader">
               {{ compareLeaderLabel(valueLeader) }}
             </span>
@@ -2301,29 +2289,20 @@ onBeforeUnmount(() => {
               :style="{ width: `${xboxValuePct}%`, ...cmpOrder(valueRank, 'xbox') }"
             />
           </div>
-          <div class="phpc-cmp__legend">
-            <span v-if="compareHasSteam" class="phpc-cmp__legend--steam"
-              :style="cmpOrder(valueRank, 'steam')"
-              ><i />Steam %{{ steamValuePct }}</span
-            >
-            <span v-if="compareHasEpic" class="phpc-cmp__legend--epic"
-              :style="cmpOrder(valueRank, 'epic')"
-              ><i />Epic %{{ epicValuePct }}</span
-            >
-            <span v-if="compareHasPsn" class="phpc-cmp__legend--psn"
-              :style="cmpOrder(valueRank, 'psn')"
-              ><i />PlayStation %{{ psnValuePct }}</span
-            >
-            <span v-if="compareHasXbox" class="phpc-cmp__legend--xbox"
-              :style="cmpOrder(valueRank, 'xbox')"
-              ><i />Xbox %{{ xboxValuePct }}</span
-            >
-          </div>
         </section>
 
         <section class="phpc-cmp__block">
           <div class="phpc-cmp__block-head">
-            <strong>{{ tx("panel.home.compareHours") }}</strong>
+            <div class="phpc-cmp__block-title">
+              <strong>{{ tx("panel.home.compareHours") }}</strong>
+              <span class="phpc-cmp__sum">
+                {{ tx("panel.home.compareTotal") }}
+                <b>
+                  {{ hoursCompareTotal.toLocaleString("tr-TR") }}
+                  {{ tx("panel.home.compareHoursUnit") }}
+                </b>
+              </span>
+            </div>
             <span class="phpc-cmp__leader" :data-lead="hoursLeader">
               {{ compareLeaderLabel(hoursLeader) }}
             </span>
@@ -2443,33 +2422,6 @@ onBeforeUnmount(() => {
               class="phpc-cmp__bar-nintendo"
               :style="{ width: `${nintendoHoursPct}%`, ...cmpOrder(hoursRank, 'nintendo') }"
             />
-          </div>
-          <div class="phpc-cmp__legend">
-            <span v-if="compareHasSteam" class="phpc-cmp__legend--steam"
-              :style="cmpOrder(hoursRank, 'steam')"
-              ><i />Steam %{{ steamHoursPct }}</span
-            >
-            <span v-if="compareHasEpic" class="phpc-cmp__legend--epic"
-              :style="cmpOrder(hoursRank, 'epic')"
-              ><i />Epic %{{ epicHoursPct }}</span
-            >
-            <strong class="phpc-cmp__total" :style="cmpTotalOrder">
-              <v-icon icon="mdi-clock-outline" size="14" />
-              {{ hoursCompareTotal.toLocaleString("tr-TR") }}
-              {{ tx("panel.home.compareHoursUnit") }}
-            </strong>
-            <span v-if="compareHasPsn" class="phpc-cmp__legend--psn"
-              :style="cmpOrder(hoursRank, 'psn')"
-              ><i />PlayStation %{{ psnHoursPct }}</span
-            >
-            <span v-if="compareHasXbox" class="phpc-cmp__legend--xbox"
-              :style="cmpOrder(hoursRank, 'xbox')"
-              ><i />Xbox %{{ xboxHoursPct }}</span
-            >
-            <span v-if="compareHasNintendo" class="phpc-cmp__legend--nintendo"
-              :style="cmpOrder(hoursRank, 'nintendo')"
-              ><i />Nintendo %{{ nintendoHoursPct }}</span
-            >
           </div>
         </section>
 
@@ -3912,6 +3864,26 @@ onBeforeUnmount(() => {
   gap: 0.3rem;
   color: var(--panel-text, #e2e8f0);
   font-weight: 850;
+}
+
+.phpc-cmp__block-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.35rem 0.75rem;
+}
+
+.phpc-cmp__sum {
+  font-size: 0.74rem;
+  font-weight: 650;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.phpc-cmp__sum b {
+  margin-left: 0.15rem;
+  color: var(--panel-text, #e2e8f0);
+  font-weight: 850;
+  font-variant-numeric: tabular-nums;
 }
 
 .phpc-cmp__hint {
