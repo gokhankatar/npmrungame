@@ -20,6 +20,7 @@ import {
 } from "~/utils/rankLifetime";
 import { computeRankPoints, RANK_VERSION } from "~/utils/rankScore";
 import { cacheDel, cacheKeys } from "./cache";
+import { RANK_DIRTY_COLL } from "./rankDirty";
 import { bootstrapPsnTokens, errText, psnTokenPatch } from "./discoverAchievementCron";
 import {
   adminConfig,
@@ -71,6 +72,8 @@ export type RankCronResult = {
   skipped?: "locked";
   eligible: number;
   due: number;
+  /** Bunlardan işaretli (yeni başarım / connector) olanlar */
+  dirty: number;
   computed: number;
   /** Bütçe yetmediği için sırası sonraki tura kalan */
   pending: number;
@@ -458,6 +461,7 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
     ok: false,
     eligible: 0,
     due: 0,
+    dirty: 0,
     computed: 0,
     pending: 0,
     incomplete: 0,
@@ -481,12 +485,16 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
     return finish();
   }
 
-  const [users, states, conns] = await Promise.all([
+  const [users, states, conns, dirty] = await Promise.all([
     fsList("registered_users", USER_RANK_FIELDS, cfg),
     fsList(SCAN_STATE_COLL, [], cfg),
     fsList("platform_connections", ["uid", "platform", "generation", "count"], cfg),
+    fsList(RANK_DIRTY_COLL, ["atMs"], cfg).catch(() => []),
   ]);
   const stateById = new Map(states.map((s) => [s.id, s.data]));
+  /** uid → son "puan değişmiş olabilir" işareti (yeni başarım / connector verisi) */
+  const dirtyAt = new Map(dirty.map((r) => [r.id, Number(r.data.atMs || 0)]));
+  const isDirty = (j: Job) => (dirtyAt.get(j.uid) || 0) > j.state.computedAt;
   const connGen = new Map<string, number>();
   for (const c of conns) {
     const uid = String(c.data.uid || "");
@@ -513,17 +521,24 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
 
   // Sırası gelenler: son sunucu hesabından RANK_EVERY_MS geçmiş ve oyuncu da
   // kendi panelinden yakın zamanda (aynı sürümle) hesaplamamış
+  // İşaretliler (yeni başarım / connector verisi) bu kurallara takılmaz ve önce gelir.
   const due = jobs
-    .filter((j) => started - j.state.computedAt >= RANK_EVERY_MS)
     .filter(
       (j) =>
-        !(
-          Number(j.d.playerRankVersion || 0) >= RANK_VERSION &&
-          started - Number(j.d.playerRankUpdatedAtMs || 0) < RANK_EVERY_MS
-        )
+        isDirty(j) ||
+        (started - j.state.computedAt >= RANK_EVERY_MS &&
+          !(
+            Number(j.d.playerRankVersion || 0) >= RANK_VERSION &&
+            started - Number(j.d.playerRankUpdatedAtMs || 0) < RANK_EVERY_MS
+          ))
     )
-    .sort((a, b) => a.state.computedAt - b.state.computedAt);
+    .sort(
+      (a, b) =>
+        Number(isDirty(b)) - Number(isDirty(a)) ||
+        a.state.computedAt - b.state.computedAt
+    );
   result.due = due.length;
+  result.dirty = due.filter(isDirty).length;
 
   let changed = false;
   let next = 0;

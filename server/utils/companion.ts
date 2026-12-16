@@ -14,6 +14,7 @@ import {
 import { buildSnapshotFromIngest } from "../../shared/platforms/ingest";
 import type { Platform, ProviderGame, Snapshot } from "../../shared/platforms/types";
 import { cacheDel, cacheKeys } from "./cache";
+import { markRankDirty } from "./rankDirty";
 import {
   type AchRow,
   existingAchievements,
@@ -289,6 +290,8 @@ export async function publishSnapshot(
     cfg
   ).catch(() => {});
   await cleanup(uid, platform, syncId, null, cfg).catch(() => {});
+  // Oynama süresi / başarım değişmiş olabilir → sıralama puanı kısa sürede yenilensin
+  await markRankDirty(uid, "companion_sync", cfg);
   if (platform === "epic") {
     // Akış yazımı senkronu bozmamalı: hata olursa yalnız loglanır
     await publishEpicFeed(uid, snapshot.records, cfg, now).catch((e) =>

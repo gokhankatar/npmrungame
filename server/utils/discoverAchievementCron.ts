@@ -40,6 +40,7 @@ import {
   type PsnStoredTokens,
 } from "./psnApi";
 import { resolveSteamAchievementIcon } from "./steamAchievementIcon";
+import { rankDirtyOp } from "./rankDirty";
 import { requireSteamApiKey, steamGet, steamHeaderUrl } from "./steamApi";
 import {
   fetchXboxAchievements,
@@ -672,6 +673,8 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         });
       }
       ops.push({ type: "set", path: `${SCAN_STATE_COLL}/${u.uid}`, data: next });
+      // Yeni başarım → sıralama puanı 2 saat beklemeden bir sonraki turda hesaplansın
+      if (merged.added > 0) ops.push(rankDirtyOp(u.uid, "achievement", now));
 
       try {
         await fsCommit(ops, cfg);
