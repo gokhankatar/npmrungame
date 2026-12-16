@@ -39,7 +39,40 @@ export type PlayerDetailProfile = {
   createdAtMs: number | null;
   /** Siteye en son girdiği an (lastSeenAt; yoksa son giriş) */
   lastSeenAtMs: number | null;
+  psnOnlineId: string | null;
+  xboxGamertag: string | null;
+  youtubeChannelId: string | null;
+  /** Connector (Epic / Nintendo) bağlantıları */
+  companions: Partial<
+    Record<"epic" | "nintendo", { count: number; lastSyncAtMs: number | null }>
+  >;
+  /** Keşfet sıralama puanı */
+  rankPoints: number | null;
+  /** Tahmini kütüphane değeri (TRY kuruş) */
+  libraryValueTryCents: number | null;
+  libraryValueParts: Partial<Record<"steam" | "psn" | "xbox" | "epic", number>>;
+  libraryValueUpdatedAtMs: number | null;
 };
+
+async function fetchCompanions(firestore: Firestore, uid: string) {
+  const out: PlayerDetailProfile["companions"] = {};
+  await Promise.all(
+    (["epic", "nintendo"] as const).map(async (p) => {
+      try {
+        const snap = await getDoc(doc(firestore, "platform_connections", `${uid}_${p}`));
+        if (!snap.exists()) return;
+        const c = snap.data() as Record<string, any>;
+        out[p] = {
+          count: Number(c.count) || 0,
+          lastSyncAtMs: Number(c.lastSyncAtMs) || null,
+        };
+      } catch {
+        /* okunamazsa gösterme */
+      }
+    })
+  );
+  return out;
+}
 
 export type PlayerListGame = {
   firestoreId: string;
@@ -118,6 +151,14 @@ export async function fetchPlayerProfile(
     email.split("@")[0] ||
     "Oyuncu";
   const rawSteam = String(data?.steamId || "").trim();
+  const rawYt = String(data?.youtubeChannelId || "").trim();
+  const companions = await fetchCompanions(firestore, uid);
+  const num = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
+  const lvParts: PlayerDetailProfile["libraryValueParts"] = {};
+  for (const k of ["steam", "psn", "xbox", "epic"] as const) {
+    const v = num(data?.libraryValueParts?.[k]);
+    if (v) lvParts[k] = v;
+  }
 
   return {
     uid,
@@ -133,6 +174,16 @@ export async function fetchPlayerProfile(
     yearlyGameGoal: resolveYearlyGameGoal(data?.yearlyGameGoal),
     createdAtMs: data ? createdAtMs(data) : null,
     lastSeenAtMs: data ? lastActiveAtMs(data) : null,
+    psnOnlineId: String(data?.psnOnlineId || "").trim() || null,
+    xboxGamertag:
+      String(data?.xboxGamertag || "").trim() ||
+      (String(data?.xboxXuid || "").trim() ? "Xbox" : null),
+    youtubeChannelId: rawYt.startsWith("UC") ? rawYt : null,
+    companions,
+    rankPoints: num(data?.playerRankPoints),
+    libraryValueTryCents: num(data?.libraryValueTryCents),
+    libraryValueParts: lvParts,
+    libraryValueUpdatedAtMs: num(data?.libraryValueUpdatedAtMs),
   };
 }
 

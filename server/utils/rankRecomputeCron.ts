@@ -35,6 +35,7 @@ import {
 import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "./psnApi";
 import { steamGet } from "./steamApi";
 import { fetchXboxTitleHistory, xboxSessionFromMsa } from "./xboxApi";
+import { computeLibraryValue, type LibraryValueInput } from "./libraryValueServer";
 
 const CRON_STATE_PATH = "ops/rank_cron";
 const SCAN_STATE_COLL = "rank_scan_state";
@@ -56,6 +57,16 @@ const RANK_EVERY_MS = Math.max(
 const STEAM_ACH_GAMES_MAX = 80;
 const STEAM_ACH_MIN_PLAY_MIN = 60;
 const STEAM_ACH_PARALLEL = 4;
+/** Kütüphane değeri (Keşfet "En Zengin Kütüphane") en fazla günde bir hesaplanır */
+const VALUE_EVERY_MS = 24 * 60 * 60 * 1000;
+
+function isoDurationHours(raw: unknown) {
+  const m = String(raw || "").trim().match(
+    /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i
+  );
+  if (!m) return 0;
+  return Number(m[1] || 0) * 24 + Number(m[2] || 0) + Number(m[3] || 0) / 60;
+}
 
 type SteamGameState = [playtimeMin: number, unlocked: number, complete: 0 | 1];
 type CompanionState = { gen: number; slice: RankPlatformSlice };
@@ -64,6 +75,8 @@ type RankScanState = {
   steam: Record<string, SteamGameState>;
   epic: CompanionState | null;
   nintendo: CompanionState | null;
+  /** Son sunucu kütüphane değeri hesabı (ms) */
+  valueAt: number;
   errors: Record<string, string>;
 };
 
@@ -91,6 +104,7 @@ function readState(raw: Record<string, any> | undefined): RankScanState {
     steam: d.steam && typeof d.steam === "object" ? d.steam : {},
     epic: comp(d.epic),
     nintendo: comp(d.nintendo),
+    valueAt: Number(d.valueAt) || 0,
     errors: {},
   };
 }
@@ -107,11 +121,18 @@ type AchRes = {
 async function steamSlice(
   steamId: string,
   prev: Record<string, SteamGameState>
-): Promise<{ slice: RankPlatformSlice; games: Record<string, SteamGameState> }> {
+): Promise<{
+  slice: RankPlatformSlice;
+  games: Record<string, SteamGameState>;
+  owned: Array<{ appid: number; playtimeMin: number }>;
+}> {
   const owned = await steamGet<OwnedRes>("/IPlayerService/GetOwnedGames/v0001/", {
     steamid: steamId,
     include_played_free_games: 1,
   });
+  const ownedList = (owned.response?.games || [])
+    .filter((g) => Number(g.appid) > 0)
+    .map((g) => ({ appid: Number(g.appid), playtimeMin: Number(g.playtime_forever || 0) }));
   const played = (owned.response?.games || []).filter(
     (g) => Number(g.appid) > 0 && Number(g.playtime_forever || 0) > 0
   );
@@ -161,7 +182,7 @@ async function steamSlice(
     slice.bronze += st[1];
     slice.platinum += st[2];
   }
-  return { slice, games };
+  return { slice, games, owned: ownedList };
 }
 
 // ---------------------------------------------------------------- PSN / Xbox
@@ -182,7 +203,7 @@ async function psnSlice(d: Record<string, any>) {
     tokens = { ...tokens, ...titles.refreshed };
     psnTokenPatch(titles.refreshed, tokenPatch);
   }
-  const played: Array<{ playDuration?: string | null }> = [];
+  const played: Array<{ name?: string; playDuration?: string | null }> = [];
   for (let offset = 0; offset < 1000; offset += 200) {
     const res = await fetchPsnPlayed(tokens, { limit: 200, offset });
     if (res.refreshed) {
@@ -193,7 +214,14 @@ async function psnSlice(d: Record<string, any>) {
     played.push(...page);
     if (page.length < 200) break;
   }
-  return { slice: psnLifetime(titles.data?.titles || [], played), tokenPatch };
+  return {
+    slice: psnLifetime(titles.data?.titles || [], played),
+    tokenPatch,
+    names: played.map((t) => ({
+      name: String(t.name || ""),
+      weight: isoDurationHours(t.playDuration),
+    })),
+  };
 }
 
 async function xboxSlice(d: Record<string, any>) {
@@ -211,7 +239,14 @@ async function xboxSlice(d: Record<string, any>) {
     tokenPatch.xboxTokenExpiresAt = bundle.refreshed.expiresAt;
   }
   const titles = await fetchXboxTitleHistory(bundle.session, 200);
-  return { slice: xboxLifetime(titles), tokenPatch };
+  return {
+    slice: xboxLifetime(titles),
+    tokenPatch,
+    names: titles.map((t) => ({
+      name: String(t.name || ""),
+      weight: Number(t.minutesPlayed) || 0,
+    })),
+  };
 }
 
 // ---------------------------------------------------------------- Epic / Nintendo
@@ -281,6 +316,7 @@ const USER_RANK_FIELDS = [
   "playerRankPoints",
   "playerRankUpdatedAtMs",
   "playerRankVersion",
+  "libraryValueUpdatedAtMs",
 ];
 
 function buildJob(
@@ -310,6 +346,8 @@ type JobResult = {
   /** Yazılan puan; eksik veri / 0 puan → null (eskisi kalır) */
   points: number | null;
   incomplete: boolean;
+  /** Kütüphane değeri yazıldı mı */
+  valueWritten: boolean;
   errors: string[];
 };
 
@@ -321,6 +359,10 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   const slices: RankPlatformSlice[] = [];
   const tokenPatch: Record<string, unknown> = {};
   let incomplete = false;
+  // Panel de (Özet açılınca) yazıyor; ikisinden en yenisi 24 saati geçtiyse hesapla
+  const valueDue =
+    now - Math.max(j.state.valueAt, Number(j.d.libraryValueUpdatedAtMs || 0)) >= VALUE_EVERY_MS;
+  const valueInput: LibraryValueInput = {};
 
   const tasks: Array<[string, () => Promise<void>]> = [];
   if (j.steamId) {
@@ -328,6 +370,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     tasks.push(["steam", async () => {
       const r = await steamSlice(sid, j.state.steam);
       st.steam = r.games;
+      valueInput.steam = r.owned;
       slices.push(r.slice);
     }]);
   }
@@ -335,6 +378,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     tasks.push(["psn", async () => {
       const r = await psnSlice(j.d);
       Object.assign(tokenPatch, r.tokenPatch);
+      valueInput.psn = r.names;
       slices.push(r.slice);
     }]);
   }
@@ -342,6 +386,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     tasks.push(["xbox", async () => {
       const r = await xboxSlice(j.d);
       Object.assign(tokenPatch, r.tokenPatch);
+      valueInput.xbox = r.names;
       slices.push(r.slice);
     }]);
   }
@@ -352,6 +397,13 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
       const r = await companionSlice(j.uid, plat, gen, j.state[plat], cfg);
       st[plat] = r;
       slices.push(r.slice);
+      if (plat === "epic" && valueDue) {
+        const docs = await fsList(`user_platform_games/${j.uid}/epic`, ["title", "playtimeSeconds"], cfg);
+        valueInput.epic = docs.map((x) => ({
+          name: String((x.data as any)?.title || ""),
+          weight: Number((x.data as any)?.playtimeSeconds) || 0,
+        }));
+      }
     }]);
   }
 
@@ -382,6 +434,25 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     }
   }
 
+  // Kütüphane değeri: tüm platform verisi geldiyse; hata puanı etkilemez
+  let valueWritten = false;
+  if (valueDue && !incomplete) {
+    try {
+      const v = await computeLibraryValue(valueInput);
+      st.valueAt = now;
+      if (v.total > 0) {
+        Object.assign(userPatch, {
+          libraryValueTryCents: v.total,
+          libraryValueParts: v.parts,
+          libraryValueUpdatedAtMs: now,
+        });
+        valueWritten = true;
+      }
+    } catch (e: any) {
+      errors.push(`value:${j.uid}:${errText(e)}`);
+    }
+  }
+
   const ops: WriteOp[] = [];
   const mask = Object.keys(userPatch);
   if (mask.length) {
@@ -399,8 +470,9 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   } catch (e: any) {
     errors.push(`write:${j.uid}:${errText(e)}`);
     points = null;
+    valueWritten = false;
   }
-  return { points, incomplete, errors };
+  return { points, incomplete, valueWritten, errors };
 }
 
 // ---------------------------------------------------------------- kendi puanı
@@ -447,7 +519,9 @@ export async function computeRankForUser(uid: string): Promise<SelfRankResult> {
   if (r.errors.length) {
     console.warn("[rank/me]", r.errors.slice(0, 3).join(" | ").slice(0, 300));
   }
-  if (r.points != null) await cacheDel(cacheKeys.discoverHome()).catch(() => {});
+  if (r.points != null || r.valueWritten) {
+    await cacheDel(cacheKeys.discoverHome()).catch(() => {});
+  }
   return { ok: true, points: r.points ?? current, incomplete: r.incomplete };
 }
 
@@ -553,6 +627,7 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
           result.computed += 1;
           changed = true;
         }
+        if (r.valueWritten) changed = true;
       }
     })
   );

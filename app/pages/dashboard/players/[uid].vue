@@ -23,6 +23,7 @@ import {
   writeRoleChangeNotification,
 } from "~/utils/friendSocial";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 definePageMeta({
   layout: "panel",
@@ -188,6 +189,100 @@ function formatSeen(ms: number | null) {
 function isRecentlySeen(ms: number | null) {
   return !!ms && Date.now() - ms < 15 * 60_000;
 }
+
+type PlatformTile = {
+  key: string;
+  icon: string;
+  label: string;
+  account: string;
+  sub: string;
+  href?: string;
+};
+
+/** Oyuncunun bağladığı platformlar (hesap adı + kısa bilgi) */
+const platformTiles = computed<PlatformTile[]>(() => {
+  const p = profile.value;
+  if (!p) return [];
+  const out: PlatformTile[] = [];
+  if (p.steamId) {
+    out.push({
+      key: "steam",
+      icon: "mdi-steam",
+      label: "Steam",
+      account: steamSummary.value?.personaname || "Steam hesabı",
+      sub: steamOwnedCount.value
+        ? `${steamOwnedCount.value} oyun`
+        : steamLoading.value
+          ? "Yükleniyor…"
+          : "Bağlı",
+      href: `https://steamcommunity.com/profiles/${p.steamId}`,
+    });
+  }
+  if (p.psnOnlineId) {
+    out.push({
+      key: "psn",
+      icon: "mdi-sony-playstation",
+      label: "PlayStation",
+      account: p.psnOnlineId,
+      sub: "Bağlı",
+    });
+  }
+  if (p.xboxGamertag) {
+    out.push({
+      key: "xbox",
+      icon: "mdi-microsoft-xbox",
+      label: "Xbox",
+      account: p.xboxGamertag,
+      sub: "Bağlı",
+    });
+  }
+  for (const k of ["epic", "nintendo"] as const) {
+    const c = p.companions[k];
+    if (!c) continue;
+    const sync = c.lastSyncAtMs ? ` · senk. ${formatSeen(c.lastSyncAtMs)}` : "";
+    out.push({
+      key: k,
+      icon: k === "epic" ? EPIC_GAMES_ICON : "mdi-nintendo-switch",
+      label: k === "epic" ? "Epic Games" : "Nintendo",
+      account: "Connector",
+      sub: `${c.count} oyun${sync}`,
+    });
+  }
+  if (p.youtubeChannelId) {
+    out.push({
+      key: "youtube",
+      icon: "mdi-youtube",
+      label: "YouTube",
+      account: "Kanal bağlı",
+      sub: "Bağlı",
+      href: `https://www.youtube.com/channel/${p.youtubeChannelId}`,
+    });
+  }
+  return out;
+});
+
+const PART_LABELS: Record<string, string> = {
+  steam: "Steam",
+  psn: "PlayStation",
+  xbox: "Xbox",
+  epic: "Epic",
+};
+
+function formatTry(cents: number | null) {
+  if (cents == null) return "—";
+  return new Intl.NumberFormat("tr-TR", {
+    style: "currency",
+    currency: "TRY",
+    maximumFractionDigits: 0,
+  }).format(cents / 100);
+}
+
+const libraryParts = computed(() =>
+  Object.entries(profile.value?.libraryValueParts || {})
+    .filter(([, v]) => (v || 0) > 0)
+    .sort((a, b) => (b[1] || 0) - (a[1] || 0))
+    .map(([k, v]) => ({ key: k, label: PART_LABELS[k] || k, text: formatTry(v || 0) }))
+);
 
 function formatJoined(ms: number | null) {
   if (ms == null) return "—";
@@ -377,11 +472,6 @@ watch(activeTab, (tab) => {
               <i aria-hidden="true" />
               Son aktiflik: {{ formatSeen(profile.lastSeenAtMs) }}
             </span>
-            <span v-if="profile.steamId">·</span>
-            <span v-if="profile.steamId" class="player-detail__steam-pill">
-              <v-icon icon="mdi-steam" size="14" />
-              {{ steamSummary?.personaname || "Steam bağlı" }}
-            </span>
           </p>
           <p
             v-if="steamSummary?.gameextrainfo"
@@ -402,6 +492,78 @@ watch(activeTab, (tab) => {
           </div>
         </div>
       </header>
+
+      <section class="player-detail__plats" aria-labelledby="player-plats-title">
+        <div class="player-detail__plats-head">
+          <h2 id="player-plats-title">Bağlı platformlar</h2>
+          <span>{{ platformTiles.length }}</span>
+        </div>
+        <div class="player-detail__plats-grid">
+          <component
+            :is="t.href ? 'a' : 'div'"
+            v-for="t in platformTiles"
+            :key="t.key"
+            class="player-detail__plat"
+            :data-p="t.key"
+            :href="t.href"
+            :target="t.href ? '_blank' : undefined"
+            :rel="t.href ? 'noopener noreferrer' : undefined"
+          >
+            <span class="player-detail__plat-ic">
+              <v-icon :icon="t.icon" size="20" />
+            </span>
+            <span class="player-detail__plat-copy">
+              <small>{{ t.label }}</small>
+              <strong>{{ t.account }}</strong>
+              <em>{{ t.sub }}</em>
+            </span>
+            <v-icon
+              v-if="t.href"
+              icon="mdi-open-in-new"
+              size="14"
+              class="player-detail__plat-ext"
+            />
+          </component>
+          <p v-if="!platformTiles.length" class="player-detail__plats-empty">
+            Henüz hiçbir platform bağlamamış.
+          </p>
+        </div>
+
+        <div class="player-detail__kpis">
+          <div class="player-detail__kpi" data-k="rank">
+            <v-icon icon="mdi-trophy-outline" size="18" />
+            <div>
+              <small>Keşfet puanı</small>
+              <strong>{{
+                profile.rankPoints != null
+                  ? profile.rankPoints.toLocaleString("tr-TR")
+                  : "—"
+              }}</strong>
+            </div>
+          </div>
+          <div
+            class="player-detail__kpi"
+            data-k="value"
+            :title="
+              profile.libraryValueUpdatedAtMs
+                ? 'Güncellendi: ' +
+                  new Date(profile.libraryValueUpdatedAtMs).toLocaleString('tr-TR')
+                : ''
+            "
+          >
+            <v-icon icon="mdi-cash-multiple" size="18" />
+            <div class="min-w-0">
+              <small>Kütüphane değeri</small>
+              <strong>{{ formatTry(profile.libraryValueTryCents) }}</strong>
+              <span v-if="libraryParts.length" class="player-detail__kpi-parts">
+                <span v-for="lp in libraryParts" :key="lp.key">
+                  {{ lp.label }} {{ lp.text }}
+                </span>
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <section
         v-if="!profile.isOwner"
@@ -665,6 +827,178 @@ watch(activeTab, (tab) => {
     rgba(105, 240, 174, 0.1) 0%,
     rgba(0, 0, 0, 0.4) 55%
   );
+}
+
+.player-detail__plats {
+  margin: 0 0 1rem;
+  padding: 1rem 1.1rem 1.1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
+  background: var(--panel-card, #0c1220);
+}
+
+.player-detail__plats-head {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.player-detail__plats-head h2 {
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  color: var(--panel-text, #e8eef7);
+}
+
+.player-detail__plats-head span {
+  min-width: 1.4rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.7rem;
+  font-weight: 800;
+  text-align: center;
+  color: #69f0ae;
+  background: rgba(105, 240, 174, 0.12);
+}
+
+.player-detail__plats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(13.5rem, 1fr));
+  gap: 0.6rem;
+}
+
+.player-detail__plat {
+  --pc: 148 163 184;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgb(var(--pc) / 0.28);
+  background: linear-gradient(135deg, rgb(var(--pc) / 0.14), rgb(var(--pc) / 0.03) 70%);
+  color: inherit;
+  text-decoration: none;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+a.player-detail__plat:hover {
+  transform: translateY(-1px);
+  border-color: rgb(var(--pc) / 0.6);
+}
+
+.player-detail__plat[data-p="steam"] { --pc: 102 192 244; }
+.player-detail__plat[data-p="psn"] { --pc: 59 130 246; }
+.player-detail__plat[data-p="xbox"] { --pc: 34 197 94; }
+.player-detail__plat[data-p="epic"] { --pc: 226 232 240; }
+.player-detail__plat[data-p="nintendo"] { --pc: 239 68 68; }
+.player-detail__plat[data-p="youtube"] { --pc: 248 113 113; }
+
+.player-detail__plat-ic {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+  color: rgb(var(--pc));
+  background: rgb(var(--pc) / 0.16);
+}
+
+.player-detail__plat-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.player-detail__plat-copy small {
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgb(var(--pc));
+}
+
+.player-detail__plat-copy strong {
+  overflow: hidden;
+  font-size: 0.88rem;
+  font-weight: 800;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--panel-text, #e8eef7);
+}
+
+.player-detail__plat-copy em {
+  font-size: 0.72rem;
+  font-style: normal;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.player-detail__plat-ext {
+  position: absolute;
+  top: 0.55rem;
+  right: 0.55rem;
+  opacity: 0.45;
+}
+
+.player-detail__plats-empty {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.player-detail__kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+}
+
+.player-detail__kpi {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
+  padding: 0.6rem 0.75rem;
+  border-radius: 0.8rem;
+  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.player-detail__kpi > .v-icon {
+  margin-top: 0.15rem;
+  color: #fbbf24;
+}
+
+.player-detail__kpi[data-k="value"] > .v-icon {
+  color: #69f0ae;
+}
+
+.player-detail__kpi small {
+  display: block;
+  font-size: 0.66rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.player-detail__kpi strong {
+  display: block;
+  font-size: 1.05rem;
+  font-weight: 850;
+  color: var(--panel-text, #e8eef7);
+}
+
+.player-detail__kpi-parts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.6rem;
+  margin-top: 0.15rem;
+  font-size: 0.7rem;
+  color: var(--panel-muted, #94a3b8);
 }
 
 .player-detail__role-card {
