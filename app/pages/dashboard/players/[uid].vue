@@ -375,7 +375,7 @@ watch(activeTab, (tab) => {
               :title="profile.lastSeenAtMs ? new Date(profile.lastSeenAtMs).toLocaleString('tr-TR') : ''"
             >
               <i aria-hidden="true" />
-              Son görülme: {{ formatSeen(profile.lastSeenAtMs) }}
+              Son aktiflik: {{ formatSeen(profile.lastSeenAtMs) }}
             </span>
             <span v-if="profile.steamId">·</span>
             <span v-if="profile.steamId" class="player-detail__steam-pill">

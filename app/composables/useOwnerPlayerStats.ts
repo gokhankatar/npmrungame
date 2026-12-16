@@ -107,14 +107,15 @@ function createdAtMs(data: Record<string, any>): number | null {
 }
 
 export function lastActiveAtMs(data: Record<string, any>): number | null {
-  return (
-    // lastSeenAt: siteyi her açışta (10 dk'da bir) yazılır — en güncel bilgi
-    firestoreMs(data.lastSeenAt) ??
-    firestoreMs(data.lastLoginAt) ??
-    firestoreMs(data.lastSignInTime) ??
-    firestoreMs(data.updatedAt) ??
-    null
-  );
+  // lastSeenAt siteyi her açışta (10 dk'da bir) yazılır; eski kayıtlarda yok.
+  // Hangisi en yeniyse onu al (lastLoginAt sadece yeniden girişte güncellenir).
+  const times = [
+    firestoreMs(data.lastSeenAt),
+    firestoreMs(data.lastLoginAt),
+    firestoreMs(data.lastSignInTime),
+    firestoreMs(data.updatedAt),
+  ].filter((t): t is number => typeof t === "number" && t > 0);
+  return times.length ? Math.max(...times) : null;
 }
 
 function normalizePlayerEmail(email: string) {
