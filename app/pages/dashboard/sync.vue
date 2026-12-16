@@ -180,29 +180,6 @@ const STATUS_ICON: Record<ConnectorSyncLogEntry["status"], string> = {
   error: "mdi-alert-outline",
 };
 
-/** Günlükte gün başlıkları: Bugün / Dün / tarih */
-function dayKey(ms: number) {
-  const d = new Date(ms);
-  return `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
-}
-function dayLabel(ms: number) {
-  const today = new Date(now.value);
-  const y = new Date(now.value - 86_400_000);
-  const k = dayKey(ms);
-  if (k === dayKey(today.getTime())) return tx("panel.sync.today");
-  if (k === dayKey(y.getTime())) return tx("panel.sync.yesterday");
-  return new Date(ms).toLocaleDateString(intl(), {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
-function timeOf(ms: number) {
-  return new Date(ms).toLocaleTimeString(intl(), {
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
 /** Günlük satırının açıklaması: "37 oyun · tüm başarımlar ve oynama saatleri tarandı…" */
 function rowDetail(platform: ConnectorSyncPlatform, e: ConnectorSyncLogEntry) {
   const scope = tx(
@@ -214,19 +191,6 @@ function rowDetail(platform: ConnectorSyncPlatform, e: ConnectorSyncLogEntry) {
   return e.count != null
     ? `${tx("panel.sync.rowGames").replace("{n}", String(e.count))} · ${tail}`
     : tail.charAt(0).toLocaleUpperCase(intl()) + tail.slice(1);
-}
-function groupedEntries(entries: ConnectorSyncLogEntry[]) {
-  const out: Array<{ key: string; label: string; rows: ConnectorSyncLogEntry[] }> = [];
-  for (const e of entries) {
-    const key = dayKey(e.atMs);
-    let g = out[out.length - 1];
-    if (!g || g.key !== key) {
-      g = { key, label: dayLabel(e.atMs), rows: [] };
-      out.push(g);
-    }
-    g.rows.push(e);
-  }
-  return out;
 }
 
 const localHas = (p: ConnectorSyncPlatform) =>
@@ -444,15 +408,10 @@ async function syncNow(p: LinkedInfo) {
           {{ tx("panel.sync.logTitle").replace("{p}", PLAT_META[p.platform].name) }}
         </h2>
         <div class="sy-log__days">
-          <div
-            v-for="g in groupedEntries(p.entries)"
-            :key="g.key"
-            class="sy-log__day"
-          >
-            <h3>{{ g.label }}</h3>
+          <div class="sy-log__day">
             <ul>
               <li
-                v-for="e in g.rows"
+                v-for="e in p.entries"
                 :key="`${e.atMs}-${e.status}`"
                 class="sy-row"
                 :data-status="e.status"
@@ -469,7 +428,7 @@ async function syncNow(p: LinkedInfo) {
                 </div>
                 <div class="sy-row__side">
                   <time class="sy-row__time" :datetime="new Date(e.atMs).toISOString()">
-                    {{ timeOf(e.atMs) }}
+                    {{ absolute(e.atMs) }}
                   </time>
                   <span v-if="e.trigger" class="sy-row__tag">
                     {{ tx(`panel.sync.trigger.${e.trigger}`) }}
