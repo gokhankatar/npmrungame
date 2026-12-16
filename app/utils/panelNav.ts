@@ -143,13 +143,6 @@ export const panelNavItems: PanelNavItem[] = [
     noQuickAccess: true,
     children: [
       {
-        title: "Senkronizasyonlar",
-        titleKey: "panel.nav.sync",
-        to: "/dashboard/sync",
-        icon: "mdi-sync",
-        connectorOnly: true,
-      },
-      {
         title: "Dashboard",
         titleKey: "panel.nav.players",
         to: "/dashboard/players",
@@ -204,6 +197,13 @@ export const panelNavItems: PanelNavItem[] = [
         to: "/dashboard/traffic",
         icon: "mdi-chart-line",
         seniorAccess: true,
+      },
+      {
+        title: "Senkronizasyonlar",
+        titleKey: "panel.nav.sync",
+        to: "/dashboard/sync",
+        icon: "mdi-sync",
+        connectorOnly: true,
       },
     ],
   },

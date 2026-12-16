@@ -410,7 +410,10 @@ async function syncNow(p: LinkedInfo) {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  max-width: 1100px;
+  width: 100%;
+  max-width: 72rem;
+  margin: 0 auto;
+  padding: 0.5rem 0.25rem 2rem;
 }
 .sy__head {
   display: flex;
