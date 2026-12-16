@@ -998,6 +998,21 @@ onMounted(() => {
   gap: 0.1rem;
 }
 
+/* Sil / okundu ikonları yalnız kartın üzerine gelince (dokunmatikte hep açık) */
+@media (hover: hover) {
+  .ncenter__icons {
+    opacity: 0;
+    transform: translateY(2px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+  }
+
+  .ncenter__item:hover .ncenter__icons,
+  .ncenter__item:focus-within .ncenter__icons {
+    opacity: 1;
+    transform: none;
+  }
+}
+
 .ncenter__item[data-type="friend_live"]::after {
   content: "";
   position: absolute;
