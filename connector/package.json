@@ -8,7 +8,7 @@
   "license": "UNLICENSED",
   "scripts": {
     "start": "electron .",
-    "test": "node --test test/",
+    "test": "node --test \"test/*.test.js\"",
     "fetch-legendary": "node scripts/fetch-legendary.mjs",
     "dist": "npm run fetch-legendary && electron-builder --win --publish never",
     "release": "npm run fetch-legendary && electron-builder --win --publish always"
