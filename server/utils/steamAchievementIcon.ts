@@ -1,8 +1,17 @@
+import { fixSteamCommunityIcon } from "../../app/utils/lastAchievement";
+
 /**
  * Steam GetSchemaForGame icon URL’lerini normalize eder.
  * Yayıncı genelde 64–256px yükler; API ayrı “hi-res” boyutu vermez —
  * schema’daki dosya zaten eldeki en iyi çözünürlük.
+ *
+ * Eski `cdn.*.steamstatic.com/steamcommunity/public/images/apps/` yolu yeni
+ * oyunlarda 404 döner; `shared.cloudflare.steamstatic.com/community_assets/`
+ * hem eski hem yeni oyunlarda çalışır.
  */
+const COMMUNITY_ASSETS =
+  "https://shared.cloudflare.steamstatic.com/community_assets/images/apps";
+
 export function resolveSteamAchievementIcon(
   appId: string | number,
   rawIcon?: string | null
@@ -10,27 +19,9 @@ export function resolveSteamAchievementIcon(
   const v = String(rawIcon || "").trim();
   if (!v) return null;
 
+  if (/^https?:\/\//i.test(v)) return fixSteamCommunityIcon(v);
+
   const id = String(appId || "").trim();
-  let url = v;
-  if (!/^https?:\/\//i.test(url)) {
-    if (!/^\d+$/.test(id)) return null;
-    url = `https://cdn.cloudflare.steamstatic.com/steamcommunity/public/images/apps/${id}/${v}`;
-  }
-
-  // Eski akamai host → güncel CDN (aynı dosya, daha tutarlı)
-  url = url
-    .replace(
-      /^https?:\/\/steamcdn-a\.akamaihd\.net\//i,
-      "https://cdn.cloudflare.steamstatic.com/"
-    )
-    .replace(
-      /^https?:\/\/cdn\.akamai\.steamstatic\.com\//i,
-      "https://cdn.cloudflare.steamstatic.com/"
-    )
-    .replace(
-      /^https?:\/\/steamuserimages-a\.akamaihd\.net\//i,
-      "https://cdn.cloudflare.steamstatic.com/"
-    );
-
-  return url;
+  if (!/^\d+$/.test(id)) return null;
+  return `${COMMUNITY_ASSETS}/${id}/${v}`;
 }

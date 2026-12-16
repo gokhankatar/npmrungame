@@ -13,7 +13,15 @@ import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 const props = defineProps<{
   item: DiscoverFeedItem;
   index?: number;
+  /** true: link değil düz kart (örn. profil sayfasındaki son başarım) */
+  plain?: boolean;
 }>();
+
+const NuxtLinkComp = resolveComponent("NuxtLink");
+const rowTag = computed(() => (props.plain ? "div" : NuxtLinkComp));
+const rowLink = computed(() =>
+  props.plain ? {} : { to: `/oyuncu/${props.item.uid}` }
+);
 
 const coverFailIndex = ref(0);
 
@@ -106,9 +114,10 @@ const achTitle = computed(
 
 <template>
   <!-- PSN — profildeki kupa kartı (madalya paneli + cümle) -->
-  <NuxtLink
+  <component
+    :is="rowTag"
     v-if="isAchievement && platform === 'psn'"
-    :to="`/oyuncu/${item.uid}`"
+    v-bind="rowLink"
     class="dff-psn"
     :data-medal="item.trophyType || 'bronze'"
     :style="{
@@ -138,17 +147,16 @@ const achTitle = computed(
       <div class="dff-psn__body">
         <p class="dff-psn__line">
           <img
-            v-if="item.photoURL"
+            v-if="!plain && item.photoURL"
             :src="item.photoURL"
             alt=""
             class="dff-psn__av"
           />
-          <span v-else class="dff-psn__av dff-psn__av--fb">{{
+          <span v-else-if="!plain" class="dff-psn__av dff-psn__av--fb">{{
             item.displayName.slice(0, 1)
           }}</span>
           <span>
-            <strong>{{ item.displayName }}</strong>
-            {{ " " }}
+            <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
             <em>{{ item.gameName }}</em>
             oyununda bu
             <template v-if="medal">
@@ -190,11 +198,12 @@ const achTitle = computed(
       </p>
       <p v-else class="dff-psn__side-desc">{{ item.gameName }}</p>
     </aside>
-  </NuxtLink>
+  </component>
 
-  <NuxtLink
+  <component
+    :is="rowTag"
     v-else-if="isAchievement && platform === 'xbox'"
-    :to="`/oyuncu/${item.uid}`"
+    v-bind="rowLink"
     class="dff-toast dff-toast--xbox"
     :style="{ '--i': index ?? 0 }"
   >
@@ -219,18 +228,17 @@ const achTitle = computed(
     <div class="dff-toast__body">
       <div class="dff-toast__who">
         <img
-          v-if="item.photoURL"
+          v-if="!plain && item.photoURL"
           :src="item.photoURL"
           alt=""
           class="dff-toast__av"
         />
-        <span v-else class="dff-toast__av dff-toast__av--fb">{{
+        <span v-else-if="!plain" class="dff-toast__av dff-toast__av--fb">{{
           item.displayName.slice(0, 1)
         }}</span>
         <div class="dff-toast__copy">
           <p class="dff-toast__line">
-            <strong>{{ item.displayName }}</strong>
-            {{ " " }}
+            <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
             <em>{{ item.gameName }}</em>
             oyununda
             <b>{{ achTitle }}</b>
@@ -260,11 +268,12 @@ const achTitle = computed(
       />
       <em>{{ item.gamerscore }}</em>
     </span>
-  </NuxtLink>
+  </component>
 
-  <NuxtLink
+  <component
+    :is="rowTag"
     v-else-if="isAchievement && platform === 'steam'"
-    :to="`/oyuncu/${item.uid}`"
+    v-bind="rowLink"
     class="dff-steam"
     :style="{ '--i': index ?? 0 }"
   >
@@ -293,18 +302,17 @@ const achTitle = computed(
     <div class="dff-steam__body">
       <div class="dff-steam__who">
         <img
-          v-if="item.photoURL"
+          v-if="!plain && item.photoURL"
           :src="item.photoURL"
           alt=""
           class="dff-steam__av"
         />
-        <span v-else class="dff-steam__av dff-steam__av--fb">{{
+        <span v-else-if="!plain" class="dff-steam__av dff-steam__av--fb">{{
           item.displayName.slice(0, 1)
         }}</span>
         <div class="dff-steam__copy">
           <p class="dff-steam__line">
-            <strong>{{ item.displayName }}</strong>
-            {{ " " }}
+            <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
             <em>{{ item.gameName }}</em>
             oyununda
             <b>{{ achTitle }}</b>
@@ -322,11 +330,12 @@ const achTitle = computed(
         </div>
       </div>
     </div>
-  </NuxtLink>
+  </component>
 
-  <NuxtLink
+  <component
+    :is="rowTag"
     v-else-if="isAchievement && platform === 'epic'"
-    :to="`/oyuncu/${item.uid}`"
+    v-bind="rowLink"
     class="dff-epic"
     :style="{ '--i': index ?? 0 }"
   >
@@ -351,18 +360,17 @@ const achTitle = computed(
     <div class="dff-epic__body">
       <div class="dff-epic__who">
         <img
-          v-if="item.photoURL"
+          v-if="!plain && item.photoURL"
           :src="item.photoURL"
           alt=""
           class="dff-epic__av"
         />
-        <span v-else class="dff-epic__av dff-epic__av--fb">{{
+        <span v-else-if="!plain" class="dff-epic__av dff-epic__av--fb">{{
           item.displayName.slice(0, 1)
         }}</span>
         <div class="dff-epic__copy">
           <p class="dff-epic__line">
-            <strong>{{ item.displayName }}</strong>
-            {{ " " }}
+            <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
             <em>{{ item.gameName }}</em>
             oyununda
             <b>{{ achTitle }}</b>
@@ -384,11 +392,12 @@ const achTitle = computed(
       <v-icon icon="mdi-trophy" size="14" />
       {{ item.xp }} XP
     </span>
-  </NuxtLink>
+  </component>
 
-  <NuxtLink
+  <component
+    :is="rowTag"
     v-else-if="isAchievement"
-    :to="`/oyuncu/${item.uid}`"
+    v-bind="rowLink"
     class="dff-psn"
     data-medal="bronze"
     :style="{ '--i': index ?? 0, '--medal': '#fbbf24' }"
@@ -410,17 +419,16 @@ const achTitle = computed(
       <div class="dff-psn__body">
         <p class="dff-psn__line">
           <img
-            v-if="item.photoURL"
+            v-if="!plain && item.photoURL"
             :src="item.photoURL"
             alt=""
             class="dff-psn__av"
           />
-          <span v-else class="dff-psn__av dff-psn__av--fb">{{
+          <span v-else-if="!plain" class="dff-psn__av dff-psn__av--fb">{{
             item.displayName.slice(0, 1)
           }}</span>
           <span>
-            <strong>{{ item.displayName }}</strong>
-            {{ " " }}
+            <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
             <em>{{ item.gameName }}</em>
             oyununda
             <b>{{ achTitle }}</b>
@@ -429,12 +437,13 @@ const achTitle = computed(
         </p>
       </div>
     </div>
-  </NuxtLink>
+  </component>
 
   <!-- Diğer akış satırları -->
-  <NuxtLink
+  <component
+    :is="rowTag"
     v-else
-    :to="`/oyuncu/${item.uid}`"
+    v-bind="rowLink"
     class="dff-row"
     :data-type="item.type"
     :data-plat="platform || undefined"
@@ -511,7 +520,7 @@ const achTitle = computed(
     >
       <v-icon :icon="thumbIcon" size="22" />
     </span>
-  </NuxtLink>
+  </component>
 </template>
 
 <style scoped>

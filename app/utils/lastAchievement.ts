@@ -71,6 +71,18 @@ export function trophyTypeColor(t: PsnTrophyType | null | undefined): string {
   return "#fbbf24";
 }
 
+/**
+ * Steam başarım ikonları eski `/steamcommunity/public/images/apps/` yolundan
+ * yeni oyunlarda (örn. PoE 2) 404 döner; `community_assets` yolu hem eski hem
+ * yeni oyunlarda çalışır. Firestore'da eski yolla kayıtlı ikonları da düzeltir.
+ */
+export function fixSteamCommunityIcon(url: string): string {
+  return url.replace(
+    /^https?:\/\/(?:cdn\.cloudflare\.steamstatic\.com|cdn\.akamai\.steamstatic\.com|steamcdn-a\.akamaihd\.net|shared\.(?:cloudflare|akamai|fastly)\.steamstatic\.com)\/steamcommunity\/public\/images\/apps\//i,
+    "https://shared.cloudflare.steamstatic.com/community_assets/images/apps/"
+  );
+}
+
 export function parseLastAchievement(raw: unknown): LastAchievement | null {
   if (!raw || typeof raw !== "object") return null;
   const o = raw as Record<string, unknown>;
@@ -109,7 +121,7 @@ export function parseLastAchievement(raw: unknown): LastAchievement | null {
     platform,
     name,
     description: o.description != null ? String(o.description) : null,
-    icon: o.icon != null ? String(o.icon) : null,
+    icon: o.icon != null ? fixSteamCommunityIcon(String(o.icon)) : null,
     gameName,
     gameId: String(o.gameId || "").trim(),
     unlockedAt,

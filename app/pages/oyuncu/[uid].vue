@@ -26,11 +26,11 @@ import {
   writeFriendRequest,
 } from "~/utils/friendSocial";
 import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
+import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
+import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import {
   parseLastAchievement,
-  trophyTypeColor,
   type LastAchievement,
-  type PsnTrophyType,
 } from "~/utils/lastAchievement";
 
 definePageMeta({
@@ -247,13 +247,33 @@ function formatAchWhen(iso: string | null | undefined) {
   });
 }
 
-function lastAchMedalLabel(t: PsnTrophyType | null | undefined) {
-  if (t === "platinum") return tx("panel.psn.trophyPlatinum");
-  if (t === "gold") return tx("panel.psn.trophyGold");
-  if (t === "silver") return tx("panel.psn.trophySilver");
-  if (t === "bronze") return tx("panel.psn.trophyBronze");
-  return "Kazanıldı";
-}
+/** Son başarım — Keşfet akışındaki platforma özel kartla aynı tasarım */
+const lastAchFeedItem = computed<DiscoverFeedItem | null>(() => {
+  const p = profile.value;
+  const ach = p?.lastAchievement;
+  if (!p || !ach) return null;
+  const atMs = Date.parse(ach.unlockedAt);
+  const num = (n: unknown) =>
+    n != null && Number.isFinite(Number(n)) ? Number(n) : null;
+  return {
+    id: `ach-${p.uid}-last`,
+    type: "achievement",
+    uid: p.uid,
+    displayName: p.displayName,
+    photoURL: p.photoURL,
+    gameName: ach.gameName,
+    platform: ach.platform,
+    achievementName: ach.name,
+    achievementDescription: ach.description || null,
+    trophyType: ach.trophyType || null,
+    rarityPercent: num(ach.rarityPercent),
+    gamerscore: num(ach.gamerscore),
+    xp: num(ach.xp),
+    cover: ach.icon || null,
+    coverCandidates: ach.icon ? [ach.icon] : [],
+    atMs: Number.isFinite(atMs) ? atMs : Date.now(),
+  };
+});
 
 const steamNowCoverCandidates = computed(() => {
   const id = steamNowAppId.value;
@@ -1124,123 +1144,11 @@ watch(
         </section>
 
         <section
-          v-if="profile.lastAchievement"
+          v-if="lastAchFeedItem"
           class="oprof__section oprof__last-ach"
         >
           <h2>En son kazandığı başarım</h2>
-          <article
-            class="oprof__last-ach-card"
-            :data-plat="profile.lastAchievement.platform"
-            :data-medal="profile.lastAchievement.trophyType || undefined"
-            :style="
-              profile.lastAchievement.trophyType
-                ? {
-                    '--ach-accent': trophyTypeColor(
-                      profile.lastAchievement.trophyType
-                    ),
-                  }
-                : undefined
-            "
-          >
-            <div class="oprof__last-ach-main">
-              <img
-                v-if="profile.lastAchievement.icon"
-                :src="profile.lastAchievement.icon"
-                alt=""
-                class="oprof__last-ach-icon"
-                referrerpolicy="no-referrer"
-              />
-              <span
-                v-else
-                class="oprof__last-ach-icon oprof__last-ach-icon--fb"
-                aria-hidden="true"
-              >
-                <v-icon icon="mdi-trophy" size="26" />
-              </span>
-              <div class="oprof__last-ach-body">
-                <div class="oprof__last-ach-title-row">
-                  <strong>{{ profile.lastAchievement.name }}</strong>
-                  <v-icon
-                    icon="mdi-check-circle"
-                    size="18"
-                    color="#69f0ae"
-                  />
-                </div>
-                <div class="oprof__last-ach-meta">
-                  <span
-                    v-if="profile.lastAchievement.trophyType"
-                    class="oprof__last-ach-medal"
-                    :style="{
-                      color: trophyTypeColor(
-                        profile.lastAchievement.trophyType
-                      ),
-                    }"
-                  >
-                    <v-icon icon="mdi-trophy" size="14" />
-                    {{
-                      lastAchMedalLabel(profile.lastAchievement.trophyType)
-                    }}
-                  </span>
-                  <span class="oprof__last-ach-plat">
-                    <v-icon
-                      :icon="
-                        profile.lastAchievement.platform === 'steam'
-                          ? 'mdi-steam'
-                          : profile.lastAchievement.platform === 'psn'
-                            ? 'mdi-sony-playstation'
-                            : 'mdi-microsoft-xbox'
-                      "
-                      size="14"
-                    />
-                    {{
-                      profile.lastAchievement.platform === "steam"
-                        ? "Steam"
-                        : profile.lastAchievement.platform === "psn"
-                          ? "PlayStation"
-                          : "Xbox"
-                    }}
-                  </span>
-                  <span class="oprof__last-ach-game">{{
-                    profile.lastAchievement.gameName
-                  }}</span>
-                </div>
-                <time
-                  class="oprof__last-ach-when"
-                  :datetime="profile.lastAchievement.unlockedAt"
-                >
-                  <v-icon icon="mdi-calendar-check" size="13" />
-                  {{
-                    new Date(
-                      profile.lastAchievement.unlockedAt
-                    ).toLocaleString("tr-TR", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })
-                  }}
-                </time>
-              </div>
-            </div>
-            <aside class="oprof__last-ach-side" aria-label="Başarım detayı">
-              <div class="oprof__last-ach-side-medal">
-                <v-icon icon="mdi-trophy" size="22" />
-                <em>{{
-                  lastAchMedalLabel(profile.lastAchievement.trophyType)
-                }}</em>
-              </div>
-              <p
-                v-if="profile.lastAchievement.description"
-                class="oprof__last-ach-side-desc"
-              >
-                {{ profile.lastAchievement.description }}
-              </p>
-              <p v-else class="oprof__last-ach-side-desc">
-                {{ profile.lastAchievement.gameName }}
-              </p>
-            </aside>
-          </article>
+          <DiscoverFeedRow :item="lastAchFeedItem!" plain />
         </section>
 
         <section
@@ -1975,194 +1883,6 @@ watch(
   color: var(--muted);
   font-size: 0.86rem;
   font-weight: 650;
-}
-
-.oprof__last-ach-card {
-  --ach-accent: #fbbf24;
-  --ach-soft: rgba(251, 191, 36, 0.22);
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0;
-  overflow: hidden;
-  border-radius: 1rem;
-  border: 1px solid color-mix(in srgb, var(--ach-accent) 32%, var(--line));
-  background:
-    linear-gradient(
-      105deg,
-      color-mix(in srgb, var(--panel-card, #101824) 92%, transparent) 0%,
-      color-mix(in srgb, var(--ach-accent) 8%, transparent) 100%
-    );
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ach-accent) 12%, transparent);
-}
-
-.oprof__last-ach-card[data-plat="steam"] {
-  --ach-accent: #66c0f4;
-  --ach-soft: rgba(102, 192, 244, 0.22);
-}
-
-.oprof__last-ach-card[data-plat="psn"] {
-  --ach-accent: #5eb3ff;
-  --ach-soft: rgba(0, 112, 209, 0.22);
-}
-
-.oprof__last-ach-card[data-plat="xbox"] {
-  --ach-accent: #34d399;
-  --ach-soft: rgba(52, 211, 153, 0.22);
-}
-
-@media (min-width: 560px) {
-  .oprof__last-ach-card {
-    grid-template-columns: minmax(0, 1.2fr) minmax(7.5rem, 0.8fr);
-  }
-}
-
-.oprof__last-ach-main {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: 0.85rem;
-  align-items: start;
-  padding: 0.95rem 1rem;
-  min-width: 0;
-}
-
-.oprof__last-ach-icon {
-  width: 4rem;
-  height: 4rem;
-  border-radius: 0.8rem;
-  object-fit: cover;
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  background: color-mix(in srgb, var(--panel-card, #0a0f18) 90%, #000);
-}
-
-.oprof__last-ach-icon--fb {
-  display: grid;
-  place-items: center;
-  color: var(--ach-accent);
-  background: color-mix(in srgb, var(--ach-accent) 14%, transparent);
-}
-
-.oprof__last-ach-body {
-  min-width: 0;
-}
-
-.oprof__last-ach-title-row {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.45rem;
-}
-
-.oprof__last-ach-title-row strong {
-  display: block;
-  font-size: 1rem;
-  font-weight: 850;
-  letter-spacing: -0.02em;
-  line-height: 1.25;
-  color: var(--ink);
-}
-
-.oprof__last-ach-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 0.22rem;
-  margin-top: 0.4rem;
-}
-
-.oprof__last-ach-medal {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  font-size: 0.78rem;
-  font-weight: 850;
-}
-
-.oprof__last-ach-plat {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  font-size: 0.72rem;
-  font-weight: 750;
-  color: var(--muted);
-}
-
-.oprof__last-ach-card[data-plat="psn"]:not([data-medal]) .oprof__last-ach-plat {
-  color: var(--ach-accent);
-  font-size: 0.78rem;
-  font-weight: 850;
-}
-
-.oprof__last-ach-game {
-  font-size: 0.78rem;
-  font-weight: 700;
-  color: var(--muted);
-  line-height: 1.3;
-}
-
-.oprof__last-ach-when {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  margin-top: 0.4rem;
-  font-size: 0.72rem;
-  font-weight: 750;
-  color: #69f0ae;
-}
-
-.oprof__last-ach-side {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 0.45rem;
-  padding: 0.9rem 1rem;
-  border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent);
-  background:
-    repeating-linear-gradient(
-      -32deg,
-      transparent,
-      transparent 7px,
-      color-mix(in srgb, var(--ach-accent) 9%, transparent) 7px,
-      color-mix(in srgb, var(--ach-accent) 9%, transparent) 14px
-    ),
-    linear-gradient(
-      180deg,
-      color-mix(in srgb, var(--ach-accent) 14%, transparent) 0%,
-      color-mix(in srgb, var(--panel-card, #0c121a) 55%, transparent) 100%
-    );
-  min-width: 0;
-}
-
-@media (min-width: 560px) {
-  .oprof__last-ach-side {
-    border-top: 0;
-    border-left: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  }
-}
-
-.oprof__last-ach-side-medal {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  color: var(--ach-accent);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-}
-
-.oprof__last-ach-side-medal em {
-  font-style: normal;
-  font-size: 0.92rem;
-}
-
-.oprof__last-ach-side-desc {
-  margin: 0;
-  color: var(--ink);
-  font-size: 0.8rem;
-  font-weight: 650;
-  line-height: 1.4;
-  opacity: 0.88;
-  display: -webkit-box;
-  -webkit-line-clamp: 4;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
 }
 
 .oprof__ach-progress {
