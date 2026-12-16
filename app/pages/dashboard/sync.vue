@@ -10,7 +10,9 @@ import {
 } from "~/composables/useConnectorSync";
 import {
   compareVersions,
+  forgetConnectorLocalState,
   pingConnectorLocal,
+  requestConnectorLocalSyncAll,
   requestConnectorLocalSync,
   requestConnectorLocalUpdate,
   type ConnectorLocalHealth,
@@ -45,6 +47,8 @@ let clock: ReturnType<typeof setInterval> | null = null;
 onMounted(async () => {
   clock = setInterval(() => (now.value = Date.now()), 30_000);
   await sync.load(true);
+  // Bu sayfada her açılışta gerçekten yokla (Connector sonradan açılmış olabilir)
+  forgetConnectorLocalState();
   const [health, latest] = await Promise.all([
     pingConnectorLocal(900),
     $fetch<{ version: string | null }>("/api/connector/latest").catch(() => null),
@@ -53,6 +57,49 @@ onMounted(async () => {
   latestVersion.value = latest?.version || null;
   localChecked.value = true;
 });
+
+/* ── Tümünü senkronla (Connector açık ve güncelse) ── */
+const syncingAll = ref(false);
+const canSyncAll = computed(
+  () => !!local.value?.ok && !!local.value.canSyncAll && !outdated.value,
+);
+
+async function syncAll() {
+  notice.value = "";
+  syncingAll.value = true;
+  try {
+    const before = new Map(
+      sync.linked.value.map((x) => [x.platform, lastRunMs(x) || 0]),
+    );
+    const res = await requestConnectorLocalSyncAll();
+    if (!res) {
+      notice.value = tx("panel.sync.localUnavailable");
+      return;
+    }
+    if (res.skipped) {
+      notice.value = tx(
+        res.reason === "busy" ? "panel.sync.busy" : "panel.sync.cooldown",
+      );
+      return;
+    }
+    // Platformlar sırayla senkronlanır; hepsi günlüğe düşene kadar izle (~4 dk)
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 3000));
+      await sync.load(true);
+      const done = sync.linked.value.every(
+        (x) => (lastRunMs(x) || 0) > (before.get(x.platform) || 0),
+      );
+      if (done) {
+        notice.value = tx("panel.sync.allDone");
+        return;
+      }
+    }
+    notice.value = tx("panel.sync.slow");
+  } finally {
+    syncingAll.value = false;
+    now.value = Date.now();
+  }
+}
 
 /* ── Connector sürümü ── */
 const latestVersion = ref<string | null>(null);
@@ -236,6 +283,17 @@ async function syncNow(p: LinkedInfo) {
       <div>
         <PanelPageTitle :text="tx('panel.sync.title')" />
       </div>
+      <div class="sy__head-actions">
+      <button
+        v-if="canSyncAll"
+        type="button"
+        class="sy__btn sy__btn--accent"
+        :disabled="syncingAll || !!syncingPlat"
+        @click="syncAll"
+      >
+        <v-icon icon="mdi-sync" size="18" :class="{ sy__spin: syncingAll }" />
+        {{ syncingAll ? tx("panel.sync.syncing") : tx("panel.sync.syncAll") }}
+      </button>
       <button
         type="button"
         class="sy__btn"
@@ -249,6 +307,7 @@ async function syncNow(p: LinkedInfo) {
         />
         {{ tx("panel.sync.refresh") }}
       </button>
+      </div>
     </header>
 
     <p v-if="notice" class="sy__notice" role="status">{{ notice }}</p>
@@ -459,6 +518,11 @@ async function syncNow(p: LinkedInfo) {
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+}
+.sy__head-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 .sy__btn {
   display: inline-flex;

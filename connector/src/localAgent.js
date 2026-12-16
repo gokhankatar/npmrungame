@@ -68,6 +68,7 @@ function send(res, status, body) {
  * @param {{
  *   getSnapshot: () => Promise<object>,
  *   runSync: (platform?: string) => Promise<void>,
+ *   runSyncAll?: () => Promise<void>,
  *   isBusy: () => boolean,
  *   requestUpdate?: () => { ok: boolean, state: string },
  *   getUpdateState?: () => { state: string, version: string },
@@ -100,6 +101,7 @@ function startLocalAgent(api) {
           lastSyncAtMs: snap.lastSyncAtMs || 0,
           // Panel bu alanı görünce "Güncelle" butonunu tek tıkla çalıştırır
           canUpdate: !!api.requestUpdate,
+          canSyncAll: !!api.runSyncAll,
           update: api.getUpdateState ? api.getUpdateState() : null,
         });
         return;
@@ -107,10 +109,12 @@ function startLocalAgent(api) {
 
       if (req.method === "POST" && path === "/sync") {
         const body = (await readJson(req)) || {};
+        // "all": bağlı tüm platformlar sırayla (0.2.3+)
+        const wantsAll = body.platform === "all" && !!api.runSyncAll;
         const platform = ["epic", "nintendo"].includes(body.platform)
           ? body.platform
           : undefined;
-        const key = platform || "_all";
+        const key = wantsAll ? "_every" : platform || "_all";
         const now = Date.now();
         const prev = lastPageSyncAt[key] || 0;
         if (now - prev < PAGE_SYNC_MIN_MS) {
@@ -129,9 +133,13 @@ function startLocalAgent(api) {
         lastPageSyncAt[key] = now;
         // Hemen dön; senkron arka planda (Epic uzun sürebilir)
         setImmediate(() => {
-          void api.runSync(platform).catch(() => {});
+          void (wantsAll ? api.runSyncAll() : api.runSync(platform)).catch(() => {});
         });
-        send(res, 202, { ok: true, started: true, platform: platform || null });
+        send(res, 202, {
+          ok: true,
+          started: true,
+          platform: wantsAll ? "all" : platform || null,
+        });
         return;
       }
 

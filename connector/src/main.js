@@ -270,6 +270,25 @@ function createTray() {
 }
 
 /** opts.manual=false: otomatik zamanlayıcı (değişiklik yoksa gönderim atlanır) */
+/**
+ * Bağlı ve oturumu açık tüm platformları sırayla senkronlar.
+ * force=false: yalnızca süresi gelenler (otomatik zamanlayıcı).
+ */
+async function syncPlatforms({ force = false, manual = false } = {}) {
+  if (view.busy) return;
+  const all = await core.loadAll();
+  for (const [plat, slot] of Object.entries(all.platforms || {})) {
+    const every = SYNC_EVERY_MS[plat] || SYNC_EVERY_MS.nintendo;
+    if (!force && Date.now() - (slot.lastSyncAtMs || 0) < every) continue;
+    if (plat === "epic") {
+      if (!(await core.isEpicLoggedIn())) continue;
+    } else if (plat === "nintendo") {
+      if (!(await core.isNintendoLoggedIn())) continue;
+    } else continue;
+    await runSync(plat, { manual });
+  }
+}
+
 async function runSync(platform, opts = { manual: true }) {
   if (view.busy) return { ok: false, reason: "busy" };
   view.busy = true;
@@ -572,24 +591,14 @@ if (!app.requestSingleInstanceLock()) {
     startLocalAgent({
       getSnapshot: () => snapshot(),
       runSync: (platform) => runSync(platform),
+      runSyncAll: () => syncPlatforms({ force: true, manual: true }),
       isBusy: () => !!view.busy,
       requestUpdate: () => requestUpdate(),
       getUpdateState: () => ({ state: update.state, version: update.version }),
     });
 
     const tick = async () => {
-      const all = await core.loadAll();
-      if (view.busy) return;
-      for (const [plat, slot] of Object.entries(all.platforms || {})) {
-        const every = SYNC_EVERY_MS[plat] || SYNC_EVERY_MS.nintendo;
-        if (!forceSyncAll && Date.now() - (slot.lastSyncAtMs || 0) < every) continue;
-        if (plat === "epic") {
-          if (!(await core.isEpicLoggedIn())) continue;
-        } else if (plat === "nintendo") {
-          if (!(await core.isNintendoLoggedIn())) continue;
-        } else continue;
-        await runSync(plat, { manual: false });
-      }
+      await syncPlatforms({ force: forceSyncAll, manual: false });
       forceSyncAll = false;
     };
     setTimeout(() => void tick(), 15_000);
