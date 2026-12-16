@@ -24,7 +24,8 @@ export type FriendNotifType =
   | "friend_accepted"
   | "role_manager"
   | "role_senior"
-  | "role_user";
+  | "role_user"
+  | "friend_live";
 
 export type FriendNotification = {
   id: string;
@@ -37,6 +38,9 @@ export type FriendNotification = {
   isTest?: boolean;
   /** İstek yanıtlandıysa (kabul edildi) butonlar gösterilmez */
   resolved?: "accepted";
+  /** friend_live: oynamaya başladığı oyun + platform */
+  game?: string;
+  platform?: "steam" | "psn" | "xbox";
 };
 
 export type FriendSocialRow = {
@@ -204,7 +208,8 @@ export function useFriendInbox() {
             type !== "friend_accepted" &&
             type !== "role_manager" &&
             type !== "role_senior" &&
-            type !== "role_user"
+            type !== "role_user" &&
+            type !== "friend_live"
           ) {
             continue;
           }
@@ -223,6 +228,11 @@ export function useFriendInbox() {
             createdAtMs,
             isTest: Boolean(data.isTest),
             resolved: data.resolved === "accepted" ? "accepted" : undefined,
+            game: data.game ? String(data.game) : undefined,
+            platform:
+              data.platform === "psn" || data.platform === "xbox" || data.platform === "steam"
+                ? data.platform
+                : undefined,
           });
         }
       }

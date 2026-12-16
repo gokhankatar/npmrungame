@@ -220,6 +220,14 @@ const whenFull = (ms: number) =>
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.roleUser") }}
               </p>
+              <p v-else-if="n.type === 'friend_live'" class="pnb__live">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.friendLive") }}
+                <NuxtLink :to="`/oyuncu/${n.fromUid}`" class="pnb__live-game">
+                  <span class="pnb__live-dot" aria-hidden="true" />
+                  {{ n.game }}
+                </NuxtLink>
+              </p>
               <p v-else>
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.friendAccepted") }}
@@ -546,6 +554,35 @@ const whenFull = (ms: number) =>
   background: color-mix(in srgb, var(--panel-accent, #69f0ae) 16%, transparent);
   color: var(--panel-accent, #69f0ae);
   font-weight: 800;
+}
+
+.pnb__live-game {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.15rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-weight: 800;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  text-decoration: none;
+}
+
+.pnb__live-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  animation: pnb-live-pulse 1.6s ease-out infinite;
+}
+
+@keyframes pnb-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+  70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
 }
 
 .pnb__body p {

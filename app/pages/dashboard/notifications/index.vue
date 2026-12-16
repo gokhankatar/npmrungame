@@ -248,6 +248,13 @@ onMounted(() => {
               <template v-else-if="n.type === 'role_user'">
                 {{ tx("panel.notify.roleUser") }}
               </template>
+              <template v-else-if="n.type === 'friend_live'">
+                {{ tx("panel.notify.friendLive") }}
+                <NuxtLink :to="`/oyuncu/${n.fromUid}`" class="ncenter__live-game">
+                  <span class="ncenter__live-dot" aria-hidden="true" />
+                  {{ n.game }}
+                </NuxtLink>
+              </template>
               <template v-else>
                 {{ tx("panel.notify.friendAccepted") }}
               </template>
@@ -633,6 +640,35 @@ onMounted(() => {
     0 0 0 3px rgba(59, 130, 246, 0.22),
     0 0 0 2px var(--panel-card, #0c1220);
   pointer-events: none;
+}
+
+.ncenter__live-game {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin-left: 0.15rem;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-weight: 800;
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+  text-decoration: none;
+}
+
+.ncenter__live-dot {
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #ef4444;
+  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
+  animation: ncenter-live-pulse 1.6s ease-out infinite;
+}
+
+@keyframes ncenter-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
+  70% { box-shadow: 0 0 0 6px rgba(239, 68, 68, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
 }
 
 .ncenter__row {

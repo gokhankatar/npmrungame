@@ -41,6 +41,7 @@ import {
 } from "./psnApi";
 import { resolveSteamAchievementIcon } from "./steamAchievementIcon";
 import { rankDirtyOp } from "./rankDirty";
+import { type LiveNotifyResult, runLiveFriendNotify } from "./liveFriendNotify";
 import { requireSteamApiKey, steamGet, steamHeaderUrl } from "./steamApi";
 import {
   fetchXboxAchievements,
@@ -94,6 +95,8 @@ export type DiscoverAchCronResult = {
   newAchievements: number;
   usersUpdated: number;
   platformErrors: number;
+  /** Arkadaş canlı oyuna girdi bildirimleri */
+  live?: LiveNotifyResult;
   errors: string[];
   durationMs: number;
 };
@@ -579,6 +582,15 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         "xboxTokenExpiresAt",
         "recentAchievements",
         "lastAchievement",
+        // canlı bildirim (liveFriendNotify)
+        "livePresence",
+        "discoverShowLive",
+        "firstName",
+        "lastName",
+        "displayName",
+        "username",
+        "avatarUrl",
+        "photoURL",
       ],
       cfg
     ),
@@ -607,8 +619,9 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
     .filter((u) => started - u.state.probeAt >= PROBE_MIN_INTERVAL_MS)
     .sort((a, b) => a.state.probeAt - b.state.probeAt);
 
+  // Tüm Steam bağlı oyuncular: hem başarım yoklaması hem canlı bildirimi kullanır
   const nowPlaying = await steamNowPlaying(
-    queue.map((u) => u.steamId).filter((x): x is string => !!x)
+    eligible.map((u) => u.steamId).filter((x): x is string => !!x)
   );
 
   let invalidateHome = false;
@@ -690,6 +703,12 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
 
   result.pending = Math.max(0, queue.length - result.probed);
   result.ok = true;
+
+  try {
+    result.live = await runLiveFriendNotify(users, nowPlaying, cfg);
+  } catch (e: any) {
+    errors.push(`live:${errText(e)}`);
+  }
 
   if (invalidateHome) {
     // Sonraki Keşfet isteği taze recentAchievements ile kurulsun

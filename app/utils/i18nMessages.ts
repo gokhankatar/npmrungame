@@ -106,6 +106,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.notify.roleSenior":
       "seni üst yönetici yaptı — yönetici yetkilerine ek olarak site trafiğini de görebilirsin",
     "panel.notify.roleUser": "yönetici rolünü kaldırdı",
+    "panel.notify.friendLive": "şu an canlıda oynuyor:",
     "panel.notify.accept": "Kabul et",
     "panel.notify.decline": "Reddet",
     "panel.notify.dismiss": "Kapat",
@@ -1723,6 +1724,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.notify.roleSenior":
       "made you a senior manager — manager privileges plus site traffic access",
     "panel.notify.roleUser": "removed your manager role",
+    "panel.notify.friendLive": "is playing live now:",
     "panel.notify.accept": "Accept",
     "panel.notify.decline": "Decline",
     "panel.notify.dismiss": "Dismiss",
