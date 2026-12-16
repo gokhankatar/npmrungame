@@ -320,7 +320,44 @@ const bannerHoursRaw = useCountUp(
   computed(() => totalPlaytimeMin.value / 60),
   { duration: 1100 }
 );
-const bannerPlat = useCountUp(computed(() => platinumCount.value));
+/*
+ * Platin sayısı başarım taraması bitince kesinleşir (birkaç saniye).
+ * Bu arada 0 görünmesin: son bilinen değeri (localStorage) hemen göster,
+ * o da yoksa sayı yerine iskelet göster; tarama bitince gerçek değere kayar.
+ */
+const PLAT_CACHE_KEY = "npmrungame.steam.platCount.";
+const cachedPlat = ref<number | null>(null);
+watch(
+  steamId,
+  (id) => {
+    if (!import.meta.client || !id) return;
+    const raw = localStorage.getItem(PLAT_CACHE_KEY + id);
+    const n = raw == null ? NaN : Number(raw);
+    cachedPlat.value = Number.isFinite(n) && n >= 0 ? n : null;
+  },
+  { immediate: true },
+);
+watch([platinumCount, progressScanning], ([n, scanning]) => {
+  if (!import.meta.client || !steamId.value || scanning) return;
+  if (!Object.keys(progressByApp.value).length) return;
+  localStorage.setItem(PLAT_CACHE_KEY + steamId.value, String(n));
+  cachedPlat.value = n;
+});
+const platPending = computed(
+  () =>
+    (progressScanning.value || !Object.keys(progressByApp.value).length) &&
+    platinumCount.value < (cachedPlat.value ?? 0),
+);
+const platTarget = computed(() =>
+  platPending.value ? (cachedPlat.value ?? 0) : platinumCount.value,
+);
+const platUnknown = computed(
+  () =>
+    cachedPlat.value == null &&
+    platinumCount.value === 0 &&
+    (progressScanning.value || !Object.keys(progressByApp.value).length),
+);
+const bannerPlat = useCountUp(platTarget);
 const numLocale = computed(() => (locale.value === "en" ? "en-US" : "tr-TR"));
 const fmtInt = (n: number) =>
   Math.round(n).toLocaleString(numLocale.value);
@@ -996,7 +1033,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
             </div>
             <div class="steam-banner__stat steam-banner__stat--plat">
               <v-icon icon="mdi-trophy" size="16" class="steam-banner__stat-ico" />
-              <span class="steam-banner__stat-n">{{ fmtInt(bannerPlat) }}</span>
+              <span
+                v-if="platUnknown"
+                class="steam-banner__stat-n steam-banner__stat-skel"
+                aria-label="Yükleniyor"
+              />
+              <span v-else class="steam-banner__stat-n">{{ fmtInt(bannerPlat) }}</span>
               <span class="steam-banner__stat-l">{{ tx("panel.steam.platinum") }}</span>
             </div>
           </div>
@@ -1771,6 +1813,33 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   backdrop-filter: blur(14px);
   text-align: center;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+.steam-banner__stat-skel {
+  width: 1.6rem;
+  height: 1.7rem;
+  margin: 0 auto;
+  border-radius: 0.45rem;
+  background: linear-gradient(
+    90deg,
+    rgba(245, 215, 110, 0.12) 0%,
+    rgba(245, 215, 110, 0.32) 50%,
+    rgba(245, 215, 110, 0.12) 100%
+  );
+  background-size: 200% 100%;
+  animation: steam-stat-skel 1.2s ease-in-out infinite;
+}
+@keyframes steam-stat-skel {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .steam-banner__stat-skel {
+    animation: none;
+  }
 }
 .steam-banner__stat-n {
   display: block;

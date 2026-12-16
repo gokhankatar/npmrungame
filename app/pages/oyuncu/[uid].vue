@@ -129,6 +129,17 @@ const platformTab = ref<PlatformTab>("steam");
 const steamLoading = ref(false);
 /** Steam son başarımları yükleniyor (iskelet kart için) */
 const steamAchLoading = ref(false);
+/** Steam sekmesinde son başarımlar henüz gelmedi (önceden bilinen tek kayıt olabilir) */
+const steamAchPending = computed(
+  () =>
+    platformTab.value === "steam" &&
+    !!profile.value?.steamId &&
+    (steamLoading.value || steamAchLoading.value),
+);
+/** Mevcut kayıtlarla birlikte en az 6 kartlık alan dolsun */
+const steamAchSkelCount = computed(() =>
+  Math.max(2, 6 - visibleAchievements.value.length),
+);
 const steamNowPlaying = ref<string | null>(null);
 const steamNowAppId = ref<string | null>(null);
 const steamPersona = ref<string | null>(null);
@@ -1303,30 +1314,9 @@ watch(
         </section>
 
         <section
-          v-if="
-            platformTab === 'steam' &&
-            !visibleAchievements.length &&
-            (steamAchLoading || steamLoading)
-          "
+          v-if="visibleAchievements.length || steamAchPending"
           class="oprof__section"
-          aria-busy="true"
-          aria-label="Başarımlar yükleniyor"
-        >
-          <h2>Son başarımlar</h2>
-          <div class="oprof__achs">
-            <div v-for="n in 4" :key="n" class="oprof__ach oprof__ach--skel">
-              <span class="oprof__skel oprof__skel--cover" />
-              <div class="oprof__ach-body">
-                <span class="oprof__skel oprof__skel--line" />
-                <span class="oprof__skel oprof__skel--line oprof__skel--short" />
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <section
-          v-if="visibleAchievements.length"
-          class="oprof__section"
+          :aria-busy="steamAchPending"
         >
           <h2>
             {{
@@ -1382,6 +1372,21 @@ watch(
                 <p>{{ a.subtitle }}</p>
               </div>
             </article>
+            <!-- Steam son başarımları gelene kadar yer tutucular -->
+            <template v-if="steamAchPending">
+              <div
+                v-for="n in steamAchSkelCount"
+                :key="`ach-skel-${n}`"
+                class="oprof__ach oprof__ach--skel"
+                aria-hidden="true"
+              >
+                <span class="oprof__skel oprof__skel--cover" />
+                <div class="oprof__ach-body">
+                  <span class="oprof__skel oprof__skel--line" />
+                  <span class="oprof__skel oprof__skel--line oprof__skel--short" />
+                </div>
+              </div>
+            </template>
           </div>
         </section>
 
