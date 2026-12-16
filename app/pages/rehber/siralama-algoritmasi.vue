@@ -12,10 +12,10 @@ definePageMeta({
 useSeoMeta({
   title: "Sıralama algoritması nasıl çalışır? | npmrungame",
   description:
-    "Keşfet’teki “En İyi Oyuncular” sıralaması nasıl hesaplanır: platin, başarım, platform çarpanı, oynama saati ve oyun sayısı — puan formülü ve örnekler.",
+    "Keşfet’teki “En İyi Oyuncular” sıralaması nasıl hesaplanır: tüm zamanlar platin, toplam oynama saati ve platform çeşitliliği — puan formülü ve örnekler.",
   ogTitle: "Sıralama algoritması nasıl çalışır? | npmrungame",
   ogDescription:
-    "En İyi Oyuncular puanı: platin en değerli, başarımlar ve çoklu platform çarpan alır.",
+    "En İyi Oyuncular puanı: önce platin, sonra toplam saat, sonra platform çeşitliliği — tüm zamanlar.",
 });
 
 const fmt = (n: number) => n.toLocaleString("tr-TR");
@@ -23,76 +23,76 @@ const fmt = (n: number) => n.toLocaleString("tr-TR");
 const weights = [
   {
     icon: "mdi-trophy",
-    name: "Platin / %100 başarım",
+    name: "1. Platin / %100 oyun",
     value: `${W.platinum} puan`,
-    note: "Her platin kupa ve Steam’de %100 bitirilen her oyun — tüm zamanlar, sadece bu yıl değil. En yüksek ağırlık bu.",
+    note: "Her PlayStation platini ve Steam, Xbox, Epic’te %100 bitirilen her oyun — tüm zamanlar. En yüksek ağırlık bu.",
     tone: "gold",
   },
   {
-    icon: "mdi-medal",
-    name: "Altın kupa",
-    value: `${W.gold} puan`,
-    note: "PlayStation altın kupaları.",
-    tone: "",
-  },
-  {
-    icon: "mdi-medal-outline",
-    name: "Gümüş kupa",
-    value: `${W.silver} puan`,
-    note: "PlayStation gümüş kupaları.",
-    tone: "",
-  },
-  {
-    icon: "mdi-star-circle-outline",
-    name: "Bronz kupa + Steam başarımı",
-    value: `${W.bronze} puan`,
-    note: "Bronz kupalar, Steam ve Epic’te açılan her başarım.",
-    tone: "",
-  },
-  {
     icon: "mdi-clock-outline",
-    name: "Oynama süresi",
-    value: `saat × ${W.hour}`,
-    note: `En fazla ${W.hoursCap} puan (≈ ${Math.round(W.hoursCap / W.hour)} saat). Sadece saat basarak zirveye çıkılmaz.`,
+    name: "2. Toplam oynama süresi",
+    value: `${W.hourCoef} × √saat`,
+    note: `Tüm platformlardaki saatlerin toplamı, tüm zamanlar. Tavan yok ama artış yavaşlar: 100 sa → ${Math.round(W.hourCoef * 10)}, 1.000 sa → ${Math.round(W.hourCoef * Math.sqrt(1000))}, 4.000 sa → ${Math.round(W.hourCoef * Math.sqrt(4000))} puan.`,
+    tone: "",
+  },
+  {
+    icon: "mdi-view-grid-plus-outline",
+    name: "3a. Platform çeşitliliği",
+    value: `platform × ${W.platform}`,
+    note: "Oyun oynadığın her platform (Steam, PlayStation, Xbox, Epic, Nintendo). En fazla 5 platform.",
     tone: "",
   },
   {
     icon: "mdi-gamepad-variant-outline",
-    name: "Oynanan oyun sayısı",
-    value: `oyun × ${W.game}`,
-    note: `En fazla ${W.gamesCap} puan (≈ ${Math.round(W.gamesCap / W.game)} oyun).`,
+    name: "3b. Oynanan oyun sayısı",
+    value: `${W.gamesCoef} × √oyun`,
+    note: `Tüm platformlarda oynadığın oyunlar. 25 oyun → ${W.gamesCoef * 5}, 100 oyun → ${W.gamesCoef * 10} puan.`,
+    tone: "",
+  },
+  {
+    icon: "mdi-star-circle-outline",
+    name: "3c. Başarımlar",
+    value: `${W.achCoef} × √başarım`,
+    note: `Altın kupa ${W.achGold}, gümüş ${W.achSilver}, bronz ve Steam / Xbox / Epic başarımı ${W.achBronze} sayılır; toplamın karekökü alınır.`,
     tone: "",
   },
 ] as const;
 
-const multipliers = [
-  { platforms: "1 platform", mult: W.platformMultiplier[1], hint: "Tek platform (Steam / PSN / Xbox / Epic / Nintendo)" },
-  { platforms: "2 platform", mult: W.platformMultiplier[2], hint: "Örn. Steam + Nintendo" },
-  { platforms: "3 platform", mult: W.platformMultiplier[3], hint: "Örn. Steam + PSN + Xbox" },
-  { platforms: "4 platform", mult: W.platformMultiplier[4], hint: "Örn. + Epic" },
-  { platforms: "5 platform", mult: W.platformMultiplier[5], hint: "Steam + PSN + Xbox + Epic + Nintendo" },
-] as const;
+const diversity = [1, 2, 3, 4, 5].map((p) => ({
+  platforms: `${p} platform`,
+  pts: p * W.platform,
+  hint:
+    p === 1
+      ? "Tek platform"
+      : p === 5
+        ? "Steam + PSN + Xbox + Epic + Nintendo"
+        : p === 2
+          ? "Örn. Steam + PlayStation"
+          : p === 3
+            ? "Örn. Steam + PSN + Xbox"
+            : "Örn. + Epic",
+}));
 
 const examples: { title: string; text: string; stats: RankStats }[] = [
   {
     title: "Saat canavarı",
-    text: "Tek platform, çok saat, platin yok.",
-    stats: { platinum: 0, gold: 0, silver: 0, bronze: 120, hours: 1400, games: 40, platforms: 1 },
+    text: "Tek platform, 4.000 saat, platin yok.",
+    stats: { platinum: 0, gold: 0, silver: 0, bronze: 600, hours: 4000, games: 60, platforms: 1 },
   },
   {
     title: "Platin avcısı",
-    text: "Orta saat ama 12 platin ve bol başarım.",
-    stats: { platinum: 12, gold: 40, silver: 60, bronze: 300, hours: 400, games: 35, platforms: 1 },
+    text: "Orta saat ama 20 platin ve bol kupa.",
+    stats: { platinum: 20, gold: 120, silver: 300, bronze: 1200, hours: 800, games: 70, platforms: 1 },
   },
   {
     title: "Çok platformlu",
-    text: "Aynı avcı, Steam + PlayStation + Xbox’ta oynuyor.",
-    stats: { platinum: 12, gold: 40, silver: 60, bronze: 300, hours: 400, games: 55, platforms: 3 },
+    text: "Aynı avcı, Steam + PlayStation + Xbox’ta da oynuyor.",
+    stats: { platinum: 20, gold: 120, silver: 300, bronze: 1500, hours: 1100, games: 140, platforms: 3 },
   },
   {
-    title: "Beş platform",
-    text: "Aynı avcıya Epic + Nintendo saat/oyun da eklenince.",
-    stats: { platinum: 12, gold: 40, silver: 60, bronze: 380, hours: 520, games: 80, platforms: 5 },
+    title: "Gezgin",
+    text: "Beş platformda az az oynayan, platin yok.",
+    stats: { platinum: 0, gold: 5, silver: 20, bronze: 300, hours: 300, games: 90, platforms: 5 },
   },
 ];
 
@@ -104,15 +104,15 @@ const exampleRows = examples.map((e) => ({
 const faq = [
   {
     q: "Puan ne zaman güncellenir?",
-    a: "Panel → Özet sayfasında yıllık oyuncu kartını oluşturduğunda. Kart; Steam, PlayStation, Xbox, Epic ve Nintendo verini tarar, puanı hesaplar ve profiline yazar.",
+    a: "Paneli açtığında arka planda, günde en fazla bir kez otomatik hesaplanır (Steam, PlayStation, Xbox, Epic ve Nintendo verin taranır). Yıllık oyuncu kartını oluşturduğunda da hemen tazelenir.",
   },
   {
-    q: "Puanım neden düşmüyor?",
-    a: "Aynı yıl içinde en yüksek puanın saklanır; kartı daha az verilerle yeniden üretsen bile puanın düşmez. Yeni yılda sayaç sıfırdan başlar.",
+    q: "Puanım düşer mi?",
+    a: "Puan tüm zamanlar verisinden hesaplandığı için normalde sadece artar. Bir platformun bağlantısını kaldırırsan o platformdaki veri artık sayılmaz. Bir platforma ulaşılamazsa puan yazılmaz, eskisi korunur.",
   },
   {
     q: "Sıralamada görünmüyorum.",
-    a: "En az bir platform bağlı olmalı, profilin Keşfet’te görünür olmalı ve oyuncu kartını bir kez oluşturmuş olmalısın. Yönetici tarafından gizlenen profiller listelenmez.",
+    a: "En az bir platform bağlı olmalı, profilin Keşfet’te görünür olmalı ve paneli en az bir kez açmış olmalısın. Yönetici tarafından gizlenen profiller listelenmez.",
   },
   {
     q: "Eşit puan olursa?",
@@ -179,26 +179,29 @@ const faq = [
       <section class="guide__answer">
         <h2>Formül</h2>
         <p class="guide__formula">
-          <span>(Platin puanı + Başarım puanı)</span>
-          <b>×</b>
-          <span class="guide__formula-mult">Platform çarpanı</span>
+          <span>Platin puanı</span>
           <b>+</b>
           <span>Saat puanı</span>
           <b>+</b>
-          <span>Oyun puanı</span>
+          <span class="guide__formula-mult">Çeşitlilik puanı</span>
         </p>
         <ul>
           <li>
-            <strong>Platin en değerli:</strong> bir platin, 100 bronz başarıma
-            eşit.
+            <strong>1. Platin en değerli:</strong> tüm zamanlardaki her platin
+            ve %100 bitirilen her oyun {{ W.platinum }} puan.
           </li>
           <li>
-            <strong>Platform çarpanı sadece emeğe uygulanır:</strong> platin ve
-            başarım puanın, birden fazla platformda oynadıkça büyür.
+            <strong>2. Sonra toplam saat:</strong> tüm platformlardaki oynama
+            süren. Tavan yok; ama karekökle büyüdüğü için saat basmak platin
+            toplamayı geçmez.
           </li>
           <li>
-            <strong>Saat ve oyun sayısı tavanlı:</strong> çok oynamak puan
-            getirir ama zirveyi tek başına garanti etmez.
+            <strong>3. Sonra çeşitlilik:</strong> kaç platformda, kaç oyun
+            oynadığın ve kaç başarım topladığın.
+          </li>
+          <li>
+            Her şey <strong>tüm zamanlar</strong> üzerinden; puan yıl başında
+            sıfırlanmaz.
           </li>
         </ul>
       </section>
@@ -223,15 +226,15 @@ const faq = [
       </section>
 
       <section class="guide__block">
-        <h2>Platform çarpanı</h2>
+        <h2>Platform çeşitliliği</h2>
         <p class="guide__muted">
-          Bir platform; o yıl orada en az bir oyun oynadıysan veya saat
+          Bir platform; orada en az bir oyun oynadıysan veya saat
           biriktirdiysen sayılır (Steam, PlayStation, Xbox, Epic, Nintendo).
         </p>
         <div class="guide__mult">
-          <article v-for="m in multipliers" :key="m.platforms" class="guide__mult-card">
+          <article v-for="m in diversity" :key="m.platforms" class="guide__mult-card">
             <span>{{ m.platforms }}</span>
-            <b>×{{ m.mult.toString().replace(".", ",") }}</b>
+            <b>+{{ m.pts }}</b>
             <small>{{ m.hint }}</small>
           </article>
         </div>
@@ -240,8 +243,9 @@ const faq = [
       <section class="guide__block">
         <h2>Örnekler</h2>
         <p class="guide__muted">
-          Aynı formülle üç farklı oyuncu. Çok saat oynayan tek platform
-          oyuncusu, platin toplayan çok platformlu oyuncunun gerisinde kalır.
+          Aynı formülle dört farklı oyuncu. 4.000 saat oynayan tek platform
+          oyuncusu bile platin toplayan oyuncunun gerisinde kalır; ama saat,
+          çok platformda az oynayan gezgini rahatça geçer.
         </p>
         <div class="guide__examples">
           <article v-for="e in exampleRows" :key="e.title" class="guide__ex">
@@ -255,26 +259,22 @@ const faq = [
                 <dd>{{ e.stats.platinum }} → {{ fmt(e.b.platinumPts) }}</dd>
               </div>
               <div>
-                <dt>Başarım</dt>
-                <dd>
-                  {{ fmt(e.b.achievementCount) }} → {{ fmt(e.b.achievementPts) }}
-                </dd>
-              </div>
-              <div>
-                <dt>Platform</dt>
-                <dd>
-                  {{ e.stats.platforms }} → ×{{
-                    e.b.platformMultiplier.toString().replace(".", ",")
-                  }}
-                </dd>
-              </div>
-              <div>
                 <dt>Saat</dt>
                 <dd>{{ fmt(e.stats.hours) }} sa → {{ fmt(e.b.hoursPts) }}</dd>
               </div>
               <div>
+                <dt>Platform</dt>
+                <dd>{{ e.stats.platforms }} → {{ fmt(e.b.platformPts) }}</dd>
+              </div>
+              <div>
                 <dt>Oyun</dt>
                 <dd>{{ e.stats.games }} → {{ fmt(e.b.gamesPts) }}</dd>
+              </div>
+              <div>
+                <dt>Başarım</dt>
+                <dd>
+                  {{ fmt(e.b.achievementCount) }} → {{ fmt(e.b.achievementPts) }}
+                </dd>
               </div>
             </dl>
             <footer>
@@ -300,10 +300,10 @@ const faq = [
         <div>
           <h2>Adil mi?</h2>
           <p>
-            Puan yıllıktır ve her platformdaki gerçek verinden gelir. Amacımız
-            “en çok saat basan” değil, oyunları gerçekten bitiren ve başarım
-            toplayan oyuncuyu öne çıkarmak. Formül zamanla ayarlanabilir; bu
-            sayfa her zaman güncel hâlini gösterir.
+            Puan tüm zamanlar üzerinden ve her platformdaki gerçek verinden
+            gelir. Önce oyunları gerçekten bitiren (platin), sonra çok oynayan,
+            sonra farklı platformlarda oyun keşfeden oyuncu öne çıkar. Formül
+            zamanla ayarlanabilir; bu sayfa her zaman güncel hâlini gösterir.
           </p>
         </div>
       </section>

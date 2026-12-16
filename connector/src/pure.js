@@ -130,8 +130,97 @@ function extractAuthCode(text) {
   }
 }
 
+/**
+ * Epic başarım tarama planı — "yalnız değişeni çek".
+ * Legendary her oyun için ayrı süreç açtığından (oyun başı ~3-4 sn) 230 oyunu her
+ * senkronda taramak ~15 dk sürer. Başarımlar yalnızca oynanınca değişir; oynama süresi
+ * tüm kütüphane için tek istekte gelir → değişen oyunları seç, gerisini önbellekten ver.
+ *
+ * games: [{ app_name }] · playtime: Map<app_name, saniye> | null (alınamadıysa)
+ * cache: { [app_name]: { playtime: number|null, checkedAtMs: number, ach: object } }
+ * Dönüş: { scan: app_name[] (öncelik sırasıyla), reasons: { [app_name]: neden } }
+ */
+const EPIC_SCAN_RULES = {
+  /** "error" sonucu: kısa süre sonra tekrar dene */
+  retryErrorMs: 30 * 60 * 1000,
+  /** "none" (oyunda Epic başarımı yok): nadiren yeniden kontrol */
+  recheckNoneMs: 14 * 24 * 60 * 60 * 1000,
+  /** "ok": oynama süresi değişmese de seyrek güvenlik kontrolü */
+  recheckOkMs: 3 * 24 * 60 * 60 * 1000,
+  /** Oynama süresi alınamadıysa oynanmış oyunları bu aralıkla tekrar kontrol et */
+  recheckNoPlaytimeMs: 6 * 60 * 60 * 1000,
+};
+
+function planEpicAchievementScan(games, playtime, cache, now = Date.now(), rules = EPIC_SCAN_RULES) {
+  const buckets = { changed: [], fresh: [], error: [], stale: [] };
+  const reasons = {};
+  const c = cache && typeof cache === "object" ? cache : {};
+  for (const g of Array.isArray(games) ? games : []) {
+    const id = g && g.app_name;
+    if (!id) continue;
+    const entry = c[id];
+    const pt = playtime ? playtime.get(id) : undefined;
+    const add = (bucket, why) => {
+      buckets[bucket].push({ id, pt: pt || 0 });
+      reasons[id] = why;
+    };
+    if (!entry || !entry.ach) {
+      add("fresh", "new");
+      continue;
+    }
+    const age = now - (Number(entry.checkedAtMs) || 0);
+    const status = entry.ach.status;
+    if (playtime && pt != null && entry.playtime != null && pt !== entry.playtime) {
+      add("changed", "played");
+    } else if (playtime && pt != null && entry.playtime == null && pt > 0) {
+      add("changed", "played");
+    } else if (status === "error") {
+      if (age >= rules.retryErrorMs) add("error", "retry");
+    } else if (status === "none") {
+      if (age >= rules.recheckNoneMs) add("stale", "recheck");
+    } else if (!playtime && (entry.playtime || 0) > 0 && age >= rules.recheckNoPlaytimeMs) {
+      add("stale", "no_playtime");
+    } else if (age >= rules.recheckOkMs) {
+      add("stale", "recheck");
+    }
+  }
+  // Az önce oynananlar önce; yeni oyunlarda çok oynanmışlar önce (son başarımlar oradadır)
+  const byPt = (a, b) => b.pt - a.pt;
+  const scan = [
+    ...buckets.changed.sort(byPt),
+    ...buckets.fresh.sort(byPt),
+    ...buckets.error,
+    ...buckets.stale.sort(byPt),
+  ].map((x) => x.id);
+  return { scan, reasons };
+}
+
+/** Yükün değişip değişmediğini anlamak için kararlı parmak izi (sıra bağımsız) */
+function snapshotFingerprint(body) {
+  const games = (body && Array.isArray(body.games) ? body.games : [])
+    .map((g) => {
+      const a = g.achievements || {};
+      const unlocked = Array.isArray(a.items) ? a.items.filter((i) => i && i.unlocked).length : -1;
+      return `${g.app_name}|${a.status || ""}|${unlocked}`;
+    })
+    .sort();
+  const pt = (body && Array.isArray(body.playtime) ? body.playtime : [])
+    .map((p) => `${p.app_name}:${p.playtime_seconds}`)
+    .sort();
+  let h = 2166136261;
+  const s = games.join("\n") + "\n#\n" + pt.join("\n");
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return `${games.length}:${(h >>> 0).toString(16)}`;
+}
+
 module.exports = {
   SCHEME,
+  EPIC_SCAN_RULES,
+  planEpicAchievementScan,
+  snapshotFingerprint,
   PROD_ORIGINS,
   MAX_BYTES,
   isAllowedServer,

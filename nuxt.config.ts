@@ -304,6 +304,10 @@ export default defineNuxtConfig({
       },
     },
   },
+  nitro: {
+    // Vercel Hobby üst sınırı 60 sn — Keşfet cron'u 40 sn bütçeyle çalışır
+    vercel: { functions: { maxDuration: 60 } },
+  },
   devtools: { enabled: false },
   devServer: {
     host: "0.0.0.0",

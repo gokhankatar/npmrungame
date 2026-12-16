@@ -11,6 +11,7 @@ import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
 import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
+import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";
 import {
   DISCOVER_FEED_PREVIEW,
   discoverFeedHasMore,
@@ -619,15 +620,7 @@ async function onModAction(
                 <span class="disc__podium-place" aria-hidden="true">
                   {{ place + 1 }}.
                 </span>
-                <img
-                  v-if="p.photoURL"
-                  :src="p.photoURL"
-                  alt=""
-                  class="disc__av disc__av--lg"
-                />
-                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                  p.displayName.slice(0, 1)
-                }}</span>
+                <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
                 <div class="disc__podium-meta">
                   <strong>
                     {{ p.displayName }}
@@ -671,15 +664,7 @@ async function onModAction(
                 <span class="disc__podium-place" aria-hidden="true">
                   {{ place + 1 }}.
                 </span>
-                <img
-                  v-if="p.photoURL"
-                  :src="p.photoURL"
-                  alt=""
-                  class="disc__av disc__av--lg"
-                />
-                <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                  p.displayName.slice(0, 1)
-                }}</span>
+                <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
                 <div class="disc__podium-meta">
                   <strong>
                     {{ p.displayName }}
@@ -720,15 +705,7 @@ async function onModAction(
               :key="`req-${p.uid}`"
               class="disc__req"
             >
-              <img
-                v-if="p.photoURL"
-                :src="p.photoURL"
-                alt=""
-                class="disc__av disc__av--lg"
-              />
-              <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                p.displayName.slice(0, 1)
-              }}</span>
+              <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
               <div class="disc__req-meta">
                 <strong>{{ p.displayName }}</strong>
                 <span>Seni arkadaş eklemek istiyor</span>
@@ -777,15 +754,7 @@ async function onModAction(
               :style="{ '--i': i }"
             >
               <div class="disc__live-av">
-                <img
-                  v-if="p.photoURL"
-                  :src="p.photoURL"
-                  alt=""
-                  class="disc__av disc__av--xl"
-                />
-                <span v-else class="disc__av disc__av--xl disc__av--fb">{{
-                  p.displayName.slice(0, 1)
-                }}</span>
+                <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--xl" />
                 <span class="disc__live-ring" aria-hidden="true" />
               </div>
               <div class="disc__live-copy">
@@ -900,15 +869,7 @@ async function onModAction(
                 </span>
                 <div class="disc__ach-body">
                   <div class="disc__feed-who">
-                    <img
-                      v-if="a.photoURL"
-                      :src="a.photoURL"
-                      alt=""
-                      class="disc__av disc__av--sm"
-                    />
-                    <span v-else class="disc__av disc__av--sm disc__av--fb">{{
-                      a.displayName.slice(0, 1)
-                    }}</span>
+                    <DiscoverAvatar :src="a.photoURL" :name="a.displayName" class="disc__av disc__av--sm" />
                     <strong>{{ a.displayName }}</strong>
                   </div>
                   <p class="disc__ach-social">
@@ -954,15 +915,7 @@ async function onModAction(
               class="disc__pin disc__pin--featured"
             >
               <span class="disc__pin-tag">Öne çıkan</span>
-              <img
-                v-if="featuredPlayer.photoURL"
-                :src="featuredPlayer.photoURL"
-                alt=""
-                class="disc__av disc__av--lg"
-              />
-              <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                featuredPlayer.displayName.slice(0, 1)
-              }}</span>
+              <DiscoverAvatar :src="featuredPlayer.photoURL" :name="featuredPlayer.displayName" class="disc__av disc__av--lg" />
               <div>
                 <strong>{{ featuredPlayer.displayName }}</strong>
                 <p v-if="featuredPlayer.playerCardScore != null">
@@ -976,15 +929,7 @@ async function onModAction(
               class="disc__pin disc__pin--week"
             >
               <span class="disc__pin-tag">Haftanın skoru</span>
-              <img
-                v-if="weekScorePlayer.photoURL"
-                :src="weekScorePlayer.photoURL"
-                alt=""
-                class="disc__av disc__av--lg"
-              />
-              <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                weekScorePlayer.displayName.slice(0, 1)
-              }}</span>
+              <DiscoverAvatar :src="weekScorePlayer.photoURL" :name="weekScorePlayer.displayName" class="disc__av disc__av--lg" />
               <div>
                 <strong>{{ weekScorePlayer.displayName }}</strong>
                 <p v-if="weekScorePlayer.playerCardScore != null">
@@ -1076,15 +1021,7 @@ async function onModAction(
                   >
                 </div>
                 <div class="disc__card-head">
-                  <img
-                    v-if="p.photoURL"
-                    :src="p.photoURL"
-                    alt=""
-                    class="disc__av disc__av--lg"
-                  />
-                  <span v-else class="disc__av disc__av--lg disc__av--fb">{{
-                    p.displayName.slice(0, 1)
-                  }}</span>
+                  <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
                   <div class="disc__card-who">
                     <strong>{{ p.displayName }}</strong>
                     <span

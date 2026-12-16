@@ -10,7 +10,10 @@ const { startLocalAgent } = require("./localAgent.js");
 // localhost da kabul: yerel Setup ile test; canlı site yalnızca prod origin gönderir
 const ALLOW_LOCAL = true;
 /** Epic + Nintendo: tepside arka plan senkron aralığı (PC açık + Connector çalışıyor olmalı) */
-const SYNC_EVERY_MS = 2 * 60 * 60 * 1000;
+/** Epic: başarımlar Keşfet akışına hızlı düşsün. Nintendo: başarım yok, seyrek yeter. */
+const SYNC_EVERY_MS = { epic: 20 * 60 * 1000, nintendo: 2 * 60 * 60 * 1000 };
+/** Zamanlayıcının kontrol aralığı (senkron yalnızca SYNC_EVERY_MS dolunca başlar) */
+const TICK_MS = 5 * 60 * 1000;
 const EPIC_LOGIN_URL =
   "https://www.epicgames.com/id/login?redirectUrl=" +
   encodeURIComponent("https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code");
@@ -177,7 +180,8 @@ function createTray() {
   tray.on("click", showWindow);
 }
 
-async function runSync(platform) {
+/** opts.manual=false: otomatik zamanlayıcı (değişiklik yoksa gönderim atlanır) */
+async function runSync(platform, opts = { manual: true }) {
   if (view.busy) return { ok: false, reason: "busy" };
   view.busy = true;
   view.error = "";
@@ -185,9 +189,11 @@ async function runSync(platform) {
   view.progress = { phase: "library" };
   await push();
   try {
-    const r = await core.sync(platform ? { platform } : {});
+    const r = await core.sync({ ...(platform ? { platform } : {}), manual: opts.manual !== false });
     const label = r.platform === "nintendo" ? "Nintendo" : "Epic";
-    view.message = `${label}: ${r.count} oyun senkronlandı.`;
+    view.message = r.skipped
+      ? `${label}: değişiklik yok, güncel.`
+      : `${label}: ${r.count} oyun senkronlandı.`;
     return { ok: true, platform: r.platform, count: r.count };
   } catch (e) {
     view.error = String((e && e.message) || e);
@@ -480,17 +486,18 @@ if (!app.requestSingleInstanceLock()) {
       const all = await core.loadAll();
       if (view.busy) return;
       for (const [plat, slot] of Object.entries(all.platforms || {})) {
-        if (Date.now() - (slot.lastSyncAtMs || 0) < SYNC_EVERY_MS) continue;
+        const every = SYNC_EVERY_MS[plat] || SYNC_EVERY_MS.nintendo;
+        if (Date.now() - (slot.lastSyncAtMs || 0) < every) continue;
         if (plat === "epic") {
           if (!(await core.isEpicLoggedIn())) continue;
         } else if (plat === "nintendo") {
           if (!(await core.isNintendoLoggedIn())) continue;
         } else continue;
-        await runSync(plat);
+        await runSync(plat, { manual: false });
       }
     };
     setTimeout(() => void tick(), 15_000);
-    setInterval(() => void tick(), 30 * 60 * 1000);
+    setInterval(() => void tick(), TICK_MS);
 
     if (app.isPackaged) {
       try {

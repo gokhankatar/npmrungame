@@ -131,12 +131,12 @@ const USER_FIELDS = [
   "playerCardYear",
   "psnTrophyLevel",
   "psnEarnedTrophies",
-  "rankPoints",
-  "rankEstimated",
-  "rankPlatinum",
-  "rankAchievements",
-  "rankPlatforms",
-  "libraryValueCents",
+  // effectiveRankFromDoc / libraryValueFromDoc'un okuduğu GERÇEK alan adları.
+  // (Maske dışı alan Firestore'dan hiç gelmez → sessizce null olur.)
+  "playerRankPoints",
+  "playerRankStats",
+  "playerRankVersion",
+  "libraryValueTryCents",
   "libraryValueParts",
   "lastAchievement",
   "recentAchievements",

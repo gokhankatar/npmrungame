@@ -13,6 +13,13 @@ import {
 } from "./firestoreAdmin";
 import { buildSnapshotFromIngest } from "../../shared/platforms/ingest";
 import type { Platform, ProviderGame, Snapshot } from "../../shared/platforms/types";
+import { cacheDel, cacheKeys } from "./cache";
+import {
+  type AchRow,
+  existingAchievements,
+  mergeAchievements,
+  withinFeedWindow,
+} from "./discoverAchievements";
 
 /** Firestore koleksiyonları (companion_* istemciye KAPALI; yalnızca sunucu) */
 export const PAIRS = "companion_pairs";
@@ -282,7 +289,87 @@ export async function publishSnapshot(
     cfg
   ).catch(() => {});
   await cleanup(uid, platform, syncId, null, cfg).catch(() => {});
+  if (platform === "epic") {
+    // Akış yazımı senkronu bozmamalı: hata olursa yalnız loglanır
+    await publishEpicFeed(uid, snapshot.records, cfg, now).catch((e) =>
+      console.warn("[companion] epic feed publish failed", uid, e?.message || e)
+    );
+  }
   return { idempotent: false, count: snapshot.records.length, syncId };
+}
+
+/** Snapshot'taki son FEED penceresi içi Epic başarımları → Keşfet akış satırları */
+export function epicFeedRows(records: ProviderGame[], now = Date.now()): AchRow[] {
+  const rows: AchRow[] = [];
+  for (const g of records) {
+    const ach = g.achievements;
+    if (!ach || ach.state !== "known" || !ach.items?.length) continue;
+    const total = ach.total ?? ach.items.length;
+    const unlocked = ach.unlocked ?? ach.items.filter((i) => i.unlocked).length;
+    const completionPct = total ? Math.round((unlocked / total) * 100) : null;
+    for (const a of ach.items) {
+      if (a.unlocked !== true || !a.unlockedAt) continue;
+      const ms = Date.parse(a.unlockedAt);
+      if (!withinFeedWindow(ms, now)) continue;
+      rows.push({
+        platform: "epic",
+        name: String(a.name || a.id).trim(),
+        description: a.description ? String(a.description).trim() : null,
+        icon: a.iconUrl || g.imageUrl || null,
+        gameName: String(g.title || "Epic").trim(),
+        gameId: String(g.externalGameId),
+        unlockedAt: new Date(ms).toISOString(),
+        updatedAt: new Date(now).toISOString(),
+        unlocked: total ? unlocked : null,
+        total: total || null,
+        completionPct,
+        gameIcon: g.imageUrl || null,
+        rarityPercent: a.rarityPercent ?? null,
+        xp: a.xp && a.xp > 0 ? Math.round(a.xp) : null,
+        ms,
+      });
+    }
+  }
+  return rows;
+}
+
+async function publishEpicFeed(
+  uid: string,
+  records: ProviderGame[],
+  cfg: AdminConfig,
+  now: number
+) {
+  const rows = epicFeedRows(records, now);
+  if (!rows.length) return;
+  const path = `registered_users/${uid}`;
+  // Cron aynı anda yazabilir: iyimser kilit, çakışmada bir kez yeniden dene
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const meta = await fsGetMeta(path, cfg);
+    if (!meta) return;
+    const merged = mergeAchievements(existingAchievements(meta.data), rows, now);
+    if (!merged.changed) return;
+    try {
+      await fsCommit(
+        [
+          {
+            type: "set",
+            path,
+            data: {
+              recentAchievements: merged.list,
+              lastAchievement: merged.list[0] ?? null,
+            },
+            updateMask: ["recentAchievements", "lastAchievement"],
+            ifUpdateTime: meta.updateTime,
+          },
+        ],
+        cfg
+      );
+      if (merged.added > 0) await cacheDel(cacheKeys.discoverHome()).catch(() => {});
+      return;
+    } catch (e) {
+      if (!(e instanceof FirestoreError) || attempt === 1) throw e;
+    }
+  }
 }
 
 /**

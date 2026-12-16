@@ -82,7 +82,7 @@ Zaten yönümüz bu; tamamla / sıkılaştır:
 - [x] Discover achievement cron (`CRON_SECRET`)
 - [x] Keşfet progressive paint (önce user doc, sonra hydrate)
 - [x] Panel başarım: cache-first + client scan cooldown
-- [ ] Vercel Cron: `POST /api/cron/discover-achievements` **düzenli** (ör. her 10–15 dk)
+- [x] Zamanlayıcı: Upstash QStash → `POST /api/cron/discover-achievements` her 5 dk (Hobby planda Vercel Cron günde 1). Kurulum + "değişen önce" tarama: [`discover-cron.md`](./discover-cron.md)
 - [ ] Presence / Steam summary TTL’lerini kullanıcı baskısına göre izle (Sentry 429)
 
 **Sunucu alma. VPS alma.**
@@ -102,7 +102,7 @@ Amaç: tarayıcı **asla** tüm `registered_users` koleksiyonunu taramasın.
 
 Bu faz tek başına Keşfet’i yüzlerce kullanıcıda hızlı tutar.
 
-**Prod hatırlatma:** Vercel Cron `discover-achievements` schedule’ının prod’da çalıştığını doğrula (`CRON_SECRET`).
+**Prod hatırlatma:** QStash `discover-achievements` schedule’ının prod’da çalıştığını doğrula (`CRON_SECRET`, bkz. [`discover-cron.md`](./discover-cron.md)).
 
 ### Faz 2 — Gerçek kuyruk (platform sync)
 
@@ -175,7 +175,7 @@ Aylık maliyet + DevOps’u göze alıyor musun?
 - [x] Keşfet client’tan `getDocs(registered_users)` kaldırma
 - [x] Panel: başarım deep-scan cache-first (cron asıl kaynak; boşsa cooldown’lu tarama)
 - [x] Panel home platform kartları: sıralı hydrate (paralel fırtına / `ERR_NETWORK_CHANGED` azaltır)
-- [ ] Vercel Cron schedule dokümante + prod’da doğrula (`discover-achievements`)
+- [x] QStash schedule dokümante ([`discover-cron.md`](./discover-cron.md)) — prod’da `ops/discover_ach_cron.lastRunAt` ile doğrula
 
 ### Orta vade
 

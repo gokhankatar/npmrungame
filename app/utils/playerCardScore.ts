@@ -19,8 +19,6 @@ export type PlayerCardScorePayload = {
   grade: string;
   year: number;
   source: PlayerCardScoreSource;
-  /** Keşfet "En İyi Oyuncular" puanı için ham sayılar */
-  rank?: RankStats;
 };
 
 /**
@@ -62,37 +60,44 @@ export async function persistPlayerCardScore(
       update.playerCardUpdatedAtMs = Date.now();
     }
 
-    if (payload.rank) {
-      const points = computeRankPoints(payload.rank);
-      const prevPts = Number(prev.playerRankPoints || 0);
-      const prevRankYear = Number(prev.playerRankYear || 0);
-      const prevVersion = Number(prev.playerRankVersion || 1);
-      // Eski sürüm (v1) hesaplar yeni formülle her durumda üzerine yazılır
-      const keepRank =
-        prevVersion >= RANK_VERSION &&
-        prevRankYear === year &&
-        Number.isFinite(prevPts) &&
-        prevPts > points;
-      if (!keepRank && points > 0) {
-        update.playerRankPoints = points;
-        update.playerRankYear = year;
-        update.playerRankVersion = RANK_VERSION;
-        update.playerRankStats = {
-          platinum: Math.round(payload.rank.platinum || 0),
-          gold: Math.round(payload.rank.gold || 0),
-          silver: Math.round(payload.rank.silver || 0),
-          bronze: Math.round(payload.rank.bronze || 0),
-          hours: Math.round(payload.rank.hours || 0),
-          games: Math.round(payload.rank.games || 0),
-          platforms: Math.round(payload.rank.platforms || 0),
-        };
-        update.playerRankUpdatedAtMs = Date.now();
-      }
-    }
-
     if (!Object.keys(update).length) return;
     await updateDoc(ref, update);
   } catch (e) {
     console.warn("[playerCardScore] persist failed", e);
+  }
+}
+
+/**
+ * Keşfet "En İyi Oyuncular" puanı (RANK_VERSION, tüm zamanlar) — profile yaz.
+ * Çağıran yalnızca eksiksiz taramada çağırır; tüm zamanlar verisi olduğu için
+ * yıl kontrolü yok, her başarılı hesap üzerine yazar.
+ */
+export async function persistPlayerRank(
+  firestore: Firestore,
+  uid: string,
+  stats: RankStats
+) {
+  const id = String(uid || "").trim();
+  if (!id || !firestore) return;
+  const points = computeRankPoints(stats);
+  if (points <= 0) return;
+  try {
+    await updateDoc(doc(firestore, "registered_users", id), {
+      playerRankPoints: points,
+      playerRankVersion: RANK_VERSION,
+      playerRankYear: new Date().getFullYear(),
+      playerRankStats: {
+        platinum: Math.round(stats.platinum || 0),
+        gold: Math.round(stats.gold || 0),
+        silver: Math.round(stats.silver || 0),
+        bronze: Math.round(stats.bronze || 0),
+        hours: Math.round(stats.hours || 0),
+        games: Math.round(stats.games || 0),
+        platforms: Math.round(stats.platforms || 0),
+      },
+      playerRankUpdatedAtMs: Date.now(),
+    });
+  } catch (e) {
+    console.warn("[playerCardScore] rank persist failed", e);
   }
 }

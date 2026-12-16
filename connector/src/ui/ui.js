@@ -7,6 +7,8 @@ const PHASES = {
   achievements: "Başarımlar alınıyor",
   playtime: "Oyun süreleri alınıyor…",
   upload: "npmrungame'e gönderiliyor…",
+  retry: "Alınamayan başarımlar yeniden deneniyor…",
+  wait: "Oyunlar gönderildi, başarımlar birazdan eklenecek…",
 };
 
 function when(ms) {

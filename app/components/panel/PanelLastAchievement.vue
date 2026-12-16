@@ -600,7 +600,8 @@ async function scanEpic(): Promise<Candidate[]> {
           description: String(a.description || "").trim() || null,
           icon: a.iconUrl || g.imageUrl || null,
           gameName: String(g.title || "Epic").trim(),
-          gameId: String(g.id || g.externalGameId || ""),
+          // Kalıcı kimlik: sunucu (Connector ingest) ile aynı anahtar → akışta çift kayıt olmaz
+          gameId: String(g.externalGameId || g.id || ""),
           unlockedAt: new Date(ms).toISOString(),
           updatedAt: new Date().toISOString(),
           unlocked: total ? unlocked : null,

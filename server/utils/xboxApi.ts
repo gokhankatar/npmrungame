@@ -575,7 +575,8 @@ export async function resolveXboxMsaToken(tokens: XboxAuthTokens) {
   let expiresAt =
     tokens.expiresAt != null ? Number(tokens.expiresAt) : null;
 
-  if (!accessToken) {
+  // Yalnız refresh token varsa (access token silinmiş/boş) yenilemeyle devam et
+  if (!accessToken && !(refreshToken && clientId && clientSecret)) {
     throw createError({
       statusCode: 400,
       statusMessage: "Xbox access token gerekli",
@@ -587,7 +588,7 @@ export async function resolveXboxMsaToken(tokens: XboxAuthTokens) {
     Boolean(refreshToken) &&
     clientId &&
     clientSecret &&
-    (expiresAt == null || expiresAt - skewMs <= Date.now());
+    (!accessToken || expiresAt == null || expiresAt - skewMs <= Date.now());
 
   let refreshed: {
     accessToken: string;

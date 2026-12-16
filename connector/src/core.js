@@ -12,7 +12,13 @@ const { randomBytes } = require("node:crypto");
 const fs = require("node:fs/promises");
 const path = require("node:path");
 const { promisify } = require("node:util");
-const { fitBody, slimAchievements, slimLibrary } = require("./pure.js");
+const {
+  fitBody,
+  planEpicAchievementScan,
+  slimAchievements,
+  slimLibrary,
+  snapshotFingerprint,
+} = require("./pure.js");
 const {
   createLoginRequest,
   exchangeSessionTokenCode,
@@ -25,9 +31,20 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EPIC_LIBRARY_HOST = "library-service.live.use1a.on.epicgames.com";
 const PLATFORMS = new Set(["epic", "nintendo"]);
 
+/** Aynı anda kaç Legendary başarım süreci (fazlası Epic'te captcha/engel riski) */
+const ACH_CONCURRENCY = 3;
+/** Bundan fazla oyun taranacaksa önce kütüphane gönderilir, başarımlar arkadan */
+const QUICK_UPLOAD_THRESHOLD = 12;
+/** Sunucu iki gönderim arasında ≥ 60 sn ister (MIN_SYNC_INTERVAL_MS) */
+const SERVER_MIN_GAP_MS = 62_000;
+/** Değişiklik yoksa gönderim atlanır; ama "son senkron" bu süreden fazla eskimesin */
+const MAX_SKIP_MS = 6 * 60 * 60 * 1000;
+
 function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
   const legendaryHome = path.join(dataDir, "legendary");
   const cfgFile = path.join(dataDir, "connector.json");
+  /** Oyun başına son başarım sonucu + o andaki oynama süresi (gizli bilgi yok) */
+  const achCacheFile = path.join(dataDir, "epic-ach-cache.json");
 
   async function legendary(argv, timeout = 120_000) {
     try {
@@ -197,6 +214,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
   }
 
   async function forget(platform) {
+    if (!platform || platform === "epic") await clearAchCache();
     if (!platform) {
       await fs.rm(cfgFile, { force: true });
       return;
@@ -242,6 +260,29 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
   async function logoutEpic() {
     await legendary(["auth", "--delete"], 30_000);
     await fs.rm(legendaryHome, { recursive: true, force: true }).catch(() => {});
+    // Başka Epic hesabı girilirse eski hesabın başarımları karışmasın
+    await clearAchCache();
+  }
+
+  // ------------------------------------------------------------ başarım önbelleği
+  async function loadAchCache() {
+    try {
+      const j = JSON.parse(await fs.readFile(achCacheFile, "utf8"));
+      if (j && typeof j === "object" && j.v === 1 && j.games && typeof j.games === "object") return j;
+    } catch {}
+    return { v: 1, games: {}, lastUpload: null };
+  }
+
+  async function saveAchCache(cache) {
+    await fs.mkdir(dataDir, { recursive: true });
+    // Benzersiz geçici dosya: üst üste iki kayıt birbirinin dosyasını ezmesin
+    const tmp = `${achCacheFile}.${randomBytes(4).toString("hex")}.tmp`;
+    await fs.writeFile(tmp, JSON.stringify(cache));
+    await fs.rename(tmp, achCacheFile);
+  }
+
+  async function clearAchCache() {
+    await fs.rm(achCacheFile, { force: true }).catch(() => {});
   }
 
   async function epicList() {
@@ -257,27 +298,41 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     return slimLibrary(list);
   }
 
-  async function fetchAchievements(games, max = 600) {
-    let n = 0;
-    const total = Math.min(max, games.length);
-    for (const g of games) {
-      if (n >= max) break;
-      n++;
-      const r = await legendary(["achievements", String(g.app_name), "--json"], 90_000);
-      if (r.ok && r.stdout.trim().startsWith("{")) {
-        try {
-          g.achievements = slimAchievements(JSON.parse(r.stdout), false);
-        } catch {
-          g.achievements = { status: "error" };
-        }
-      } else if (r.ok && /No achievements found/i.test(String(r.stderr))) {
-        g.achievements = { status: "none" };
-      } else {
-        g.achievements = { status: "error" };
+  async function fetchOneAchievements(appName) {
+    const r = await legendary(["achievements", String(appName), "--json"], 90_000);
+    if (r.ok && r.stdout.trim().startsWith("{")) {
+      try {
+        return slimAchievements(JSON.parse(r.stdout), false);
+      } catch {
+        return { status: "error" };
       }
-      onProgress({ phase: "achievements", done: n, total });
-      await sleep(600);
     }
+    if (r.ok && /No achievements found/i.test(String(r.stderr))) return { status: "none" };
+    return { status: "error" };
+  }
+
+  /**
+   * Verilen oyunları (öncelik sırasıyla) ACH_CONCURRENCY paralel tarar.
+   * onResult(game, ach) her sonuçta çağrılır (önbelleğe yazmak için).
+   */
+  async function fetchAchievements(games, onResult) {
+    let next = 0;
+    let done = 0;
+    const total = games.length;
+    onProgress({ phase: "achievements", done, total });
+    const worker = async () => {
+      while (next < games.length) {
+        const g = games[next++];
+        const ach = await fetchOneAchievements(g.app_name);
+        g.achievements = ach;
+        // onResult hata durumunda g.achievements'ı önbellekteki iyi sonuçla değiştirebilir
+        await onResult(g, ach);
+        done++;
+        onProgress({ phase: "achievements", done, total });
+        await sleep(250);
+      }
+    };
+    await Promise.all(Array.from({ length: Math.min(ACH_CONCURRENCY, games.length) }, worker));
   }
 
   async function fetchPlaytime(games) {
@@ -359,6 +414,31 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
   // ------------------------------------------------------------ senkron
   let syncing = false;
 
+  /**
+   * Değişiklik yoksa gönderimi atlar (Firestore'da her gönderim ~2× oyun sayısı yazma).
+   * force: kullanıcı elle "Şimdi senkronla" dedi veya ilk hızlı gönderim.
+   */
+  async function uploadIfChanged(cfg, body, countHint, cache, { force = false } = {}) {
+    const fp = snapshotFingerprint(body);
+    const last = cache.lastUpload;
+    const now = Date.now();
+    if (
+      !force &&
+      last &&
+      last.fp === fp &&
+      last.deviceId === cfg.deviceId &&
+      now - last.atMs < MAX_SKIP_MS
+    ) {
+      // Gönderilmedi ama kontrol edildi: otomatik zamanlayıcı hemen tekrar denemesin
+      await patchCfg(cfg.platform, { lastSyncAtMs: now, lastError: "" });
+      return { count: countHint || 0, platform: cfg.platform, skipped: true };
+    }
+    const r = await uploadSnapshot(cfg, body, countHint);
+    cache.lastUpload = { fp, deviceId: cfg.deviceId, atMs: Date.now() };
+    await saveAchCache(cache);
+    return r;
+  }
+
   async function uploadSnapshot(cfg, body, countHint) {
     let payload = body;
     if (payload && payload.games) {
@@ -390,24 +470,102 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     }
   }
 
-  async function syncEpic({ achievements = true, playtime = true } = {}) {
+  /**
+   * Epic senkronu — "yalnız değişeni tara":
+   * 1. Kütüphane + oynama süresi (tek istek, tüm oyunlar).
+   * 2. Oynama süresi değişen / hiç taranmamış / süresi dolmuş oyunları seç
+   *    (planEpicAchievementScan); gerisinin başarımı yerel önbellekten.
+   * 3. Çok oyun taranacaksa (ilk bağlantı) önce hızlı gönderim: kullanıcı oyunlarını
+   *    hemen görür. Sonra başarımlar paralel taranır ve ikinci gönderim yapılır.
+   * Her gönderim TAM görüntüdür (sunucu öncekinin yerine koyar) → önbellek hep eklenir.
+   */
+  async function syncEpic({ achievements = true, playtime = true, manual = false } = {}) {
     const cfg = await loadCfg("epic");
     if (!cfg) throw new Error("Önce siteden Epic eşleştir");
     onProgress({ phase: "library" });
     const games = await epicList();
-    if (achievements) await fetchAchievements(games);
-    const body = { platform: "epic", format: "legendary_list", games };
+
+    let ep = null;
     if (playtime) {
       onProgress({ phase: "playtime" });
-      const ep = await fetchPlaytime(games);
-      if (ep.ok) {
+      ep = await fetchPlaytime(games);
+    }
+    const ptMap = ep && ep.ok ? new Map(ep.items.map((i) => [i.app_name, i.playtime_seconds])) : null;
+
+    const cache = await loadAchCache();
+    for (const g of games) {
+      const e = cache.games[g.app_name];
+      if (e && e.ach) g.achievements = e.ach;
+    }
+    const buildBody = () => {
+      const body = { platform: "epic", format: "legendary_list", games };
+      if (ep && ep.ok) {
         body.playtimeSource = "provider";
         body.playtime = ep.items;
       }
+      return body;
+    };
+
+    const plan = achievements ? planEpicAchievementScan(games, ptMap, cache.games) : { scan: [] };
+    const byId = new Map(games.map((g) => [g.app_name, g]));
+    const toScan = plan.scan.map((id) => byId.get(id)).filter(Boolean);
+
+    let quickAt = 0;
+    if (toScan.length > QUICK_UPLOAD_THRESHOLD) {
+      await uploadIfChanged(cfg, buildBody(), games.length, cache, { force: true });
+      quickAt = Date.now();
     }
-    const raw = fitBody(body);
+
+    if (toScan.length) {
+      let sinceSave = 0;
+      const failed = new Set();
+      const record = async (g, ach) => {
+        const prev = cache.games[g.app_name];
+        const pt = ptMap ? (ptMap.get(g.app_name) ?? null) : prev ? prev.playtime : null;
+        if (ach.status === "error") {
+          failed.add(g);
+          if (prev && prev.ach && prev.ach.status !== "error") {
+            // Eski iyi sonucu gönder; önbelleğe dokunma → oynama süresi farkı
+            // sürdüğü için sonraki senkronda yeniden denenir
+            g.achievements = prev.ach;
+            return;
+          }
+          // Hiç iyi sonuç yok: süreyi yaz ki "oynandı" sayılıp her turda değil,
+          // retryErrorMs sonra tekrar denensin
+          cache.games[g.app_name] = { playtime: pt, checkedAtMs: Date.now(), ach };
+        } else {
+          failed.delete(g);
+          // Oynama süresi yalnızca başarılı taramada güncellenir → değişim algısı kaybolmaz
+          cache.games[g.app_name] = { playtime: pt, checkedAtMs: Date.now(), ach };
+        }
+        // Uzun ilk taramada uygulama kapanırsa ilerleme kaybolmasın
+        if (++sinceSave >= 10) {
+          sinceSave = 0;
+          await saveAchCache(cache).catch(() => {});
+        }
+      };
+      await fetchAchievements(toScan, record);
+
+      // Paralel süreçler çakıştıysa (çok hata), hatalıları bir kez sırayla dene
+      if (failed.size >= 3 && failed.size * 2 >= toScan.length) {
+        for (const g of [...failed]) {
+          onProgress({ phase: "retry" });
+          await record(g, await fetchOneAchievements(g.app_name));
+        }
+      }
+      await saveAchCache(cache);
+    }
+
+    const raw = fitBody(buildBody());
     if (!raw) throw new Error("Veri çok büyük (başarım sayısı fazla)");
-    return uploadSnapshot(cfg, JSON.parse(raw), games.length);
+    if (quickAt) {
+      const wait = SERVER_MIN_GAP_MS - (Date.now() - quickAt);
+      if (wait > 0) {
+        onProgress({ phase: "wait" });
+        await sleep(wait);
+      }
+    }
+    return uploadIfChanged(cfg, JSON.parse(raw), games.length, cache, { force: manual && !quickAt });
   }
 
   async function syncNintendo() {

@@ -29,8 +29,16 @@ import {
   scoreCombinedYear,
   type YearTrophyCounts,
 } from "~/utils/psnYearScore";
-import { persistPlayerCardScore } from "~/utils/playerCardScore";
-import { RANK_VERSION } from "~/utils/rankScore";
+import { persistPlayerCardScore, persistPlayerRank } from "~/utils/playerCardScore";
+import { RANK_VERSION, type RankStats } from "~/utils/rankScore";
+import {
+  combineRankSlices,
+  companionLifetime,
+  psnLifetime,
+  steamLifetime,
+  xboxLifetime,
+  type RankPlatformSlice,
+} from "~/utils/rankLifetime";
 import {
   parseReleaseDate,
   resolveGameReleaseIso,
@@ -200,16 +208,6 @@ const nintendoHoursPct = computed(() =>
     activePlatCount.value
   )
 );
-
-function rankPlatformCount() {
-  return [
-    steamYear.value,
-    psnYear.value,
-    xboxYear.value,
-    epicYear.value,
-    nintendoYear.value,
-  ].filter((s) => s.hoursApprox > 0 || s.gamesTouched > 0).length;
-}
 
 async function loadPlatformYear() {
   platformYear.value = new Date().getFullYear();
@@ -985,14 +983,159 @@ async function scanPsnYearTrophiesForCard(silent = false) {
   return { counts: { ...counts }, failed: failedRef.n };
 }
 
+/** Steam tüm zamanlar başarım taraması: en çok oynanan oyunlar (yaklaşık alt sınır) */
+const STEAM_LIFETIME_SCAN_MAX = 80;
+const STEAM_LIFETIME_MIN_PLAY_MIN = 60;
+
+async function scanSteamLifetimeAchievements(
+  games: Array<{ appId?: number; playtimeForeverMin?: number }>
+) {
+  const out = { unlocked: 0, platinums: 0, failed: 0 };
+  const queue = [...games]
+    .filter(
+      (g) =>
+        Number(g.appId || 0) > 0 &&
+        Number(g.playtimeForeverMin || 0) >= STEAM_LIFETIME_MIN_PLAY_MIN
+    )
+    .sort(
+      (a, b) =>
+        Number(b.playtimeForeverMin || 0) - Number(a.playtimeForeverMin || 0)
+    )
+    .slice(0, STEAM_LIFETIME_SCAN_MAX);
+  async function worker() {
+    while (queue.length) {
+      const g = queue.shift();
+      if (!g) return;
+      try {
+        const res = await $fetch<{
+          success: boolean;
+          data?: { unlocked?: number; isComplete?: boolean } | null;
+        }>("/api/steam/player-achievements", {
+          query: { steamId: steamId.value, appId: g.appId, summary: "1" },
+        });
+        // success:false = oyunda başarım yok / gizli → hata değil
+        if (res?.success && res.data) {
+          out.unlocked += Number(res.data.unlocked || 0);
+          if (res.data.isComplete) out.platinums += 1;
+        }
+      } catch {
+        out.failed += 1;
+      }
+    }
+  }
+  await Promise.all(
+    Array.from({ length: Math.min(YEAR_CARD_WORKERS, queue.length) }, () => worker())
+  );
+  return out;
+}
+
 /**
- * Kart hiç oluşturulmamış olsa bile Keşfet "En İyi Oyuncular" puanını TEK SEFER, arka planda,
- * kullanıcıya hiçbir şey göstermeden hesaplayıp profile yazar. Sürekli çalışmaz:
- * bu yıl için puan varsa ya da bu cihazda bir kez tamamlandıysa atlanır.
+ * Sıralama v4: tüm platformlardan TÜM ZAMANLAR istatistikleri.
+ * failed > 0 → eksik veri; çağıran yazmamalı (yanlışlıkla puan düşmesin).
  */
+async function collectLifetimeRankStats(): Promise<{
+  stats: RankStats;
+  failed: number;
+}> {
+  let failed = 0;
+  const slices: RankPlatformSlice[] = [];
+  const tasks: Promise<void>[] = [];
+
+  if (steamLinked.value && steamId.value) {
+    tasks.push(
+      (async () => {
+        try {
+          const owned = (await loadOwnedGames())?.games || [];
+          const ach = await scanSteamLifetimeAchievements(owned);
+          failed += ach.failed;
+          slices.push(steamLifetime(owned, ach));
+        } catch (e) {
+          failed += 1;
+          Sentry.captureException(e, { tags: { feature: "rank-lifetime-steam" } });
+        }
+      })()
+    );
+  }
+
+  if (psnLinked.value && authBody().accessToken) {
+    tasks.push(
+      (async () => {
+        try {
+          const titlesRes = await $fetch<{
+            data?: { titles?: Parameters<typeof psnLifetime>[0] };
+            refreshedToken?: any;
+          }>("/api/psn/titles", {
+            method: "POST",
+            body: { ...authBody(), limit: 800 },
+          });
+          await persistRefreshed(titlesRes.refreshedToken);
+          // Oynama süresi 200'lük sayfalarla (en fazla 1000 oyun)
+          const played: Array<{ playDuration?: string | null }> = [];
+          for (let offset = 0; offset < 1000; offset += 200) {
+            const res = await $fetch<{
+              data?: { titles?: Array<{ playDuration?: string | null }> };
+              refreshedToken?: any;
+            }>("/api/psn/played", {
+              method: "POST",
+              body: { ...authBody(), limit: 200, offset },
+            });
+            await persistRefreshed(res.refreshedToken);
+            const page = res.data?.titles || [];
+            played.push(...page);
+            if (page.length < 200) break;
+          }
+          slices.push(psnLifetime(titlesRes.data?.titles || [], played));
+        } catch (e) {
+          failed += 1;
+          Sentry.captureException(e, { tags: { feature: "rank-lifetime-psn" } });
+        }
+      })()
+    );
+  }
+
+  if (xboxLinked.value && xboxAuthBody().accessToken) {
+    tasks.push(
+      (async () => {
+        try {
+          const res = await $fetch<{
+            titles?: Parameters<typeof xboxLifetime>[0];
+            refreshed?: {
+              accessToken: string;
+              refreshToken: string | null;
+              expiresAt: number;
+            } | null;
+          }>("/api/xbox/titles", {
+            method: "POST",
+            body: { ...xboxAuthBody(), maxItems: 200 },
+          });
+          await persistXboxRefreshed(res.refreshed || null);
+          slices.push(xboxLifetime(res.titles || []));
+        } catch (e) {
+          failed += 1;
+          Sentry.captureException(e, { tags: { feature: "rank-lifetime-xbox" } });
+        }
+      })()
+    );
+  }
+
+  // Epic / Nintendo: loadPlatformYear zaten yükledi (Connector verisi)
+  slices.push(companionLifetime(epicImp.games.value as any));
+  slices.push(companionLifetime(nintendoImp.games.value as any));
+
+  await Promise.all(tasks);
+  return { stats: combineRankSlices(slices), failed };
+}
+
+/**
+ * Keşfet "En İyi Oyuncular" puanını (v4, tüm zamanlar) arka planda, kullanıcıya hiçbir şey
+ * göstermeden hesaplayıp profile yazar. Tüm zamanlar verisi büyüdüğü için günde en fazla
+ * bir kez yenilenir; eksik taramada yazmaz (günde en fazla 3 deneme).
+ * force: kart elle oluşturuldu → günlük sınırı yok say.
+ */
+const RANK_REFRESH_MS = 24 * 60 * 60 * 1000;
 let autoRankRunning = false;
-async function autoComputeRankOnce() {
-  if (autoRankRunning || yearCardBuilding.value || platformYearLoading.value) return;
+async function autoComputeRankOnce(force = false) {
+  if (autoRankRunning || platformYearLoading.value || yearCardBuilding.value) return;
   const uid = String(_store.user?.uid || "").trim();
   if (!uid || !$firestore) return;
   if (
@@ -1005,14 +1148,11 @@ async function autoComputeRankOnce() {
     )
   )
     return;
-  if (yearCardHoursTotal.value <= 0 && yearCardGamesTotal.value <= 0) return;
 
-  const year = yearCardYear.value;
-  const doneKey = `npmrun:autoRank:v${RANK_VERSION}:${uid}:${year}`;
-  const triesKey = `${doneKey}:tries`;
+  const day = new Date().toISOString().slice(0, 10);
+  const triesKey = `npmrun:autoRank:v${RANK_VERSION}:${uid}:${day}:tries`;
   try {
-    if (localStorage.getItem(doneKey)) return;
-    if (Number(localStorage.getItem(triesKey) || 0) >= 3) return;
+    if (!force && Number(localStorage.getItem(triesKey) || 0) >= 3) return;
   } catch {
     /* localStorage kapalıysa devam et */
   }
@@ -1021,45 +1161,35 @@ async function autoComputeRankOnce() {
   try {
     const snap = await getDoc(doc($firestore as any, "registered_users", uid));
     const d = (snap.exists() ? snap.data() : {}) as Record<string, unknown>;
-    // v3: Epic + Nintendo dahil — eski hesaplar bir kez yeniden hesaplanır
-    if (
-      Number(d.playerRankPoints) > 0 &&
-      Number(d.playerRankYear) === year &&
-      Number(d.playerRankVersion || 1) >= RANK_VERSION
-    ) {
-      try {
-        localStorage.setItem(doneKey, String(Date.now()));
-      } catch {
-        /* yoksay */
-      }
-      return;
-    }
+    const fresh =
+      Number(d.playerRankVersion || 1) >= RANK_VERSION &&
+      Date.now() - Number(d.playerRankUpdatedAtMs || 0) < RANK_REFRESH_MS;
 
-    const psn = await scanPsnYearTrophiesForCard(true);
-    const steam = await scanSteamYearAchievementsForCard(true);
-    const failed = psn.failed + steam.failed;
-    if (failed > 0) {
-      // eksik tarama: yazma, sonraki ziyarette (en fazla 3 kez) tekrar dene
+    const bumpTries = () => {
       try {
         localStorage.setItem(triesKey, String(Number(localStorage.getItem(triesKey) || 0) + 1));
       } catch {
         /* yoksay */
       }
-      return;
+    };
+
+    // 1) Sıralama puanı (tüm zamanlar)
+    if (!fresh || force) {
+      const { stats, failed } = await collectLifetimeRankStats();
+      if (failed > 0) bumpTries(); // eksik tarama: yazma, sonra tekrar dene
+      else await persistPlayerRank($firestore as any, uid, stats);
     }
 
-    const trophies = {
-      bronze:
-        psn.counts.bronze +
-        steam.unlocked +
-        yearCardEpicAch.value.unlocked,
-      silver: psn.counts.silver,
-      gold: psn.counts.gold,
-      platinum:
-        psn.counts.platinum +
-        steam.platinums +
-        yearCardEpicAch.value.platinums,
-    };
+    // 2) Yıllık kart notu (Keşfet rozeti / oyun arkadaşı) — yılda bir, eskisi gibi
+    const year = yearCardYear.value;
+    if (Number(d.playerCardYear || 0) === year && Number(d.playerCardScore) > 0) return;
+    if (yearCardHoursTotal.value <= 0 && yearCardGamesTotal.value <= 0) return;
+    const psn = await scanPsnYearTrophiesForCard(true);
+    const steam = await scanSteamYearAchievementsForCard(true);
+    if (psn.failed + steam.failed > 0) {
+      bumpTries();
+      return;
+    }
     const score = scoreCombinedYear({
       steamHours: steamYear.value.hoursApprox,
       steamGames: steamYear.value.gamesTouched,
@@ -1071,33 +1201,20 @@ async function autoComputeRankOnce() {
       epicGames: epicYear.value.gamesTouched,
       nintendoHours: nintendoYear.value.hoursApprox,
       nintendoGames: nintendoYear.value.gamesTouched,
-      trophies,
+      trophies: {
+        bronze: psn.counts.bronze + steam.unlocked + yearCardEpicAch.value.unlocked,
+        silver: psn.counts.silver,
+        gold: psn.counts.gold,
+        platinum:
+          psn.counts.platinum + steam.platinums + yearCardEpicAch.value.platinums,
+      },
     });
     await persistPlayerCardScore($firestore as any, uid, {
       score: score.score,
       grade: score.grade,
       year,
       source: "combined",
-      rank: {
-        platinum: Math.max(
-          trophies.platinum,
-          lifetimePlat.value.psn +
-            lifetimePlat.value.steam +
-            lifetimePlat.value.epic
-        ),
-        gold: trophies.gold,
-        silver: trophies.silver,
-        bronze: trophies.bronze,
-        hours: yearCardHoursTotal.value,
-        games: yearCardGamesTotal.value,
-        platforms: rankPlatformCount(),
-      },
     });
-    try {
-      localStorage.setItem(doneKey, String(Date.now()));
-    } catch {
-      /* yoksay */
-    }
   } catch (e) {
     Sentry.captureException(e, { tags: { feature: "auto-rank" } });
   } finally {
@@ -1282,23 +1399,12 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
         grade: yearCardScore.value.grade,
         year: yearCardYear.value,
         source: "combined",
-        rank: {
-          platinum: Math.max(
-            yearCardScoreTrophies.value.platinum,
-            lifetimePlat.value.psn +
-              lifetimePlat.value.steam +
-              lifetimePlat.value.epic
-          ),
-          gold: yearCardScoreTrophies.value.gold,
-          silver: yearCardScoreTrophies.value.silver,
-          bronze: yearCardScoreTrophies.value.bronze,
-          hours: yearCardHoursTotal.value,
-          games: yearCardGamesTotal.value,
-          platforms: rankPlatformCount(),
-        },
       });
     }
     await deliverYearCard(dataUrl, yearCardShareMode.value);
+    // Sıralama puanı (tüm zamanlar) kartı bekletmeden arka planda tazelenir
+    // (setTimeout: finally'de yearCardBuilding=false olduktan sonra çalışsın)
+    setTimeout(() => void autoComputeRankOnce(true), 0);
   } catch (e) {
     console.warn("[summary] year card failed", e);
     Sentry.captureException(e, { tags: { feature: "year-card" } });

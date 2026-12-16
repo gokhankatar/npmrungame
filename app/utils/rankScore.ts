@@ -1,65 +1,78 @@
 /**
- * Keşfet "En İyi Oyuncular" sıralama puanı.
+ * Keşfet "En İyi Oyuncular" sıralama puanı (v4 — tüm zamanlar).
  *
- * Platin en değerli; başarımlar ve birden çok platformda oynamak çarpan alır.
- * Saat ve oyun sayısı tavanlıdır — sadece saat basarak zirveye çıkılamaz.
+ * Öncelik sırası (ağırlık büyükten küçüğe):
+ *   1. Platin  — tüm zamanlar, tüm platformlar (PSN platin + Steam/Xbox/Epic %100 oyun)
+ *   2. Saat    — tüm platformlardaki toplam oynama süresi, azalan artış (√)
+ *   3. Çeşitlilik — aktif platform sayısı + oyun sayısı (√) + başarımlar (√)
+ *
+ * Saat ve başarımda karekök: çok oynamak / çok başarım hep puan getirir ama
+ * yavaşlayarak — platin her zaman en belirleyici kalem olarak kalır.
  * Formül /rehber/siralama-algoritmasi sayfasında da anlatılır; değer
- * değiştirirsen oradaki metni de güncelle (RANK_WEIGHTS tek kaynak).
+ * değiştirirsen RANK_VERSION'ı artır (RANK_WEIGHTS tek kaynak).
  */
 
 /**
  * Sıralama verisi sürümü.
- * 3: Epic + Nintendo saat/oyun (+ Epic başarım) platform çarpanına dahil.
+ * 4: tüm zamanlar; saat √ (tavansız), çeşitlilik ayrı kalem; Xbox %100 platin sayılır.
+ * 3: Epic + Nintendo saat/oyun (+ Epic başarım) platform çarpanına dahil (yıllık).
  * 2: platin tüm zamanlar (Steam %100 oyun + PSN platin).
  */
-export const RANK_VERSION = 3;
+export const RANK_VERSION = 4;
 
 export const RANK_WEIGHTS = {
-  /** Her platin / %100 başarım */
+  /** Her platin / %100 tamamlanan oyun */
   platinum: 100,
-  /** Altın kupa */
-  gold: 8,
-  /** Gümüş kupa */
-  silver: 3,
-  /** Bronz kupa + Steam / Epic başarımı */
-  bronze: 1,
-  /** Oynama saati başına puan */
-  hour: 0.5,
-  /** Saat puanı tavanı (≈ 1000 saat) */
-  hoursCap: 500,
-  /** Dokunulan oyun başına puan */
-  game: 1.5,
-  /** Oyun puanı tavanı (≈ 100 oyun) */
-  gamesCap: 150,
-  /**
-   * Platin + başarım puanına uygulanan platform çarpanı.
-   * index = bu yıl hareketi olan platform sayısı (0…5):
-   * Steam / PSN / Xbox / Epic / Nintendo
-   */
-  platformMultiplier: [1, 1, 1.2, 1.4, 1.55, 1.7] as const,
+  /** Saat puanı = hourCoef × √saat (100 sa → 150, 1000 sa → 474) */
+  hourCoef: 15,
+  /** Oyun oynanan (aktif) her platform için */
+  platform: 40,
+  /** Oyun puanı = gamesCoef × √oyun (100 oyun → 80) */
+  gamesCoef: 8,
+  /** Başarım puanı = achCoef × √(ağırlıklı başarım) (1000 → 158) */
+  achCoef: 5,
+  /** Ağırlıklı başarım: altın / gümüş / bronz ve diğer platform başarımları */
+  achGold: 4,
+  achSilver: 2,
+  achBronze: 1,
   /** Eski (0–100) kart puanı için geçici tahmin katsayısı */
   legacyFactor: 10,
 } as const;
 
+/** Desteklenen platform sayısı (Steam / PSN / Xbox / Epic / Nintendo) */
+export const RANK_PLATFORM_MAX = 5;
+
+/** Tüm zamanlar ham sayılar (profilde playerRankStats olarak saklanır) */
 export type RankStats = {
+  /** PSN platin + Steam/Xbox/Epic'te %100 tamamlanan oyun */
   platinum: number;
+  /** PSN altın kupa */
   gold: number;
+  /** PSN gümüş kupa */
   silver: number;
+  /** PSN bronz kupa + Steam / Xbox / Epic başarımı */
   bronze: number;
+  /** Tüm platformlarda toplam oynama saati */
   hours: number;
+  /** Oynanmış oyun sayısı (tüm platformlar) */
   games: number;
-  /** Bu yıl hareketi olan platform sayısı (Steam / PSN / Xbox / Epic / Nintendo) */
+  /** Oyun oynanmış platform sayısı (0…5) */
   platforms: number;
 };
 
 export type RankBreakdown = {
   platinumPts: number;
-  achievementPts: number;
-  platformMultiplier: number;
   hoursPts: number;
+  platformPts: number;
   gamesPts: number;
+  achievementPts: number;
+  /** platformPts + gamesPts + achievementPts */
+  diversityPts: number;
   total: number;
+  /** Ham başarım sayısı (altın + gümüş + bronz) */
   achievementCount: number;
+  /** Ağırlıklı başarım (karekök öncesi) */
+  achievementWeighted: number;
 };
 
 function num(v: unknown) {
@@ -67,34 +80,30 @@ function num(v: unknown) {
   return Number.isFinite(n) && n > 0 ? n : 0;
 }
 
-export function platformMultiplierFor(platforms: number) {
-  const max = RANK_WEIGHTS.platformMultiplier.length - 1;
-  const idx = Math.max(0, Math.min(max, Math.round(num(platforms))));
-  return RANK_WEIGHTS.platformMultiplier[idx];
-}
-
 export function computeRankBreakdown(stats: Partial<RankStats>): RankBreakdown {
   const W = RANK_WEIGHTS;
   const platinumPts = num(stats.platinum) * W.platinum;
-  const achievementPts =
-    num(stats.gold) * W.gold +
-    num(stats.silver) * W.silver +
-    num(stats.bronze) * W.bronze;
-  const platformMultiplier = platformMultiplierFor(num(stats.platforms));
-  const hoursPts = Math.min(W.hoursCap, num(stats.hours) * W.hour);
-  const gamesPts = Math.min(W.gamesCap, num(stats.games) * W.game);
-  const total = Math.round(
-    (platinumPts + achievementPts) * platformMultiplier + hoursPts + gamesPts
-  );
+  const hoursPts = W.hourCoef * Math.sqrt(num(stats.hours));
+  const platforms = Math.min(RANK_PLATFORM_MAX, Math.round(num(stats.platforms)));
+  const platformPts = platforms * W.platform;
+  const gamesPts = W.gamesCoef * Math.sqrt(num(stats.games));
+  const achievementWeighted =
+    num(stats.gold) * W.achGold +
+    num(stats.silver) * W.achSilver +
+    num(stats.bronze) * W.achBronze;
+  const achievementPts = W.achCoef * Math.sqrt(achievementWeighted);
+  const diversityPts = platformPts + gamesPts + achievementPts;
+  const total = Math.round(platinumPts + hoursPts + diversityPts);
   return {
-    platinumPts,
-    achievementPts,
-    platformMultiplier,
-    hoursPts,
-    gamesPts,
+    platinumPts: Math.round(platinumPts),
+    hoursPts: Math.round(hoursPts),
+    platformPts: Math.round(platformPts),
+    gamesPts: Math.round(gamesPts),
+    achievementPts: Math.round(achievementPts),
+    diversityPts: Math.round(diversityPts),
     total,
-    achievementCount:
-      num(stats.gold) + num(stats.silver) + num(stats.bronze),
+    achievementCount: num(stats.gold) + num(stats.silver) + num(stats.bronze),
+    achievementWeighted,
   };
 }
 
@@ -104,7 +113,7 @@ export function computeRankPoints(stats: Partial<RankStats>) {
 
 export type EffectiveRank = {
   points: number | null;
-  /** Yeni formülle hesaplanmadı; eski kart puanından tahmin */
+  /** Güncel formülle hesaplanmadı (eski sürüm veya eski kart puanından tahmin) */
   estimated: boolean;
   platinum: number | null;
   achievements: number | null;
@@ -117,9 +126,11 @@ export function effectiveRankFromDoc(data: Record<string, any>): EffectiveRank {
   if (Number.isFinite(pts) && pts > 0) {
     const s = (data?.playerRankStats || {}) as Record<string, unknown>;
     const ach = num(s.gold) + num(s.silver) + num(s.bronze);
+    const version = Number(data?.playerRankVersion || 1);
     return {
       points: Math.round(pts),
-      estimated: false,
+      // Eski sürüm: oyuncu panelini açınca v4 ile yeniden hesaplanır
+      estimated: version < RANK_VERSION,
       platinum: s.platinum != null ? num(s.platinum) : null,
       achievements: s.gold != null || s.bronze != null ? ach : null,
       platforms: s.platforms != null ? num(s.platforms) : null,

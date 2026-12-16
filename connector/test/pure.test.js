@@ -145,3 +145,66 @@ test("connector config migrate: zaten çok platform", () => {
   assert.equal(m.autoStart, false);
   assert.ok(m.platforms.nintendo);
 });
+
+// ------------------------------------------------------------ Epic başarım tarama planı
+const { planEpicAchievementScan, snapshotFingerprint, EPIC_SCAN_RULES } = require("../src/pure.js");
+
+const NOW = 1_800_000_000_000;
+const H = 60 * 60 * 1000;
+const okAch = { status: "ok", items: [{ name: "a", unlocked: true }] };
+
+test("tarama planı: ilk senkronda hepsi, çok oynanan önce", () => {
+  const games = [{ app_name: "az" }, { app_name: "cok" }, { app_name: "hic" }];
+  const pt = new Map([["az", 60], ["cok", 9000], ["hic", 0]]);
+  const { scan, reasons } = planEpicAchievementScan(games, pt, {}, NOW);
+  assert.deepEqual(scan, ["cok", "az", "hic"]);
+  assert.equal(reasons.cok, "new");
+});
+
+test("tarama planı: yalnız oynama süresi değişen taranır", () => {
+  const games = [{ app_name: "x" }, { app_name: "y" }, { app_name: "z" }];
+  const pt = new Map([["x", 100], ["y", 250], ["z", 0]]);
+  const cache = {
+    x: { playtime: 100, checkedAtMs: NOW - H, ach: okAch },
+    y: { playtime: 200, checkedAtMs: NOW - H, ach: okAch },
+    z: { playtime: 0, checkedAtMs: NOW - H, ach: { status: "none" } },
+  };
+  const { scan, reasons } = planEpicAchievementScan(games, pt, cache, NOW);
+  assert.deepEqual(scan, ["y"]);
+  assert.equal(reasons.y, "played");
+});
+
+test("tarama planı: hata 30 dk sonra, 'none' 14 gün sonra, 'ok' 3 gün sonra yeniden", () => {
+  const games = [{ app_name: "e1" }, { app_name: "e2" }, { app_name: "n1" }, { app_name: "n2" }, { app_name: "o1" }];
+  const pt = new Map(games.map((g) => [g.app_name, 10]));
+  const c = (age, ach) => ({ playtime: 10, checkedAtMs: NOW - age, ach });
+  const cache = {
+    e1: c(10 * 60 * 1000, { status: "error" }),
+    e2: c(EPIC_SCAN_RULES.retryErrorMs, { status: "error" }),
+    n1: c(13 * 24 * H, { status: "none" }),
+    n2: c(EPIC_SCAN_RULES.recheckNoneMs, { status: "none" }),
+    o1: c(EPIC_SCAN_RULES.recheckOkMs, okAch),
+  };
+  const { scan } = planEpicAchievementScan(games, pt, cache, NOW);
+  assert.deepEqual(scan.sort(), ["e2", "n2", "o1"]);
+});
+
+test("tarama planı: oynama süresi alınamazsa oynanmış oyunlar 6 saatte bir", () => {
+  const games = [{ app_name: "p" }, { app_name: "q" }, { app_name: "r" }];
+  const cache = {
+    p: { playtime: 500, checkedAtMs: NOW - 7 * H, ach: okAch },
+    q: { playtime: 500, checkedAtMs: NOW - 1 * H, ach: okAch },
+    r: { playtime: 0, checkedAtMs: NOW - 7 * H, ach: okAch },
+  };
+  const { scan } = planEpicAchievementScan(games, null, cache, NOW);
+  assert.deepEqual(scan, ["p"]);
+});
+
+test("parmak izi: sıra bağımsız, açılan başarım ve süre değişimini yakalar", () => {
+  const g = (id, n) => ({ app_name: id, achievements: { status: "ok", items: Array.from({ length: n }, () => ({ unlocked: true })) } });
+  const a = { games: [g("a", 1), g("b", 2)], playtime: [{ app_name: "a", playtime_seconds: 5 }] };
+  const b = { games: [g("b", 2), g("a", 1)], playtime: [{ app_name: "a", playtime_seconds: 5 }] };
+  assert.equal(snapshotFingerprint(a), snapshotFingerprint(b));
+  assert.notEqual(snapshotFingerprint(a), snapshotFingerprint({ ...a, games: [g("a", 2), g("b", 2)] }));
+  assert.notEqual(snapshotFingerprint(a), snapshotFingerprint({ ...a, playtime: [{ app_name: "a", playtime_seconds: 6 }] }));
+});

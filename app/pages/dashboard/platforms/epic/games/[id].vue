@@ -38,7 +38,12 @@ onMounted(() => {
 
 const game = computed(() => {
   const id = String(route.params.id || "");
-  return imp.games.value.find((g) => g.id === id) || null;
+  // Akış linkleri kalıcı externalGameId kullanır; eski linkler belge id'si
+  return (
+    imp.games.value.find((g) => g.id === id) ||
+    imp.games.value.find((g) => g.externalGameId === id) ||
+    null
+  );
 });
 
 // `game` tanımlandıktan sonra çağrılmalı (getter hemen çalışıyor)
