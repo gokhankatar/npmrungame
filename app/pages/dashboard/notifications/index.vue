@@ -118,6 +118,88 @@ async function onDeleteRead() {
   await deleteReadNotifications();
 }
 
+// ---- çoklu seçim
+const selected = ref<Set<string>>(new Set());
+const selectedCount = computed(
+  () => filtered.value.filter((n) => selected.value.has(n.id)).length
+);
+const allSelected = computed(
+  () => filtered.value.length > 0 && selectedCount.value === filtered.value.length
+);
+const selectedUnread = computed(() =>
+  filtered.value.filter((n) => selected.value.has(n.id) && !n.read)
+);
+
+function toggleSelect(id: string) {
+  const next = new Set(selected.value);
+  if (next.has(id)) next.delete(id);
+  else next.add(id);
+  selected.value = next;
+}
+
+function toggleSelectAll() {
+  selected.value = allSelected.value
+    ? new Set()
+    : new Set(filtered.value.map((n) => n.id));
+}
+
+function clearSelection() {
+  selected.value = new Set();
+}
+
+watch(filter, clearSelection);
+
+const bulkBusy = ref(false);
+
+async function onBulkRead() {
+  if (!selectedUnread.value.length) return;
+  bulkBusy.value = true;
+  try {
+    await Promise.all(selectedUnread.value.map((n) => markRead(n.id)));
+    clearSelection();
+  } finally {
+    bulkBusy.value = false;
+  }
+}
+
+async function onBulkDelete() {
+  const ids = filtered.value.filter((n) => selected.value.has(n.id)).map((n) => n.id);
+  if (!ids.length) return;
+  if (!window.confirm(tx("panel.notify.bulkDeleteConfirm").replace("{n}", String(ids.length)))) {
+    return;
+  }
+  bulkBusy.value = true;
+  try {
+    for (const id of ids) await dismissNotification(id);
+    clearSelection();
+  } finally {
+    bulkBusy.value = false;
+  }
+}
+
+const PLATFORM_ICON: Record<string, string> = {
+  steam: "mdi-steam",
+  psn: "mdi-sony-playstation",
+  xbox: "mdi-microsoft-xbox",
+};
+
+function notifText(n: (typeof notifications.value)[number]) {
+  switch (n.type) {
+    case "friend_request":
+      return tx("panel.notify.friendRequest");
+    case "role_manager":
+      return tx("panel.notify.roleManager");
+    case "role_senior":
+      return tx("panel.notify.roleSenior");
+    case "role_user":
+      return tx("panel.notify.roleUser");
+    case "friend_live":
+      return tx("panel.notify.friendLiveShort");
+    default:
+      return tx("panel.notify.friendAccepted");
+  }
+}
+
 onMounted(() => {
   void refresh();
 });
@@ -184,6 +266,60 @@ onMounted(() => {
       </button>
     </div>
 
+    <div v-if="filtered.length" class="ncenter__bulk" :data-active="selectedCount > 0">
+      <button
+        type="button"
+        class="ncenter__check"
+        :data-on="allSelected"
+        :data-partial="selectedCount > 0 && !allSelected"
+        :aria-label="tx('panel.notify.selectAll')"
+        @click="toggleSelectAll"
+      >
+        <v-icon
+          :icon="allSelected ? 'mdi-check' : selectedCount ? 'mdi-minus' : ''"
+          size="14"
+        />
+      </button>
+      <span class="ncenter__bulk-label">
+        {{
+          selectedCount
+            ? tx("panel.notify.selectedN").replace("{n}", String(selectedCount))
+            : tx("panel.notify.selectAll")
+        }}
+      </span>
+      <template v-if="selectedCount">
+        <button
+          type="button"
+          class="ncenter__ibtn"
+          :disabled="bulkBusy || !selectedUnread.length"
+          :title="tx('panel.notify.markOne')"
+          :aria-label="tx('panel.notify.markOne')"
+          @click="onBulkRead"
+        >
+          <v-icon icon="mdi-email-open-outline" size="18" />
+        </button>
+        <button
+          type="button"
+          class="ncenter__ibtn ncenter__ibtn--danger"
+          :disabled="bulkBusy"
+          :title="tx('panel.notify.delete')"
+          :aria-label="tx('panel.notify.delete')"
+          @click="onBulkDelete"
+        >
+          <v-icon icon="mdi-delete-outline" size="18" />
+        </button>
+        <button
+          type="button"
+          class="ncenter__ibtn"
+          :title="tx('panel.notify.clearSelection')"
+          :aria-label="tx('panel.notify.clearSelection')"
+          @click="clearSelection"
+        >
+          <v-icon icon="mdi-close" size="18" />
+        </button>
+      </template>
+    </div>
+
     <div v-if="loading && !notifications.length" class="ncenter__loading">
       <v-progress-circular
         indeterminate
@@ -211,14 +347,21 @@ onMounted(() => {
         v-for="n in filtered"
         :key="n.id"
         class="ncenter__item"
-        :class="{ 'ncenter__item--unread': !n.read }"
+        :class="{
+          'ncenter__item--unread': !n.read,
+          'ncenter__item--sel': selected.has(n.id),
+        }"
+        :data-type="n.type"
       >
-        <span
-          v-if="!n.read"
-          class="ncenter__unread"
-          :title="tx('panel.notify.unread')"
-          aria-label="Okunmadı"
-        />
+        <button
+          type="button"
+          class="ncenter__check"
+          :data-on="selected.has(n.id)"
+          :aria-label="tx('panel.notify.select')"
+          @click="toggleSelect(n.id)"
+        >
+          <v-icon :icon="selected.has(n.id) ? 'mdi-check' : ''" size="14" />
+        </button>
 
         <div class="ncenter__av-wrap">
           <img
@@ -236,28 +379,7 @@ onMounted(() => {
           <div class="ncenter__row">
             <p>
               <strong>{{ n.fromName }}</strong>
-              <template v-if="n.type === 'friend_request'">
-                {{ tx("panel.notify.friendRequest") }}
-              </template>
-              <template v-else-if="n.type === 'role_manager'">
-                {{ tx("panel.notify.roleManager") }}
-              </template>
-              <template v-else-if="n.type === 'role_senior'">
-                {{ tx("panel.notify.roleSenior") }}
-              </template>
-              <template v-else-if="n.type === 'role_user'">
-                {{ tx("panel.notify.roleUser") }}
-              </template>
-              <template v-else-if="n.type === 'friend_live'">
-                {{ tx("panel.notify.friendLive") }}
-                <NuxtLink :to="`/oyuncu/${n.fromUid}`" class="ncenter__live-game">
-                  <span class="ncenter__live-dot" aria-hidden="true" />
-                  {{ n.game }}
-                </NuxtLink>
-              </template>
-              <template v-else>
-                {{ tx("panel.notify.friendAccepted") }}
-              </template>
+              <span class="ncenter__txt">{{ notifText(n) }}</span>
               <em v-if="n.isTest"> (test)</em>
             </p>
             <time :title="whenFull(n.createdAtMs)">{{
@@ -265,60 +387,90 @@ onMounted(() => {
             }}</time>
           </div>
 
-          <div class="ncenter__actions">
-            <span
-              v-if="n.type === 'friend_request' && n.resolved"
-              class="ncenter__tag"
-            >
-              <v-icon icon="mdi-check-circle-outline" size="14" />
-              {{ tx("panel.notify.accepted") }}
+          <NuxtLink
+            v-if="n.type === 'friend_live'"
+            :to="`/oyuncu/${n.fromUid}`"
+            class="ncenter__live"
+            @click="!n.read && markRead(n.id)"
+          >
+            <span class="ncenter__live-img">
+              <img v-if="n.gameImage" :src="n.gameImage" alt="" loading="lazy" />
+              <v-icon v-else :icon="PLATFORM_ICON[n.platform || 'steam']" size="22" />
             </span>
-            <template v-if="canRespond(n)">
-              <button
-                type="button"
-                class="ncenter__btn ncenter__btn--ok"
-                :disabled="busyUid === n.fromUid"
-                @click="onAccept(n.fromUid, n.id)"
-              >
-                <v-icon icon="mdi-check" size="16" />
-                {{ tx("panel.notify.accept") }}
-              </button>
-              <button
-                type="button"
-                class="ncenter__btn"
-                :disabled="busyUid === n.fromUid"
-                @click="onDecline(n.fromUid, n.id)"
-              >
+            <span class="ncenter__live-copy">
+              <span class="ncenter__live-badge">
+                <span class="ncenter__live-dot" aria-hidden="true" />
+                {{ tx("panel.notify.liveBadge") }}
                 <v-icon
-                  :icon="
-                    n.isTest ? 'mdi-close' : 'mdi-account-remove-outline'
-                  "
-                  size="16"
+                  v-if="n.platform"
+                  :icon="PLATFORM_ICON[n.platform]"
+                  size="13"
                 />
-                {{
-                  n.isTest
-                    ? tx("panel.notify.dismiss")
-                    : tx("panel.notify.decline")
-                }}
+              </span>
+              <strong>{{ n.game }}</strong>
+            </span>
+          </NuxtLink>
+
+          <div class="ncenter__foot">
+            <div class="ncenter__actions">
+              <span
+                v-if="n.type === 'friend_request' && n.resolved"
+                class="ncenter__tag"
+              >
+                <v-icon icon="mdi-check-circle-outline" size="14" />
+                {{ tx("panel.notify.accepted") }}
+              </span>
+              <template v-if="canRespond(n)">
+                <button
+                  type="button"
+                  class="ncenter__btn ncenter__btn--ok"
+                  :disabled="busyUid === n.fromUid"
+                  @click="onAccept(n.fromUid, n.id)"
+                >
+                  <v-icon icon="mdi-check" size="16" />
+                  {{ tx("panel.notify.accept") }}
+                </button>
+                <button
+                  type="button"
+                  class="ncenter__btn"
+                  :disabled="busyUid === n.fromUid"
+                  @click="onDecline(n.fromUid, n.id)"
+                >
+                  <v-icon
+                    :icon="
+                      n.isTest ? 'mdi-close' : 'mdi-account-remove-outline'
+                    "
+                    size="16"
+                  />
+                  {{
+                    n.isTest
+                      ? tx("panel.notify.dismiss")
+                      : tx("panel.notify.decline")
+                  }}
+                </button>
+              </template>
+            </div>
+            <div class="ncenter__icons">
+              <button
+                v-if="!n.read"
+                type="button"
+                class="ncenter__ibtn"
+                :title="tx('panel.notify.markOne')"
+                :aria-label="tx('panel.notify.markOne')"
+                @click="markRead(n.id)"
+              >
+                <v-icon icon="mdi-email-open-outline" size="18" />
               </button>
-            </template>
-            <button
-              v-if="!n.read"
-              type="button"
-              class="ncenter__btn"
-              @click="markRead(n.id)"
-            >
-              <v-icon icon="mdi-email-open-outline" size="16" />
-              {{ tx("panel.notify.markOne") }}
-            </button>
-            <button
-              type="button"
-              class="ncenter__btn ncenter__btn--danger-ghost"
-              @click="dismissNotification(n.id)"
-            >
-              <v-icon icon="mdi-delete-outline" size="16" />
-              {{ tx("panel.notify.delete") }}
-            </button>
+              <button
+                type="button"
+                class="ncenter__ibtn ncenter__ibtn--danger"
+                :title="tx('panel.notify.delete')"
+                :aria-label="tx('panel.notify.delete')"
+                @click="dismissNotification(n.id)"
+              >
+                <v-icon icon="mdi-delete-outline" size="18" />
+              </button>
+            </div>
           </div>
         </div>
       </li>
@@ -586,23 +738,236 @@ onMounted(() => {
 .ncenter__item {
   position: relative;
   display: grid;
-  grid-template-columns: 3rem minmax(0, 1fr);
+  grid-template-columns: 1.3rem 3rem minmax(0, 1fr);
+  align-items: start;
   gap: 0.85rem;
-  padding: 1rem 1.05rem;
+  padding: 0.95rem 1rem 0.75rem;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease;
   border-radius: 1rem;
   border: 1px solid var(--panel-card-border, rgb(15 23 42 / 0.14));
   background: var(--panel-card, #0c1220);
 }
 
+.ncenter__item::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 3px;
+  background: transparent;
+}
+
 .ncenter__item--unread {
-  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 40%, transparent);
   background:
-    radial-gradient(
-      120% 90% at 0% 0%,
-      color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent),
-      transparent 55%
+    linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--panel-accent, #69f0ae) 9%, transparent),
+      transparent 45%
     ),
     var(--panel-card, #0c1220);
+}
+
+.ncenter__item--unread::before {
+  background: var(--panel-accent, #69f0ae);
+  box-shadow: 0 0 12px color-mix(in srgb, var(--panel-accent, #69f0ae) 60%, transparent);
+}
+
+.ncenter__item--unread[data-type="friend_live"]::before {
+  background: #ef4444;
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.55);
+}
+
+.ncenter__item--sel {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 45%, transparent);
+}
+
+.ncenter__check {
+  display: grid;
+  place-items: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  margin-top: 0.9rem;
+  padding: 0;
+  border-radius: 0.35rem;
+  border: 1.5px solid rgba(148, 163, 184, 0.45);
+  background: transparent;
+  color: #0b111c;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease;
+}
+
+.ncenter__check:hover {
+  border-color: var(--panel-accent, #69f0ae);
+}
+
+.ncenter__check[data-on="true"],
+.ncenter__check[data-partial="true"] {
+  border-color: var(--panel-accent, #69f0ae);
+  background: var(--panel-accent, #69f0ae);
+}
+
+.ncenter__bulk {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 2.6rem;
+  margin: -0.25rem 0 0.7rem;
+  padding: 0.3rem 0.6rem 0.3rem 1rem;
+  border-radius: 0.85rem;
+  border: 1px solid transparent;
+}
+
+.ncenter__bulk .ncenter__check {
+  margin-top: 0;
+}
+
+.ncenter__bulk[data-active="true"] {
+  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 35%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 8%, transparent);
+}
+
+.ncenter__bulk-label {
+  flex: 1;
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.ncenter__bulk[data-active="true"] .ncenter__bulk-label {
+  color: var(--panel-accent, #69f0ae);
+}
+
+.ncenter__ibtn {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
+  padding: 0;
+  border-radius: 0.6rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--panel-muted, #94a3b8);
+  cursor: pointer;
+  transition: background 0.12s ease, color 0.12s ease, border-color 0.12s ease;
+}
+
+.ncenter__ibtn:hover:not(:disabled) {
+  color: var(--panel-text, #e8eef7);
+  background: var(--panel-soft, #1a2333);
+  border-color: var(--panel-border, rgb(15 23 42 / 0.16));
+}
+
+.ncenter__ibtn--danger:hover:not(:disabled) {
+  color: #fca5a5;
+  background: rgba(248, 113, 113, 0.1);
+  border-color: rgba(248, 113, 113, 0.3);
+}
+
+.ncenter__ibtn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.ncenter__foot {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-top: 0.35rem;
+}
+
+.ncenter__icons {
+  display: flex;
+  gap: 0.15rem;
+  margin-left: auto;
+}
+
+.ncenter__txt {
+  margin-left: 0.3rem;
+  color: var(--panel-muted, #cbd5e1);
+}
+
+.ncenter__live {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  max-width: 26rem;
+  margin-top: 0.55rem;
+  padding: 0.4rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: linear-gradient(90deg, rgba(239, 68, 68, 0.1), transparent 80%);
+  color: inherit;
+  text-decoration: none;
+  transition: border-color 0.15s ease;
+}
+
+.ncenter__live:hover {
+  border-color: rgba(239, 68, 68, 0.65);
+}
+
+.ncenter__live-img {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 6.4rem;
+  height: 3rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: rgba(0, 0, 0, 0.35);
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.ncenter__live-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ncenter__live-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  min-width: 0;
+}
+
+.ncenter__live-copy strong {
+  overflow: hidden;
+  font-size: 0.92rem;
+  font-weight: 850;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: #fecaca;
+}
+
+.ncenter__live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  align-self: flex-start;
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  font-size: 0.6rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  color: #fff;
+  background: rgba(220, 38, 38, 0.9);
+}
+
+.ncenter__live-badge .ncenter__live-dot {
+  background: #fff;
+}
+
+@media (max-width: 520px) {
+  .ncenter__item {
+    grid-template-columns: 1.2rem 2.4rem minmax(0, 1fr);
+    gap: 0.6rem;
+  }
+  .ncenter__av-wrap,
+  .ncenter__av {
+    width: 2.4rem;
+    height: 2.4rem;
+  }
 }
 
 .ncenter__av-wrap {
@@ -698,6 +1063,6 @@ onMounted(() => {
 }
 
 .ncenter__actions {
-  margin-top: 0.7rem;
+  margin-top: 0;
 }
 </style>
