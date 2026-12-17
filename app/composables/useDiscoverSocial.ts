@@ -318,9 +318,14 @@ export function useDiscoverSocial() {
           title: total
             ? `${total} kez başarım aldı`
             : `PSN seviye ${p.psnTrophyLevel}`,
-          subtitle: p.psnTrophyLevel
-            ? `PlayStation · seviye ${p.psnTrophyLevel}`
-            : p.psnOnlineId || "PlayStation kupaları",
+          subtitle: [
+            p.psnTrophyLevel ? `PlayStation · seviye ${p.psnTrophyLevel}` : p.psnOnlineId || "PlayStation kupaları",
+            (lastPsn?.gameName || p.psnLastGame?.name)
+              ? `Son kupa: ${lastPsn?.gameName || p.psnLastGame?.name}`
+              : "",
+          ]
+            .filter(Boolean)
+            .join(" · "),
           cover: psnCover || g0?.cover || null,
           coverCandidates: psnCover
             ? [psnCover, ...(g0?.coverCandidates || [])]

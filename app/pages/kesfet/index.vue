@@ -1014,6 +1014,13 @@ async function onModAction(
                   loading="lazy"
                   @error="onCoverError(`ach:${a.id}`, a)"
                 />
+                <div
+                  v-else-if="a.kind === 'psn_level'"
+                  class="disc__ach-fallback"
+                  aria-hidden="true"
+                >
+                  <v-icon icon="mdi-sony-playstation" class="disc__ach-fallback-ico" />
+                </div>
                 <div class="disc__ach-veil" />
                 <span class="disc__ach-badge">
                   <v-icon
@@ -2502,6 +2509,25 @@ async function onModAction(
 
 .disc__ach-card[data-kind="psn_level"] {
   border-color: rgba(96, 165, 250, 0.28);
+}
+
+/* Kupa oyunu görseli yoksa: PlayStation temalı arka plan */
+.disc__ach-fallback {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background:
+    radial-gradient(120% 90% at 85% 10%, rgba(37, 99, 235, 0.55), transparent 60%),
+    radial-gradient(80% 70% at 0% 100%, rgba(14, 165, 233, 0.25), transparent 65%),
+    linear-gradient(135deg, #0b1a3a 0%, #0a1226 55%, #070c18 100%);
+}
+.disc__ach-fallback-ico {
+  position: absolute;
+  right: -0.6rem;
+  top: 50%;
+  transform: translateY(-58%) rotate(-12deg);
+  font-size: 8.5rem !important;
+  color: rgba(147, 197, 253, 0.14);
 }
 
 .disc__ach-banner {
