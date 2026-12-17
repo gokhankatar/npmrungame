@@ -48,6 +48,8 @@ export type CompletedSuggestion = {
   isComplete: boolean;
   playtimeForeverMin: number;
   lastPlayed: number;
+  /** Tahmini bitirme anı (unix sn): bitiş başarımı, yoksa son açılan başarım; bilinmiyorsa 0 */
+  finishedAt: number;
   storyAchievement: string | null;
   reasons: CompletedSignalReason[];
   score: number;
@@ -256,6 +258,9 @@ export default defineEventHandler(async (event) => {
         isComplete,
         playtimeForeverMin: game.playtimeForeverMin,
         lastPlayed: game.lastPlayed || 0,
+        finishedAt:
+          storyUnlockTime ||
+          unlockedRows.reduce((m, a) => Math.max(m, a.unlocktime || 0), 0),
         storyAchievement,
         reasons,
         score,

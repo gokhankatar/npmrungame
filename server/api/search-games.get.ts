@@ -10,6 +10,8 @@ import {
 } from "../utils/igdbMap";
 import { safeContentWhereParts } from "../utils/igdbFilters";
 import { rawgFetch } from "../utils/rawg";
+import { cacheGet, cacheSet } from "../utils/cache";
+import { rateLimit } from "../utils/companionHttp";
 
 type IgdbGameSearch = IgdbGame & {
   alternative_names?: { name?: string }[];
@@ -25,6 +27,13 @@ type RawgSearchResponse = {
 };
 
 const SEARCH_FIELDS = `${IGDB_LIST_FIELDS},alternative_names.name,follows,total_rating_count`;
+
+const FEW_RESULTS = 6;
+const CACHE_SEC = 24 * 60 * 60;
+/** Eksik / yedek kaynaktan / boş sonuç kısa süre saklanır */
+const CACHE_SHORT_SEC = 10 * 60;
+/** IP başına dakikada önbellekte OLMAYAN arama */
+const MAX_MISSES_PER_MIN = 60;
 
 const escapeIgdb = (value: string) =>
   value.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
@@ -148,6 +157,28 @@ async function searchViaIgdb(
   const escaped = escapeIgdb(raw.trim());
   const safeWhere = buildSafeWhere();
 
+  const nameClauses: string[] = [`name ~ *"${escaped}"*`];
+  if (tokens.length > 1) {
+    nameClauses.push(
+      `(${tokens.map((t) => `name ~ *"${escapeIgdb(t)}"*`).join(" & ")})`
+    );
+  }
+
+  // IGDB sınırı tüm site için saniyede 4 istek: isim + alternatif isim tek istekte
+  const multiBody = `
+    query games "names" {
+      fields ${SEARCH_FIELDS};
+      ${buildSafeWhere([`(${nameClauses.join(" | ")})`])}
+      sort total_rating_count desc;
+      limit 40;
+    };
+    query games "alts" {
+      fields ${SEARCH_FIELDS};
+      ${buildSafeWhere([`alternative_names.name ~ *"${escaped}"*`])}
+      sort total_rating_count desc;
+      limit 20;
+    };
+  `;
   const searchBody = `
     search "${escaped}";
     fields ${SEARCH_FIELDS};
@@ -156,43 +187,31 @@ async function searchViaIgdb(
     offset ${offset};
   `;
 
-  const nameClauses: string[] = [`name ~ *"${escaped}"*`];
-  if (tokens.length > 1) {
-    nameClauses.push(
-      `(${tokens.map((t) => `name ~ *"${escapeIgdb(t)}"*`).join(" & ")})`
-    );
-  }
+  /** Bir istek düştüyse liste eksik olabilir → uzun süre saklanmaz */
+  let partial = false;
+  const onFail = () => {
+    partial = true;
+    return [];
+  };
 
-  const containsBody = `
-    fields ${SEARCH_FIELDS};
-    ${buildSafeWhere([`(${nameClauses.join(" | ")})`])}
-    sort total_rating_count desc;
-    limit 40;
-    offset 0;
-  `;
+  const multi = await igdbFetch<{ name: string; result?: IgdbGameSearch[] }[]>(
+    "multiquery",
+    multiBody,
+    { timeout: 7000, retry: 1 }
+  ).catch(onFail);
+  const hitsOf = (name: string) =>
+    multi.find((m) => m.name === name)?.result ?? [];
+  const nameHits = hitsOf("names");
+  const altHits = hitsOf("alts");
 
-  const altBody = `
-    fields ${SEARCH_FIELDS};
-    ${buildSafeWhere([`alternative_names.name ~ *"${escaped}"*`])}
-    sort total_rating_count desc;
-    limit 20;
-    offset 0;
-  `;
-
-  const [searchHits, nameHits, altHits] = await Promise.all([
-    igdbFetch<IgdbGameSearch[]>("games", searchBody, {
-      timeout: 7000,
-      retry: 0,
-    }).catch(() => [] as IgdbGameSearch[]),
-    igdbFetch<IgdbGameSearch[]>("games", containsBody, {
-      timeout: 7000,
-      retry: 0,
-    }).catch(() => [] as IgdbGameSearch[]),
-    igdbFetch<IgdbGameSearch[]>("games", altBody, {
-      timeout: 7000,
-      retry: 0,
-    }).catch(() => [] as IgdbGameSearch[]),
-  ]);
+  // Metin araması (multiquery desteklemiyor) ikinci istek: yalnızca az sonuçta / sonraki sayfalarda
+  const searchHits =
+    currentPage > 1 || nameHits.length + altHits.length < FEW_RESULTS
+      ? await igdbFetch<IgdbGameSearch[]>("games", searchBody, {
+          timeout: 7000,
+          retry: 1,
+        }).catch(onFail)
+      : [];
 
   const byId = new Map<number, IgdbGameSearch>();
   for (const g of [...nameHits, ...altHits, ...searchHits]) {
@@ -211,7 +230,7 @@ async function searchViaIgdb(
 
   const pageSlice = ranked.slice(0, page_size);
   const results = pageSlice.map((x) => mapIgdbGameToRawgShape(x.game));
-  const hasMore = ranked.length > page_size || (searchHits?.length ?? 0) === 40;
+  const hasMore = ranked.length > page_size || searchHits.length === 40;
 
   return {
     count: results.length + (hasMore ? 1 : 0),
@@ -224,32 +243,31 @@ async function searchViaIgdb(
         : null,
     results,
     source: "igdb" as const,
+    partial,
   };
 }
 
-export default defineEventHandler(async (event) => {
-  const { search, page } = getQuery(event);
+type SearchResult = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: any[];
+  source?: "igdb" | "rawg";
+};
 
-  const raw = String(search ?? "").trim();
+async function searchProviders(
+  raw: string,
+  currentPage: number
+): Promise<{ data: SearchResult; ttl: number }> {
   const q = normalizeQuery(raw);
   const tokens = tokenize(raw);
-  const currentPage = Math.max(1, Number(page) || 1);
   const page_size = 20;
   const offset = (currentPage - 1) * page_size;
-
-  if (!q || q.length < 2) {
-    return {
-      count: 0,
-      next: null,
-      previous: null,
-      results: [],
-    };
-  }
 
   // 1) IGDB (Twitch) — .env’de TWITCH_CLIENT_ID/SECRET doluysa
   if (hasIgdbCredentials()) {
     try {
-      const igdb = await searchViaIgdb(
+      const { partial, ...igdb } = await searchViaIgdb(
         raw,
         q,
         tokens,
@@ -257,7 +275,8 @@ export default defineEventHandler(async (event) => {
         page_size,
         offset
       );
-      if (igdb.results.length) return igdb;
+      if (igdb.results.length)
+        return { data: igdb, ttl: partial ? CACHE_SHORT_SEC : CACHE_SEC };
     } catch (e) {
       console.warn("[search-games] IGDB failed, falling back to RAWG:", e);
     }
@@ -269,7 +288,10 @@ export default defineEventHandler(async (event) => {
 
   // 2) RAWG fallback (API_KEY)
   try {
-    return await searchViaRawg(raw, currentPage, page_size);
+    return {
+      data: await searchViaRawg(raw, currentPage, page_size),
+      ttl: CACHE_SHORT_SEC,
+    };
   } catch (e: any) {
     console.error("[search-games] RAWG fallback failed:", e);
     throw createError({
@@ -282,4 +304,40 @@ export default defineEventHandler(async (event) => {
       },
     });
   }
+}
+
+/** Aynı anda gelen aynı aramalar tek isteği bekler */
+const inFlight = new Map<string, Promise<SearchResult>>();
+
+export default defineEventHandler(async (event): Promise<SearchResult> => {
+  const { search, page } = getQuery(event);
+
+  const raw = String(search ?? "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .slice(0, 100);
+  const currentPage = Math.max(1, Math.floor(Number(page)) || 1);
+
+  if (normalizeQuery(raw).length < 2) {
+    return { count: 0, next: null, previous: null, results: [] };
+  }
+
+  const key = `search-games:v1:${currentPage}:${raw.toLowerCase()}`;
+  const hit = await cacheGet<SearchResult>(key);
+  if (hit) return hit;
+
+  const running = inFlight.get(key);
+  if (running) return running;
+
+  const ip = getRequestIP(event, { xForwardedFor: true }) || "unknown";
+  rateLimit(`search-games:${ip}`, MAX_MISSES_PER_MIN, 60_000);
+
+  const job = searchProviders(raw, currentPage)
+    .then(async ({ data, ttl }) => {
+      await cacheSet(key, data, ttl);
+      return data;
+    })
+    .finally(() => inFlight.delete(key));
+  inFlight.set(key, job);
+  return job;
 });

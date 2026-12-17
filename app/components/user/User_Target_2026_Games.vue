@@ -18,7 +18,7 @@
           file-name="bu-yil-bitirdiklerim"
           :editing="bulkDeleteMode"
           :edit-disabled="!games.length"
-          @add="isAddGame = true"
+          :can-add="false"
           @edit="toggleBulkMode"
         />
       </div>
@@ -65,13 +65,6 @@
         </div>
       </article>
 
-      <SteamCompletedSuggestions
-        :completed-games="games"
-        :auto-add-enabled="false"
-        variant="year"
-        @added="getGames"
-      />
-
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
         :selected-count="selectedCount"
@@ -87,9 +80,6 @@
         icon="mdi-calendar-check"
         :title="tx('panel.empty.target2026.title')"
         :description="tx('panel.empty.target2026.body')"
-        :tips="emptyTips"
-        :primary-action-text="tx('panel.empty.addGame')"
-        @primary-action="isAddGame = true"
       />
 
       <template v-else>
@@ -141,23 +131,6 @@
     :count="selectedCount"
     :loading="isBulkDeleting"
     @confirm="confirmBulkDelete"
-  />
-
-  <Admin_Add_Game_Dialog
-    v-model="isAddGame"
-    v-model:search="searchGameText"
-    theme="green"
-    title="Oyun Ekle"
-    subtitle="Bu yıl bitirdiğin oyunları ara ve listeye ekle"
-    submit-text="Bu yıla ekle"
-    :search-results="searchResults"
-    :selected="selectedGamesAfterResearch"
-    :loading="isSearchingGameLoading"
-    :adding="isAddingToDb"
-    @search="onSearchInput(searchGameText)"
-    @toggle-select="selectGameAfterSearch"
-    @submit="addGameToDb"
-    @clear-selection="selectedGamesAfterResearch = []"
   />
 
   <v-dialog v-model="goalDialog" max-width="420" scrim="black">
@@ -222,13 +195,11 @@
 </template>
 
 <script lang="ts" setup>
-import axios from "axios";
 import _ from "lodash";
-import { getDocs, deleteDoc, addDoc, serverTimestamp } from "firebase/firestore";
+import { getDocs, deleteDoc } from "firebase/firestore";
 import Admin_Game_Table from "../common/Admin_Game_Table.vue";
 import Admin_Game_List from "../common/Admin_Game_List.vue";
 import Game_Card from "../common/Game_Card.vue";
-import Admin_Add_Game_Dialog from "~/components/admin/Admin_Add_Game_Dialog.vue";
 import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue";
 import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
@@ -237,7 +208,6 @@ import PanelListSort, {
   type PanelSortMode,
 } from "~/components/panel/PanelListSort.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import SteamCompletedSuggestions from "~/components/panel/SteamCompletedSuggestions.vue";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
@@ -250,8 +220,6 @@ import { isAbortError } from "~/utils/isAbortError";
 import { getGameTimestampMs, isFinishedThisYear } from "~/utils/gameYear";
 import { openGameDetail } from "~/utils/openGameDetail";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
-import { resolveGameCardImage } from "~/composables/data/handleData";
-import { logPanelActivity } from "~/utils/panelActivity";
 import {
   DEFAULT_YEARLY_GAME_GOAL,
   MAX_YEARLY_GAME_GOAL,
@@ -283,21 +251,11 @@ const {
 const bulkConfirmOpen = ref(false);
 const isBulkDeleting = ref(false);
 
-const emptyTips = computed(() => [
-  { icon: "mdi-lightbulb-on-outline", text: tx("panel.empty.tipSearch") },
-]);
-
 const isLoading = ref(false);
-const isAddGame = ref(false);
-const isSearchingGameLoading = ref(false);
-const isAddingToDb = ref(false);
 
 const games = ref<any[]>([]);
 const sortMode = ref<PanelSortMode>("added");
 const viewMode = ref<"card" | "list" | "table">("card");
-const searchGameText = ref<string>("");
-const searchResults = ref<any[]>([]);
-const selectedGamesAfterResearch = ref<any[]>([]);
 
 const goalDialog = ref(false);
 const draftGoal = ref(DEFAULT_YEARLY_GAME_GOAL);
@@ -382,87 +340,6 @@ const getGames = async () => {
     setTimeout(() => {
       isLoading.value = false;
     }, 250);
-  }
-};
-
-const onSearchInput = (value: string | null) => {
-  searchGames(String(value ?? "").trim());
-};
-
-const searchGames = _.debounce(async (value: string) => {
-  if (!value || value.length < 3) {
-    searchResults.value = [];
-    return;
-  }
-
-  try {
-    isSearchingGameLoading.value = true;
-    const response = await axios.get("/api/search-games", {
-      params: { search: value, page: 1 },
-    });
-    searchResults.value = response.data.results || [];
-  } catch (error) {
-    console.error("Error searching games:", error);
-  } finally {
-    isSearchingGameLoading.value = false;
-  }
-}, 500);
-
-const selectGameAfterSearch = (item: any) => {
-  const exists = selectedGamesAfterResearch.value.some((game: any) => game.id === item.id);
-
-  if (exists) {
-    selectedGamesAfterResearch.value = selectedGamesAfterResearch.value.filter(
-      (game: any) => game.id !== item.id
-    );
-  } else {
-    selectedGamesAfterResearch.value.push(item);
-  }
-};
-
-const addGameToDb = async () => {
-  if (!_store.user?.uid || !$firestore || selectedGamesAfterResearch.value.length === 0) return;
-
-  try {
-    isAddingToDb.value = true;
-    const yearCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "target_2026_games"
-    );
-    const completedCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "completed_games"
-    );
-
-    const isPublic = Boolean(_store.user?.activityPublic);
-    for (const game of selectedGamesAfterResearch.value) {
-      const payload = {
-        ...game,
-        createdAt: serverTimestamp(),
-      };
-      // Bu yıl bitenler + genel bitirdiklerim (her oyuncu)
-      await addDoc(yearCol, payload);
-      await addDoc(completedCol, payload);
-      await logPanelActivity($firestore, _store.user.uid, {
-        type: "year_add",
-        title: "Bu yıl listesine eklendi",
-        gameName: game.name,
-        cover: resolveGameCardImage(game) || null,
-        isPublic,
-      });
-    }
-
-    selectedGamesAfterResearch.value = [];
-    searchGameText.value = "";
-    searchResults.value = [];
-    isAddGame.value = false;
-    await getGames();
-  } catch (error) {
-    console.error("Error adding game:", error);
-  } finally {
-    isAddingToDb.value = false;
   }
 };
 

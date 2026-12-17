@@ -2,7 +2,6 @@
 import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { usePsnAuth } from "~/composables/usePsnAuth";
-import { shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
 import { gamesCollection } from "~/utils/channelOwnerGames";
 import store from "~/store/store";
@@ -20,6 +19,8 @@ type Suggestion = {
   hasPlatinum?: boolean;
   playtimeForeverMin: number;
   lastPlayed: number;
+  /** Tahmini bitirme anı (unix sn), bilinmiyorsa 0 */
+  finishedAt: number;
   storyAchievement: string | null;
   reasons: Array<"perfect" | "high_completion" | "story_achievement">;
   score: number;
@@ -31,16 +32,13 @@ type Suggestion = {
 
 const props = withDefaults(
   defineProps<{
-    /** Bu sayfadaki liste — eşleşme / exclude (Bitirdiklerim veya Bu yıl) */
+    /** Sayfadaki Bitirdiklerim listesi (önerilerden çıkarılır) */
     completedGames: any[];
-    /** Hesap ayarı açık olsa bile otomatik ekleme (bu yıl sayfasında kapalı) */
+    /** false: hesap ayarı açık olsa bile otomatik ekleme yapma */
     autoAddEnabled?: boolean;
-    /** year: metin “bu yıla ekle”; completed: bitirdiklerime */
-    variant?: "completed" | "year";
   }>(),
   {
     autoAddEnabled: true,
-    variant: "completed",
   }
 );
 
@@ -78,26 +76,10 @@ const autoAdd = computed(
     Boolean(_store.user?.steamAutoAddCompleted)
 );
 
-const titleText = computed(() =>
-  props.variant === "year"
-    ? tx("panel.steamSuggest.titleYear")
-    : tx("panel.steamSuggest.title")
-);
-const subtitleText = computed(() =>
-  props.variant === "year"
-    ? tx("panel.steamSuggest.subtitleYear")
-    : tx("panel.steamSuggest.subtitle")
-);
-const addOneText = computed(() =>
-  props.variant === "year"
-    ? tx("panel.steamSuggest.addOneYear")
-    : tx("panel.steamSuggest.addOne")
-);
-const addAllText = computed(() =>
-  props.variant === "year"
-    ? tx("panel.steamSuggest.addAllYear")
-    : tx("panel.steamSuggest.addAll")
-);
+const titleText = computed(() => tx("panel.steamSuggest.title"));
+const subtitleText = computed(() => tx("panel.steamSuggest.subtitle"));
+const addOneText = computed(() => tx("panel.steamSuggest.addOne"));
+const addAllText = computed(() => tx("panel.steamSuggest.addAll"));
 
 const visible = computed(() =>
   suggestions.value.filter(
@@ -213,11 +195,8 @@ function inList(list: any[], s: Suggestion) {
   return list.some((g) => gameMatchesSuggestion(g, s));
 }
 
-/** completed: her iki liste; year: sadece bu yıl — bitirdiklerimde olup yılda olmayanlar da önerilir */
+/** Bitirdiklerim ya da Bu yıl listesinde olan oyun önerilmez */
 function excludeGamesForSuggest() {
-  if (props.variant === "year") {
-    return [...props.completedGames, ...remoteYear.value];
-  }
   return [
     ...props.completedGames,
     ...remoteCompleted.value,
@@ -307,6 +286,16 @@ function reasonLabel(s: Suggestion) {
   );
 }
 
+/** Bitirme günü (YYYY-AA-GG); tarih bilinmiyorsa bugün */
+function finishedDate(s: Suggestion) {
+  return new Date(s.finishedAt ? s.finishedAt * 1000 : Date.now()).toISOString().slice(0, 10);
+}
+
+/** Yalnızca bu yıl bitirildiği bilinen oyun "Bu yıl bitirdiklerim"e de yazılır */
+function finishedThisYear(s: Suggestion) {
+  return s.finishedAt > 0 && new Date(s.finishedAt * 1000).getFullYear() === new Date().getFullYear();
+}
+
 function toPayload(s: Suggestion) {
   if (s.platform === "psn") {
     return {
@@ -326,7 +315,7 @@ function toPayload(s: Suggestion) {
       psnHasPlatinum: Boolean(s.hasPlatinum),
       psnSuggestReasons: s.reasons,
       createdAt: serverTimestamp(),
-      completed_at: new Date().toISOString().slice(0, 10),
+      completed_at: finishedDate(s),
     };
   }
 
@@ -346,7 +335,7 @@ function toPayload(s: Suggestion) {
     steamCompletionPct: s.completionPct,
     steamSuggestReasons: s.reasons,
     createdAt: serverTimestamp(),
-    completed_at: new Date().toISOString().slice(0, 10),
+    completed_at: finishedDate(s),
   };
 }
 
@@ -362,36 +351,19 @@ async function persistSuggestion(s: Suggestion) {
   const hasCompleted = inList(remoteCompleted.value, s);
   const hasYear = inList(remoteYear.value, s);
 
-  if (props.variant === "year") {
-    if (!hasYear) {
-      await addDoc(
-        gamesCollection($firestore, uid, "target_2026_games"),
-        payload
-      );
-      remoteYear.value = [...remoteYear.value, payload];
-    }
-    if (!hasCompleted) {
-      await addDoc(
-        gamesCollection($firestore, uid, "completed_games"),
-        payload
-      );
-      remoteCompleted.value = [...remoteCompleted.value, payload];
-    }
-  } else {
-    if (!hasCompleted) {
-      await addDoc(
-        gamesCollection($firestore, uid, "completed_games"),
-        payload
-      );
-      remoteCompleted.value = [...remoteCompleted.value, payload];
-    }
-    if (shouldMirrorToThisYearList() && !hasYear) {
-      await addDoc(
-        gamesCollection($firestore, uid, "target_2026_games"),
-        payload
-      );
-      remoteYear.value = [...remoteYear.value, payload];
-    }
+  if (!hasCompleted) {
+    await addDoc(
+      gamesCollection($firestore, uid, "completed_games"),
+      payload
+    );
+    remoteCompleted.value = [...remoteCompleted.value, payload];
+  }
+  if (finishedThisYear(s) && !hasYear) {
+    await addDoc(
+      gamesCollection($firestore, uid, "target_2026_games"),
+      payload
+    );
+    remoteYear.value = [...remoteYear.value, payload];
   }
   removeSuggestion(s.key);
   return true;
@@ -469,6 +441,7 @@ function normalizeSteamRow(row: any): Suggestion | null {
     isComplete: Boolean(row.isComplete),
     playtimeForeverMin: Number(row.playtimeForeverMin || 0),
     lastPlayed: Number(row.lastPlayed || 0),
+    finishedAt: Number(row.finishedAt || row.lastPlayed || 0),
     storyAchievement: row.storyAchievement || null,
     reasons: row.reasons || [],
     score: Number(row.score || 0),
@@ -495,6 +468,7 @@ function normalizePsnRow(row: any): Suggestion | null {
     hasPlatinum: Boolean(row.hasPlatinum),
     playtimeForeverMin: 0,
     lastPlayed: Number(row.lastPlayed || 0),
+    finishedAt: Number(row.finishedAt || row.lastPlayed || 0),
     storyAchievement: row.storyAchievement || null,
     reasons: row.reasons || [],
     score: Number(row.score || 0),

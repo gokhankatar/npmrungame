@@ -8,7 +8,7 @@
  * Kademe hiç düşmez (en yüksek ulaşılan kalır); `v` her hesapta güncellenir (ilerleme çubuğu).
  */
 
-export type BadgeCategory = "start" | "marathon" | "hunter" | "collector" | "social" | "special";
+export type BadgeCategory = "start" | "marathon" | "hunter" | "collector" | "quiz" | "social" | "special";
 
 export type BadgeMetrics = {
   /** Bağlı platform sayısı (Steam, PSN, Xbox, Epic, Nintendo) */
@@ -27,6 +27,10 @@ export type BadgeMetrics = {
   founder: number;
   /** Sıralama kademesi: 1 ilk 25, 2 ilk 10, 3 ilk 3, 4 birinci */
   rankTier: number;
+  /** Quizlerden toplanan puan */
+  quizPoints: number;
+  /** Hatasız bitirilen quiz sayısı */
+  quizPerfect: number;
 };
 
 export type BadgeDef = {
@@ -58,6 +62,7 @@ export const BADGE_CATEGORIES: { id: BadgeCategory; name: string; nameEn: string
   { id: "marathon", name: "Maraton", nameEn: "Marathon", icon: "mdi-timer-sand" },
   { id: "hunter", name: "Avcı", nameEn: "Hunter", icon: "mdi-trophy-outline" },
   { id: "collector", name: "Koleksiyon", nameEn: "Collection", icon: "mdi-bookshelf" },
+  { id: "quiz", name: "Quiz", nameEn: "Quiz", icon: "mdi-head-question-outline" },
   { id: "social", name: "Sosyal", nameEn: "Social", icon: "mdi-account-group-outline" },
   { id: "special", name: "Özel", nameEn: "Special", icon: "mdi-star-four-points-outline" },
 ];
@@ -190,6 +195,30 @@ export const BADGES: BadgeDef[] = [
     tiers: [5000, 25000, 75000, 200000],
     unit: "₺",
     unitEn: "₺",
+  },
+  {
+    id: "quiz_master",
+    category: "quiz",
+    icon: "mdi-head-lightbulb-outline",
+    name: "Quiz Ustası",
+    nameEn: "Quiz Master",
+    desc: "Oyun quizlerinden {n} puan topla",
+    descEn: "Earn {n} points from game quizzes",
+    metric: "quizPoints",
+    tiers: [100, 500, 1500, 5000],
+    unit: "puan",
+    unitEn: "points",
+  },
+  {
+    id: "quiz_perfect",
+    category: "quiz",
+    icon: "mdi-bullseye-arrow",
+    name: "Kusursuz",
+    nameEn: "Flawless",
+    desc: "Bir quizi hatasız bitir",
+    descEn: "Finish a quiz without a mistake",
+    metric: "quizPerfect",
+    tiers: [1],
   },
   {
     id: "social",

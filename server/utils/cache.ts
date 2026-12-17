@@ -146,6 +146,21 @@ export async function cacheSet(
   }
 }
 
+/** Anahtar yoksa yazar ve true döner (atomik; kısa süreli kilit için) */
+export async function cacheSetNx(key: string, ttlSec: number): Promise<boolean> {
+  const redis = await getRedis();
+  if (redis) {
+    try {
+      return (await redis.set(key, "1", "EX", ttlSec, "NX")) === "OK";
+    } catch (e) {
+      console.warn("[cache] setnx failed", key, e);
+    }
+  }
+  if (memGet(key)) return false;
+  memSet(key, "1", ttlSec);
+  return true;
+}
+
 export async function cacheDel(key: string): Promise<void> {
   memDel(key);
   const redis = await getRedis();

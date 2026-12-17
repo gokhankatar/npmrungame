@@ -129,6 +129,40 @@ export async function fetchSteamStoreHeader(
   }
 }
 
+export type SteamArt = { header: string; poster: string };
+
+/**
+ * Yatay kapak + dikey poster (hash'li gerçek adresler), 50'şerli.
+ * api.steampowered.com kullanır: mağaza adresi sunucuda 403 verebiliyor.
+ */
+export async function fetchSteamArt(appIds: number[]): Promise<Map<number, SteamArt>> {
+  const out = new Map<number, SteamArt>();
+  for (let i = 0; i < appIds.length; i += 50) {
+    const input = {
+      ids: appIds.slice(i, i + 50).map((appid) => ({ appid })),
+      context: { language: "english", country_code: "TR" },
+      data_request: { include_assets: true },
+    };
+    try {
+      const r = await $fetch<{ response?: { store_items?: Record<string, any>[] } }>(
+        "https://api.steampowered.com/IStoreBrowseService/GetItems/v1/",
+        { query: { input_json: JSON.stringify(input) }, timeout: 8_000, retry: 0 }
+      );
+      for (const it of r?.response?.store_items || []) {
+        const a = it.assets || {};
+        const url = (file: unknown) =>
+          file && a.asset_url_format
+            ? `https://shared.akamai.steamstatic.com/store_item_assets/${String(a.asset_url_format).replace("${FILENAME}", String(file))}`
+            : "";
+        out.set(Number(it.appid), { header: url(a.header), poster: url(a.library_capsule_2x || a.library_capsule) });
+      }
+    } catch {
+      /* görsel gelmezse çağıran yedeğini kullanır */
+    }
+  }
+  return out;
+}
+
 export type SteamStorePrice = {
   appId: number;
   name: string | null;

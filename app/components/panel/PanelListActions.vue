@@ -16,10 +16,13 @@ const props = withDefaults(
     editing?: boolean;
     /** Düzenle butonu (liste boşken) */
     editDisabled?: boolean;
+    /** false: "Oyun ekle" düğmesi gösterilmez (liste kendiliğinden dolar) */
+    canAdd?: boolean;
   }>(),
   {
     editing: false,
     editDisabled: false,
+    canAdd: true,
   }
 );
 
@@ -76,7 +79,7 @@ async function onPdf() {
       />
       {{ editing ? tx("panel.list.editDone") : tx("panel.list.edit") }}
     </button>
-    <button type="button" class="pla__add" @click="emit('add')">
+    <button v-if="canAdd" type="button" class="pla__add" @click="emit('add')">
       <v-icon icon="mdi-plus" size="18" />
       {{ tx("panel.empty.addGame") }}
     </button>

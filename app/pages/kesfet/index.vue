@@ -726,8 +726,7 @@ async function onModAction(
                   </span>
                 </div>
                 <div class="disc__podium-score">
-                  <em>Puan</em>
-                  <b>{{ formatPoints(p.rankPoints) }}</b>
+                  <b>{{ formatPoints(p.rankPoints) }}<span class="sr-only"> puan</span></b>
                 </div>
               </NuxtLink>
             </li>
@@ -3088,6 +3087,8 @@ async function onModAction(
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  justify-content: center;
+  align-self: center;
   gap: 0.1rem;
 }
 

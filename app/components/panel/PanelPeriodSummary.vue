@@ -1314,7 +1314,16 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
   }
 }
 
-defineExpose({ buildYearCard });
+/** Platform yılı verisi hazır olunca true; bağlı platform yoksa / 45 sn'de yüklenmezse false */
+async function whenCardReady() {
+  const until = Date.now() + 45_000;
+  while ((!platformYearLoadedOnce.value || platformYearLoading.value) && Date.now() < until) {
+    await new Promise((r) => setTimeout(r, 120));
+  }
+  return platformYearLoadedOnce.value && !platformYearLoading.value && showPlatformYear.value;
+}
+
+defineExpose({ buildYearCard, whenCardReady });
 
 async function shareCard() {
   if (!exportRef.value || sharing.value || yearCardBuilding.value) return;

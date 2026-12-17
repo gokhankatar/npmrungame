@@ -7,6 +7,7 @@ import { usePanelStreak } from "~/composables/usePanelStreak";
 import { useQuickAccess } from "~/composables/useQuickAccess";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
+import PanelSearch from "~/components/panel/PanelSearch.vue";
 import PanelCurrencyTab from "~/components/panel/PanelCurrencyTab.vue";
 import { useChatInbox } from "~/composables/useChatInbox";
 import { useConnectorSync } from "~/composables/useConnectorSync";
@@ -43,6 +44,9 @@ const userInitials = computed(() => {
 });
 const _store = store();
 const mobileOpen = ref(false);
+const searchOpen = ref(false);
+/** Kısayol ipucu tarayıcıya göre; sunucuda bilinmediği için mount sonrası yazılır */
+const searchHint = ref("");
 const rail = ref(false);
 /** Epic / Nintendo connector bağlıysa "Senkronizasyonlar" menüde görünür */
 const connectorSync = useConnectorSync();
@@ -112,14 +116,14 @@ function syncOpenNavGroups() {
 function onGroupToggle(ev: Event) {
   const el = ev.target as HTMLDetailsElement;
   if (!(el instanceof HTMLDetailsElement) || !el.open) return;
-  // Akordeon: biri açılınca açık olan diğer grupları kapat (rail modunda hepsi açık kalır)
-  if (!rail.value) {
-    document
-      .querySelectorAll<HTMLDetailsElement>(".panel-nav__group[open]")
-      .forEach((other) => {
-        if (other !== el) other.open = false;
-      });
-  }
+  // Rail'de hepsi birden açılır; kaydırma menüyü ortadan başlatıyordu
+  if (rail.value) return;
+  // Akordeon: biri açılınca açık olan diğer grupları kapat
+  document
+    .querySelectorAll<HTMLDetailsElement>(".panel-nav__group[open]")
+    .forEach((other) => {
+      if (other !== el) other.open = false;
+    });
   nextTick(() => {
     el.scrollIntoView({ block: "nearest", behavior: "smooth" });
   });
@@ -135,6 +139,7 @@ function toggleRail() {
 }
 
 onMounted(() => {
+  searchHint.value = /mac|iphone|ipad/i.test(navigator.platform) ? " (⌘K)" : " (Ctrl K)";
   try {
     rail.value = localStorage.getItem(RAIL_STORAGE_KEY) === "1";
   } catch {
@@ -210,6 +215,16 @@ watch(rail, (isRail) => {
       <div class="panel-appbar__spacer" aria-hidden="true" />
 
       <div class="panel-appbar__right">
+        <button
+          type="button"
+          class="panel-icon-btn"
+          aria-haspopup="dialog"
+          :aria-label="tx('panel.search')"
+          :title="tx('panel.search') + searchHint"
+          @click="searchOpen = true"
+        >
+          <v-icon icon="mdi-magnify" size="20" />
+        </button>
         <NuxtLink
           to="/"
           class="panel-icon-btn panel-icon-btn--home"
@@ -301,6 +316,11 @@ watch(rail, (isRail) => {
                 size="20"
               />
               <span class="panel-nav__label">{{ tx(item.titleKey) }}</span>
+              <span
+                v-if="chatUnread > 0 && item.children.some((c) => c.to === '/dashboard/messages')"
+                class="panel-nav__badge panel-nav__badge--group"
+                >{{ chatUnread > 9 ? "9+" : chatUnread }}</span
+              >
               <v-icon
                 class="panel-nav__chevron"
                 icon="mdi-chevron-down"
@@ -322,6 +342,11 @@ watch(rail, (isRail) => {
               >
                 <v-icon :icon="child.icon" size="18" />
                 <span class="panel-nav__label">{{ tx(child.titleKey) }}</span>
+                <span
+                  v-if="child.to === '/dashboard/messages' && chatUnread > 0"
+                  class="panel-nav__badge"
+                  >{{ chatUnread > 9 ? "9+" : chatUnread }}</span
+                >
               </NuxtLink>
             </div>
           </details>
@@ -335,11 +360,6 @@ watch(rail, (isRail) => {
           >
             <v-icon :icon="item.icon" size="20" />
             <span class="panel-nav__label">{{ tx(item.titleKey) }}</span>
-            <span
-              v-if="item.to === '/dashboard/messages' && chatUnread > 0"
-              class="panel-nav__badge"
-              >{{ chatUnread > 9 ? "9+" : chatUnread }}</span
-            >
           </NuxtLink>
         </template>
       </nav>
@@ -361,6 +381,7 @@ watch(rail, (isRail) => {
       <slot />
     </main>
 
+    <PanelSearch v-model:open="searchOpen" :nav-items="visibleNavItems" />
     <PanelFeatureAnnounce />
     <ClientOnly><BadgeCelebrate /></ClientOnly>
   </div>
@@ -784,7 +805,7 @@ watch(rail, (isRail) => {
   background: transparent;
   cursor: pointer;
   text-align: left;
-  font: inherit;
+  font-family: inherit;
   /* summary default rengi ezmesin — link ile aynı muted */
   color: var(--panel-muted);
 }
@@ -809,6 +830,11 @@ watch(rail, (isRail) => {
   font-weight: 900;
   line-height: 1.15rem;
   text-align: center;
+}
+
+/* Grup açıkken sayı zaten "Mesajlar" satırında */
+.panel-nav__group[open] .panel-nav__badge--group {
+  display: none;
 }
 
 .panel-nav__icon {
@@ -970,6 +996,11 @@ watch(rail, (isRail) => {
     display: none;
   }
 
+  /* Dar menüye sığmıyor; dil ve tema üst çubukta da var */
+  .panel-sidebar--rail .panel-sidebar__prefs {
+    display: none;
+  }
+
   .panel-sidebar--rail .panel-sidebar__version {
     font-size: 0.62rem;
     letter-spacing: 0.04em;
@@ -995,6 +1026,13 @@ watch(rail, (isRail) => {
     padding: 0;
     margin: 0;
     border: 0;
+  }
+
+  /* Başlıklar gizli; gruplar ince çizgiyle ayrılır */
+  .panel-sidebar--rail .panel-nav__group {
+    margin-top: 0.3rem;
+    padding-top: 0.3rem;
+    border-top: 1px solid var(--panel-border);
   }
 
   .panel-sidebar--rail .panel-nav__chevron {

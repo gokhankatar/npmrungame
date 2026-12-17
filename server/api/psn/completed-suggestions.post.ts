@@ -33,6 +33,8 @@ export type PsnCompletedSuggestion = {
   hasPlatinum: boolean;
   playtimeForeverMin: number;
   lastPlayed: number;
+  /** Son kupanın zamanı (unix sn) */
+  finishedAt: number;
   storyAchievement: string | null;
   reasons: CompletedSignalReason[];
   score: number;
@@ -194,6 +196,7 @@ export default defineEventHandler(async (event) => {
             hasPlatinum: game.hasPlatinum,
             playtimeForeverMin: 0,
             lastPlayed: game.lastPlayed,
+            finishedAt: game.lastPlayed,
             storyAchievement: game.hasPlatinum ? "Platinum" : null,
             reasons: finalReasons,
             score: finalScore,

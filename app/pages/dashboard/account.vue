@@ -818,6 +818,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
               <v-icon icon="mdi-eye-outline" size="16" />
               {{ tx("panel.account.previewProfile") }}
             </NuxtLink>
+            <PanelPlayerCardButton />
           </div>
           <p class="account-hint">{{ tx("panel.account.avatarHint") }}</p>
         </div>

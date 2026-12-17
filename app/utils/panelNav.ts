@@ -38,36 +38,6 @@ export const panelNavItems: PanelNavItem[] = [
     icon: "mdi-compass-outline",
   },
   {
-    title: "Bildirimler",
-    titleKey: "panel.nav.notifications",
-    to: "/dashboard/notifications",
-    icon: "mdi-bell-outline",
-  },
-  {
-    title: "Arkadaşlarım",
-    titleKey: "panel.nav.friends",
-    to: "/dashboard/friends",
-    icon: "mdi-account-group-outline",
-  },
-  {
-    title: "Mesajlar",
-    titleKey: "panel.nav.messages",
-    to: "/dashboard/messages",
-    icon: "mdi-message-text-outline",
-  },
-  {
-    title: "Rozetler",
-    titleKey: "panel.nav.badges",
-    to: "/dashboard/rozetler",
-    icon: "mdi-medal-outline",
-  },
-  {
-    title: "Top 9 listem",
-    titleKey: "panel.nav.top9",
-    to: "/top-10",
-    icon: "mdi-numeric-9-plus-box-multiple-outline",
-  },
-  {
     title: "Oyunlarım",
     titleKey: "panel.nav.myGames",
     icon: "mdi-gamepad-variant-outline",
@@ -95,6 +65,56 @@ export const panelNavItems: PanelNavItem[] = [
         titleKey: "panel.nav.target2026",
         to: "/dashboard/target-2026",
         icon: "mdi-calendar-check",
+      },
+      {
+        title: "Top 9 listem",
+        titleKey: "panel.nav.top9",
+        to: "/top-10",
+        icon: "mdi-numeric-9-plus-box-multiple-outline",
+      },
+    ],
+  },
+  {
+    title: "Sosyal",
+    titleKey: "panel.nav.social",
+    icon: "mdi-account-heart-outline",
+    children: [
+      {
+        title: "Arkadaşlarım",
+        titleKey: "panel.nav.friends",
+        to: "/dashboard/friends",
+        icon: "mdi-account-group-outline",
+      },
+      {
+        title: "Mesajlar",
+        titleKey: "panel.nav.messages",
+        to: "/dashboard/messages",
+        icon: "mdi-message-text-outline",
+      },
+      {
+        title: "Bildirimler",
+        titleKey: "panel.nav.notifications",
+        to: "/dashboard/notifications",
+        icon: "mdi-bell-outline",
+      },
+    ],
+  },
+  {
+    title: "Quiz ve rozetler",
+    titleKey: "panel.nav.rewards",
+    icon: "mdi-medal-outline",
+    children: [
+      {
+        title: "Quizler",
+        titleKey: "panel.nav.quiz",
+        to: "/dashboard/quiz",
+        icon: "mdi-head-question-outline",
+      },
+      {
+        title: "Rozetler",
+        titleKey: "panel.nav.badges",
+        to: "/dashboard/rozetler",
+        icon: "mdi-medal-outline",
       },
     ],
   },
@@ -195,6 +215,13 @@ export const panelNavItems: PanelNavItem[] = [
         titleKey: "panel.nav.announcements",
         to: "/dashboard/announcements",
         icon: "mdi-bullhorn-outline",
+        ownerOnly: true,
+      },
+      {
+        title: "Quiz soruları",
+        titleKey: "panel.nav.quizAdmin",
+        to: "/dashboard/quiz-sorulari",
+        icon: "mdi-head-question-outline",
         ownerOnly: true,
       },
       {

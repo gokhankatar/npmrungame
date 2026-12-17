@@ -70,6 +70,8 @@ type Ctx = {
   top10: Map<string, number>;
   /** uid → sıralama kademesi (1..4) */
   rankTier: Map<string, number>;
+  /** uid → quiz toplamları */
+  quiz: Map<string, { points: number; perfect: number }>;
 };
 
 const num = (v: unknown) => {
@@ -131,6 +133,8 @@ function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: 
     top10: ctx.top10.get(u.uid) || 0,
     founder: Number.isFinite(created) && created < FOUNDER_BEFORE_MS ? 1 : 0,
     rankTier: ctx.rankTier.get(u.uid) || 0,
+    quizPoints: ctx.quiz.get(u.uid)?.points || 0,
+    quizPerfect: ctx.quiz.get(u.uid)?.perfect || 0,
   };
 }
 
@@ -239,10 +243,11 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
     return res;
   }
 
-  const [usersRaw, conns, top10s] = await Promise.all([
+  const [usersRaw, conns, top10s, quizzes] = await Promise.all([
     fsList("registered_users", USER_FIELDS, cfg),
     fsList("platform_connections", ["uid", "platform", "count"], cfg),
     fsList("user_top10_lists", ["games"], cfg).catch(() => []),
+    fsList("quiz_players", ["points", "perfect"], cfg).catch(() => []),
   ]);
   const users: UserRow[] = usersRaw.map((r) => ({
     uid: String(r.data.uid || r.id).trim() || r.id,
@@ -251,7 +256,8 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
   }));
   res.users = users.length;
 
-  const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users) };
+  const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users), quiz: new Map() };
+  for (const q of quizzes) ctx.quiz.set(q.id, { points: num(q.data.points), perfect: num(q.data.perfect) });
   for (const c of conns) {
     const uid = String(c.data.uid || "");
     const plat = String(c.data.platform || "");
@@ -318,19 +324,24 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
 export type SelfBadgeResult = { ok: boolean; skipped?: "recent"; badges: BadgeMap; xp: number; level: number; gained: { id: string; t: number }[] };
 
 /** Tek oyuncu (panelden): 10 dk'da bir; tabloyu da bu oyuncu için günceller */
-export async function computeBadgesForUser(uid: string, cfg = adminConfig()): Promise<SelfBadgeResult> {
+export async function computeBadgesForUser(
+  uid: string,
+  cfg = adminConfig(),
+  opts: { force?: boolean } = {}
+): Promise<SelfBadgeResult> {
   const d = await fsGet(`registered_users/${uid}`, cfg);
   if (!d) return { ok: false, badges: {}, xp: 0, level: 1, gained: [] };
   const now = Date.now();
-  if (now - Number(d.badgesUpdatedAtMs || 0) < SELF_MIN_GAP_MS) {
+  if (!opts.force && now - Number(d.badgesUpdatedAtMs || 0) < SELF_MIN_GAP_MS) {
     return { ok: true, skipped: "recent", badges: parseBadgeMap(d.badges), xp: Number(d.badgeXp || 0), level: Number(d.badgeLevel || 1), gained: [] };
   }
 
   // Kayıt tarihi: tek belge okumasında createTime gelmiyor → kurucu rozeti tam turda verilir (zaten varsa korunur)
-  const [epic, nintendo, top10, board] = await Promise.all([
+  const [epic, nintendo, top10, quiz, board] = await Promise.all([
     fsGet(`platform_connections/${uid}_epic`, cfg).catch(() => null),
     fsGet(`platform_connections/${uid}_nintendo`, cfg).catch(() => null),
     fsGet(`user_top10_lists/${uid}`, cfg).catch(() => null),
+    fsGet(`quiz_players/${uid}`, cfg).catch(() => null),
     cacheGet<BadgeBoard & { rankTier?: Record<string, number> }>(BADGE_BOARD_KEY).catch(() => null),
   ]);
   const u: UserRow = { uid, d };
@@ -339,6 +350,7 @@ export async function computeBadgesForUser(uid: string, cfg = adminConfig()): Pr
     companion: new Map([[uid, (Number(epic?.count) > 0 ? 1 : 0) + (Number(nintendo?.count) > 0 ? 1 : 0)]]),
     top10: new Map([[uid, Array.isArray(top10?.games) ? top10!.games.length : 0]]),
     rankTier: new Map([[uid, prevTop]]),
+    quiz: new Map([[uid, { points: num(quiz?.points), perfect: num(quiz?.perfect) }]]),
   };
   const counts = await countsFor(uid, cfg);
   const m = metricsFor(u, ctx, counts);

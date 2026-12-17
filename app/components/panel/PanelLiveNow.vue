@@ -58,9 +58,6 @@ const rows = computed(() =>
     .sort((a, b) => Number(b.isFriend) - Number(a.isFriend))
     .slice(0, 8)
 );
-const friendLiveCount = computed(
-  () => rows.value.filter((r) => r.isFriend).length
-);
 
 /* ---- oyun görseli: Steam header → yeni CDN → konsol ikonu / isimden Steam ---- */
 const imgOverride = ref<Record<string, string | null>>({});
@@ -147,22 +144,6 @@ onBeforeUnmount(() => {
     class="plive"
     :aria-label="tx('panel.home.live.title')"
   >
-    <header class="plive__head">
-      <h2 class="plive__title">
-        <span class="plive__dot" aria-hidden="true" />
-        {{ tx("panel.home.live.title") }}
-        <span class="plive__count">{{ rows.length }}</span>
-      </h2>
-      <span v-if="friendLiveCount" class="plive__sub">
-        <v-icon icon="mdi-account-heart-outline" size="15" />
-        {{ tx("panel.home.live.friends").replace("{n}", String(friendLiveCount)) }}
-      </span>
-      <NuxtLink to="/kesfet" class="plive__more">
-        {{ tx("panel.home.live.all") }}
-        <v-icon icon="mdi-arrow-right" size="15" />
-      </NuxtLink>
-    </header>
-
     <div class="plive__rail">
       <NuxtLink
         v-for="(p, i) in rows"
@@ -189,10 +170,6 @@ onBeforeUnmount(() => {
             {{ tx("panel.home.live.badge") }}
           </span>
           <span v-if="sinceText(p)" class="plive__since">{{ sinceText(p) }}</span>
-          <span v-if="p.isFriend" class="plive__friend">
-            <v-icon icon="mdi-account-heart" size="13" />
-            {{ tx("panel.home.live.friendChip") }}
-          </span>
         </div>
 
         <div class="plive__body">
@@ -217,57 +194,6 @@ onBeforeUnmount(() => {
 .plive {
   margin: 0.75rem 0 1.25rem;
 }
-.plive__head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.7rem;
-  flex-wrap: wrap;
-}
-.plive__title {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.5rem;
-  font-size: 1.05rem;
-  font-weight: 700;
-  margin: 0;
-}
-.plive__dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: #ef4444;
-  box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6);
-  animation: plive-pulse 1.8s infinite;
-}
-.plive__count {
-  font-size: 0.75rem;
-  font-weight: 700;
-  padding: 0.1rem 0.5rem;
-  border-radius: 999px;
-  background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
-}
-.plive__sub {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  font-size: 0.8rem;
-  color: #86efac;
-}
-.plive__more {
-  margin-left: auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.65);
-  text-decoration: none;
-}
-.plive__more:hover {
-  color: #fff;
-}
-
 .plive__rail {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
@@ -329,8 +255,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 0.4rem;
 }
-.plive__badge,
-.plive__friend {
+.plive__badge {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
@@ -351,12 +276,6 @@ onBeforeUnmount(() => {
   border-radius: 50%;
   background: #fff;
   animation: plive-blink 1.2s infinite;
-}
-.plive__friend {
-  background: rgba(22, 101, 52, 0.75);
-  color: #bbf7d0;
-  text-transform: none;
-  letter-spacing: 0;
 }
 
 .plive__body {
@@ -421,11 +340,6 @@ onBeforeUnmount(() => {
   color: rgba(255, 255, 255, 0.85);
 }
 
-@keyframes plive-pulse {
-  0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.6); }
-  70% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
-  100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
-}
 @keyframes plive-blink {
   50% { opacity: 0.35; }
 }
@@ -438,6 +352,6 @@ onBeforeUnmount(() => {
   to { opacity: 1; transform: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .plive__card, .plive__dot, .plive__ring, .plive__badge-dot { animation: none; }
+  .plive__card, .plive__ring, .plive__badge-dot { animation: none; }
 }
 </style>
