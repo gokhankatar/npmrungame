@@ -5,6 +5,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   limit,
   onSnapshot,
   orderBy,
@@ -77,6 +78,61 @@ const threadEl = ref<HTMLElement | null>(null);
 const inputEl = ref<HTMLTextAreaElement | null>(null);
 
 const extraPeople = reactive<Record<string, Person>>({});
+
+/**
+ * Arşiv: registered_users/{ben}/chat_archive/{karşıUid} = { archivedAtMs }.
+ * Yalnızca bana özel; arşivden sonra yeni mesaj gelirse sohbet listeye kendiliğinden döner.
+ */
+const archived = reactive<Record<string, number>>({});
+const archiveOpen = ref(false);
+
+async function loadArchive() {
+  const fs = firestore();
+  const me = meUid.value;
+  if (!fs || !me) return;
+  try {
+    const snap = await getDocs(collection(fs, "registered_users", me, "chat_archive"));
+    for (const d of snap.docs) {
+      const v = Number((d.data() as Record<string, any>).archivedAtMs || 0);
+      if (v > 0) archived[d.id] = v;
+    }
+  } catch {
+    /* sessiz */
+  }
+}
+
+function isArchived(r: { uid: string; lastAtMs: number }) {
+  const at = archived[r.uid];
+  return !!at && r.lastAtMs <= at;
+}
+
+const activeArchived = computed(() => {
+  const c = conversations.value.find((x) => x.otherUid === activeUid.value);
+  return !!c && isArchived({ uid: c.otherUid, lastAtMs: c.lastAtMs });
+});
+
+async function toggleArchive() {
+  const fs = firestore();
+  const me = meUid.value;
+  const other = activeUid.value;
+  if (!fs || !me || !other) return;
+  const ref = doc(fs, "registered_users", me, "chat_archive", other);
+  try {
+    if (activeArchived.value) {
+      delete archived[other];
+      await deleteDoc(ref);
+      flash(tx("panel.messages.unarchived"));
+    } else {
+      const at = Date.now();
+      archived[other] = at;
+      await setDoc(ref, { archivedAtMs: at });
+      flash(tx("panel.messages.archived"));
+      closeChat();
+    }
+  } catch {
+    flash(tx("panel.messages.sendFail"));
+  }
+}
 let unsub: Unsubscribe | null = null;
 let listTimer: ReturnType<typeof setInterval> | null = null;
 let lastSendAt = 0;
@@ -148,7 +204,8 @@ const rows = computed<ListRow[]>(() => {
   return [...out, ...rest];
 });
 
-const chatRows = computed(() => rows.value.filter((r) => r.lastAtMs > 0));
+const chatRows = computed(() => rows.value.filter((r) => r.lastAtMs > 0 && !isArchived(r)));
+const archivedRows = computed(() => rows.value.filter((r) => r.lastAtMs > 0 && isArchived(r)));
 const newRows = computed(() => rows.value.filter((r) => r.lastAtMs === 0));
 
 const active = computed(() =>
@@ -514,6 +571,12 @@ function openCtx(e: MouseEvent, m: ChatMessage) {
   ctx.value = { x: Math.max(8, x), y: Math.max(8, y), m };
 }
 
+/** ⋮ butonu: menüyü butonun altında aç (dokunmatikte sağ tık yok) */
+function openCtxBtn(e: MouseEvent, m: ChatMessage) {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  openCtx({ clientX: r.left, clientY: r.bottom + 4 } as MouseEvent, m);
+}
+
 function closeCtx() {
   ctx.value = null;
 }
@@ -569,10 +632,20 @@ async function deleteMine(m: ChatMessage) {
   const fs = firestore();
   const me = meUid.value;
   if (!fs || !me || m.from !== me) return;
+  if (!window.confirm(tx("panel.messages.deleteConfirm"))) return;
+  const cid = chatConversationId(me, activeUid.value);
+  const wasLast = messages.value[messages.value.length - 1]?.id === m.id;
   try {
-    await deleteDoc(
-      doc(fs, "conversations", chatConversationId(me, activeUid.value), "messages", m.id)
-    );
+    await deleteDoc(doc(fs, "conversations", cid, "messages", m.id));
+    // Silinen son mesajsa listedeki önizleme de güncellensin (son mesaj zaten benim)
+    if (wasLast) {
+      await updateDoc(doc(fs, "conversations", cid), {
+        lastText: tx("panel.messages.deletedPreview"),
+        lastFrom: me,
+      }).catch(() => {});
+      void refreshChatConversations(fs, me);
+    }
+    flash(tx("panel.messages.deleted"));
   } catch {
     flash(tx("panel.messages.sendFail"));
   }
@@ -624,7 +697,7 @@ onMounted(async () => {
   meUid.value =
     String(_store.user?.uid || "").trim() || (await waitForAuth()) || "";
   await refreshFriends();
-  await pollList();
+  await Promise.all([pollList(), loadArchive()]);
   const w = String(route.query.with || "").trim();
   if (w && w !== meUid.value) activeUid.value = w;
   listTimer = setInterval(() => void pollList(), 7000);
@@ -712,6 +785,41 @@ onUnmounted(() => {
               </span>
             </span>
           </button>
+
+          <template v-if="archivedRows.length">
+            <button
+              type="button"
+              class="msg__arch-toggle"
+              :aria-expanded="archiveOpen"
+              @click="archiveOpen = !archiveOpen"
+            >
+              <v-icon icon="mdi-archive-outline" size="16" />
+              {{ tx("panel.messages.archive") }} ({{ archivedRows.length }})
+              <v-icon :icon="archiveOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="16" class="msg__arch-chev" />
+            </button>
+            <template v-if="archiveOpen">
+              <button
+                v-for="r in archivedRows"
+                :key="r.uid"
+                type="button"
+                class="msg__row msg__row--arch"
+                :class="{ 'msg__row--active': r.uid === activeUid }"
+                @click="openChat(r.uid)"
+              >
+                <img v-if="r.photo" :src="r.photo" alt="" class="msg__av" />
+                <span v-else class="msg__av msg__av--fb">{{ r.name.slice(0, 1) }}</span>
+                <span class="msg__row-main">
+                  <span class="msg__row-top">
+                    <strong>{{ r.name }}</strong>
+                    <time>{{ fmtListTime(r.lastAtMs) }}</time>
+                  </span>
+                  <span class="msg__row-last">
+                    <template v-if="r.fromMe">Sen: </template>{{ r.lastText }}
+                  </span>
+                </span>
+              </button>
+            </template>
+          </template>
         </template>
       </aside>
 
@@ -747,6 +855,16 @@ onUnmounted(() => {
               >
                 <v-icon icon="mdi-account-outline" size="18" />
               </NuxtLink>
+              <button
+                v-if="messages.length"
+                type="button"
+                class="msg__icon-btn"
+                :title="activeArchived ? tx('panel.messages.unarchive') : tx('panel.messages.archiveChat')"
+                :aria-label="activeArchived ? tx('panel.messages.unarchive') : tx('panel.messages.archiveChat')"
+                @click="toggleArchive"
+              >
+                <v-icon :icon="activeArchived ? 'mdi-archive-arrow-up-outline' : 'mdi-archive-arrow-down-outline'" size="18" />
+              </button>
               <button
                 type="button"
                 class="msg__icon-btn msg__icon-btn--warn"
@@ -799,6 +917,16 @@ onUnmounted(() => {
                 }"
                 @contextmenu.prevent="openCtx($event, m)"
               >
+                <button
+                  v-if="!m.pending"
+                  type="button"
+                  class="msg__more"
+                  :aria-label="tx('panel.messages.more')"
+                  :title="tx('panel.messages.more')"
+                  @click.stop="openCtxBtn($event, m)"
+                >
+                  <v-icon icon="mdi-dots-vertical" size="16" />
+                </button>
                 <p>{{ m.text }}</p>
                 <span class="msg__meta">
                   <time>{{ fmtTime(m.createdAtMs) }}</time>
@@ -1338,6 +1466,76 @@ onUnmounted(() => {
 
 .msg__tick--seen {
   color: #7dd3fc;
+}
+
+.msg__bubble {
+  position: relative;
+}
+
+.msg__more {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 0.3rem);
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--panel-text, #e8eef7) 14%, transparent);
+  background: var(--panel-card, #0c1220);
+  color: var(--panel-muted, #94a3b8);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.msg__bubble:not(.msg__bubble--me) .msg__more {
+  right: auto;
+  left: calc(100% + 0.3rem);
+}
+
+.msg__bubble:hover .msg__more,
+.msg__more:focus-visible {
+  opacity: 1;
+}
+
+.msg__more:hover {
+  color: var(--panel-text, #e8eef7);
+}
+
+@media (hover: none) {
+  .msg__more {
+    opacity: 0.75;
+  }
+}
+
+.msg__arch-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: calc(100% - 0.5rem);
+  margin: 0.7rem 0.25rem 0.25rem;
+  padding: 0.5rem 0.6rem;
+  border-radius: 0.7rem;
+  border: 1px dashed color-mix(in srgb, var(--panel-text, #e8eef7) 16%, transparent);
+  background: transparent;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.78rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.msg__arch-toggle:hover {
+  color: var(--panel-text, #e8eef7);
+}
+
+.msg__arch-chev {
+  margin-left: auto;
+}
+
+.msg__row--arch {
+  opacity: 0.8;
 }
 
 .msg__bubble--pending {
