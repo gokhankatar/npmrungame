@@ -42,10 +42,10 @@ const message = ref("");
 const current = ref<Game | null>(null);
 const questions = ref<Question[]>([]);
 const status = ref<Status>("pending");
-const TABS: { id: Status; label: string }[] = [
-  { id: "pending", label: "Onay bekleyen" },
-  { id: "approved", label: "Yayında" },
-  { id: "rejected", label: "Reddedilen" },
+const TABS: { id: Status; label: string; icon: string }[] = [
+  { id: "pending", label: "Onay bekleyen", icon: "mdi-clock-outline" },
+  { id: "approved", label: "Yayında", icon: "mdi-check-circle-outline" },
+  { id: "rejected", label: "Reddedilen", icon: "mdi-close-circle-outline" },
 ];
 const shown = computed(() => questions.value.filter((q) => q.status === status.value));
 const countOf = (s: Status) => questions.value.filter((q) => q.status === s).length;
@@ -82,9 +82,31 @@ async function loadGames() {
 const view = ref<"questions" | "add" | "results">("questions");
 const results = ref<QuizScoreRow[] | null>(null);
 const resultsFailed = ref(false);
-const gameFilter = ref(0);
-const resultGames = computed(() => [...new Map((results.value || []).map((r) => [r.appId, r.game])).entries()]);
-const shownResults = computed(() => (results.value || []).filter((r) => !gameFilter.value || r.appId === gameFilter.value));
+/** Oyuncu başına tek satır: toplam puan ve quiz sayısı; tıklayınca hangi quizden kaç aldığı */
+type ScorePlayer = { uid: string; name: string; photo: string | null; points: number; games: number; lastMs: number; rows: QuizScoreRow[] };
+const scorePlayers = computed<ScorePlayer[]>(() => {
+  const by = new Map<string, ScorePlayer>();
+  for (const r of results.value || []) {
+    const p = by.get(r.uid) || { uid: r.uid, name: r.name, photo: r.photo, points: 0, games: 0, lastMs: 0, rows: [] };
+    p.points += r.points;
+    p.lastMs = Math.max(p.lastMs, r.atMs);
+    p.rows.push(r);
+    by.set(r.uid, p);
+  }
+  for (const p of by.values()) {
+    p.rows.sort((a, b) => b.atMs - a.atMs);
+    p.games = new Set(p.rows.map((r) => r.appId)).size;
+  }
+  return [...by.values()].sort((a, b) => b.points - a.points || b.lastMs - a.lastMs);
+});
+const openPlayer = ref("");
+const posterOf = (appId: number) => {
+  const g = games.value.find((x) => x.appId === appId);
+  return g?.poster || g?.header || "";
+};
+const LEVEL_TONE: Record<number, string> = { 1: "green", 2: "amber", 3: "red" };
+/** Açık quizin güncel hali (onay/gizleme sonrası liste yenilenince sayılar da değişsin) */
+const liveCurrent = computed(() => games.value.find((g) => g.appId === current.value?.appId) || current.value!);
 const when = (ms: number) => new Date(ms).toLocaleString("tr-TR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 
 async function openResults() {
@@ -118,6 +140,27 @@ const setStatus = (key: string, action: "approve" | "reject", ids: string[]) =>
 /* ---- Kart görünürlüğü ve silme ---- */
 const asking = ref(0);
 const stateOf = (g: Game) => (g.hidden ? "Gizli" : playable(g) ? "Yayında" : g.pending ? "Onayını bekliyor" : "Soru yetersiz");
+const STATE_LOOK: Record<string, { icon: string; tone: string }> = {
+  Gizli: { icon: "mdi-eye-off-outline", tone: "slate" },
+  Yayında: { icon: "mdi-broadcast", tone: "green" },
+  "Onayını bekliyor": { icon: "mdi-clock-outline", tone: "amber" },
+  "Soru yetersiz": { icon: "mdi-alert-circle-outline", tone: "red" },
+};
+const lookOf = (g: Game) => STATE_LOOK[stateOf(g)]!;
+
+/** Liste filtresi: onay bekleyen sorusu olan, yayında, yetersiz, gizli */
+type GameFilter = "all" | "pending" | "live" | "short" | "hidden";
+const GAME_FILTERS: { id: GameFilter; label: string; icon: string; tone?: string; test: (g: Game) => boolean }[] = [
+  { id: "all", label: "Tümü", icon: "mdi-cards-outline", test: () => true },
+  { id: "pending", label: "Onay bekleyen", icon: "mdi-clock-outline", tone: "amber", test: (g) => g.pending > 0 },
+  { id: "live", label: "Yayında", icon: "mdi-broadcast", tone: "green", test: (g) => !g.hidden && playable(g) },
+  { id: "short", label: "Soru yetersiz", icon: "mdi-alert-circle-outline", tone: "red", test: (g) => !g.hidden && !playable(g) },
+  { id: "hidden", label: "Gizli", icon: "mdi-eye-off-outline", tone: "slate", test: (g) => g.hidden },
+];
+const gameFilter = ref<GameFilter>("all");
+const filterCount = (id: GameFilter) => games.value.filter(GAME_FILTERS.find((x) => x.id === id)!.test).length;
+const filters = computed(() => GAME_FILTERS.filter((x) => x.id === "all" || x.id === gameFilter.value || filterCount(x.id) > 0));
+const shownGames = computed(() => games.value.filter(GAME_FILTERS.find((x) => x.id === gameFilter.value)!.test));
 
 const setVisible = (g: Game) =>
   run(`hide:${g.appId}`, async () => {
@@ -135,7 +178,14 @@ const remove = (g: Game) =>
 
 /* ---- Üretim: oyunlar sırayla, her biri ayrı istek (sunucu sınırı 60 sn) ---- */
 const PICK_MAX = 5;
-type Job = Pick & { state: "wait" | "run" | "ok" | "fail"; note: string };
+type Job = Pick & {
+  state: "wait" | "run" | "ok" | "fail";
+  note: string;
+  added: number;
+  startedAt: number;
+  approving?: boolean;
+  approved?: boolean;
+};
 const picks = ref<Pick[]>([]);
 const jobs = ref<Job[]>([]);
 const running = ref(false);
@@ -164,7 +214,7 @@ async function generateOne(g: Pick): Promise<{ added: number; note: string }> {
       await pause(12_000);
       continue;
     }
-    if (r.added) return { added: r.added, note: `${r.added} soru onayını bekliyor` };
+    if (r.added) return { added: r.added, note: `${r.added} soru hazır, onayını bekliyor` };
     return { added: 0, note: explain(r.error || r.skipped || "no_valid_question") };
   }
 }
@@ -172,18 +222,53 @@ async function generateOne(g: Pick): Promise<{ added: number; note: string }> {
 async function startJobs(list: Pick[]) {
   if (running.value || !list.length) return;
   running.value = true;
-  jobs.value = list.map((g) => ({ ...g, state: "wait", note: "Sırada" }));
+  jobs.value = list.map((g) => ({ ...g, state: "wait", note: "Sırada", added: 0, startedAt: 0 }));
   picks.value = [];
-  for (const j of jobs.value) {
-    if (left) return;
-    j.state = "run";
-    j.note = "Sorular hazırlanıyor";
-    const r = await generateOne(j);
-    j.state = r.added ? "ok" : "fail";
-    j.note = r.note;
-    await loadGames().catch(() => {});
+  const timer = setInterval(() => (tick.value = Date.now()), 1000);
+  try {
+    for (const j of jobs.value) {
+      if (left) return;
+      j.state = "run";
+      j.startedAt = tick.value = Date.now();
+      const r = await generateOne(j);
+      j.state = r.added ? "ok" : "fail";
+      j.added = r.added;
+      j.note = r.note;
+      await loadGames().catch(() => {});
+    }
+  } finally {
+    clearInterval(timer);
+    running.value = false;
   }
-  running.value = false;
+}
+
+/* Üretim tek seferde döner (soru soru akmaz): aşama ve çubuk geçen süreden tahmin edilir */
+const tick = ref(Date.now());
+const EST_SEC = 45;
+function stageOf(j: Job) {
+  const sec = Math.max(0, Math.floor((tick.value - j.startedAt) / 1000));
+  const text = sec < 6 ? "Kaynaklar okunuyor" : sec < 38 ? "Yapay zekâ soruları yazıyor" : "Sorular kontrol ediliyor";
+  return { sec, text, pct: Math.min(95, Math.round((sec / EST_SEC) * 100)) };
+}
+const jobsDone = computed(() => jobs.value.filter((j) => j.state === "ok" || j.state === "fail").length);
+const jobsAdded = computed(() => jobs.value.reduce((n, j) => n + j.added, 0));
+
+/** Üretim ekranından ayrılmadan: o oyunun onay bekleyen tüm sorularını yayına al */
+async function approveJob(j: Job) {
+  if (j.approving) return;
+  j.approving = true;
+  try {
+    const all = (await quizFetch<{ questions: Question[] }>(`/api/admin/quiz?appId=${j.appId}`)).questions;
+    const ids = all.filter((q) => q.status === "pending").map((q) => q.id);
+    if (ids.length) await quizFetch("/api/admin/quiz", { action: "approve", appId: j.appId, ids });
+    j.approved = true;
+    j.note = `${ids.length} soru onaylandı, yayında`;
+    await loadGames().catch(() => {});
+  } catch {
+    j.note = "Onaylanamadı, tekrar dene";
+  } finally {
+    j.approving = false;
+  }
 }
 const moreQuestions = (g: Game) => {
   view.value = "add";
@@ -250,31 +335,47 @@ onMounted(async () => {
   <div class="qa">
     <PanelPageTitle text="Quiz yönetimi" />
     <div class="qa__views">
-      <button type="button" class="qa__tab" :aria-pressed="view === 'questions'" @click="view = 'questions'">Quizler</button>
-      <button type="button" class="qa__tab" :aria-pressed="view === 'add'" @click="view = 'add'">Yeni quiz üret</button>
-      <button type="button" class="qa__tab" :aria-pressed="view === 'results'" @click="openResults">Kim kaç puan aldı</button>
+      <button type="button" class="qa__tab" :aria-pressed="view === 'questions'" @click="view = 'questions'"><v-icon icon="mdi-cards-outline" size="17" /> Quizler</button>
+      <button type="button" class="qa__tab" :aria-pressed="view === 'add'" @click="view = 'add'"><v-icon icon="mdi-creation" size="17" /> Yeni quiz üret</button>
+      <button type="button" class="qa__tab" :aria-pressed="view === 'results'" @click="openResults"><v-icon icon="mdi-podium" size="17" /> Kim kaç puan aldı</button>
     </div>
 
     <section v-if="view === 'results'">
       <div v-if="resultsFailed" class="qa__empty">
         <p>Sonuçlar yüklenemedi.</p>
-        <button type="button" class="qa__btn" @click="openResults">Tekrar dene</button>
+        <button type="button" class="qa__btn" data-tone="amber" @click="openResults"><v-icon icon="mdi-refresh" size="17" /> Tekrar dene</button>
       </div>
       <div v-else-if="!results" class="qa__empty"><v-progress-circular indeterminate size="28" width="3" /></div>
       <p v-else-if="!results.length" class="qa__empty">Henüz quiz çözen olmadı. Biri bitirince puanı burada görünür.</p>
       <template v-else>
-        <div v-if="resultGames.length > 1" class="qa__bar">
-          <button type="button" class="qa__tab" :aria-pressed="!gameFilter" @click="gameFilter = 0">Tüm oyunlar</button>
-          <button v-for="[id, name] in resultGames" :key="id" type="button" class="qa__tab" :aria-pressed="gameFilter === id" @click="gameFilter = id">{{ name }}</button>
-        </div>
+        <p class="qa__lead">{{ scorePlayers.length }} oyuncu, {{ results.length }} quiz çözdü. Ayrıntı için oyuncuya tıkla.</p>
         <ul class="qa__scores">
-          <li v-for="r in shownResults" :key="`${r.uid}-${r.appId}-${r.atMs}`">
-            <PanelUserAvatar :src="r.photo" :name="r.name" :size="38" />
-            <span class="qa__who">
-              <NuxtLink :to="`/oyuncu/${r.uid}`">{{ r.name }}</NuxtLink>
-              <small>{{ r.game }} · {{ when(r.atMs) }}</small>
-            </span>
-            <span class="qa__pts"><strong>{{ r.points }}</strong> / {{ quizMax(r.level) }}<small>{{ QUIZ_LEVEL_NAMES[r.level] }} · {{ r.correct }}/{{ QUIZ_LENGTH }} doğru</small></span>
+          <li v-for="(p, i) in scorePlayers" :key="p.uid" :class="{ 'qa__pl--open': openPlayer === p.uid }">
+            <button type="button" class="qa__pl" :aria-expanded="openPlayer === p.uid" @click="openPlayer = openPlayer === p.uid ? '' : p.uid">
+              <span class="qa__rank">{{ i + 1 }}</span>
+              <PanelUserAvatar :src="p.photo" :name="p.name" :size="40" />
+              <span class="qa__who">
+                {{ p.name }}
+                <small>{{ p.rows.length }} quiz · {{ p.games }} oyun · son {{ when(p.lastMs) }}</small>
+              </span>
+              <span class="qa__pts"><strong>{{ p.points }}</strong><small>toplam puan</small></span>
+              <v-icon icon="mdi-chevron-down" size="22" class="qa__chev" />
+            </button>
+            <div v-if="openPlayer === p.uid" class="qa__plays">
+              <div v-for="r in p.rows" :key="`${r.appId}-${r.atMs}`" class="qa__play">
+                <img v-if="posterOf(r.appId)" :src="posterOf(r.appId)" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                <span v-else class="qa__play-img"><v-icon icon="mdi-gamepad-variant-outline" size="18" /></span>
+                <span class="qa__who">
+                  {{ r.game }}
+                  <small>{{ when(r.atMs) }} · {{ r.correct }}/{{ QUIZ_LENGTH }} doğru</small>
+                </span>
+                <span class="qa__state" :data-tone="LEVEL_TONE[r.level]">{{ QUIZ_LEVEL_NAMES[r.level] }}</span>
+                <span class="qa__pts"><strong>{{ r.points }}</strong> / {{ quizMax(r.level) }}</span>
+              </div>
+              <NuxtLink :to="`/oyuncu/${p.uid}`" class="qa__btn qa__profile" data-tone="blue">
+                <v-icon icon="mdi-account-outline" size="17" /> Profili aç
+              </NuxtLink>
+            </div>
           </li>
         </ul>
       </template>
@@ -284,14 +385,34 @@ onMounted(async () => {
       <p v-if="!configured" class="qa__note" role="alert">GEMINI_API_KEY tanımlı değil, soru üretilemez.</p>
 
       <div v-if="jobs.length" class="qa__jobs" aria-live="polite">
-        <p v-if="running" class="qa__lead">Her oyun yaklaşık 45 saniye sürüyor. Bitene kadar bu sayfada kal.</p>
+        <div class="qa__jobsum">
+          <span><strong>{{ jobsDone }}/{{ jobs.length }}</strong> oyun bitti</span>
+          <span><strong>{{ jobsAdded }}</strong> soru hazır</span>
+          <small v-if="running">Her oyun yaklaşık {{ EST_SEC }} saniye sürüyor. Bitene kadar bu sayfada kal.</small>
+        </div>
         <ul>
-          <li v-for="j in jobs" :key="j.appId">
+          <li v-for="j in jobs" :key="j.appId" :class="`qa__job--${j.state}`">
             <img v-if="j.poster" :src="j.poster" alt="" referrerpolicy="no-referrer" />
-            <span class="qa__who">{{ j.name }}<small :class="{ qa__err: j.state === 'fail' }">{{ j.note }}</small></span>
+            <span class="qa__who">
+              {{ j.name }}
+              <template v-if="j.state === 'run'">
+                <small>{{ stageOf(j).text }} · {{ stageOf(j).sec }} sn</small>
+                <span class="qa__jobbar" aria-hidden="true"><span :style="{ width: `${stageOf(j).pct}%` }" /></span>
+              </template>
+              <small v-else :class="{ qa__err: j.state === 'fail', qa__ok: j.approved }">
+                <v-icon v-if="j.state === 'ok'" :icon="j.approved ? 'mdi-check-circle-outline' : 'mdi-clock-outline'" size="14" />
+                {{ j.note }}
+              </small>
+            </span>
             <v-progress-circular v-if="j.state === 'run'" indeterminate size="22" width="2" />
-            <button v-else-if="j.state === 'ok'" type="button" class="qa__btn qa__btn--ok" @click="openJob(j)">Soruları incele</button>
-            <button v-else-if="j.state === 'fail'" type="button" class="qa__btn" :disabled="running" @click="startJobs([j])">Tekrar dene</button>
+            <span v-else-if="j.state === 'ok'" class="qa__jobacts">
+              <button v-if="!j.approved" type="button" class="qa__btn qa__btn--ok" :disabled="j.approving" @click="approveJob(j)">
+                <v-progress-circular v-if="j.approving" indeterminate size="16" width="2" />
+                <v-icon v-else icon="mdi-check-all" size="17" /> Hepsini onayla
+              </button>
+              <button type="button" class="qa__btn" data-tone="blue" :disabled="j.approving" @click="openJob(j)"><v-icon icon="mdi-eye-outline" size="17" /> İncele</button>
+            </span>
+            <button v-else-if="j.state === 'fail'" type="button" class="qa__btn" data-tone="amber" :disabled="running" @click="startJobs([j])"><v-icon icon="mdi-refresh" size="17" /> Tekrar dene</button>
           </li>
         </ul>
       </div>
@@ -328,7 +449,7 @@ onMounted(async () => {
               {{ p.name }} <v-icon icon="mdi-close" size="15" />
             </button>
           </span>
-          <button type="button" class="qa__btn qa__btn--ok" :disabled="!configured" @click="startJobs(picks)">{{ picks.length }} quiz üret</button>
+          <button type="button" class="qa__btn qa__btn--ok" :disabled="!configured" @click="startJobs(picks)"><v-icon icon="mdi-creation" size="17" /> {{ picks.length }} quiz üret</button>
         </div>
       </template>
     </section>
@@ -339,41 +460,57 @@ onMounted(async () => {
         seçilebilmesi için o seviyeden en az 2 soru gerekir.
       </p>
       <p v-if="message" class="qa__note" role="status">{{ message }}</p>
+      <div v-if="!loading && games.length" class="qa__bar" role="group" aria-label="Quiz filtresi">
+        <button
+          v-for="x in filters"
+          :key="x.id"
+          type="button"
+          class="qa__tab qa__filter"
+          :data-tone="x.tone"
+          :aria-pressed="gameFilter === x.id"
+          @click="gameFilter = x.id"
+        >
+          <v-icon :icon="x.icon" size="16" /> {{ x.label }} <span class="qa__fcount">{{ filterCount(x.id) }}</span>
+        </button>
+      </div>
+      <p v-if="!loading && games.length && !shownGames.length" class="qa__empty">Bu filtrede quiz yok.</p>
       <div v-if="loading" class="qa__empty"><v-progress-circular indeterminate size="28" width="3" /></div>
       <div v-else-if="!games.length" class="qa__empty">
         <p>Henüz quiz yok.</p>
-        <button type="button" class="qa__btn qa__btn--ok" @click="view = 'add'">Yeni quiz üret</button>
+        <button type="button" class="qa__btn qa__btn--ok" @click="view = 'add'"><v-icon icon="mdi-creation" size="17" /> Yeni quiz üret</button>
       </div>
       <ul v-else class="qa__games">
-        <li v-for="g in games" :key="g.appId" :class="{ 'qa__game--off': g.hidden }">
+        <li v-for="g in shownGames" :key="g.appId" :class="{ 'qa__game--off': g.hidden }">
           <img v-if="g.poster || g.header" :src="g.poster || g.header" alt="" loading="lazy" referrerpolicy="no-referrer" />
           <div class="qa__game">
             <strong>{{ g.name }}</strong>
             <small>
-              <b :class="{ qa__live: stateOf(g) === 'Yayında' }">{{ stateOf(g) }}</b>
-              · {{ g.approved.reduce((x, y) => x + y, 0) }} onaylı · {{ g.pending }} bekliyor
+              <span class="qa__state" :data-tone="lookOf(g).tone"><v-icon :icon="lookOf(g).icon" size="14" /> {{ stateOf(g) }}</span>
+              {{ g.approved.reduce((x, y) => x + y, 0) }} onaylı · {{ g.pending }} bekliyor
               <template v-if="playable(g)"> · açık zorluklar: {{ levelsOf(g) }}</template>
             </small>
             <small v-if="g.lastError" class="qa__err">{{ explain(g.lastError) }}</small>
             <div v-if="asking === g.appId" class="qa__acts">
               <span class="qa__ask">Tüm soruları kalıcı silinsin mi? Oyuncuların puanları kalır.</span>
-              <button type="button" class="qa__btn" :disabled="busy" @click="asking = 0">Vazgeç</button>
+              <button type="button" class="qa__btn" :disabled="busy" @click="asking = 0"><v-icon icon="mdi-close" size="17" /> Vazgeç</button>
               <button type="button" class="qa__btn qa__btn--bad" :disabled="busy" @click="remove(g)">
-                <v-progress-circular v-if="working === `delete:${g.appId}`" indeterminate size="16" width="2" /> Evet, sil
+                <v-progress-circular v-if="working === `delete:${g.appId}`" indeterminate size="16" width="2" />
+                <v-icon v-else icon="mdi-delete-outline" size="17" /> Evet, sil
               </button>
             </div>
             <div v-else class="qa__acts">
-              <button type="button" class="qa__btn" :class="{ 'qa__btn--ok': g.pending }" :disabled="busy" @click="openGame(g)">
+              <button type="button" class="qa__btn" :class="{ 'qa__btn--ok': g.pending }" :data-tone="g.pending ? undefined : 'blue'" :disabled="busy" @click="openGame(g)">
                 <v-progress-circular v-if="working === `open:${g.appId}`" indeterminate size="16" width="2" />
+                <v-icon v-else :icon="g.pending ? 'mdi-check-all' : 'mdi-format-list-checks'" size="17" />
                 {{ g.pending ? "Soruları onayla" : "Sorular" }}
               </button>
-              <button type="button" class="qa__btn" :disabled="busy || running || !configured" @click="moreQuestions(g)">Ek soru üret</button>
-              <button type="button" class="qa__btn" :disabled="busy" @click="setVisible(g)">
+              <button type="button" class="qa__btn" data-tone="violet" :disabled="busy || running || !configured" @click="moreQuestions(g)"><v-icon icon="mdi-plus-circle-outline" size="17" /> Ek soru üret</button>
+              <button type="button" class="qa__btn" :data-tone="g.hidden ? 'green' : 'amber'" :disabled="busy" @click="setVisible(g)">
                 <v-progress-circular v-if="working === `hide:${g.appId}`" indeterminate size="16" width="2" />
                 <v-icon v-else :icon="g.hidden ? 'mdi-eye-outline' : 'mdi-eye-off-outline'" size="17" />
                 {{ g.hidden ? "Göster" : "Gizle" }}
               </button>
-              <button type="button" class="qa__btn" :disabled="busy" @click="asking = g.appId">
+              <button type="button" class="qa__btn" data-tone="red" :disabled="busy" @click="asking = g.appId">
                 <v-icon icon="mdi-delete-outline" size="17" /> Sil
               </button>
             </div>
@@ -384,11 +521,21 @@ onMounted(async () => {
 
     <section v-else>
       <button type="button" class="qa__btn" @click="current = null"><v-icon icon="mdi-arrow-left" size="17" /> Tüm quizler</button>
-      <h2 class="qa__h">{{ current.name }}</h2>
+      <div class="qa__rhead">
+        <img v-if="liveCurrent.poster || liveCurrent.header" :src="liveCurrent.poster || liveCurrent.header" alt="" referrerpolicy="no-referrer" />
+        <div>
+          <h2 class="qa__h">{{ liveCurrent.name }}</h2>
+          <span class="qa__state" :data-tone="lookOf(liveCurrent).tone"><v-icon :icon="lookOf(liveCurrent).icon" size="14" /> {{ stateOf(liveCurrent) }}</span>
+          <p class="qa__lvls">
+            Yayındaki sorular:
+            <span v-for="l in [1, 2, 3] as const" :key="l" class="qa__state" :data-tone="LEVEL_TONE[l]">{{ QUIZ_LEVEL_NAMES[l] }} {{ liveCurrent.approved[l - 1] || 0 }}</span>
+          </p>
+        </div>
+      </div>
       <p v-if="message" class="qa__note" role="status">{{ message }}</p>
       <div class="qa__bar">
         <button v-for="t in TABS" :key="t.id" type="button" class="qa__tab" :aria-pressed="status === t.id" @click="status = t.id">
-          {{ t.label }} ({{ countOf(t.id) }})
+          <v-icon :icon="t.icon" size="17" /> {{ t.label }} ({{ countOf(t.id) }})
         </button>
         <button
           v-if="status === 'pending' && shown.length"
@@ -397,24 +544,37 @@ onMounted(async () => {
           :disabled="busy"
           @click="setStatus('all', 'approve', shown.map((q) => q.id))"
         >
-          <v-progress-circular v-if="working === 'all'" indeterminate size="16" width="2" /> Hepsini onayla
+          <v-progress-circular v-if="working === 'all'" indeterminate size="16" width="2" />
+          <v-icon v-else icon="mdi-check-all" size="17" /> Hepsini onayla
         </button>
       </div>
       <p v-if="!shown.length" class="qa__empty">Bu bölümde soru yok.</p>
-      <article v-for="q in shown" :key="q.id" class="qa__q">
-        <small>{{ QUIZ_LEVEL_NAMES[q.level] }}</small>
+      <article v-for="(q, n) in shown" :key="q.id" class="qa__q">
+        <header class="qa__qhead">
+          <span class="qa__qno">{{ n + 1 }}</span>
+          <span class="qa__state" :data-tone="LEVEL_TONE[q.level]">{{ QUIZ_LEVEL_NAMES[q.level] }}</span>
+        </header>
         <h3>{{ q.text }}</h3>
-        <ol>
-          <li v-for="(o, i) in q.options" :key="i" :class="{ 'qa__right': i === q.answer }">{{ o }}<span v-if="i === q.answer"> (doğru)</span></li>
+        <ol class="qa__opts">
+          <li v-for="(o, i) in q.options" :key="i" :class="{ qa__right: i === q.answer }">
+            <b>{{ "ABCD"[i] }}</b>
+            <span>{{ o }}</span>
+            <v-icon v-if="i === q.answer" icon="mdi-check-circle" size="18" :aria-label="'doğru cevap'" />
+          </li>
         </ol>
-        <blockquote lang="en">{{ q.quote }}</blockquote>
+        <figure class="qa__quote">
+          <figcaption><v-icon icon="mdi-format-quote-open" size="16" /> Kaynaktaki cümle</figcaption>
+          <blockquote lang="en">{{ q.quote }}</blockquote>
+          <a :href="q.source.url" target="_blank" rel="noopener noreferrer"><v-icon icon="mdi-open-in-new" size="14" /> {{ q.source.title }}</a>
+        </figure>
         <div class="qa__foot">
-          <a :href="q.source.url" target="_blank" rel="noopener noreferrer">{{ q.source.title }}</a>
-          <button v-if="q.status !== 'rejected'" type="button" class="qa__btn" :disabled="busy" @click="setStatus(`no:${q.id}`, 'reject', [q.id])">
-            <v-progress-circular v-if="working === `no:${q.id}`" indeterminate size="16" width="2" /> Reddet
+          <button v-if="q.status !== 'rejected'" type="button" class="qa__btn" data-tone="red" :disabled="busy" @click="setStatus(`no:${q.id}`, 'reject', [q.id])">
+            <v-progress-circular v-if="working === `no:${q.id}`" indeterminate size="16" width="2" />
+            <v-icon v-else icon="mdi-close" size="17" /> Reddet
           </button>
           <button v-if="q.status !== 'approved'" type="button" class="qa__btn qa__btn--ok" :disabled="busy" @click="setStatus(`ok:${q.id}`, 'approve', [q.id])">
-            <v-progress-circular v-if="working === `ok:${q.id}`" indeterminate size="16" width="2" /> Onayla
+            <v-progress-circular v-if="working === `ok:${q.id}`" indeterminate size="16" width="2" />
+            <v-icon v-else icon="mdi-check" size="17" /> Onayla
           </button>
         </div>
       </article>
@@ -453,12 +613,96 @@ onMounted(async () => {
   padding: 0;
   list-style: none;
 }
-.qa__scores li {
+.qa__scores {
+  display: grid;
+  gap: 0.5rem;
+}
+.qa__scores > li {
+  border-radius: 0.9rem;
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  overflow: hidden;
+}
+.qa__pl--open {
+  border-color: rgb(167 139 250 / 0.45) !important;
+}
+.qa__pl {
   display: flex;
   align-items: center;
   gap: 0.8rem;
-  padding: 0.75rem 0.2rem;
-  border-bottom: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  width: 100%;
+  padding: 0.7rem 0.9rem;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.qa__pl:hover {
+  background: rgb(167 139 250 / 0.07);
+}
+.qa__rank {
+  flex: 0 0 1.6rem;
+  color: var(--panel-muted, #94a3b8);
+  font-weight: 800;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.qa__chev {
+  flex-shrink: 0;
+  color: var(--panel-muted, #94a3b8);
+  transition: transform 0.2s ease;
+}
+.qa__pl[aria-expanded="true"] .qa__chev {
+  transform: rotate(180deg);
+}
+.qa__plays {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.2rem 0.9rem 0.9rem;
+}
+.qa__play {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.7rem;
+  background: rgb(255 255 255 / 0.035);
+}
+.qa__play img,
+.qa__play-img {
+  flex: 0 0 auto;
+  width: 2.2rem;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+.qa__play-img {
+  display: grid;
+  place-items: center;
+  background: rgb(255 255 255 / 0.06);
+}
+.qa__play .qa__pts strong {
+  font-size: 1.05rem;
+}
+.qa__play .qa__state {
+  flex-shrink: 0;
+  margin: 0;
+  padding-left: 0.55rem;
+}
+.qa__profile {
+  justify-self: start;
+  margin-top: 0.35rem;
+  text-decoration: none;
+}
+@media (max-width: 520px) {
+  .qa__rank {
+    display: none;
+  }
+  .qa__pl,
+  .qa__play {
+    gap: 0.55rem;
+  }
+  .qa__plays {
+    padding: 0.2rem 0.5rem 0.7rem;
+  }
 }
 .qa__who {
   flex: 1;
@@ -515,6 +759,68 @@ onMounted(async () => {
 .qa__jobs img {
   width: 2.6rem;
 }
+.qa__jobsum {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.4rem 1.2rem;
+  margin-top: 0.8rem;
+}
+.qa__jobsum strong {
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+.qa__jobsum small {
+  flex-basis: 100%;
+  color: var(--panel-muted, #94a3b8);
+}
+.qa__job--run {
+  border-color: rgb(167 139 250 / 0.45) !important;
+}
+.qa__job--ok {
+  border-color: rgb(52 211 153 / 0.35) !important;
+}
+.qa__jobs small {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+}
+.qa .qa__ok {
+  color: #34d399;
+}
+.qa__jobbar {
+  display: block;
+  height: 5px;
+  margin-top: 0.45rem;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.qa__jobbar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #a78bfa, #34d399);
+  transition: width 1s linear;
+}
+.qa__jobacts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+@media (max-width: 600px) {
+  .qa__jobs li {
+    flex-wrap: wrap;
+  }
+  .qa__jobacts {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .qa__jobacts .qa__btn {
+    flex: 1;
+  }
+}
 .qa__game--off img {
   filter: grayscale(1) brightness(0.6);
 }
@@ -529,8 +835,18 @@ onMounted(async () => {
 .qa__game small {
   color: var(--panel-muted, #94a3b8);
 }
-.qa__game .qa__live {
-  color: #34d399;
+.qa__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.55rem 0.1rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(var(--t) / 0.14);
+  color: rgb(var(--t));
+  font-size: 0.78rem;
+  font-weight: 800;
+  vertical-align: 1px;
 }
 .qa .qa__err {
   color: #f87171;
@@ -686,45 +1002,208 @@ onMounted(async () => {
 }
 .qa__tab[aria-pressed="true"] {
   border-color: #a78bfa;
+  background: rgb(167 139 250 / 0.16);
+  color: #c4b5fd;
 }
+.qa__btn[data-tone] {
+  border-color: rgb(var(--t) / 0.4);
+  background: rgb(var(--t) / 0.1);
+  color: rgb(var(--t));
+  transition: background 0.15s ease;
+}
+.qa__btn[data-tone]:not(:disabled):hover {
+  background: rgb(var(--t) / 0.2);
+}
+[data-tone="green"] { --t: 52 211 153; }
+[data-tone="blue"] { --t: 96 165 250; }
+[data-tone="violet"] { --t: 167 139 250; }
+[data-tone="amber"] { --t: 251 191 36; }
+[data-tone="red"] { --t: 248 113 113; }
+[data-tone="slate"] { --t: 148 163 184; }
+:global(.panel-shell[data-theme="light"] .qa [data-tone="green"]) { --t: 4 120 87; }
+:global(.panel-shell[data-theme="light"] .qa [data-tone="blue"]) { --t: 29 78 216; }
+:global(.panel-shell[data-theme="light"] .qa [data-tone="violet"]) { --t: 109 40 217; }
+:global(.panel-shell[data-theme="light"] .qa [data-tone="amber"]) { --t: 180 83 9; }
+:global(.panel-shell[data-theme="light"] .qa [data-tone="red"]) { --t: 185 28 28; }
+:global(.panel-shell[data-theme="light"] .qa [data-tone="slate"]) { --t: 71 85 105; }
+:global(.panel-shell[data-theme="light"] .qa .qa__tab[aria-pressed="true"]) { color: #5b21b6; }
+.qa__filter[data-tone] .v-icon {
+  color: rgb(var(--t));
+}
+.qa__filter[data-tone][aria-pressed="true"] {
+  border-color: rgb(var(--t) / 0.6);
+  background: rgb(var(--t) / 0.14);
+  color: inherit;
+}
+.qa__fcount {
+  min-width: 1.4rem;
+  padding: 0 0.4rem;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.08);
+  font-size: 0.75rem;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+:global(.panel-shell[data-theme="light"] .qa .qa__fcount) { background: rgb(15 23 42 / 0.08); }
 .qa__all {
   margin-left: auto;
 }
-.qa__q {
-  padding: 1rem 0;
-  border-top: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+.qa__rhead {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin: 1rem 0 0.4rem;
 }
-.qa__q small {
+.qa__rhead img {
+  flex: 0 0 auto;
+  width: 4.2rem;
+  aspect-ratio: 2 / 3;
+  border-radius: 0.6rem;
+  object-fit: cover;
+}
+.qa__rhead .qa__h {
+  margin: 0 0 0.35rem;
+  font-size: 1.3rem;
+}
+.qa__lvls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.5rem 0 0;
   color: var(--panel-muted, #94a3b8);
+  font-size: 0.82rem;
 }
-.qa__q h3 {
-  margin: 0.15rem 0 0.5rem;
-  font-size: 1.02rem;
-  font-weight: 700;
-}
-.qa__q ol {
+.qa__lvls .qa__state {
   margin: 0;
-  padding-left: 1.4rem;
-  list-style: upper-alpha;
+  padding-left: 0.55rem;
 }
-.qa__right {
+.qa__q {
+  margin-bottom: 0.8rem;
+  padding: 1rem 1.1rem;
+  border-radius: 1rem;
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  background: rgb(255 255 255 / 0.02);
+}
+.qa__qhead {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.qa__qhead .qa__state {
+  margin: 0;
+  padding-left: 0.55rem;
+}
+.qa__qno {
+  display: grid;
+  place-items: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  background: rgb(167 139 250 / 0.16);
+  color: #c4b5fd;
+  font-size: 0.8rem;
   font-weight: 800;
 }
-.qa__q blockquote {
-  margin: 0.7rem 0;
-  font-size: 0.86rem;
-  font-style: italic;
+.qa__q h3 {
+  margin: 0.6rem 0 0.75rem;
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.45;
+}
+.qa__opts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.qa__opts li {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.7rem;
+  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
+  font-size: 0.92rem;
+}
+.qa__opts li span {
+  flex: 1;
+  min-width: 0;
+}
+.qa__opts b {
+  display: grid;
+  flex: 0 0 auto;
+  place-items: center;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.45rem;
+  background: rgb(255 255 255 / 0.07);
+  font-size: 0.78rem;
+}
+.qa__opts .qa__right {
+  border-color: rgb(52 211 153 / 0.55);
+  background: rgb(52 211 153 / 0.1);
+  font-weight: 700;
+}
+.qa__opts .qa__right b {
+  background: #34d399;
+  color: #052e1c;
+}
+.qa__opts .qa__right .v-icon {
+  color: #34d399;
+}
+.qa__quote {
+  margin: 0.8rem 0 0;
+  padding: 0.6rem 0.8rem;
+  border-left: 3px solid #a78bfa;
+  border-radius: 0 0.6rem 0.6rem 0;
+  background: rgb(167 139 250 / 0.07);
+}
+.qa__quote figcaption {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
   color: var(--panel-muted, #94a3b8);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.qa__quote blockquote {
+  margin: 0.3rem 0 0.4rem;
+  font-size: 0.88rem;
+  font-style: italic;
+}
+.qa__quote a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  color: #a78bfa;
 }
 .qa__foot {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  justify-content: flex-end;
   gap: 0.5rem;
+  margin-top: 0.8rem;
 }
-.qa__foot a {
-  margin-right: auto;
-  font-size: 0.82rem;
+:global(.panel-shell[data-theme="light"] .qa .qa__opts .qa__right .v-icon) { color: #047857; }
+:global(.panel-shell[data-theme="light"] .qa .qa__quote a) { color: #6d28d9; }
+:global(.panel-shell[data-theme="light"] .qa .qa__qno) { color: #5b21b6; }
+:global(.panel-shell[data-theme="light"] .qa .qa__jobbar) { background: rgb(15 23 42 / 0.1); }
+@media (max-width: 600px) {
+  .qa__opts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .qa__q {
+    padding: 0.85rem;
+  }
+  .qa__foot .qa__btn {
+    flex: 1;
+  }
 }
 @media (max-width: 600px) {
   .qa__games li {

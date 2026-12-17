@@ -128,6 +128,7 @@ function close() {
   open.value = false;
 }
 
+
 function goBadges() {
   open.value = false;
   if (route.path !== "/dashboard/rozetler") void navigateTo("/dashboard/rozetler");
@@ -140,9 +141,6 @@ function goBadges() {
       <div v-if="open && lead" class="bcel" role="dialog" aria-modal="true" @click.self="close">
         <div class="bcel__card">
           <span class="bcel__rays" aria-hidden="true" />
-          <span class="bcel__confetti" aria-hidden="true">
-            <i v-for="i in 18" :key="i" :style="{ '--i': i }" />
-          </span>
 
           <p class="bcel__eyebrow">
             <v-icon icon="mdi-party-popper" size="16" />
@@ -223,17 +221,6 @@ function goBadges() {
   pointer-events: none;
 }
 
-.bcel__confetti i {
-  position: absolute;
-  top: -10px;
-  left: calc(var(--i) * 5.5%);
-  width: 7px;
-  height: 12px;
-  border-radius: 2px;
-  background: hsl(calc(var(--i) * 40) 90% 65%);
-  opacity: 0;
-  animation: bcel-fall 2.6s ease-in calc(var(--i) * 0.07s) both;
-}
 
 .bcel__eyebrow {
   position: relative;
@@ -343,17 +330,13 @@ function goBadges() {
   0%, 100% { transform: translateY(0); }
   50% { transform: translateY(-8px); }
 }
-@keyframes bcel-fall {
-  0% { opacity: 1; transform: translateY(0) rotate(0); }
-  100% { opacity: 0; transform: translateY(460px) rotate(540deg); }
-}
 
 @media (prefers-reduced-motion: reduce) {
   .bcel__card,
   .bcel__rays,
-  .bcel__medal,
-  .bcel__confetti i {
+  .bcel__medal {
     animation: none;
   }
 }
+
 </style>

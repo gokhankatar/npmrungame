@@ -13,7 +13,7 @@ export default defineEventHandler(async (event): Promise<QuizFeatured> => {
     return {
       total: list.length,
       games: list.slice(0, FEATURED).map(({ appId, name, header, poster, approved }) => ({
-        appId, name, header, poster, hours: 0, recent: false, state: "ready", open: openLevels(approved), level: 2, points: 0, correct: 0,
+        appId, name, header, poster, hours: 0, recent: false, state: "ready", open: openLevels(approved), level: 2, cleared: 0, points: 0, correct: 0,
       })),
     };
   } catch (e: any) {

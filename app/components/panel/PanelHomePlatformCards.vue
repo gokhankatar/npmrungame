@@ -314,12 +314,16 @@ function toTryCents(
   return cents;
 }
 
+/** Kütüphane değeri liste fiyatıyla (indirimler düşürmesin); liste fiyatı yoksa satış fiyatı */
+const listValue = (v: { totalFinalTry: number | null; totalInitialTry: number | null }) =>
+  v.totalInitialTry ?? v.totalFinalTry;
+
 function psnDisplayCents(tryCents: number | null) {
   return convertTry(tryCents);
 }
 
 const psnValueDisplay = computed(() =>
-  psnDisplayCents(psnValue.value.totalFinalTry)
+  psnDisplayCents(listValue(psnValue.value))
 );
 const psnValueAvg = computed(() => {
   const d = psnValueDisplay.value;
@@ -641,7 +645,7 @@ function xboxDisplayCents(tryCents: number | null) {
 }
 
 const xboxValueDisplay = computed(() =>
-  xboxDisplayCents(xboxValue.value.totalFinalTry)
+  xboxDisplayCents(listValue(xboxValue.value))
 );
 const xboxValueAvg = computed(() => {
   const d = xboxValueDisplay.value;
@@ -835,7 +839,7 @@ function epicDisplayCents(tryCents: number | null) {
   return convertTry(tryCents);
 }
 const epicValueDisplay = computed(() =>
-  epicDisplayCents(epicValue.value.totalFinalTry)
+  epicDisplayCents(listValue(epicValue.value))
 );
 const epicValueAvg = computed(() => {
   const d = epicValueDisplay.value;
@@ -1084,9 +1088,9 @@ const xboxHoursPct = computed(() => hoursPctByPlat.value.xbox);
 const epicHoursPct = computed(() => hoursPctByPlat.value.epic);
 const nintendoHoursPct = computed(() => hoursPctByPlat.value.nintendo);
 
-const steamValueTryCents = computed(() => libraryValue.value.totalFinalTry);
-const psnValueTryCents = computed(() => psnValue.value.totalFinalTry);
-const xboxValueTryCents = computed(() => xboxValue.value.totalFinalTry);
+const steamValueTryCents = computed(() => listValue(libraryValue.value));
+const psnValueTryCents = computed(() => listValue(psnValue.value));
+const xboxValueTryCents = computed(() => listValue(xboxValue.value));
 
 function compareCents(tryCents: number | null) {
   return convertTry(tryCents).cents;
@@ -1098,7 +1102,7 @@ const steamCompareCents = computed(() =>
 const psnCompareCents = computed(() => compareCents(psnValueTryCents.value));
 const xboxCompareCents = computed(() => compareCents(xboxValueTryCents.value));
 const epicCompareCents = computed(() =>
-  compareCents(epicValue.value.totalFinalTry)
+  compareCents(listValue(epicValue.value))
 );
 
 function valueCentsForPlat(p: ComparePlat) {
@@ -1260,8 +1264,8 @@ const totalSpendTryCents = computed(() => {
     sum += xboxValueTryCents.value;
     any = true;
   }
-  if (showEpicCard.value && epicValue.value.totalFinalTry != null) {
-    sum += epicValue.value.totalFinalTry;
+  if (showEpicCard.value && listValue(epicValue.value) != null) {
+    sum += listValue(epicValue.value)!;
     any = true;
   }
   return any ? sum : null;
@@ -1316,7 +1320,7 @@ const totalSpendParts = computed(() => {
       id: "epic",
       label: "Epic Games",
       icon: EPIC_GAMES_ICON,
-      cents: compareCents(epicValue.value.totalFinalTry),
+      cents: compareCents(listValue(epicValue.value)),
     });
   }
   return parts;
@@ -1563,16 +1567,16 @@ onBeforeUnmount(() => {
             {{ steamPersona }}
           </p>
           <ul class="phpc-stats">
-            <li v-if="libraryValueStats.listCents != null">
+            <li v-if="libraryValueStats.saleCents != null">
               <span
                 ><v-icon icon="mdi-tag-outline" size="14" />{{
-                  tx("panel.steam.valueList")
+                  tx("panel.steam.valueSale")
                 }}</span
               >
               <strong>
                 {{
                   formatSteamMoney(
-                    libraryValueStats.listCents,
+                    libraryValueStats.saleCents,
                     libraryValueStats.currency
                   )
                 }}

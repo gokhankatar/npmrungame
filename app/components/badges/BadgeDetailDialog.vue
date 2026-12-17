@@ -83,7 +83,7 @@ const tierLabel = (t: number) => {
   <v-dialog v-model="open" max-width="860" scrollable>
     <div v-if="def" class="bdd">
       <button type="button" class="bdd__x" :aria-label="en ? 'Close' : 'Kapat'" @click="emit('close')">
-        <v-icon icon="mdi-close" size="20" />
+        <v-icon icon="mdi-close" size="22" />
       </button>
 
       <div class="bdd__grid">
@@ -167,13 +167,18 @@ const tierLabel = (t: number) => {
   z-index: 3;
   display: grid;
   place-items: center;
-  width: 2.2rem;
-  height: 2.2rem;
-  border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.05);
-  color: #cbd5e1;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #94a3b8;
   cursor: pointer;
+  transition: color 0.15s ease;
+}
+.bdd__x:hover,
+.bdd__x:focus-visible {
+  color: #fff;
 }
 
 .bdd__grid {
@@ -181,6 +186,10 @@ const tierLabel = (t: number) => {
   grid-template-columns: 260px minmax(0, 1fr);
   gap: 1.5rem;
   align-items: start;
+}
+
+.bdd__card {
+  align-self: center;
 }
 
 .bdd__owner {

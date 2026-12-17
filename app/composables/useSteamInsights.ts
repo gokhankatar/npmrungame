@@ -267,20 +267,20 @@ export function useSteamInsights() {
     return convertTry(tryCents);
   }
 
-  /** Gösterilecek tutar (kuruş, seçili para biriminde) */
+  /** Gösterilecek tutar: liste fiyatı (indirimler değeri düşürmesin; liste yoksa satış fiyatı) */
   const libraryValueDisplay = computed(() =>
-    tryCentsToDisplay(libraryValue.value.totalFinalTry)
+    tryCentsToDisplay(libraryValue.value.totalInitialTry ?? libraryValue.value.totalFinalTry)
   );
 
   /** Kart içi ikincil metrikler */
   const libraryValueStats = computed(() => {
     const v = libraryValue.value;
-    const final = libraryValueDisplay.value;
-    const initial = tryCentsToDisplay(v.totalInitialTry);
+    const initial = libraryValueDisplay.value;
+    const final = tryCentsToDisplay(v.totalFinalTry);
     const priced = v.pricedCount;
     const avgCents =
-      final.cents != null && priced > 0
-        ? Math.round(final.cents / priced)
+      initial.cents != null && priced > 0
+        ? Math.round(initial.cents / priced)
         : null;
     const saveCents =
       initial.cents != null &&
@@ -288,11 +288,13 @@ export function useSteamInsights() {
       initial.cents > final.cents
         ? initial.cents - final.cents
         : null;
+    /** İndirim varken bugünkü fiyatlarla toplam (yoksa gösterilmez) */
+    const saleCents = saveCents != null ? final.cents : null;
     const unpriced = Math.max(0, v.scannedCount - priced);
     return {
-      currency: final.currency,
+      currency: initial.currency,
       avgCents,
-      listCents: initial.cents,
+      saleCents,
       saveCents,
       unpriced,
       sampleNote: v.sampleNote,

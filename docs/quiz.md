@@ -1,6 +1,6 @@
 # Oyun quizleri
 
-Oyuncuların saat harcadığı ve başarım kazandığı, yeni ve ana akım 10 oyun + site sahibinin ekledikleri için Türkçe quiz: 8 soru, soru başına 20 sn, oyun başına haftada 1 deneme.
+Oyuncuların saat harcadığı ve başarım kazandığı, yeni ve ana akım 10 oyun + site sahibinin ekledikleri için Türkçe quiz: 8 soru, soru başına 20 sn, oyun başına haftada her zorluk 1 kez, yalnızca yukarı doğru (Kolay → Orta → Zor; bitirilen zorluğun altı kapanır, Zor bitince quiz o hafta kapanır). Her deneme ayrı puan getirir; görülen soru tekrar gelmez, bu yüzden üç zorluk için ~24 onaylı soru gerekir.
 
 Zorluğu oyuncu seçer: Kolay 80, Orta 120, Zor 160 puan (doğru başına 10 / 15 / 20). Tam puan hatasız bitince alınır; yanlış ya da yarım quiz hiçbir şey eksiltmez.
 
@@ -26,7 +26,7 @@ Quiz yönetimi: Steam'de arayıp en fazla 5 oyun seçerek üretme (sırayla, oyu
 | --- | --- |
 | `quiz_games/{appId}` | Oyunun tüm soruları (tek belge) |
 | `quiz_players/{uid}` | Toplam puan, görülen sorular, son sonuçlar |
-| `quiz_attempts/{uid}_{appId}_{hafta}` | Haftalık deneme |
+| `quiz_attempts/{uid}_{appId}_{hafta}_{zorluk}` | Haftalık deneme (zorluk başına; 51. haftadan kalanlar zorluksuz kimlikte) |
 | Redis `quiz:*` | Soru bankası (24 sa), oyun listesi (30 dk), oyuncu listesi (5 dk), süren quiz (8 gün) |
 
 Koleksiyonlara istemci erişemez; `firestore.rules` değişikliği gerekmez (tanımsız koleksiyon kapalıdır).

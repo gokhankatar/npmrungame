@@ -50,7 +50,7 @@ export const QUIZ_COUNTDOWN_MS = 10 * 60_000;
 
 export type QuizSource = { title: string; url: string };
 
-/** ready: oynanabilir · resume: yarım kaldı · done: bu hafta oynandı · soon: yeni soru bekleniyor */
+/** ready: oynanabilir (bu hafta bitirdiyse bir üst zorluk) · resume: yarım kaldı · done: bu hafta kapandı · soon: yeni soru bekleniyor */
 export type QuizState = "ready" | "resume" | "done" | "soon";
 
 export type QuizGameCard = {
@@ -68,7 +68,9 @@ export type QuizGameCard = {
   open: QuizLevel[];
   /** Bu hafta seçtiği zorluk (state=done / resume) */
   level: QuizLevel;
-  /** Bu haftaki sonuç (state=done) */
+  /** Bu hafta bitirdiği en yüksek zorluk (0: bitirmedi). Üstündeki zorluklar açık kalır */
+  cleared: QuizLevel | 0;
+  /** Bu hafta bitirdiği son quizin sonucu (cleared > 0) */
   points: number;
   correct: number;
 };

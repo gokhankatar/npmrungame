@@ -97,11 +97,23 @@ const verdict = computed(() => {
   return en.value ? "This one was tough" : "Bu seferki zorladı";
 });
 
+/** Bu hafta bir zorluğu bitirdiyse: sonucu ve açık kalan üst zorluklar */
+const clearedText = computed(() => {
+  const g = game.value;
+  if (!g?.cleared) return "";
+  const names = en.value ? QUIZ_LEVEL_NAMES_EN : QUIZ_LEVEL_NAMES;
+  const up = g.open.map((l) => names[l]).join(en.value ? " or " : " ya da ");
+  return en.value
+    ? `You scored ${g.points}/${quizMax(g.cleared)} on ${names[g.cleared]}. Ready for ${up}?`
+    : `${names[g.cleared]}'da ${g.points}/${quizMax(g.cleared)} yaptın. ${up} için hazır mısın?`;
+});
+
 function showError(e: unknown) {
   const code = quizErrorCode(e);
   const t: Record<string, [string, string]> = {
     no_new_questions: ["Bu oyunda çözmediğin yeterli soru kalmadı. Yeni sorular eklenince tekrar gel.", "You've answered everything we have for this game. Come back when new questions arrive."],
     no_quiz: ["Bu oyunun quizi henüz yok.", "There is no quiz for this game yet."],
+    level_locked: ["Bu hafta bu oyunda yalnızca daha zor bir seviye çözebilirsin.", "This week you can only take a harder level for this game."],
   };
   errorText.value = (t[code] || ["Bağlantıda bir sorun oldu. Quizin kayıtlı, kaldığın yerden devam edebilirsin.", "Something went wrong. Your quiz is saved and you can pick up where you left off."])[en.value ? 1 : 0];
   phase.value = "error";
@@ -215,6 +227,7 @@ onBeforeUnmount(stopTimer);
           <h1>{{ name }}</h1>
           <p>
             <template v-if="game?.state === 'resume'">{{ en ? "Your quiz is waiting where you left off." : "Quizin kaldığın yerde seni bekliyor." }}</template>
+            <template v-else-if="game?.cleared">{{ clearedText }}</template>
             <template v-else-if="game?.hours">{{ en ? `You have ${game.hours} hours in this game. Let's see what stuck.` : `Bu oyunda ${game.hours} saatin var. Bakalım aklında ne kalmış.` }}</template>
             <template v-else>{{ en ? "How well do you know this game?" : "Bu oyunu ne kadar iyi biliyorsun?" }}</template>
           </p>
@@ -234,8 +247,8 @@ onBeforeUnmount(stopTimer);
           <p class="qi__note">
             {{
               en
-                ? "You get one attempt per week, and leaving the page doesn't stop the clock. May contain spoilers."
-                : "Haftada tek hakkın var, sayfadan çıkmak süreyi durdurmaz. Hikâyeden spoiler içerebilir."
+                ? "Each level once a week, from easy to hard; after Hard the quiz closes until next week. Leaving the page doesn't stop the clock. May contain spoilers."
+                : "Her zorluğu haftada bir kez, kolaydan zora çözebilirsin; Zor'dan sonra quiz haftaya kadar kapanır. Sayfadan çıkmak süreyi durdurmaz. Hikâyeden spoiler içerebilir."
             }}
           </p>
           <button type="button" class="qp__btn qi__go" :disabled="busy" :aria-busy="busy" @click="start">

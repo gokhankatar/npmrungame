@@ -35,6 +35,10 @@ const clock = computed(() => {
 /** Başladıysa seçtiği zorluk; başlamadıysa alabileceği en yüksek puan (zorluk girişte seçilir) */
 const started = computed(() => props.game.state === "done" || props.game.state === "resume");
 const chip = computed(() => {
+  if (props.game.state === "ready" && props.game.cleared) {
+    const name = (en.value ? QUIZ_LEVEL_NAMES_EN : QUIZ_LEVEL_NAMES)[props.game.cleared];
+    return `${name} · ${props.game.points}/${quizMax(props.game.cleared)}`;
+  }
   if (!started.value) {
     const top = quizMax(props.game.open.at(-1) || 2);
     return en.value ? `Up to ${top} pts` : `${top} puana kadar`;
@@ -44,6 +48,7 @@ const chip = computed(() => {
   return props.game.state === "done" ? `${name} · ${props.game.points}/${max}` : `${name} · ${max} ${en.value ? "pts" : "puan"}`;
 });
 
+const LEVEL_UP: [string, string] = ["Zorluğu artır", "Level up"];
 const CTA: Record<QuizState, [string, string]> = {
   ready: ["Quize başla", "Take the quiz"],
   resume: ["Devam et", "Continue"],
@@ -71,7 +76,7 @@ const CTA: Record<QuizState, [string, string]> = {
     />
     <span v-else class="qcard__img qcard__img--none"><v-icon icon="mdi-gamepad-variant-outline" size="40" /></span>
     <span v-if="game.state !== 'soon'" class="qcard__points" :class="started && `qcard__points--${game.level}`">
-      <v-icon :icon="game.state === 'done' ? 'mdi-check-bold' : 'mdi-star-four-points'" size="13" />
+      <v-icon :icon="game.state === 'done' || game.cleared ? 'mdi-check-bold' : 'mdi-star-four-points'" size="13" />
       {{ chip }}
     </span>
     <span class="qcard__body">
@@ -92,7 +97,7 @@ const CTA: Record<QuizState, [string, string]> = {
           <b>{{ clock }}</b>
         </span>
       </span>
-      <span class="qcard__cta">{{ CTA[game.state][en ? 1 : 0] }}</span>
+      <span class="qcard__cta">{{ (game.state === "ready" && game.cleared ? LEVEL_UP : CTA[game.state])[en ? 1 : 0] }}</span>
     </span>
   </component>
 </template>

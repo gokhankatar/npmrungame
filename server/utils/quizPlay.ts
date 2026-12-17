@@ -2,7 +2,7 @@
  * Quiz oynatma (sunucu otoritesi): doğru cevap, süre ve puan yalnızca burada.
  *
  * Yazma maliyeti: quiz başına 2 commit (başlangıç + bitiş). Soru soru ilerleme Redis'tedir.
- *  quiz_attempts/{uid}_{appId}_{hafta}  → oyun başına haftada tek deneme
+ *  quiz_attempts/{uid}_{appId}_{hafta}_{zorluk} → oyun başına haftada her zorluk bir kez, yalnızca yukarı doğru
  *  quiz_players/{uid}                   → toplam puan + görülen sorular (aynı soru bir daha gelmez)
  */
 import { randomInt } from "node:crypto";
@@ -144,26 +144,49 @@ async function loadSession(uid: string, attemptId: string): Promise<Session> {
 
 // ---------------------------------------------------------------- başlat / sürdür
 
+/** Bu haftaki deneme: yeni kimlik zorluk içerir; eski (zorluksuz) kimlik bu haftadan kalanlar için */
+async function findAttempt(gameWeek: string, level: QuizLevel, cfg: ReturnType<typeof adminConfig>) {
+  for (const id of [`${gameWeek}_${level}`, gameWeek]) {
+    const live = await cacheGet<Session>(sessionKey(id));
+    if (live) {
+      if (asLevel(live.level) === level) return { id, live, old: null };
+      continue;
+    }
+    const old = await fsGet(attemptsPath(id), cfg);
+    if (old && asLevel(old.level) === level) return { id, live: null, old };
+  }
+  return null;
+}
+
+/**
+ * Oyun başına haftada her zorluk bir kez, yalnızca yukarı doğru:
+ * Kolay bitince Orta ve Zor, Orta bitince Zor açık kalır; Zor bitince quiz o hafta kapanır.
+ * Yarım quiz varsa önce o sürer; bitmiş (ya da altta kalan) zorluk istenirse son sonuç gösterilir.
+ */
 export async function startQuiz(uid: string, appId: number, wanted: QuizLevel): Promise<QuizProgress> {
   const cfg = adminConfig();
   const week = weekNo();
-  const id = `${uid}_${appId}_${week}`;
-  return withLock(id, async () => {
-    const live = await cacheGet<Session>(sessionKey(id));
-    if (live) {
+  const key = String(appId);
+  const gameWeek = `${uid}_${appId}_${week}`;
+  return withLock(gameWeek, async () => {
+    const last = toPlayer(await fsGet(playerPath(uid), cfg)).last[key];
+    const mine = last?.w === week ? last : null;
+    const level = mine && (!mine.done || wanted <= asLevel(mine.l)) ? asLevel(mine.l) : wanted;
+
+    const bank = await readBank(appId, cfg);
+    if (!bank) throw fail(404, "no_quiz");
+    const base = { uid, appId, name: bank.name, header: bank.header, index: 0, servedAt: 0, points: 0, marks: [] };
+
+    const found = await findAttempt(gameWeek, level, cfg);
+    if (found?.live) {
+      const live = found.live;
       if (live.index >= live.questions.length && !live.result) await finish(live);
       return progressOf(live);
     }
-    const bank = await readBank(appId, cfg);
-    if (!bank) throw fail(404, "no_quiz");
-    const base = { id, uid, appId, name: bank.name, header: bank.header, index: 0, servedAt: 0, points: 0, marks: [] };
-
-    const old = await fsGet(attemptsPath(id), cfg);
-    if (old) {
-      // Hakkını kullandığı zorluk sabittir, sonradan değişmez
-      const level = asLevel(old.level);
+    if (found?.old) {
+      const { id, old } = found;
       if (old.finishedAtMs) {
-        const s: Session = { ...base, level, questions: [], points: Number(old.points) || 0, marks: old.marks || [], result: null };
+        const s: Session = { ...base, id, level, questions: [], points: Number(old.points) || 0, marks: old.marks || [], result: null };
         s.index = s.marks.length;
         s.result = resultOf(s, (old.sources as QuizResult["sources"]) || [], []);
         return { ...progressOf(s), total: QUIZ_LENGTH };
@@ -172,7 +195,7 @@ export async function startQuiz(uid: string, appId: number, wanted: QuizLevel): 
       const byId = new Map(bank.questions.map((q) => [q.id, q]));
       const qs = ((old.questionIds as string[]) || []).map((q) => byId.get(q)).filter((q): q is BankQuestion => !!q);
       if (qs.length !== QUIZ_LENGTH) throw fail(409, "no_new_questions");
-      const s: Session = { ...base, level, questions: qs.map(shuffleOptions), result: null };
+      const s: Session = { ...base, id, level, questions: qs.map(shuffleOptions), result: null };
       await saveSession(s);
       return progressOf(s);
     }
@@ -180,22 +203,25 @@ export async function startQuiz(uid: string, appId: number, wanted: QuizLevel): 
     // Başlamış quiz yukarıda sürer; gizlenen ya da silinen quize yenisi açılmaz
     if (bank.hidden || bank.deleted) throw fail(404, "no_quiz");
 
+    const id = `${gameWeek}_${level}`;
     for (let attempt = 0; ; attempt++) {
       const meta = await fsGetMeta(playerPath(uid), cfg);
       const player = toPlayer(meta?.data);
-      const key = String(appId);
-      const questions = pickQuestions(bank.questions, player.seen[key] || [], wanted);
+      const now = player.last[key];
+      // Aynı anda gelen başka bir başlatma ya da bitiş araya girdiyse kural yeniden denetlenir
+      if (now?.w === week && (!now.done || asLevel(now.l) >= level)) throw fail(409, "level_locked");
+      const questions = pickQuestions(bank.questions, player.seen[key] || [], level);
       if (!questions) throw fail(409, "no_new_questions");
       const ids = questions.map((q) => q.id);
       player.seen[key] = [...(player.seen[key] || []), ...ids];
-      player.last[key] = { w: week, done: false, p: 0, c: 0, l: wanted };
+      player.last[key] = { w: week, done: false, p: 0, c: 0, l: level };
       try {
         await fsCommit(
           [
             {
               type: "set",
               path: attemptsPath(id),
-              data: { uid, appId, week, level: wanted, questionIds: ids, startedAtMs: Date.now() },
+              data: { uid, appId, week, level, questionIds: ids, startedAtMs: Date.now() },
               mustNotExist: true,
             },
             playerOp(uid, player, meta?.updateTime),
@@ -206,7 +232,7 @@ export async function startQuiz(uid: string, appId: number, wanted: QuizLevel): 
         if (isConflict(e) && attempt < 3) continue;
         throw e;
       }
-      const s: Session = { ...base, level: wanted, questions, result: null };
+      const s: Session = { ...base, id, level, questions, result: null };
       await saveSession(s);
       await cacheDel(meKey(uid));
       return progressOf(s);
@@ -359,14 +385,19 @@ export async function quizMe(uid: string): Promise<QuizMe> {
     index.map(async (g) => {
       const k = String(g.appId);
       const last = player.last[k];
+      const mine = last?.w === week ? last : null;
       let state: QuizState = "ready";
       let open: QuizLevel[] = [];
-      if (last?.w === week) state = last.done ? "done" : "resume";
+      if (mine && !mine.done) state = "resume";
       else {
         const seen = player.seen[k] || [];
         const bank = seen.length ? await readBank(g.appId, cfg) : null;
         open = openLevels(seen.length ? unseenByLevel(bank?.questions || [], seen).map((p) => p.length) : g.approved);
-        if (!open.length) state = "soon";
+        // Bu hafta bitirdiyse yalnızca üstündeki zorluklar; kalmadıysa quiz haftaya kadar kapanır
+        if (mine) {
+          open = open.filter((l) => l > asLevel(mine.l));
+          if (!open.length) state = "done";
+        } else if (!open.length) state = "soon";
       }
       const o = owned.get(g.appId);
       const hours = Math.round((o?.playtimeForeverMin || 0) / 60);
@@ -380,8 +411,9 @@ export async function quizMe(uid: string): Promise<QuizMe> {
         state,
         open,
         level: asLevel(last?.l),
-        points: state === "done" ? last!.p : 0,
-        correct: state === "done" ? last!.c : 0,
+        cleared: mine?.done ? asLevel(mine.l) : 0,
+        points: mine?.done ? mine.p : 0,
+        correct: mine?.done ? mine.c : 0,
       };
     })
   );

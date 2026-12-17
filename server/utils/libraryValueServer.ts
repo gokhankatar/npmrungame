@@ -18,7 +18,7 @@ export type LibraryValueInput = {
 
 export type LibraryValueParts = Partial<Record<"steam" | "psn" | "xbox" | "epic", number>>;
 
-type PriceRow = { final?: number | null; currency?: string | null };
+type PriceRow = { final?: number | null; initial?: number | null; currency?: string | null };
 
 async function usdTryRate(): Promise<number | null> {
   try {
@@ -46,13 +46,15 @@ async function usdTryRate(): Promise<number | null> {
 function sumTryCents(rows: PriceRow[], fallbackCur: string, usdTry: number | null) {
   let total = 0;
   for (const row of rows) {
-    if (row.final == null) continue;
+    // Liste fiyatı: indirim dönemlerinde değer düşmesin (yoksa satış fiyatı)
+    const cents = row.initial ?? row.final;
+    if (cents == null) continue;
     const c = String(row.currency || fallbackCur || "TRY").toUpperCase();
     if (c === "USD" || c === "US") {
       if (!usdTry) continue;
-      total += Math.round(row.final * usdTry);
+      total += Math.round(cents * usdTry);
     } else {
-      total += row.final;
+      total += cents;
     }
   }
   return Math.round(total);

@@ -81,8 +81,8 @@ const DEMO = ["A", "B", "C", "D"];
           <p>
             {{
               en
-                ? "How well do you know the games you play? Pick your difficulty and solve each game once a week; your points count towards badges and your rank."
-                : "Oynadığın oyunları ne kadar biliyorsun? Zorluğunu seç, her oyunu haftada bir kez çöz; puanların rozetine ve sıralamana yansısın."
+                ? "How well do you know the games you play? Take each game on easy, medium and hard once a week; your points count towards badges and your rank."
+                : "Oynadığın oyunları ne kadar biliyorsun? Her oyunu haftada bir kez kolay, orta ve zor çöz; puanların rozetine ve sıralamana yansısın."
             }}
           </p>
           <NuxtLink v-if="isOwner" to="/dashboard/quiz-sorulari" class="qh__admin">
