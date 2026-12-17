@@ -418,38 +418,187 @@ useHead(() => ({
     </header>
 
     <main class="mp__main">
-      <header class="mp__hero">
-        <div class="mp__hero-art" aria-hidden="true">
-          <span
-            v-for="g in heroShots"
-            :key="g.appId"
-            class="mp__hero-shot"
-            :style="{ backgroundImage: `url(${g.hero})` }"
-          />
-        </div>
-        <div class="mp__hero-copy">
-          <p class="mp__eyebrow">
-            <v-icon icon="mdi-fire" size="16" />
-            Topluluk istatistiği
-          </p>
-          <h1>En çok oynananlar</h1>
-          <p class="mp__lead">
-            npmrungame oyuncuları hangi oyunda kaç saat geçirdi? Steam
-            hesabını bağlayanların toplam oynama süreleriyle en çok oynanan
-            oyunlar — kim hangi oyunda kaç saat harcadı, hepsi burada.
-          </p>
-          <div v-if="data && games.length" class="mp__stats">
-            <span class="mp__stat">
-              <v-icon icon="mdi-account-group-outline" size="16" />
-              <b>{{ nf(data.playersCounted) }}</b> oyuncu
-            </span>
-            <span class="mp__stat">
-              <v-icon icon="mdi-clock-outline" size="16" />
-              <b>{{ nf(data.totalHours) }}</b> saat
-            </span>
+      <h1 class="mp__sr">En çok oynananlar</h1>
+
+      <section
+        v-if="trendTop.length || trendPending"
+        id="dunyada"
+        class="mp__world"
+        aria-labelledby="mp-world-title"
+      >
+        <header class="mp__world-hero" >
+          <div class="mp__world-art" aria-hidden="true">
+            <span
+              v-for="(src, i) in worldShots"
+              :key="`ws-${i}`"
+              class="mp__world-shot"
+              :style="{ backgroundImage: src }"
+            />
+          </div>
+          <div class="mp__world-copy">
+            <p class="mp__eyebrow">
+              <v-icon icon="mdi-earth" size="16" />
+              Dünya geneli
+            </p>
+            <h2 id="mp-world-title">Dünyada bu hafta</h2>
+            <p class="mp__world-lead">
+              Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya
+              göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.
+            </p>
+            <div v-if="worldTop" class="mp__world-pills">
+              <span class="mp__world-pill">
+                <v-icon icon="mdi-crown" size="15" class="mp__world-pill-ico--gold" />
+                1 numara <b>{{ worldTop.name }}</b>
+                <em><span class="mp__wlive" aria-hidden="true" />{{ nfk(worldTop.current) }} oynuyor</em>
+              </span>
+              <span v-if="worldRiser" class="mp__world-pill">
+                <v-icon icon="mdi-fire" size="15" class="mp__fire" />
+                Haftanın yükseleni <b>{{ worldRiser.name }}</b>
+                <em class="mp__world-pill-up">▲ {{ worldRiser.delta }} sıra</em>
+              </span>
+            </div>
+            <div v-else class="mp__world-pills">
+              <span class="mp__sk mp__sk--pill" />
+              <span class="mp__sk mp__sk--pill" />
+            </div>
+          </div>
+        </header>
+
+        <div v-if="trendPending && !trendTop.length" class="mp__risers" aria-busy="true">
+          <h3 class="mp__world-h3">
+            <v-icon icon="mdi-fire" size="18" class="mp__fire" />
+            Yükselenler
+          </h3>
+          <div class="mp__risers-rail">
+            <div v-for="n in 4" :key="`rsk-${n}`" class="mp__riser mp__riser--sk">
+              <span class="mp__sk mp__sk--chip" />
+              <div>
+                <span class="mp__sk mp__sk--title-sm" />
+                <span class="mp__sk mp__sk--sub" />
+              </div>
+            </div>
+          </div>
+          <div class="mp__wlist mp__wlist--sk">
+            <div v-for="n in 5" :key="`wsk-${n}`" class="mp__wrow">
+              <span class="mp__sk mp__sk--rank-sm" />
+              <span class="mp__sk mp__sk--cover-sm" />
+              <span class="mp__sk mp__sk--sub" />
+            </div>
           </div>
         </div>
-      </header>
+
+        <div v-if="trendRisers.length" class="mp__risers">
+          <h3 class="mp__world-h3">
+            <v-icon icon="mdi-fire" size="18" class="mp__fire" />
+            Yükselenler
+          </h3>
+          <div class="mp__risers-rail">
+            <article v-for="g in trendRisers" :key="`r-${g.appId}`" class="mp__riser">
+              <img
+                v-if="(trendImgStage[g.appId] || 0) < 3"
+                :key="`ri-${g.appId}-${trendImgStage[g.appId] || 0}`"
+                class="mp__riser-bg"
+                :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
+                :alt="g.name"
+                loading="lazy"
+                @error="trendImgFail(g.appId)"
+              />
+              <span class="mp__riser-veil" aria-hidden="true" />
+              <span class="mp__delta mp__delta--big" :class="deltaClass(g)">
+                {{ g.delta == null ? "Yeni giriş" : `▲ ${g.delta} sıra yükseldi` }}
+              </span>
+              <strong class="mp__riser-name" :title="g.name">{{ g.name }}</strong>
+              <div class="mp__riser-foot">
+                <span
+                  class="mp__riser-rank"
+                  :title="riserRankTitle(g)"
+                >
+                  {{ g.lastWeekRank ? `${g.lastWeekRank}. → ${g.rank}.` : `${g.rank}. sıra` }}
+                </span>
+                <span v-if="g.current != null" class="mp__riser-live" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
+                  <span class="mp__riser-dot" aria-hidden="true" />
+                  {{ nfk(g.current) }} oynuyor
+                </span>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <h3 class="mp__world-h3">
+          <v-icon icon="mdi-trophy-outline" size="18" />
+          En çok oynanan 20
+        </h3>
+        <ol class="mp__wlist">
+          <li v-for="g in trendTop" :key="`t-${g.appId}`" class="mp__wrow">
+            <span class="mp__wrank" :class="{ 'mp__wrank--top': (g.position || g.rank) <= 3 }">{{ g.position || g.rank }}</span>
+            <span class="mp__wcover">
+              <img
+                v-if="(trendImgStage[g.appId] || 0) < 3"
+                :key="`ti-${g.appId}-${trendImgStage[g.appId] || 0}`"
+                :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
+                :alt="g.name"
+                loading="lazy"
+                @error="trendImgFail(g.appId)"
+              />
+            </span>
+            <span class="mp__wname">
+              <strong>{{ g.name }}</strong>
+              <span class="mp__wtags">
+                <span v-if="ownedIds.has(g.appId)" class="mp__tag mp__tag--own">
+                  <v-icon icon="mdi-check" size="13" /> Sende var
+                </span>
+                <span v-if="g.siteCount" class="mp__tag mp__tag--site">
+                  <v-icon icon="mdi-account-group-outline" size="13" />
+                  {{ g.siteCount }} kişi oynadı
+                  <v-tooltip activator="parent" location="top" max-width="280">
+                    <strong>npmrungame'de oynayanlar</strong><br />
+                    {{ siteTip(g) }}
+                  </v-tooltip>
+                </span>
+              </span>
+            </span>
+            <span class="mp__wstat" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
+              <span class="mp__wstat-main">
+                <span class="mp__wlive" aria-hidden="true" />
+                <b>{{ nfk(g.current) }}</b>
+              </span>
+              <small>oynuyor</small>
+            </span>
+            <span class="mp__wstat mp__hide-sm" :title="`Son 24 saatte en fazla ${nfc(g.peakToday)} kişi aynı anda oynadı`">
+              <span class="mp__wstat-main">
+                <v-icon icon="mdi-chart-line-variant" size="14" class="mp__wpeak-ico" />
+                <b class="mp__wpeak">{{ nfk(g.peakToday) }}</b>
+              </span>
+              <small>24 sa zirve</small>
+            </span>
+            <span class="mp__delta" :class="deltaClass(g)">
+              {{ deltaLabel(g) }}
+              <v-tooltip activator="parent" location="top">{{ deltaTitle(g) }}</v-tooltip>
+            </span>
+            <span class="mp__wact">
+              <button
+                v-if="signedIn && !ownedIds.has(g.appId)"
+                type="button"
+                class="mp__radar-btn"
+                :class="{ 'mp__radar-btn--done': radarIds.has(g.appId) }"
+                :disabled="radarIds.has(g.appId) || radarBusy === g.appId"
+                :title="radarIds.has(g.appId) ? 'Radarında' : 'Radarıma ekle'"
+                @click="addToRadar(g)"
+              >
+                <v-icon
+                  :icon="radarIds.has(g.appId) ? 'mdi-radar' : radarBusy === g.appId ? 'mdi-loading mdi-spin' : 'mdi-plus'"
+                  size="16"
+                />
+                <span class="mp__hide-sm">{{ radarIds.has(g.appId) ? "Radarında" : "Radar" }}</span>
+              </button>
+            </span>
+          </li>
+        </ol>
+        <p class="mp__world-note">
+          Sıralama son 24 saatteki zirve oyuncu sayısına göre; ▲▼ geçen haftaya göre değişim.
+        </p>
+      </section>
+
 
       <a
         v-if="liveTop"
@@ -651,184 +800,6 @@ useHead(() => ({
         </section>
       </template>
 
-      <section
-        v-if="trendTop.length || trendPending"
-        id="dunyada"
-        class="mp__world"
-        aria-labelledby="mp-world-title"
-      >
-        <header class="mp__world-hero" >
-          <div class="mp__world-art" aria-hidden="true">
-            <span
-              v-for="(src, i) in worldShots"
-              :key="`ws-${i}`"
-              class="mp__world-shot"
-              :style="{ backgroundImage: src }"
-            />
-          </div>
-          <div class="mp__world-copy">
-            <p class="mp__eyebrow">
-              <v-icon icon="mdi-earth" size="16" />
-              Dünya geneli
-            </p>
-            <h2 id="mp-world-title">Dünyada bu hafta</h2>
-            <p class="mp__world-lead">
-              Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya
-              göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.
-            </p>
-            <div v-if="worldTop" class="mp__world-pills">
-              <span class="mp__world-pill">
-                <v-icon icon="mdi-crown" size="15" class="mp__world-pill-ico--gold" />
-                1 numara <b>{{ worldTop.name }}</b>
-                <em><span class="mp__wlive" aria-hidden="true" />{{ nfk(worldTop.current) }} oynuyor</em>
-              </span>
-              <span v-if="worldRiser" class="mp__world-pill">
-                <v-icon icon="mdi-fire" size="15" class="mp__fire" />
-                Haftanın yükseleni <b>{{ worldRiser.name }}</b>
-                <em class="mp__world-pill-up">▲ {{ worldRiser.delta }} sıra</em>
-              </span>
-            </div>
-            <div v-else class="mp__world-pills">
-              <span class="mp__sk mp__sk--pill" />
-              <span class="mp__sk mp__sk--pill" />
-            </div>
-          </div>
-        </header>
-
-        <div v-if="trendPending && !trendTop.length" class="mp__risers" aria-busy="true">
-          <h3 class="mp__world-h3">
-            <v-icon icon="mdi-fire" size="18" class="mp__fire" />
-            Yükselenler
-          </h3>
-          <div class="mp__risers-rail">
-            <div v-for="n in 4" :key="`rsk-${n}`" class="mp__riser mp__riser--sk">
-              <span class="mp__sk mp__sk--chip" />
-              <div>
-                <span class="mp__sk mp__sk--title-sm" />
-                <span class="mp__sk mp__sk--sub" />
-              </div>
-            </div>
-          </div>
-          <div class="mp__wlist mp__wlist--sk">
-            <div v-for="n in 5" :key="`wsk-${n}`" class="mp__wrow">
-              <span class="mp__sk mp__sk--rank-sm" />
-              <span class="mp__sk mp__sk--cover-sm" />
-              <span class="mp__sk mp__sk--sub" />
-            </div>
-          </div>
-        </div>
-
-        <div v-if="trendRisers.length" class="mp__risers">
-          <h3 class="mp__world-h3">
-            <v-icon icon="mdi-fire" size="18" class="mp__fire" />
-            Yükselenler
-          </h3>
-          <div class="mp__risers-rail">
-            <article v-for="g in trendRisers" :key="`r-${g.appId}`" class="mp__riser">
-              <img
-                v-if="(trendImgStage[g.appId] || 0) < 3"
-                :key="`ri-${g.appId}-${trendImgStage[g.appId] || 0}`"
-                class="mp__riser-bg"
-                :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
-                :alt="g.name"
-                loading="lazy"
-                @error="trendImgFail(g.appId)"
-              />
-              <span class="mp__riser-veil" aria-hidden="true" />
-              <span class="mp__delta mp__delta--big" :class="deltaClass(g)">
-                {{ g.delta == null ? "Yeni giriş" : `▲ ${g.delta} sıra yükseldi` }}
-              </span>
-              <strong class="mp__riser-name" :title="g.name">{{ g.name }}</strong>
-              <div class="mp__riser-foot">
-                <span
-                  class="mp__riser-rank"
-                  :title="riserRankTitle(g)"
-                >
-                  {{ g.lastWeekRank ? `${g.lastWeekRank}. → ${g.rank}.` : `${g.rank}. sıra` }}
-                </span>
-                <span v-if="g.current != null" class="mp__riser-live" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
-                  <span class="mp__riser-dot" aria-hidden="true" />
-                  {{ nfk(g.current) }} oynuyor
-                </span>
-              </div>
-            </article>
-          </div>
-        </div>
-
-        <h3 class="mp__world-h3">
-          <v-icon icon="mdi-trophy-outline" size="18" />
-          En çok oynanan 20
-        </h3>
-        <ol class="mp__wlist">
-          <li v-for="g in trendTop" :key="`t-${g.appId}`" class="mp__wrow">
-            <span class="mp__wrank" :class="{ 'mp__wrank--top': (g.position || g.rank) <= 3 }">{{ g.position || g.rank }}</span>
-            <span class="mp__wcover">
-              <img
-                v-if="(trendImgStage[g.appId] || 0) < 3"
-                :key="`ti-${g.appId}-${trendImgStage[g.appId] || 0}`"
-                :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
-                :alt="g.name"
-                loading="lazy"
-                @error="trendImgFail(g.appId)"
-              />
-            </span>
-            <span class="mp__wname">
-              <strong>{{ g.name }}</strong>
-              <span class="mp__wtags">
-                <span v-if="ownedIds.has(g.appId)" class="mp__tag mp__tag--own">
-                  <v-icon icon="mdi-check" size="13" /> Sende var
-                </span>
-                <span v-if="g.siteCount" class="mp__tag mp__tag--site">
-                  <v-icon icon="mdi-account-group-outline" size="13" />
-                  {{ g.siteCount }} kişi oynadı
-                  <v-tooltip activator="parent" location="top" max-width="280">
-                    <strong>npmrungame'de oynayanlar</strong><br />
-                    {{ siteTip(g) }}
-                  </v-tooltip>
-                </span>
-              </span>
-            </span>
-            <span class="mp__wstat" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
-              <span class="mp__wstat-main">
-                <span class="mp__wlive" aria-hidden="true" />
-                <b>{{ nfk(g.current) }}</b>
-              </span>
-              <small>oynuyor</small>
-            </span>
-            <span class="mp__wstat mp__hide-sm" :title="`Son 24 saatte en fazla ${nfc(g.peakToday)} kişi aynı anda oynadı`">
-              <span class="mp__wstat-main">
-                <v-icon icon="mdi-chart-line-variant" size="14" class="mp__wpeak-ico" />
-                <b class="mp__wpeak">{{ nfk(g.peakToday) }}</b>
-              </span>
-              <small>24 sa zirve</small>
-            </span>
-            <span class="mp__delta" :class="deltaClass(g)">
-              {{ deltaLabel(g) }}
-              <v-tooltip activator="parent" location="top">{{ deltaTitle(g) }}</v-tooltip>
-            </span>
-            <span class="mp__wact">
-              <button
-                v-if="signedIn && !ownedIds.has(g.appId)"
-                type="button"
-                class="mp__radar-btn"
-                :class="{ 'mp__radar-btn--done': radarIds.has(g.appId) }"
-                :disabled="radarIds.has(g.appId) || radarBusy === g.appId"
-                :title="radarIds.has(g.appId) ? 'Radarında' : 'Radarıma ekle'"
-                @click="addToRadar(g)"
-              >
-                <v-icon
-                  :icon="radarIds.has(g.appId) ? 'mdi-radar' : radarBusy === g.appId ? 'mdi-loading mdi-spin' : 'mdi-plus'"
-                  size="16"
-                />
-                <span class="mp__hide-sm">{{ radarIds.has(g.appId) ? "Radarında" : "Radar" }}</span>
-              </button>
-            </span>
-          </li>
-        </ol>
-        <p class="mp__world-note">
-          Sıralama son 24 saatteki zirve oyuncu sayısına göre; ▲▼ geçen haftaya göre değişim.
-        </p>
-      </section>
 
       <transition name="mp-toast">
         <div v-if="radarToast" class="mp__toast" role="status">
@@ -1082,6 +1053,16 @@ useHead(() => ({
 }
 
 /* ── Banner ── */
+.mp__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
 .mp__hero {
   position: relative;
   overflow: hidden;
@@ -1466,7 +1447,7 @@ useHead(() => ({
 
 /* ── CTA ── */
 .mp__world {
-  margin-top: 3rem;
+  margin: 0 0 2.5rem;
 }
 .mp__world-hero {
   position: relative;
