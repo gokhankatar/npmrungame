@@ -108,6 +108,11 @@ const clearedText = computed(() => {
     : `${names[g.cleared]}'da ${g.points}/${quizMax(g.cleared)} yaptın. ${up} için hazır mısın?`;
 });
 
+/** Soru ekranındaki ilerleme halkası: cevaplanan / toplam */
+const GAUGE_C = 2 * Math.PI * 15.5;
+const answered = computed(() => progress.value?.marks.length || 0);
+const gaugeLen = computed(() => (answered.value / (progress.value?.total || QUIZ_LENGTH)) * GAUGE_C);
+
 function showError(e: unknown) {
   const code = quizErrorCode(e);
   const t: Record<string, [string, string]> = {
@@ -261,7 +266,20 @@ onBeforeUnmount(stopTimer);
 
       <div v-else-if="phase === 'question' && question" class="qp__pad">
         <div class="qp__meta">
-          <span>{{ en ? "Question" : "Soru" }} {{ question.index + 1 }}/{{ progress?.total }}</span>
+          <span
+            class="qp__step"
+            role="progressbar"
+            :aria-valuenow="answered"
+            aria-valuemin="0"
+            :aria-valuemax="progress?.total || QUIZ_LENGTH"
+            :aria-label="en ? 'Quiz progress' : 'Quiz ilerlemesi'"
+          >
+            <svg viewBox="0 0 36 36" class="qp__gauge" aria-hidden="true">
+              <circle cx="18" cy="18" r="15.5" class="qp__gauge-bg" />
+              <circle cx="18" cy="18" r="15.5" class="qp__gauge-fg" :stroke-dasharray="`${gaugeLen} ${GAUGE_C}`" />
+            </svg>
+            {{ en ? "Question" : "Soru" }} {{ question.index + 1 }}/{{ progress?.total }}
+          </span>
           <span>{{ levelName }} · {{ question.points }} {{ en ? "points" : "puan" }}</span>
           <strong :class="{ 'qp__time--low': leftMs < 5000 && !reply }">{{ Math.ceil(leftMs / 1000) }} {{ en ? "s" : "sn" }}</strong>
         </div>
@@ -535,6 +553,33 @@ onBeforeUnmount(stopTimer);
   gap: 0.25rem 1rem;
   font-size: 0.85rem;
   color: #a3b0c4;
+}
+.qp__step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.qp__gauge {
+  width: 1.15rem;
+  height: 1.15rem;
+  transform: rotate(-90deg);
+}
+.qp__gauge circle {
+  fill: none;
+  stroke-width: 4.5;
+}
+.qp__gauge-bg {
+  stroke: rgb(255 255 255 / 0.14);
+}
+.qp__gauge-fg {
+  stroke: #34d399;
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.5s ease;
+}
+@media (prefers-reduced-motion: reduce) {
+  .qp__gauge-fg {
+    transition: none;
+  }
 }
 .qp__meta strong {
   margin-left: auto;

@@ -13,7 +13,7 @@
 import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
 import { parseLivePresence } from "~/utils/livePresence";
 import { type AdminConfig, fsCommit, fsGet, fsList, type WriteOp } from "./firestoreAdmin";
-import { searchSteamStoreAppId, steamHeaderUrl } from "./steamApi";
+import { searchSteamStoreAppId, steamHeaderUrl, steamHeadersFor } from "./steamApi";
 import { cacheSet } from "./cache";
 
 /** Panel "Şu an canlıda" için Redis'teki kadro (api/live/now okur; Firestore'a gitmez) */
@@ -39,7 +39,7 @@ async function steamImageByName(game: string): Promise<string | null> {
   if (name.length < 2) return null;
   try {
     const appId = await searchSteamStoreAppId(name, { strict: true });
-    return appId ? steamHeaderUrl(appId) : null;
+    return appId ? (await steamHeadersFor([appId])).get(appId) || null : null;
   } catch {
     return null;
   }
@@ -109,6 +109,21 @@ export async function runLiveFriendNotify(
     if (lp) {
       current.set(uid, { game: lp.game, platform: lp.platform, image: lp.iconUrl, data: d });
     }
+  }
+
+  // Klasik header.jpg yeni oyunlarda yok: Steam'de oynananlara gerçek (hash'li) kapak
+  try {
+    const sidOf = (c: { data: Record<string, any> }) => String(c.data?.steamId || "").trim();
+    const ids = [...current.values()]
+      .filter((c) => c.platform === "steam")
+      .map((c) => steamPlaying.get(sidOf(c))?.appId || 0);
+    const art = await steamHeadersFor(ids);
+    for (const c of current.values()) {
+      const id = c.platform === "steam" ? steamPlaying.get(sidOf(c))?.appId || 0 : 0;
+      if (art.get(id)) c.image = art.get(id)!;
+    }
+  } catch {
+    /* görsel bulunamazsa klasik adres kalır */
   }
 
   const players: StateDoc["players"] = {};

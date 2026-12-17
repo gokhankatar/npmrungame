@@ -1,3 +1,5 @@
+import { cacheGet, cacheSet } from "./cache";
+
 export function requireSteamApiKey() {
   const config = useRuntimeConfig();
   const key = String(config.steam_web_api_key || "").trim();
@@ -184,6 +186,37 @@ export async function fetchSteamArt(appIds: number[]): Promise<Map<number, Steam
     } catch {
       /* görsel gelmezse çağıran yedeğini kullanır */
     }
+  }
+  return out;
+}
+
+const ART_TTL_SEC = 7 * 24 * 3600;
+const artKey = (appId: number) => `steam:art:v1:${appId}`;
+
+/**
+ * Gerçek (hash'li) yatay kapak adresleri; yoksa klasik header.jpg.
+ * Klasik adres yeni çıkan oyunlarda yok (görsel kırık gelir). 7 gün önbellekte.
+ */
+export async function steamHeadersFor(appIds: number[]): Promise<Map<number, string>> {
+  const ids = [...new Set(appIds.filter((n) => Number.isInteger(n) && n > 0))];
+  const out = new Map<number, string>();
+  const missing: number[] = [];
+  await Promise.all(
+    ids.map(async (id) => {
+      const hit = await cacheGet<string>(artKey(id)).catch(() => null);
+      if (hit) out.set(id, hit);
+      else missing.push(id);
+    })
+  );
+  if (missing.length) {
+    const art = await fetchSteamArt(missing);
+    await Promise.all(
+      missing.map(async (id) => {
+        const real = art.get(id)?.header;
+        out.set(id, real || steamHeaderUrl(id));
+        if (real) await cacheSet(artKey(id), real, ART_TTL_SEC).catch(() => {});
+      })
+    );
   }
   return out;
 }

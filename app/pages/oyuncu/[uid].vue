@@ -31,7 +31,7 @@ import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
-import { BADGES, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges";
+import { BADGES, badgesFor, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges";
 import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
 import { getGameTimestampMs } from "~/utils/gameYear";
 import {
@@ -1264,7 +1264,7 @@ watch(
           <h2>
             Rozetler
             <span class="oprof__lv">Seviye {{ shelfLevel.level }}</span>
-            <small class="oprof__lv-n">{{ shelf.length }}/{{ BADGES.length }}</small>
+            <small class="oprof__lv-n">{{ shelf.length }}/{{ badgesFor(targetUid).length }}</small>
           </h2>
           <div class="oprof__shelf">
             <button

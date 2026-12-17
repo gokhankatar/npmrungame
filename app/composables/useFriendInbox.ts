@@ -144,9 +144,42 @@ export function useFriendInbox() {
     }
   }
 
+  /**
+   * Canlı bildirim kapakları. Eski bildirimlerde klasik Steam adresi (…/apps/{id}/header.jpg) kayıtlı;
+   * yeni çıkan oyunlarda bu adres yok → gerçek (hash'li) kapakla değiştirilir. Kayıt değişmez, yalnızca gösterim.
+   */
+  const CLASSIC_HEADER = /steamstatic\.com\/steam\/apps\/(\d+)\/header\.jpg/;
+  const realHeaderCache = new Map<number, string | null>();
+  async function realHeaders(appIds: number[]) {
+    const missing = [...new Set(appIds)].filter((id) => !realHeaderCache.has(id)).slice(0, 24);
+    if (missing.length) {
+      try {
+        const r = await $fetch<{ data?: Record<string, string> }>("/api/steam/store-images", {
+          query: { appIds: missing.join(",") },
+        });
+        for (const id of missing) realHeaderCache.set(id, r?.data?.[String(id)] || null);
+      } catch {
+        /* yoksa eski adres kalır */
+      }
+    }
+  }
+  async function fixClassicImages(list: FriendNotification[]) {
+    const rows = list
+      .filter((n) => n.type === "friend_live" && n.gameImage)
+      .map((n) => ({ n, id: Number(CLASSIC_HEADER.exec(n.gameImage!)?.[1] || 0) }))
+      .filter((x) => x.id > 0);
+    if (!rows.length) return;
+    await realHeaders(rows.map((x) => x.id));
+    for (const { n, id } of rows) {
+      const real = realHeaderCache.get(id);
+      if (real) n.gameImage = real;
+    }
+  }
+
   /** Görselsiz (eski) canlı bildirimler: Steam'de aynı adlı oyunun kapağı */
   const liveImageCache = new Map<string, string | null>();
   async function fillLiveImages(list: FriendNotification[]) {
+    await fixClassicImages(list);
     const need = list.filter((n) => n.type === "friend_live" && !n.gameImage && n.game);
     if (!need.length) return;
     const missing = [
@@ -157,15 +190,17 @@ export function useFriendInbox() {
         const res = await $fetch<{
           byName?: Record<string, { appId?: number | null }>;
         }>("/api/steam/current-players", { query: { names: missing.join("|") } });
-        for (const g of missing) {
-          const appId = Number(res?.byName?.[g]?.appId || 0);
+        const appIds = missing.map((g) => Number(res?.byName?.[g]?.appId || 0));
+        await realHeaders(appIds.filter((id) => id > 0));
+        missing.forEach((g, i) => {
+          const appId = appIds[i]!;
           liveImageCache.set(
             g,
             appId > 0
-              ? `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`
+              ? realHeaderCache.get(appId) || `https://cdn.akamai.steamstatic.com/steam/apps/${appId}/header.jpg`
               : null
           );
-        }
+        });
       } catch {
         /* görsel yoksa ikon gösterilir */
       }

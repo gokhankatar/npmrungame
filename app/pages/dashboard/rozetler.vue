@@ -10,6 +10,7 @@ import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
 import {
   BADGE_CATEGORIES,
   BADGES,
+  badgesFor,
   badgeXpFor,
   levelFromXp,
   parseBadgeMap,
@@ -45,14 +46,16 @@ const openId = ref<string | null>(null);
 const FILTER_ICON = { all: "mdi-view-grid-outline", earned: "mdi-check-decagram-outline", progress: "mdi-progress-clock" } as const;
 
 const lv = computed(() => levelFromXp(xp.value));
-const earnedCount = computed(() => BADGES.filter((d) => (badges.value[d.id]?.t || 0) > 0).length);
-const tierCount = computed(() => BADGES.reduce((s, d) => s + Math.min(d.tiers.length, badges.value[d.id]?.t || 0), 0));
-const tierTotal = BADGES.reduce((s, d) => s + d.tiers.length, 0);
-const maxXp = BADGES.reduce((s, d) => s + badgeXpFor(d, d.tiers.length), 0);
+/** Kişiye özel rozetler yalnızca sahibinin listesinde */
+const myBadges = computed(() => badgesFor(_store.user?.uid));
+const earnedCount = computed(() => myBadges.value.filter((d) => (badges.value[d.id]?.t || 0) > 0).length);
+const tierCount = computed(() => myBadges.value.reduce((s, d) => s + Math.min(d.tiers.length, badges.value[d.id]?.t || 0), 0));
+const tierTotal = computed(() => myBadges.value.reduce((s, d) => s + d.tiers.length, 0));
+const maxXp = computed(() => myBadges.value.reduce((s, d) => s + badgeXpFor(d, d.tiers.length), 0));
 
 const rarest = computed(() => {
   let best: { id: string; pct: number } | null = null;
-  for (const d of BADGES) {
+  for (const d of myBadges.value) {
     const t = badges.value[d.id]?.t || 0;
     const p = rarityPct(board.value, d.id, t);
     if (t > 0 && p != null && (!best || p < best.pct)) best = { id: d.id, pct: p };
@@ -67,7 +70,7 @@ const rarestName = computed(() => {
 const sections = computed(() =>
   BADGE_CATEGORIES.map((c) => ({
     ...c,
-    list: BADGES.filter((d) => d.category === c.id).filter((d) => {
+    list: myBadges.value.filter((d) => d.category === c.id).filter((d) => {
       const t = badges.value[d.id]?.t || 0;
       if (filter.value === "earned") return t > 0;
       if (filter.value === "progress") return t < d.tiers.length;
@@ -125,9 +128,9 @@ onMounted(async () => {
 });
 
 const statRows = computed(() => [
-  { key: "badges", icon: "mdi-medal-outline", label: en.value ? "Badges" : "Rozet", value: String(earnedCount.value), max: String(BADGES.length), pct: (earnedCount.value / BADGES.length) * 100 },
-  { key: "tiers", icon: "mdi-stairs-up", label: en.value ? "Tiers" : "Kademe", value: String(tierCount.value), max: String(tierTotal), pct: (tierCount.value / tierTotal) * 100 },
-  { key: "xp", icon: "mdi-lightning-bolt", label: "XP", value: fmt(xp.value), max: fmt(maxXp), pct: (xp.value / maxXp) * 100 },
+  { key: "badges", icon: "mdi-medal-outline", label: en.value ? "Badges" : "Rozet", value: String(earnedCount.value), max: String(myBadges.value.length), pct: (earnedCount.value / myBadges.value.length) * 100 },
+  { key: "tiers", icon: "mdi-stairs-up", label: en.value ? "Tiers" : "Kademe", value: String(tierCount.value), max: String(tierTotal.value), pct: (tierCount.value / tierTotal.value) * 100 },
+  { key: "xp", icon: "mdi-lightning-bolt", label: "XP", value: fmt(xp.value), max: fmt(maxXp.value), pct: (xp.value / maxXp.value) * 100 },
 ]);
 
 const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").format(n);

@@ -8,6 +8,9 @@
  * Kademe hiç düşmez (en yüksek ulaşılan kalır); `v` her hesapta güncellenir (ilerleme çubuğu).
  */
 
+/** Kişiye özel rozetlerin sahibi: Zeynep Katar */
+const ZEYNEP_UID = "krPRlBgDvteF8HHm0tZSRFDSyWE2";
+
 export type BadgeCategory = "start" | "marathon" | "hunter" | "collector" | "quiz" | "social" | "special";
 
 export type BadgeMetrics = {
@@ -33,6 +36,8 @@ export type BadgeMetrics = {
   quizPlayed: number;
   /** Hatasız bitirilen quiz sayısı */
   quizPerfect: number;
+  /** 1: kişiye özel rozetlerin sahibi (bkz. onlyFor) */
+  exclusive: number;
 };
 
 export type BadgeDef = {
@@ -54,6 +59,8 @@ export type BadgeDef = {
   tierLabelsEn?: string[];
   /** Özel (holografik) rozet */
   special?: boolean;
+  /** Yalnızca bu oyunculara özel: başkası kazanamaz, rozet listesinde de görmez */
+  onlyFor?: string[];
 };
 
 export type BadgeEntry = { t: number; v: number; at?: number; tAt?: number };
@@ -260,9 +267,55 @@ export const BADGES: BadgeDef[] = [
     tiers: [1],
     special: true,
   },
+  // ---- Kişiye özel (yalnızca Zeynep Katar) ----
+  {
+    id: "zk_queen",
+    category: "special",
+    icon: "mdi-crown",
+    name: "Oyun Kraliçesi",
+    nameEn: "Queen of Games",
+    desc: "Bu sitenin tek ve gerçek kraliçesi",
+    descEn: "The one and only queen of this site",
+    metric: "exclusive",
+    tiers: [1],
+    special: true,
+    onlyFor: [ZEYNEP_UID],
+  },
+  {
+    id: "zk_coop",
+    category: "special",
+    icon: "mdi-account-heart",
+    name: "Co-op Partnerim",
+    nameEn: "My Co-op Partner",
+    desc: "Hayatın co-op modundaki en iyi takım arkadaşı",
+    descEn: "The best teammate in life's co-op mode",
+    metric: "exclusive",
+    tiers: [1],
+    special: true,
+    onlyFor: [ZEYNEP_UID],
+  },
+  {
+    id: "zk_heart",
+    category: "special",
+    icon: "mdi-heart",
+    name: "Kalbimin Sahibi",
+    nameEn: "Owner of My Heart",
+    desc: "Bu siteyi yapanın kalbini kazanan tek oyuncu",
+    descEn: "The only player who won the heart of this site's maker",
+    metric: "exclusive",
+    tiers: [1],
+    special: true,
+    onlyFor: [ZEYNEP_UID],
+  },
 ];
 
 export const BADGE_BY_ID: Record<string, BadgeDef> = Object.fromEntries(BADGES.map((b) => [b.id, b]));
+
+/** Bu oyuncunun görebileceği ve kazanabileceği rozetler (kişiye özel olanlar yalnızca sahibine) */
+export const badgesFor = (uid: string | null | undefined) =>
+  BADGES.filter((d) => !d.onlyFor || (!!uid && d.onlyFor.includes(uid)));
+/** Kişiye özel rozeti olan oyuncu mu (metrik) */
+export const exclusiveMetric = (uid: string) => (BADGES.some((d) => d.onlyFor?.includes(uid)) ? 1 : 0);
 
 export const TIER_NAMES = ["", "Bronz", "Gümüş", "Altın", "Platin"];
 export const TIER_NAMES_EN = ["", "Bronze", "Silver", "Gold", "Platinum"];
@@ -323,6 +376,8 @@ export function computeBadges(prev: BadgeMap | null | undefined, m: BadgeMetrics
   const gained: { id: string; t: number }[] = [];
   let xp = 0;
   for (const d of BADGES) {
+    // Kişiye özel rozet: sahibi değilse hiç hesaplanmaz (metrik yalnızca sahibinde 1)
+    if (d.onlyFor && !m.exclusive && !prev?.[d.id]) continue;
     const v = Math.max(0, Math.round(Number(m[d.metric]) || 0));
     const old = prev?.[d.id];
     const oldT = Math.max(0, Number(old?.t) || 0);

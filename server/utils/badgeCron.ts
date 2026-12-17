@@ -10,6 +10,7 @@
  */
 import {
   BADGES,
+  exclusiveMetric,
   computeBadges,
   parseBadgeMap,
   type BadgeBoard,
@@ -136,6 +137,7 @@ function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: 
     quizPoints: ctx.quiz.get(u.uid)?.points || 0,
     quizPlayed: ctx.quiz.get(u.uid)?.played || 0,
     quizPerfect: ctx.quiz.get(u.uid)?.perfect || 0,
+    exclusive: exclusiveMetric(u.uid),
   };
 }
 
