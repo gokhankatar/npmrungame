@@ -343,6 +343,8 @@ watch(youtubeChannelId, () => loadYoutubeDash());
       </div>
     </header>
 
+    <PanelLiveNow />
+
     <PanelHomePlatformCards />
 
     <PanelMissedAchievements />

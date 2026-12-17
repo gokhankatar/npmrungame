@@ -1454,6 +1454,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.steam.dashLiveIdle": "Şu an oyun yok",
     "panel.steam.dashLiveCta": "Steam hub",
     "panel.home.eyebrow": "Kişisel panel",
+    "panel.home.live.title": "Şu an canlıda",
+    "panel.home.live.friends": "{n} arkadaşın oyunda",
+    "panel.home.live.all": "Keşfet'te gör",
+    "panel.home.live.badge": "Canlı",
+    "panel.home.live.friendChip": "Arkadaşın",
     "panel.home.title": "Kütüphanen",
     "panel.home.subtitle":
       "Bitirdiklerin, radarın, sıradakiler ve şu an oynadığın oyunlar — hepsi burada.",
@@ -3086,6 +3091,11 @@ export const messages: Record<Locale, Dict> = {
     "panel.steam.dashLiveIdle": "Not in a game",
     "panel.steam.dashLiveCta": "Steam hub",
     "panel.home.eyebrow": "Personal panel",
+    "panel.home.live.title": "Live now",
+    "panel.home.live.friends": "{n} friends in game",
+    "panel.home.live.all": "See in Discover",
+    "panel.home.live.badge": "Live",
+    "panel.home.live.friendChip": "Friend",
     "panel.home.title": "Your library",
     "panel.home.subtitle":
       "Completed, radar, backlog, and games you’re playing — all here.",
