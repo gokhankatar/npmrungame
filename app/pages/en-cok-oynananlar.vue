@@ -154,7 +154,7 @@ type TrendGame = {
   siteNames?: string[];
   position?: number;
 };
-const { data: trend } = await useFetch<{ top: TrendGame[]; risers: TrendGame[] }>(
+const { data: trend, pending: trendPending } = await useFetch<{ top: TrendGame[]; risers: TrendGame[] }>(
   "/api/trending",
   { key: "trending", server: true, lazy: true },
 );
@@ -205,6 +205,11 @@ function deltaTitle(g: TrendGame) {
   if (g.delta == null) return "Bu hafta ilk 100'e yeni girdi";
   if (g.delta === 0) return `Geçen hafta da ${g.lastWeekRank}. sıradaydı`;
   return `Geçen hafta ${g.lastWeekRank}. sıradaydı`;
+}
+function riserRankTitle(g: TrendGame) {
+  return g.lastWeekRank
+    ? `Geçen hafta ${g.lastWeekRank}. sıradaydı, şimdi ${g.rank}.`
+    : "Bu hafta ilk 100'e girdi";
 }
 function siteTip(g: TrendGame) {
   const names = g.siteNames || [];
@@ -620,7 +625,7 @@ useHead(() => ({
       </template>
 
       <section
-        v-if="trendTop.length"
+        v-if="trendTop.length || trendPending"
         id="dunyada"
         class="mp__world"
         aria-labelledby="mp-world-title"
@@ -628,7 +633,7 @@ useHead(() => ({
         <header class="mp__world-head">
           <p class="mp__eyebrow">
             <v-icon icon="mdi-earth" size="16" />
-            Dünya geneli · saatlik güncellenir
+            Dünya geneli
           </p>
           <h2 id="mp-world-title">Dünyada bu hafta</h2>
           <p class="mp__world-lead">
@@ -636,6 +641,29 @@ useHead(() => ({
             göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.
           </p>
         </header>
+
+        <div v-if="trendPending && !trendTop.length" class="mp__risers" aria-busy="true">
+          <h3 class="mp__world-h3">
+            <v-icon icon="mdi-fire" size="18" class="mp__fire" />
+            Yükselenler
+          </h3>
+          <div class="mp__risers-rail">
+            <div v-for="n in 4" :key="`rsk-${n}`" class="mp__riser mp__riser--sk">
+              <span class="mp__sk mp__sk--chip" />
+              <div>
+                <span class="mp__sk mp__sk--title-sm" />
+                <span class="mp__sk mp__sk--sub" />
+              </div>
+            </div>
+          </div>
+          <div class="mp__wlist mp__wlist--sk">
+            <div v-for="n in 5" :key="`wsk-${n}`" class="mp__wrow">
+              <span class="mp__sk mp__sk--rank-sm" />
+              <span class="mp__sk mp__sk--cover-sm" />
+              <span class="mp__sk mp__sk--sub" />
+            </div>
+          </div>
+        </div>
 
         <div v-if="trendRisers.length" class="mp__risers">
           <h3 class="mp__world-h3">
@@ -655,13 +683,19 @@ useHead(() => ({
               />
               <span class="mp__riser-veil" aria-hidden="true" />
               <span class="mp__delta mp__delta--big" :class="deltaClass(g)">
-                {{ deltaLabel(g) }}
+                {{ g.delta == null ? "Yeni giriş" : `▲ ${g.delta} sıra yükseldi` }}
               </span>
-              <div class="mp__riser-body">
-                <strong>{{ g.name }}</strong>
-                <span>
-                  {{ g.lastWeekRank ? `#${g.lastWeekRank} → #${g.rank}` : `İlk kez #${g.rank}` }}
-                  <template v-if="g.current != null"> · {{ nfk(g.current) }} oynuyor</template>
+              <strong class="mp__riser-name" :title="g.name">{{ g.name }}</strong>
+              <div class="mp__riser-foot">
+                <span
+                  class="mp__riser-rank"
+                  :title="riserRankTitle(g)"
+                >
+                  {{ g.lastWeekRank ? `${g.lastWeekRank}. → ${g.rank}.` : `${g.rank}. sıra` }}
+                </span>
+                <span v-if="g.current != null" class="mp__riser-live" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
+                  <span class="mp__riser-dot" aria-hidden="true" />
+                  {{ nfk(g.current) }} oynuyor
                 </span>
               </div>
             </article>
@@ -1439,10 +1473,92 @@ useHead(() => ({
   z-index: -1;
   background: linear-gradient(180deg, rgba(5, 9, 16, 0.1) 0%, rgba(5, 9, 16, 0.92) 100%);
 }
+.mp__riser-name {
+  display: block;
+  font-size: 1rem;
+  font-weight: 800;
+  line-height: 1.25;
+  margin-bottom: 0.4rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+}
+.mp__riser-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+.mp__riser-rank {
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(232, 238, 247, 0.85);
+  white-space: nowrap;
+}
 .mp__riser-body {
   display: flex;
   flex-direction: column;
   gap: 0.15rem;
+  min-width: 0;
+}
+.mp__riser-body strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp__riser-live {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.22rem 0.55rem;
+  border-radius: 999px;
+  color: #fff;
+  background: rgba(220, 38, 38, 0.88);
+  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+  white-space: nowrap;
+}
+.mp__riser-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #fff;
+  animation: mp-live-pulse 1.4s ease-out infinite;
+}
+@keyframes mp-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.85); opacity: 1; }
+  70% { box-shadow: 0 0 0 7px rgba(255, 255, 255, 0); opacity: 0.7; }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); opacity: 1; }
+}
+.mp__riser--sk {
+  justify-content: space-between;
+  background: linear-gradient(135deg, #131c2b, #0c121d);
+}
+.mp__sk--chip {
+  width: 7.5rem;
+  height: 1.3rem;
+  border-radius: 999px;
+}
+.mp__sk--rank-sm {
+  width: 1.2rem;
+  height: 1rem;
+}
+.mp__sk--cover-sm {
+  width: 92px;
+  height: 43px;
+  border-radius: 6px;
+}
+.mp__wlist--sk {
+  margin-top: 1.4rem;
+}
+.mp__wlist--sk .mp__wrow {
+  grid-template-columns: 2.2rem 92px minmax(0, 1fr);
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp__riser-dot { animation: none; }
 }
 .mp__riser-body strong {
   font-size: 0.98rem;
