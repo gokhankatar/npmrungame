@@ -14,6 +14,21 @@ import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
 import { parseLivePresence } from "~/utils/livePresence";
 import { type AdminConfig, fsCommit, fsGet, fsList, type WriteOp } from "./firestoreAdmin";
 import { searchSteamStoreAppId, steamHeaderUrl } from "./steamApi";
+import { cacheSet } from "./cache";
+
+/** Panel "Şu an canlıda" için Redis'teki kadro (api/live/now okur; Firestore'a gitmez) */
+export const LIVE_ROSTER_KEY = "live:roster:v1";
+const LIVE_ROSTER_TTL_SEC = 15 * 60;
+export type LiveRoster = {
+  atMs: number;
+  /** Keşfet'te "canlı" görünürlüğü açık oyuncular */
+  users: Array<{ uid: string; name: string; photo: string | null; steamId: string | null }>;
+  /** Cron anındaki canlılar (Steam + PSN/Xbox) */
+  live: Record<
+    string,
+    { game: string; platform: "steam" | "psn" | "xbox"; image: string | null; appId: number | null; sinceMs: number }
+  >;
+};
 
 /** PSN/Xbox görseli yoksa Steam'de birebir aynı adlı oyunun kapağı */
 async function steamImageByName(game: string): Promise<string | null> {
@@ -100,6 +115,37 @@ export async function runLiveFriendNotify(
   for (const [uid, c] of current) {
     const prev = prevPlayers[uid];
     players[uid] = { game: c.game, atMs: prev && prev.game === c.game ? prev.atMs : now };
+  }
+
+  // Panel "Şu an canlıda" kadrosu → Redis (hata olursa bildirim akışı etkilenmez)
+  try {
+    const roster: LiveRoster = { atMs: now, users: [], live: {} };
+    for (const u of users) {
+      const d = u.data || {};
+      if (!resolveDiscoverPrivacy(d).showLive) continue;
+      const uid = String(d.uid || u.id).trim() || u.id;
+      const sid = String(d.steamId || "").trim();
+      roster.users.push({
+        uid,
+        name: profileName(d),
+        photo: String(d.avatarUrl || d.photoURL || "").trim() || null,
+        steamId: /^\d{17}$/.test(sid) ? sid : null,
+      });
+    }
+    for (const [uid, c] of current) {
+      const sid = String(c.data?.steamId || "").trim();
+      const st = c.platform === "steam" ? steamPlaying.get(sid) : undefined;
+      roster.live[uid] = {
+        game: c.game,
+        platform: c.platform,
+        image: c.image,
+        appId: st?.appId || null,
+        sinceMs: players[uid]!.atMs,
+      };
+    }
+    await cacheSet(LIVE_ROSTER_KEY, roster, LIVE_ROSTER_TTL_SEC);
+  } catch (e) {
+    console.warn("[live-notify] roster cache failed", e);
   }
 
   const result: LiveNotifyResult = { live: current.size, started: 0, notifications: 0 };

@@ -1459,6 +1459,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.live.all": "Keşfet'te gör",
     "panel.home.live.badge": "Canlı",
     "panel.home.live.friendChip": "Arkadaşın",
+    "panel.home.live.sinceMin": "{n} dk",
+    "panel.home.live.sinceHour": "{n} sa+",
     "panel.home.title": "Kütüphanen",
     "panel.home.subtitle":
       "Bitirdiklerin, radarın, sıradakiler ve şu an oynadığın oyunlar — hepsi burada.",
@@ -3096,6 +3098,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.live.all": "See in Discover",
     "panel.home.live.badge": "Live",
     "panel.home.live.friendChip": "Friend",
+    "panel.home.live.sinceMin": "{n} min",
+    "panel.home.live.sinceHour": "{n}h+",
     "panel.home.title": "Your library",
     "panel.home.subtitle":
       "Completed, radar, backlog, and games you’re playing — all here.",

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
- * Panel Özet: "Şu an canlıda" — Keşfet'in önbellekli sunucu verisinden (liveNow).
- * Firestore'a ek okuma yapmaz; arkadaşlar öne alınır. 2 dk'da bir tazelenir.
+ * Panel Özet: "Şu an canlıda" — /api/live/now (Redis kadro + dakikalık Steam durumu).
+ * Firestore'a okuma yapmaz; arkadaşlar öne alınır. Dakikada bir tazelenir.
+ * Yüklenirken hiçbir şey çizilmez: canlıda kimse yoksa başlık da görünmez.
  */
 import { sharedFetch } from "~/utils/sharedFetch";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -16,6 +17,7 @@ type LivePlayer = {
   playingAppId: string | null;
   playingPlatform: "steam" | "psn" | "xbox" | null;
   playingIcon: string | null;
+  sinceMs?: number;
 };
 
 const { tx } = useAppLocale();
@@ -23,17 +25,19 @@ const { user } = useUserProfile();
 const { friends } = useFriendInbox();
 
 const loading = ref(true);
+const nowMs = ref(Date.now());
 const live = ref<LivePlayer[]>([]);
 let timer: ReturnType<typeof setInterval> | null = null;
 
 async function load(force = false) {
   try {
-    const res = await sharedFetch<{ liveNow?: LivePlayer[] }>(
-      "/api/discover/home",
+    const res = await sharedFetch<{ live?: LivePlayer[] }>(
+      "/api/live/now",
       {},
-      { ttlMs: 60_000, force }
+      { ttlMs: 30_000, force }
     );
-    live.value = (res?.liveNow || []).filter((p) => !!p.playingNow);
+    live.value = (res?.live || []).filter((p) => !!p.playingNow);
+    nowMs.value = Date.now();
     void fillImages();
   } catch {
     /* sessiz: bölüm boş kalır */
@@ -116,6 +120,12 @@ const PLAT = {
   psn: { icon: "mdi-sony-playstation", label: "PlayStation" },
   xbox: { icon: "mdi-microsoft-xbox", label: "Xbox" },
 } as const;
+function sinceText(p: LivePlayer) {
+  if (!p.sinceMs) return "";
+  const min = Math.max(1, Math.round((nowMs.value - p.sinceMs) / 60_000));
+  if (min < 60) return tx("panel.home.live.sinceMin").replace("{n}", String(min));
+  return tx("panel.home.live.sinceHour").replace("{n}", String(Math.floor(min / 60)));
+}
 function platOf(p: LivePlayer) {
   return PLAT[(p.playingPlatform || "steam") as keyof typeof PLAT] || PLAT.steam;
 }
@@ -124,7 +134,7 @@ onMounted(() => {
   void load();
   timer = setInterval(() => {
     if (document.visibilityState === "visible") void load(true);
-  }, 120_000);
+  }, 60_000);
 });
 onBeforeUnmount(() => {
   if (timer) clearInterval(timer);
@@ -133,7 +143,7 @@ onBeforeUnmount(() => {
 
 <template>
   <section
-    v-if="loading || rows.length"
+    v-if="!loading && rows.length"
     class="plive"
     :aria-label="tx('panel.home.live.title')"
   >
@@ -141,7 +151,7 @@ onBeforeUnmount(() => {
       <h2 class="plive__title">
         <span class="plive__dot" aria-hidden="true" />
         {{ tx("panel.home.live.title") }}
-        <span v-if="!loading" class="plive__count">{{ rows.length }}</span>
+        <span class="plive__count">{{ rows.length }}</span>
       </h2>
       <span v-if="friendLiveCount" class="plive__sub">
         <v-icon icon="mdi-account-heart-outline" size="15" />
@@ -154,17 +164,8 @@ onBeforeUnmount(() => {
     </header>
 
     <div class="plive__rail">
-      <template v-if="loading">
-        <div v-for="i in 3" :key="`sk-${i}`" class="plive__card plive__card--sk">
-          <span class="plive__sk plive__sk--av" />
-          <span class="plive__sk plive__sk--l1" />
-          <span class="plive__sk plive__sk--l2" />
-        </div>
-      </template>
-
       <NuxtLink
         v-for="(p, i) in rows"
-        v-else
         :key="p.uid"
         :to="`/oyuncu/${p.uid}`"
         class="plive__card"
@@ -187,6 +188,7 @@ onBeforeUnmount(() => {
             <span class="plive__badge-dot" aria-hidden="true" />
             {{ tx("panel.home.live.badge") }}
           </span>
+          <span v-if="sinceText(p)" class="plive__since">{{ sinceText(p) }}</span>
           <span v-if="p.isFriend" class="plive__friend">
             <v-icon icon="mdi-account-heart" size="13" />
             {{ tx("panel.home.live.friendChip") }}
@@ -409,31 +411,14 @@ onBeforeUnmount(() => {
   backdrop-filter: blur(6px);
 }
 
-/* iskelet */
-.plive__card--sk {
-  justify-content: flex-end;
-  gap: 0.45rem;
-  animation: none;
-}
-.plive__sk {
-  display: block;
-  border-radius: 8px;
-  background: linear-gradient(90deg, rgba(255,255,255,0.05), rgba(255,255,255,0.12), rgba(255,255,255,0.05));
-  background-size: 200% 100%;
-  animation: plive-shimmer 1.3s infinite linear;
-}
-.plive__sk--av {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-}
-.plive__sk--l1 {
-  width: 60%;
-  height: 12px;
-}
-.plive__sk--l2 {
-  width: 40%;
-  height: 10px;
+.plive__since {
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(6px);
+  color: rgba(255, 255, 255, 0.85);
 }
 
 @keyframes plive-pulse {
@@ -452,11 +437,7 @@ onBeforeUnmount(() => {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: none; }
 }
-@keyframes plive-shimmer {
-  from { background-position: 200% 0; }
-  to { background-position: -200% 0; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .plive__card, .plive__dot, .plive__ring, .plive__badge-dot, .plive__sk { animation: none; }
+  .plive__card, .plive__dot, .plive__ring, .plive__badge-dot { animation: none; }
 }
 </style>
