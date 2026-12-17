@@ -44,7 +44,10 @@ service cloud.firestore {
     // Sadece sunucunun (cron, admin kimligi) yazdigi alanlar: istemci degistiremez
     function serverOnlyUserKeys() {
       return ["role", "playerRankPoints", "playerRankUpdatedAtMs", "playerRankVersion",
-              "libraryValueTryCents", "libraryValueParts", "libraryValueUpdatedAtMs"];
+              "libraryValueTryCents", "libraryValueParts", "libraryValueUpdatedAtMs",
+              // PSN son kupa oyunu (Kesfet karti) + rozet sistemi: yalnızca sunucu (cron) yazar
+              "psnLastTitle",
+              "badges", "badgeXp", "badgeLevel", "badgesUpdatedAtMs"];
     }
 
     // ---------- kullanicilar ----------

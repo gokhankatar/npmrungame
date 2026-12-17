@@ -653,7 +653,8 @@ export function useDiscoverSocial() {
             const steamLiveName = live.gameName || null;
             return {
               ...p,
-              photoURL: live.avatar || p.photoURL,
+              // Sunucu avatarı (profil → Steam → PSN) kalır; yalnızca hiç yoksa Steam'den doldur
+              photoURL: p.photoURL || live.avatar,
               steamAvatar: live.avatar || p.steamAvatar,
               playingNow: steamLiveName || p.playingNow,
               playingAppId: steamLiveName ? live.gameId : p.playingAppId,

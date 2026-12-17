@@ -37,6 +37,48 @@ import {
   fsGet,
   fsList,
 } from "./firestoreAdmin";
+import { cacheGet, cacheSet } from "./cache";
+import { steamGet } from "./steamApi";
+
+/** steamId → Steam avatar URL ("" = yok); profil fotoğrafı olmayanlar için yedek. */
+const STEAM_AVATARS_KEY = "discover:steam-avatars:v1";
+const STEAM_AVATARS_TTL_SEC = 12 * 60 * 60;
+
+/**
+ * Avatar önceliği: profil fotoğrafı → Steam avatarı → PSN avatarı.
+ * Sunucuda bir kez çözülür; istemci sonradan değiştirmez (titreme / geç yükleme yok).
+ */
+async function fillPlatformAvatars(
+  rows: { uid: string; photoURL: string | null; steamId: string | null }[],
+  psnAvatars: Map<string, string>
+) {
+  const need = rows.filter((r) => !r.photoURL);
+  if (!need.length) return;
+  const ids = [...new Set(need.map((r) => r.steamId).filter((x): x is string => !!x))];
+  let steam: Record<string, string> = {};
+  if (ids.length) {
+    steam = { ...((await cacheGet<Record<string, string>>(STEAM_AVATARS_KEY).catch(() => null)) || {}) };
+    const missing = ids.filter((id) => !(id in steam));
+    for (let i = 0; i < missing.length; i += 100) {
+      const chunk = missing.slice(i, i + 100);
+      try {
+        const res = await steamGet<{
+          response?: { players?: { steamid?: string; avatarfull?: string; avatarmedium?: string }[] };
+        }>("/ISteamUser/GetPlayerSummaries/v0002/", { steamids: chunk.join(",") });
+        for (const id of chunk) steam[id] = "";
+        for (const p of res.response?.players || []) {
+          if (p.steamid) steam[p.steamid] = String(p.avatarfull || p.avatarmedium || "");
+        }
+      } catch {
+        /* Steam yanıt vermezse PSN / baş harf yedeği kullanılır */
+      }
+    }
+    if (missing.length) await cacheSet(STEAM_AVATARS_KEY, steam, STEAM_AVATARS_TTL_SEC).catch(() => {});
+  }
+  for (const r of need) {
+    r.photoURL = (r.steamId && steam[r.steamId]) || psnAvatars.get(r.uid) || null;
+  }
+}
 
 export type DiscoverHomePlatform =
   | "steam"
@@ -121,6 +163,7 @@ const USER_FIELDS = [
   "displayName",
   "photoURL",
   "avatarUrl",
+  "psnAvatarUrl",
   "steamId",
   "psnOnlineId",
   "youtubeChannelId",
@@ -205,6 +248,7 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
   };
 
   const byUid = new Map<string, Base>();
+  const psnAvatars = new Map<string, string>();
   const nowMs = Date.now();
 
   for (const row of users) {
@@ -255,6 +299,8 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
     const displayName = String(data.displayName || username);
     const photoURL =
       (data.photoURL as string) || (data.avatarUrl as string) || null;
+    const psnAv = String(data.psnAvatarUrl || "").trim().replace(/^http:\/\//i, "https://");
+    if (psnAv) psnAvatars.set(rowUid, psnAv);
 
     const levelRaw = Number(data.psnTrophyLevel || 0);
     const psnTrophyLevel =
@@ -344,6 +390,7 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
   }
 
   const baseTrimmed = baseList.filter((r) => keep.has(r.uid));
+  await fillPlatformAvatars(baseTrimmed, psnAvatars);
 
   const players: DiscoverHomePlayer[] = baseTrimmed.map((row) => {
     const priv = row.privacy;
