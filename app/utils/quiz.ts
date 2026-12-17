@@ -14,6 +14,15 @@ export const QUIZ_SECONDS = 20;
 export const QUIZ_LEVEL_NAMES: Record<QuizLevel, string> = { 1: "Kolay", 2: "Orta", 3: "Zor" };
 export const QUIZ_LEVEL_NAMES_EN: Record<QuizLevel, string> = { 1: "Easy", 2: "Medium", 3: "Hard" };
 
+const WEEK_MS = 7 * 86_400_000;
+/** Haftalar pazartesi 00:00'da (Türkiye) başlar; epoch perşembe, UTC+3 */
+const WEEK_SHIFT = 3 * 3_600_000 + 3 * 86_400_000;
+export const weekNo = (now = Date.now()) => Math.floor((now + WEEK_SHIFT) / WEEK_MS);
+/** Bu haftaki hakkın bittiği an */
+export const weekEndsAt = (now = Date.now()) => (weekNo(now) + 1) * WEEK_MS - WEEK_SHIFT;
+/** Geri sayım çubuğu hafta bitmeden ne kadar önce çıkar */
+export const QUIZ_COUNTDOWN_MS = 10 * 60_000;
+
 export type QuizSource = { title: string; url: string };
 
 /** ready: oynanabilir · resume: yarım kaldı · done: bu hafta oynandı · soon: yeni soru bekleniyor */
@@ -34,6 +43,9 @@ export type QuizGameCard = {
   points: number;
   correct: number;
 };
+
+/** Keşfet'te ziyaretçiye gösterilen liste */
+export type QuizFeatured = { total: number; games: QuizGameCard[] };
 
 export type QuizMe = {
   points: number;

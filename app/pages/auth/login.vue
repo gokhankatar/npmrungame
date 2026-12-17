@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAppLocale } from "~/composables/useAppLocale";
+import { authNext, withAuthNext } from "~/utils/authNext";
 
 definePageMeta({
   layout: "auth",
@@ -7,6 +8,7 @@ definePageMeta({
 });
 
 const { tx } = useAppLocale();
+const route = useRoute();
 
 /* Title/description: useSiteSeo + STATIC_ROUTE_SEO (/auth/login) */
 
@@ -19,7 +21,7 @@ const { login, loginWithGoogle, pending, pendingGoogle, error } =
 async function onSubmit() {
   try {
     await login(email.value, password.value);
-    await navigateTo("/dashboard");
+    await navigateTo(authNext(route.query.next));
   } catch {
     /* error already set */
   }
@@ -28,7 +30,7 @@ async function onSubmit() {
 async function onGoogle() {
   try {
     await loginWithGoogle();
-    await navigateTo("/dashboard");
+    await navigateTo(authNext(route.query.next));
   } catch {
     /* error already set */
   }
@@ -176,7 +178,7 @@ async function onGoogle() {
 
     <p class="auth-form__footer">
       {{ tx("auth.noAccount") }}
-      <NuxtLink to="/auth/register">{{ tx("auth.goRegister") }}</NuxtLink>
+      <NuxtLink :to="withAuthNext('/auth/register', route.query.next)">{{ tx("auth.goRegister") }}</NuxtLink>
     </p>
     <p class="auth-form__footer auth-form__footer--home">
       <NuxtLink to="/">← {{ tx("auth.goHome") }}</NuxtLink>

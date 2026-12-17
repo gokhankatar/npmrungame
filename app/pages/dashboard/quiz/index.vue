@@ -2,6 +2,7 @@
 /** Quizler: toplam puan + oynanabilir oyunlar (önce son oynadıkların). */
 import { NuxtLink } from "#components";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import QuizCard from "~/components/quiz/QuizCard.vue";
 import {
   QUIZ_LENGTH,
   QUIZ_LEVELS,
@@ -11,8 +12,6 @@ import {
   QUIZ_MIX,
   QUIZ_POINTS,
   QUIZ_SECONDS,
-  type QuizGameCard,
-  type QuizState,
 } from "~/utils/quiz";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
@@ -38,20 +37,11 @@ async function load() {
 }
 onMounted(load);
 
+const { left } = useQuizCountdown(load);
+
 const isEmpty = computed(() => !!me.value && !me.value.games.length);
 /** Boş ekrandaki örnek kartın şıkları (gerçek soru değil, oynanışı anlatır) */
 const DEMO = ["A", "B", "C", "D"];
-
-/** Dikey poster → yatay kapak → simge (yüklenmeyen adres atlanır) */
-const broken = reactive(new Set<string>());
-const coverOf = (g: QuizGameCard) => [g.poster, g.header].find((u) => u && !broken.has(u)) || "";
-
-const CTA: Record<QuizState, [string, string]> = {
-  ready: ["Quize başla", "Take the quiz"],
-  resume: ["Devam et", "Continue"],
-  done: ["Sonucu gör", "See result"],
-  soon: ["Yeni sorular yakında", "New questions soon"],
-};
 </script>
 
 <template>
@@ -137,37 +127,7 @@ const CTA: Record<QuizState, [string, string]> = {
 
     <ul v-else-if="me" class="qz__grid">
       <li v-for="g in me.games" :key="g.appId">
-        <component
-          :is="g.state === 'soon' ? 'div' : NuxtLink"
-          :to="g.state === 'soon' ? undefined : `/dashboard/quiz/${g.appId}`"
-          class="qz__card"
-          :class="`qz__card--${g.state}`"
-        >
-          <img
-            v-if="coverOf(g)"
-            :key="coverOf(g)"
-            :src="coverOf(g)"
-            alt=""
-            class="qz__img"
-            loading="lazy"
-            referrerpolicy="no-referrer"
-            @error="broken.add(coverOf(g))"
-          />
-          <span v-else class="qz__img qz__img--none"><v-icon icon="mdi-gamepad-variant-outline" size="40" /></span>
-          <span class="qz__points">
-            <v-icon :icon="g.state === 'done' ? 'mdi-check-bold' : 'mdi-star-four-points'" size="13" />
-            {{ g.state === "done" ? `${g.points}/${QUIZ_MAX_POINTS}` : QUIZ_MAX_POINTS }} {{ en ? "points" : "puan" }}
-          </span>
-          <span class="qz__body">
-            <strong>{{ g.name }}</strong>
-            <small>
-              <template v-if="g.state === 'done'">{{ g.correct }}/{{ QUIZ_LENGTH }} {{ en ? "correct" : "doğru" }}</template>
-              <template v-else-if="g.hours">{{ g.hours }} {{ en ? "hours played" : "saat oynadın" }}</template>
-              <template v-else>{{ QUIZ_LENGTH }} {{ en ? "questions" : "soru" }}</template>
-            </small>
-            <span class="qz__cta">{{ CTA[g.state][en ? 1 : 0] }}</span>
-          </span>
-        </component>
+        <QuizCard :game="g" :left="left" :to="`/dashboard/quiz/${g.appId}`" />
       </li>
     </ul>
   </div>
@@ -437,129 +397,10 @@ const CTA: Record<QuizState, [string, string]> = {
   padding: 0;
   list-style: none;
 }
-/* Kart iki temada da koyu: yazılar görselin üstünde */
-.qz__card {
-  position: relative;
-  display: flex;
-  align-items: flex-end;
-  aspect-ratio: 2 / 3;
-  overflow: hidden;
-  border-radius: 0.9rem;
-  background: #0f1626;
-  color: #f8fafc;
-  text-decoration: none;
-}
-.qz__card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: inherit;
-  pointer-events: none;
-  transition: border-color 0.2s ease;
-}
-a.qz__card:hover::after,
-a.qz__card:focus-visible::after {
-  border-color: #a78bfa;
-}
-.qz__img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 0.35s ease;
-}
-a.qz__card:hover .qz__img {
-  transform: scale(1.04);
-}
-.qz__card--soon .qz__img,
-.qz__card--done .qz__img {
-  filter: saturate(0.5) brightness(0.8);
-}
-.qz__img--none {
-  display: grid;
-  place-items: center;
-  padding-bottom: 35%;
-  background: #1a2338;
-  color: #64748b;
-}
-.qz__points {
-  position: absolute;
-  top: 0.6rem;
-  left: 0.6rem;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.28rem 0.6rem;
-  border-radius: 99px;
-  background: rgb(8 11 22 / 0.82);
-  color: #ddd6fe;
-  font-size: 0.78rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.qz__card--done .qz__points {
-  color: #6ee7b7;
-}
-.qz__body {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: 100%;
-  padding: 4.5rem 0.75rem 0.75rem;
-  background: linear-gradient(to top, rgb(6 9 19 / 0.96) 45%, rgb(6 9 19 / 0.75) 70%, transparent);
-}
-.qz__body strong {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
-  line-height: 1.25;
-}
-.qz__body small {
-  margin-top: 0.15rem;
-  color: #cbd5e1;
-  font-size: 0.82rem;
-}
-.qz__cta {
-  display: grid;
-  place-items: center;
-  min-height: 2.6rem;
-  margin-top: 0.7rem;
-  border-radius: 0.65rem;
-  background: #7c3aed;
-  color: #fff;
-  font-size: 0.9rem;
-  font-weight: 700;
-  transition: background-color 0.2s ease;
-}
-a.qz__card:hover .qz__cta {
-  background: #6d28d9;
-}
-.qz__card--done .qz__cta,
-a.qz__card--done:hover .qz__cta,
-.qz__card--soon .qz__cta {
-  background: rgb(255 255 255 / 0.14);
-}
-.qz__card--soon .qz__cta {
-  color: #cbd5e1;
-}
 @media (max-width: 600px) {
   .qz__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.7rem;
-  }
-  .qz__body {
-    padding: 3.5rem 0.6rem 0.6rem;
-  }
-  .qz__body strong {
-    font-size: 0.92rem;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  a.qz__card:hover .qz__img {
-    transform: none;
   }
 }
 :global(.panel-shell[data-theme="light"] .qz) {

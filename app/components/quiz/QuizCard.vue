@@ -1,0 +1,234 @@
+<script setup lang="ts">
+/** Dikey quiz kartı: Quizler sayfası ve Keşfet kullanır. */
+import { NuxtLink } from "#components";
+import { QUIZ_COUNTDOWN_MS, QUIZ_LENGTH, QUIZ_MAX_POINTS, type QuizGameCard, type QuizState } from "~/utils/quiz";
+
+const props = defineProps<{
+  game: QuizGameCard;
+  to: string;
+  /** Haftalık hakkın bitmesine kalan ms (0: geri sayım gösterilmez) */
+  left?: number;
+}>();
+
+const { locale } = useAppLocale();
+const en = computed(() => locale.value === "en");
+
+/** Dikey poster → yatay kapak → simge (yüklenmeyen adres atlanır) */
+const broken = ref<string[]>([]);
+const cover = computed(() => [props.game.poster, props.game.header].find((u) => u && !broken.value.includes(u)) || "");
+
+/** Yalnızca hâlâ çözülebilecek quizde */
+const counting = computed(() => !!props.left && (props.game.state === "ready" || props.game.state === "resume"));
+const clock = computed(() => {
+  const s = Math.ceil((props.left || 0) / 1000);
+  return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+});
+
+const CTA: Record<QuizState, [string, string]> = {
+  ready: ["Quize başla", "Take the quiz"],
+  resume: ["Devam et", "Continue"],
+  done: ["Sonucu gör", "See result"],
+  soon: ["Yeni sorular yakında", "New questions soon"],
+};
+</script>
+
+<template>
+  <component
+    :is="game.state === 'soon' ? 'div' : NuxtLink"
+    :to="game.state === 'soon' ? undefined : to"
+    class="qcard"
+    :class="`qcard--${game.state}`"
+  >
+    <img
+      v-if="cover"
+      :key="cover"
+      :src="cover"
+      alt=""
+      class="qcard__img"
+      loading="lazy"
+      referrerpolicy="no-referrer"
+      @error="broken.push(cover)"
+    />
+    <span v-else class="qcard__img qcard__img--none"><v-icon icon="mdi-gamepad-variant-outline" size="40" /></span>
+    <span class="qcard__points">
+      <v-icon :icon="game.state === 'done' ? 'mdi-check-bold' : 'mdi-star-four-points'" size="13" />
+      {{ game.state === "done" ? `${game.points}/${QUIZ_MAX_POINTS}` : QUIZ_MAX_POINTS }} {{ en ? "points" : "puan" }}
+    </span>
+    <span class="qcard__body">
+      <strong>{{ game.name }}</strong>
+      <small>
+        <template v-if="game.state === 'done'">{{ game.correct }}/{{ QUIZ_LENGTH }} {{ en ? "correct" : "doğru" }}</template>
+        <template v-else-if="game.hours">{{ game.hours }} {{ en ? "hours played" : "saat oynadın" }}</template>
+        <template v-else>{{ QUIZ_LENGTH }} {{ en ? "questions" : "soru" }}</template>
+      </small>
+      <span v-if="counting" class="qcard__left">
+        <span class="qcard__left-label">
+          <v-icon icon="mdi-clock-alert" size="1.25em" />{{ en ? "Leaving soon" : "Yakında kalkacak" }}
+        </span>
+        <span class="qcard__left-time">
+          <span class="qcard__bar" aria-hidden="true">
+            <span :style="{ transform: `scaleX(${left! / QUIZ_COUNTDOWN_MS})` }" />
+          </span>
+          <b>{{ clock }}</b>
+        </span>
+      </span>
+      <span class="qcard__cta">{{ CTA[game.state][en ? 1 : 0] }}</span>
+    </span>
+  </component>
+</template>
+
+<style scoped>
+/* Kart iki temada da koyu: yazılar görselin üstünde */
+.qcard {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  aspect-ratio: 2 / 3;
+  overflow: hidden;
+  border-radius: 0.9rem;
+  background: #0f1626;
+  color: #f8fafc;
+  text-decoration: none;
+}
+.qcard::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid rgb(255 255 255 / 0.12);
+  border-radius: inherit;
+  pointer-events: none;
+  transition: border-color 0.2s ease;
+}
+a.qcard:hover::after,
+a.qcard:focus-visible::after {
+  border-color: #a78bfa;
+}
+.qcard__img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.35s ease;
+}
+a.qcard:hover .qcard__img {
+  transform: scale(1.04);
+}
+.qcard--soon .qcard__img,
+.qcard--done .qcard__img {
+  filter: saturate(0.5) brightness(0.8);
+}
+.qcard__img--none {
+  display: grid;
+  place-items: center;
+  padding-bottom: 35%;
+  background: #1a2338;
+  color: #64748b;
+}
+.qcard__points {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.28rem 0.6rem;
+  border-radius: 99px;
+  background: rgb(8 11 22 / 0.82);
+  color: #ddd6fe;
+  font-size: 0.78rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.qcard--done .qcard__points {
+  color: #6ee7b7;
+}
+.qcard__body {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  padding: 4.5rem 0.75rem 0.75rem;
+  background: linear-gradient(to top, rgb(6 9 19 / 0.96) 45%, rgb(6 9 19 / 0.75) 70%, transparent);
+}
+.qcard__body strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-height: 1.25;
+}
+.qcard__body small {
+  margin-top: 0.15rem;
+  color: #cbd5e1;
+  font-size: 0.82rem;
+}
+.qcard__left {
+  --left-color: #fb7185;
+  display: grid;
+  gap: 0.2rem;
+  margin-top: 0.5rem;
+  color: var(--left-color);
+  font-size: 0.78rem;
+  font-weight: 600;
+}
+.qcard__left-time {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.qcard__left-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.qcard__left b {
+  font-variant-numeric: tabular-nums;
+}
+.qcard__bar {
+  flex: 1;
+  height: 0.3rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.16);
+}
+.qcard__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--left-color);
+  transform-origin: left;
+  transition: transform 1s linear;
+}
+.qcard__cta {
+  display: grid;
+  place-items: center;
+  min-height: 2.6rem;
+  margin-top: 0.7rem;
+  border-radius: 0.65rem;
+  background: #7c3aed;
+  color: #fff;
+  font-size: 0.9rem;
+  font-weight: 700;
+  transition: background-color 0.2s ease;
+}
+a.qcard:hover .qcard__cta {
+  background: #6d28d9;
+}
+.qcard--done .qcard__cta,
+a.qcard--done:hover .qcard__cta,
+.qcard--soon .qcard__cta {
+  background: rgb(255 255 255 / 0.14);
+}
+.qcard--soon .qcard__cta {
+  color: #cbd5e1;
+}
+@media (max-width: 600px) {
+  .qcard__body {
+    padding: 3.5rem 0.6rem 0.6rem;
+  }
+  .qcard__body strong {
+    font-size: 0.92rem;
+  }
+}
+</style>

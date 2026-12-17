@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import AuthOtpInput from "~/components/auth/AuthOtpInput.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
+import { authNext, withAuthNext } from "~/utils/authNext";
 import {
   isValidEmailFormat,
   normalizeEmail,
@@ -12,6 +13,7 @@ definePageMeta({
 });
 
 const { tx } = useAppLocale();
+const route = useRoute();
 
 /* Title/description: useSiteSeo + STATIC_ROUTE_SEO (/auth/register) */
 
@@ -208,7 +210,7 @@ async function onSubmit() {
       username.value,
       verified.ticket
     );
-    await navigateTo("/dashboard");
+    await navigateTo(authNext(route.query.next));
   } catch (e: any) {
     if (!error.value) {
       error.value = apiErrMessage(e, "Kayıt tamamlanamadı.");
@@ -228,7 +230,7 @@ function changeEmail() {
 async function onGoogle() {
   try {
     await loginWithGoogle();
-    await navigateTo("/dashboard");
+    await navigateTo(authNext(route.query.next));
   } catch {
     /* error already set */
   }
@@ -305,7 +307,7 @@ async function onGoogle() {
             class="auth-form__hint auth-form__hint--bad"
           >
             {{ tx("auth.email.taken") }}
-            <NuxtLink to="/auth/login">{{ tx("auth.email.takenAction") }}</NuxtLink>
+            <NuxtLink :to="withAuthNext('/auth/login', route.query.next)">{{ tx("auth.email.takenAction") }}</NuxtLink>
           </p>
           <p
             v-else-if="emailStatus === 'invalid'"
@@ -478,7 +480,7 @@ async function onGoogle() {
 
     <p class="auth-form__footer">
       {{ tx("auth.hasAccount") }}
-      <NuxtLink to="/auth/login">{{ tx("auth.goLogin") }}</NuxtLink>
+      <NuxtLink :to="withAuthNext('/auth/login', route.query.next)">{{ tx("auth.goLogin") }}</NuxtLink>
     </p>
     <p class="auth-form__footer auth-form__footer--legal">
       Kayıt olarak

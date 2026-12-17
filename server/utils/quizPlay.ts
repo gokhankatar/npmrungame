@@ -19,6 +19,7 @@ import {
   type QuizQuestionView,
   type QuizResult,
   type QuizState,
+  weekNo,
 } from "~/utils/quiz";
 import { computeBadgesForUser } from "./badgeCron";
 import { cacheDel, cacheGet, cacheSet, cacheSetNx } from "./cache";
@@ -35,7 +36,8 @@ const MIN_HOURS = 1;
 const attemptsPath = (id: string) => `quiz_attempts/${id}`;
 const playerPath = (uid: string) => `quiz_players/${uid}`;
 const sessionKey = (id: string) => `quiz:session:v1:${id}`;
-const meKey = (uid: string) => `quiz:me:v2:${uid}`;
+/** Hafta anahtarda: pazartesi 00:00'da eski liste gösterilmesin */
+const meKey = (uid: string) => `quiz:me:v2:${weekNo()}:${uid}`;
 
 type Session = {
   id: string;
@@ -61,10 +63,6 @@ type PlayerDoc = {
 };
 
 const fail = (statusCode: number, statusMessage: string) => createError({ statusCode, statusMessage });
-
-/** Pazartesi 00:00 (Türkiye) başlayan hafta numarası */
-export const weekNo = (now = Date.now()) =>
-  Math.floor((now + 3 * 3_600_000 + 3 * 86_400_000) / (7 * 86_400_000));
 
 function toPlayer(d: Record<string, any> | null | undefined): PlayerDoc {
   return {
