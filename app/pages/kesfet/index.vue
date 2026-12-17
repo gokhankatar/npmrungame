@@ -41,7 +41,6 @@ const {
   liveNow,
   friendRequestsIn,
   achievements,
-  completedCount,
   canModerate,
   loadDiscover,
   sendFriendRequest,
@@ -246,20 +245,7 @@ function groupLiveCount(g: LiveGroup) {
 function fmtCount(n: number) {
   return n.toLocaleString("tr-TR");
 }
-const playerCount = computed(() => players.value.length);
-const trophyHunterCount = computed(
-  () => achievements.value.filter((a) => a.kind === "psn_level").length
-);
 
-/* Hero kartları: veri gelince sayarak yüksel */
-const trophyStat = computed(
-  () => trophyHunterCount.value || achievements.value.length
-);
-const playerCountUp = useCountUp(playerCount);
-const completedCountUp = useCountUp(completedCount);
-const trophyCountUp = useCountUp(trophyStat);
-const fmtStat = (n: number) =>
-  n > 0 ? Math.round(n).toLocaleString("tr-TR") : "—";
 
 const featuredPlayer = computed(() =>
   players.value.find((p) => p.isFeatured) || null
@@ -646,23 +632,6 @@ async function onModAction(
               </span>
             </div>
           </div>
-          <div class="disc__hero-panels" aria-hidden="true">
-            <div class="disc__hero-panel disc__hero-panel--live">
-              <v-icon icon="mdi-account-group-outline" size="22" />
-              <strong>{{ fmtStat(playerCountUp) }}</strong>
-              <span>Oyuncu</span>
-            </div>
-            <div class="disc__hero-panel disc__hero-panel--done">
-              <v-icon icon="mdi-flag-checkered" size="22" />
-              <strong>{{ fmtStat(completedCountUp) }}</strong>
-              <span>Bitirme</span>
-            </div>
-            <div class="disc__hero-panel disc__hero-panel--trophy">
-              <v-icon icon="mdi-trophy-outline" size="22" />
-              <strong>{{ fmtStat(trophyCountUp) }}</strong>
-              <span>Başarım</span>
-            </div>
-          </div>
         </div>
       </header>
 
@@ -944,6 +913,8 @@ async function onModAction(
             </NuxtLink>
           </div>
         </section>
+
+        <DiscoverWeeklyRiser />
 
         <section
           class="disc__section disc__section--feed"
@@ -1714,7 +1685,7 @@ async function onModAction(
 
 .disc__hero-banner {
   display: grid;
-  grid-template-columns: minmax(0, 1.4fr) minmax(14rem, 0.85fr);
+  grid-template-columns: minmax(0, 1fr);
   gap: 1.5rem;
   align-items: stretch;
   padding: 1.6rem 1.5rem 1.7rem;

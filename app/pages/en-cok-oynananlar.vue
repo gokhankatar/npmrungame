@@ -160,6 +160,32 @@ const { data: trend, pending: trendPending } = await useFetch<{ top: TrendGame[]
 );
 const trendTop = computed(() => trend.value?.top || []);
 const trendRisers = computed(() => trend.value?.risers || []);
+/** Banner kolajı: görseli gerçekten yüklenen ilk 4 oyunun geniş kapağı */
+const worldShots = ref<string[]>([]);
+function probeImg(url: string) {
+  return new Promise<boolean>((resolve) => {
+    const img = new Image();
+    img.onload = () => resolve(img.naturalWidth > 0);
+    img.onerror = () => resolve(false);
+    img.src = url;
+  });
+}
+watch(
+  () => trendTop.value.map((g) => g.appId).join(","),
+  async () => {
+    if (!import.meta.client || !trendTop.value.length) return;
+    const out: string[] = [];
+    for (const g of trendTop.value.slice(0, 10)) {
+      if (out.length >= 4) break;
+      const hero = `https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appId}/library_hero.jpg`;
+      if (await probeImg(hero)) out.push(`url(${hero})`);
+    }
+    worldShots.value = out;
+  },
+  { immediate: true },
+);
+const worldTop = computed(() => trendTop.value[0] || null);
+const worldRiser = computed(() => trendRisers.value[0] || null);
 
 const trendStoreImg = reactive<Record<number, string>>({});
 function trendImg(appId: number, stage = 0) {
@@ -213,6 +239,7 @@ function riserRankTitle(g: TrendGame) {
 }
 function siteTip(g: TrendGame) {
   const names = g.siteNames || [];
+  if (!names.length) return `${g.siteCount || 0} oyuncu bu oyunu oynadı`;
   const more = (g.siteCount || 0) - names.length;
   return names.join(", ") + (more > 0 ? ` ve ${more} kişi daha` : "");
 }
@@ -630,16 +657,42 @@ useHead(() => ({
         class="mp__world"
         aria-labelledby="mp-world-title"
       >
-        <header class="mp__world-head">
-          <p class="mp__eyebrow">
-            <v-icon icon="mdi-earth" size="16" />
-            Dünya geneli
-          </p>
-          <h2 id="mp-world-title">Dünyada bu hafta</h2>
-          <p class="mp__world-lead">
-            Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya
-            göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.
-          </p>
+        <header class="mp__world-hero" >
+          <div class="mp__world-art" aria-hidden="true">
+            <span
+              v-for="(src, i) in worldShots"
+              :key="`ws-${i}`"
+              class="mp__world-shot"
+              :style="{ backgroundImage: src }"
+            />
+          </div>
+          <div class="mp__world-copy">
+            <p class="mp__eyebrow">
+              <v-icon icon="mdi-earth" size="16" />
+              Dünya geneli
+            </p>
+            <h2 id="mp-world-title">Dünyada bu hafta</h2>
+            <p class="mp__world-lead">
+              Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya
+              göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.
+            </p>
+            <div v-if="worldTop" class="mp__world-pills">
+              <span class="mp__world-pill">
+                <v-icon icon="mdi-crown" size="15" class="mp__world-pill-ico--gold" />
+                1 numara <b>{{ worldTop.name }}</b>
+                <em><span class="mp__wlive" aria-hidden="true" />{{ nfk(worldTop.current) }} oynuyor</em>
+              </span>
+              <span v-if="worldRiser" class="mp__world-pill">
+                <v-icon icon="mdi-fire" size="15" class="mp__fire" />
+                Haftanın yükseleni <b>{{ worldRiser.name }}</b>
+                <em class="mp__world-pill-up">▲ {{ worldRiser.delta }} sıra</em>
+              </span>
+            </div>
+            <div v-else class="mp__world-pills">
+              <span class="mp__sk mp__sk--pill" />
+              <span class="mp__sk mp__sk--pill" />
+            </div>
+          </div>
         </header>
 
         <div v-if="trendPending && !trendTop.length" class="mp__risers" aria-busy="true">
@@ -1415,6 +1468,96 @@ useHead(() => ({
 .mp__world {
   margin-top: 3rem;
 }
+.mp__world-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 20px;
+  border: 1px solid var(--mp-line);
+  padding: clamp(1.4rem, 3vw, 2.2rem);
+  margin-bottom: 0.4rem;
+  background: linear-gradient(135deg, #0d1626, #080d17);
+}
+.mp__world-art {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  display: flex;
+}
+.mp__world-shot {
+  flex: 1 1 0;
+  min-width: 0;
+  background-size: cover;
+  background-position: center;
+  transform: skewX(-12deg) scale(1.08);
+  opacity: 1;
+  animation: mp-pan 24s ease-in-out infinite alternate;
+}
+.mp__world-shot:nth-child(2) { animation-delay: -6s; }
+.mp__world-shot:nth-child(3) { animation-delay: -12s; }
+.mp__world-shot:nth-child(4) { animation-delay: -18s; }
+.mp__world-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(90deg, rgba(5, 10, 20, 0.92) 0%, rgba(5, 10, 20, 0.62) 42%, rgba(5, 10, 20, 0.08) 100%),
+    linear-gradient(0deg, rgba(5, 10, 20, 0.55) 0%, transparent 45%);
+}
+.mp__world-copy {
+  position: relative;
+  max-width: 640px;
+}
+.mp__world-hero h2 {
+  font-size: clamp(1.7rem, 3.4vw, 2.5rem);
+  font-weight: 800;
+  margin: 0.2rem 0 0.5rem;
+}
+.mp__world-hero .mp__world-lead {
+  margin-bottom: 1rem;
+}
+.mp__world-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.mp__world-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  padding: 0.4rem 0.75rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(8px);
+  color: rgba(232, 238, 247, 0.8);
+}
+.mp__world-pill b {
+  color: #fff;
+}
+.mp__world-pill em {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-style: normal;
+  font-weight: 700;
+  color: #a7f3d0;
+}
+.mp__world-pill-up {
+  color: #6ee7b7 !important;
+}
+.mp__world-pill-ico--gold {
+  color: #fbbf24;
+}
+.mp__sk--pill {
+  width: 14rem;
+  height: 2rem;
+  border-radius: 999px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .mp__world-shot { animation: none; }
+}
 .mp__world-head h2 {
   font-size: clamp(1.6rem, 3vw, 2.2rem);
   font-weight: 800;
@@ -1438,14 +1581,14 @@ useHead(() => ({
 }
 .mp__risers-rail {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
   gap: 0.8rem;
 }
 .mp__riser {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  min-height: 130px;
+  min-height: 168px;
   border-radius: 14px;
   border: 1px solid var(--mp-line);
   background: #111827;
@@ -1475,7 +1618,7 @@ useHead(() => ({
 }
 .mp__riser-name {
   display: block;
-  font-size: 1rem;
+  font-size: 1.1rem;
   font-weight: 800;
   line-height: 1.25;
   margin-bottom: 0.4rem;
@@ -1511,19 +1654,19 @@ useHead(() => ({
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  padding: 0.22rem 0.55rem;
+  gap: 0.3rem;
+  font-size: 0.64rem;
+  font-weight: 700;
+  padding: 0.14rem 0.45rem;
   border-radius: 999px;
   color: #fff;
-  background: rgba(220, 38, 38, 0.88);
-  box-shadow: 0 4px 14px rgba(220, 38, 38, 0.35);
+  background: rgba(220, 38, 38, 0.82);
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.3);
   white-space: nowrap;
 }
 .mp__riser-dot {
-  width: 7px;
-  height: 7px;
+  width: 5px;
+  height: 5px;
   border-radius: 50%;
   background: #fff;
   animation: mp-live-pulse 1.4s ease-out infinite;

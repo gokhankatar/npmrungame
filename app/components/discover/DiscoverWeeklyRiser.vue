@@ -1,0 +1,288 @@
+<script setup lang="ts">
+/**
+ * Keşfet: "Haftanın yükseleni" — dünyada geçen haftaya göre en çok sıra atlayan oyun.
+ * Veri /api/trending (1 sa Redis); Firestore'a gitmez. Tıklayınca En çok oynananlar → Dünyada bu hafta.
+ */
+import { sharedFetch } from "~/utils/sharedFetch";
+
+type TrendGame = {
+  rank: number;
+  lastWeekRank: number;
+  appId: number;
+  name: string;
+  current: number | null;
+  peakToday: number | null;
+  delta: number | null;
+  siteCount?: number;
+  siteNames?: string[];
+};
+
+const game = ref<TrendGame | null>(null);
+const loaded = ref(false);
+const heroOk = ref(true);
+
+const compact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+const nfk = (n: number | null | undefined) => (n == null ? "—" : compact.format(n));
+
+const hero = computed(() =>
+  game.value ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${game.value.appId}/library_hero.jpg` : ""
+);
+const header = computed(() =>
+  game.value
+    ? `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${game.value.appId}/header.jpg`
+    : ""
+);
+
+onMounted(async () => {
+  try {
+    const res = await sharedFetch<{ risers?: TrendGame[] }>("/api/trending", {}, { ttlMs: 300_000 });
+    game.value = res?.risers?.[0] || null;
+  } catch {
+    game.value = null;
+  } finally {
+    loaded.value = true;
+  }
+});
+</script>
+
+<template>
+  <div v-if="!loaded" class="dwr dwr--sk" aria-hidden="true">
+    <span class="dwr__sk dwr__sk--chip" />
+    <span class="dwr__sk dwr__sk--title" />
+    <span class="dwr__sk dwr__sk--sub" />
+  </div>
+
+  <NuxtLink
+    v-else-if="game"
+    to="/en-cok-oynananlar#dunyada"
+    class="dwr"
+    :aria-label="`Haftanın yükseleni: ${game.name}`"
+  >
+    <span
+      class="dwr__bg"
+      :style="{ backgroundImage: `url(${heroOk ? hero : header})` }"
+      aria-hidden="true"
+    />
+    <img v-if="heroOk" :src="hero" alt="" class="dwr__probe" @error="heroOk = false" />
+    <span class="dwr__veil" aria-hidden="true" />
+
+    <div class="dwr__body">
+      <p class="dwr__eyebrow">
+        <v-icon icon="mdi-fire" size="16" class="dwr__fire" />
+        Haftanın yükseleni · dünya geneli
+      </p>
+      <h2 class="dwr__title">{{ game.name }}</h2>
+      <div class="dwr__meta">
+        <span class="dwr__up">
+          {{ game.delta == null ? "Yeni giriş" : `▲ ${game.delta} sıra yükseldi` }}
+        </span>
+        <span v-if="game.lastWeekRank" class="dwr__rank">
+          Geçen hafta {{ game.lastWeekRank }}. → şimdi {{ game.rank }}.
+        </span>
+        <span v-if="game.siteCount" class="dwr__site">
+          <v-icon icon="mdi-account-group-outline" size="14" />
+          npmrungame'de {{ game.siteCount }} kişi oynadı
+        </span>
+      </div>
+    </div>
+
+    <div class="dwr__side">
+      <span v-if="game.current != null" class="dwr__live">
+        <span class="dwr__dot" aria-hidden="true" />
+        {{ nfk(game.current) }} oynuyor
+      </span>
+      <span class="dwr__more">
+        Dünya listesi
+        <v-icon icon="mdi-arrow-right" size="16" />
+      </span>
+    </div>
+  </NuxtLink>
+</template>
+
+<style scoped>
+.dwr {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  min-height: 210px;
+  padding: clamp(1.1rem, 2.5vw, 1.8rem);
+  border-radius: 20px;
+  border: 1px solid rgba(251, 146, 60, 0.28);
+  color: #fff;
+  text-decoration: none;
+  margin: 0 0 1.75rem;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+.dwr:hover {
+  transform: translateY(-2px);
+  border-color: rgba(251, 146, 60, 0.6);
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+}
+.dwr__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  background-size: cover;
+  background-position: center 30%;
+  transform: scale(1.03);
+  transition: transform 0.6s ease;
+}
+.dwr:hover .dwr__bg {
+  transform: scale(1.07);
+}
+.dwr__probe {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+.dwr__veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(6, 9, 16, 0.92) 0%, rgba(6, 9, 16, 0.6) 45%, rgba(6, 9, 16, 0.15) 100%),
+    linear-gradient(0deg, rgba(6, 9, 16, 0.75) 0%, transparent 60%);
+}
+.dwr__body {
+  min-width: 0;
+}
+.dwr__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0 0 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fdba74;
+}
+.dwr__fire {
+  color: #fb923c;
+}
+.dwr__title {
+  margin: 0 0 0.6rem;
+  font-size: clamp(1.5rem, 3.2vw, 2.3rem);
+  font-weight: 900;
+  line-height: 1.1;
+  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+}
+.dwr__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+}
+.dwr__up {
+  font-size: 0.8rem;
+  font-weight: 800;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(6, 78, 59, 0.9);
+  color: #6ee7b7;
+}
+.dwr__rank,
+.dwr__site {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  padding: 0.25rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(8px);
+  color: rgba(232, 238, 247, 0.9);
+}
+.dwr__site {
+  color: #93c5fd;
+}
+.dwr__side {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+}
+.dwr__live {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.72rem;
+  font-weight: 800;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(220, 38, 38, 0.85);
+  box-shadow: 0 3px 10px rgba(220, 38, 38, 0.35);
+  white-space: nowrap;
+}
+.dwr__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #fff;
+  animation: dwr-pulse 1.4s ease-out infinite;
+}
+.dwr__more {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.8);
+}
+.dwr:hover .dwr__more {
+  color: #fff;
+}
+@keyframes dwr-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.85); }
+  70% { box-shadow: 0 0 0 7px rgba(255, 255, 255, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0); }
+}
+
+/* iskelet */
+.dwr--sk {
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 0.55rem;
+  border-color: rgba(255, 255, 255, 0.08);
+  background: linear-gradient(135deg, #131c2b, #0c121d);
+}
+.dwr__sk {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(251,146,60,0.16) 50%, rgba(255,255,255,0.05) 70%);
+  background-size: 200% 100%;
+  animation: dwr-shimmer 1.4s linear infinite;
+}
+.dwr__sk--chip { width: 12rem; height: 0.9rem; }
+.dwr__sk--title { width: min(22rem, 70%); height: 2rem; }
+.dwr__sk--sub { width: min(16rem, 50%); height: 1.4rem; border-radius: 999px; }
+@keyframes dwr-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+@media (max-width: 640px) {
+  .dwr {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .dwr__side {
+    flex-direction: row;
+    align-items: center;
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dwr__dot, .dwr__sk { animation: none; }
+}
+</style>

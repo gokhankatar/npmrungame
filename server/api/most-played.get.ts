@@ -55,7 +55,7 @@ type MostPlayedPayload = {
 };
 
 const MAX_USERS = 80;
-const MAX_GAMES = 24;
+const MAX_GAMES = 10;
 const MAX_PLAYERS_PER_GAME = 8;
 /** Bir oyuncunun listeye girmesi için en az oynama süresi (dk) */
 const MIN_MINUTES = 60;
@@ -261,13 +261,13 @@ async function build(): Promise<MostPlayedPayload> {
 export default defineEventHandler(async (event) => {
   const fresh = wantsFresh(getQuery(event) as Record<string, unknown>);
   const { data, cache } = await cached<MostPlayedPayload>(
-    "most-played:v2",
+    "most-played:v3",
     TTL_SEC,
     build,
     { fresh }
   );
   // Geçici hata / boş sonuç uzun süre cache'te kalmasın
-  if (!data.games.length) await cacheDel("most-played:v2");
+  if (!data.games.length) await cacheDel("most-played:v3");
   setHeader(event, "X-Cache", cache);
   setHeader(
     event,
