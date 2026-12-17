@@ -29,6 +29,8 @@ export type TrendingGame = {
   /** + yükseldi, − düştü, null yeni giriş */
   delta: number | null;
   siteCount?: number;
+  /** Sitede oynayanlardan ilk birkaçının adı */
+  siteNames?: string[];
   /** Listedeki gösterim sırası (oyun olmayanlar çıkarıldıktan sonra) */
   position?: number;
 };
@@ -43,7 +45,7 @@ const TTL_SEC = 60 * 60;
 const TOP_N = 20;
 const RISERS_N = 6;
 const NAME_TTL_SEC = 7 * 24 * 3600;
-const SITE_PLAYER_COUNTS_KEY = "most-played:site-counts:v1";
+const SITE_PLAYER_COUNTS_KEY = "most-played:site-counts:v2";
 /** Oyun olmayan uygulamalar (listeye girmesin) */
 const NOT_GAMES =
   /wallpaper engine|soundpad|steam link|steamvr|obs studio|blender|rpg maker|aseprite|krita|\bsdk\b|dedicated server|spacewar|lossless scaling|bongo cat/i;
@@ -164,8 +166,12 @@ export default defineEventHandler(async (event) => {
   setHeader(event, "Cache-Control", "public, max-age=300, s-maxage=900, stale-while-revalidate=3600");
   const { data } = await cached<TrendingPayload>("trending:v3", TTL_SEC, build, { fresh });
 
-  const counts = (await cacheGet<Record<string, number>>(SITE_PLAYER_COUNTS_KEY).catch(() => null)) || {};
+  const counts =
+    (await cacheGet<Record<string, { n: number; p: string[] }>>(SITE_PLAYER_COUNTS_KEY).catch(() => null)) || {};
   const withSite = (list: TrendingGame[]) =>
-    list.map((g) => ({ ...g, siteCount: counts[String(g.appId)] || 0 }));
+    list.map((g) => {
+      const c = counts[String(g.appId)];
+      return { ...g, siteCount: c?.n || 0, siteNames: c?.p || [] };
+    });
   return { ...data, top: withSite(data.top), risers: withSite(data.risers) };
 });

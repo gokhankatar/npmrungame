@@ -151,6 +151,7 @@ type TrendGame = {
   peakToday: number | null;
   delta: number | null;
   siteCount?: number;
+  siteNames?: string[];
   position?: number;
 };
 const { data: trend } = await useFetch<{ top: TrendGame[]; risers: TrendGame[] }>(
@@ -186,9 +187,9 @@ async function trendImgFail(appId: number) {
 }
 function deltaLabel(g: TrendGame) {
   if (g.delta == null) return "Yeni";
-  if (g.delta > 0) return `▲ ${g.delta}`;
-  if (g.delta < 0) return `▼ ${-g.delta}`;
-  return "—";
+  if (g.delta > 0) return `▲ ${g.delta} sıra`;
+  if (g.delta < 0) return `▼ ${-g.delta} sıra`;
+  return "= Aynı";
 }
 function deltaClass(g: TrendGame) {
   if (g.delta == null) return "mp__delta--new";
@@ -197,6 +198,19 @@ function deltaClass(g: TrendGame) {
   return "mp__delta--same";
 }
 const nfc = (n: number | null) => (n == null ? "—" : n.toLocaleString("tr-TR"));
+/** 343.511 → "343 B", 1.216.964 → "1,2 Mn" */
+const compactFmt = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+const nfk = (n: number | null) => (n == null ? "—" : compactFmt.format(n));
+function deltaTitle(g: TrendGame) {
+  if (g.delta == null) return "Bu hafta ilk 100'e yeni girdi";
+  if (g.delta === 0) return `Geçen hafta da ${g.lastWeekRank}. sıradaydı`;
+  return `Geçen hafta ${g.lastWeekRank}. sıradaydı`;
+}
+function siteTip(g: TrendGame) {
+  const names = g.siteNames || [];
+  const more = (g.siteCount || 0) - names.length;
+  return names.join(", ") + (more > 0 ? ` ve ${more} kişi daha` : "");
+}
 
 /* Giriş yapan: "Sende var" (Steam kütüphanesi) + radar ekleme */
 const ownedIds = ref<Set<number>>(new Set());
@@ -647,7 +661,7 @@ useHead(() => ({
                 <strong>{{ g.name }}</strong>
                 <span>
                   {{ g.lastWeekRank ? `#${g.lastWeekRank} → #${g.rank}` : `İlk kez #${g.rank}` }}
-                  <template v-if="g.current != null"> · {{ nfc(g.current) }} kişi</template>
+                  <template v-if="g.current != null"> · {{ nfk(g.current) }} oynuyor</template>
                 </span>
               </div>
             </article>
@@ -679,24 +693,35 @@ useHead(() => ({
                 </span>
                 <span v-if="g.siteCount" class="mp__tag mp__tag--site">
                   <v-icon icon="mdi-account-group-outline" size="13" />
-                  npmrungame'de {{ g.siteCount }} kişi oynadı
+                  {{ g.siteCount }} kişi oynadı
+                  <v-tooltip activator="parent" location="top" max-width="280">
+                    <strong>npmrungame'de oynayanlar</strong><br />
+                    {{ siteTip(g) }}
+                  </v-tooltip>
                 </span>
               </span>
             </span>
-            <span class="mp__wnum">
-              <b>{{ nfc(g.current) }}</b>
-              <small>şu an</small>
+            <span class="mp__wstat" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
+              <span class="mp__wstat-main">
+                <span class="mp__wlive" aria-hidden="true" />
+                <b>{{ nfk(g.current) }}</b>
+              </span>
+              <small>oynuyor</small>
             </span>
-            <span class="mp__wnum mp__hide-sm">
-              <b>{{ nfc(g.peakToday) }}</b>
-              <small>bugün zirve</small>
+            <span class="mp__wstat mp__hide-sm" :title="`Son 24 saatte en fazla ${nfc(g.peakToday)} kişi aynı anda oynadı`">
+              <span class="mp__wstat-main">
+                <v-icon icon="mdi-chart-line-variant" size="14" class="mp__wpeak-ico" />
+                <b class="mp__wpeak">{{ nfk(g.peakToday) }}</b>
+              </span>
+              <small>24 sa zirve</small>
             </span>
-            <span class="mp__delta" :class="deltaClass(g)" :title="g.lastWeekRank ? `Geçen hafta #${g.lastWeekRank}` : 'Bu hafta listeye girdi'">
+            <span class="mp__delta" :class="deltaClass(g)">
               {{ deltaLabel(g) }}
+              <v-tooltip activator="parent" location="top">{{ deltaTitle(g) }}</v-tooltip>
             </span>
-            <span v-if="signedIn" class="mp__wact">
+            <span class="mp__wact">
               <button
-                v-if="!ownedIds.has(g.appId)"
+                v-if="signedIn && !ownedIds.has(g.appId)"
                 type="button"
                 class="mp__radar-btn"
                 :class="{ 'mp__radar-btn--done': radarIds.has(g.appId) }"
@@ -1436,7 +1461,8 @@ useHead(() => ({
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 3.2rem;
+  min-width: 4.4rem;
+  cursor: default;
   font-size: 0.75rem;
   font-weight: 800;
   padding: 0.2rem 0.5rem;
@@ -1474,7 +1500,7 @@ useHead(() => ({
 }
 .mp__wrow {
   display: grid;
-  grid-template-columns: 2.2rem 92px minmax(0, 1fr) 6.5rem 6.5rem 4rem auto;
+  grid-template-columns: 2.2rem 92px minmax(0, 1fr) 5.5rem 5.5rem 6rem 6.2rem;
   align-items: center;
   gap: 0.8rem;
   padding: 0.55rem 0.9rem;
@@ -1500,6 +1526,11 @@ useHead(() => ({
   border-radius: 6px;
   overflow: hidden;
   background: rgba(255, 255, 255, 0.05);
+}
+.mp__wcover img,
+.mp__riser-bg {
+  /* yedek görsel gelene kadar kırık görsel yazısı görünmesin */
+  color: transparent;
 }
 .mp__wcover img {
   width: 100%;
@@ -1539,6 +1570,39 @@ useHead(() => ({
 .mp__tag--site {
   background: rgba(96, 165, 250, 0.14);
   color: #93c5fd;
+}
+.mp__wstat {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+.mp__wstat-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+.mp__wstat b {
+  font-size: 1rem;
+  font-variant-numeric: tabular-nums;
+  color: #a7f3d0;
+}
+.mp__wstat small {
+  font-size: 0.68rem;
+  color: var(--mp-muted);
+}
+.mp__wlive {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
+}
+b.mp__wpeak {
+  color: #cbd5e1;
+}
+.mp__wpeak-ico {
+  color: #94a3b8;
 }
 .mp__wnum {
   display: flex;
@@ -1613,7 +1677,7 @@ useHead(() => ({
 }
 @media (max-width: 720px) {
   .mp__wrow {
-    grid-template-columns: 1.8rem 64px minmax(0, 1fr) 4.6rem 3.4rem auto;
+    grid-template-columns: 1.8rem 64px minmax(0, 1fr) 4.2rem 4.8rem 2.6rem;
     gap: 0.55rem;
     padding: 0.5rem 0.6rem;
   }
