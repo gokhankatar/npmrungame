@@ -5,6 +5,9 @@
  */
 import { sharedFetch } from "~/utils/sharedFetch";
 
+/** Yükselen yoksa varsayılan slot (sayfanın kendi hero banner'ı) gösterilir. */
+defineProps<{ pageTitle?: string }>();
+
 type TrendGame = {
   rank: number;
   lastWeekRank: number;
@@ -15,6 +18,7 @@ type TrendGame = {
   delta: number | null;
   siteCount?: number;
   siteNames?: string[];
+  shot?: string;
 };
 
 const game = ref<TrendGame | null>(null);
@@ -60,13 +64,14 @@ onMounted(async () => {
   >
     <span
       class="dwr__bg"
-      :style="{ backgroundImage: `url(${heroOk ? hero : header})` }"
+      :style="{ backgroundImage: `url(${game.shot || (heroOk ? hero : header)})` }"
       aria-hidden="true"
     />
-    <img v-if="heroOk" :src="hero" alt="" class="dwr__probe" @error="heroOk = false" />
+    <img v-if="!game.shot && heroOk" :src="hero" alt="" class="dwr__probe" @error="heroOk = false" />
     <span class="dwr__veil" aria-hidden="true" />
 
     <div class="dwr__body">
+      <h1 v-if="pageTitle" class="dwr__page">{{ pageTitle }}</h1>
       <p class="dwr__eyebrow">
         <v-icon icon="mdi-fire" size="16" class="dwr__fire" />
         Haftanın yükseleni · dünya geneli
@@ -97,6 +102,8 @@ onMounted(async () => {
       </span>
     </div>
   </NuxtLink>
+
+  <slot v-else />
 </template>
 
 <style scoped>
@@ -108,13 +115,14 @@ onMounted(async () => {
   align-items: flex-end;
   justify-content: space-between;
   gap: 1rem;
-  min-height: 210px;
-  padding: clamp(1.1rem, 2.5vw, 1.8rem);
-  border-radius: 20px;
+  min-height: clamp(260px, 34vw, 380px);
+  padding: clamp(1.2rem, 3vw, 2.2rem);
+  border-radius: 1.6rem;
   border: 1px solid rgba(251, 146, 60, 0.28);
   color: #fff;
   text-decoration: none;
-  margin: 0 0 1.75rem;
+  margin: 0 0 1.35rem;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .dwr:hover {
@@ -127,8 +135,9 @@ onMounted(async () => {
   inset: 0;
   z-index: -2;
   background-size: cover;
-  background-position: center 30%;
-  transform: scale(1.03);
+  background-position: center 35%;
+  transform: scale(1.02);
+  filter: saturate(1.12) brightness(1.08);
   transition: transform 0.6s ease;
 }
 .dwr:hover .dwr__bg {
@@ -146,11 +155,21 @@ onMounted(async () => {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(90deg, rgba(6, 9, 16, 0.92) 0%, rgba(6, 9, 16, 0.6) 45%, rgba(6, 9, 16, 0.15) 100%),
-    linear-gradient(0deg, rgba(6, 9, 16, 0.75) 0%, transparent 60%);
+    linear-gradient(90deg, rgba(6, 9, 16, 0.78) 0%, rgba(6, 9, 16, 0.32) 38%, transparent 65%),
+    linear-gradient(0deg, rgba(6, 9, 16, 0.82) 0%, rgba(6, 9, 16, 0.2) 38%, transparent 60%);
 }
 .dwr__body {
   min-width: 0;
+}
+.dwr__page {
+  /* sayfa başlığı yalnızca ekran okuyucular için */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .dwr__eyebrow {
   display: inline-flex;
@@ -168,7 +187,7 @@ onMounted(async () => {
 }
 .dwr__title {
   margin: 0 0 0.6rem;
-  font-size: clamp(1.5rem, 3.2vw, 2.3rem);
+  font-size: clamp(1.8rem, 4.4vw, 3.2rem);
   font-weight: 900;
   line-height: 1.1;
   text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
@@ -263,7 +282,7 @@ onMounted(async () => {
   animation: dwr-shimmer 1.4s linear infinite;
 }
 .dwr__sk--chip { width: 12rem; height: 0.9rem; }
-.dwr__sk--title { width: min(22rem, 70%); height: 2rem; }
+.dwr__sk--title { width: min(26rem, 70%); height: 2.8rem; }
 .dwr__sk--sub { width: min(16rem, 50%); height: 1.4rem; border-radius: 999px; }
 @keyframes dwr-shimmer {
   from { background-position: 200% 0; }

@@ -604,6 +604,7 @@ async function onModAction(
     </div>
 
     <main class="disc__main">
+      <DiscoverWeeklyRiser page-title="Keşfet">
       <header class="disc__hero">
         <div class="disc__hero-banner">
           <div class="disc__hero-art" aria-hidden="true">
@@ -634,6 +635,7 @@ async function onModAction(
           </div>
         </div>
       </header>
+      </DiscoverWeeklyRiser>
 
       <p v-if="toast" class="disc__toast" role="status">{{ toast }}</p>
 
@@ -913,8 +915,6 @@ async function onModAction(
             </NuxtLink>
           </div>
         </section>
-
-        <DiscoverWeeklyRiser />
 
         <section
           class="disc__section disc__section--feed"

@@ -33,6 +33,8 @@ export type TrendingGame = {
   siteNames?: string[];
   /** Listedeki gösterim sırası (oyun olmayanlar çıkarıldıktan sonra) */
   position?: number;
+  /** Yalnızca haftanın yükseleni: mağaza ekran görüntüsü */
+  shot?: string;
 };
 
 type TrendingPayload = {
@@ -71,6 +73,25 @@ async function appName(appId: number): Promise<string> {
     const name = String(store?.[String(appId)]?.data?.name || "").trim();
     if (name) await cacheSet(key, name, NAME_TTL_SEC).catch(() => {});
     return name;
+  } catch {
+    return "";
+  }
+}
+
+/** Mağaza ekran görüntüsü (oyun içi, aydınlık): banner arka planı için; 7 gün önbellek. */
+async function appShot(appId: number): Promise<string> {
+  const key = `steam:appshot:v1:${appId}`;
+  const hit = await cacheGet<string>(key).catch(() => null);
+  if (hit != null) return hit;
+  try {
+    const store = await $fetch<Record<string, { data?: { screenshots?: { path_full?: string }[] } }>>(
+      "https://store.steampowered.com/api/appdetails",
+      { query: { appids: appId, filters: "screenshots" }, timeout: 6_000 }
+    );
+    const list = store?.[String(appId)]?.data?.screenshots || [];
+    const url = String(list[1]?.path_full || list[0]?.path_full || "").split("?")[0];
+    await cacheSet(key, url, NAME_TTL_SEC).catch(() => {});
+    return url;
   } catch {
     return "";
   }
@@ -150,6 +171,9 @@ async function build(): Promise<TrendingPayload> {
     if (g.current == null) g.current = await currentPlayers(g.appId);
   });
 
+  const lead = risers.find(ok);
+  if (lead) lead.shot = await appShot(lead.appId);
+
   const named = (list: TrendingGame[]) =>
     list.map((g) => all.find((x) => x.appId === g.appId)!).filter((g) => !!g.name);
 
@@ -164,7 +188,7 @@ async function build(): Promise<TrendingPayload> {
 export default defineEventHandler(async (event) => {
   const fresh = wantsFresh(getQuery(event) as Record<string, unknown>);
   setHeader(event, "Cache-Control", "public, max-age=300, s-maxage=900, stale-while-revalidate=3600");
-  const { data } = await cached<TrendingPayload>("trending:v3", TTL_SEC, build, { fresh });
+  const { data } = await cached<TrendingPayload>("trending:v4", TTL_SEC, build, { fresh });
 
   const counts =
     (await cacheGet<Record<string, { n: number; p: string[] }>>(SITE_PLAYER_COUNTS_KEY).catch(() => null)) || {};
