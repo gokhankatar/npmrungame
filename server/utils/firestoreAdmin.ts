@@ -234,9 +234,9 @@ export async function fsList(
   collectionPath: string,
   fieldMask: string[] = [],
   cfg = adminConfig()
-): Promise<Array<{ id: string; data: Record<string, any> }>> {
+): Promise<Array<{ id: string; data: Record<string, any>; createTime?: string }>> {
   const { base } = endpoints(cfg);
-  const out: Array<{ id: string; data: Record<string, any> }> = [];
+  const out: Array<{ id: string; data: Record<string, any>; createTime?: string }> = [];
   let pageToken = "";
   for (let i = 0; i < 100; i++) {
     const q = new URLSearchParams({ pageSize: "300" });
@@ -245,12 +245,50 @@ export async function fsList(
     const j = await call(cfg, `${base}/${collectionPath}?${q}`);
     if (!j) break;
     for (const d of j.documents || []) {
-      out.push({ id: String(d.name).split("/").pop()!, data: decodeFields(d.fields || {}) });
+      out.push({
+        id: String(d.name).split("/").pop()!,
+        data: decodeFields(d.fields || {}),
+        createTime: d.createTime ? String(d.createTime) : undefined,
+      });
     }
     pageToken = j.nextPageToken || "";
     if (!pageToken) break;
   }
   return out;
+}
+
+/**
+ * Sayım (aggregation): belge başına değil, 1000 dizin girdisi başına 1 okuma ücretlenir.
+ * collectionPath: "user_games/UID/completed_games" gibi; whereEq: isteğe bağlı alan == değer.
+ */
+export async function fsCount(
+  collectionPath: string,
+  whereEq?: { field: string; value: string },
+  cfg = adminConfig()
+): Promise<number> {
+  const { base } = endpoints(cfg);
+  const parts = collectionPath.split("/");
+  const collectionId = parts.pop()!;
+  const parent = parts.length ? `${base}/${parts.join("/")}` : base;
+  const structuredQuery: Record<string, unknown> = { from: [{ collectionId }] };
+  if (whereEq) {
+    structuredQuery.where = {
+      fieldFilter: {
+        field: { fieldPath: whereEq.field },
+        op: "EQUAL",
+        value: { stringValue: whereEq.value },
+      },
+    };
+  }
+  const j = await call(cfg, `${parent}:runAggregationQuery`, {
+    method: "POST",
+    body: JSON.stringify({
+      structuredAggregationQuery: { structuredQuery, aggregations: [{ alias: "n", count: {} }] },
+    }),
+  });
+  const row = Array.isArray(j) ? j.find((r: any) => r?.result) : null;
+  const v = row?.result?.aggregateFields?.n?.integerValue;
+  return Number(v || 0) || 0;
 }
 
 /** 400'lük gruplar halinde yazar (REST commit sınırı 500) */

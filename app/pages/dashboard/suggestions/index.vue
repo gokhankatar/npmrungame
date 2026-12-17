@@ -8,6 +8,7 @@ import {
   query,
   serverTimestamp,
   updateDoc,
+  setDoc,
   doc,
 } from "firebase/firestore";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
@@ -62,7 +63,56 @@ type SuggestionRow = {
   priority: SuggestionPriority;
   status: "new" | "read";
   createdAtMs: number | null;
+  /** Kanal sahibinin cevabı (kullanıcıya bildirim olarak gider) */
+  reply: string | null;
+  replyText: string | null;
 };
+
+/** Hazır cevaplar — seçilen metin öneriyi gönderene bildirim olarak gider */
+const REPLIES = [
+  { key: "applied", icon: "mdi-check-decagram", label: "Uygulandı", text: "Önerini uyguladık! 🎉 Katkın için çok teşekkürler." },
+  { key: "planned", icon: "mdi-rocket-launch-outline", label: "Planladık", text: "Önerini yol haritamıza ekledik, yakında geliyor 🚀 Teşekkürler!" },
+  { key: "fixed", icon: "mdi-bug-check-outline", label: "Hata düzeltildi", text: "Bildirdiğin hatayı düzelttik ✅ Haber verdiğin için teşekkürler!" },
+  { key: "reviewing", icon: "mdi-eye-outline", label: "İnceliyoruz", text: "Önerini aldık, inceliyoruz 👀 Teşekkürler!" },
+  { key: "declined", icon: "mdi-hand-heart-outline", label: "Şimdilik değil", text: "Önerin için teşekkürler 🙏 Şimdilik plana almıyoruz ama aklımızda." },
+] as const;
+const replyBusy = ref<string | null>(null);
+const customReply = reactive<Record<string, string>>({});
+const customOpen = reactive<Record<string, boolean>>({});
+
+async function sendReply(row: SuggestionRow, key: string, text: string) {
+  const me = _store.user?.uid;
+  const body = text.trim().slice(0, 300);
+  if (!$firestore || !me || !row.uid || !body || replyBusy.value) return;
+  replyBusy.value = row.id;
+  try {
+    await updateDoc(doc($firestore, "dev_suggestions", row.id), {
+      status: "read",
+      reply: key,
+      replyText: body,
+      repliedAt: serverTimestamp(),
+    });
+    await setDoc(doc($firestore, "registered_users", row.uid, "notifications", `sugg_${row.id}`), {
+      type: "suggestion_reply",
+      fromUid: me,
+      fromName: "npmrungame",
+      fromPhoto: "/pwa/icon-192.png",
+      message: body,
+      snippet: row.text.slice(0, 90),
+      read: false,
+      createdAtMs: Date.now(),
+    });
+    row.status = "read";
+    row.reply = key;
+    row.replyText = body;
+    customOpen[row.id] = false;
+    okMsg.value = `${row.displayName} kişisine bildirim gönderildi.`;
+  } catch (e: any) {
+    errorMsg.value = e?.message || "Cevap gönderilemedi.";
+  } finally {
+    replyBusy.value = null;
+  }
+}
 
 const loading = ref(true);
 const saving = ref(false);
@@ -130,6 +180,8 @@ async function loadInbox() {
         priority: normalizeSuggestionPriority(data.priority),
         status: data.status === "read" ? "read" : "new",
         createdAtMs: typeof createdAtMs === "number" ? createdAtMs : null,
+        reply: data.reply ? String(data.reply) : null,
+        replyText: data.replyText ? String(data.replyText) : null,
       };
     });
   } catch (e: any) {
@@ -494,6 +546,46 @@ watch(
               </div>
             </div>
             <p class="sug__text">{{ row.text }}</p>
+
+            <p v-if="row.replyText" class="sug__replied">
+              <v-icon icon="mdi-reply" size="15" />
+              <span><b>Cevabın:</b> {{ row.replyText }}</span>
+            </p>
+
+            <div v-if="row.uid" class="sug__reply">
+              <span class="sug__reply-h">{{ row.replyText ? "Yeniden cevapla:" : "Hazır cevap gönder:" }}</span>
+              <button
+                v-for="r in REPLIES"
+                :key="r.key"
+                type="button"
+                class="sug__rbtn"
+                :data-k="r.key"
+                :class="{ 'sug__rbtn--on': row.reply === r.key }"
+                :disabled="replyBusy === row.id"
+                :title="r.text"
+                @click="sendReply(row, r.key, r.text)"
+              >
+                <v-icon :icon="r.icon" size="15" />
+                {{ r.label }}
+              </button>
+              <button type="button" class="sug__rbtn" @click="customOpen[row.id] = !customOpen[row.id]">
+                <v-icon icon="mdi-pencil-outline" size="15" />
+                Kendi cevabım
+              </button>
+              <form v-if="customOpen[row.id]" class="sug__custom" @submit.prevent="sendReply(row, 'custom', customReply[row.id] || '')">
+                <input
+                  v-model="customReply[row.id]"
+                  type="text"
+                  maxlength="300"
+                  placeholder="Kısa bir cevap yaz… (bildirim olarak gider)"
+                />
+                <button type="submit" class="sug__rbtn sug__rbtn--send" :disabled="!customReply[row.id]?.trim() || replyBusy === row.id">
+                  <v-icon icon="mdi-send" size="15" />
+                  Gönder
+                </button>
+              </form>
+            </div>
+
             <button
               v-if="row.status === 'new'"
               type="button"
@@ -943,5 +1035,84 @@ watch(
 
 .sug__mark {
   margin-top: 0.85rem;
+}
+
+.sug__replied {
+  display: flex;
+  gap: 0.4rem;
+  align-items: flex-start;
+  margin: 0.6rem 0 0;
+  padding: 0.55rem 0.75rem;
+  border-radius: 0.8rem;
+  background: rgb(52 211 153 / 0.08);
+  border: 1px solid rgb(52 211 153 / 0.25);
+  font-size: 0.85rem;
+  color: #a7f3d0;
+}
+.sug__reply {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: 0.7rem;
+}
+.sug__reply-h {
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--panel-muted, #94a3b8);
+  margin-right: 0.2rem;
+}
+.sug__rbtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.32rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--panel-text, #e8eef7) 14%, transparent);
+  background: color-mix(in srgb, var(--panel-text, #e8eef7) 4%, transparent);
+  color: var(--panel-text, #e8eef7);
+  font-size: 0.78rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.sug__rbtn:hover:not(:disabled) {
+  border-color: rgb(52 211 153 / 0.5);
+  background: rgb(52 211 153 / 0.1);
+}
+.sug__rbtn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.sug__rbtn--on {
+  border-color: rgb(52 211 153 / 0.6);
+  background: rgb(52 211 153 / 0.16);
+  color: #6ee7b7;
+}
+.sug__rbtn[data-k="declined"]:hover:not(:disabled) {
+  border-color: rgb(248 113 113 / 0.5);
+  background: rgb(248 113 113 / 0.1);
+}
+.sug__custom {
+  display: flex;
+  gap: 0.4rem;
+  width: 100%;
+  margin-top: 0.3rem;
+}
+.sug__custom input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.45rem 0.75rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--panel-text, #e8eef7) 16%, transparent);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 0.85rem;
+}
+.sug__rbtn--send {
+  background: linear-gradient(135deg, #10b981, #0ea5e9);
+  border-color: transparent;
+  color: #fff;
 }
 </style>

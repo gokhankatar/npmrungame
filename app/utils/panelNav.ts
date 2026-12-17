@@ -56,6 +56,12 @@ export const panelNavItems: PanelNavItem[] = [
     icon: "mdi-message-text-outline",
   },
   {
+    title: "Rozetler",
+    titleKey: "panel.nav.badges",
+    to: "/dashboard/rozetler",
+    icon: "mdi-medal-outline",
+  },
+  {
     title: "Top 9 listem",
     titleKey: "panel.nav.top9",
     to: "/top-10",

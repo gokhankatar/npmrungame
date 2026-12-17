@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import { useDiscoverSocial } from "~/composables/useDiscoverSocial";
 import { useDiscoverModeration } from "~/composables/useDiscoverModeration";
 import { useFriendInbox } from "~/composables/useFriendInbox";
@@ -266,6 +267,8 @@ const scoreboardTop = computed(() => {
     rankPlatinum: number | null;
     rankAchievements: number | null;
     rankPlatforms: number | null;
+    badgeTop: { id: string; t: number }[];
+    badgeLevel: number | null;
     isSelf?: boolean;
   };
   const rows: Row[] = players.value
@@ -279,6 +282,8 @@ const scoreboardTop = computed(() => {
       rankPlatinum: p.rankPlatinum,
       rankAchievements: p.rankAchievements,
       rankPlatforms: p.rankPlatforms,
+      badgeTop: p.badgeTop || [],
+      badgeLevel: p.badgeLevel ?? null,
     }));
   const me = meCard.value;
   if (me?.rankPoints != null && !rows.some((r) => r.uid === me.uid)) {
@@ -291,6 +296,8 @@ const scoreboardTop = computed(() => {
       rankPlatinum: me.rankPlatinum,
       rankAchievements: me.rankAchievements,
       rankPlatforms: me.rankPlatforms,
+      badgeTop: me.badgeTop || [],
+      badgeLevel: me.badgeLevel ?? null,
       isSelf: true,
     });
   }
@@ -693,6 +700,10 @@ async function onModAction(
                     {{ p.displayName }}
                     <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
                   </strong>
+                  <span v-if="p.badgeTop.length || p.badgeLevel" class="disc__badges">
+                    <span v-if="p.badgeLevel" class="disc__lv" :title="`Rozet seviyesi ${p.badgeLevel}`">Seviye {{ p.badgeLevel }}</span>
+                    <BadgeMedal v-for="b in p.badgeTop" :key="b.id" :id="b.id" :t="b.t" :size="20" />
+                  </span>
                 </div>
                 <div class="disc__podium-score">
                   <em>Puan</em>
@@ -2952,6 +2963,24 @@ async function onModAction(
 
 .disc__podium-meta {
   min-width: 0;
+}
+
+.disc__badges {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.25rem;
+}
+
+.disc__lv {
+  padding: 0.05rem 0.4rem;
+  border-radius: 999px;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  background: rgb(52 211 153 / 0.14);
+  border: 1px solid rgb(110 231 183 / 0.3);
+  color: #a7f3d0;
 }
 
 .disc__podium-meta strong {

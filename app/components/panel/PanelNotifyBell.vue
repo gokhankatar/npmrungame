@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useFriendInbox } from "~/composables/useFriendInbox";
 import { useFeatureAnnouncements } from "~/composables/useFeatureAnnouncements";
@@ -90,6 +91,12 @@ async function onMarkRead(id: string) {
 
 /** Yanıt gerektirmeyen bildirime tıklayınca okundu say */
 function onItemClick(n: (typeof notifications.value)[number]) {
+  if (n.type === "badge" || n.type === "profile_view") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo(n.type === "badge" ? "/dashboard/rozetler" : `/oyuncu/${n.fromUid}`);
+    return;
+  }
   if (canRespond(n) || n.read) return;
   void markRead(n.id);
 }
@@ -254,8 +261,14 @@ const whenFull = (ms: number) =>
               aria-label="Okunmadı"
             />
             <div class="pnb__av-wrap">
+              <BadgeMedal
+                v-if="n.type === 'badge' && n.badgeId"
+                :id="n.badgeId"
+                :t="n.tier || 1"
+                :size="36"
+              />
               <img
-                v-if="n.fromPhoto"
+                v-else-if="n.fromPhoto"
                 :src="n.fromPhoto"
                 alt=""
                 class="pnb__av"
@@ -269,6 +282,22 @@ const whenFull = (ms: number) =>
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.friendRequest") }}
                 <em v-if="n.isTest"> (test)</em>
+              </p>
+              <template v-else-if="n.type === 'suggestion_reply'">
+                <p>
+                  <strong>{{ n.fromName }}</strong>
+                  {{ tx("panel.notify.suggestionReply") }}
+                </p>
+                <p class="pnb__sug-msg">{{ n.message }}</p>
+                <small v-if="n.snippet" class="pnb__sug-snip">“{{ n.snippet }}”</small>
+              </template>
+              <p v-else-if="n.type === 'profile_view'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.profileView") }}
+              </p>
+              <p v-else-if="n.type === 'badge'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.badgeEarned") }}
               </p>
               <p v-else-if="n.type === 'role_manager'">
                 <strong>{{ n.fromName }}</strong>
@@ -944,5 +973,22 @@ const whenFull = (ms: number) =>
 .pnb-pop-leave-to {
   opacity: 0;
   transform: translateY(-4px);
+}
+
+.pnb__sug-msg {
+  margin: 0.25rem 0 0;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.6rem;
+  background: rgb(52 211 153 / 0.1);
+  border: 1px solid rgb(52 211 153 / 0.25);
+  font-size: 0.8rem;
+  color: #a7f3d0;
+}
+.pnb__sug-snip {
+  display: block;
+  margin-top: 0.2rem;
+  font-size: 0.72rem;
+  font-style: italic;
+  opacity: 0.7;
 }
 </style>

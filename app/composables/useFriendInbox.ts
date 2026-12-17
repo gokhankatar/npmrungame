@@ -25,7 +25,10 @@ export type FriendNotifType =
   | "role_manager"
   | "role_senior"
   | "role_user"
-  | "friend_live";
+  | "friend_live"
+  | "badge"
+  | "profile_view"
+  | "suggestion_reply";
 
 export type FriendNotification = {
   id: string;
@@ -42,6 +45,12 @@ export type FriendNotification = {
   game?: string;
   platform?: "steam" | "psn" | "xbox";
   gameImage?: string | null;
+  /** badge: kazanılan rozet + kademe */
+  badgeId?: string;
+  tier?: number;
+  /** suggestion_reply: cevap metni + önerinin başı */
+  message?: string;
+  snippet?: string;
 };
 
 export type FriendSocialRow = {
@@ -242,7 +251,10 @@ export function useFriendInbox() {
             type !== "role_manager" &&
             type !== "role_senior" &&
             type !== "role_user" &&
-            type !== "friend_live"
+            type !== "friend_live" &&
+            type !== "badge" &&
+            type !== "profile_view" &&
+            type !== "suggestion_reply"
           ) {
             continue;
           }
@@ -263,6 +275,10 @@ export function useFriendInbox() {
             resolved: data.resolved === "accepted" ? "accepted" : undefined,
             game: data.game ? String(data.game) : undefined,
             gameImage: data.gameImage ? String(data.gameImage) : null,
+            badgeId: data.badgeId ? String(data.badgeId) : undefined,
+            tier: Number(data.tier) || undefined,
+            message: data.message ? String(data.message) : undefined,
+            snippet: data.snippet ? String(data.snippet) : undefined,
             platform:
               data.platform === "psn" || data.platform === "xbox" || data.platform === "steam"
                 ? data.platform

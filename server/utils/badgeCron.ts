@@ -1,0 +1,384 @@
+/**
+ * Rozet hesabı (sunucu). Tanımlar: app/utils/badges.ts.
+ *
+ * - Tam tur: rank-recompute cron'unun sonunda, BADGE_EVERY_MS'de bir (tüm oyuncular).
+ * - Tek oyuncu: POST /api/badges/me (panel açılınca, 10 dk sınırlı).
+ *
+ * Maliyet: oyuncu başına 2 sayım sorgusu (bitirdiklerim + arkadaş; 1000 kayıt = 1 okuma)
+ * + registered_users / platform_connections / user_top10_lists listeleri (tur başına bir kez).
+ * Sonuç Redis'te tablo olarak tutulur (kim hangi rozete sahip, nadirlik) → sayfalar Firestore'a gitmez.
+ */
+import {
+  BADGES,
+  computeBadges,
+  parseBadgeMap,
+  type BadgeBoard,
+  type BadgeHolder,
+  type BadgeMap,
+  type BadgeMetrics,
+  TIER_NAMES,
+  BADGE_BY_ID,
+  isSingle,
+} from "~/utils/badges";
+import { CHANNEL_OWNER_UID } from "~/utils/channelOwnerGames";
+import { cacheDel, cacheGet, cacheKeys, cacheSet } from "./cache";
+import {
+  adminConfig,
+  type AdminConfig,
+  fsCommitChunked,
+  fsCount,
+  fsGet,
+  fsList,
+  type WriteOp,
+} from "./firestoreAdmin";
+
+export const BADGE_BOARD_KEY = "badges:board:v1";
+const BOARD_TTL_SEC = 7 * 24 * 60 * 60;
+const STATE_PATH = "ops/badge_cron";
+const BADGE_EVERY_MS = 2 * 60 * 60 * 1000;
+/** Kurucu üye: bu tarihten önce açılan hesaplar */
+const FOUNDER_BEFORE_MS = Date.parse("2027-01-01T00:00:00+03:00");
+const COUNT_PARALLEL = 8;
+const SELF_MIN_GAP_MS = 10 * 60 * 1000;
+
+const USER_FIELDS = [
+  "uid",
+  "displayName",
+  "username",
+  "photoURL",
+  "avatarUrl",
+  "psnAvatarUrl",
+  "steamId",
+  "psnAccessToken",
+  "psnRefreshToken",
+  "xboxAccessToken",
+  "xboxRefreshToken",
+  "playerRankPoints",
+  "playerRankStats",
+  "libraryValueTryCents",
+  "discoverVisible",
+  "badges",
+  "badgesUpdatedAtMs",
+];
+
+type UserRow = { uid: string; d: Record<string, any>; createTime?: string };
+
+type Ctx = {
+  /** uid → bağlı Epic/Nintendo sayısı */
+  companion: Map<string, number>;
+  /** uid → Top 9 listesindeki oyun sayısı */
+  top10: Map<string, number>;
+  /** uid → sıralama kademesi (1..4) */
+  rankTier: Map<string, number>;
+};
+
+const num = (v: unknown) => {
+  const x = Number(v);
+  return Number.isFinite(x) && x > 0 ? x : 0;
+};
+
+function profileName(d: Record<string, any>) {
+  return String(d.displayName || d.username || "").trim() || "Oyuncu";
+}
+
+function rankTierFor(pos: number) {
+  if (pos === 1) return 4;
+  if (pos <= 3) return 3;
+  if (pos <= 10) return 2;
+  if (pos <= 25) return 1;
+  return 0;
+}
+
+function rankTiers(users: UserRow[]) {
+  const ranked = users
+    .filter((u) => num(u.d.playerRankPoints) > 0 && u.d.discoverVisible !== false)
+    .sort((a, b) => num(b.d.playerRankPoints) - num(a.d.playerRankPoints));
+  const out = new Map<string, number>();
+  ranked.forEach((u, i) => {
+    const t = rankTierFor(i + 1);
+    if (t) out.set(u.uid, t);
+  });
+  return out;
+}
+
+async function countsFor(uid: string, cfg: AdminConfig) {
+  const completedPath = uid === CHANNEL_OWNER_UID ? "completed_games" : `user_games/${uid}/completed_games`;
+  const [completed, friends] = await Promise.all([
+    fsCount(completedPath, undefined, cfg).catch(() => 0),
+    fsCount(`registered_users/${uid}/social`, { field: "status", value: "accepted" }, cfg).catch(() => 0),
+  ]);
+  return { completed, friends };
+}
+
+function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: number }): BadgeMetrics {
+  const d = u.d;
+  const s = (d.playerRankStats || {}) as Record<string, unknown>;
+  const connected =
+    (/^\d{17}$/.test(String(d.steamId || "").trim()) ? 1 : 0) +
+    (String(d.psnAccessToken || d.psnRefreshToken || "").trim() ? 1 : 0) +
+    (String(d.xboxAccessToken || d.xboxRefreshToken || "").trim() ? 1 : 0) +
+    (ctx.companion.get(u.uid) || 0);
+  const created = u.createTime ? Date.parse(u.createTime) : NaN;
+  return {
+    connected,
+    hours: num(s.hours),
+    games: num(s.games),
+    achievements: num(s.gold) + num(s.silver) + num(s.bronze),
+    platinum: num(s.platinum),
+    completed: counts.completed,
+    libraryTry: Math.floor(num(d.libraryValueTryCents) / 100),
+    friends: counts.friends,
+    top10: ctx.top10.get(u.uid) || 0,
+    founder: Number.isFinite(created) && created < FOUNDER_BEFORE_MS ? 1 : 0,
+    rankTier: ctx.rankTier.get(u.uid) || 0,
+  };
+}
+
+/** Bir oyuncunun hesabı → yazılacak işlemler (değişiklik yoksa boş) */
+function userOps(u: UserRow, m: BadgeMetrics, now: number) {
+  const prev = parseBadgeMap(u.d.badges);
+  const r = computeBadges(prev, m, now);
+  const ops: WriteOp[] = [];
+  const same =
+    JSON.stringify(prev) === JSON.stringify(r.badges) &&
+    Number(u.d.badgeXp) === r.xp &&
+    Number(u.d.badgesUpdatedAtMs) > 0;
+  if (!same) {
+    ops.push({
+      type: "set",
+      path: `registered_users/${u.uid}`,
+      data: { badges: r.badges, badgeXp: r.xp, badgeLevel: r.level, badgesUpdatedAtMs: now },
+      updateMask: ["badges", "badgeXp", "badgeLevel", "badgesUpdatedAtMs"],
+      mustExist: true,
+    });
+  }
+  // İlk hesapta (geçmişe dönük) bildirim yağdırma; panel "Kazandın!" özeti gösterir
+  const firstRun = !(Number(u.d.badgesUpdatedAtMs) > 0);
+  if (!firstRun) {
+    for (const g of r.gained) {
+      const def = BADGE_BY_ID[g.id]!;
+      const title = isSingle(def) ? def.name : `${def.name} · ${TIER_NAMES[g.t]}`;
+      ops.push({
+        type: "set",
+        path: `registered_users/${u.uid}/notifications/badge_${g.id}_${g.t}`,
+        data: {
+          type: "badge",
+          fromUid: "",
+          fromName: title,
+          fromPhoto: null,
+          badgeId: g.id,
+          tier: g.t,
+          read: false,
+          createdAtMs: now,
+        },
+      });
+    }
+  }
+  return { ops, badges: r.badges, changed: !same };
+}
+
+async function avatarMap() {
+  return (await cacheGet<Record<string, string>>("discover:steam-avatars:v1").catch(() => null)) || {};
+}
+
+function photoOf(d: Record<string, any>, steamAv: Record<string, string>) {
+  const own = String(d.photoURL || d.avatarUrl || "").trim();
+  if (own) return own;
+  const sid = String(d.steamId || "").trim();
+  if (sid && steamAv[sid]) return steamAv[sid]!;
+  const psn = String(d.psnAvatarUrl || "").trim().replace(/^http:\/\//i, "https://");
+  return psn || null;
+}
+
+function buildBoard(rows: Array<{ u: UserRow; badges: BadgeMap }>, steamAv: Record<string, string>): BadgeBoard {
+  const board: BadgeBoard = { atMs: Date.now(), total: 0, badges: {} };
+  for (const d of BADGES) board.badges[d.id] = { counts: d.tiers.map(() => 0), holders: [] };
+  for (const { u, badges } of rows) {
+    const earned = Object.entries(badges).filter(([, e]) => e.t > 0);
+    if (!earned.length) continue;
+    board.total += 1;
+    const visible = u.d.discoverVisible !== false;
+    for (const [id, e] of earned) {
+      const b = board.badges[id];
+      if (!b) continue;
+      for (let k = 0; k < e.t && k < b.counts.length; k++) b.counts[k]! += 1;
+      if (visible) {
+        b.holders.push({
+          uid: u.uid,
+          name: profileName(u.d),
+          photo: photoOf(u.d, steamAv),
+          t: e.t,
+          tAt: Number(e.tAt || e.at || 0),
+        } satisfies BadgeHolder);
+      }
+    }
+  }
+  for (const b of Object.values(board.badges)) {
+    b.holders.sort((a, z) => z.t - a.t || a.tAt - z.tAt);
+  }
+  return board;
+}
+
+export type BadgePassResult = {
+  ok: boolean;
+  skipped?: "not_due";
+  users: number;
+  written: number;
+  notifications: number;
+  errors: string[];
+};
+
+/** Tüm oyuncular için rozet turu (rank cron'u sonunda çağrılır) */
+export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean; deadline?: number } = {}): Promise<BadgePassResult> {
+  const res: BadgePassResult = { ok: false, users: 0, written: 0, notifications: 0, errors: [] };
+  const now = Date.now();
+  const state = await fsGet(STATE_PATH, cfg).catch(() => null);
+  if (!opts.force && now - Number(state?.lastRunAtMs || 0) < BADGE_EVERY_MS) {
+    res.ok = true;
+    res.skipped = "not_due";
+    return res;
+  }
+
+  const [usersRaw, conns, top10s] = await Promise.all([
+    fsList("registered_users", USER_FIELDS, cfg),
+    fsList("platform_connections", ["uid", "platform", "count"], cfg),
+    fsList("user_top10_lists", ["games"], cfg).catch(() => []),
+  ]);
+  const users: UserRow[] = usersRaw.map((r) => ({
+    uid: String(r.data.uid || r.id).trim() || r.id,
+    d: r.data || {},
+    createTime: r.createTime,
+  }));
+  res.users = users.length;
+
+  const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users) };
+  for (const c of conns) {
+    const uid = String(c.data.uid || "");
+    const plat = String(c.data.platform || "");
+    if (uid && (plat === "epic" || plat === "nintendo") && Number(c.data.count || 0) > 0) {
+      ctx.companion.set(uid, (ctx.companion.get(uid) || 0) + 1);
+    }
+  }
+  for (const t of top10s) {
+    const g = (t.data as any)?.games;
+    ctx.top10.set(t.id, Array.isArray(g) ? g.length : 0);
+  }
+
+  const rows: Array<{ u: UserRow; badges: BadgeMap }> = [];
+  const ops: WriteOp[] = [];
+  let next = 0;
+  const deadline = opts.deadline ?? now + 25_000;
+  await Promise.all(
+    Array.from({ length: COUNT_PARALLEL }, async () => {
+      while (next < users.length) {
+        const u = users[next++]!;
+        // Süre biterse kalanlar eski rozetleriyle tabloya girer, sonraki turda hesaplanır
+        if (Date.now() > deadline) {
+          rows.push({ u, badges: parseBadgeMap(u.d.badges) });
+          continue;
+        }
+        try {
+          const counts = await countsFor(u.uid, cfg);
+          const r = userOps(u, metricsFor(u, ctx, counts), now);
+          ops.push(...r.ops);
+          if (r.changed) res.written += 1;
+          res.notifications += r.ops.length - (r.changed ? 1 : 0);
+          rows.push({ u, badges: r.badges });
+        } catch (e: any) {
+          res.errors.push(`${u.uid}:${String(e?.message || e).slice(0, 60)}`);
+          rows.push({ u, badges: parseBadgeMap(u.d.badges) });
+        }
+      }
+    })
+  );
+
+  try {
+    await fsCommitChunked(ops, 400, cfg);
+  } catch (e: any) {
+    res.errors.push(`write:${String(e?.message || e).slice(0, 80)}`);
+  }
+  const board = buildBoard(rows, await avatarMap());
+  await cacheSet(BADGE_BOARD_KEY, board, BOARD_TTL_SEC).catch(() => {});
+  if (res.written) await cacheDel(cacheKeys.discoverHome()).catch(() => {});
+  await fsCommitChunked(
+    [
+      {
+        type: "set",
+        path: STATE_PATH,
+        data: { lastRunAtMs: now, lastStats: { users: res.users, written: res.written, notifications: res.notifications } },
+      },
+    ],
+    400,
+    cfg
+  ).catch(() => {});
+  res.ok = true;
+  return res;
+}
+
+export type SelfBadgeResult = { ok: boolean; skipped?: "recent"; badges: BadgeMap; xp: number; level: number; gained: { id: string; t: number }[] };
+
+/** Tek oyuncu (panelden): 10 dk'da bir; tabloyu da bu oyuncu için günceller */
+export async function computeBadgesForUser(uid: string, cfg = adminConfig()): Promise<SelfBadgeResult> {
+  const d = await fsGet(`registered_users/${uid}`, cfg);
+  if (!d) return { ok: false, badges: {}, xp: 0, level: 1, gained: [] };
+  const now = Date.now();
+  if (now - Number(d.badgesUpdatedAtMs || 0) < SELF_MIN_GAP_MS) {
+    return { ok: true, skipped: "recent", badges: parseBadgeMap(d.badges), xp: Number(d.badgeXp || 0), level: Number(d.badgeLevel || 1), gained: [] };
+  }
+
+  // Kayıt tarihi: tek belge okumasında createTime gelmiyor → kurucu rozeti tam turda verilir (zaten varsa korunur)
+  const [epic, nintendo, top10, board] = await Promise.all([
+    fsGet(`platform_connections/${uid}_epic`, cfg).catch(() => null),
+    fsGet(`platform_connections/${uid}_nintendo`, cfg).catch(() => null),
+    fsGet(`user_top10_lists/${uid}`, cfg).catch(() => null),
+    cacheGet<BadgeBoard & { rankTier?: Record<string, number> }>(BADGE_BOARD_KEY).catch(() => null),
+  ]);
+  const u: UserRow = { uid, d };
+  const prevTop = Number(parseBadgeMap(d.badges).top_player?.v || 0);
+  const ctx: Ctx = {
+    companion: new Map([[uid, (Number(epic?.count) > 0 ? 1 : 0) + (Number(nintendo?.count) > 0 ? 1 : 0)]]),
+    top10: new Map([[uid, Array.isArray(top10?.games) ? top10!.games.length : 0]]),
+    rankTier: new Map([[uid, prevTop]]),
+  };
+  const counts = await countsFor(uid, cfg);
+  const m = metricsFor(u, ctx, counts);
+  m.founder = Number(parseBadgeMap(d.badges).founder?.t || 0) > 0 ? 1 : 0;
+  const prev = parseBadgeMap(d.badges);
+  const r = computeBadges(prev, m, now);
+  const { ops } = userOps(u, m, now);
+  // userOps zaman damgasını yazmadıysa bile "en son hesap" kaydı düşsün (10 dk sınırı için)
+  if (!ops.some((o) => o.path === `registered_users/${uid}`)) {
+    ops.push({
+      type: "set",
+      path: `registered_users/${uid}`,
+      data: { badgesUpdatedAtMs: now },
+      updateMask: ["badgesUpdatedAtMs"],
+      mustExist: true,
+    });
+  }
+  await fsCommitChunked(ops, 400, cfg);
+
+  // Tabloyu bu oyuncu için güncelle
+  if (board?.badges) {
+    const steamAv = await avatarMap();
+    let wasCounted = false;
+    for (const [id, b] of Object.entries(board.badges)) {
+      const old = b.holders.find((h) => h.uid === uid);
+      if (old) wasCounted = true;
+      const oldT = Number(prev[id]?.t || 0);
+      const newT = Number(r.badges[id]?.t || 0);
+      for (let k = oldT; k < newT && k < b.counts.length; k++) b.counts[k]! += 1;
+      b.holders = b.holders.filter((h) => h.uid !== uid);
+      if (newT > 0 && d.discoverVisible !== false) {
+        b.holders.push({ uid, name: profileName(d), photo: photoOf(d, steamAv), t: newT, tAt: Number(r.badges[id]?.tAt || now) });
+        b.holders.sort((a, z) => z.t - a.t || a.tAt - z.tAt);
+      }
+    }
+    if (!wasCounted && Object.values(r.badges).some((e) => e.t > 0) && !Object.values(prev).some((e) => e.t > 0)) {
+      board.total += 1;
+    }
+    await cacheSet(BADGE_BOARD_KEY, board, BOARD_TTL_SEC).catch(() => {});
+  }
+  if (r.gained.length) await cacheDel(cacheKeys.discoverHome()).catch(() => {});
+  return { ok: true, badges: r.badges, xp: r.xp, level: r.level, gained: r.gained };
+}

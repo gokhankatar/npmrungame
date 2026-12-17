@@ -11,6 +11,7 @@ import PanelCurrencyTab from "~/components/panel/PanelCurrencyTab.vue";
 import { useChatInbox } from "~/composables/useChatInbox";
 import { useConnectorSync } from "~/composables/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
+import BadgeCelebrate from "~/components/badges/BadgeCelebrate.vue";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/appVersion";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
@@ -361,6 +362,7 @@ watch(rail, (isRail) => {
     </main>
 
     <PanelFeatureAnnounce />
+    <ClientOnly><BadgeCelebrate /></ClientOnly>
   </div>
 </template>
 

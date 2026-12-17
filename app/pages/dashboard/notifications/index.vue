@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useFriendInbox } from "~/composables/useFriendInbox";
@@ -74,6 +75,19 @@ const filtered = computed(() => {
 
 async function readOne(id: string) {
   await markRead(id);
+}
+
+/**
+ * Satıra tıklayınca otomatik okundu (yanıt bekleyen arkadaşlık isteği hariç).
+ * Butonlar / onay kutusu kendi işini yapar; rozet ve profil ziyareti ilgili sayfaya gider.
+ */
+function onItemTap(n: Notif, ev: MouseEvent) {
+  const t = ev.target as HTMLElement | null;
+  if (t?.closest("button")) return;
+  if (!n.read && !canRespond(n)) void readOne(n.id);
+  if (t?.closest("a")) return;
+  if (n.type === "badge") void navigateTo("/dashboard/rozetler");
+  else if (n.type === "profile_view" || n.type === "friend_accepted") void navigateTo(`/oyuncu/${n.fromUid}`);
 }
 
 function onLiveClick(n: Notif) {
@@ -211,6 +225,12 @@ function notifText(n: (typeof notifications.value)[number]) {
       return tx("panel.notify.roleUser");
     case "friend_live":
       return tx("panel.notify.friendLiveShort");
+    case "badge":
+      return tx("panel.notify.badgeEarned");
+    case "profile_view":
+      return tx("panel.notify.profileView");
+    case "suggestion_reply":
+      return tx("panel.notify.suggestionReply");
     default:
       return tx("panel.notify.friendAccepted");
   }
@@ -368,6 +388,7 @@ onMounted(() => {
           'ncenter__item--sel': selected.has(n.id),
         }"
         :data-type="n.type"
+        @click="onItemTap(n, $event)"
         :style="n.type === 'friend_live' && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
       >
         <button
@@ -381,8 +402,15 @@ onMounted(() => {
         </button>
 
         <div class="ncenter__av-wrap">
+          <NuxtLink
+            v-if="n.type === 'badge' && n.badgeId"
+            to="/dashboard/rozetler"
+            :aria-label="n.fromName"
+          >
+            <BadgeMedal :id="n.badgeId" :t="n.tier || 1" :size="40" />
+          </NuxtLink>
           <img
-            v-if="n.fromPhoto"
+            v-else-if="n.fromPhoto"
             :src="n.fromPhoto"
             alt=""
             class="ncenter__av"
@@ -1101,5 +1129,9 @@ onMounted(() => {
 .ncenter__item[data-type="friend_live"] .ncenter__ibtn {
   color: rgba(255, 255, 255, 0.85);
   background: rgba(0, 0, 0, 0.45);
+}
+
+.ncenter__item {
+  cursor: pointer;
 }
 </style>

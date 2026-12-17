@@ -6,6 +6,7 @@ import {
   getDocs,
   limit,
   query,
+  setDoc,
   type Firestore,
 } from "firebase/firestore";
 import { useAuthReady } from "~/composables/useAuthReady";
@@ -28,6 +29,9 @@ import {
 import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
 import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
+import BadgeMedal from "~/components/badges/BadgeMedal.vue";
+import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
+import { BADGES, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges";
 import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
 import { getGameTimestampMs } from "~/utils/gameYear";
 import {
@@ -111,7 +115,49 @@ const profile = ref<{
   completedGames: ProfileGame[];
   achievements: ProfileAchievement[];
   lastAchievement: LastAchievement | null;
+  badges: BadgeMap;
+  badgeXp: number;
 } | null>(null);
+
+/**
+ * Profil ziyareti bildirimi: ziyaret edilene "X profiline baktı".
+ * Belge kimliği ziyaretçiye sabit (view_{ben}) → aynı kişi tek satır, zamanı güncellenir.
+ * Aynı profile en fazla 6 saatte bir (cihaz başına).
+ */
+const VIEW_NOTIFY_GAP_MS = 6 * 60 * 60 * 1000;
+async function notifyProfileView(fs: Firestore, uid: string) {
+  const me = meUid.value;
+  if (!me || me === uid || !import.meta.client) return;
+  const key = `npmrungame.pview.${uid}`;
+  try {
+    if (Date.now() - Number(localStorage.getItem(key) || 0) < VIEW_NOTIFY_GAP_MS) return;
+    localStorage.setItem(key, String(Date.now()));
+  } catch {
+    /* gizli sekme: yine de gönder */
+  }
+  try {
+    await setDoc(doc(fs, "registered_users", uid, "notifications", `view_${me}`), {
+      type: "profile_view",
+      fromUid: me,
+      fromName: friendProfileLabel(_store.user as any, "Oyuncu"),
+      fromPhoto: friendProfilePhoto(_store.user as any),
+      read: false,
+      createdAtMs: Date.now(),
+    });
+  } catch {
+    /* sessiz */
+  }
+}
+
+/* Rozet rafı */
+const badgeOpenId = ref<string | null>(null);
+const shelf = computed(() => {
+  const b = profile.value?.badges || {};
+  return BADGES.filter((d) => (b[d.id]?.t || 0) > 0)
+    .map((d) => ({ id: d.id, t: b[d.id]!.t, w: badgeXpFor(d, b[d.id]!.t) }))
+    .sort((a, z) => z.w - a.w);
+});
+const shelfLevel = computed(() => levelFromXp(profile.value?.badgeXp || 0));
 
 type PlatformTab = "steam" | "psn" | "xbox" | "youtube";
 
@@ -585,8 +631,11 @@ async function loadProfile() {
       completedGames,
       achievements,
       lastAchievement: lastAch,
+      badges: parseBadgeMap(data.badges),
+      badgeXp: Number(data.badgeXp || 0),
     };
 
+    void notifyProfileView(firestore, uid);
     platformTab.value = defaultPlatform.value || "steam";
     steamNowPlaying.value = null;
     steamNowAppId.value = null;
@@ -819,9 +868,67 @@ async function loadSteamActivity(steamId: string) {
   }
 }
 
+/* YouTube sekmesi: son videolar, Shorts, en popüler video (Redis önbellekli hub, ~3 kota) */
+type YtVideo = { id: string; title: string; thumb: string; url: string; publishedAt: string | null; viewCount: number; isShort: boolean };
+type YtHub = {
+  channel: { title: string | null; thumb: string | null; url: string; statistics: { subscriberCount?: string; videoCount?: string; hiddenSubscriberCount?: boolean } | null };
+  popularVideos: YtVideo[];
+  popularShorts: YtVideo[];
+  recentVideos: YtVideo[];
+};
+const ytHub = ref<YtHub | null>(null);
+const ytLoading = ref(false);
+const ytError = ref("");
+const ytFor = ref("");
+
+async function loadYoutube(channelId: string) {
+  if (ytFor.value === channelId && (ytHub.value || ytLoading.value)) return;
+  ytFor.value = channelId;
+  ytLoading.value = true;
+  ytError.value = "";
+  try {
+    const res = await $fetch<{ data: YtHub }>("/api/youtube/channel-hub", { query: { channelId, maxResults: 8 } });
+    ytHub.value = res?.data || null;
+  } catch {
+    ytHub.value = null;
+    ytError.value = "YouTube videoları şu an alınamadı.";
+  } finally {
+    ytLoading.value = false;
+  }
+}
+
+const ytRecent = computed(() => (ytHub.value?.recentVideos || []).filter((v) => !v.isShort).slice(0, 5));
+const ytShorts = computed(() => {
+  const h = ytHub.value;
+  if (!h) return [];
+  const recent = (h.recentVideos || []).filter((v) => v.isShort);
+  const list = recent.length ? recent : h.popularShorts || [];
+  return list.slice(0, 6);
+});
+const ytTop = computed(() => (ytHub.value?.popularVideos || []).find((v) => !v.isShort) || null);
+const ytNf = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+const ytViews = (n: number) => `${ytNf.format(n || 0)} görüntülenme`;
+function ytAgo(iso: string | null) {
+  const ms = iso ? Date.parse(iso) : NaN;
+  if (!Number.isFinite(ms)) return "";
+  const d = Math.floor((Date.now() - ms) / 86_400_000);
+  if (d < 1) return "bugün";
+  if (d < 30) return `${d} gün önce`;
+  if (d < 365) return `${Math.floor(d / 30)} ay önce`;
+  return `${Math.floor(d / 365)} yıl önce`;
+}
+const ytSubs = computed(() => {
+  const st = ytHub.value?.channel?.statistics;
+  if (!st || st.hiddenSubscriberCount || !st.subscriberCount) return "";
+  return `${ytNf.format(Number(st.subscriberCount))} abone`;
+});
+
 function selectPlatform(tab: PlatformTab) {
   if (!linkedPlatforms.value.includes(tab)) return;
   platformTab.value = tab;
+  if (tab === "youtube" && profile.value?.youtubeChannelId) {
+    void loadYoutube(profile.value.youtubeChannelId);
+  }
   if (
     tab === "steam" &&
     profile.value?.steamId &&
@@ -1153,6 +1260,31 @@ watch(
           <p v-else class="oprof__self">Bu senin profilin</p>
         </section>
 
+        <section v-if="shelf.length" class="oprof__section oprof__badges">
+          <h2>
+            Rozetler
+            <span class="oprof__lv">Seviye {{ shelfLevel.level }}</span>
+            <small class="oprof__lv-n">{{ shelf.length }}/{{ BADGES.length }}</small>
+          </h2>
+          <div class="oprof__shelf">
+            <button
+              v-for="b in shelf"
+              :key="b.id"
+              type="button"
+              class="oprof__shelf-item"
+              @click="badgeOpenId = b.id"
+            >
+              <BadgeMedal :id="b.id" :t="b.t" :size="54" />
+            </button>
+          </div>
+          <BadgeDetailDialog
+            :id="badgeOpenId"
+            :entry="badgeOpenId ? profile?.badges[badgeOpenId] || null : null"
+            :owner-name="profile?.displayName || null"
+            @close="badgeOpenId = null"
+          />
+        </section>
+
         <section
           v-if="lastAchFeedItem"
           class="oprof__section oprof__last-ach"
@@ -1311,6 +1443,64 @@ watch(
               <span>Başarım ilerlemesi yükleniyor…</span>
             </p>
           </div>
+        </section>
+
+        <section v-if="platformTab === 'youtube'" class="oprof__section oprof__yt" :aria-busy="ytLoading">
+          <div v-if="ytHub?.channel" class="oprof__yt-head">
+            <img v-if="ytHub.channel.thumb" :src="ytHub.channel.thumb" alt="" class="oprof__yt-av" referrerpolicy="no-referrer" />
+            <div class="oprof__yt-meta">
+              <strong>{{ ytHub.channel.title }}</strong>
+              <small v-if="ytSubs">{{ ytSubs }}</small>
+            </div>
+            <a :href="ytHub.channel.url" target="_blank" rel="noopener" class="oprof__yt-go">
+              <v-icon icon="mdi-youtube" size="18" />
+              Kanala git
+            </a>
+          </div>
+
+          <div v-if="ytLoading" class="oprof__yt-sk">
+            <span class="oprof__yt-sk-big" />
+            <span v-for="i in 4" :key="i" class="oprof__yt-sk-card" />
+          </div>
+          <p v-else-if="ytError" class="oprof__yt-err">{{ ytError }}</p>
+
+          <template v-else-if="ytHub">
+            <a v-if="ytTop" :href="ytTop.url" target="_blank" rel="noopener" class="oprof__yt-top">
+              <img :src="ytTop.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
+              <span class="oprof__yt-top-veil" aria-hidden="true" />
+              <span class="oprof__yt-play" aria-hidden="true"><v-icon icon="mdi-play" size="30" /></span>
+              <span class="oprof__yt-top-body">
+                <em><v-icon icon="mdi-fire" size="14" /> En popüler video</em>
+                <strong>{{ ytTop.title }}</strong>
+                <small>{{ ytViews(ytTop.viewCount) }} · {{ ytAgo(ytTop.publishedAt) }}</small>
+              </span>
+            </a>
+
+            <h3 v-if="ytRecent.length" class="oprof__yt-h">Son videolar</h3>
+            <div v-if="ytRecent.length" class="oprof__yt-grid">
+              <a v-for="v in ytRecent" :key="v.id" :href="v.url" target="_blank" rel="noopener" class="oprof__yt-card">
+                <span class="oprof__yt-thumb">
+                  <img :src="v.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                </span>
+                <strong>{{ v.title }}</strong>
+                <small>{{ ytViews(v.viewCount) }} · {{ ytAgo(v.publishedAt) }}</small>
+              </a>
+            </div>
+
+            <h3 v-if="ytShorts.length" class="oprof__yt-h"><v-icon icon="mdi-lightning-bolt" size="16" /> Shorts</h3>
+            <div v-if="ytShorts.length" class="oprof__yt-shorts">
+              <a v-for="v in ytShorts" :key="v.id" :href="v.url" target="_blank" rel="noopener" class="oprof__yt-short">
+                <img :src="v.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                <span class="oprof__yt-short-veil" aria-hidden="true" />
+                <span class="oprof__yt-short-body">
+                  <strong>{{ v.title }}</strong>
+                  <small>{{ ytViews(v.viewCount) }}</small>
+                </span>
+              </a>
+            </div>
+
+            <p v-if="!ytTop && !ytRecent.length && !ytShorts.length" class="oprof__yt-err">Bu kanalda henüz video yok.</p>
+          </template>
         </section>
 
         <section
@@ -2326,5 +2516,287 @@ watch(
   font-size: 0.84rem;
   font-weight: 750;
   white-space: nowrap;
+}
+
+.oprof__badges h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+.oprof__lv {
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  background: linear-gradient(135deg, rgb(52 211 153 / 0.2), rgb(167 139 250 / 0.2));
+  border: 1px solid rgb(110 231 183 / 0.35);
+  color: #a7f3d0;
+}
+.oprof__lv-n {
+  margin-left: auto;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #94a3b8;
+}
+.oprof__shelf {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  padding: 0.9rem 1rem;
+  border-radius: 1.1rem;
+  border: 1px solid rgb(255 255 255 / 0.08);
+  background:
+    radial-gradient(80% 120% at 0% 0%, rgb(52 211 153 / 0.08), transparent 60%),
+    rgb(255 255 255 / 0.02);
+}
+.oprof__shelf-item {
+  display: grid;
+  place-items: center;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+.oprof__shelf-item:hover {
+  transform: translateY(-3px) scale(1.06);
+}
+
+.oprof__yt-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+.oprof__yt-av {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  object-fit: cover;
+  border: 2px solid rgb(239 68 68 / 0.6);
+}
+.oprof__yt-meta {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.oprof__yt-meta strong {
+  font-size: 1rem;
+  font-weight: 850;
+}
+.oprof__yt-meta small {
+  font-size: 0.78rem;
+  color: #94a3b8;
+}
+.oprof__yt-go {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: #dc2626;
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 800;
+  text-decoration: none;
+  box-shadow: 0 6px 18px rgb(220 38 38 / 0.35);
+}
+.oprof__yt-top {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 7;
+  border-radius: 1.1rem;
+  overflow: hidden;
+  border: 1px solid rgb(239 68 68 / 0.3);
+  color: #fff;
+  text-decoration: none;
+}
+.oprof__yt-top img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.5s ease;
+}
+.oprof__yt-top:hover img {
+  transform: scale(1.04);
+}
+.oprof__yt-top-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgb(6 9 16 / 0.92) 0%, rgb(6 9 16 / 0.25) 55%, transparent 100%);
+}
+.oprof__yt-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  margin: -31px 0 0 -31px;
+  border-radius: 999px;
+  background: rgb(220 38 38 / 0.92);
+  box-shadow: 0 8px 26px rgb(220 38 38 / 0.5);
+  transition: transform 0.25s ease;
+}
+.oprof__yt-top:hover .oprof__yt-play {
+  transform: scale(1.1);
+}
+.oprof__yt-top-body {
+  position: absolute;
+  left: 1.1rem;
+  right: 1.1rem;
+  bottom: 0.95rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.oprof__yt-top-body em {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #fca5a5;
+}
+.oprof__yt-top-body strong {
+  font-size: clamp(1rem, 2.4vw, 1.3rem);
+  font-weight: 900;
+  line-height: 1.25;
+  text-shadow: 0 2px 10px rgb(0 0 0 / 0.6);
+}
+.oprof__yt-top-body small,
+.oprof__yt-card small,
+.oprof__yt-short small {
+  font-size: 0.74rem;
+  color: rgb(203 213 225 / 0.85);
+}
+.oprof__yt-h {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 1.2rem 0 0.6rem;
+  font-size: 0.95rem;
+  font-weight: 850;
+}
+.oprof__yt-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 0.8rem;
+}
+.oprof__yt-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  color: inherit;
+  text-decoration: none;
+}
+.oprof__yt-thumb {
+  display: block;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.8rem;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.05);
+}
+.oprof__yt-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s ease;
+}
+.oprof__yt-card:hover .oprof__yt-thumb img {
+  transform: scale(1.05);
+}
+.oprof__yt-card strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.86rem;
+  font-weight: 750;
+  line-height: 1.3;
+}
+.oprof__yt-shorts {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(130px, 150px);
+  gap: 0.7rem;
+  overflow-x: auto;
+  padding-bottom: 0.4rem;
+  scroll-snap-type: x mandatory;
+}
+.oprof__yt-short {
+  position: relative;
+  aspect-ratio: 9 / 16;
+  border-radius: 0.9rem;
+  overflow: hidden;
+  color: #fff;
+  text-decoration: none;
+  scroll-snap-align: start;
+  background: rgb(255 255 255 / 0.05);
+}
+.oprof__yt-short img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.oprof__yt-short-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, rgb(0 0 0 / 0.85), transparent 55%);
+}
+.oprof__yt-short-body {
+  position: absolute;
+  left: 0.55rem;
+  right: 0.55rem;
+  bottom: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.oprof__yt-short-body strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 0.78rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.oprof__yt-err {
+  color: #94a3b8;
+}
+.oprof__yt-sk {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.8rem;
+}
+.oprof__yt-sk-big {
+  grid-column: 1 / -1;
+  aspect-ratio: 16 / 7;
+}
+.oprof__yt-sk-card {
+  aspect-ratio: 16 / 9;
+}
+.oprof__yt-sk-big,
+.oprof__yt-sk-card {
+  display: block;
+  border-radius: 0.9rem;
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.04) 30%, rgb(255 255 255 / 0.09) 50%, rgb(255 255 255 / 0.04) 70%);
+  background-size: 200% 100%;
+  animation: oprof-yt-sk 1.3s linear infinite;
+}
+@keyframes oprof-yt-sk {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
 }
 </style>

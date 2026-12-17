@@ -36,6 +36,7 @@ import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "./psnApi";
 import { steamGet } from "./steamApi";
 import { fetchXboxTitleHistory, xboxSessionFromMsa } from "./xboxApi";
 import { computeLibraryValue, type LibraryValueInput } from "./libraryValueServer";
+import { runBadgePass } from "./badgeCron";
 
 const CRON_STATE_PATH = "ops/rank_cron";
 const SCAN_STATE_COLL = "rank_scan_state";
@@ -93,6 +94,8 @@ export type RankCronResult = {
   incomplete: number;
   errors: string[];
   durationMs: number;
+  /** Rozet turu (2 saatte bir; aksi halde not_due) */
+  badges?: { users: number; written: number; notifications: number; skipped?: string };
 };
 
 function readState(raw: Record<string, any> | undefined): RankScanState {
@@ -638,6 +641,16 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
     await cacheDel(cacheKeys.discoverHome()).catch((e: any) =>
       errors.push(`cache:${errText(e)}`)
     );
+  }
+  // Rozetler: puanlar yazıldıktan sonra (aynı kilit altında, kalan süreyle)
+  if (Date.now() < deadline - 3_000) {
+    try {
+      const b = await runBadgePass(cfg, { deadline });
+      result.badges = { users: b.users, written: b.written, notifications: b.notifications, skipped: b.skipped };
+      errors.push(...b.errors.slice(0, 3).map((e) => `badge:${e}`));
+    } catch (e: any) {
+      errors.push(`badge:${errText(e)}`);
+    }
   }
   finish();
   try {

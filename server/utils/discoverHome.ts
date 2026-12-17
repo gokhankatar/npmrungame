@@ -37,6 +37,7 @@ import {
   fsGet,
   fsList,
 } from "./firestoreAdmin";
+import { parseBadgeMap, topBadges } from "~/utils/badges";
 import { cacheGet, cacheSet } from "./cache";
 import { steamGet } from "./steamApi";
 
@@ -112,6 +113,9 @@ export type DiscoverHomePlayer = {
   psnTrophyTotal: number | null;
   /** PSN'de son kupa alınan oyun (kart arka planı) */
   psnLastGame: { name: string; icon: string | null } | null;
+  /** Rozet vitrini (en iyi 3) + rozet seviyesi */
+  badgeTop: { id: string; t: number }[];
+  badgeLevel: number | null;
   playerCardScore: number | null;
   playerCardGrade: string | null;
   playerCardYear: number | null;
@@ -164,6 +168,8 @@ const USER_FIELDS = [
   "photoURL",
   "avatarUrl",
   "psnAvatarUrl",
+  "badges",
+  "badgeLevel",
   "steamId",
   "psnOnlineId",
   "youtubeChannelId",
@@ -232,6 +238,9 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
     psnTrophyLevel: number | null;
     psnTrophyTotal: number | null;
     psnLastGame: { name: string; icon: string | null } | null;
+  /** Rozet vitrini (en iyi 3) + rozet seviyesi */
+  badgeTop: { id: string; t: number }[];
+  badgeLevel: number | null;
     playerCardScore: number | null;
     playerCardGrade: string | null;
     playerCardYear: number | null;
@@ -342,6 +351,8 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
       psnTrophyLevel,
       psnTrophyTotal,
       psnLastGame,
+      badgeTop: topBadges(parseBadgeMap(data.badges), 3),
+      badgeLevel: Number(data.badgeLevel) > 0 ? Number(data.badgeLevel) : null,
       playerCardScore,
       playerCardGrade,
       playerCardYear,
@@ -423,6 +434,8 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
       psnTrophyLevel: showTrophy ? row.psnTrophyLevel : null,
       psnTrophyTotal: showTrophy ? row.psnTrophyTotal : null,
       psnLastGame: showTrophy ? row.psnLastGame : null,
+      badgeTop: row.badgeTop,
+      badgeLevel: row.badgeLevel,
       playerCardScore: row.playerCardScore,
       playerCardGrade: row.playerCardGrade,
       playerCardYear: row.playerCardYear,
