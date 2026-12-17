@@ -29,6 +29,8 @@ export type BadgeMetrics = {
   rankTier: number;
   /** Quizlerden toplanan puan */
   quizPoints: number;
+  /** Bitirilen quiz sayısı */
+  quizPlayed: number;
   /** Hatasız bitirilen quiz sayısı */
   quizPerfect: number;
 };
@@ -197,6 +199,19 @@ export const BADGES: BadgeDef[] = [
     unitEn: "₺",
   },
   {
+    id: "quiz_played",
+    category: "quiz",
+    icon: "mdi-head-question-outline",
+    name: "Quiz Tutkunu",
+    nameEn: "Quiz Regular",
+    desc: "{n} quiz tamamla",
+    descEn: "Complete {n} quizzes",
+    metric: "quizPlayed",
+    tiers: [2, 10, 25, 50],
+    unit: "quiz",
+    unitEn: "quizzes",
+  },
+  {
     id: "quiz_master",
     category: "quiz",
     icon: "mdi-head-lightbulb-outline",
@@ -215,8 +230,8 @@ export const BADGES: BadgeDef[] = [
     icon: "mdi-bullseye-arrow",
     name: "Kusursuz",
     nameEn: "Flawless",
-    desc: "Bir quizi hatasız bitir",
-    descEn: "Finish a quiz without a mistake",
+    desc: "Bir quizde tüm soruları doğru bil",
+    descEn: "Answer every question in a quiz correctly",
     metric: "quizPerfect",
     tiers: [1],
   },

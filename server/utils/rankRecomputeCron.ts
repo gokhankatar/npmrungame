@@ -422,6 +422,10 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     }]);
   }
 
+  // Quiz puanı okunamazsa tüm hesap durmasın, son bilinen değer kalsın
+  const quiz = fsGet(`quiz_players/${j.uid}`, cfg)
+    .then((q) => Number(q?.points) || 0)
+    .catch(() => Number(j.d.playerRankStats?.quiz) || 0);
   const settled = await Promise.allSettled(tasks.map(([, fn]) => fn()));
   settled.forEach((s, i) => {
     if (s.status === "rejected") {
@@ -435,7 +439,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   const userPatch: Record<string, unknown> = { ...tokenPatch };
   let points: number | null = null;
   if (!incomplete) {
-    const stats = combineRankSlices(slices);
+    const stats = { ...combineRankSlices(slices), quiz: await quiz };
     const p = computeRankPoints(stats);
     if (p > 0) {
       points = p;

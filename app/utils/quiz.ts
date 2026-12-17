@@ -2,13 +2,38 @@
 
 export type QuizLevel = 1 | 2 | 3;
 
-/** Zorluk → puan (kolay / orta / zor) */
-export const QUIZ_POINTS: Record<QuizLevel, number> = { 1: 12, 2: 16, 3: 18 };
-/** Bir quizdeki soru dağılımı: 3 kolay + 3 orta + 2 zor = 8 soru, 120 puan */
-export const QUIZ_MIX: Record<QuizLevel, number> = { 1: 3, 2: 3, 3: 2 };
 export const QUIZ_LEVELS: QuizLevel[] = [1, 2, 3];
-export const QUIZ_LENGTH = QUIZ_LEVELS.reduce((s, l) => s + QUIZ_MIX[l], 0);
-export const QUIZ_MAX_POINTS = QUIZ_LEVELS.reduce((s, l) => s + QUIZ_MIX[l] * QUIZ_POINTS[l], 0);
+export const QUIZ_LENGTH = 8;
+/** Oyuncunun seçtiği zorlukta her doğru cevabın puanı. Kartta yazan puan (quizMax) ancak hatasız alınır */
+export const QUIZ_POINTS: Record<QuizLevel, number> = { 1: 10, 2: 15, 3: 20 };
+export const quizMax = (level: QuizLevel) => QUIZ_POINTS[level] * QUIZ_LENGTH;
+/** Zorluk seçimi gelmeden önceki denemeler 120 puanlıktı = orta */
+export const asLevel = (v: unknown): QuizLevel => (QUIZ_LEVELS.includes(Number(v) as QuizLevel) ? (Number(v) as QuizLevel) : 2);
+
+/** Seçilen zorlukta kendi seviyesinden en az bu kadar soru olmalı */
+const LEVEL_MIN = 2;
+/**
+ * Eldeki soru sayılarından (kolay / orta / zor) seçilen zorluğun 8 sorusu; yetmiyorsa null.
+ * Kolay ve zor kendi seviyesinden başlar, eksiği en yakın seviye tamamlar; orta karışıktır.
+ */
+export function quizMix(have: number[], level: QuizLevel): number[] | null {
+  if ((have[level - 1] || 0) < LEVEL_MIN) return null;
+  const out = [0, 0, 0];
+  const take = (l: QuizLevel, max: number) => {
+    const left = QUIZ_LENGTH - out.reduce((x, y) => x + y, 0);
+    out[l - 1]! += Math.max(0, Math.min(max, left, (have[l - 1] || 0) - out[l - 1]!));
+  };
+  if (level === 2) {
+    take(2, 4);
+    take(1, 2);
+    take(3, 2);
+  }
+  const order: Record<QuizLevel, QuizLevel[]> = { 1: [1, 2, 3], 2: [2, 1, 3], 3: [3, 2, 1] };
+  for (const l of order[level]) take(l, QUIZ_LENGTH);
+  return out.reduce((x, y) => x + y, 0) === QUIZ_LENGTH ? out : null;
+}
+export const openLevels = (have: number[]) => QUIZ_LEVELS.filter((l) => quizMix(have, l));
+
 export const QUIZ_SECONDS = 20;
 
 export const QUIZ_LEVEL_NAMES: Record<QuizLevel, string> = { 1: "Kolay", 2: "Orta", 3: "Zor" };
@@ -39,10 +64,18 @@ export type QuizGameCard = {
   /** Son 2 haftada oynadı */
   recent: boolean;
   state: QuizState;
+  /** Çözebileceği zorluklar (yeterli, görmediği soru olanlar) */
+  open: QuizLevel[];
+  /** Bu hafta seçtiği zorluk (state=done / resume) */
+  level: QuizLevel;
   /** Bu haftaki sonuç (state=done) */
   points: number;
   correct: number;
 };
+
+/** Kartta geçerli zorluk: başladıysa onunki, yoksa tercih edilen (açık değilse ilk açık olan) */
+export const cardLevel = (g: QuizGameCard, wanted: QuizLevel): QuizLevel =>
+  g.state === "done" || g.state === "resume" ? g.level : g.open.includes(wanted) ? wanted : g.open[0] || wanted;
 
 /** Keşfet'te ziyaretçiye gösterilen liste */
 export type QuizFeatured = { total: number; games: QuizGameCard[] };
@@ -82,6 +115,7 @@ export type QuizProgress = {
   appId: number;
   name: string;
   header: string;
+  level: QuizLevel;
   index: number;
   total: number;
   points: number;
@@ -105,6 +139,7 @@ export type QuizScoreRow = {
   photo: string | null;
   appId: number;
   game: string;
+  level: QuizLevel;
   points: number;
   correct: number;
   atMs: number;

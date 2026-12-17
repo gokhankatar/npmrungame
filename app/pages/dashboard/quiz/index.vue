@@ -2,16 +2,19 @@
 /** Quizler: toplam puan + oynanabilir oyunlar (önce son oynadıkların). */
 import { NuxtLink } from "#components";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import QuizCard from "~/components/quiz/QuizCard.vue";
+import store from "~/store/store";
+import { BADGE_BY_ID } from "~/utils/badges";
+import { isChannelOwner } from "~/utils/channelOwnerGames";
 import {
   QUIZ_LENGTH,
   QUIZ_LEVELS,
   QUIZ_LEVEL_NAMES,
   QUIZ_LEVEL_NAMES_EN,
-  QUIZ_MAX_POINTS,
-  QUIZ_MIX,
   QUIZ_POINTS,
   QUIZ_SECONDS,
+  quizMax,
 } from "~/utils/quiz";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
@@ -39,6 +42,30 @@ onMounted(load);
 
 const { left } = useQuizCountdown(load);
 
+const _store = store();
+const isOwner = computed(() => isChannelOwner(_store.user?.uid));
+
+/** Quiz rozetleri: sıradaki kademe ve ona kalan */
+const goals = computed(() => {
+  const m = me.value;
+  if (!m) return [];
+  return ([["quiz_played", m.played], ["quiz_master", m.points], ["quiz_perfect", m.perfect]] as const).flatMap(([id, value]) => {
+    const b = BADGE_BY_ID[id];
+    if (!b) return [];
+    const t = b.tiers.filter((x) => value >= x).length;
+    const goal = b.tiers[t] ?? b.tiers.at(-1)!;
+    return [{
+      id,
+      t,
+      name: en.value ? b.nameEn : b.name,
+      desc: (en.value ? b.descEn : b.desc).replace("{n}", String(goal)),
+      done: t === b.tiers.length,
+      value: Math.min(value, goal),
+      goal,
+    }];
+  });
+});
+
 const isEmpty = computed(() => !!me.value && !me.value.games.length);
 /** Boş ekrandaki örnek kartın şıkları (gerçek soru değil, oynanışı anlatır) */
 const DEMO = ["A", "B", "C", "D"];
@@ -46,20 +73,38 @@ const DEMO = ["A", "B", "C", "D"];
 
 <template>
   <div class="qz">
-    <PanelPageTitle :text="en ? 'Quizzes' : 'Quizler'" />
-    <p v-if="!isEmpty" class="qz__lead">
-      {{
-        en
-          ? `${QUIZ_LENGTH} questions, up to ${QUIZ_MAX_POINTS} points. One attempt per game each week; your points count towards badges.`
-          : `${QUIZ_LENGTH} soru, en fazla ${QUIZ_MAX_POINTS} puan. Her oyunu haftada bir kez oynayabilirsin, puanların rozet kazandırır.`
-      }}
-    </p>
-
-    <dl v-if="me?.played" class="qz__stats">
-      <div><dt>{{ en ? "Points" : "Puan" }}</dt><dd>{{ me.points }}</dd></div>
-      <div><dt>{{ en ? "Quizzes" : "Quiz" }}</dt><dd>{{ me.played }}</dd></div>
-      <div><dt>{{ en ? "Flawless" : "Hatasız" }}</dt><dd>{{ me.perfect }}</dd></div>
-    </dl>
+    <PanelPageTitle v-if="isEmpty || !me" :text="en ? 'Quizzes' : 'Quizler'" />
+    <header v-else class="qh">
+      <div class="qh__top">
+        <div class="qh__text">
+          <PanelPageTitle :text="en ? 'Quizzes' : 'Quizler'" />
+          <p>
+            {{
+              en
+                ? "How well do you know the games you play? Pick your difficulty and solve each game once a week; your points count towards badges and your rank."
+                : "Oynadığın oyunları ne kadar biliyorsun? Zorluğunu seç, her oyunu haftada bir kez çöz; puanların rozetine ve sıralamana yansısın."
+            }}
+          </p>
+          <NuxtLink v-if="isOwner" to="/dashboard/quiz-sorulari" class="qh__admin">
+            <v-icon icon="mdi-cog-outline" size="17" /> {{ en ? "Manage quizzes" : "Quizleri yönet" }}
+          </NuxtLink>
+        </div>
+        <p class="qh__score"><strong>{{ me.points }}</strong> {{ en ? "quiz points" : "quiz puanı" }}</p>
+      </div>
+      <ul class="qh__goals">
+        <li v-for="g in goals" :key="g.id">
+          <NuxtLink to="/dashboard/rozetler" class="qh__goal">
+            <BadgeMedal :id="g.id" :t="g.t" :size="44" />
+            <span class="qh__goal-text">
+              <strong>{{ g.name }}</strong>
+              <small>{{ g.desc }}</small>
+              <span class="qh__bar" aria-hidden="true"><span :style="{ width: `${(g.value / g.goal) * 100}%` }" /></span>
+            </span>
+            <b>{{ g.done ? (en ? "Done" : "Tamam") : `${g.value}/${g.goal}` }}</b>
+          </NuxtLink>
+        </li>
+      </ul>
+    </header>
 
     <div v-if="loading && !me" class="qz__state">
       <v-progress-circular indeterminate size="28" width="3" />
@@ -85,7 +130,7 @@ const DEMO = ["A", "B", "C", "D"];
           </li>
           <li>
             <v-icon icon="mdi-star-four-points-outline" size="20" />
-            {{ en ? `Up to ${QUIZ_MAX_POINTS} points per quiz` : `Bir quizden en fazla ${QUIZ_MAX_POINTS} puan` }}
+            {{ en ? `Up to ${quizMax(3)} points per quiz` : `Bir quizden en fazla ${quizMax(3)} puan` }}
           </li>
           <li>
             <v-icon icon="mdi-calendar-week" size="20" />
@@ -118,8 +163,8 @@ const DEMO = ["A", "B", "C", "D"];
         <div v-for="l in QUIZ_LEVELS" :key="l">
           <dt>{{ (en ? QUIZ_LEVEL_NAMES_EN : QUIZ_LEVEL_NAMES)[l] }}</dt>
           <dd>
-            <strong>{{ QUIZ_POINTS[l] }}</strong> {{ en ? "points" : "puan" }}
-            <small>{{ QUIZ_MIX[l] }} {{ en ? "questions" : "soru" }}</small>
+            <strong>{{ quizMax(l) }}</strong> {{ en ? "points" : "puan" }}
+            <small>{{ en ? `${QUIZ_POINTS[l]} per correct answer` : `doğru başına ${QUIZ_POINTS[l]}` }}</small>
           </dd>
         </div>
       </dl>
@@ -140,27 +185,114 @@ const DEMO = ["A", "B", "C", "D"];
   margin: 0 auto;
   padding: 0.35rem 0.25rem 2rem;
 }
-.qz__lead {
-  max-width: 62ch;
-  margin: 0.5rem 0 1.25rem;
-  color: var(--panel-muted, #94a3b8);
+/* ---- Üst bölüm: koyu yüzey iki temada da aynı ---- */
+.qh {
+  --panel-accent: #69f0ae;
+  margin-bottom: 1.25rem;
+  padding: 1.6rem 1.75rem 1.4rem;
+  border: 1px solid rgb(167 139 250 / 0.28);
+  border-radius: 1.4rem;
+  background:
+    radial-gradient(38rem 20rem at 92% 0%, rgb(124 58 237 / 0.38), transparent 70%),
+    #0c1122;
+  color: #f8fafc;
+}
+.qh__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+}
+.qh__text p {
+  max-width: 52ch;
+  margin: 0.5rem 0 0;
+  color: #cbd5e1;
   line-height: 1.5;
 }
-.qz__stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 2rem;
-  margin: 0 0 1.25rem;
+.qh__admin {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.6rem;
+  margin-top: 0.8rem;
+  padding: 0 1rem;
+  border: 1px solid rgb(255 255 255 / 0.2);
+  border-radius: 99px;
+  color: #f8fafc;
+  font-size: 0.86rem;
+  font-weight: 700;
+  text-decoration: none;
 }
-.qz__stats dt {
-  font-size: 0.78rem;
-  color: var(--panel-muted, #94a3b8);
+.qh__admin:hover {
+  border-color: #a78bfa;
 }
-.qz__stats dd {
+.qh__score {
+  flex-shrink: 0;
   margin: 0;
-  font-size: 1.5rem;
-  font-weight: 800;
+  text-align: right;
+  color: #ddd6fe;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+.qh__score strong {
+  display: block;
+  color: #fff;
+  font-size: clamp(2.6rem, 2rem + 2.4vw, 3.8rem);
+  font-weight: 900;
+  line-height: 1;
   font-variant-numeric: tabular-nums;
+}
+.qh__goals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+.qh__goal {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  height: 100%;
+  padding: 0.75rem 0.9rem;
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.06);
+  color: #f8fafc;
+  text-decoration: none;
+  transition: background-color 0.2s ease;
+}
+.qh__goal:hover {
+  background: rgb(255 255 255 / 0.11);
+}
+.qh__goal-text {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.3;
+}
+.qh__goal small {
+  color: #cbd5e1;
+  font-size: 0.8rem;
+}
+.qh__goal b {
+  align-self: flex-start;
+  color: #ddd6fe;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+.qh__bar {
+  height: 0.35rem;
+  margin-top: 0.45rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(255 255 255 / 0.14);
+}
+.qh__bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #a78bfa;
 }
 .qz__state {
   display: grid;
@@ -397,7 +529,38 @@ const DEMO = ["A", "B", "C", "D"];
   padding: 0;
   list-style: none;
 }
+/* Dar ekran: hedefler yana kaydırılır, quizler aşağı itilmez */
+@media (max-width: 860px) {
+  .qh__goals {
+    display: flex;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+  .qh__goals::-webkit-scrollbar {
+    display: none;
+  }
+  .qh__goals > li {
+    flex: 0 0 min(80%, 19rem);
+    scroll-snap-align: start;
+  }
+}
 @media (max-width: 600px) {
+  .qh {
+    padding: 1.2rem 1rem 1rem;
+  }
+  .qh__top {
+    flex-direction: column;
+  }
+  .qh__score {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
+    text-align: left;
+  }
   .qz__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.7rem;

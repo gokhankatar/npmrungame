@@ -9,7 +9,10 @@ import { adminConfig, type AdminConfig, fsList } from "./firestoreAdmin";
 import { type BankQuestion, type QuizBank, readBank, readIndex, updateBank } from "./quizBank";
 import { steamGet, steamHeaderUrl } from "./steamApi";
 
+/** Kendiliğinden quiz hazırlanan oyun sayısı; site sahibinin ekledikleri bunun üstüne gelir */
 export const QUIZ_GAMES_MAX = 10;
+/** Yönetim sayfasında önerilen aday sayısı */
+const TARGETS_KEEP = 30;
 /** Her oyunun soruları haftada bir yenilenir (oyuncunun hakkı da haftalık) */
 const REGENERATE_MS = 7 * 24 * 60 * 60 * 1000;
 /** Hata olursa sonraki turda (cron 6 saatte bir) yeniden denensin */
@@ -56,7 +59,7 @@ async function wiki<T>(params: Record<string, string>): Promise<T> {
 }
 
 /** "Grand Theft Auto V Legacy" → "Grand Theft Auto V" (Wikipedia'daki ad) */
-const cleanName = (name: string) =>
+export const cleanName = (name: string) =>
   name
     .replace(/[™®©]/g, "")
     .replace(/[\s:–—-]+(legacy|enhanced|definitive edition|game of the year edition|goty( edition)?|complete edition|deluxe edition|ultimate edition|director'?s cut|remastered)$/i, "")
@@ -304,7 +307,7 @@ async function generateFor(g: QuizTarget, cfg: AdminConfig): Promise<QuizGenerat
   const now = Date.now();
   const fail = async (error: string): Promise<QuizGenerateResult> => {
     console.warn("[quiz] generate failed", g.appId, error);
-    await updateBank(g.appId, (b) => ({ ...b, name: g.name, header: g.header || b.header, generatedAtMs: now - REGENERATE_MS + RETRY_MS, lastError: error }), cfg);
+    await updateBank(g.appId, (b) => ({ ...b, name: g.name, header: g.header || b.header, generatedAtMs: now - REGENERATE_MS + RETRY_MS, deleted: false, lastError: error }), cfg);
     return { ok: false, game: g.name, error };
   };
   const bank = await readBank(g.appId, cfg);
@@ -324,7 +327,7 @@ async function generateFor(g: QuizTarget, cfg: AdminConfig): Promise<QuizGenerat
     (b) => {
       const fresh = validateQuestions(raw, sources, b.questions, now);
       added = fresh.length;
-      const next = { ...b, name: g.name, header: g.header || b.header, generatedAtMs: now, questions: [...b.questions, ...fresh] };
+      const next = { ...b, name: g.name, header: g.header || b.header, generatedAtMs: now, deleted: false, questions: [...b.questions, ...fresh] };
       return { ...next, questions: trimBank(next), lastError: fresh.length ? "" : "no_valid_question" };
     },
     cfg
@@ -333,23 +336,24 @@ async function generateFor(g: QuizTarget, cfg: AdminConfig): Promise<QuizGenerat
 }
 
 /**
- * targets: aday oyunlar (en çok oynanandan aza). appId verilirse yalnızca o oyun, beklemeden.
+ * targets: aday oyunlar (en çok oynanandan aza). only verilirse yalnızca o oyun, beklemeden.
+ * Kendiliğinden: ilk adaylar + quizi olan oyunlar (site sahibinin ekledikleri); gizlenen ve silinen atlanır.
  * Sıra: hiç üretilmemiş oyun → en eski üretilen.
  */
-export async function runQuizGenerate(targets: QuizTarget[], opts: { appId?: number } = {}): Promise<QuizGenerateResult> {
+export async function runQuizGenerate(targets: QuizTarget[], opts: { only?: QuizTarget } = {}): Promise<QuizGenerateResult> {
   if (!geminiKey()) return { ok: false, skipped: "not_configured" };
   if (!(await cacheSetNx(LOCK_KEY, 70))) return { ok: true, skipped: "locked" };
   const cfg = adminConfig();
   try {
+    if (opts.only) return await generateFor(opts.only, cfg);
     const rows = new Map((await readIndex(cfg, true)).map((r) => [r.appId, r]));
     const now = Date.now();
-    const pick = targets
-      .slice(0, QUIZ_GAMES_MAX)
-      .map((t) => ({ t, row: rows.get(t.appId) }))
-      .filter(({ t, row }) =>
-        opts.appId
-          ? t.appId === opts.appId
-          : !row || (now - row.generatedAtMs >= REGENERATE_MS && row.pending < PENDING_MAX)
+    const top = targets.slice(0, QUIZ_GAMES_MAX);
+    const extra = [...rows.values()].filter((r) => r.name && !top.some((t) => t.appId === r.appId));
+    const pick = [...top, ...extra]
+      .map(({ appId, name, header }) => ({ t: { appId, name, header }, row: rows.get(appId) }))
+      .filter(({ row }) =>
+        !row || (!row.hidden && !row.deleted && now - row.generatedAtMs >= REGENERATE_MS && row.pending < PENDING_MAX)
       )
       .sort((a, b) => (a.row?.generatedAtMs || 0) - (b.row?.generatedAtMs || 0))[0];
     if (!pick) return { ok: true, skipped: "not_due" };
@@ -361,7 +365,7 @@ export async function runQuizGenerate(targets: QuizTarget[], opts: { appId?: num
 
 // ---------------------------------------------------------------- hangi oyunlar
 
-const TARGETS_KEY = "quiz:targets:v4";
+const TARGETS_KEY = "quiz:targets:v5";
 const TARGETS_TTL = 24 * 60 * 60;
 const STORE_TTL = 30 * 24 * 60 * 60;
 /** Mağazaya en fazla bu kadar aday sorulur (Steam sınırı: 5 dakikada ~200 istek) */
@@ -459,7 +463,7 @@ export async function quizTargets(): Promise<QuizTarget[]> {
   }
   const list: QuizTarget[] = found
     .sort((a, b) => b.score - a.score)
-    .slice(0, QUIZ_GAMES_MAX)
+    .slice(0, TARGETS_KEEP)
     .map(({ score: _, ...t }) => t);
   if (list.length) await cacheSet(TARGETS_KEY, list, failed ? 10 * 60 : TARGETS_TTL);
   return list;

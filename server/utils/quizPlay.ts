@@ -7,13 +7,16 @@
  */
 import { randomInt } from "node:crypto";
 import {
+  asLevel,
+  openLevels,
   QUIZ_LENGTH,
   QUIZ_LEVELS,
-  QUIZ_MIX,
   QUIZ_POINTS,
   QUIZ_SECONDS,
   type QuizAnswerReply,
+  quizMix,
   type QuizGameCard,
+  type QuizLevel,
   type QuizMe,
   type QuizProgress,
   type QuizQuestionView,
@@ -22,9 +25,10 @@ import {
   weekNo,
 } from "~/utils/quiz";
 import { computeBadgesForUser } from "./badgeCron";
-import { cacheDel, cacheGet, cacheSet, cacheSetNx } from "./cache";
+import { cacheDel, cacheDelPrefix, cacheGet, cacheSet, cacheSetNx } from "./cache";
 import { adminConfig, fsCommit, fsGet, fsGetMeta, type WriteOp } from "./firestoreAdmin";
 import { type BankQuestion, isConflict, isPlayable, readBank, readIndex } from "./quizBank";
+import { rankDirtyOp } from "./rankDirty";
 
 /** Ağ gecikmesi payı */
 const GRACE_MS = 3_000;
@@ -37,7 +41,10 @@ const attemptsPath = (id: string) => `quiz_attempts/${id}`;
 const playerPath = (uid: string) => `quiz_players/${uid}`;
 const sessionKey = (id: string) => `quiz:session:v1:${id}`;
 /** Hafta anahtarda: pazartesi 00:00'da eski liste gösterilmesin */
-const meKey = (uid: string) => `quiz:me:v2:${weekNo()}:${uid}`;
+const ME_PREFIX = "quiz:me:v3:";
+const meKey = (uid: string) => `${ME_PREFIX}${weekNo()}:${uid}`;
+/** Quiz listesi değişti (onay, gizleme, silme): herkes yeni listeyi görsün */
+export const clearQuizLists = () => cacheDelPrefix(ME_PREFIX);
 
 type Session = {
   id: string;
@@ -45,6 +52,8 @@ type Session = {
   appId: number;
   name: string;
   header: string;
+  /** Oyuncunun seçtiği zorluk (eski oturumlarda yok → orta) */
+  level?: QuizLevel;
   questions: BankQuestion[];
   index: number;
   /** Geçerli soru ne zaman gösterildi (0: henüz gösterilmedi) */
@@ -59,7 +68,7 @@ type PlayerDoc = {
   played: number;
   perfect: number;
   seen: Record<string, string[]>;
-  last: Record<string, { w: number; done: boolean; p: number; c: number }>;
+  last: Record<string, { w: number; done: boolean; p: number; c: number; l?: QuizLevel }>;
 };
 
 const fail = (statusCode: number, statusMessage: string) => createError({ statusCode, statusMessage });
@@ -88,16 +97,17 @@ function shuffleOptions(q: BankQuestion): BankQuestion {
   return { ...q, options: order.map((i) => q.options[i]!), answer: order.indexOf(q.answer) };
 }
 
-/** Görülmemiş onaylı sorulardan QUIZ_MIX kadar (3 kolay + 3 orta + 2 zor); yetmiyorsa null */
-export function pickQuestions(questions: BankQuestion[], seen: string[]): BankQuestion[] | null {
+/** Onaylı ve bu oyuncunun görmediği sorular, seviyeye göre */
+export function unseenByLevel(questions: BankQuestion[], seen: string[]): BankQuestion[][] {
   const used = new Set(seen);
-  const out: BankQuestion[] = [];
-  for (const l of QUIZ_LEVELS) {
-    const pool = questions.filter((q) => q.status === "approved" && q.level === l && !used.has(q.id));
-    if (pool.length < QUIZ_MIX[l]) return null;
-    out.push(...shuffle(pool).slice(0, QUIZ_MIX[l]).map(shuffleOptions));
-  }
-  return out;
+  return QUIZ_LEVELS.map((l) => questions.filter((q) => q.status === "approved" && q.level === l && !used.has(q.id)));
+}
+
+/** Seçilen zorluğun 8 sorusu, kolaydan zora; yetmiyorsa null */
+export function pickQuestions(questions: BankQuestion[], seen: string[], level: QuizLevel): BankQuestion[] | null {
+  const pools = unseenByLevel(questions, seen);
+  const mix = quizMix(pools.map((p) => p.length), level);
+  return mix && pools.flatMap((p, i) => shuffle(p).slice(0, mix[i]).map(shuffleOptions));
 }
 
 const progressOf = (s: Session): QuizProgress => ({
@@ -105,6 +115,7 @@ const progressOf = (s: Session): QuizProgress => ({
   appId: s.appId,
   name: s.name,
   header: s.header,
+  level: asLevel(s.level),
   index: s.index,
   total: s.questions.length,
   points: s.points,
@@ -133,7 +144,7 @@ async function loadSession(uid: string, attemptId: string): Promise<Session> {
 
 // ---------------------------------------------------------------- başlat / sürdür
 
-export async function startQuiz(uid: string, appId: number): Promise<QuizProgress> {
+export async function startQuiz(uid: string, appId: number, wanted: QuizLevel): Promise<QuizProgress> {
   const cfg = adminConfig();
   const week = weekNo();
   const id = `${uid}_${appId}_${week}`;
@@ -149,8 +160,10 @@ export async function startQuiz(uid: string, appId: number): Promise<QuizProgres
 
     const old = await fsGet(attemptsPath(id), cfg);
     if (old) {
+      // Hakkını kullandığı zorluk sabittir, sonradan değişmez
+      const level = asLevel(old.level);
       if (old.finishedAtMs) {
-        const s: Session = { ...base, questions: [], points: Number(old.points) || 0, marks: old.marks || [], result: null };
+        const s: Session = { ...base, level, questions: [], points: Number(old.points) || 0, marks: old.marks || [], result: null };
         s.index = s.marks.length;
         s.result = resultOf(s, (old.sources as QuizResult["sources"]) || [], []);
         return { ...progressOf(s), total: QUIZ_LENGTH };
@@ -159,27 +172,30 @@ export async function startQuiz(uid: string, appId: number): Promise<QuizProgres
       const byId = new Map(bank.questions.map((q) => [q.id, q]));
       const qs = ((old.questionIds as string[]) || []).map((q) => byId.get(q)).filter((q): q is BankQuestion => !!q);
       if (qs.length !== QUIZ_LENGTH) throw fail(409, "no_new_questions");
-      const s: Session = { ...base, questions: qs.map(shuffleOptions), result: null };
+      const s: Session = { ...base, level, questions: qs.map(shuffleOptions), result: null };
       await saveSession(s);
       return progressOf(s);
     }
+
+    // Başlamış quiz yukarıda sürer; gizlenen ya da silinen quize yenisi açılmaz
+    if (bank.hidden || bank.deleted) throw fail(404, "no_quiz");
 
     for (let attempt = 0; ; attempt++) {
       const meta = await fsGetMeta(playerPath(uid), cfg);
       const player = toPlayer(meta?.data);
       const key = String(appId);
-      const questions = pickQuestions(bank.questions, player.seen[key] || []);
+      const questions = pickQuestions(bank.questions, player.seen[key] || [], wanted);
       if (!questions) throw fail(409, "no_new_questions");
       const ids = questions.map((q) => q.id);
       player.seen[key] = [...(player.seen[key] || []), ...ids];
-      player.last[key] = { w: week, done: false, p: 0, c: 0 };
+      player.last[key] = { w: week, done: false, p: 0, c: 0, l: wanted };
       try {
         await fsCommit(
           [
             {
               type: "set",
               path: attemptsPath(id),
-              data: { uid, appId, week, questionIds: ids, startedAtMs: Date.now() },
+              data: { uid, appId, week, level: wanted, questionIds: ids, startedAtMs: Date.now() },
               mustNotExist: true,
             },
             playerOp(uid, player, meta?.updateTime),
@@ -190,7 +206,7 @@ export async function startQuiz(uid: string, appId: number): Promise<QuizProgres
         if (isConflict(e) && attempt < 3) continue;
         throw e;
       }
-      const s: Session = { ...base, questions, result: null };
+      const s: Session = { ...base, level: wanted, questions, result: null };
       await saveSession(s);
       await cacheDel(meKey(uid));
       return progressOf(s);
@@ -223,8 +239,8 @@ export async function nextQuestion(uid: string, attemptId: string): Promise<Quiz
       index: s.index,
       text: q.text,
       options: q.options,
-      level: q.level,
-      points: QUIZ_POINTS[q.level],
+      level: asLevel(s.level),
+      points: QUIZ_POINTS[asLevel(s.level)],
       remainingMs: Math.max(0, s.servedAt + QUIZ_SECONDS * 1000 - Date.now()),
     };
   });
@@ -243,7 +259,7 @@ export async function answerQuestion(
     if (!q || index !== s.index || !s.servedAt) throw fail(409, "out_of_order");
     const timedOut = Date.now() - s.servedAt > QUIZ_SECONDS * 1000 + GRACE_MS;
     const correct = !timedOut && choice === q.answer;
-    const gained = correct ? QUIZ_POINTS[q.level] : 0;
+    const gained = correct ? QUIZ_POINTS[asLevel(s.level)] : 0;
     s.points += gained;
     s.marks.push(correct);
     s.index += 1;
@@ -284,7 +300,7 @@ async function finish(s: Session) {
     player.played += 1;
     if (r.perfect) player.perfect += 1;
     const week = Number(a.data.week);
-    player.last[String(s.appId)] = { w: week, done: true, p: r.points, c: r.correct };
+    player.last[String(s.appId)] = { w: week, done: true, p: r.points, c: r.correct, l: asLevel(s.level) };
     try {
       await fsCommit(
         [
@@ -295,6 +311,8 @@ async function finish(s: Session) {
             ifUpdateTime: a.updateTime,
           },
           playerOp(s.uid, player, p?.updateTime),
+          // Sıralama puanı bir sonraki turda (en geç 15 dk) yeniden hesaplanır
+          rankDirtyOp(s.uid, "quiz"),
         ],
         cfg
       );
@@ -342,10 +360,13 @@ export async function quizMe(uid: string): Promise<QuizMe> {
       const k = String(g.appId);
       const last = player.last[k];
       let state: QuizState = "ready";
+      let open: QuizLevel[] = [];
       if (last?.w === week) state = last.done ? "done" : "resume";
-      else if (player.seen[k]?.length) {
-        const bank = await readBank(g.appId, cfg);
-        if (!bank || !pickQuestions(bank.questions, player.seen[k]!)) state = "soon";
+      else {
+        const seen = player.seen[k] || [];
+        const bank = seen.length ? await readBank(g.appId, cfg) : null;
+        open = openLevels(seen.length ? unseenByLevel(bank?.questions || [], seen).map((p) => p.length) : g.approved);
+        if (!open.length) state = "soon";
       }
       const o = owned.get(g.appId);
       const hours = Math.round((o?.playtimeForeverMin || 0) / 60);
@@ -357,6 +378,8 @@ export async function quizMe(uid: string): Promise<QuizMe> {
         hours: hours >= MIN_HOURS ? hours : 0,
         recent: (o?.playtime2WeeksMin || 0) > 0,
         state,
+        open,
+        level: asLevel(last?.l),
         points: state === "done" ? last!.p : 0,
         correct: state === "done" ? last!.c : 0,
       };

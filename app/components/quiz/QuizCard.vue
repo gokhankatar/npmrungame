@@ -1,7 +1,15 @@
 <script setup lang="ts">
 /** Dikey quiz kartı: Quizler sayfası ve Keşfet kullanır. */
 import { NuxtLink } from "#components";
-import { QUIZ_COUNTDOWN_MS, QUIZ_LENGTH, QUIZ_MAX_POINTS, type QuizGameCard, type QuizState } from "~/utils/quiz";
+import {
+  QUIZ_COUNTDOWN_MS,
+  QUIZ_LENGTH,
+  QUIZ_LEVEL_NAMES,
+  QUIZ_LEVEL_NAMES_EN,
+  quizMax,
+  type QuizGameCard,
+  type QuizState,
+} from "~/utils/quiz";
 
 const props = defineProps<{
   game: QuizGameCard;
@@ -22,6 +30,18 @@ const counting = computed(() => !!props.left && (props.game.state === "ready" ||
 const clock = computed(() => {
   const s = Math.ceil((props.left || 0) / 1000);
   return `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+});
+
+/** Başladıysa seçtiği zorluk; başlamadıysa alabileceği en yüksek puan (zorluk girişte seçilir) */
+const started = computed(() => props.game.state === "done" || props.game.state === "resume");
+const chip = computed(() => {
+  if (!started.value) {
+    const top = quizMax(props.game.open.at(-1) || 2);
+    return en.value ? `Up to ${top} pts` : `${top} puana kadar`;
+  }
+  const name = (en.value ? QUIZ_LEVEL_NAMES_EN : QUIZ_LEVEL_NAMES)[props.game.level];
+  const max = quizMax(props.game.level);
+  return props.game.state === "done" ? `${name} · ${props.game.points}/${max}` : `${name} · ${max} ${en.value ? "pts" : "puan"}`;
 });
 
 const CTA: Record<QuizState, [string, string]> = {
@@ -50,9 +70,9 @@ const CTA: Record<QuizState, [string, string]> = {
       @error="broken.push(cover)"
     />
     <span v-else class="qcard__img qcard__img--none"><v-icon icon="mdi-gamepad-variant-outline" size="40" /></span>
-    <span class="qcard__points">
+    <span v-if="game.state !== 'soon'" class="qcard__points" :class="started && `qcard__points--${game.level}`">
       <v-icon :icon="game.state === 'done' ? 'mdi-check-bold' : 'mdi-star-four-points'" size="13" />
-      {{ game.state === "done" ? `${game.points}/${QUIZ_MAX_POINTS}` : QUIZ_MAX_POINTS }} {{ en ? "points" : "puan" }}
+      {{ chip }}
     </span>
     <span class="qcard__body">
       <strong>{{ game.name }}</strong>
@@ -140,8 +160,14 @@ a.qcard:hover .qcard__img {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
-.qcard--done .qcard__points {
+.qcard__points--1 {
   color: #6ee7b7;
+}
+.qcard__points--2 {
+  color: #fcd34d;
+}
+.qcard__points--3 {
+  color: #fda4af;
 }
 .qcard__body {
   position: relative;

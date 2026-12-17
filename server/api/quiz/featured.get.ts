@@ -1,6 +1,6 @@
 import { firestoreAdminConfigured } from "../../utils/firestoreAdmin";
 import { isPlayable, readIndex } from "../../utils/quizBank";
-import type { QuizFeatured } from "~/utils/quiz";
+import { openLevels, type QuizFeatured } from "~/utils/quiz";
 
 const FEATURED = 5;
 
@@ -9,11 +9,11 @@ export default defineEventHandler(async (event): Promise<QuizFeatured> => {
   if (!firestoreAdminConfigured()) return { total: 0, games: [] };
   try {
     const list = (await readIndex()).filter(isPlayable).sort((a, b) => b.generatedAtMs - a.generatedAtMs);
-    setHeader(event, "Cache-Control", "public, max-age=60, s-maxage=600, stale-while-revalidate=3600");
+    setHeader(event, "Cache-Control", "public, max-age=60, s-maxage=60, stale-while-revalidate=300");
     return {
       total: list.length,
-      games: list.slice(0, FEATURED).map(({ appId, name, header, poster }) => ({
-        appId, name, header, poster, hours: 0, recent: false, state: "ready", points: 0, correct: 0,
+      games: list.slice(0, FEATURED).map(({ appId, name, header, poster, approved }) => ({
+        appId, name, header, poster, hours: 0, recent: false, state: "ready", open: openLevels(approved), level: 2, points: 0, correct: 0,
       })),
     };
   } catch (e: any) {

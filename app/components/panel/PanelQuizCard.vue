@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Özet: "bu oyunda kendine güveniyor musun?" daveti. Oynanabilir quiz yoksa hiçbir şey çizilmez. */
-import { QUIZ_LENGTH, QUIZ_MAX_POINTS } from "~/utils/quiz";
+import { QUIZ_LENGTH, quizMax } from "~/utils/quiz";
 
 const { locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
@@ -8,6 +8,9 @@ const { me, loadMe } = useQuiz();
 
 const open = computed(() => (me.value?.games || []).filter((g) => g.state === "ready" || g.state === "resume"));
 const game = computed(() => open.value[0] || null);
+
+/** Yarım kalanda seçtiği zorluğun, yenisinde alabileceği en yüksek puan */
+const max = computed(() => quizMax((game.value?.state === "resume" ? game.value.level : game.value?.open.at(-1)) || 2));
 
 const lead = computed(() => {
   const g = game.value;
@@ -31,7 +34,7 @@ onMounted(() => void loadMe().catch(() => {}));
     <div class="pqc__copy">
       <p class="pqc__eyebrow">
         <v-icon icon="mdi-head-question-outline" size="15" />
-        {{ en ? `${QUIZ_MAX_POINTS}-point quiz` : `${QUIZ_MAX_POINTS} puanlık quiz` }} ·
+        {{ en ? `Quiz worth up to ${max} points` : `${max} puana kadar quiz` }} ·
         {{ QUIZ_LENGTH }} {{ en ? "questions" : "soru" }}
       </p>
       <h2 class="pqc__title">{{ game.name }}</h2>

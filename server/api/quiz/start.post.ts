@@ -1,11 +1,12 @@
 import { parseAppId } from "../../utils/quizBank";
 import { quizHandler } from "../../utils/quizHttp";
+import { asLevel } from "~/utils/quiz";
 import { startQuiz } from "../../utils/quizPlay";
 
-/** POST /api/quiz/start { appId } — haftalık denemeyi başlatır ya da kaldığı yerden sürdürür */
+/** POST /api/quiz/start { appId, level } — haftalık denemeyi seçilen zorlukta başlatır ya da kaldığı yerden sürdürür */
 export default defineEventHandler((event) =>
   quizHandler(event, async (uid) => {
     const body = await readBody(event);
-    return startQuiz(uid, parseAppId(body?.appId));
+    return startQuiz(uid, parseAppId(body?.appId), asLevel(body?.level));
   })
 );

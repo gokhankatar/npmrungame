@@ -2,14 +2,14 @@ import { cached } from "../../utils/cache";
 import { adminConfig, fsGet, fsList } from "../../utils/firestoreAdmin";
 import { readIndex } from "../../utils/quizBank";
 import { quizHandler } from "../../utils/quizHttp";
-import type { QuizScoreRow } from "~/utils/quiz";
+import { asLevel, type QuizScoreRow } from "~/utils/quiz";
 
 const LIMIT = 200;
 
 async function build(): Promise<QuizScoreRow[]> {
   const cfg = adminConfig();
   const [attempts, index] = await Promise.all([
-    fsList("quiz_attempts", ["uid", "appId", "points", "correct", "finishedAtMs"], cfg),
+    fsList("quiz_attempts", ["uid", "appId", "points", "correct", "finishedAtMs", "level"], cfg),
     readIndex(cfg),
   ]);
   const done = attempts
@@ -34,6 +34,7 @@ async function build(): Promise<QuizScoreRow[]> {
       photo: String(u?.avatarUrl || u?.photoURL || "") || null,
       appId: Number(d.appId),
       game: games.get(Number(d.appId)) || "Oyun",
+      level: asLevel(d.level),
       points: Number(d.points) || 0,
       correct: Number(d.correct) || 0,
       atMs: Number(d.finishedAtMs),
@@ -43,5 +44,5 @@ async function build(): Promise<QuizScoreRow[]> {
 
 /** GET /api/admin/quiz-results — kim hangi quizden kaç puan aldı, en yeni üstte (yalnızca site sahibi) */
 export default defineEventHandler((event) =>
-  quizHandler(event, async () => ({ rows: (await cached("quiz:results:v1", 60, build)).data }), { owner: true })
+  quizHandler(event, async () => ({ rows: (await cached("quiz:results:v2", 60, build)).data }), { owner: true })
 );

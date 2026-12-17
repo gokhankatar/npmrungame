@@ -3,7 +3,7 @@
  * Okuma Redis'ten yapılır; Firestore'a yalnızca önbellek boşken gidilir.
  * Bu koleksiyonlara istemci erişemez (firestore.rules'ta tanımlı değiller → kapalı).
  */
-import { QUIZ_LEVELS, QUIZ_MIX, type QuizLevel, type QuizSource } from "~/utils/quiz";
+import { openLevels, QUIZ_LEVELS, type QuizLevel, type QuizSource } from "~/utils/quiz";
 import { cacheDel, cacheGet, cacheSet, cached } from "./cache";
 import {
   adminConfig,
@@ -35,6 +35,10 @@ export type QuizBank = {
   header: string;
   questions: BankQuestion[];
   generatedAtMs: number;
+  /** Site sahibi gizledi: sorular durur, kart görünmez */
+  hidden: boolean;
+  /** Site sahibi sildi: sorular gitti; kayıt, otomatik üretim geri getirmesin diye durur */
+  deleted: boolean;
 };
 
 export type QuizIndexRow = {
@@ -48,11 +52,13 @@ export type QuizIndexRow = {
   pending: number;
   generatedAtMs: number;
   lastError: string;
+  hidden: boolean;
+  deleted: boolean;
 };
 
 const COLL = "quiz_games";
-const INDEX_KEY = "quiz:index:v2";
-const bankKey = (appId: number) => `quiz:bank:v2:${appId}`;
+const INDEX_KEY = "quiz:index:v3";
+const bankKey = (appId: number) => `quiz:bank:v3:${appId}`;
 const INDEX_TTL = 30 * 60;
 const BANK_TTL = 24 * 60 * 60;
 
@@ -71,11 +77,13 @@ function toBank(appId: number, d: Record<string, any>): QuizBank {
     header: String(d.header || ""),
     questions: Array.isArray(d.questions) ? (d.questions as BankQuestion[]) : [],
     generatedAtMs: Number(d.generatedAtMs) || 0,
+    hidden: d.hidden === true,
+    deleted: d.deleted === true,
   };
 }
 
 /** Yeni oyunların görsel adresi tahmin edilemez (içinde hash var) → Steam'den sorulur, 1 gün saklanır */
-async function steamArt(appIds: number[]): Promise<Map<number, SteamArt>> {
+export async function steamArt(appIds: number[]): Promise<Map<number, SteamArt>> {
   const key = (id: number) => `quiz:art:v1:${id}`;
   const hits = await Promise.all(appIds.map((id) => cacheGet<SteamArt>(key(id))));
   const art = new Map<number, SteamArt>();
@@ -95,7 +103,7 @@ export async function readIndex(cfg = adminConfig(), fresh = false): Promise<Qui
     async () => {
       const rows = await fsList(
         COLL,
-        ["name", "header", "approved", "pending", "generatedAtMs", "lastError"],
+        ["name", "header", "approved", "pending", "generatedAtMs", "lastError", "hidden", "deleted"],
         cfg
       );
       const list = rows.map(({ id, data: d }) => ({
@@ -106,6 +114,8 @@ export async function readIndex(cfg = adminConfig(), fresh = false): Promise<Qui
         pending: Number(d.pending) || 0,
         generatedAtMs: Number(d.generatedAtMs) || 0,
         lastError: String(d.lastError || ""),
+        hidden: d.hidden === true,
+        deleted: d.deleted === true,
       }));
       const art = await steamArt(list.map((g) => g.appId));
       return list.map((g) => ({
@@ -120,7 +130,9 @@ export async function readIndex(cfg = adminConfig(), fresh = false): Promise<Qui
 }
 
 export const isPlayable = (r: QuizIndexRow) =>
-  QUIZ_LEVELS.every((l, i) => (r.approved[i] || 0) >= QUIZ_MIX[l]);
+  !r.hidden &&
+  !r.deleted &&
+  openLevels(r.approved).length > 0;
 
 export async function readBank(appId: number, cfg = adminConfig()): Promise<QuizBank | null> {
   const { data } = await cached(bankKey(appId), BANK_TTL, async () => {
@@ -164,6 +176,8 @@ export async function updateBank(
               approved,
               pending: next.questions.filter((q) => q.status === "pending").length,
               lastError: next.lastError || "",
+              hidden: next.hidden,
+              deleted: next.deleted,
             },
             ...(m ? { ifUpdateTime: m.updateTime } : { mustNotExist: true }),
           },

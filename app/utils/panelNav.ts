@@ -100,7 +100,7 @@ export const panelNavItems: PanelNavItem[] = [
     ],
   },
   {
-    title: "Quiz ve rozetler",
+    title: "Aktiviteler",
     titleKey: "panel.nav.rewards",
     icon: "mdi-medal-outline",
     children: [
@@ -218,7 +218,7 @@ export const panelNavItems: PanelNavItem[] = [
         ownerOnly: true,
       },
       {
-        title: "Quiz soruları",
+        title: "Quiz yönetimi",
         titleKey: "panel.nav.quizAdmin",
         to: "/dashboard/quiz-sorulari",
         icon: "mdi-head-question-outline",

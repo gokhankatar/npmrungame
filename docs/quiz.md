@@ -1,13 +1,20 @@
 # Oyun quizleri
 
-Oyuncuların saat harcadığı ve başarım kazandığı, yeni ve ana akım 10 oyun için Türkçe quiz: 8 soru, 120 puan, soru başına 20 sn, oyun başına haftada 1 deneme.
+Oyuncuların saat harcadığı ve başarım kazandığı, yeni ve ana akım 10 oyun + site sahibinin ekledikleri için Türkçe quiz: 8 soru, soru başına 20 sn, oyun başına haftada 1 deneme.
+
+Zorluğu oyuncu seçer: Kolay 80, Orta 120, Zor 160 puan (doğru başına 10 / 15 / 20). Tam puan hatasız bitince alınır; yanlış ya da yarım quiz hiçbir şey eksiltmez.
 
 ## Akış
 
 1. **Üretim** `POST /api/cron/quiz-generate` (QStash, 6 saatte bir). Her çağrı en fazla **1 oyun + 1 Gemini isteği**. Her oyunun soruları haftada bir yenilenir; sırası gelen yoksa istek atılmaz; hata olursa sonraki turda denenir. Kaynak: Wikipedia (CC BY-SA) + açıklaması olan Steam başarımları.
 2. **Süzme** Kaynakta birebir geçmeyen alıntıya dayanan, biçimi bozuk veya tekrar eden sorular atılır.
-3. **Onay** Yönetim → Quiz soruları. Onaylanmayan soru yayına çıkmaz. Oyun, 3 kolay + 3 orta + 2 zor onaylı soruyla açılır.
+3. **Onay** Yönetim → Quiz yönetimi. Onaylanmayan soru yayına çıkmaz. Bir zorluk, o seviyeden en az 2 ve toplam 8 uygun soru varsa açılır; eksik sorular en yakın seviyeden tamamlanır (`quizMix`).
 4. **Oynama** Doğru cevap, süre ve puan sunucudadır. Bir oyuncuya aynı soru ikinci kez gelmez.
+5. **Yansıma** Quiz bitince rozetler hemen, sıralama puanı (`3 × √toplam quiz puanı`) `rank_dirty` işaretiyle bir sonraki sıralama turunda (≤ 15 dk) güncellenir.
+
+### Site sahibinin kontrolü
+
+Quiz yönetimi: Steam'de arayıp en fazla 5 oyun seçerek üretme (sırayla, oyun başına 1 istek), ek soru üretme, gizleme / gösterme, silme. Silme tüm soruları kaldırır, belge `deleted: true` olarak kalır (otomatik üretim geri getirmesin, sonuçlarda oyun adı görünsün). Gizli ve silinmiş oyuna cron soru üretmez.
 
 ### Oyun seçimi
 

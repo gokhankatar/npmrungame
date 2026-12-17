@@ -5,6 +5,7 @@
  *   1. Platin  — tüm zamanlar, tüm platformlar (PSN platin + Steam/Xbox/Epic %100 oyun)
  *   2. Saat    — tüm platformlardaki toplam oynama süresi, azalan artış (√)
  *   3. Çeşitlilik — aktif platform sayısı + oyun sayısı (√) + başarımlar (√)
+ *   4. Quiz    — oyun quizlerinden toplanan puan (√); yalnızca ekler, düşürmez
  *
  * Saat ve başarımda karekök: çok oynamak / çok başarım hep puan getirir ama
  * yavaşlayarak — platin her zaman en belirleyici kalem olarak kalır.
@@ -35,6 +36,8 @@ export const RANK_WEIGHTS = {
   achGold: 4,
   achSilver: 2,
   achBronze: 1,
+  /** Quiz puanı = quizCoef × √(toplam quiz puanı) (100 → 30, 1000 → 95) */
+  quizCoef: 3,
   /** Eski (0–100) kart puanı için geçici tahmin katsayısı */
   legacyFactor: 10,
 } as const;
@@ -58,6 +61,8 @@ export type RankStats = {
   games: number;
   /** Oyun oynanmış platform sayısı (0…5) */
   platforms: number;
+  /** Oyun quizlerinden toplanan puan */
+  quiz?: number;
 };
 
 export type RankBreakdown = {
@@ -68,6 +73,7 @@ export type RankBreakdown = {
   achievementPts: number;
   /** platformPts + gamesPts + achievementPts */
   diversityPts: number;
+  quizPts: number;
   total: number;
   /** Ham başarım sayısı (altın + gümüş + bronz) */
   achievementCount: number;
@@ -93,7 +99,8 @@ export function computeRankBreakdown(stats: Partial<RankStats>): RankBreakdown {
     num(stats.bronze) * W.achBronze;
   const achievementPts = W.achCoef * Math.sqrt(achievementWeighted);
   const diversityPts = platformPts + gamesPts + achievementPts;
-  const total = Math.round(platinumPts + hoursPts + diversityPts);
+  const quizPts = W.quizCoef * Math.sqrt(num(stats.quiz));
+  const total = Math.round(platinumPts + hoursPts + diversityPts + quizPts);
   return {
     platinumPts: Math.round(platinumPts),
     hoursPts: Math.round(hoursPts),
@@ -101,6 +108,7 @@ export function computeRankBreakdown(stats: Partial<RankStats>): RankBreakdown {
     gamesPts: Math.round(gamesPts),
     achievementPts: Math.round(achievementPts),
     diversityPts: Math.round(diversityPts),
+    quizPts: Math.round(quizPts),
     total,
     achievementCount: num(stats.gold) + num(stats.silver) + num(stats.bronze),
     achievementWeighted,

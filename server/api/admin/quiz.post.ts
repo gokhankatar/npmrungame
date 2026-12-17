@@ -1,11 +1,14 @@
-import { parseAppId, updateBank } from "../../utils/quizBank";
-import { quizTargets, runQuizGenerate } from "../../utils/quizGenerate";
+import { parseAppId, readIndex, updateBank } from "../../utils/quizBank";
+import { cleanName, runQuizGenerate } from "../../utils/quizGenerate";
 import { quizHandler } from "../../utils/quizHttp";
+import { clearQuizLists } from "../../utils/quizPlay";
+import { steamHeaderUrl } from "../../utils/steamApi";
 
 /**
  * POST /api/admin/quiz (yalnızca site sahibi)
  *  { action: "approve" | "reject", appId, ids: string[] }
- *  { action: "generate", appId }
+ *  { action: "generate", appId, name } — listede olmayan oyun da olabilir
+ *  { action: "show" | "hide" | "delete", appId } — delete tüm soruları kalıcı siler (oyuncu puanları kalır)
  */
 export default defineEventHandler((event) =>
   quizHandler(
@@ -13,15 +16,34 @@ export default defineEventHandler((event) =>
     async () => {
       const body = await readBody(event);
       const appId = parseAppId(body?.appId);
-      if (body?.action === "generate") return runQuizGenerate(await quizTargets(), { appId });
-      if (body?.action !== "approve" && body?.action !== "reject") {
+      const action = String(body?.action || "");
+
+      if (action === "generate") {
+        const row = (await readIndex()).find((r) => r.appId === appId);
+        const name = row?.name || cleanName(String(body?.name || "").slice(0, 120));
+        if (!name) throw createError({ statusCode: 400, statusMessage: "bad_name" });
+        return runQuizGenerate([], { only: { appId, name, header: row?.header || steamHeaderUrl(appId) } });
+      }
+
+      if (action === "show" || action === "hide" || action === "delete") {
+        await updateBank(appId, (b) => {
+          if (!b.name) return null;
+          if (action === "delete") return { ...b, questions: [], hidden: false, deleted: true };
+          return { ...b, hidden: action === "hide" };
+        });
+        await clearQuizLists();
+        return { ok: true };
+      }
+
+      if (action !== "approve" && action !== "reject") {
         throw createError({ statusCode: 400, statusMessage: "bad_action" });
       }
-      const status = body.action === "approve" ? ("approved" as const) : ("rejected" as const);
+      const status = action === "approve" ? ("approved" as const) : ("rejected" as const);
       const ids = new Set((Array.isArray(body.ids) ? body.ids : []).slice(0, 400).map(String));
       const bank = await updateBank(appId, (b) =>
         b.name ? { ...b, questions: b.questions.map((q) => (ids.has(q.id) ? { ...q, status } : q)) } : null
       );
+      await clearQuizLists();
       return { questions: bank?.questions || [] };
     },
     { owner: true }

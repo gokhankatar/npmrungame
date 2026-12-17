@@ -58,6 +58,13 @@ const weights = [
     note: `Altın kupa ${W.achGold}, gümüş ${W.achSilver}, bronz ve Steam / Xbox / Epic başarımı ${W.achBronze} sayılır; toplamın karekökü alınır.`,
     tone: "",
   },
+  {
+    icon: "mdi-head-question-outline",
+    name: "4. Oyun quizleri",
+    value: `${W.quizCoef} × √quiz puanı`,
+    note: `Quizlerden topladığın toplam puan. 100 quiz puanı → ${W.quizCoef * 10}, 1.000 → ${Math.round(W.quizCoef * Math.sqrt(1000))} sıralama puanı. Quiz bitince 15 dakika içinde yansır.`,
+    tone: "",
+  },
 ] as const;
 
 const diversity = [1, 2, 3, 4, 5].map((p) => ({
@@ -187,6 +194,8 @@ const faq = [
           <span>Saat puanı</span>
           <b>+</b>
           <span class="guide__formula-mult">Çeşitlilik puanı</span>
+          <b>+</b>
+          <span>Quiz puanı</span>
         </p>
         <ul>
           <li>
@@ -201,6 +210,10 @@ const faq = [
           <li>
             <strong>3. Sonra çeşitlilik:</strong> kaç platformda, kaç oyun
             oynadığın ve kaç başarım topladığın.
+          </li>
+          <li>
+            <strong>4. Son olarak quizler:</strong> oyun quizlerinden topladığın
+            puan. Yalnızca ekler; kötü geçen ya da yarım kalan quiz puan düşürmez.
           </li>
           <li>
             Her şey <strong>tüm zamanlar</strong> üzerinden; puan yıl başında

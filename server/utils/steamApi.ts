@@ -131,6 +131,36 @@ export async function fetchSteamStoreHeader(
 
 export type SteamArt = { header: string; poster: string };
 
+function artOf(it: Record<string, any>): SteamArt {
+  const a = it.assets || {};
+  const url = (file: unknown) =>
+    file && a.asset_url_format
+      ? `https://shared.akamai.steamstatic.com/store_item_assets/${String(a.asset_url_format).replace("${FILENAME}", String(file))}`
+      : "";
+  return { header: url(a.header), poster: url(a.library_capsule_2x || a.library_capsule) };
+}
+
+export type SteamGameHit = SteamArt & { appId: number; name: string };
+
+/** Oyun adıyla Steam araması (yalnızca oyunlar; DLC ve müzik gelmez) */
+export async function searchSteamGames(term: string, max = 8): Promise<SteamGameHit[]> {
+  const input = {
+    query_name: "search",
+    search_term: term,
+    max_results: max,
+    context: { language: "english", country_code: "TR" },
+    filters: { type_filters: { include_games: true } },
+    data_request: { include_assets: true },
+  };
+  const r = await $fetch<{ response?: { store_items?: Record<string, any>[] } }>(
+    "https://api.steampowered.com/IStoreQueryService/SearchSuggestions/v1/",
+    { query: { input_json: JSON.stringify(input) }, timeout: 8_000, retry: 0 }
+  );
+  return (r?.response?.store_items || [])
+    .filter((it) => it.appid && it.name && !it.type)
+    .map((it) => ({ appId: Number(it.appid), name: String(it.name), ...artOf(it) }));
+}
+
 /**
  * Yatay kapak + dikey poster (hash'li gerçek adresler), 50'şerli.
  * api.steampowered.com kullanır: mağaza adresi sunucuda 403 verebiliyor.
@@ -149,12 +179,7 @@ export async function fetchSteamArt(appIds: number[]): Promise<Map<number, Steam
         { query: { input_json: JSON.stringify(input) }, timeout: 8_000, retry: 0 }
       );
       for (const it of r?.response?.store_items || []) {
-        const a = it.assets || {};
-        const url = (file: unknown) =>
-          file && a.asset_url_format
-            ? `https://shared.akamai.steamstatic.com/store_item_assets/${String(a.asset_url_format).replace("${FILENAME}", String(file))}`
-            : "";
-        out.set(Number(it.appid), { header: url(a.header), poster: url(a.library_capsule_2x || a.library_capsule) });
+        out.set(Number(it.appid), artOf(it));
       }
     } catch {
       /* görsel gelmezse çağıran yedeğini kullanır */

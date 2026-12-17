@@ -9,7 +9,7 @@ import { adminConfig, fsCommit, type AdminConfig, type WriteOp } from "./firesto
  */
 export const RANK_DIRTY_COLL = "rank_dirty";
 
-export type RankDirtyReason = "achievement" | "companion_sync";
+export type RankDirtyReason = "achievement" | "companion_sync" | "quiz";
 
 export function rankDirtyOp(uid: string, reason: RankDirtyReason, now = Date.now()): WriteOp {
   return {

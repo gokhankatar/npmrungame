@@ -71,7 +71,7 @@ type Ctx = {
   /** uid → sıralama kademesi (1..4) */
   rankTier: Map<string, number>;
   /** uid → quiz toplamları */
-  quiz: Map<string, { points: number; perfect: number }>;
+  quiz: Map<string, { points: number; played: number; perfect: number }>;
 };
 
 const num = (v: unknown) => {
@@ -134,6 +134,7 @@ function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: 
     founder: Number.isFinite(created) && created < FOUNDER_BEFORE_MS ? 1 : 0,
     rankTier: ctx.rankTier.get(u.uid) || 0,
     quizPoints: ctx.quiz.get(u.uid)?.points || 0,
+    quizPlayed: ctx.quiz.get(u.uid)?.played || 0,
     quizPerfect: ctx.quiz.get(u.uid)?.perfect || 0,
   };
 }
@@ -247,7 +248,7 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
     fsList("registered_users", USER_FIELDS, cfg),
     fsList("platform_connections", ["uid", "platform", "count"], cfg),
     fsList("user_top10_lists", ["games"], cfg).catch(() => []),
-    fsList("quiz_players", ["points", "perfect"], cfg).catch(() => []),
+    fsList("quiz_players", ["points", "played", "perfect"], cfg).catch(() => []),
   ]);
   const users: UserRow[] = usersRaw.map((r) => ({
     uid: String(r.data.uid || r.id).trim() || r.id,
@@ -257,7 +258,7 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
   res.users = users.length;
 
   const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users), quiz: new Map() };
-  for (const q of quizzes) ctx.quiz.set(q.id, { points: num(q.data.points), perfect: num(q.data.perfect) });
+  for (const q of quizzes) ctx.quiz.set(q.id, { points: num(q.data.points), played: num(q.data.played), perfect: num(q.data.perfect) });
   for (const c of conns) {
     const uid = String(c.data.uid || "");
     const plat = String(c.data.platform || "");
@@ -350,7 +351,7 @@ export async function computeBadgesForUser(
     companion: new Map([[uid, (Number(epic?.count) > 0 ? 1 : 0) + (Number(nintendo?.count) > 0 ? 1 : 0)]]),
     top10: new Map([[uid, Array.isArray(top10?.games) ? top10!.games.length : 0]]),
     rankTier: new Map([[uid, prevTop]]),
-    quiz: new Map([[uid, { points: num(quiz?.points), perfect: num(quiz?.perfect) }]]),
+    quiz: new Map([[uid, { points: num(quiz?.points), played: num(quiz?.played), perfect: num(quiz?.perfect) }]]),
   };
   const counts = await countsFor(uid, cfg);
   const m = metricsFor(u, ctx, counts);
