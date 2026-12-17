@@ -80,10 +80,12 @@ const inputEl = ref<HTMLTextAreaElement | null>(null);
 const extraPeople = reactive<Record<string, Person>>({});
 
 /**
- * Arşiv: registered_users/{ben}/chat_archive/{karşıUid} = { archivedAtMs }.
- * Yalnızca bana özel; arşivden sonra yeni mesaj gelirse sohbet listeye kendiliğinden döner.
+ * Arşiv / sil (bana özel): registered_users/{ben}/chat_archive/{karşıUid} = { archivedAtMs, clearedAtMs }.
+ * Arşiv: o ana kadarki sohbet "Arşiv"e gider. Sil: o ana kadarki mesajlar bende gizlenir, sohbet listeden kalkar.
+ * İkisinde de sonradan yeni mesaj gelirse sohbet listeye kendiliğinden döner.
  */
 const archived = reactive<Record<string, number>>({});
+const cleared = reactive<Record<string, number>>({});
 const archiveOpen = ref(false);
 
 async function loadArchive() {
@@ -93,13 +95,27 @@ async function loadArchive() {
   try {
     const snap = await getDocs(collection(fs, "registered_users", me, "chat_archive"));
     for (const d of snap.docs) {
-      const v = Number((d.data() as Record<string, any>).archivedAtMs || 0);
+      const data = d.data() as Record<string, any>;
+      const v = Number(data.archivedAtMs || 0);
       if (v > 0) archived[d.id] = v;
+      const c = Number(data.clearedAtMs || 0);
+      if (c > 0) cleared[d.id] = c;
     }
   } catch {
     /* sessiz */
   }
 }
+
+function isCleared(uid: string, lastAtMs: number) {
+  const at = cleared[uid];
+  return !!at && lastAtMs <= at;
+}
+
+/** Bende silinen (clearedAtMs öncesi) mesajlar gösterilmez */
+const shownMessages = computed(() => {
+  const at = cleared[activeUid.value] || 0;
+  return at ? messages.value.filter((m) => m.pending || m.createdAtMs > at) : messages.value;
+});
 
 function isArchived(r: { uid: string; lastAtMs: number }) {
   const at = archived[r.uid];
@@ -111,27 +127,87 @@ const activeArchived = computed(() => {
   return !!c && isArchived({ uid: c.otherUid, lastAtMs: c.lastAtMs });
 });
 
-async function toggleArchive() {
+function convLastAt(uid: string) {
+  return conversations.value.find((c) => c.otherUid === uid)?.lastAtMs || 0;
+}
+
+async function toggleArchive(uid = activeUid.value) {
   const fs = firestore();
   const me = meUid.value;
-  const other = activeUid.value;
+  const other = uid;
   if (!fs || !me || !other) return;
   const ref = doc(fs, "registered_users", me, "chat_archive", other);
+  const wasArchived = isArchived({ uid: other, lastAtMs: convLastAt(other) });
   try {
-    if (activeArchived.value) {
+    if (wasArchived) {
       delete archived[other];
-      await deleteDoc(ref);
+      await setDoc(ref, { archivedAtMs: 0 }, { merge: true });
       flash(tx("panel.messages.unarchived"));
     } else {
       const at = Date.now();
       archived[other] = at;
-      await setDoc(ref, { archivedAtMs: at });
+      await setDoc(ref, { archivedAtMs: at }, { merge: true });
       flash(tx("panel.messages.archived"));
-      closeChat();
+      if (activeUid.value === other) closeChat();
     }
   } catch {
     flash(tx("panel.messages.sendFail"));
   }
+}
+
+/** Sohbeti bende sil: geçmiş gizlenir, sohbet listeden kalkar (karşı tarafta durur) */
+async function clearChat(uid = activeUid.value) {
+  const fs = firestore();
+  const me = meUid.value;
+  if (!fs || !me || !uid) return;
+  if (!window.confirm(tx("panel.messages.clearConfirm"))) return;
+  const at = Math.max(Date.now(), convLastAt(uid));
+  cleared[uid] = at;
+  delete archived[uid];
+  try {
+    await setDoc(
+      doc(fs, "registered_users", me, "chat_archive", uid),
+      { clearedAtMs: at, archivedAtMs: 0 },
+      { merge: true }
+    );
+    flash(tx("panel.messages.cleared"));
+    if (activeUid.value === uid) closeChat();
+  } catch {
+    delete cleared[uid];
+    flash(tx("panel.messages.sendFail"));
+  }
+}
+
+/* Listede sohbet menüsü (⋮ / sağ tık) */
+const rowCtx = ref<{ x: number; y: number; uid: string; archived: boolean } | null>(null);
+
+function openRowCtx(e: MouseEvent, r: { uid: string; lastAtMs: number }, fromBtn = false) {
+  let x = e.clientX;
+  let y = e.clientY;
+  if (fromBtn) {
+    const b = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    x = b.right - 180;
+    y = b.bottom + 4;
+  }
+  closeCtx();
+  rowCtx.value = {
+    x: Math.max(8, Math.min(x, window.innerWidth - 188)),
+    y: Math.max(8, Math.min(y, window.innerHeight - 104)),
+    uid: r.uid,
+    archived: isArchived(r),
+  };
+}
+
+function rowArchive() {
+  const uid = rowCtx.value?.uid;
+  rowCtx.value = null;
+  if (uid) void toggleArchive(uid);
+}
+
+function rowClear() {
+  const uid = rowCtx.value?.uid;
+  rowCtx.value = null;
+  if (uid) void clearChat(uid);
 }
 let unsub: Unsubscribe | null = null;
 let listTimer: ReturnType<typeof setInterval> | null = null;
@@ -179,6 +255,7 @@ const rows = computed<ListRow[]>(() => {
   const out: ListRow[] = [];
   const seen = new Set<string>();
   for (const c of conversations.value) {
+    if (isCleared(c.otherUid, c.lastAtMs)) continue;
     seen.add(c.otherUid);
     out.push({
       ...personOf(c.otherUid),
@@ -601,6 +678,7 @@ function ctxDelete() {
 
 function onDocClick(ev: MouseEvent) {
   if (ctx.value) closeCtx();
+  rowCtx.value = null;
   if (!emojiOpen.value) return;
   if (!emojiRoot.value?.contains(ev.target as Node)) emojiOpen.value = false;
 }
@@ -609,6 +687,7 @@ function onDocKey(ev: KeyboardEvent) {
   if (ev.key === "Escape") {
     emojiOpen.value = false;
     closeCtx();
+    rowCtx.value = null;
   }
 }
 
@@ -738,9 +817,13 @@ onUnmounted(() => {
           <p v-if="chatRows.length" class="msg__list-h">
             {{ tx("panel.messages.chats") }}
           </p>
-          <button
+          <div
             v-for="r in chatRows"
             :key="r.uid"
+            class="msg__row-wrap"
+            @contextmenu.prevent="openRowCtx($event, r)"
+          >
+          <button
             type="button"
             class="msg__row"
             :class="{
@@ -762,6 +845,16 @@ onUnmounted(() => {
             </span>
             <span v-if="r.unread" class="msg__dot" aria-hidden="true" />
           </button>
+          <button
+            type="button"
+            class="msg__row-more"
+            :aria-label="tx('panel.messages.more')"
+            :title="tx('panel.messages.more')"
+            @click.stop="openRowCtx($event, r, true)"
+          >
+            <v-icon icon="mdi-dots-vertical" size="18" />
+          </button>
+          </div>
 
           <p v-if="newRows.length" class="msg__list-h">
             {{ tx("panel.messages.friendsStart") }}
@@ -798,9 +891,13 @@ onUnmounted(() => {
               <v-icon :icon="archiveOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="16" class="msg__arch-chev" />
             </button>
             <template v-if="archiveOpen">
-              <button
+              <div
                 v-for="r in archivedRows"
                 :key="r.uid"
+                class="msg__row-wrap"
+                @contextmenu.prevent="openRowCtx($event, r)"
+              >
+              <button
                 type="button"
                 class="msg__row msg__row--arch"
                 :class="{ 'msg__row--active': r.uid === activeUid }"
@@ -818,6 +915,16 @@ onUnmounted(() => {
                   </span>
                 </span>
               </button>
+              <button
+                type="button"
+                class="msg__row-more"
+                :aria-label="tx('panel.messages.more')"
+                :title="tx('panel.messages.more')"
+                @click.stop="openRowCtx($event, r, true)"
+              >
+                <v-icon icon="mdi-dots-vertical" size="18" />
+              </button>
+              </div>
             </template>
           </template>
         </template>
@@ -856,14 +963,24 @@ onUnmounted(() => {
                 <v-icon icon="mdi-account-outline" size="18" />
               </NuxtLink>
               <button
-                v-if="messages.length"
+                v-if="shownMessages.length"
                 type="button"
                 class="msg__icon-btn"
                 :title="activeArchived ? tx('panel.messages.unarchive') : tx('panel.messages.archiveChat')"
                 :aria-label="activeArchived ? tx('panel.messages.unarchive') : tx('panel.messages.archiveChat')"
-                @click="toggleArchive"
+                @click="toggleArchive()"
               >
                 <v-icon :icon="activeArchived ? 'mdi-archive-arrow-up-outline' : 'mdi-archive-arrow-down-outline'" size="18" />
+              </button>
+              <button
+                v-if="shownMessages.length"
+                type="button"
+                class="msg__icon-btn msg__icon-btn--warn"
+                :title="tx('panel.messages.clearChat')"
+                :aria-label="tx('panel.messages.clearChat')"
+                @click="clearChat()"
+              >
+                <v-icon icon="mdi-trash-can-outline" size="18" />
               </button>
               <button
                 type="button"
@@ -884,7 +1001,7 @@ onUnmounted(() => {
             <p v-else-if="threadError" class="msg__state msg__state--err">
               {{ threadError }}
             </p>
-            <div v-else-if="!messages.length" class="msg__hello">
+            <div v-else-if="!shownMessages.length" class="msg__hello">
               <div class="msg__hello-av" aria-hidden="true">
                 <img v-if="active.photo" :src="active.photo" alt="" />
                 <span v-else>{{ active.name.slice(0, 1) }}</span>
@@ -908,7 +1025,7 @@ onUnmounted(() => {
             </div>
             <ul v-else class="msg__bubbles">
               <li
-                v-for="m in messages"
+                v-for="m in shownMessages"
                 :key="m.id"
                 class="msg__bubble"
                 :class="{
@@ -1053,6 +1170,24 @@ onUnmounted(() => {
           </p>
         </template>
       </section>
+    </div>
+
+    <div
+      v-if="rowCtx"
+      class="msg__ctx"
+      role="menu"
+      :style="{ left: `${rowCtx.x}px`, top: `${rowCtx.y}px` }"
+      @click.stop
+      @contextmenu.prevent
+    >
+      <button type="button" role="menuitem" class="msg__ctx-item" @click="rowArchive">
+        <v-icon :icon="rowCtx.archived ? 'mdi-archive-arrow-up-outline' : 'mdi-archive-arrow-down-outline'" size="16" />
+        {{ rowCtx.archived ? tx("panel.messages.unarchive") : tx("panel.messages.archiveChat") }}
+      </button>
+      <button type="button" role="menuitem" class="msg__ctx-item msg__ctx-item--danger" @click="rowClear">
+        <v-icon icon="mdi-trash-can-outline" size="16" />
+        {{ tx("panel.messages.clearChat") }}
+      </button>
     </div>
 
     <p v-if="toast" class="msg__toast" role="status">{{ toast }}</p>
@@ -1507,6 +1642,43 @@ onUnmounted(() => {
 @media (hover: none) {
   .msg__more {
     opacity: 0.75;
+  }
+}
+
+.msg__row-wrap {
+  position: relative;
+}
+
+.msg__row-more {
+  position: absolute;
+  top: 50%;
+  right: 0.35rem;
+  transform: translateY(-50%);
+  display: inline-grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 0;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel-card, #0c1220) 85%, transparent);
+  color: var(--panel-muted, #94a3b8);
+  opacity: 0;
+  cursor: pointer;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.msg__row-wrap:hover .msg__row-more,
+.msg__row-more:focus-visible {
+  opacity: 1;
+}
+
+.msg__row-more:hover {
+  color: var(--panel-text, #e8eef7);
+}
+
+@media (hover: none) {
+  .msg__row-more {
+    opacity: 0.7;
   }
 }
 
