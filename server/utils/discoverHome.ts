@@ -68,6 +68,8 @@ export type DiscoverHomePlayer = {
   privacy: DiscoverPrivacy;
   psnTrophyLevel: number | null;
   psnTrophyTotal: number | null;
+  /** PSN'de son kupa alınan oyun (kart arka planı) */
+  psnLastGame: { name: string; icon: string | null } | null;
   playerCardScore: number | null;
   playerCardGrade: string | null;
   playerCardYear: number | null;
@@ -141,6 +143,7 @@ const USER_FIELDS = [
   "lastAchievement",
   "recentAchievements",
   "livePresence",
+  "psnLastTitle",
 ];
 
 function psnTrophyTotalFrom(raw: unknown): number | null {
@@ -185,6 +188,7 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
     privacy: DiscoverPrivacy;
     psnTrophyLevel: number | null;
     psnTrophyTotal: number | null;
+    psnLastGame: { name: string; icon: string | null } | null;
     playerCardScore: number | null;
     playerCardGrade: string | null;
     playerCardYear: number | null;
@@ -256,6 +260,10 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
     const psnTrophyLevel =
       Number.isFinite(levelRaw) && levelRaw > 0 ? levelRaw : null;
     const psnTrophyTotal = psnTrophyTotalFrom(data.psnEarnedTrophies);
+    const plt = data.psnLastTitle as { name?: string; iconUrl?: string | null } | undefined;
+    const psnLastGame = plt?.name
+      ? { name: String(plt.name), icon: String(plt.iconUrl || "").trim() || null }
+      : null;
 
     const list = parseRecentAchievements(data.recentAchievements).filter(
       (a) => isAchievementFresh(a.unlockedAt, nowMs, FEED_ACH_MAX_AGE_MS)
@@ -287,6 +295,7 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
       privacy,
       psnTrophyLevel,
       psnTrophyTotal,
+      psnLastGame,
       playerCardScore,
       playerCardGrade,
       playerCardYear,
@@ -366,6 +375,7 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
       privacy: priv,
       psnTrophyLevel: showTrophy ? row.psnTrophyLevel : null,
       psnTrophyTotal: showTrophy ? row.psnTrophyTotal : null,
+      psnLastGame: showTrophy ? row.psnLastGame : null,
       playerCardScore: row.playerCardScore,
       playerCardGrade: row.playerCardGrade,
       playerCardYear: row.playerCardYear,

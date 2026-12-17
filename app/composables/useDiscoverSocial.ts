@@ -82,6 +82,7 @@ export type DiscoverPlayer = DiscoverRank & {
   privacy: DiscoverPrivacy;
   psnTrophyLevel: number | null;
   psnTrophyTotal: number | null;
+  psnLastGame?: { name: string; icon: string | null } | null;
   /** Oyuncu skor kartından — Keşfet sıralaması */
   playerCardScore: number | null;
   playerCardGrade: string | null;
@@ -303,6 +304,11 @@ export function useDiscoverSocial() {
       if (p.psnTrophyLevel || p.psnTrophyTotal) {
         const total = p.psnTrophyTotal;
         const g0 = p.completedGames[0];
+        // Arka plan: PlayStation'da alınan son kupanın oyunu; yoksa son bitirilen oyun
+        const lastPsn = [p.lastAchievement, ...(p.recentAchievements || [])].find(
+          (a) => a?.platform === "psn" && !!a.gameIcon
+        );
+        const psnCover = lastPsn?.gameIcon || p.psnLastGame?.icon || null;
         out.push({
           id: `psn-${p.uid}`,
           kind: "psn_level",
@@ -315,8 +321,10 @@ export function useDiscoverSocial() {
           subtitle: p.psnTrophyLevel
             ? `PlayStation · seviye ${p.psnTrophyLevel}`
             : p.psnOnlineId || "PlayStation kupaları",
-          cover: g0?.cover || null,
-          coverCandidates: g0?.coverCandidates || [],
+          cover: psnCover || g0?.cover || null,
+          coverCandidates: psnCover
+            ? [psnCover, ...(g0?.coverCandidates || [])]
+            : g0?.coverCandidates || [],
           level: p.psnTrophyLevel,
           total,
         });

@@ -366,6 +366,20 @@ async function scanPsn(
     psnTokenPatch(titlesRes.refreshed, tokenPatch);
   }
 
+  // Son kupa alınan oyun (Keşfet kartı arka planı) — değiştiyse profile yazılır, ek istek yok
+  {
+    let best: { name: string; iconUrl: string | null; atMs: number } | null = null;
+    for (const t of titlesRes.data?.titles || []) {
+      const at = Date.parse(String(t.lastUpdatedDateTime || ""));
+      if (!Number.isFinite(at) || !t.name) continue;
+      if (!best || at > best.atMs) best = { name: String(t.name).trim(), iconUrl: t.iconUrl || null, atMs: at };
+    }
+    const cur = d.psnLastTitle as { name?: string; atMs?: number } | undefined;
+    if (best && (cur?.name !== best.name || Number(cur?.atMs || 0) !== best.atMs)) {
+      tokenPatch.psnLastTitle = best;
+    }
+  }
+
   // Pencere içinde güncellenen başlıklar — kupa kazanılınca lastUpdatedDateTime değişir
   const titles = (titlesRes.data?.titles || []).filter(
     (t) =>
@@ -582,6 +596,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         "xboxTokenExpiresAt",
         "recentAchievements",
         "lastAchievement",
+        "psnLastTitle",
         // canlı bildirim (liveFriendNotify)
         "livePresence",
         "discoverShowLive",

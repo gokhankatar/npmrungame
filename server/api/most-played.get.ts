@@ -1,4 +1,7 @@
-import { cacheDel, cached, wantsFresh } from "../utils/cache";
+import { cacheDel, cached, cacheSet, wantsFresh } from "../utils/cache";
+
+/** appId → sitede o oyunu (≥1 sa) oynamış görünür oyuncu sayısı; /api/trending okur */
+const SITE_PLAYER_COUNTS_KEY = "most-played:site-counts:v1";
 import {
   firestoreAdminConfigured,
   fsGet,
@@ -201,6 +204,13 @@ async function build(): Promise<MostPlayedPayload> {
       return false;
     }
   };
+
+  // Trend listesine "sitede N kişi oynadı" için tüm oyunların sayısı (ayrı anahtar; sayfa verisini şişirmez)
+  if (playersCounted > 0) {
+    const counts: Record<string, number> = {};
+    for (const [appId, v] of byApp) counts[String(appId)] = v.players.length;
+    await cacheSet(SITE_PLAYER_COUNTS_KEY, counts, 24 * 3600).catch(() => {});
+  }
 
   const top: MostPlayedGame[] = [...byApp.entries()]
     .sort((a, b) => b[1].minutes - a[1].minutes)

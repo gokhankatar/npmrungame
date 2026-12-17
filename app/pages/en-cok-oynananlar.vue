@@ -5,6 +5,8 @@ import {
   buildPageUrl,
 } from "~/utils/siteSeo";
 import store from "~/store/store";
+import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
+import { gamesCollection } from "~/utils/channelOwnerGames";
 
 definePageMeta({
   layout: false,
@@ -138,6 +140,125 @@ onMounted(() => {
   }
 });
 onBeforeUnmount(() => cancelAnimationFrame(liveRaf));
+
+/* ── Dünyada bu hafta: ilk 20 + yükselenler (/api/trending, 1 sa önbellek) ── */
+type TrendGame = {
+  rank: number;
+  lastWeekRank: number;
+  appId: number;
+  name: string;
+  current: number | null;
+  peakToday: number | null;
+  delta: number | null;
+  siteCount?: number;
+  position?: number;
+};
+const { data: trend } = await useFetch<{ top: TrendGame[]; risers: TrendGame[] }>(
+  "/api/trending",
+  { key: "trending", server: true, lazy: true },
+);
+const trendTop = computed(() => trend.value?.top || []);
+const trendRisers = computed(() => trend.value?.risers || []);
+
+const trendStoreImg = reactive<Record<number, string>>({});
+function trendImg(appId: number, stage = 0) {
+  if (stage >= 2) return trendStoreImg[appId] || "";
+  return stage === 0
+    ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${appId}/header.jpg`
+    : `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${appId}/header.jpg`;
+}
+const trendImgStage = reactive<Record<number, number>>({});
+async function trendImgFail(appId: number) {
+  const next = (trendImgStage[appId] || 0) + 1;
+  if (next === 2) {
+    // Yeni oyunlar: mağazadaki hash'li görsel adresi
+    const r = await $fetch<{ data?: Record<string, string> }>("/api/steam/store-images", {
+      query: { appIds: appId },
+    }).catch(() => null);
+    const u = r?.data?.[String(appId)];
+    if (u) trendStoreImg[appId] = u;
+    else {
+      trendImgStage[appId] = 3;
+      return;
+    }
+  }
+  trendImgStage[appId] = next;
+}
+function deltaLabel(g: TrendGame) {
+  if (g.delta == null) return "Yeni";
+  if (g.delta > 0) return `▲ ${g.delta}`;
+  if (g.delta < 0) return `▼ ${-g.delta}`;
+  return "—";
+}
+function deltaClass(g: TrendGame) {
+  if (g.delta == null) return "mp__delta--new";
+  if (g.delta > 0) return "mp__delta--up";
+  if (g.delta < 0) return "mp__delta--down";
+  return "mp__delta--same";
+}
+const nfc = (n: number | null) => (n == null ? "—" : n.toLocaleString("tr-TR"));
+
+/* Giriş yapan: "Sende var" (Steam kütüphanesi) + radar ekleme */
+const ownedIds = ref<Set<number>>(new Set());
+const radarIds = ref<Set<number>>(new Set());
+const radarBusy = ref<number | null>(null);
+const radarToast = ref("");
+async function loadMine() {
+  const uid = String(_store.user?.uid || "");
+  if (!uid) return;
+  const sid = String(_store.user?.steamId || "").trim();
+  if (/^\d{17}$/.test(sid)) {
+    const res = await $fetch<{ data?: { games?: Array<{ appId: number }> } }>(
+      "/api/steam/owned-games",
+      { query: { steamId: sid } },
+    ).catch(() => null);
+    ownedIds.value = new Set((res?.data?.games || []).map((g) => Number(g.appId)));
+  }
+  const { $firestore } = useNuxtApp();
+  if (!$firestore) return;
+  try {
+    const snap = await getDocs(gamesCollection($firestore as any, uid, "upcoming_games"));
+    const ids = new Set<number>();
+    snap.forEach((d) => {
+      const id = Number(d.data()?.steamAppId || 0);
+      if (id) ids.add(id);
+    });
+    radarIds.value = ids;
+  } catch {
+    /* radar okunamazsa buton yine çalışır */
+  }
+}
+watch(signedIn, (v) => v && void loadMine(), { immediate: true });
+
+async function addToRadar(g: TrendGame) {
+  const uid = String(_store.user?.uid || "");
+  const { $firestore } = useNuxtApp();
+  if (!uid || !$firestore || radarBusy.value || radarIds.value.has(g.appId)) return;
+  radarBusy.value = g.appId;
+  try {
+    const header = trendImg(g.appId);
+    await addDoc(gamesCollection($firestore as any, uid, "upcoming_games"), {
+      id: `steam_${g.appId}`,
+      name: g.name,
+      steamAppId: g.appId,
+      cover_image: header,
+      background_image: header,
+      headerUrl: header,
+      coverUrls: [header, trendImg(g.appId, 1)],
+      source: "trending_suggest",
+      released: null,
+      createdAt: serverTimestamp(),
+    });
+    radarIds.value = new Set([...radarIds.value, g.appId]);
+    radarToast.value = `${g.name} radarına eklendi`;
+    setTimeout(() => (radarToast.value = ""), 2600);
+  } catch {
+    radarToast.value = "Radara eklenemedi, tekrar dene";
+    setTimeout(() => (radarToast.value = ""), 2600);
+  } finally {
+    radarBusy.value = null;
+  }
+}
 
 /** Oyuncunun payı: o oyunun en çok oynayanına göre çubuk genişliği */
 function barPct(g: MpGame, p: MpPlayer) {
@@ -308,10 +429,10 @@ useHead(() => ({
         <span class="mp__live-veil" aria-hidden="true" />
         <div class="mp__live-body">
           <p class="mp__live-eyebrow">
-            <v-icon icon="mdi-steam" size="16" />
+            <v-icon icon="mdi-earth" size="16" />
             {{
               liveTop.source === "steam"
-                ? "Steam'de şu an en çok oynanan"
+                ? "Dünyada şu an en çok oynanan"
                 : "Listemizde şu an en çok oynanan"
             }}
           </p>
@@ -483,6 +604,125 @@ useHead(() => ({
           </NuxtLink>
         </section>
       </template>
+
+      <section
+        v-if="trendTop.length"
+        id="dunyada"
+        class="mp__world"
+        aria-labelledby="mp-world-title"
+      >
+        <header class="mp__world-head">
+          <p class="mp__eyebrow">
+            <v-icon icon="mdi-earth" size="16" />
+            Dünya geneli · saatlik güncellenir
+          </p>
+          <h2 id="mp-world-title">Dünyada bu hafta</h2>
+          <p class="mp__world-lead">
+            Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya
+            göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.
+          </p>
+        </header>
+
+        <div v-if="trendRisers.length" class="mp__risers">
+          <h3 class="mp__world-h3">
+            <v-icon icon="mdi-fire" size="18" class="mp__fire" />
+            Yükselenler
+          </h3>
+          <div class="mp__risers-rail">
+            <article v-for="g in trendRisers" :key="`r-${g.appId}`" class="mp__riser">
+              <img
+                v-if="(trendImgStage[g.appId] || 0) < 3"
+                :key="`ri-${g.appId}-${trendImgStage[g.appId] || 0}`"
+                class="mp__riser-bg"
+                :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
+                :alt="g.name"
+                loading="lazy"
+                @error="trendImgFail(g.appId)"
+              />
+              <span class="mp__riser-veil" aria-hidden="true" />
+              <span class="mp__delta mp__delta--big" :class="deltaClass(g)">
+                {{ deltaLabel(g) }}
+              </span>
+              <div class="mp__riser-body">
+                <strong>{{ g.name }}</strong>
+                <span>
+                  {{ g.lastWeekRank ? `#${g.lastWeekRank} → #${g.rank}` : `İlk kez #${g.rank}` }}
+                  <template v-if="g.current != null"> · {{ nfc(g.current) }} kişi</template>
+                </span>
+              </div>
+            </article>
+          </div>
+        </div>
+
+        <h3 class="mp__world-h3">
+          <v-icon icon="mdi-trophy-outline" size="18" />
+          En çok oynanan 20
+        </h3>
+        <ol class="mp__wlist">
+          <li v-for="g in trendTop" :key="`t-${g.appId}`" class="mp__wrow">
+            <span class="mp__wrank" :class="{ 'mp__wrank--top': (g.position || g.rank) <= 3 }">{{ g.position || g.rank }}</span>
+            <span class="mp__wcover">
+              <img
+                v-if="(trendImgStage[g.appId] || 0) < 3"
+                :key="`ti-${g.appId}-${trendImgStage[g.appId] || 0}`"
+                :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
+                :alt="g.name"
+                loading="lazy"
+                @error="trendImgFail(g.appId)"
+              />
+            </span>
+            <span class="mp__wname">
+              <strong>{{ g.name }}</strong>
+              <span class="mp__wtags">
+                <span v-if="ownedIds.has(g.appId)" class="mp__tag mp__tag--own">
+                  <v-icon icon="mdi-check" size="13" /> Sende var
+                </span>
+                <span v-if="g.siteCount" class="mp__tag mp__tag--site">
+                  <v-icon icon="mdi-account-group-outline" size="13" />
+                  npmrungame'de {{ g.siteCount }} kişi oynadı
+                </span>
+              </span>
+            </span>
+            <span class="mp__wnum">
+              <b>{{ nfc(g.current) }}</b>
+              <small>şu an</small>
+            </span>
+            <span class="mp__wnum mp__hide-sm">
+              <b>{{ nfc(g.peakToday) }}</b>
+              <small>bugün zirve</small>
+            </span>
+            <span class="mp__delta" :class="deltaClass(g)" :title="g.lastWeekRank ? `Geçen hafta #${g.lastWeekRank}` : 'Bu hafta listeye girdi'">
+              {{ deltaLabel(g) }}
+            </span>
+            <span v-if="signedIn" class="mp__wact">
+              <button
+                v-if="!ownedIds.has(g.appId)"
+                type="button"
+                class="mp__radar-btn"
+                :class="{ 'mp__radar-btn--done': radarIds.has(g.appId) }"
+                :disabled="radarIds.has(g.appId) || radarBusy === g.appId"
+                :title="radarIds.has(g.appId) ? 'Radarında' : 'Radarıma ekle'"
+                @click="addToRadar(g)"
+              >
+                <v-icon
+                  :icon="radarIds.has(g.appId) ? 'mdi-radar' : radarBusy === g.appId ? 'mdi-loading mdi-spin' : 'mdi-plus'"
+                  size="16"
+                />
+                <span class="mp__hide-sm">{{ radarIds.has(g.appId) ? "Radarında" : "Radar" }}</span>
+              </button>
+            </span>
+          </li>
+        </ol>
+        <p class="mp__world-note">
+          Sıralama son 24 saatteki zirve oyuncu sayısına göre; ▲▼ geçen haftaya göre değişim.
+        </p>
+      </section>
+
+      <transition name="mp-toast">
+        <div v-if="radarToast" class="mp__toast" role="status">
+          <v-icon icon="mdi-radar" size="16" /> {{ radarToast }}
+        </div>
+      </transition>
     </main>
   </div>
 </template>
@@ -1113,6 +1353,279 @@ useHead(() => ({
 }
 
 /* ── CTA ── */
+.mp__world {
+  margin-top: 3rem;
+}
+.mp__world-head h2 {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  font-weight: 800;
+  margin: 0.2rem 0 0.4rem;
+}
+.mp__world-lead {
+  color: var(--mp-muted);
+  max-width: 640px;
+  margin: 0 0 1.4rem;
+}
+.mp__world-h3 {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin: 1.4rem 0 0.8rem;
+}
+.mp__fire {
+  color: #fb923c;
+}
+.mp__risers-rail {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 0.8rem;
+}
+.mp__riser {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  min-height: 130px;
+  border-radius: 14px;
+  border: 1px solid var(--mp-line);
+  background: #111827;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: 0.75rem 0.85rem;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+.mp__riser:hover {
+  transform: translateY(-2px);
+  border-color: rgba(251, 146, 60, 0.5);
+}
+.mp__riser-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  z-index: -2;
+}
+.mp__riser-veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, rgba(5, 9, 16, 0.1) 0%, rgba(5, 9, 16, 0.92) 100%);
+}
+.mp__riser-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.mp__riser-body strong {
+  font-size: 0.98rem;
+}
+.mp__riser-body span {
+  font-size: 0.78rem;
+  color: rgba(232, 238, 247, 0.8);
+}
+.mp__delta--big {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+}
+
+.mp__delta {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 3.2rem;
+  font-size: 0.75rem;
+  font-weight: 800;
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.mp__delta--up {
+  background: rgba(52, 211, 153, 0.18);
+  color: #6ee7b7;
+}
+.mp__delta--down {
+  background: rgba(248, 113, 113, 0.15);
+  color: #fca5a5;
+}
+.mp__delta--same {
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--mp-muted);
+}
+.mp__delta--new {
+  background: rgba(251, 146, 60, 0.2);
+  color: #fdba74;
+}
+.mp__delta--big.mp__delta--up {
+  background: rgba(6, 78, 59, 0.85);
+}
+
+.mp__wlist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--mp-line);
+  border-radius: 14px;
+  overflow: hidden;
+  background: rgba(13, 20, 33, 0.7);
+}
+.mp__wrow {
+  display: grid;
+  grid-template-columns: 2.2rem 92px minmax(0, 1fr) 6.5rem 6.5rem 4rem auto;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.55rem 0.9rem;
+  border-top: 1px solid var(--mp-line);
+}
+.mp__wrow:first-child {
+  border-top: 0;
+}
+.mp__wrow:hover {
+  background: rgba(255, 255, 255, 0.03);
+}
+.mp__wrank {
+  font-weight: 800;
+  color: var(--mp-muted);
+  text-align: center;
+}
+.mp__wrank--top {
+  color: #fbbf24;
+}
+.mp__wcover {
+  width: 92px;
+  height: 43px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.05);
+}
+.mp__wcover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.mp__wname {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+.mp__wname strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mp__wtags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+.mp__tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+}
+.mp__tag--own {
+  background: rgba(52, 211, 153, 0.15);
+  color: #6ee7b7;
+}
+.mp__tag--site {
+  background: rgba(96, 165, 250, 0.14);
+  color: #93c5fd;
+}
+.mp__wnum {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.15;
+}
+.mp__wnum b {
+  font-variant-numeric: tabular-nums;
+  color: #a7f3d0;
+}
+.mp__wnum small {
+  font-size: 0.68rem;
+  color: var(--mp-muted);
+}
+.mp__wact {
+  display: flex;
+  justify-content: flex-end;
+}
+.mp__radar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  padding: 0.3rem 0.6rem;
+  border-radius: 8px;
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: #6ee7b7;
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.mp__radar-btn:hover:not(:disabled) {
+  background: rgba(52, 211, 153, 0.12);
+}
+.mp__radar-btn--done {
+  border-color: var(--mp-line);
+  color: var(--mp-muted);
+  cursor: default;
+}
+.mp__world-note {
+  font-size: 0.75rem;
+  color: var(--mp-muted);
+  margin-top: 0.6rem;
+}
+.mp__toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  z-index: 20;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: #064e3b;
+  color: #d1fae5;
+  font-size: 0.85rem;
+  font-weight: 600;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+.mp-toast-enter-active,
+.mp-toast-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+.mp-toast-enter-from,
+.mp-toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 8px);
+}
+@media (max-width: 720px) {
+  .mp__wrow {
+    grid-template-columns: 1.8rem 64px minmax(0, 1fr) 4.6rem 3.4rem auto;
+    gap: 0.55rem;
+    padding: 0.5rem 0.6rem;
+  }
+  .mp__wcover {
+    width: 64px;
+    height: 30px;
+  }
+  .mp__wrow .mp__hide-sm {
+    display: none;
+  }
+}
+
 .mp__join {
   display: flex;
   align-items: center;
