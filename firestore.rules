@@ -41,6 +41,12 @@ service cloud.firestore {
       return isOwner() || isManager();
     }
 
+    // Sadece sunucunun (cron, admin kimligi) yazdigi alanlar: istemci degistiremez
+    function serverOnlyUserKeys() {
+      return ["role", "playerRankPoints", "playerRankUpdatedAtMs", "playerRankVersion",
+              "libraryValueTryCents", "libraryValueParts", "libraryValueUpdatedAtMs"];
+    }
+
     // ---------- kullanicilar ----------
     match /registered_users/{userId} {
       // TODO: token'lar private alt koleksiyona tasinince `if signedIn()` yap
@@ -49,20 +55,45 @@ service cloud.firestore {
       // kendi dokumani; yeni hesap role=manager olamaz
       allow create: if signedIn()
         && (userId == me() || isOwner())
-        && (isOwner() || request.resource.data.get('role', 'user') in ['user', '']);
+        && (isOwner() || request.resource.data.get('role', 'user') in ['user', ''])
+        && (isOwner() || !request.resource.data.keys().hasAny(serverOnlyUserKeys().removeAll(['role'])));
 
-      // owner her seyi; kullanici/yonetici role'u DEGISTIREMEZ
+      // owner her seyi; kullanici/yonetici role'u ve sunucu alanlarini (puan, kutuphane degeri) DEGISTIREMEZ
       allow update: if isOwner()
         || (signedIn()
             && (userId == me() || resource.data.get('uid', '') == me() || isManager())
-            && request.resource.data.get('role', '') == resource.data.get('role', ''));
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOnlyUserKeys()));
 
       allow delete: if isStaff() || (signedIn() && userId == me());
 
-      // arkadaslik: kendi + karsi taraf (dokuman id'si = istegi yapanin uid'si)
+      // arkadaslik: registered_users/{userId}/social/{otherId}
+      //  - istek (pending): sadece istegi yapan (initiatedBy == ben) her iki tarafa yazar
+      //  - kabul (accepted): sadece istegi ALAN taraf, bekleyen bir istegi kabul edebilir
+      //  - kimse kendini tek tarafli "arkadas" ilan edemez (mesajlasma buna dayaniyor)
       match /social/{otherId} {
+        function nextStatus() { return request.resource.data.get('status', ''); }
+        function nextBy() { return request.resource.data.get('initiatedBy', ''); }
+        function prevStatus() { return resource == null ? '' : resource.data.get('status', ''); }
+        function prevBy() { return resource == null ? '' : resource.data.get('initiatedBy', ''); }
+
         allow read: if signedIn() && (userId == me() || isStaff());
-        allow write: if signedIn() && (userId == me() || otherId == me() || isStaff());
+
+        // kendi listem
+        allow create, update: if signedIn() && userId == me() && otherId != me()
+          && ((nextStatus() == 'pending' && nextBy() == me())
+              || (nextStatus() == 'accepted'
+                  && (prevStatus() == 'accepted'
+                      || (prevStatus() == 'pending' && prevBy() == otherId && nextBy() == otherId))));
+
+        // karsi tarafin listesi (otherId == ben)
+        allow create, update: if signedIn() && otherId == me() && userId != me()
+          && ((nextStatus() == 'pending' && nextBy() == me()
+               && (prevStatus() == '' || prevStatus() == 'pending'))
+              || (nextStatus() == 'accepted'
+                  && prevStatus() == 'pending' && prevBy() == userId && nextBy() == userId));
+
+        // iliskiyi her iki taraf da silebilir (reddet / arkadasliktan cikar)
+        allow delete: if signedIn() && (userId == me() || otherId == me() || isStaff());
       }
 
       // bildirimler: sahibi okur/duzenler; baska kullanici sadece kendi adina olusturabilir
@@ -84,8 +115,10 @@ service cloud.firestore {
       }
 
       // diger alt koleksiyonlar (activity, youtube_stats_snapshots, ...): sadece sahibi + yonetim
+      // (social ve notifications yukaridaki kendi kurallarina tabi; burada acilmaz)
       match /{sub}/{docId} {
-        allow read, write: if signedIn() && (userId == me() || isStaff());
+        allow read, write: if signedIn() && (userId == me() || isStaff())
+          && !(sub in ['social', 'notifications']);
       }
     }
 
@@ -208,7 +241,8 @@ service cloud.firestore {
       // sahibi yazar; baskalari sadece goruntulenme sayacini artirabilir
       allow create: if signedIn() && uid == me();
       allow update: if (signedIn() && (uid == me() || isStaff()))
-        || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount']);
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewCount'])
+            && request.resource.data.viewCount == resource.data.get('viewCount', 0) + 1);
       allow delete: if signedIn() && (uid == me() || isStaff());
     }
 

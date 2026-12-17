@@ -12,7 +12,6 @@ import {
   moneyCurrencyGlyph,
 } from "~/utils/steamMatch";
 import { persistXboxPublicShowcase } from "~/utils/xboxPublicShowcase";
-import { persistLibraryValue } from "~/utils/libraryValuePublic";
 import { usePlatformImport } from "~/composables/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
@@ -1325,42 +1324,7 @@ const totalSpendParts = computed(() => {
 
 const totalSpendPlatCount = computed(() => totalSpendParts.value.length);
 
-/**
- * Keşfet "En Zengin Kütüphane" için tahmini değeri profile yaz.
- * Yalnızca görünen tüm platformların değeri hesaplanınca (eksik toplam yazılmaz).
- */
-let libraryValueTimer: ReturnType<typeof setTimeout> | null = null;
-watch(
-  () => [
-    totalSpendBusy.value,
-    steamValueTryCents.value,
-    psnValueTryCents.value,
-    xboxValueTryCents.value,
-    epicValue.value.totalFinalTry,
-  ],
-  () => {
-    if (libraryValueTimer) clearTimeout(libraryValueTimer);
-    if (!import.meta.client || totalSpendBusy.value) return;
-    libraryValueTimer = setTimeout(() => {
-      const uid = String(user.value?.uid || "").trim();
-      if (!uid || !$firestore) return;
-      const parts: Record<string, number> = {};
-      const need: [boolean, string, number | null | undefined][] = [
-        [showSteamCard.value, "steam", steamValueTryCents.value],
-        [showPsnCard.value, "psn", psnValueTryCents.value],
-        [showXboxCard.value, "xbox", xboxValueTryCents.value],
-        [showEpicCard.value, "epic", epicValue.value.totalFinalTry],
-      ];
-      for (const [shown, id, v] of need) {
-        if (!shown) continue;
-        if (v == null || !Number.isFinite(v)) return;
-        parts[id] = v;
-      }
-      void persistLibraryValue($firestore as any, uid, parts);
-    }, 2500);
-  },
-  { immediate: true }
-);
+// Kütüphane değeri artık sunucuda (rank cron, günde 1) hesaplanıp yazılıyor.
 /** Paralel PSN+Xbox+Steam+Epic → ERR_NETWORK_CHANGED; sırayla hydrate */
 const HOME_CARD_GAP_MS = 140;
 let homeHydrateGen = 0;
@@ -1451,7 +1415,6 @@ watch(
 );
 
 onBeforeUnmount(() => {
-  if (libraryValueTimer) clearTimeout(libraryValueTimer);
   if (homeHydrateTimer) clearTimeout(homeHydrateTimer);
   homeHydrateGen += 1;
 });
