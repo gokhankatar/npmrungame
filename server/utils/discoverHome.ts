@@ -113,9 +113,11 @@ export type DiscoverHomePlayer = {
   psnTrophyTotal: number | null;
   /** PSN'de son kupa alınan oyun (kart arka planı) */
   psnLastGame: { name: string; icon: string | null } | null;
-  /** Rozet vitrini (en iyi 3) + rozet seviyesi */
+  /** Rozet vitrini (en iyi 4) + rozet seviyesi */
   badgeTop: { id: string; t: number }[];
   badgeLevel: number | null;
+  /** Kazanılan toplam rozet (vitrin dışı kalanlar "+N" gösterilir) */
+  badgeCount: number;
   playerCardScore: number | null;
   playerCardGrade: string | null;
   playerCardYear: number | null;
@@ -238,9 +240,11 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
     psnTrophyLevel: number | null;
     psnTrophyTotal: number | null;
     psnLastGame: { name: string; icon: string | null } | null;
-  /** Rozet vitrini (en iyi 3) + rozet seviyesi */
+  /** Rozet vitrini (en iyi 4) + rozet seviyesi */
   badgeTop: { id: string; t: number }[];
   badgeLevel: number | null;
+  /** Kazanılan toplam rozet (vitrin dışı kalanlar "+N" gösterilir) */
+  badgeCount: number;
     playerCardScore: number | null;
     playerCardGrade: string | null;
     playerCardYear: number | null;
@@ -351,7 +355,8 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
       psnTrophyLevel,
       psnTrophyTotal,
       psnLastGame,
-      badgeTop: topBadges(parseBadgeMap(data.badges), 3),
+      badgeTop: topBadges(parseBadgeMap(data.badges), 4),
+      badgeCount: topBadges(parseBadgeMap(data.badges), 999).length,
       badgeLevel: Number(data.badgeLevel) > 0 ? Number(data.badgeLevel) : null,
       playerCardScore,
       playerCardGrade,
@@ -436,6 +441,7 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
       psnLastGame: showTrophy ? row.psnLastGame : null,
       badgeTop: row.badgeTop,
       badgeLevel: row.badgeLevel,
+      badgeCount: row.badgeCount,
       playerCardScore: row.playerCardScore,
       playerCardGrade: row.playerCardGrade,
       playerCardYear: row.playerCardYear,

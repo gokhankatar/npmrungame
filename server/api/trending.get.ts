@@ -136,7 +136,8 @@ async function build(): Promise<TrendingPayload> {
     .map((r) => {
       const appId = Number(r.appid);
       const rank = Number(r.rank);
-      const lw = Number(r.last_week_rank) || 0;
+      // Steam yeni girenlerde -1 döndürüyor → 0 (geçen hafta listede yoktu)
+      const lw = Math.max(0, Number(r.last_week_rank) || 0);
       const l = liveBy.get(appId);
       return {
         rank,
@@ -188,7 +189,7 @@ async function build(): Promise<TrendingPayload> {
 export default defineEventHandler(async (event) => {
   const fresh = wantsFresh(getQuery(event) as Record<string, unknown>);
   setHeader(event, "Cache-Control", "public, max-age=300, s-maxage=900, stale-while-revalidate=3600");
-  const { data } = await cached<TrendingPayload>("trending:v4", TTL_SEC, build, { fresh });
+  const { data } = await cached<TrendingPayload>("trending:v5", TTL_SEC, build, { fresh });
 
   const counts =
     (await cacheGet<Record<string, { n: number; p: string[] }>>(SITE_PLAYER_COUNTS_KEY).catch(() => null)) || {};

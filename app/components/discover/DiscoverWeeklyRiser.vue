@@ -79,9 +79,9 @@ onMounted(async () => {
       <h2 class="dwr__title">{{ game.name }}</h2>
       <div class="dwr__meta">
         <span class="dwr__up">
-          {{ game.delta == null ? "Yeni giriş" : `▲ ${game.delta} sıra yükseldi` }}
+          {{ game.delta == null ? "Yeni giriş" : `▲ ${game.delta}` }}
         </span>
-        <span v-if="game.lastWeekRank" class="dwr__rank">
+        <span v-if="game.lastWeekRank > 0" class="dwr__rank">
           Geçen hafta {{ game.lastWeekRank }}. → şimdi {{ game.rank }}.
         </span>
         <span v-if="game.siteCount" class="dwr__site">
@@ -118,7 +118,7 @@ onMounted(async () => {
   min-height: clamp(260px, 34vw, 380px);
   padding: clamp(1.2rem, 3vw, 2.2rem);
   border-radius: 1.6rem;
-  border: 1px solid rgba(251, 146, 60, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   color: #fff;
   text-decoration: none;
   margin: 0 0 1.35rem;
@@ -127,7 +127,7 @@ onMounted(async () => {
 }
 .dwr:hover {
   transform: translateY(-2px);
-  border-color: rgba(251, 146, 60, 0.6);
+  border-color: rgba(52, 211, 153, 0.5);
   box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
 }
 .dwr__bg {

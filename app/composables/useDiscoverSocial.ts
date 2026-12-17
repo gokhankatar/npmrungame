@@ -52,6 +52,7 @@ export type DiscoverMeCard = DiscoverRank & {
   playerCardYear: number | null;
   badgeTop?: { id: string; t: number }[];
   badgeLevel?: number | null;
+  badgeCount?: number;
 };
 
 export type DiscoverFriendStatus = "none" | "pending_out" | "pending_in" | "friends";
@@ -87,6 +88,7 @@ export type DiscoverPlayer = DiscoverRank & {
   psnLastGame?: { name: string; icon: string | null } | null;
   badgeTop?: { id: string; t: number }[];
   badgeLevel?: number | null;
+  badgeCount?: number;
   /** Oyuncu skor kartından — Keşfet sıralaması */
   playerCardScore: number | null;
   playerCardGrade: string | null;
@@ -501,6 +503,7 @@ export function useDiscoverSocial() {
           libraryValueParts: selfRow.libraryValueParts || {},
           badgeTop: selfRow.badgeTop || [],
           badgeLevel: selfRow.badgeLevel ?? null,
+          badgeCount: selfRow.badgeCount,
         };
       } else if (uid && _store.user) {
         const u = _store.user as Record<string, any>;

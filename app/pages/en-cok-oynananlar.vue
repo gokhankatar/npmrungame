@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 import {
   SITE_NAME,
   SITE_URL,
@@ -211,10 +212,20 @@ async function trendImgFail(appId: number) {
   }
   trendImgStage[appId] = next;
 }
+// Sunucudan hazır gelen görseller hydration'dan önce hata verirse @error kaçar → açılışta kontrol et
+onMounted(() => {
+  const seen = new Set<number>();
+  document.querySelectorAll<HTMLImageElement>("img[data-trend-img]").forEach((img) => {
+    const id = Number(img.dataset.trendImg);
+    if (!id || seen.has(id) || !img.complete || img.naturalWidth > 0 || !img.currentSrc) return;
+    seen.add(id);
+    if (!trendImgStage[id]) void trendImgFail(id);
+  });
+});
 function deltaLabel(g: TrendGame) {
   if (g.delta == null) return "Yeni";
-  if (g.delta > 0) return `▲ ${g.delta} sıra`;
-  if (g.delta < 0) return `▼ ${-g.delta} sıra`;
+  if (g.delta > 0) return `▲ ${g.delta}`;
+  if (g.delta < 0) return `▼ ${-g.delta}`;
   return "= Aynı";
 }
 function deltaClass(g: TrendGame) {
@@ -400,9 +411,9 @@ useHead(() => ({
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="mp__nav-links" aria-label="Ana menü">
+      <nav class="mp__nav-links pnm-desktop" aria-label="Ana menü">
         <NuxtLink to="/kesfet">Keşfet</NuxtLink>
-        <NuxtLink to="/hakkimizda" class="mp__hide-sm">Hakkımızda</NuxtLink>
+        <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar" class="mp__active">
           En çok oynananlar
         </NuxtLink>
@@ -415,6 +426,7 @@ useHead(() => ({
           Başla
         </NuxtLink>
       </nav>
+      <PublicNavMenu />
     </header>
 
     <main class="mp__main">
@@ -454,7 +466,7 @@ useHead(() => ({
               <span v-if="worldRiser" class="mp__world-pill">
                 <v-icon icon="mdi-fire" size="15" class="mp__fire" />
                 Haftanın yükseleni <b>{{ worldRiser.name }}</b>
-                <em class="mp__world-pill-up">▲ {{ worldRiser.delta }} sıra</em>
+                <em class="mp__world-pill-up">{{ worldRiser.delta == null ? "Yeni giriş" : `▲ ${worldRiser.delta}` }}</em>
               </span>
             </div>
             <div v-else class="mp__world-pills">
@@ -499,13 +511,14 @@ useHead(() => ({
                 :key="`ri-${g.appId}-${trendImgStage[g.appId] || 0}`"
                 class="mp__riser-bg"
                 :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
-                :alt="g.name"
+                alt=""
                 loading="lazy"
+                :data-trend-img="g.appId"
                 @error="trendImgFail(g.appId)"
               />
               <span class="mp__riser-veil" aria-hidden="true" />
               <span class="mp__delta mp__delta--big" :class="deltaClass(g)">
-                {{ g.delta == null ? "Yeni giriş" : `▲ ${g.delta} sıra yükseldi` }}
+                {{ g.delta == null ? "Yeni giriş" : `▲ ${g.delta}` }}
               </span>
               <strong class="mp__riser-name" :title="g.name">{{ g.name }}</strong>
               <div class="mp__riser-foot">
@@ -528,8 +541,13 @@ useHead(() => ({
           <v-icon icon="mdi-trophy-outline" size="18" />
           En çok oynanan 20
         </h3>
-        <ol class="mp__wlist">
-          <li v-for="g in trendTop" :key="`t-${g.appId}`" class="mp__wrow">
+        <ol class="mp__wlist" :class="{ 'mp__wlist--guest': !signedIn }">
+          <li
+            v-for="g in trendTop"
+            :key="`t-${g.appId}`"
+            class="mp__wrow"
+            :class="{ 'mp__wrow--same': g.delta === 0 }"
+          >
             <span class="mp__wrank" :class="{ 'mp__wrank--top': (g.position || g.rank) <= 3 }">{{ g.position || g.rank }}</span>
             <span class="mp__wcover">
               <img
@@ -538,6 +556,7 @@ useHead(() => ({
                 :src="trendImg(g.appId, trendImgStage[g.appId] || 0)"
                 :alt="g.name"
                 loading="lazy"
+                :data-trend-img="g.appId"
                 @error="trendImgFail(g.appId)"
               />
             </span>
@@ -549,7 +568,7 @@ useHead(() => ({
                 </span>
                 <span v-if="g.siteCount" class="mp__tag mp__tag--site">
                   <v-icon icon="mdi-account-group-outline" size="13" />
-                  {{ g.siteCount }} kişi oynadı
+                  <span>{{ g.siteCount }} kişi<span class="mp__hide-sm">{{ " oynadı" }}</span></span>
                   <v-tooltip activator="parent" location="top" max-width="280">
                     <strong>npmrungame'de oynayanlar</strong><br />
                     {{ siteTip(g) }}
@@ -571,11 +590,13 @@ useHead(() => ({
               </span>
               <small>24 sa zirve</small>
             </span>
-            <span class="mp__delta" :class="deltaClass(g)">
+            <!-- Sırası değişmeyende işaret yok; boş hücre sütun hizasını korur -->
+            <span v-if="g.delta === 0" class="mp__wsame" aria-hidden="true" />
+            <span v-else class="mp__delta" :class="deltaClass(g)">
               {{ deltaLabel(g) }}
               <v-tooltip activator="parent" location="top">{{ deltaTitle(g) }}</v-tooltip>
             </span>
-            <span class="mp__wact">
+            <span v-if="signedIn" class="mp__wact">
               <button
                 v-if="signedIn && !ownedIds.has(g.appId)"
                 type="button"
@@ -653,6 +674,14 @@ useHead(() => ({
           loading="lazy"
         />
       </a>
+
+      <header class="mp__site-head">
+        <h2>
+          <v-icon icon="mdi-account-group-outline" size="24" />
+          npmrungame'de en çok oynananlar
+        </h2>
+        <p>Üyelerimizin toplam oynama süresine göre sıralanır.</p>
+      </header>
 
       <div
         v-if="pending && !data"
@@ -1525,6 +1554,20 @@ useHead(() => ({
   font-weight: 700;
   color: #a7f3d0;
 }
+@media (max-width: 480px) {
+  .mp__world-pill {
+    max-width: 100%;
+    font-size: 0.72rem;
+    gap: 0.3rem;
+    padding: 0.35rem 0.6rem;
+    white-space: nowrap;
+  }
+  .mp__world-pill b {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
 .mp__world-pill-up {
   color: #6ee7b7 !important;
 }
@@ -1548,6 +1591,27 @@ useHead(() => ({
   color: var(--mp-muted);
   max-width: 640px;
   margin: 0 0 1.4rem;
+}
+.mp__site-head {
+  margin: 2.4rem 0 0;
+}
+.mp__site-head h2 {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin: 0;
+  font-size: clamp(1.25rem, 3vw, 1.6rem);
+  font-weight: 850;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.mp__site-head h2 :deep(.v-icon) {
+  color: var(--mp-accent);
+}
+.mp__site-head p {
+  margin: 0.35rem 0 0;
+  font-size: 0.88rem;
+  color: var(--mp-muted);
 }
 .mp__world-h3 {
   display: flex;
@@ -1740,11 +1804,14 @@ useHead(() => ({
 }
 .mp__wrow {
   display: grid;
-  grid-template-columns: 2.2rem 92px minmax(0, 1fr) 5.5rem 5.5rem 6rem 6.2rem;
+  grid-template-columns: 2.2rem 92px minmax(0, 1fr) 5.5rem 5.5rem 4.4rem 6.2rem;
   align-items: center;
   gap: 0.8rem;
   padding: 0.55rem 0.9rem;
   border-top: 1px solid var(--mp-line);
+}
+.mp__wlist--guest .mp__wrow {
+  grid-template-columns: 2.2rem 92px minmax(0, 1fr) 5.5rem 5.5rem 4.4rem;
 }
 .mp__wrow:first-child {
   border-top: 0;
@@ -1917,13 +1984,51 @@ b.mp__wpeak {
 }
 @media (max-width: 720px) {
   .mp__wrow {
-    grid-template-columns: 1.8rem 64px minmax(0, 1fr) 4.2rem 4.8rem 2.6rem;
-    gap: 0.55rem;
-    padding: 0.5rem 0.6rem;
+    grid-template-columns: 1.5rem 72px minmax(0, 1fr) auto 2.2rem;
+    grid-template-rows: auto auto;
+    column-gap: 0.6rem;
+    row-gap: 0.25rem;
+    padding: 0.65rem 0.7rem;
+  }
+  .mp__wlist--guest .mp__wrow {
+    grid-template-columns: 1.5rem 72px minmax(0, 1fr) auto;
+  }
+  /* Sağda üstte oyuncu sayısı, altında sıra değişimi; diğerleri iki satırı kaplar */
+  .mp__wrow > .mp__wrank { grid-area: 1 / 1 / 3 / 2; }
+  .mp__wrow > .mp__wcover { grid-area: 1 / 2 / 3 / 3; }
+  .mp__wrow > .mp__wname { grid-area: 1 / 3 / 3 / 4; }
+  .mp__wrow > .mp__wstat { grid-area: 1 / 4 / 2 / 5; justify-self: end; }
+  .mp__wrow > .mp__delta {
+    grid-area: 2 / 4 / 3 / 5;
+    justify-self: end;
+    min-width: 0;
+    padding: 0.1rem 0.45rem;
+    font-size: 0.68rem;
+  }
+  .mp__wrow > .mp__wact { grid-area: 1 / 5 / 3 / 6; }
+  .mp__wrow--same > .mp__wstat { grid-row: 1 / 3; }
+  .mp__wrow > .mp__wsame { display: none; }
+  .mp__wname strong {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    font-size: 0.86rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+  }
+  .mp__wrow .mp__tag {
+    white-space: nowrap;
+  }
+  .mp__wrow .mp__wstat b {
+    font-size: 0.92rem;
+  }
+  .mp__wrow .mp__radar-btn {
+    padding: 0.4rem;
   }
   .mp__wcover {
-    width: 64px;
-    height: 30px;
+    width: 72px;
+    height: 34px;
   }
   .mp__wrow .mp__hide-sm {
     display: none;

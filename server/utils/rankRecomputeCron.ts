@@ -78,6 +78,8 @@ type RankScanState = {
   nintendo: CompanionState | null;
   /** Son sunucu kütüphane değeri hesabı (ms) */
   valueAt: number;
+  /** Bir platformun fiyatı alınamadıysa: bu zamandan sonra değeri yeniden hesapla */
+  valueRetryAt: number;
   errors: Record<string, string>;
 };
 
@@ -108,6 +110,7 @@ function readState(raw: Record<string, any> | undefined): RankScanState {
     epic: comp(d.epic),
     nintendo: comp(d.nintendo),
     valueAt: Number(d.valueAt) || 0,
+    valueRetryAt: Number(d.valueRetryAt) || 0,
     errors: {},
   };
 }
@@ -217,13 +220,15 @@ async function psnSlice(d: Record<string, any>) {
     played.push(...page);
     if (page.length < 200) break;
   }
+  const trophyTitles = titles.data?.titles || [];
+  // Oyun geçmişi gizliyse (played boş) kupa listesindeki oyunlarla değer hesaplanır
+  const names = played.length
+    ? played.map((t) => ({ name: String(t.name || ""), weight: isoDurationHours(t.playDuration) }))
+    : trophyTitles.map((t) => ({ name: String(t.name || ""), weight: Number(t.progress || 0) }));
   return {
-    slice: psnLifetime(titles.data?.titles || [], played),
+    slice: psnLifetime(trophyTitles, played),
     tokenPatch,
-    names: played.map((t) => ({
-      name: String(t.name || ""),
-      weight: isoDurationHours(t.playDuration),
-    })),
+    names,
   };
 }
 
@@ -320,6 +325,7 @@ const USER_RANK_FIELDS = [
   "playerRankUpdatedAtMs",
   "playerRankVersion",
   "libraryValueUpdatedAtMs",
+  "libraryValueParts",
 ];
 
 function buildJob(
@@ -362,9 +368,15 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   const slices: RankPlatformSlice[] = [];
   const tokenPatch: Record<string, unknown> = {};
   let incomplete = false;
-  // Panel de (Özet açılınca) yazıyor; ikisinden en yenisi 24 saati geçtiyse hesapla
+  // Panel de (Özet açılınca) yazıyor; ikisinden en yenisi 24 saati geçtiyse hesapla.
+  // Bağlı PSN / Xbox değeri eksikse (fiyat alınamamış, oyun geçmişi gizliydi) 6 saatte bir yeniden dene.
+  const lastValueAt = Math.max(j.state.valueAt, Number(j.d.libraryValueUpdatedAtMs || 0));
+  const parts = (j.d.libraryValueParts || {}) as Record<string, number>;
+  const missingPart = (j.psn && !(Number(parts.psn) > 0)) || (j.xbox && !(Number(parts.xbox) > 0));
   const valueDue =
-    now - Math.max(j.state.valueAt, Number(j.d.libraryValueUpdatedAtMs || 0)) >= VALUE_EVERY_MS;
+    now - lastValueAt >= VALUE_EVERY_MS ||
+    (j.state.valueRetryAt > 0 && now >= j.state.valueRetryAt) ||
+    (missingPart && now - lastValueAt >= 6 * 60 * 60 * 1000);
   const valueInput: LibraryValueInput = {};
 
   const tasks: Array<[string, () => Promise<void>]> = [];
@@ -442,7 +454,9 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   if (valueDue && !incomplete) {
     try {
       const v = await computeLibraryValue(valueInput);
+      // Bir platformun fiyatı alınamadıysa 24 saat beklemeden ~1 saat sonra yeniden dene
       st.valueAt = now;
+      st.valueRetryAt = v.retry ? now + 60 * 60 * 1000 : 0;
       if (v.total > 0) {
         Object.assign(userPatch, {
           libraryValueTryCents: v.total,

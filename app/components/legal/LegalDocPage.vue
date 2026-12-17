@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+
 defineProps<{
   eyebrow: string;
   title: string;
@@ -30,12 +32,13 @@ defineProps<{
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="legal__nav-links" aria-label="Yasal menü">
+      <nav class="legal__nav-links pnm-desktop" aria-label="Yasal menü">
         <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
         <NuxtLink to="/kullanim-kosullari">Koşullar</NuxtLink>
         <NuxtLink to="/cerez-politikasi">Çerezler</NuxtLink>
         <NuxtLink to="/iletisim" class="legal__cta-sm">İletişim</NuxtLink>
       </nav>
+      <PublicNavMenu />
     </header>
 
     <main class="legal__main">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AuthShowcase from "~/components/auth/AuthShowcase.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useAppTheme } from "~/composables/useAppTheme";
 
@@ -12,15 +13,6 @@ const { theme } = useAppTheme();
       <img src="/media/misc/auth-bg.jpg" alt="" class="auth-bg__img" />
       <div class="auth-bg__grad auth-bg__grad--t" />
       <div class="auth-bg__grad auth-bg__grad--r" />
-      <div class="auth-hero">
-        <div class="auth-hero__inner">
-          <span class="auth-hero__bar" />
-          <p class="auth-hero__eyebrow">{{ tx("auth.hero.eyebrow") }}</p>
-          <h1 class="auth-hero__title">{{ tx("auth.hero.title") }}</h1>
-          <p class="auth-hero__subtitle">{{ tx("auth.hero.subtitle") }}</p>
-          <p class="auth-hero__tagline">{{ tx("auth.tagline") }}</p>
-        </div>
-      </div>
     </div>
 
     <div class="auth-shell">
@@ -36,6 +28,7 @@ const { theme } = useAppTheme();
         <div class="auth-card">
           <slot />
         </div>
+        <AuthShowcase class="auth-show" />
       </div>
     </div>
   </div>
@@ -75,73 +68,18 @@ const { theme } = useAppTheme();
   background: linear-gradient(
     to top,
     rgb(2 44 34 / 0.88),
-    rgb(15 23 42 / 0.28),
-    rgb(15 23 42 / 0.22)
+    rgb(15 23 42 / 0.5),
+    rgb(15 23 42 / 0.4)
   );
 }
 
 .auth-bg__grad--r {
   background: linear-gradient(
     to right,
-    rgb(2 6 23 / 0.62),
-    transparent,
+    rgb(2 6 23 / 0.82),
+    rgb(2 6 23 / 0.35),
     rgb(2 6 23 / 0.42)
   );
-}
-
-.auth-hero {
-  position: relative;
-  display: none;
-  height: 100%;
-  max-width: 56%;
-  flex-direction: column;
-  justify-content: flex-end;
-  padding: 3.5rem;
-}
-
-.auth-hero__inner {
-  max-width: 36rem;
-}
-
-.auth-hero__bar {
-  display: block;
-  width: 2.5rem;
-  height: 0.25rem;
-  border-radius: 9999px;
-  background: #69f0ae;
-}
-
-.auth-hero__eyebrow {
-  margin-top: 1rem;
-  font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: 0.2em;
-  text-transform: uppercase;
-  color: rgb(105 240 174 / 0.92);
-}
-
-.auth-hero__title {
-  margin-top: 0.75rem;
-  font-size: 2.25rem;
-  font-weight: 700;
-  line-height: 1.15;
-  color: #fff;
-}
-
-.auth-hero__subtitle {
-  margin-top: 1rem;
-  max-width: 32rem;
-  font-size: 1rem;
-  line-height: 1.625;
-  color: rgb(226 232 240 / 0.92);
-}
-
-.auth-hero__tagline {
-  margin-top: 1.5rem;
-  padding-top: 1rem;
-  border-top: 1px solid rgb(255 255 255 / 0.15);
-  font-size: 0.75rem;
-  color: rgb(203 213 225 / 0.8);
 }
 
 .auth-shell {
@@ -184,8 +122,12 @@ const { theme } = useAppTheme();
   display: flex;
   flex: 1;
   flex-direction: column;
-  overflow-y: auto;
   padding: 1.5rem 1rem;
+}
+
+/* Tanıtım yalnızca iki sütuna yer olan ekranda; mobil/tablette sadece form */
+.auth-show {
+  display: none;
 }
 
 .auth-card {
@@ -231,28 +173,34 @@ const { theme } = useAppTheme();
 }
 
 @media (min-width: 1024px) {
-  .auth-hero {
-    display: flex;
-  }
-
   .auth-prefs {
     padding: 2rem 2.5rem 0;
   }
 
   .auth-main {
-    padding: 2.5rem 4rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 28rem);
+    align-items: center;
+    gap: clamp(2rem, 5vw, 5rem);
+    width: 100%;
+    max-width: 88rem;
+    margin: 0 auto;
+    padding: 2rem 2.5rem;
   }
 
+  /* Form önce okunur (DOM), geniş ekranda sağda durur */
   .auth-card {
-    margin-left: auto;
-    margin-right: 0;
+    grid-column: 2;
+    grid-row: 1;
+    margin: 0;
   }
-}
 
-@media (min-width: 1280px) {
-  .auth-main {
-    padding-left: 6rem;
-    padding-right: 6rem;
+  .auth-show {
+    display: block;
+    grid-column: 1;
+    grid-row: 1;
+    margin: 0;
+    max-width: 40rem;
   }
 }
 </style>

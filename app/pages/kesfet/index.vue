@@ -269,6 +269,8 @@ const scoreboardTop = computed(() => {
     rankPlatforms: number | null;
     badgeTop: { id: string; t: number }[];
     badgeLevel: number | null;
+    /** Vitrine sığmayan rozet sayısı (+N) */
+    badgeMore: number;
     isSelf?: boolean;
   };
   const rows: Row[] = players.value
@@ -284,6 +286,7 @@ const scoreboardTop = computed(() => {
       rankPlatforms: p.rankPlatforms,
       badgeTop: p.badgeTop || [],
       badgeLevel: p.badgeLevel ?? null,
+      badgeMore: Math.max(0, (p.badgeCount || 0) - (p.badgeTop?.length || 0)),
     }));
   const me = meCard.value;
   if (me?.rankPoints != null && !rows.some((r) => r.uid === me.uid)) {
@@ -298,6 +301,7 @@ const scoreboardTop = computed(() => {
       rankPlatforms: me.rankPlatforms,
       badgeTop: me.badgeTop || [],
       badgeLevel: me.badgeLevel ?? null,
+      badgeMore: Math.max(0, (me.badgeCount || 0) - (me.badgeTop?.length || 0)),
       isSelf: true,
     });
   }
@@ -383,9 +387,19 @@ const richBoard = computed(() => {
     icons: string[];
     isSelf?: boolean;
   };
-  const iconsOf = (parts: Record<string, number | undefined>) =>
+  // Değeri hesaplanan platformlar + bağlı Steam/PSN (değer henüz çıkmamış olsa da ikonu görünür)
+  const iconsOf = (p: {
+    libraryValueParts?: Record<string, number | undefined>;
+    steamId?: string | null;
+    psnOnlineId?: string | null;
+  }) =>
     (Object.keys(RICH_ICONS) as (keyof typeof RICH_ICONS)[])
-      .filter((k) => (parts[k] || 0) > 0)
+      .filter(
+        (k) =>
+          (p.libraryValueParts?.[k] || 0) > 0 ||
+          (k === "steam" && !!p.steamId) ||
+          (k === "psn" && !!p.psnOnlineId),
+      )
       .map((k) => RICH_ICONS[k]);
   const rows: Row[] = players.value
     .filter((p) => (p.libraryValueCents ?? 0) > 0 && !p.modHidden)
@@ -394,7 +408,7 @@ const richBoard = computed(() => {
       displayName: p.displayName,
       photoURL: p.photoURL,
       cents: p.libraryValueCents as number,
-      icons: iconsOf(p.libraryValueParts),
+      icons: iconsOf(p),
     }));
   const me = meCard.value;
   if ((me?.libraryValueCents ?? 0) > 0 && !rows.some((r) => r.uid === me!.uid)) {
@@ -403,7 +417,7 @@ const richBoard = computed(() => {
       displayName: me!.displayName,
       photoURL: me!.photoURL,
       cents: me!.libraryValueCents as number,
-      icons: iconsOf(me!.libraryValueParts),
+      icons: iconsOf(me!),
       isSelf: true,
     });
   }
@@ -662,9 +676,14 @@ async function onModAction(
               <v-icon icon="mdi-trophy-outline" size="20" />
               En İyi Oyuncular
             </h2>
-            <NuxtLink to="/rehber/siralama-algoritmasi" class="disc__board-how">
+            <NuxtLink
+              to="/rehber/siralama-algoritmasi"
+              class="disc__board-how"
+              aria-label="Sıralama nasıl hesaplanıyor?"
+            >
               <v-icon icon="mdi-help-circle-outline" size="16" />
-              Sıralama nasıl hesaplanıyor?
+              <span class="disc__board-how-full">Sıralama nasıl hesaplanıyor?</span>
+              <span class="disc__board-how-short">Nasıl hesaplanır?</span>
             </NuxtLink>
           </div>
           <p
@@ -703,6 +722,7 @@ async function onModAction(
                   <span v-if="p.badgeTop.length || p.badgeLevel" class="disc__badges">
                     <span v-if="p.badgeLevel" class="disc__lv" :title="`Rozet seviyesi ${p.badgeLevel}`">Seviye {{ p.badgeLevel }}</span>
                     <BadgeMedal v-for="b in p.badgeTop" :key="b.id" :id="b.id" :t="b.t" :size="20" />
+                    <span v-if="p.badgeMore" class="disc__badges-more" :title="`${p.badgeMore} rozet daha`">+{{ p.badgeMore }}</span>
                   </span>
                 </div>
                 <div class="disc__podium-score">
@@ -2981,6 +3001,18 @@ async function onModAction(
   background: rgb(52 211 153 / 0.14);
   border: 1px solid rgb(110 231 183 / 0.3);
   color: #a7f3d0;
+  white-space: nowrap;
+}
+
+.disc__badges-more {
+  font-size: 0.7rem;
+  font-weight: 850;
+  color: #cbd5e1;
+  white-space: nowrap;
+}
+
+.disc__board-how-short {
+  display: none;
 }
 
 .disc__podium-meta strong {
@@ -3523,6 +3555,55 @@ async function onModAction(
 
   .disc__feed-banner {
     min-height: 11rem;
+  }
+}
+
+/* Mobil: sıralama başlığı tek satır, seviye çipi gizli (rozetlere yer kalsın) */
+@media (max-width: 640px) {
+  #disc-board {
+    font-size: 1.08rem;
+    white-space: nowrap;
+  }
+  .disc__board-how {
+    flex: 0 0 auto;
+    padding: 0.28rem 0.6rem;
+    border-radius: 999px;
+    border: 1px solid rgb(105 240 174 / 0.3);
+    background: rgb(105 240 174 / 0.08);
+    font-size: 0.7rem;
+    white-space: nowrap;
+  }
+  .disc__board-how-full,
+  .disc__lv {
+    display: none;
+  }
+  .disc__board-how-short {
+    display: inline;
+  }
+}
+
+/* Dar telefon (360px ve altı): rozetler puana binmesin, başlık taşmasın */
+@media (max-width: 375px) {
+  #disc-board {
+    font-size: 1rem;
+  }
+  .disc__board-how {
+    padding: 0.26rem 0.45rem;
+    font-size: 0.64rem;
+  }
+  .disc__podium--list .disc__podium-link {
+    gap: 0.45rem;
+    padding-inline: 0.65rem;
+  }
+  .disc__podium--list .disc__podium-place {
+    min-width: 1.7rem;
+    font-size: 1.5rem;
+  }
+  .disc__podium--list .disc__podium-score b {
+    font-size: 1.25rem;
+  }
+  .disc__podium--list .disc__badges {
+    gap: 0.1rem;
   }
 }
 </style>

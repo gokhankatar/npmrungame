@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import GuideContactCta from "~/components/layout/GuideContactCta.vue";
 import {
   RANK_WEIGHTS as W,
   computeRankBreakdown,
@@ -144,7 +146,7 @@ const faq = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guide__nav-links" aria-label="Ana menü">
+      <nav class="guide__nav-links pnm-desktop" aria-label="Ana menü">
         <NuxtLink to="/rehber">Rehberler</NuxtLink>
         <NuxtLink to="/kesfet">Keşfet</NuxtLink>
         <NuxtLink to="/basla" class="guide__cta-sm">
@@ -152,6 +154,7 @@ const faq = [
           Başla
         </NuxtLink>
       </nav>
+      <PublicNavMenu />
     </header>
 
     <main class="guide__main">
@@ -307,6 +310,8 @@ const faq = [
           </p>
         </div>
       </section>
+
+      <GuideContactCta />
     </main>
   </div>
 </template>

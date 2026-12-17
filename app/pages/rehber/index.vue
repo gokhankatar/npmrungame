@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import GuideContactCta from "~/components/layout/GuideContactCta.vue";
 definePageMeta({
   layout: false,
 });
@@ -37,11 +39,12 @@ const guides = [
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guides__nav-links" aria-label="Ana menü">
+      <nav class="guides__nav-links pnm-desktop" aria-label="Ana menü">
         <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
         <NuxtLink to="/basla" class="guides__cta">Başla</NuxtLink>
       </nav>
+      <PublicNavMenu />
     </header>
 
     <main class="guides__main">
@@ -67,6 +70,8 @@ const guides = [
           <v-icon icon="mdi-arrow-right" size="18" class="guides__arrow" />
         </NuxtLink>
       </div>
+
+      <GuideContactCta />
     </main>
   </div>
 </template>

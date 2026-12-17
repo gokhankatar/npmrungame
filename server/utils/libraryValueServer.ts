@@ -6,7 +6,7 @@
  * Fiyat ve kur istekleri panel uçlarıyla aynı Redis anahtarlarını kullanır.
  */
 import { createHash } from "node:crypto";
-import { cached, cacheKeys } from "./cache";
+import { cached, cacheGet, cacheKeys, cacheSet } from "./cache";
 import { estimateSteamPricesByNames, fetchSteamStorePrices } from "./steamApi";
 
 export type LibraryValueInput = {
@@ -114,15 +114,17 @@ async function namesValue(
     )
     .digest("hex")
     .slice(0, 16);
-  const { data } = await cached(
-    cacheKeys.steamEstimateByNames("TR", fp),
-    6 * 3600,
-    async () => {
-      const est = await estimateSteamPricesByNames(names, { cc: "TR", concurrency: 3 });
-      return { success: true as const, data: est };
+  // Boş sonuç (Steam o an yavaşlattıysa) önbelleğe yazılmaz; yoksa platform 6 saat 0 kalırdı
+  const key = cacheKeys.steamEstimateByNames("TR", fp);
+  let d = ((await cacheGet<any>(key).catch(() => null)) as any)?.data;
+  if (!d) {
+    d = await estimateSteamPricesByNames(names, { cc: "TR", concurrency: 3 });
+    if (Number(d?.priced) > 0) {
+      await cacheSet(key, { success: true, data: d }, 6 * 3600).catch(() => {});
+    } else if (names.length >= 3) {
+      throw new Error("names_prices_empty");
     }
-  );
-  const d = (data as any)?.data;
+  }
   return sumTryCents(d?.items || [], d?.currency || "TRY", usdTry);
 }
 
@@ -132,16 +134,26 @@ async function namesValue(
  */
 export async function computeLibraryValue(
   input: LibraryValueInput
-): Promise<{ total: number; parts: LibraryValueParts }> {
+): Promise<{ total: number; parts: LibraryValueParts; retry: boolean }> {
   const usdTry = await usdTryRate();
   const parts: LibraryValueParts = {};
   const tasks: Promise<void>[] = [];
   if (input.steam?.length) {
     tasks.push(steamValue(input.steam, usdTry).then((v) => void (parts.steam = v)));
   }
+  // İsimle fiyatlanan platformlar: biri boş dönerse diğerleri yine yazılır, kısa süre sonra yeniden denenir
+  let retry = false;
   for (const k of ["psn", "xbox", "epic"] as const) {
     const rows = input[k];
-    if (rows?.length) tasks.push(namesValue(rows, usdTry).then((v) => void (parts[k] = v)));
+    if (rows?.length) {
+      tasks.push(
+        namesValue(rows, usdTry)
+          .then((v) => void (parts[k] = v))
+          .catch(() => {
+            retry = true;
+          })
+      );
+    }
   }
   await Promise.all(tasks);
   const clean: LibraryValueParts = {};
@@ -149,5 +161,5 @@ export async function computeLibraryValue(
     if (Number.isFinite(v) && (v as number) > 0) clean[k as keyof LibraryValueParts] = v;
   }
   const total = Object.values(clean).reduce((a, b) => a + (b || 0), 0);
-  return { total, parts: clean };
+  return { total, parts: clean, retry };
 }

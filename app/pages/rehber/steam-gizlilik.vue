@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import GuideContactCta from "~/components/layout/GuideContactCta.vue";
 definePageMeta({
   layout: false,
 });
@@ -85,7 +87,7 @@ const checklist = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guide__nav-links" aria-label="Ana menü">
+      <nav class="guide__nav-links pnm-desktop" aria-label="Ana menü">
         <NuxtLink to="/rehber">Rehberler</NuxtLink>
         <NuxtLink to="/dashboard/platforms/steam">Steam hub</NuxtLink>
         <NuxtLink to="/basla" class="guide__cta-sm">
@@ -93,6 +95,7 @@ const checklist = [
           Başla
         </NuxtLink>
       </nav>
+      <PublicNavMenu />
     </header>
 
     <main class="guide__main">
@@ -185,6 +188,8 @@ const checklist = [
           </p>
         </div>
       </section>
+
+      <GuideContactCta />
     </main>
   </div>
 </template>
