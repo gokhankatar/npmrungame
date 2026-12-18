@@ -46,17 +46,65 @@ let clock: ReturnType<typeof setInterval> | null = null;
 
 onMounted(async () => {
   clock = setInterval(() => (now.value = Date.now()), 30_000);
+  document.addEventListener("visibilitychange", onVisible);
   await sync.load(true);
-  // Bu sayfada her açılışta gerçekten yokla (Connector sonradan açılmış olabilir)
-  forgetConnectorLocalState();
-  const [health, latest] = await Promise.all([
-    pingConnectorLocal(900),
+  const [, latest] = await Promise.all([
+    probeLocal(),
     $fetch<{ version: string | null }>("/api/connector/latest").catch(() => null),
   ]);
-  local.value = health;
   latestVersion.value = latest?.version || null;
-  localChecked.value = true;
+  if (!local.value?.ok) startProbing();
 });
+
+/*
+ * Connector'ı yoklama. Tek deneme yetmiyor: Chrome'un yerel ağ izni sorusu ya da
+ * tarayıcının ilk isteği geciktirmesi yüzünden ilk ping zaman aşımına düşebiliyor.
+ * Bulunamazsa sayfa açıkken birkaç saniyede bir yeniden dener; bulununca kutu kaybolur.
+ * "Görünmüyor" uyarısı ancak üst üste 2 başarısız denemeden sonra çıkar (yanıp sönmesin).
+ */
+const PROBE_TIMEOUT_MS = 3000;
+const PROBE_EVERY_MS = 5000;
+let probeTimer: ReturnType<typeof setInterval> | null = null;
+let probing = false;
+let failStreak = 0;
+
+async function probeLocal() {
+  if (probing) return;
+  probing = true;
+  try {
+    forgetConnectorLocalState();
+    const h = await pingConnectorLocal(PROBE_TIMEOUT_MS);
+    if (h?.ok) {
+      local.value = h;
+      failStreak = 0;
+      localChecked.value = true;
+      stopProbing();
+    } else {
+      failStreak++;
+      if (failStreak >= 2) {
+        local.value = null;
+        localChecked.value = true;
+      }
+    }
+  } finally {
+    probing = false;
+  }
+}
+
+function startProbing() {
+  if (probeTimer) return;
+  probeTimer = setInterval(() => void probeLocal(), PROBE_EVERY_MS);
+}
+
+function stopProbing() {
+  if (probeTimer) clearInterval(probeTimer);
+  probeTimer = null;
+}
+
+/** Sekmeye geri dönülünce (ör. Connector'ı açıp gelince) hemen yokla */
+function onVisible() {
+  if (document.visibilityState === "visible" && !local.value?.ok) void probeLocal();
+}
 
 /** Bu bilgisayarda Connector bulunamadı (kapalı ya da yerel servisi olmayan eski sürüm) */
 const connectorMissing = computed(
@@ -158,11 +206,13 @@ async function updateConnector() {
 }
 onBeforeUnmount(() => {
   if (clock) clearInterval(clock);
+  stopProbing();
+  document.removeEventListener("visibilitychange", onVisible);
 });
 
 async function refresh() {
   notice.value = "";
-  await sync.load(true);
+  await Promise.all([sync.load(true), local.value?.ok ? null : probeLocal()]);
   now.value = Date.now();
 }
 
@@ -330,11 +380,7 @@ async function syncNow(p: LinkedInfo) {
       </div>
       <a class="sy__btn" href="/api/connector/download">
         <v-icon icon="mdi-download" size="17" />
-        {{
-          latestVersion
-            ? tx("panel.sync.downloadV").replace("{v}", latestVersion)
-            : tx("panel.sync.download")
-        }}
+        {{ tx("panel.sync.download") }}
       </a>
     </div>
 

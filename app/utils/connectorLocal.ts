@@ -92,10 +92,18 @@ export async function requestConnectorLocalUpdate(): Promise<{
   }
 }
 
+/** "Ajan yok" kararı kısa süre geçerli: Connector sonradan açılabilir, ilk istek gecikebilir */
+const AGENT_DOWN_TTL_MS = 30_000;
+
 function sessionGetAgent(): "ok" | "down" | null {
   try {
-    const v = sessionStorage.getItem(SESSION_AGENT);
-    if (v === "ok" || v === "down") return v;
+    const v = sessionStorage.getItem(SESSION_AGENT) || "";
+    if (v === "ok") return "ok";
+    if (v.startsWith("down:")) {
+      const at = Number(v.slice(5)) || 0;
+      if (Date.now() - at < AGENT_DOWN_TTL_MS) return "down";
+      sessionStorage.removeItem(SESSION_AGENT);
+    }
   } catch {
     /* ignore */
   }
@@ -104,7 +112,7 @@ function sessionGetAgent(): "ok" | "down" | null {
 
 function sessionSetAgent(v: "ok" | "down") {
   try {
-    sessionStorage.setItem(SESSION_AGENT, v);
+    sessionStorage.setItem(SESSION_AGENT, v === "down" ? `down:${Date.now()}` : "ok");
   } catch {
     /* ignore */
   }
