@@ -8,18 +8,15 @@
       </div>
 
       <div class="d-flex align-center flex-wrap justify-start justify-sm-end ga-2 w-100 w-sm-auto">
+        <PanelListSearch
+          v-if="games.length > SEARCH_MIN_GAMES || listSearch"
+          v-model="listSearch"
+          :placeholder="tx('panel.listSearch.placeholder')"
+          :aria-label="tx('panel.listSearch.aria')"
+        />
         <PanelListSort
           v-if="games.length || isLoading"
           v-model="sortMode"
-        />
-        <PanelListActions
-          :games="games"
-          title="Bu yıl bitirdiklerim"
-          file-name="bu-yil-bitirdiklerim"
-          :editing="bulkDeleteMode"
-          :edit-disabled="!games.length"
-          :can-add="false"
-          @edit="toggleBulkMode"
         />
       </div>
     </v-col>
@@ -80,6 +77,15 @@
         icon="mdi-calendar-check"
         :title="tx('panel.empty.target2026.title')"
         :description="tx('panel.empty.target2026.body')"
+      />
+
+      <PanelEmptyState
+        v-else-if="!isLoading && listSearch.trim() && filteredGames.length === 0"
+        icon="mdi-magnify"
+        :title="tx('panel.listSearch.emptyTitle')"
+        :description="tx('panel.listSearch.emptyBody')"
+        :primary-action-text="tx('panel.listSearch.clear')"
+        @primary-action="listSearch = ''"
       />
 
       <template v-else>
@@ -204,6 +210,8 @@ import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue
 import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelListPagination from "~/components/panel/PanelListPagination.vue";
+import PanelListSearch from "~/components/panel/PanelListSearch.vue";
+import { normalizeGameName } from "~/utils/steamMatch";
 import PanelListSort, {
   type PanelSortMode,
 } from "~/components/panel/PanelListSort.vue";
@@ -257,6 +265,25 @@ const games = ref<any[]>([]);
 const sortMode = ref<PanelSortMode>("added");
 const viewMode = ref<"card" | "list" | "table">("card");
 
+// Arama kutusu yalnızca liste kalabalıklaşınca (10'dan fazla oyun) görünür
+const SEARCH_MIN_GAMES = 10;
+const listSearch = ref("");
+
+const filteredGames = computed(() => {
+  const q = normalizeGameName(listSearch.value);
+  if (!q) return games.value;
+  return games.value.filter((g) => {
+    const name = normalizeGameName(String(g?.name || ""));
+    if (name.includes(q)) return true;
+    const year = String(g?.released || g?.releaseDate || "").slice(0, 4);
+    return !!year && year.includes(listSearch.value.trim());
+  });
+});
+
+watch(listSearch, () => {
+  page.value = 1;
+});
+
 const goalDialog = ref(false);
 const draftGoal = ref(DEFAULT_YEARLY_GAME_GOAL);
 
@@ -287,7 +314,7 @@ const {
   pageCount,
   paginatedItems,
   totalCount,
-} = usePanelListPagination(games);
+} = usePanelListPagination(filteredGames);
 
 function releaseSortKey(g: any) {
   const raw = g?.released || g?.releaseDate || "";

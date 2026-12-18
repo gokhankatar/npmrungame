@@ -18,8 +18,14 @@ const props = withDefaults(
     editDisabled?: boolean;
     /** false: "Oyun ekle" düğmesi gösterilmez (liste kendiliğinden dolar) */
     canAdd?: boolean;
+    /** false: "Düzenle" (çoklu seçim) düğmesi gösterilmez */
+    canEdit?: boolean;
+    /** false: "Dışa aktar" menüsü gösterilmez */
+    canExport?: boolean;
   }>(),
   {
+    canEdit: true,
+    canExport: true,
     editing: false,
     editDisabled: false,
     canAdd: true,
@@ -61,12 +67,14 @@ async function onPdf() {
 <template>
   <div class="pla">
     <PanelExportMenu
+      v-if="canExport"
       :busy="exporting"
       :disabled="!games.length"
       @excel="onExcel"
       @pdf="onPdf"
     />
     <button
+      v-if="canEdit"
       type="button"
       class="pla__edit"
       :class="{ 'pla__edit--active': editing }"

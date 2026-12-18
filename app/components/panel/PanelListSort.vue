@@ -16,25 +16,34 @@ const emit = defineEmits<{
   "update:modelValue": [PanelSortMode];
 }>();
 
-const options: { value: PanelSortMode; title: string; icon: string }[] = [
+const options: {
+  value: PanelSortMode;
+  title: string;
+  hint: string;
+  icon: string;
+}[] = [
   {
     value: "added",
     title: "En son eklenen",
+    hint: "Listeye yeni girenler önce",
     icon: "mdi-clock-outline",
   },
   {
     value: "release-new",
-    title: "Çıkış (yeni → eski)",
-    icon: "mdi-calendar",
+    title: "Yeni çıkanlar",
+    hint: "Çıkış tarihi, yeniden eskiye",
+    icon: "mdi-calendar-arrow-right",
   },
   {
     value: "release-old",
-    title: "Çıkış (eski → yeni)",
+    title: "Eski çıkanlar",
+    hint: "Çıkış tarihi, eskiden yeniye",
     icon: "mdi-calendar-arrow-left",
   },
   {
     value: "meta",
-    title: "Metacritic (yüksek)",
+    title: "Metacritic puanı",
+    hint: "En yüksek puanlılar önce",
     icon: "mdi-star-outline",
   },
 ];
@@ -46,40 +55,65 @@ const visibleOptions = computed(() =>
 const current = computed(
   () =>
     visibleOptions.value.find((o) => o.value === props.modelValue) ??
-    visibleOptions.value[0]
+    visibleOptions.value[0]!
 );
+
+const open = ref(false);
 
 function pick(mode: PanelSortMode) {
   emit("update:modelValue", mode);
+  open.value = false;
 }
 </script>
 
 <template>
-  <v-menu location="bottom end">
+  <v-menu v-model="open" location="bottom end" offset="6" :close-on-content-click="false">
     <template #activator="{ props: menuProps }">
       <button
         v-bind="menuProps"
         type="button"
         class="panel-sort"
-        :title="current.title"
+        :class="{ 'panel-sort--open': open }"
+        :aria-label="`Sıralama: ${current.title}`"
       >
-        <v-icon :icon="current.icon" size="18" />
-        <span>{{ current.title }}</span>
-        <v-icon icon="mdi-chevron-down" size="18" />
+        <span class="panel-sort__icon">
+          <v-icon icon="mdi-sort" size="16" />
+        </span>
+        <span class="panel-sort__text">
+          <span class="panel-sort__label">Sırala</span>
+          <span class="panel-sort__value">{{ current.title }}</span>
+        </span>
+        <v-icon icon="mdi-chevron-down" size="18" class="panel-sort__chev" />
       </button>
     </template>
 
-    <v-list density="compact" class="panel-sort__menu" bg-color="#121820">
-      <v-list-item
+    <div class="panel-sort__menu" role="listbox" aria-label="Sıralama">
+      <p class="panel-sort__head">Sıralama</p>
+      <button
         v-for="opt in visibleOptions"
         :key="opt.value"
-        :prepend-icon="opt.icon"
-        :title="opt.title"
-        :active="opt.value === modelValue"
-        color="success"
+        type="button"
+        role="option"
+        class="panel-sort__item"
+        :class="{ 'panel-sort__item--active': opt.value === modelValue }"
+        :aria-selected="opt.value === modelValue"
         @click="pick(opt.value)"
-      />
-    </v-list>
+      >
+        <span class="panel-sort__item-icon">
+          <v-icon :icon="opt.icon" size="17" />
+        </span>
+        <span class="panel-sort__item-text">
+          <span class="panel-sort__item-title">{{ opt.title }}</span>
+          <span class="panel-sort__item-hint">{{ opt.hint }}</span>
+        </span>
+        <v-icon
+          v-if="opt.value === modelValue"
+          icon="mdi-check"
+          size="18"
+          class="panel-sort__check"
+        />
+      </button>
+    </div>
   </v-menu>
 </template>
 
@@ -87,28 +121,164 @@ function pick(mode: PanelSortMode) {
 .panel-sort {
   display: inline-flex;
   align-items: center;
-  gap: 0.4rem;
-  min-height: 2.35rem;
-  padding: 0.4rem 0.8rem;
-  border-radius: 0.75rem;
+  gap: 0.55rem;
+  min-height: 2.5rem;
+  padding: 0.3rem 0.65rem 0.3rem 0.35rem;
+  border-radius: 0.85rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.12));
   background: var(--panel-card, #0c1220);
   color: var(--panel-text, #e8eef7);
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 650;
   cursor: pointer;
   white-space: nowrap;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
 }
-
-.panel-sort:hover {
-  border-color: rgb(105 240 174 / 0.35);
+.panel-sort:hover,
+.panel-sort--open {
+  border-color: rgb(105 240 174 / 0.4);
+  box-shadow: 0 0 0 3px rgb(105 240 174 / 0.08);
+}
+.panel-sort:focus-visible {
+  outline: 2px solid var(--panel-accent, #69f0ae);
+  outline-offset: 2px;
+}
+.panel-sort__icon {
+  display: grid;
+  place-items: center;
+  width: 1.85rem;
+  height: 1.85rem;
+  border-radius: 0.6rem;
+  background: rgb(105 240 174 / 0.12);
   color: var(--panel-accent, #69f0ae);
+}
+.panel-sort__text {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.1;
+}
+.panel-sort__label {
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  opacity: 0.55;
+}
+.panel-sort__value {
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+.panel-sort__chev {
+  opacity: 0.6;
+  transition: transform 0.2s ease;
+}
+.panel-sort--open .panel-sort__chev {
+  transform: rotate(180deg);
 }
 
 .panel-sort__menu {
+  min-width: 15rem;
+  padding: 0.4rem;
   border: 1px solid rgb(255 255 255 / 0.1);
-  border-radius: 0.75rem !important;
-  min-width: 12.5rem;
+  border-radius: 0.95rem;
+  background: rgb(14 19 28 / 0.97);
+  backdrop-filter: blur(12px);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.5);
+}
+.panel-sort__head {
+  margin: 0.2rem 0.55rem 0.35rem;
+  color: rgb(203 213 225 / 0.55);
+  font-size: 0.62rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.panel-sort__item {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  width: 100%;
+  padding: 0.5rem 0.55rem;
+  border: 0;
+  border-radius: 0.7rem;
+  background: transparent;
+  color: #e8eef7;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.panel-sort__item:hover {
+  background: rgb(255 255 255 / 0.06);
+}
+.panel-sort__item:focus-visible {
+  outline: 2px solid var(--panel-accent, #69f0ae);
+  outline-offset: -2px;
+}
+.panel-sort__item-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: rgb(255 255 255 / 0.06);
+  color: rgb(203 213 225 / 0.85);
+}
+.panel-sort__item-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.2;
+}
+.panel-sort__item-title {
+  font-size: 0.84rem;
+  font-weight: 650;
+}
+.panel-sort__item-hint {
+  font-size: 0.7rem;
+  opacity: 0.55;
+}
+.panel-sort__item--active {
+  background: rgb(105 240 174 / 0.1);
+}
+.panel-sort__item--active:hover {
+  background: rgb(105 240 174 / 0.14);
+}
+.panel-sort__item--active .panel-sort__item-icon {
+  background: rgb(105 240 174 / 0.18);
+  color: var(--panel-accent, #69f0ae);
+}
+.panel-sort__item--active .panel-sort__item-title {
+  color: var(--panel-accent, #69f0ae);
+}
+.panel-sort__check {
+  color: var(--panel-accent, #69f0ae);
+}
+
+/* Açık tema */
+:global(.v-theme--light) .panel-sort__menu {
+  border-color: rgb(15 23 42 / 0.1);
+  background: rgb(255 255 255 / 0.98);
+  box-shadow: 0 18px 40px rgb(15 23 42 / 0.14);
+}
+:global(.v-theme--light) .panel-sort__item {
+  color: #0f172a;
+}
+:global(.v-theme--light) .panel-sort__item:hover {
+  background: rgb(15 23 42 / 0.05);
+}
+:global(.v-theme--light) .panel-sort__item-icon {
+  background: rgb(15 23 42 / 0.06);
+  color: #334155;
+}
+:global(.v-theme--light) .panel-sort__head {
+  color: #64748b;
+}
+:global(.v-theme--light) .panel-sort__item--active .panel-sort__item-title,
+:global(.v-theme--light) .panel-sort__item--active .panel-sort__item-icon,
+:global(.v-theme--light) .panel-sort__check {
+  color: #15803d;
 }
 </style>

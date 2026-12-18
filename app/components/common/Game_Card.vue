@@ -126,21 +126,6 @@
           </div>
 
           <template v-if="!display.xs.value">
-            <v-tooltip text="Toplam oynama süresi (Ana Hikaye)" location="top">
-              <template #activator="{ props: tipProps }">
-                <v-chip
-                  v-if="item.playtime"
-                  v-bind="tipProps"
-                  class="playtime-icon rounded-pill ma-1"
-                  :ripple="false"
-                  size="x-small"
-                  variant="elevated"
-                  prepend-icon="mdi-timer-outline"
-                  color="black"
-                  :text="`${item.playtime} saat`"
-                />
-              </template>
-            </v-tooltip>
 
             <div v-if="metacriticBadge(item)" class="metacritic-point">
               <v-tooltip text="Metacritic puanı" location="top">
@@ -149,19 +134,17 @@
                     v-bind="tipProps"
                     class="mc-badge"
                     :class="{ 'mc-badge--hot': metacriticBadge(item)!.value >= 90 }"
-                    :style="{
-                      background: metacriticBadge(item)!.bg,
-                      color: metacriticBadge(item)!.fg,
-                    }"
+                    :style="{ '--mc': metacriticBadge(item)!.bg }"
                     :aria-label="`Metacritic ${metacriticBadge(item)!.value}`"
                   >
-                    <img
-                      v-if="metacriticBadge(item)!.value >= 90"
-                      :src="fireAnimation"
-                      alt=""
-                      class="mc-badge__fire"
-                    />
-                    {{ metacriticBadge(item)!.value }}
+                    <span class="mc-badge__score">
+                      <img
+                        v-if="metacriticBadge(item)!.value >= 90"
+                        :src="fireAnimation"
+                        alt=""
+                        class="mc-badge__fire"
+                      />{{ metacriticBadge(item)!.value }}
+                    </span>
                   </span>
                 </template>
               </v-tooltip>
@@ -194,12 +177,9 @@
               <span
                 v-if="display.xs.value && metacriticBadge(item)"
                 class="mc-badge mc-badge--inline"
-                :style="{
-                  background: metacriticBadge(item)!.bg,
-                  color: metacriticBadge(item)!.fg,
-                }"
+                :style="{ '--mc': metacriticBadge(item)!.bg }"
               >
-                {{ metacriticBadge(item)!.value }}
+                <span class="mc-badge__score">{{ metacriticBadge(item)!.value }}</span>
               </span>
             </div>
             <div class="d-flex align-center ga-2 flex-wrap">
@@ -230,6 +210,8 @@
                 />
               </template>
             </div>
+            <!-- Kartın altına ek bilgi (ör. oynama oranı) -->
+            <slot name="extra" :item="item" />
           </div>
         </div>
       </v-card>
@@ -846,39 +828,57 @@ html.dark .game-card-skeleton,
   transform: none !important;
 }
 
+/* Metacritic: koyu cam zemin, puan rengi (yeşil / sarı / kırmızı) kenarlık ve yazıda */
 .mc-badge {
+  --mc: #66cc33;
   display: inline-flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  min-width: 2rem;
-  height: 2rem;
-  padding: 0 0.35rem;
-  border-radius: 6px;
-  font-size: 0.82rem;
-  font-weight: 800;
-  letter-spacing: 0.02em;
+  gap: 1px;
+  min-width: 2.6rem;
+  padding: 0.28rem 0.45rem 0.3rem;
+  border: 1px solid color-mix(in srgb, var(--mc) 65%, transparent);
+  border-radius: 0.7rem;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--mc) 22%, transparent), color-mix(in srgb, var(--mc) 6%, transparent)),
+    rgb(8 12 18 / 0.78);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
   line-height: 1;
-  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.45);
-  border: none;
-  user-select: none;
-  pointer-events: auto;
 }
-
+.mc-badge__label {
+  color: rgb(203 213 225 / 0.75);
+  font-size: 0.5rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+}
+.mc-badge__score {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: color-mix(in srgb, var(--mc) 70%, white);
+  font-size: 0.95rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .mc-badge--inline {
-  min-width: 1.65rem;
-  height: 1.65rem;
-  font-size: 0.7rem;
+  flex-direction: row;
+  min-width: 1.9rem;
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.5rem;
   flex-shrink: 0;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.4);
+  box-shadow: none;
 }
-
+.mc-badge--inline .mc-badge__score {
+  font-size: 0.72rem;
+}
 .mc-badge--hot {
   box-shadow:
-    0 6px 14px rgba(0, 0, 0, 0.45),
-    0 0 12px rgba(102, 204, 51, 0.35);
+    0 6px 16px rgb(0 0 0 / 0.45),
+    0 0 14px color-mix(in srgb, var(--mc) 35%, transparent);
 }
-
 .mc-badge__fire {
   width: 12px;
   height: 12px;
@@ -926,8 +926,7 @@ html.dark .game-card-skeleton,
     opacity: 0 !important;
   }
 
-  .game-card:hover .metacritic-point,
-  .game-card:hover .playtime-icon {
+  .game-card:hover .metacritic-point {
     transform: none !important;
   }
 

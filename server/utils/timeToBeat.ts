@@ -1,0 +1,274 @@
+/**
+ * Oyun bitirme süreleri (IGDB game_time_to_beats) — merkezi, kalıcı ve önbellekli.
+ *
+ * Üç katman, sırayla: Redis (hızlı) → Firestore (kalıcı) → IGDB (yalnızca ikisinde de yoksa).
+ * - Bir oyunun verisi IGDB'den bir kez çekilir, Firestore'a yazılır ve herkes aynı kaydı kullanır.
+ * - Yeterince oyuncuya dayanan süreler (STABLE_COUNT+) kalıcıdır, IGDB'ye bir daha sorulmaz.
+ *   Az örnekli ya da hiç süresi olmayan (çoğunlukla yeni) oyunlar ayda bir yeniden sorulur:
+ *   IGDB'de bu oyunların ortalaması yeni bildirimlerle oluşur.
+ * - Port / özel sürüm (ör. Bayonetta 2 Switch) kendi kaydında az veri tutar: ana oyunun (parent_game,
+ *   version_parent) süresi de okunur, en çok oyuncuya dayanan kullanılır.
+ * - Steam oyunları IGDB'ye Steam kimliğiyle (external_games) birebir eşlenir; ada göre tahmin yapılmaz.
+ *   Bulunan eşleşme kalıcıdır; bulunamayan ayda bir yeniden denenir.
+ * - IGDB sınırı: saniyede 4 istek, en fazla 8 açık istek → tüm çağrılar tek sırada, aralarında 260 ms.
+ * - IGDB'ye ya da Firestore'a ulaşılamazsa hata yükseltilmez: bilinen veri döner, kalanı "bilinmiyor".
+ *
+ * Firestore koleksiyonları (yalnızca sunucu yazar/okur, istemci kurallarında açık değildir):
+ *   igdb_ttb/{igdbId}         { v, igdbId, name, ttb, ttbFrom, modes, genres, fetchedAt }
+ *   igdb_steam_map/{appId}    { igdbId (0: eşleşme yok), fetchedAt }
+ */
+import type { GameKind, TtbTimes } from "~/utils/completion";
+export { normName } from "~/utils/completion";
+import { cacheGet, cacheSet } from "./cache";
+import { firestoreAdminConfigured, fsBatchGet, fsCommitChunked, type WriteOp } from "./firestoreAdmin";
+import { hasIgdbCredentials, igdbFetch } from "./igdb";
+
+const DAY_MS = 86_400_000;
+/** Bu kadar oyuncuya dayanan ortalama artık kıpırdamaz kabul edilir */
+export const STABLE_COUNT = 20;
+/** Az örnekli / süresiz oyun ve bulunamayan Steam eşleşmesi: yeniden sorma aralığı */
+const RECHECK_MS = 30 * DAY_MS;
+/** IGDB'de hiç olmayan oyun kimliği */
+const MISS_RECHECK_MS = 7 * DAY_MS;
+
+const REDIS_TTL_SEC = 30 * 24 * 3600;
+const REDIS_SHORT_TTL_SEC = 7 * 24 * 3600;
+const GAP_MS = 260;
+const BATCH = 200;
+
+const steamKey = (appId: number) => `ttb:steam:v2:${appId}`;
+const factsKey = (igdbId: number) => `ttb:facts:v3:${igdbId}`;
+/** Kayıt biçimi sürümü: değişince eski kayıtlar bir kez yeniden çekilir */
+const FACTS_V = 2;
+const steamDoc = (appId: number) => `igdb_steam_map/${appId}`;
+const factsDoc = (igdbId: number) => `igdb_ttb/${igdbId}`;
+
+export type GameFacts = { igdbId: number; name: string; ttb: TtbTimes | null; kind: GameKind };
+
+/** Saklanan ham kayıt: tür (kind) okurken hesaplanır, kural değişirse eski kayıtlar da düzelir */
+export type StoredFacts = {
+  v: number;
+  igdbId: number;
+  name: string;
+  ttb: TtbTimes | null;
+  /** Süre başka kayıttan (ana oyun) geldiyse onun kimliği */
+  ttbFrom: number | null;
+  modes: number[];
+  genres: number[];
+  fetchedAt: number;
+};
+export type StoredMap = { igdbId: number; fetchedAt: number };
+
+/* ---- IGDB sırası: aynı anda tek istek, aralarında bekleme ---- */
+let queue: Promise<unknown> = Promise.resolve();
+let lastAt = 0;
+function igdbQueued<T>(endpoint: string, body: string): Promise<T> {
+  const run = queue.then(async () => {
+    const wait = lastAt + GAP_MS - Date.now();
+    if (wait > 0) await new Promise((r) => setTimeout(r, wait));
+    try {
+      return await igdbFetch<T>(endpoint, body, { timeout: 8_000, retry: 1 });
+    } finally {
+      lastAt = Date.now();
+    }
+  });
+  queue = run.catch(() => {});
+  return run;
+}
+
+const chunks = <T>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
+const uniq = (a: number[]) => [...new Set(a.filter((n) => Number.isInteger(n) && n > 0))];
+const useStore = () => {
+  try {
+    return firestoreAdminConfigured();
+  } catch {
+    return false;
+  }
+};
+
+/* ---- Tazelik kuralları ---- */
+export function factsFresh(f: StoredFacts, now = Date.now()): boolean {
+  if (f.v !== FACTS_V) return false;
+  if (!f.name) return now - f.fetchedAt < MISS_RECHECK_MS; // IGDB'de yok
+  if (f.ttb && f.ttb.count >= STABLE_COUNT) return true; // kalıcı
+  return now - f.fetchedAt < RECHECK_MS;
+}
+export function mapFresh(m: StoredMap, now = Date.now()): boolean {
+  return m.igdbId > 0 || now - m.fetchedAt < RECHECK_MS;
+}
+const factsRedisTtl = (f: StoredFacts) => (f.name && f.ttb && f.ttb.count >= STABLE_COUNT ? REDIS_TTL_SEC : REDIS_SHORT_TTL_SEC);
+const mapRedisTtl = (m: StoredMap) => (m.igdbId > 0 ? REDIS_TTL_SEC : REDIS_SHORT_TTL_SEC);
+
+/**
+ * Katmanlı okuma: Redis → Firestore. Taze olmayan ya da hiç olmayan kimlikler "missing" döner.
+ * Firestore'dan gelen taze kayıtlar Redis'e de yazılır.
+ */
+async function readLayers<T extends { fetchedAt: number }>(
+  ids: number[],
+  redisKey: (id: number) => string,
+  docPath: (id: number) => string,
+  fresh: (v: T) => boolean,
+  ttl: (v: T) => number
+): Promise<{ found: Map<number, T>; missing: number[] }> {
+  const found = new Map<number, T>();
+  const missing: number[] = [];
+  await Promise.all(
+    ids.map(async (id) => {
+      const hit = await cacheGet<T>(redisKey(id)).catch(() => null);
+      if (hit && typeof hit.fetchedAt === "number" && fresh(hit)) found.set(id, hit);
+      else missing.push(id);
+    })
+  );
+  if (!missing.length || !useStore()) return { found, missing };
+
+  let docs = new Map<string, Record<string, any>>();
+  try {
+    docs = await fsBatchGet(missing.map(docPath));
+  } catch {
+    return { found, missing };
+  }
+  const still: number[] = [];
+  await Promise.all(
+    missing.map(async (id) => {
+      const d = docs.get(docPath(id)) as T | undefined;
+      if (d && typeof d.fetchedAt === "number" && fresh(d)) {
+        found.set(id, d);
+        await cacheSet(redisKey(id), d, ttl(d)).catch(() => {});
+      } else still.push(id);
+    })
+  );
+  return { found, missing: still };
+}
+
+/** IGDB'den gelen kayıtları Firestore'a (kalıcı) ve Redis'e yazar; hata yükseltmez */
+async function writeLayers<T>(
+  rows: { id: number; value: T; ttl: number }[],
+  redisKey: (id: number) => string,
+  docPath: (id: number) => string
+) {
+  if (!rows.length) return;
+  await Promise.all(rows.map((r) => cacheSet(redisKey(r.id), r.value, r.ttl).catch(() => {})));
+  if (!useStore()) return;
+  const ops: WriteOp[] = rows.map((r) => ({ type: "set", path: docPath(r.id), data: r.value as Record<string, unknown> }));
+  await fsCommitChunked(ops).catch(() => {});
+}
+
+/** Steam uygulama kimliği → IGDB oyun kimliği (yoksa haritada yer almaz) */
+export async function steamToIgdb(appIds: number[]): Promise<Map<number, number>> {
+  const out = new Map<number, number>();
+  const { found, missing } = await readLayers<StoredMap>(uniq(appIds), steamKey, steamDoc, (m) => mapFresh(m), mapRedisTtl);
+  for (const [app, m] of found) if (m.igdbId > 0) out.set(app, m.igdbId);
+  if (!missing.length || !hasIgdbCredentials()) return out;
+
+  for (const part of chunks(missing, BATCH)) {
+    let rows: { game?: number; uid?: string }[] = [];
+    try {
+      rows = await igdbQueued("external_games", `fields game,uid; where external_game_source = 1 & uid = (${part.map((i) => `"${i}"`).join(",")}); limit 500;`);
+    } catch {
+      continue; // IGDB yoksa "eşleşme yok" yazılmaz, sonra tekrar denenir
+    }
+    const map = new Map<number, number>();
+    for (const r of rows) {
+      const app = Number(r.uid);
+      if (r.game && !map.has(app)) map.set(app, r.game);
+    }
+    const now = Date.now();
+    const writes = part.map((id) => {
+      const value: StoredMap = { igdbId: map.get(id) || 0, fetchedAt: now };
+      if (value.igdbId) out.set(id, value.igdbId);
+      return { id, value, ttl: mapRedisTtl(value) };
+    });
+    await writeLayers(writes, steamKey, steamDoc);
+  }
+  return out;
+}
+
+// IGDB sabitleri: game_modes 1 tek oyunculu, 5 MMO, 6 battle royale · genres 36 MOBA
+const SINGLE = 1;
+const MULTI = 2;
+const ENDLESS_MODES = [5, 6];
+const ENDLESS_GENRES = [36];
+
+/** Tek bir bitiş ölçütü olmayan oyun mu (çok oyunculu, servis). Bilinmiyorsa "unknown" */
+export function kindOf(g: { game_modes?: number[]; genres?: number[] } | undefined, ttb: TtbTimes | null): GameKind {
+  const modes = g?.game_modes || [];
+  const genres = g?.genres || [];
+  if (modes.length && !modes.includes(SINGLE)) return "endless";
+  if (modes.some((m) => ENDLESS_MODES.includes(m)) || genres.some((x) => ENDLESS_GENRES.includes(x))) return "endless";
+  // Tek oyunculu modu "eğitim" kadar olan çok oyunculu oyunlar (ör. CS2: ana hikâye 1 saat)
+  if (modes.includes(MULTI) && ttb?.main != null && ttb.main < 2) return "endless";
+  return ttb?.main ? "story" : "unknown";
+}
+
+const toFacts = (s: StoredFacts): GameFacts => ({
+  igdbId: s.igdbId,
+  name: s.name,
+  ttb: s.ttb,
+  kind: s.name ? kindOf({ game_modes: s.modes, genres: s.genres }, s.ttb) : "unknown",
+});
+
+type TtbRow = { game_id: number; hastily?: number; normally?: number; completely?: number; count?: number; updated_at?: number };
+type GameRow = { id: number; name?: string; game_modes?: number[]; genres?: number[]; parent_game?: number; version_parent?: number };
+const toHours = (s?: number) => (s && s > 0 ? Math.round((s / 3600) * 10) / 10 : null);
+
+/** IGDB oyunlarının süreleri ve türü (IGDB'de olmayanlar haritada yer almaz) */
+export async function gameFacts(igdbIds: number[]): Promise<Map<number, GameFacts>> {
+  const out = new Map<number, GameFacts>();
+  const { found, missing } = await readLayers<StoredFacts>(uniq(igdbIds), factsKey, factsDoc, (f) => factsFresh(f), factsRedisTtl);
+  for (const [id, f] of found) if (f.name) out.set(id, toFacts(f));
+  if (!missing.length || !hasIgdbCredentials()) return out;
+
+  for (const part of chunks(missing, BATCH)) {
+    let games: GameRow[];
+    let times: TtbRow[];
+    try {
+      const where = `where id = (${part.join(",")}); limit 500;`;
+      games = await igdbQueued<GameRow[]>("games", `fields name,game_modes,genres,parent_game,version_parent; ${where}`);
+      // Port / sürümlerin ana oyunları da sorulur
+      const parents = uniq(games.flatMap((g) => [g.parent_game || 0, g.version_parent || 0])).filter((x) => !part.includes(x));
+      const ttbIds = [...part, ...parents];
+      times = await igdbQueued<TtbRow[]>(
+        "game_time_to_beats",
+        `fields game_id,hastily,normally,completely,count,updated_at; where game_id = (${ttbIds.join(",")}); limit 500;`
+      );
+    } catch {
+      continue;
+    }
+    const byGame = new Map(games.map((g) => [g.id, g]));
+    const byTime = new Map(times.map((t) => [t.game_id, t]));
+    const now = Date.now();
+    const writes = part.map((id) => {
+      const g = byGame.get(id);
+      // Kendi kaydı ve ana oyun(lar)ı içinden en çok oyuncuya dayanan süre (eşitse kendi kaydı)
+      const cands = [id, g?.parent_game || 0, g?.version_parent || 0]
+        .filter((x) => x > 0)
+        .map((x) => byTime.get(x))
+        .filter((x): x is TtbRow => !!x && (x.hastily || 0) > 0);
+      const t = g ? cands.reduce<TtbRow | undefined>((best, c) => (!best || (Number(c.count) || 0) > (Number(best.count) || 0) ? c : best), undefined) : undefined;
+      const ttb: TtbTimes | null =
+        g && t
+          ? {
+              main: toHours(t.hastily),
+              extra: toHours(t.normally),
+              full: toHours(t.completely),
+              count: Number(t.count) || 0,
+              updatedAt: t.updated_at ? t.updated_at * 1000 : null,
+            }
+          : null;
+      const stored: StoredFacts = {
+        v: FACTS_V,
+        igdbId: id,
+        name: String(g?.name || ""),
+        ttb,
+        ttbFrom: t && t.game_id !== id ? t.game_id : null,
+        modes: g?.game_modes || [],
+        genres: g?.genres || [],
+        fetchedAt: now,
+      };
+      if (stored.name) out.set(id, toFacts(stored));
+      return { id, value: stored, ttl: factsRedisTtl(stored) };
+    });
+    await writeLayers(writes, factsKey, factsDoc);
+  }
+  return out;
+}

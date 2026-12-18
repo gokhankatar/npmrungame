@@ -28,6 +28,8 @@ export type UserProfilePatch = {
   discoverShowPlatforms?: boolean;
   /** Arkadaş canlı oyuna girince bildirim (varsayılan açık) */
   notifyFriendLive?: boolean;
+  /** Bitirme durumu: süreye ek olarak bitişi gösteren başarımlar da kullanılsın (varsayılan kapalı = yalnız süre) */
+  completionUseAchievements?: boolean;
 };
 
 const AVATAR_BUCKET = "npmrungame_avatars";
@@ -111,6 +113,9 @@ export function useUserProfile() {
       if (patch.notifyFriendLive !== undefined) {
         payload.notifyFriendLive = Boolean(patch.notifyFriendLive);
       }
+      if (patch.completionUseAchievements !== undefined) {
+        payload.completionUseAchievements = Boolean(patch.completionUseAchievements);
+      }
       if (patch.avatarUrl === null) payload.avatarUrl = deleteField();
       else if (patch.avatarUrl !== undefined) payload.avatarUrl = patch.avatarUrl;
 
@@ -147,6 +152,9 @@ export function useUserProfile() {
       }
       if (patch.notifyFriendLive !== undefined) {
         nextUser.notifyFriendLive = payload.notifyFriendLive;
+      }
+      if (patch.completionUseAchievements !== undefined) {
+        nextUser.completionUseAchievements = payload.completionUseAchievements;
       }
       if (patch.avatarUrl === null) delete nextUser.avatarUrl;
       else if (patch.avatarUrl !== undefined) nextUser.avatarUrl = patch.avatarUrl;

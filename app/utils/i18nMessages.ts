@@ -282,6 +282,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.steamNow.addPlaying": "Şu an oynadıklarıma ekle",
     "panel.steamNow.adding": "Ekleniyor…",
     "panel.steamNow.addFail": "Listeye eklenemedi",
+    "panel.steamNow.alreadyCompleted": "Bu oyun zaten bitirdiklerinde",
     "panel.summary.title": "Haftalık / aylık özet",
     "panel.summary.lead": "Bitirdiklerin, ardışık girişlerin ve radar’dan yakında çıkanlar",
     "panel.summary.week": "Hafta",
@@ -363,6 +364,16 @@ export const messages: Record<Locale, Dict> = {
     "panel.goals.save": "Kaydet",
     "panel.account.privacy": "Gizlilik",
     "panel.account.activityPublic": "Aktiviteyi public yap",
+    "panel.account.completion.title": "Bitirme durumu",
+    "panel.account.completion.lead":
+      "Ana hikâyenin ortalama süresine ulaştığın oyunlar Bitirdiklerine kendiliğinden eklenir. Neye bakarak karar verileceğini seç.",
+    "panel.account.completion.time": "Oyun sürelerimi esas al",
+    "panel.account.completion.timeHint":
+      "Platformlarındaki oynama süren, oyunun ortalama ana hikâye süresine ulaşınca oyun bitmiş sayılır.",
+    "panel.account.completion.ach": "Oyun sürelerim + başarımlarımı esas al",
+    "panel.account.completion.achHint":
+      "Oyunun bitişini gösteren bir başarım varsa ona bakılır; yoksa yine süren esas alınır. Nintendo'da başarım olmadığı için hep süre kullanılır.",
+    "panel.account.completion.saved": "Bitirme tercihin kaydedildi.",
     "panel.account.activityPublicHint":
       "Açıkken bitirme / radar / Top 9 kayıtların public profilde görünebilir.",
     "panel.account.activityPublicOn": "Aktivite paylaşımı açıldı",
@@ -1602,6 +1613,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.export.pdf": "PDF olarak indir",
     "panel.export.excel": "Excel olarak indir",
     "panel.empty.playing.title": "Şu an oynadığın oyun yok",
+    "panel.empty.playing.auto":
+      "Platformlarını bağladıysan oynamaya başladığın oyunlar buraya kendiliğinden gelir.",
     "panel.empty.playing.body":
       "Devam ettiğin oyunları buraya ekle — kütüphanen canlı kalsın.",
     "panel.listSearch.placeholder": "Bitirdiklerimde ara…",
@@ -1612,7 +1625,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.listSearch.clear": "Aramayı temizle",
     "panel.empty.completed.title": "Henüz bitirdiğin oyun yok",
     "panel.empty.completed.body":
-      "Bitirdiğin oyunları kaydet; istatistiklerin ve koleksiyonun burada birikir.",
+      "Ana hikâyesini bitirdiğin oyunlar buraya kendiliğinden eklenir; istatistiklerin ve koleksiyonun burada birikir.",
     "panel.empty.radar.title": "Radarın boş",
     "panel.empty.radar.body":
       "Çıkmasını beklediğin oyunları radara ekle — yayın tarihlerini kaçırma.",
@@ -1952,6 +1965,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.steamNow.addPlaying": "Add to currently playing",
     "panel.steamNow.adding": "Adding…",
     "panel.steamNow.addFail": "Could not add to list",
+    "panel.steamNow.alreadyCompleted": "This game is already in your completed list",
     "panel.summary.title": "Weekly / monthly summary",
     "panel.summary.lead": "Finished games, consecutive visits, and radar releases soon",
     "panel.summary.week": "Week",
@@ -2033,6 +2047,16 @@ export const messages: Record<Locale, Dict> = {
     "panel.goals.save": "Save",
     "panel.account.privacy": "Privacy",
     "panel.account.activityPublic": "Make activity public",
+    "panel.account.completion.title": "Completion",
+    "panel.account.completion.lead":
+      "Games where you reach the average main story time are added to your completed games automatically. Choose what the decision is based on.",
+    "panel.account.completion.time": "Use my playtime",
+    "panel.account.completion.timeHint":
+      "A game counts as finished once your playtime reaches its average main story time.",
+    "panel.account.completion.ach": "Use my playtime + achievements",
+    "panel.account.completion.achHint":
+      "If the game has an achievement that marks the ending, it's used; otherwise your playtime decides. Nintendo has no achievements, so playtime is always used.",
+    "panel.account.completion.saved": "Completion preference saved.",
     "panel.account.activityPublicHint":
       "When on, finish / radar / Top 9 events can appear on a public profile.",
     "panel.account.activityPublicOn": "Activity sharing enabled",
@@ -3273,6 +3297,8 @@ export const messages: Record<Locale, Dict> = {
     "panel.export.pdf": "Download as PDF",
     "panel.export.excel": "Download as Excel",
     "panel.empty.playing.title": "Nothing playing right now",
+    "panel.empty.playing.auto":
+      "Once your platforms are linked, games you start playing show up here on their own.",
     "panel.empty.playing.body":
       "Add the games you’re currently playing to keep your library alive.",
     "panel.listSearch.placeholder": "Search completed…",
@@ -3283,7 +3309,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.listSearch.clear": "Clear search",
     "panel.empty.completed.title": "No completed games yet",
     "panel.empty.completed.body":
-      "Log finished games here — your stats and collection grow over time.",
+      "Games you finish the main story of are added here automatically — your stats and collection grow over time.",
     "panel.empty.radar.title": "Your radar is empty",
     "panel.empty.radar.body":
       "Track upcoming releases so you don’t miss launch dates.",

@@ -229,6 +229,32 @@ export async function fsCommit(ops: WriteOp[], cfg = adminConfig()): Promise<voi
   });
 }
 
+/**
+ * Çoklu okuma (documents:batchGet): 100'lük gruplar halinde.
+ * Dönüş: bulunan dokümanlar, yol ("koleksiyon/kimlik") → veri. Olmayanlar haritada yer almaz.
+ */
+export async function fsBatchGet(
+  paths: string[],
+  cfg = adminConfig()
+): Promise<Map<string, Record<string, any>>> {
+  const { root, origin } = endpoints(cfg);
+  const out = new Map<string, Record<string, any>>();
+  const prefix = `${root}/`;
+  for (let i = 0; i < paths.length; i += 100) {
+    const part = paths.slice(i, i + 100);
+    const j = await call(cfg, `${origin}/v1/projects/${cfg.projectId}/databases/(default)/documents:batchGet`, {
+      method: "POST",
+      body: JSON.stringify({ documents: part.map((p) => `${root}/${p}`) }),
+    });
+    for (const r of Array.isArray(j) ? j : []) {
+      if (!r?.found?.name) continue;
+      const name = String(r.found.name);
+      out.set(name.startsWith(prefix) ? name.slice(prefix.length) : name, decodeFields(r.found.fields || {}));
+    }
+  }
+  return out;
+}
+
 /** Koleksiyon dokümanlarını (kimlik + seçili alanlar) sayfalayarak listeler */
 export async function fsList(
   collectionPath: string,

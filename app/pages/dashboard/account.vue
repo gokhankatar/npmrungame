@@ -728,6 +728,29 @@ async function onNotifyPrefChange(key: "notifyFriendLive", e: Event) {
   }
 }
 
+/**
+ * Bitirme durumu: süre her zaman esas (kapatılamaz). İsteğe bağlı olarak bitişi gösteren
+ * başarımlar da kullanılır; bilinen bir bitiş başarımı yoksa yine süre esas alınır.
+ */
+const completionUseAchievements = computed(
+  () => Boolean((user.value as any)?.completionUseAchievements)
+);
+async function onCompletionModeChange(e: Event) {
+  privacyBusy.value = true;
+  localError.value = "";
+  okMsg.value = "";
+  try {
+    const checked = Boolean((e.target as HTMLInputElement)?.checked);
+    await patchProfile({ completionUseAchievements: checked });
+    okMsg.value = tx("panel.account.completion.saved");
+  } catch (err: any) {
+    localError.value =
+      err?.message || error.value || tx("panel.account.saveFail");
+  } finally {
+    privacyBusy.value = false;
+  }
+}
+
 async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   privacyBusy.value = true;
   localError.value = "";
@@ -1068,6 +1091,30 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         <span>
           <strong>{{ tx("panel.account.notify.friendLive") }}</strong>
           <small>{{ tx("panel.account.notify.friendLiveHint") }}</small>
+        </span>
+      </label>
+    </section>
+
+    <section class="account-card">
+      <h2 class="account-card__title">{{ tx("panel.account.completion.title") }}</h2>
+      <p class="account-privacy-lead">{{ tx("panel.account.completion.lead") }}</p>
+      <label class="account-steam-auto">
+        <input type="checkbox" checked disabled />
+        <span>
+          <strong>{{ tx("panel.account.completion.time") }}</strong>
+          <small>{{ tx("panel.account.completion.timeHint") }}</small>
+        </span>
+      </label>
+      <label class="account-steam-auto">
+        <input
+          type="checkbox"
+          :checked="completionUseAchievements"
+          :disabled="privacyBusy || saving"
+          @change="onCompletionModeChange"
+        />
+        <span>
+          <strong>{{ tx("panel.account.completion.ach") }}</strong>
+          <small>{{ tx("panel.account.completion.achHint") }}</small>
         </span>
       </label>
     </section>

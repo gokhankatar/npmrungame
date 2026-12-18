@@ -4,6 +4,7 @@ import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { gamesCollection } from "~/utils/channelOwnerGames";
+import { listHasGame, loadList } from "~/utils/listDupes";
 import { getGameTimestampMs } from "~/utils/gameYear";
 import { logPanelActivity } from "~/utils/panelActivity";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
@@ -36,6 +37,8 @@ const props = defineProps<{
   fallbackGame?: any | null;
   /** Şu an oynadıklarım listesi — son 5’i Steam + liste ile tamamla */
   listGames?: any[];
+  /** "Son oynadıklarım" şeridini gizle */
+  hideRecent?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -264,7 +267,7 @@ const fallbackCover = computed(() =>
 );
 
 const showRecent = computed(
-  () => loading.value || recentDisplay.value.length > 0
+  () => !props.hideRecent && (loading.value || recentDisplay.value.length > 0)
 );
 
 const showPanel = computed(
@@ -412,6 +415,16 @@ async function addSteamToPlaying(opts: {
   const uid = _store.user?.uid;
   if (!uid || !$firestore || addingPlayingKey.value) return;
   if (alreadyInPlaying(opts.name, opts.appId)) return;
+  // Bitirdiklerimde olan oyun tekrar "şu an oynadıklarım"a girmesin
+  try {
+    const done = await loadList($firestore, uid, "completed_games");
+    if (listHasGame(done, { name: opts.name, steamAppId: opts.appId })) {
+      errorMsg.value = tx("panel.steamNow.alreadyCompleted");
+      return;
+    }
+  } catch {
+    /* okuma hatası eklemeyi engellemesin */
+  }
 
   addingPlayingKey.value = opts.key;
   errorMsg.value = "";

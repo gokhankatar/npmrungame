@@ -6,22 +6,13 @@
       >
         <PanelPageTitle :text="tx('panel.nav.playing')" />
       </div>
-
-      <PanelListActions
-        :games="games"
-        :title="tx('panel.nav.playing')"
-        file-name="su-an-oynadiklarim"
-        :editing="bulkDeleteMode"
-        :edit-disabled="!games.length"
-        @add="isAddGame = true"
-        @edit="toggleBulkMode"
-      />
     </v-col>
 
     <v-col cols="12" lg="10">
       <SteamNowPlaying
-        :fallback-game="soloPlayingBanner"
+        :fallback-game="null"
         :list-games="games"
+        hide-recent
         @open-fallback="handleRowClick"
         @open-list-game="handleRowClick"
         @notes="openNotesDialog"
@@ -30,97 +21,41 @@
         @added-to-playing="getGames"
       />
 
-      <Admin_Bulk_Delete_Bar
-        :active="bulkDeleteMode"
-        :selected-count="selectedCount"
-        :total-count="games.length"
-        @select-all="selectAll(games)"
-        @clear="clearSelection"
-        @delete="bulkConfirmOpen = true"
-        @cancel="exitBulkMode"
-      />
 
       <PanelEmptyState
         v-if="!isLoading && games.length === 0"
         icon="mdi-play-circle-outline"
         :title="tx('panel.empty.playing.title')"
-        :description="tx('panel.empty.playing.body')"
-        :tips="emptyTips"
-        :primary-action-text="tx('panel.empty.addGame')"
-        @primary-action="isAddGame = true"
+        :description="tx('panel.empty.playing.auto')"
       />
 
-      <template v-else-if="!soloPlayingBanner || bulkDeleteMode">
-        <Game_Card
-          v-if="viewMode === 'card'"
-          :loading="isLoading"
-          :arr="paginatedItems"
-          :onRowClick="handleRowClick"
-          :show-playing-actions="!bulkDeleteMode"
-          :on-complete-click="openCompleteDialog"
-          :on-remove-click="openRemoveDialog"
-          :on-notes-click="openNotesDialog"
-          :bulk-delete-mode="bulkDeleteMode"
-          :is-selected="isSelected"
-          :on-toggle-select="toggleSelect"
-        />
+      <template v-else>
+        <div class="playing-wide-list">
+          <template v-if="isLoading && !games.length">
+            <div v-for="n in 2" :key="n" class="playing-wide-skel" aria-hidden="true" />
+          </template>
+          <Playing_Wide_Card
+            v-for="(item, i) in games"
+            :key="item.firestoreId"
+            :item="item"
+            :index="i"
+            :progress="progress.byId.value[progressKey(item)]"
+            :loading="progress.loading.value"
+            :idle="idleOf(item)"
+            :completed="listHasGame(completedList, item)"
+            @open="handleRowClick"
+            @keep="keepPlaying"
+            @notes="openNotesDialog"
+            @complete="openCompleteDialog"
+            @remove="openRemoveDialog"
+          />
+        </div>
 
-        <Admin_Game_List
-          v-else-if="viewMode === 'list'"
-          :loading="isLoading"
-          :arr="paginatedItems"
-          :onDeleteClick="bulkDeleteMode ? undefined : openRemoveDialog"
-          :onRowClick="handleRowClick"
-          :bulk-delete-mode="bulkDeleteMode"
-          :is-selected="isSelected"
-          :on-toggle-select="toggleSelect"
-        />
-
-        <Admin_Game_Table
-          v-else
-          :loading="isLoading"
-          :arr="paginatedItems"
-          :onDeleteClick="bulkDeleteMode ? undefined : openRemoveDialog"
-          :onRowClick="handleRowClick"
-          :bulk-delete-mode="bulkDeleteMode"
-          :is-selected="isSelected"
-          :on-toggle-select="toggleSelect"
-        />
-
-        <PanelListPagination
-          v-model="page"
-          v-model:page-size="pageSize"
-          :page-count="pageCount"
-          :page-size="pageSize"
-          :total-count="totalCount"
-        />
       </template>
     </v-col>
   </v-row>
 
-  <PanelBulkDeleteConfirm
-    v-model="bulkConfirmOpen"
-    :count="selectedCount"
-    :loading="isBulkDeleting"
-    @confirm="confirmBulkDelete"
-  />
 
-  <Admin_Add_Game_Dialog
-    v-model="isAddGame"
-    v-model:search="searchGameText"
-    theme="green"
-    title="Oyun Ekle"
-    subtitle="Şu an oynadığın oyunları ara, seç ve listene ekle"
-    submit-text="Şu an oynananlara ekle"
-    :search-results="searchResults"
-    :selected="selectedGamesAfterResearch"
-    :loading="isSearchingGameLoading"
-    :adding="isAddingToDb"
-    @search="onSearchInput(searchGameText)"
-    @toggle-select="selectGameAfterSearch"
-    @submit="addGameToDb"
-    @clear-selection="selectedGamesAfterResearch = []"
-  />
 
   <!-- Tamamladım onayı -->
   <v-dialog
@@ -286,62 +221,38 @@
 </template>
 
 <script lang="ts" setup>
-import axios from "axios";
 import _ from "lodash";
-import { getDocs, deleteDoc, addDoc, serverTimestamp } from "firebase/firestore";
-import Admin_Game_Table from "../common/Admin_Game_Table.vue";
-import Admin_Game_List from "../common/Admin_Game_List.vue";
-import Game_Card from "../common/Game_Card.vue";
-import Admin_Add_Game_Dialog from "~/components/admin/Admin_Add_Game_Dialog.vue";
-import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue";
-import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
+import { getDocs, deleteDoc, addDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
-import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import SteamNowPlaying from "~/components/panel/SteamNowPlaying.vue";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import { resolveGameCardImage } from "~/composables/data/handleData";
+import Playing_Wide_Card from "~/components/common/Playing_Wide_Card.vue";
+
+/* Ortalama süreye göre oynama oranı (IGDB) — liste her yüklendiğinde */
+const progress = useGameProgress();
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { logPanelActivity } from "~/utils/panelActivity";
-import {
-  batchDeleteUserListGames,
-  usePanelBulkEdit,
-} from "~/composables/usePanelBulkEdit";
-import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import { isAbortError } from "~/utils/isAbortError";
 import { shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
 import { openGameDetail } from "~/utils/openGameDetail";
+import { listHasGame, loadList } from "~/utils/listDupes";
+import { progressKey } from "~/composables/useGameProgress";
+import { IDLE_DAYS, idleDays } from "~/utils/completion";
+import { getGameTimestampMs } from "~/utils/gameYear";
 
 const { $firestore } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const router = useRouter();
 
-const {
-  bulkDeleteMode,
-  selectedIds,
-  selectedCount,
-  isSelected,
-  toggleBulkMode,
-  exitBulkMode,
-  toggleSelect,
-  selectAll,
-  clearSelection,
-} = usePanelBulkEdit();
 
-const bulkConfirmOpen = ref(false);
-const isBulkDeleting = ref(false);
 
-const emptyTips = computed(() => [
-  { icon: "mdi-lightbulb-on-outline", text: tx("panel.empty.tipSearch") },
-]);
 
 const isLoading = ref(false);
-const isAddGame = ref(false);
-const isSearchingGameLoading = ref(false);
-const isAddingToDb = ref(false);
 const isCompleting = ref(false);
 const isRemoving = ref(false);
 
@@ -358,23 +269,8 @@ const toast = ref({
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
 const games = ref<any[]>([]);
-const viewMode = ref<"card" | "list" | "table">("card");
-const searchGameText = ref<string>("");
-const searchResults = ref<any[]>([]);
-const selectedGamesAfterResearch = ref<any[]>([]);
 
-const {
-  page,
-  pageSize,
-  pageCount,
-  paginatedItems,
-  totalCount,
-} = usePanelListPagination(games);
 
-/** Tek oyun → üstte full banner; grid’de tekrar etme */
-const soloPlayingBanner = computed(() =>
-  !isLoading.value && games.value.length === 1 ? games.value[0] : null
-);
 
 const showToast = (game: any, msg: string) => {
   if (toastTimer) clearTimeout(toastTimer);
@@ -412,6 +308,13 @@ const getGames = async () => {
     }));
 
     games.value = _.sortBy(gamesList, (g: any) => g.released).reverse();
+    const uid = _store.user.uid;
+    void Promise.all([
+      progress.load(gamesList),
+      loadList($firestore, uid, "completed_games")
+        .then((list) => (completedList.value = list))
+        .catch(() => {}),
+    ]).then(() => autoComplete(gamesList));
   } catch (error) {
     if (!isAbortError(error)) console.error("Error getting games:", error);
   } finally {
@@ -421,88 +324,8 @@ const getGames = async () => {
   }
 };
 
-const onSearchInput = (value: string | null) => {
-  searchGames(String(value ?? "").trim());
-};
-
-const searchGames = _.debounce(async (value: string) => {
-  if (!value || value.length < 3) {
-    searchResults.value = [];
-    return;
-  }
-
-  try {
-    isSearchingGameLoading.value = true;
-    const response = await axios.get("/api/search-games", {
-      params: { search: value, page: 1 },
-    });
-    searchResults.value = response.data.results || [];
-  } catch (error) {
-    console.error("Error searching games:", error);
-  } finally {
-    isSearchingGameLoading.value = false;
-  }
-}, 500);
-
-const selectGameAfterSearch = (item: any) => {
-  const exists = selectedGamesAfterResearch.value.some(
-    (game: any) => game.id === item.id
-  );
-
-  if (exists) {
-    selectedGamesAfterResearch.value = selectedGamesAfterResearch.value.filter(
-      (game: any) => game.id !== item.id
-    );
-  } else {
-    selectedGamesAfterResearch.value.push(item);
-  }
-};
-
-const addGameToDb = async () => {
-  if (
-    !_store.user?.uid ||
-    !$firestore ||
-    selectedGamesAfterResearch.value.length === 0
-  )
-    return;
-
-  try {
-    isAddingToDb.value = true;
-    const gamesCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "current_games"
-    );
-
-    const isPublic = Boolean(_store.user?.activityPublic);
-    for (const game of selectedGamesAfterResearch.value) {
-      await addDoc(gamesCol, {
-        ...game,
-        createdAt: serverTimestamp(),
-      });
-      await logPanelActivity($firestore, _store.user.uid, {
-        type: "playing_add",
-        title: "Şu an oynadıklarıma eklendi",
-        gameName: game.name,
-        cover: resolveGameCardImage(game) || null,
-        isPublic,
-      });
-    }
-
-    selectedGamesAfterResearch.value = [];
-    searchGameText.value = "";
-    searchResults.value = [];
-    isAddGame.value = false;
-    await getGames();
-  } catch (error) {
-    console.error("Error adding game:", error);
-  } finally {
-    isAddingToDb.value = false;
-  }
-};
 
 const handleRowClick = (item: any) => {
-  if (bulkDeleteMode.value) return;
   openGameDetail(item);
 };
 
@@ -540,24 +363,109 @@ const confirmRemoveGame = async () => {
   }
 };
 
-const confirmBulkDelete = async () => {
-  if (!_store.user?.uid || !$firestore || !selectedIds.value.length) return;
 
+/** 30 gündür oynanmayan oyun: soluk kart + "bıraktın mı?" (bitmiş görünüyorsa "bitirdin mi?") */
+const FINISHED_LABELS = new Set(["story", "all_achievements", "likely"]);
+const idleOf = (item: any) => {
+  const p = progress.byId.value[progressKey(item)];
+  if (!p) return null;
+  const keptAt = Date.parse(String(item.keepPlayingAt || ""));
+  const days = idleDays({
+    lastPlayedAt: p.lastPlayedAt,
+    addedAt: getGameTimestampMs(item),
+    keptAt: Number.isFinite(keptAt) ? keptAt : null,
+  });
+  if (days == null || days < IDLE_DAYS) return null;
+  return { days, finished: FINISHED_LABELS.has(p.result.label) };
+};
+
+/**
+ * Otomatik bitirme: ana hikâyenin ortalama süresine ulaşılan (ya da tüm başarımları alınan) oyunlar
+ * Bitirdiklerime (ve bu yılın listesine) eklenir; oyun "Şu an oynadıklarım"da kalır, yan içerik devam edebilir.
+ * - Ortalama en az AUTO_MIN_SAMPLES oyuncuya dayanmalı (tek kişilik veriyle oyun bitmiş sayılmaz).
+ * - Ayarlarda "süre + başarımlar" seçiliyse ve oyunun bilinen bir bitiş başarımı varsa karar ona bırakılır;
+ *   bitiş başarımı listesi henüz yok (yönetici onaylı liste ikinci aşamada) → şimdilik hep süre esas.
+ * - Aynı oyun ikinci kez eklenmez (Bitirdiklerim taze okunup kontrol edilir).
+ */
+const AUTO_MIN_SAMPLES = 2;
+let autoRunning = false;
+const finaleAchievementKnown = (_item: any) => false; // TODO(2. aşama): onaylı bitiş başarımları
+async function autoComplete(list: any[]) {
+  const uid = _store.user?.uid;
+  if (!uid || !$firestore || autoRunning) return;
+  const useAch = Boolean((_store.user as any)?.completionUseAchievements);
+  const candidates = list.filter((item) => {
+    const p = progress.byId.value[progressKey(item)];
+    if (!p) return false;
+    if (p.result.allAchievements) return true;
+    if (useAch && finaleAchievementKnown(item)) return false; // karar bitiş başarımında
+    const main = p.result.ratios.main;
+    return main != null && main >= 1 && (p.ttb?.count || 0) >= AUTO_MIN_SAMPLES;
+  });
+  if (!candidates.length) return;
+  autoRunning = true;
   try {
-    isBulkDeleting.value = true;
-    await batchDeleteUserListGames(
-      $firestore,
-      _store.user.uid,
-      "current_games",
-      selectedIds.value
-    );
-    bulkConfirmOpen.value = false;
-    exitBulkMode();
-    await getGames();
+    const mirror = shouldMirrorToThisYearList();
+    const [done, year] = await Promise.all([
+      loadList($firestore, uid, "completed_games"),
+      mirror ? loadList($firestore, uid, "target_2026_games") : Promise.resolve(null),
+    ]);
+    const isPublic = Boolean(_store.user?.activityPublic);
+    let added = 0;
+    for (const item of candidates) {
+      if (listHasGame(done, item)) continue;
+      const p = progress.byId.value[progressKey(item)]!;
+      const { firestoreId, keepPlayingAt, ...rest } = item;
+      void firestoreId;
+      void keepPlayingAt;
+      const payload = {
+        ...rest,
+        createdAt: serverTimestamp(),
+        completed_at: new Date().toISOString(),
+        /** Neye göre bitmiş sayıldı: süre (ortalama ana hikâye) ya da tüm başarımlar */
+        completionSource: p.result.allAchievements ? "all_achievements" : "time",
+        autoCompleted: true,
+      };
+      await addDoc(gamesCollection($firestore, uid, "completed_games"), payload);
+      done.push(payload);
+      if (year && !listHasGame(year, item)) {
+        await addDoc(gamesCollection($firestore, uid, "target_2026_games"), payload);
+        year.push(payload);
+      }
+      await logPanelActivity($firestore, uid, {
+        type: "completed",
+        title: "Oyun bitirildi",
+        gameName: item.name,
+        cover: resolveGameCardImage(item) || null,
+        isPublic,
+      });
+      added++;
+    }
+    if (added) completedList.value = done;
   } catch (error) {
-    console.error("Error bulk deleting games:", error);
+    console.error("Auto complete failed:", error);
   } finally {
-    isBulkDeleting.value = false;
+    autoRunning = false;
+  }
+}
+
+/** Bitirdiklerimde de olan oyunlar (kartta "Bitirdiklerine eklendi" yazısı için) */
+const completedList = ref<any[]>([]);
+
+/** "Hâlâ oynuyorum": 30 günlük süre bugünden yeniden başlar */
+const keepPlaying = async (item: any) => {
+  if (!_store.user?.uid || !$firestore || !item?.firestoreId) return;
+  const keepPlayingAt = new Date().toISOString();
+  try {
+    await updateDoc(
+      gameDoc($firestore, _store.user.uid, "current_games", item.firestoreId),
+      { keepPlayingAt }
+    );
+    games.value = games.value.map((g: any) =>
+      g.firestoreId === item.firestoreId ? { ...g, keepPlayingAt } : g
+    );
+  } catch (error) {
+    console.error("Error saving keepPlayingAt:", error);
   }
 };
 
@@ -575,8 +483,16 @@ const confirmCompleteGame = async () => {
       completed_at: new Date().toISOString(),
     };
 
-    await addDoc(gamesCollection($firestore, uid, "completed_games"), payload);
-    if (shouldMirrorToThisYearList()) {
+    const [completedList, yearList] = await Promise.all([
+      loadList($firestore, uid, "completed_games"),
+      shouldMirrorToThisYearList()
+        ? loadList($firestore, uid, "target_2026_games")
+        : Promise.resolve(null),
+    ]);
+    if (!listHasGame(completedList, game)) {
+      await addDoc(gamesCollection($firestore, uid, "completed_games"), payload);
+    }
+    if (yearList && !listHasGame(yearList, game)) {
       await addDoc(
         gamesCollection($firestore, uid, "target_2026_games"),
         payload
@@ -613,6 +529,22 @@ onMounted(() => {
 
 <style scoped>
 @import "~/assets/css/main.css";
+
+.playing-wide-list {
+  display: grid;
+  gap: 1rem;
+  margin-top: 0.5rem;
+}
+.playing-wide-skel {
+  height: 13rem;
+  border-radius: 1rem;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04));
+  background-size: 200% 100%;
+  animation: playing-skel 1.2s linear infinite;
+}
+@keyframes playing-skel {
+  to { background-position: -200% 0; }
+}
 
 .panel-feedback-card {
   position: relative;

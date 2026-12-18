@@ -18,15 +18,6 @@
           v-if="games.length || isLoading"
           v-model="sortMode"
         />
-        <PanelListActions
-          :games="filteredGames"
-          title="Bitirdiğim Oyunlar"
-          file-name="bitirdigim-oyunlar"
-          :editing="bulkDeleteMode"
-          :edit-disabled="!filteredGames.length"
-          @add="isAddGame = true"
-          @edit="toggleBulkMode"
-        />
       </div>
     </v-col>
 
@@ -62,9 +53,6 @@
         icon="mdi-trophy-outline"
         :title="tx('panel.empty.completed.title')"
         :description="tx('panel.empty.completed.body')"
-        :tips="emptyTips"
-        :primary-action-text="tx('panel.empty.addGame')"
-        @primary-action="isAddGame = true"
       />
 
       <PanelEmptyState
@@ -127,33 +115,15 @@
     @confirm="confirmBulkDelete"
   />
 
-  <Admin_Add_Game_Dialog
-    v-model="isAddGame"
-    v-model:search="searchGameText"
-    theme="green"
-    title="Oyun Ekle"
-    subtitle="Bitirdiğin oyunları ara, seç ve koleksiyonuna ekle"
-    submit-text="Bitirdiklerime ekle"
-    :search-results="searchResults"
-    :selected="selectedGamesAfterResearch"
-    :loading="isSearchingGameLoading"
-    :adding="isAddingToDb"
-    @search="onSearchInput(searchGameText)"
-    @toggle-select="selectGameAfterSearch"
-    @submit="addGameToDb"
-    @clear-selection="selectedGamesAfterResearch = []"
-  />
 
 </template>
 
 <script lang="ts" setup>
-import axios from "axios";
 import _ from "lodash";
 import { getDocs, deleteDoc, addDoc, serverTimestamp } from "firebase/firestore";
 import Admin_Game_Table from "../common/Admin_Game_Table.vue";
 import Admin_Game_List from "../common/Admin_Game_List.vue";
 import Game_Card from "../common/Game_Card.vue";
-import Admin_Add_Game_Dialog from "~/components/admin/Admin_Add_Game_Dialog.vue";
 import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue";
 import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
@@ -198,22 +168,13 @@ const {
 const bulkConfirmOpen = ref(false);
 const isBulkDeleting = ref(false);
 
-const emptyTips = computed(() => [
-  { icon: "mdi-lightbulb-on-outline", text: tx("panel.empty.tipSearch") },
-]);
 
 const isLoading = ref(false);
-const isAddGame = ref(false);
-const isSearchingGameLoading = ref(false);
-const isAddingToDb = ref(false);
 
 const games = ref<any[]>([]);
 const sortMode = ref<PanelSortMode>("added");
 const viewMode = ref<"card" | "list" | "table">("card");
 const listSearch = ref("");
-const searchGameText = ref<string>("");
-const searchResults = ref<any[]>([]);
-const selectedGamesAfterResearch = ref<any[]>([]);
 
 const filteredGames = computed(() => {
   const q = normalizeGameName(listSearch.value);
@@ -288,88 +249,6 @@ const getGames = async () => {
     setTimeout(() => {
       isLoading.value = false;
     }, 250);
-  }
-};
-
-const onSearchInput = (value: string | null) => {
-  searchGames(String(value ?? "").trim());
-};
-
-const searchGames = _.debounce(async (value: string) => {
-  if (!value || value.length < 3) {
-    searchResults.value = [];
-    return;
-  }
-
-  try {
-    isSearchingGameLoading.value = true;
-    const response = await axios.get("/api/search-games", {
-      params: { search: value, page: 1 },
-    });
-    searchResults.value = response.data.results || [];
-  } catch (error) {
-    console.error("Error searching games:", error);
-  } finally {
-    isSearchingGameLoading.value = false;
-  }
-}, 500);
-
-const selectGameAfterSearch = (item: any) => {
-  const exists = selectedGamesAfterResearch.value.some((game: any) => game.id === item.id);
-
-  if (exists) {
-    selectedGamesAfterResearch.value = selectedGamesAfterResearch.value.filter(
-      (game: any) => game.id !== item.id
-    );
-  } else {
-    selectedGamesAfterResearch.value.push(item);
-  }
-};
-
-const addGameToDb = async () => {
-  if (!_store.user?.uid || !$firestore || selectedGamesAfterResearch.value.length === 0) return;
-
-  try {
-    isAddingToDb.value = true;
-    const gamesCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "completed_games"
-    );
-
-    const yearCol = shouldMirrorToThisYearList()
-      ? gamesCollection($firestore, _store.user.uid, "target_2026_games")
-      : null;
-
-    const isPublic = Boolean(_store.user?.activityPublic);
-    for (const game of selectedGamesAfterResearch.value) {
-      const payload = {
-        ...game,
-        createdAt: serverTimestamp(),
-      };
-      await addDoc(gamesCol, payload);
-      // Bu yıl bitenler listesine de yaz (her oyuncu)
-      if (yearCol) {
-        await addDoc(yearCol, payload);
-      }
-      await logPanelActivity($firestore, _store.user.uid, {
-        type: "completed",
-        title: "Oyun bitirildi",
-        gameName: game.name,
-        cover: resolveGameCardImage(game) || null,
-        isPublic,
-      });
-    }
-
-    selectedGamesAfterResearch.value = [];
-    searchGameText.value = "";
-    searchResults.value = [];
-    isAddGame.value = false;
-    await getGames();
-  } catch (error) {
-    console.error("Error adding game:", error);
-  } finally {
-    isAddingToDb.value = false;
   }
 };
 

@@ -15,6 +15,7 @@
         :games="games"
         title="Radarımdaki oyunlar"
         file-name="radar-oyunlari"
+        :can-export="false"
         :editing="bulkDeleteMode"
         :edit-disabled="!games.length"
         @add="isAddGame = true"
