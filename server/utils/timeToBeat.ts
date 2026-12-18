@@ -17,11 +17,13 @@
  *   igdb_ttb/{igdbId}         { v, igdbId, name, ttb, ttbFrom, modes, genres, fetchedAt }
  *   igdb_steam_map/{appId}    { igdbId (0: eşleşme yok), fetchedAt }
  */
-import type { GameKind, TtbTimes } from "~/utils/completion";
+import { normName as normNameLocal, type GameKind, type TtbTimes } from "~/utils/completion";
 export { normName } from "~/utils/completion";
 import { cacheGet, cacheSet } from "./cache";
 import { firestoreAdminConfigured, fsBatchGet, fsCommitChunked, type WriteOp } from "./firestoreAdmin";
 import { hasIgdbCredentials, igdbFetch } from "./igdb";
+import { type NameHit, pickByName } from "./igdbNamePick";
+export { pickByName } from "./igdbNamePick";
 
 const DAY_MS = 86_400_000;
 /** Bu kadar oyuncuya dayanan ortalama artık kıpırdamaz kabul edilir */
@@ -269,6 +271,101 @@ export async function gameFacts(igdbIds: number[]): Promise<Map<number, GameFact
       return { id, value: stored, ttl: factsRedisTtl(stored) };
     });
     await writeLayers(writes, factsKey, factsDoc);
+  }
+  return out;
+}
+
+/* ------------------------------------------------------------------ ad → IGDB
+ * PlayStation / Xbox / Epic / Nintendo kimlik vermez, yalnızca ad verir. Ad IGDB'de aranır ve
+ * YALNIZCA normalize edilmiş ad birebir aynıysa eşleşir (ana oyun > remake/remaster > diğerleri;
+ * eşitse en çok oy alan). Emin olunamazsa eşleşme yok sayılır: yanlış oyun eklemektense eklememek.
+ *   igdb_name_map/{ad_anahtarı}  { igdbId (0: eşleşme yok), name, fetchedAt }
+ */
+type StoredName = { igdbId: number; name: string; fetchedAt: number };
+const nameKeyOf = (s: string) => normNameLocal(s).replace(/ /g, "_").slice(0, 300);
+const nameRedis = (k: string) => `ttb:name:v1:${k}`;
+const nameDoc = (k: string) => `igdb_name_map/${k}`;
+const nameFresh = (m: StoredName, now = Date.now()) => (m.igdbId > 0 ? now - m.fetchedAt < 180 * DAY_MS : now - m.fetchedAt < MISS_RECHECK_MS);
+
+
+/** Ad → IGDB kimliği (anahtar: normalize ad). Bulunamayanlar haritada yer almaz. */
+export async function nameToIgdb(names: string[]): Promise<Map<string, number>> {
+  const out = new Map<string, number>();
+  const byKey = new Map<string, string>();
+  for (const n of names) {
+    const k = nameKeyOf(n);
+    if (k && !byKey.has(k)) byKey.set(k, n);
+  }
+  const missing: string[] = [];
+  await Promise.all(
+    [...byKey.keys()].map(async (k) => {
+      const hit = await cacheGet<StoredName>(nameRedis(k)).catch(() => null);
+      if (hit && nameFresh(hit)) {
+        if (hit.igdbId > 0) out.set(normNameLocal(byKey.get(k)!), hit.igdbId);
+      } else missing.push(k);
+    })
+  );
+  let still = missing;
+  if (missing.length && useStore()) {
+    try {
+      const docs = await fsBatchGet(missing.map(nameDoc));
+      still = [];
+      for (const k of missing) {
+        const d = docs.get(nameDoc(k)) as StoredName | undefined;
+        if (d && typeof d.fetchedAt === "number" && nameFresh(d)) {
+          if (d.igdbId > 0) out.set(normNameLocal(byKey.get(k)!), d.igdbId);
+          await cacheSet(nameRedis(k), d, d.igdbId > 0 ? REDIS_TTL_SEC : REDIS_SHORT_TTL_SEC).catch(() => {});
+        } else still.push(k);
+      }
+    } catch {
+      still = missing;
+    }
+  }
+  if (!still.length || !hasIgdbCredentials()) return out;
+
+  const ops: WriteOp[] = [];
+  for (const k of still.slice(0, 10)) {
+    const name = byKey.get(k)!;
+    let rows: NameHit[];
+    try {
+      const q = name.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+      rows = await igdbQueued<NameHit[]>(
+        "games",
+        `search "${q}"; fields id,name,game_type,total_rating_count,alternative_names.name; limit 20;`
+      );
+    } catch {
+      continue; // IGDB yoksa "eşleşme yok" yazılmaz
+    }
+    const value: StoredName = { igdbId: pickByName(rows, name), name, fetchedAt: Date.now() };
+    if (value.igdbId) out.set(normNameLocal(name), value.igdbId);
+    await cacheSet(nameRedis(k), value, value.igdbId ? REDIS_TTL_SEC : REDIS_SHORT_TTL_SEC).catch(() => {});
+    ops.push({ type: "set", path: nameDoc(k), data: value as unknown as Record<string, unknown> });
+  }
+  if (ops.length && useStore()) await fsCommitChunked(ops).catch(() => {});
+  return out;
+}
+
+/** Liste kartı için oyun verisi (RAWG biçimi). Redis'te 7 gün tutulur. */
+export async function igdbCardGames(ids: number[]): Promise<Map<number, Record<string, any>>> {
+  const out = new Map<number, Record<string, any>>();
+  const need: number[] = [];
+  for (const id of uniq(ids)) {
+    const hit = await cacheGet<Record<string, any>>(`igdb:card:v1:${id}`).catch(() => null);
+    if (hit) out.set(id, hit);
+    else need.push(id);
+  }
+  if (!need.length || !hasIgdbCredentials()) return out;
+  try {
+    const { IGDB_LIST_FIELDS } = await import("./igdb");
+    const { mapIgdbGameToRawgShape } = await import("./igdbMap");
+    const rows = await igdbQueued<any[]>("games", `fields ${IGDB_LIST_FIELDS}; where id = (${need.join(",")}); limit 50;`);
+    for (const g of rows || []) {
+      const card = mapIgdbGameToRawgShape(g);
+      out.set(g.id, card);
+      await cacheSet(`igdb:card:v1:${g.id}`, card, 7 * 24 * 3600).catch(() => {});
+    }
+  } catch {
+    /* kart verisi yoksa oyun bu turda eklenmez */
   }
   return out;
 }

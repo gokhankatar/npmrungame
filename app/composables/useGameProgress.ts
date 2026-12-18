@@ -8,6 +8,7 @@
  */
 import { evaluateCompletion, normName, type CompletionResult, type GameKind, type TtbTimes } from "~/utils/completion";
 import { sharedFetch } from "~/utils/sharedFetch";
+import { listItemKey } from "~/utils/autoListId";
 import store from "~/store/store";
 
 export type GameProgress = {
@@ -66,12 +67,7 @@ const trophyCount = (t: unknown) =>
   t && typeof t === "object" ? Object.values(t as Record<string, unknown>).reduce<number>((s, v) => s + (Number(v) || 0), 0) : 0;
 
 /** Listedeki oyunun anahtarı: IGDB kimliği ya da Steam'den eklenmişse steam_<appId> */
-export function progressKey(item: any): string {
-  const id = String(item?.id ?? "");
-  if (/^\d+$/.test(id)) return id;
-  const app = Number(item?.steamAppId || 0) || Number(id.match(/^steam_(\d+)$/)?.[1] || 0);
-  return app ? `steam_${app}` : "";
-}
+export const progressKey = listItemKey;
 
 export function useGameProgress() {
   const { $auth } = useNuxtApp() as any;

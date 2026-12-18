@@ -35,10 +35,19 @@ import {
 } from "./firestoreAdmin";
 import { exchangeRefreshTokenForAuthTokens } from "psn-api";
 import {
+  fetchPsnPlayed,
   fetchPsnTitleTrophies,
   fetchPsnTitles,
   type PsnStoredTokens,
 } from "./psnApi";
+import {
+  importTitles,
+  type PlayedTitle,
+  readTrackState,
+  TRACK_EVERY_MS,
+  type TrackState,
+  trackUserPlay,
+} from "./playTracking";
 import { resolveSteamAchievementIcon } from "./steamAchievementIcon";
 import { rankDirtyOp } from "./rankDirty";
 import { type LiveNotifyResult, runLiveFriendNotify } from "./liveFriendNotify";
@@ -82,6 +91,8 @@ type ScanState = {
   fp: Partial<Record<Plat, Fingerprint>>;
   errors: Partial<Record<Plat, string>>;
   errorAt: number | null;
+  /** Otomatik oyun takibi ölçümü (playTracking) */
+  track?: TrackState | null;
 };
 
 export type DiscoverAchCronResult = {
@@ -95,6 +106,10 @@ export type DiscoverAchCronResult = {
   newAchievements: number;
   usersUpdated: number;
   platformErrors: number;
+  /** Otomatik takip: bakılan oyuncu, eklenen ve bitirilen oyun */
+  tracked?: number;
+  autoAdded?: number;
+  autoCompleted?: number;
   /** Arkadaş canlı oyuna girdi bildirimleri */
   live?: LiveNotifyResult;
   errors: string[];
@@ -107,6 +122,8 @@ type PlatformScan = {
   deepTitles: number;
   /** registered_users'a yazılacak token alanları */
   tokenPatch: Record<string, unknown>;
+  /** Oyun takibi için oynama süreleri (yalnızca takip turunda / zaten çekilen veriden) */
+  played?: PlayedTitle[];
 };
 
 // ---------------------------------------------------------------- yardımcılar
@@ -125,8 +142,20 @@ function readState(raw: Record<string, any> | undefined): ScanState {
     fp: d.fp && typeof d.fp === "object" ? d.fp : {},
     errors: d.errors && typeof d.errors === "object" ? d.errors : {},
     errorAt: d.errorAt != null ? Number(d.errorAt) : null,
+    track: readTrackState(d.track),
   };
 }
+
+/** PSN süre biçimi: PT12H34M56S / P1DT2H → dakika */
+function isoMinutes(raw: unknown): number | null {
+  const m = String(raw || "").match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/i);
+  if (!m) return null;
+  return Number(m[1] || 0) * 1440 + Number(m[2] || 0) * 60 + Number(m[3] || 0) + Math.round(Number(m[4] || 0) / 60);
+}
+const isoMs = (raw: unknown) => {
+  const t = Date.parse(String(raw || ""));
+  return Number.isFinite(t) ? t : null;
+};
 
 /** Parmak izi değişen (veya yeni) başlıklar; forceAll → hepsi */
 function changedIds(
@@ -311,7 +340,14 @@ async function scanSteam(
   for (const g of list) {
     rows.push(...(await steamDeepGame(steamId, g, now).catch(() => [])));
   }
-  return { rows, fp, deepTitles: list.length, tokenPatch: {} };
+  const played: PlayedTitle[] = games.map((g) => ({
+    platform: "steam",
+    name: g.name,
+    appId: g.appId,
+    minutes: g.playtime,
+    lastPlayedAt: playing?.appId === g.appId ? now : null,
+  }));
+  return { rows, fp, deepTitles: list.length, tokenPatch: {}, played };
 }
 
 // ---------------------------------------------------------------- PSN
@@ -348,7 +384,8 @@ async function scanPsn(
   d: Record<string, any>,
   prev: Fingerprint | undefined,
   forceAll: boolean,
-  now: number
+  now: number,
+  withPlayed = false
 ): Promise<PlatformScan> {
   const tokenPatch: Record<string, unknown> = {};
   const boot = await bootstrapPsnTokens(
@@ -436,7 +473,28 @@ async function scanPsn(
       delete fp[id];
     }
   }
-  return { rows, fp, deepTitles: ids.length, tokenPatch };
+  // Oyun takibi: oynama süreleri (aynı token akışıyla; yenilenen token kaybolmasın)
+  let played: PlayedTitle[] | undefined;
+  if (withPlayed) {
+    try {
+      const pl = await fetchPsnPlayed(tokens, { limit: 20 });
+      if (pl.refreshed) {
+        tokens = { ...tokens, ...pl.refreshed };
+        psnTokenPatch(pl.refreshed, tokenPatch);
+      }
+      played = (pl.data?.titles || [])
+        .filter((t) => t.name)
+        .map((t) => ({
+          platform: "psn" as const,
+          name: t.name,
+          minutes: isoMinutes(t.playDuration),
+          lastPlayedAt: isoMs(t.lastPlayedDateTime),
+        }));
+    } catch {
+      /* süre alınamazsa takip bu turda PSN'siz çalışır */
+    }
+  }
+  return { rows, fp, deepTitles: ids.length, tokenPatch, played };
 }
 
 // ---------------------------------------------------------------- Xbox
@@ -461,7 +519,8 @@ async function scanXbox(
     tokenPatch.xboxTokenExpiresAt = bundle.refreshed.expiresAt;
   }
 
-  const titles = (await fetchXboxTitleHistory(bundle.session, XBOX_PROBE_LIMIT)).filter(
+  const history = await fetchXboxTitleHistory(bundle.session, XBOX_PROBE_LIMIT);
+  const titles = history.filter(
     (t) => t.titleId && withinFeedWindow(Date.parse(String(t.lastPlayed || "")), now)
   );
   // Başarım sayısı değişince (yeni kilit açıldı) veya yeniden oynanınca tetiklenir
@@ -509,7 +568,18 @@ async function scanXbox(
       delete fp[id];
     }
   }
-  return { rows, fp, deepTitles: ids.length, tokenPatch };
+  const played: PlayedTitle[] = history
+    .filter((t) => t.name)
+    .map((t) => ({
+      platform: "xbox" as const,
+      name: t.name,
+      minutes: t.minutesPlayed,
+      lastPlayedAt: isoMs(t.lastPlayed),
+      ach: t.achievement?.totalAchievements
+        ? { got: Math.min(t.achievement.currentAchievements || 0, t.achievement.totalAchievements), total: t.achievement.totalAchievements }
+        : null,
+    }));
+  return { rows, fp, deepTitles: ids.length, tokenPatch, played };
 }
 
 // ---------------------------------------------------------------- kilit
@@ -546,7 +616,24 @@ type EligibleUser = {
   steamId: string | null;
   hasPsn: boolean;
   hasXbox: boolean;
+  /** Epic / Nintendo bağlantısı (masaüstü senkronu ya da içe aktarma) */
+  hasImport: boolean;
 };
+
+/** Epic / Nintendo bağlantısı olan oyuncular (platform_connections/{uid}_{platform}); saatlik önbellek */
+async function importUids(cfg: AdminConfig): Promise<Set<string>> {
+  const key = "track:import-uids:v1";
+  const hit = await cacheGet<string[]>(key).catch(() => null);
+  if (Array.isArray(hit)) return new Set(hit);
+  const rows = await fsList("platform_connections", ["state"], cfg).catch(() => null);
+  if (!rows) return new Set();
+  const uids = [...new Set(rows.map((r) => r.id.slice(0, Math.max(0, r.id.lastIndexOf("_")))).filter(Boolean))];
+  await cacheSet(key, uids, 60 * 60).catch(() => {});
+  return new Set(uids);
+}
+
+/** Bu kadar süre kalmadıysa oyun takibine başlanmaz */
+const TRACK_MARGIN_MS = 8_000;
 
 export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResult> {
   const started = Date.now();
@@ -597,6 +684,8 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         "recentAchievements",
         "lastAchievement",
         "psnLastTitle",
+        // oyun takibi (etkinlik görünürlüğü)
+        "activityPublic",
         // canlı bildirim (liveFriendNotify)
         "livePresence",
         "discoverShowLive",
@@ -612,6 +701,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
     ),
     fsList(SCAN_STATE_COLL, [], cfg),
   ]);
+  const withImport = await importUids(cfg);
   const stateById = new Map(states.map((s) => [s.id, s.data]));
 
   const eligible: EligibleUser[] = [];
@@ -625,8 +715,9 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
       steamId: /^\d{17}$/.test(steamId) ? steamId : null,
       hasPsn: !!String(d.psnAccessToken || d.psnRefreshToken || "").trim(),
       hasXbox: !!String(d.xboxAccessToken || d.xboxRefreshToken || "").trim(),
+      hasImport: withImport.has(u.id),
     };
-    if (user.steamId || user.hasPsn || user.hasXbox) eligible.push(user);
+    if (user.steamId || user.hasPsn || user.hasXbox || user.hasImport) eligible.push(user);
   }
   result.eligible = eligible.length;
 
@@ -649,13 +740,17 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
     async (u) => {
       const now = Date.now();
       const forceAll = now - u.state.deepAt >= DEEP_EVERY_MS;
+      const trackDue =
+        now - (u.state.track?.at || 0) >= TRACK_EVERY_MS && Date.now() < deadline - TRACK_MARGIN_MS;
       const next: ScanState = {
         probeAt: now,
         deepAt: forceAll ? now : u.state.deepAt,
         fp: { ...u.state.fp },
         errors: {},
         errorAt: null,
+        track: u.state.track ?? null,
       };
+      const played: PlayedTitle[] = [];
       const found: AchRow[] = [];
       const userPatch: Record<string, unknown> = {};
 
@@ -664,7 +759,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         const sid = u.steamId;
         jobs.push(["steam", () => scanSteam(sid, u.state.fp.steam, forceAll, nowPlaying.get(sid), now)]);
       }
-      if (u.hasPsn) jobs.push(["psn", () => scanPsn(u.data, u.state.fp.psn, forceAll, now)]);
+      if (u.hasPsn) jobs.push(["psn", () => scanPsn(u.data, u.state.fp.psn, forceAll, now, trackDue)]);
       if (u.hasXbox) jobs.push(["xbox", () => scanXbox(u.data, u.state.fp.xbox, forceAll, now)]);
 
       // Platformlar paralel: biri yavaşsa diğerlerini bekletmesin
@@ -676,6 +771,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
           next.fp[plat] = s.value.fp;
           Object.assign(userPatch, s.value.tokenPatch);
           result.deepTitles += s.value.deepTitles;
+          if (s.value.played) played.push(...s.value.played);
         } else {
           next.errors[plat] = errText(s.reason);
           next.errorAt = now;
@@ -683,6 +779,29 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
           errors.push(`${plat}:${u.uid}:${next.errors[plat]}`);
         }
       });
+
+      // Otomatik oyun takibi: Şu an oynadıklarım'a ekleme ve süreyle bitirme
+      if (trackDue) {
+        try {
+          if (u.hasImport) played.push(...(await importTitles(u.uid, cfg, now)));
+          const tr = await trackUserPlay({
+            uid: u.uid,
+            user: u.data,
+            titles: played,
+            prev: u.state.track ?? null,
+            steamNowAppId: u.steamId ? nowPlaying.get(u.steamId)?.appId ?? null : null,
+            cfg,
+            now,
+          });
+          next.track = tr.state;
+          result.tracked = (result.tracked || 0) + 1;
+          result.autoAdded = (result.autoAdded || 0) + tr.added.length;
+          result.autoCompleted = (result.autoCompleted || 0) + tr.completed.length;
+          for (const e of tr.errors) errors.push(`track:${u.uid}:${e}`);
+        } catch (e: any) {
+          errors.push(`track:${u.uid}:${errText(e)}`);
+        }
+      }
 
       const merged = mergeAchievements(existingAchievements(u.data), found, now);
       if (merged.changed) {
@@ -751,6 +870,9 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
               newAchievements: result.newAchievements,
               usersUpdated: result.usersUpdated,
               platformErrors: result.platformErrors,
+              tracked: result.tracked || 0,
+              autoAdded: result.autoAdded || 0,
+              autoCompleted: result.autoCompleted || 0,
               durationMs: result.durationMs,
             },
             lastErrors: result.errors.slice(0, 10),

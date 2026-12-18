@@ -317,6 +317,42 @@ export async function fsCount(
   return Number(v || 0) || 0;
 }
 
+/**
+ * Metin alanında "büyük ya da eşit" sorgusu (ör. ISO tarih ≥ "2026-12-15").
+ * collectionPath: "user_platform_games/UID/epic" gibi; yalnızca eşleşen dokümanlar okunur (ücretlenir).
+ */
+export async function fsQueryGte(
+  collectionPath: string,
+  field: string,
+  value: string,
+  max = 50,
+  cfg = adminConfig()
+): Promise<Array<{ id: string; data: Record<string, any> }>> {
+  const { base } = endpoints(cfg);
+  const parts = collectionPath.split("/");
+  const collectionId = parts.pop()!;
+  const parent = parts.length ? `${base}/${parts.join("/")}` : base;
+  const j = await call(cfg, `${parent}:runQuery`, {
+    method: "POST",
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId }],
+        where: {
+          fieldFilter: { field: { fieldPath: field }, op: "GREATER_THAN_OR_EQUAL", value: { stringValue: value } },
+        },
+        limit: max,
+      },
+    }),
+  });
+  const rows = Array.isArray(j) ? j : [];
+  return rows
+    .filter((r: any) => r.document)
+    .map((r: any) => ({
+      id: String(r.document.name).split("/").pop()!,
+      data: decodeFields(r.document.fields || {}),
+    }));
+}
+
 /** 400'lük gruplar halinde yazar (REST commit sınırı 500) */
 export async function fsCommitChunked(ops: WriteOp[], chunk = 400, cfg = adminConfig()) {
   for (let i = 0; i < ops.length; i += chunk) await fsCommit(ops.slice(i, i + chunk), cfg);

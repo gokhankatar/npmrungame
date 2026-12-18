@@ -1,24 +1,10 @@
-import { getDocs, type Firestore } from "firebase/firestore";
-import { gamesCollection } from "~/utils/channelOwnerGames";
-import { extractSteamAppId, normalizeGameName } from "~/utils/steamMatch";
+import { addDoc, getDocs, runTransaction, type Firestore } from "firebase/firestore";
+import { autoDocId, listItemKey } from "~/utils/autoListId";
+import { gameDoc, gamesCollection, type UserGameListKey } from "~/utils/channelOwnerGames";
 
 type AnyGame = Record<string, any>;
 
-/** Aynı oyun mu? IGDB id, Steam appId veya birebir aynı isim. */
-export function sameGame(a: AnyGame, b: AnyGame): boolean {
-  if (!a || !b) return false;
-  if (a.id != null && b.id != null && String(a.id) === String(b.id)) return true;
-  const appA = extractSteamAppId(a);
-  const appB = extractSteamAppId(b);
-  if (appA && appB && appA === appB) return true;
-  const na = normalizeGameName(String(a.name || ""));
-  const nb = normalizeGameName(String(b.name || ""));
-  return Boolean(na) && na === nb;
-}
-
-export function listHasGame(list: AnyGame[], game: AnyGame): boolean {
-  return list.some((g) => sameGame(g, game));
-}
+export { listHasGame, sameGame } from "~/utils/sameGame";
 
 /** Listeyi Firestore'dan okur (listeler küçük). */
 export async function loadList(
@@ -28,4 +14,30 @@ export async function loadList(
 ): Promise<AnyGame[]> {
   const snap = await getDocs(gamesCollection(firestore, uid, key));
   return snap.docs.map((d) => d.data());
+}
+
+/**
+ * Oyunu listeye EN FAZLA BİR KEZ ekler: sabit belge kimliğiyle (auto_<anahtar>) transaction içinde
+ * "yoksa yaz". Sunucu (cron) aynı kimliği kullandığı için ikisi aynı anda yazsa da çift kayıt oluşmaz.
+ * Anahtarı olmayan (kimliksiz) oyunda normal ekleme yapılır. Dönüş: yazıldı mı.
+ */
+export async function addListOnce(
+  firestore: Firestore,
+  uid: string,
+  key: UserGameListKey,
+  item: AnyGame,
+  payload: Record<string, unknown>
+): Promise<boolean> {
+  const id = autoDocId(listItemKey(item));
+  if (!id) {
+    await addDoc(gamesCollection(firestore, uid, key), payload);
+    return true;
+  }
+  const ref = gameDoc(firestore, uid, key, id);
+  return runTransaction(firestore, async (t) => {
+    const snap = await t.get(ref);
+    if (snap.exists()) return false;
+    t.set(ref, payload);
+    return true;
+  });
 }

@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { sharedFetch } from "~/utils/sharedFetch";
-import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
+import { getDocs, serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { gamesCollection } from "~/utils/channelOwnerGames";
-import { listHasGame, loadList } from "~/utils/listDupes";
+import { addListOnce, listHasGame, loadList } from "~/utils/listDupes";
 import { getGameTimestampMs } from "~/utils/gameYear";
 import { logPanelActivity } from "~/utils/panelActivity";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
@@ -445,7 +445,12 @@ async function addSteamToPlaying(opts: {
       source: "steam_now_playing",
       createdAt: serverTimestamp(),
     };
-    await addDoc(gamesCollection($firestore, uid, "current_games"), payload);
+    // Sabit kimlikle "yoksa yaz": cron aynı oyunu aynı anda eklese de çift kayıt olmaz
+    const wrote = await addListOnce($firestore, uid, "current_games", payload, payload);
+    if (!wrote) {
+      emit("addedToPlaying");
+      return;
+    }
     await logPanelActivity($firestore, uid, {
       type: "playing_add",
       title: "Şu an oynadıklarıma eklendi",

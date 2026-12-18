@@ -70,6 +70,15 @@ const errorMsg = ref("");
 const okMsg = ref("");
 const draft = ref("");
 const draftCategory = ref<SupportCategory>("steam");
+
+// "Şu an oynadıklarım" → "Sorun mu yaşıyorsun?": konu hazır gelsin
+{
+  const route = useRoute();
+  if (route.query.konu === "oyun-takibi") {
+    draftCategory.value = "other";
+    draft.value = tx("panel.support.trackingPrefill");
+  }
+}
 const items = ref<TicketRow[]>([]);
 const filterStatus = ref<"all" | SupportStatus>("all");
 

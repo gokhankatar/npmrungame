@@ -102,8 +102,16 @@ export function useFeatureAnnouncements() {
           ? tx(a.secondaryLabelKey)
           : undefined,
         secondaryTo: a.secondaryTo,
+        autoCloseMs: a.autoCloseMs,
+        art: a.art,
+        steps: a.steps?.map((st) => ({ icon: st.icon, text: tx(st.key) })),
       })
     );
+  }
+
+  /** Öncelikli kod içi duyurular (kuyruğun en önünde) */
+  function priorityIds() {
+    return new Set(FEATURE_ANNOUNCEMENTS.filter((a) => a.priority).map((a) => a.id));
   }
 
   function remoteDisplay(): FeatureAnnouncementDisplay[] {
@@ -148,12 +156,21 @@ export function useFeatureAnnouncements() {
 
   /** Tüm kuyruk: demo → remote (yeni→eski) → sürüm notu → built-in */
   function fullQueue(): FeatureAnnouncementDisplay[] {
+    const prio = priorityIds();
+    const builtIn = builtInDisplay();
     return [
       ...localDemos.value,
+      ...builtIn.filter((a) => prio.has(a.id)),
       ...remoteDisplay(),
       ...releaseDisplay(),
-      ...builtInDisplay(),
+      ...builtIn.filter((a) => !prio.has(a.id)),
     ];
+  }
+
+  /** Owner testi: bir kod içi duyuruyu önizle (okundu işaretlenmez) */
+  function previewBuiltIn(id: string) {
+    const item = builtInDisplay().find((a) => a.id === id);
+    if (item) showPreview(item);
   }
 
   /** Henüz okunmamış duyurular (zil menüsü + popup bunu kullanır) */
@@ -266,6 +283,7 @@ export function useFeatureAnnouncements() {
     openAnnouncement,
     markSeen,
     showPreview,
+    previewBuiltIn,
     addLocalDemo,
     resetSeen,
     fullQueue,

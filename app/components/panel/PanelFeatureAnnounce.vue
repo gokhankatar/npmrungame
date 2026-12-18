@@ -8,6 +8,38 @@ const router = useRouter();
 const _store = store();
 const { open, current, dismiss, maybeShow } = useFeatureAnnouncements();
 
+/* ---- Kendiliğinden kapanma: dokunulmazsa süre dolunca kapanır, üzerine gelince durur ---- */
+const AUTO_TICK = 100;
+const left = ref(0);
+const paused = ref(false);
+let autoTimer: ReturnType<typeof setInterval> | null = null;
+
+const autoTotal = computed(() => current.value?.autoCloseMs || 0);
+const autoSeconds = computed(() => Math.ceil(left.value / 1000));
+
+function stopAuto() {
+  if (autoTimer) clearInterval(autoTimer);
+  autoTimer = null;
+}
+
+watch(
+  () => (open.value && current.value ? current.value.id : ""),
+  (id) => {
+    stopAuto();
+    paused.value = false;
+    if (!id || !autoTotal.value) return;
+    left.value = autoTotal.value;
+    autoTimer = setInterval(() => {
+      if (paused.value) return;
+      left.value -= AUTO_TICK;
+      if (left.value <= 0) {
+        stopAuto();
+        dismiss();
+      }
+    }, AUTO_TICK);
+  }
+);
+
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 function schedule() {
@@ -31,6 +63,7 @@ watch(
 
 onBeforeUnmount(() => {
   if (timer) clearTimeout(timer);
+  stopAuto();
 });
 
 function onPrimary() {
@@ -63,9 +96,16 @@ function onSecondary() {
       />
       <div
         class="feat-ann__card"
+        :class="{ 'feat-ann__card--hero': current.art || current.steps?.length }"
         :style="{ '--feat-accent': current.accent }"
+        @mouseenter="paused = true"
+        @mouseleave="paused = false"
+        @focusin="paused = true"
+        @focusout="paused = false"
       >
+        <div v-if="current.art || current.steps?.length" class="feat-ann__glow" aria-hidden="true" />
         <button
+          v-if="!current.autoCloseMs"
           type="button"
           class="feat-ann__close"
           :aria-label="tx('panel.announce.dismiss')"
@@ -74,7 +114,13 @@ function onSecondary() {
           <v-icon icon="mdi-close" size="18" />
         </button>
 
-        <div class="feat-ann__icon" aria-hidden="true">
+        <!-- 3D illüstrasyon: Microsoft Fluent Emoji (MIT lisansı) -->
+        <div v-if="current.art === 'relax'" class="feat-art" aria-hidden="true">
+          <img src="/media/announce/cool.png" alt="" class="feat-art__face" width="112" height="112" />
+          <img src="/media/announce/game.png" alt="" class="feat-art__pad" width="84" height="84" />
+          <img src="/media/announce/sparkles.png" alt="" class="feat-art__spark" width="40" height="40" />
+        </div>
+        <div v-else class="feat-ann__icon" aria-hidden="true">
           <v-icon :icon="current.icon" size="28" />
         </div>
 
@@ -88,6 +134,20 @@ function onSecondary() {
         >
           {{ current.body }}
         </p>
+
+        <ul v-if="current.steps?.length" class="feat-ann__steps">
+          <li
+            v-for="(st, i) in current.steps"
+            :key="i"
+            class="feat-ann__step"
+            :style="{ animationDelay: `${0.15 + i * 0.12}s` }"
+          >
+            <span class="feat-ann__step-icon">
+              <v-icon :icon="st.icon" size="18" />
+            </span>
+            <span>{{ st.text }}</span>
+          </li>
+        </ul>
 
         <div class="feat-ann__actions">
           <button
@@ -113,8 +173,23 @@ function onSecondary() {
             {{ tx("panel.announce.later") }}
           </button>
         </div>
+
+        <div v-if="autoTotal" class="feat-ann__auto" :class="{ 'feat-ann__auto--paused': paused }">
+          <div class="feat-ann__auto-track" role="presentation">
+            <span
+              :key="current.id"
+              class="feat-ann__auto-fill"
+              :style="{ animationDuration: `${autoTotal}ms`, animationPlayState: paused ? 'paused' : 'running' }"
+            />
+          </div>
+          <span class="feat-ann__auto-text">
+            <v-icon :icon="paused ? 'mdi-pause' : 'mdi-timer-sand'" size="12" />
+            {{ tx("panel.announce.autoClose").replace("{n}", String(autoSeconds)) }}
+          </span>
+        </div>
       </div>
     </div>
+
   </Teleport>
 </template>
 
@@ -251,6 +326,175 @@ function onSecondary() {
   background: transparent;
   border-color: color-mix(in srgb, var(--feat-accent, #107c10) 40%, transparent);
   color: #9ae69a;
+}
+
+.feat-ann__card--hero {
+  width: min(100%, 28rem);
+  overflow: hidden;
+  padding-top: 1.6rem;
+}
+.feat-ann__glow {
+  position: absolute;
+  top: -40%;
+  left: 50%;
+  width: 22rem;
+  height: 14rem;
+  transform: translateX(-50%);
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--feat-accent) 35%, transparent), transparent);
+  filter: blur(10px);
+  pointer-events: none;
+  animation: feat-glow 4s ease-in-out infinite alternate;
+}
+@keyframes feat-glow {
+  from { opacity: 0.55; transform: translateX(-50%) scale(0.95); }
+  to { opacity: 1; transform: translateX(-50%) scale(1.05); }
+}
+.feat-ann__card--hero > *:not(.feat-ann__glow) {
+  position: relative;
+}
+.feat-ann__card--hero .feat-ann__close {
+  position: absolute;
+}
+.feat-ann__card--hero .feat-ann__icon {
+  width: 3.75rem;
+  height: 3.75rem;
+  border-radius: 1.1rem;
+  animation: feat-bob 2.6s ease-in-out infinite;
+}
+@keyframes feat-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.feat-ann__card--hero .feat-ann__title {
+  font-size: 1.35rem;
+}
+.feat-art {
+  position: relative;
+  width: 10rem;
+  height: 8.4rem;
+  margin: -0.4rem auto 0.6rem;
+}
+.feat-art img {
+  position: absolute;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 18px rgb(0 0 0 / 0.45));
+}
+.feat-art__face {
+  left: 50%;
+  top: 0;
+  width: 7rem;
+  height: 7rem;
+  margin-left: -3.5rem;
+  animation: feat-float 3.2s ease-in-out infinite;
+}
+.feat-art__pad {
+  right: 0.1rem;
+  bottom: 0;
+  width: 5.25rem;
+  height: 5.25rem;
+  transform: rotate(-14deg);
+  animation: feat-pad 2.8s ease-in-out infinite;
+}
+.feat-art__spark {
+  left: 0.2rem;
+  top: 0.4rem;
+  width: 2.5rem;
+  height: 2.5rem;
+  animation: feat-spark 2.2s ease-in-out infinite;
+}
+@keyframes feat-float {
+  0%, 100% { transform: translateY(0) rotate(-3deg); }
+  50% { transform: translateY(-6px) rotate(3deg); }
+}
+@keyframes feat-pad {
+  0%, 100% { transform: translateY(0) rotate(-14deg); }
+  50% { transform: translateY(-4px) rotate(-8deg); }
+}
+@keyframes feat-spark {
+  0%, 100% { transform: scale(0.85); opacity: 0.7; }
+  50% { transform: scale(1.1); opacity: 1; }
+}
+
+.feat-ann__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+}
+.feat-ann__step {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.8rem;
+  background: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(255 255 255 / 0.06);
+  color: #cbd5e1;
+  font-size: 0.84rem;
+  line-height: 1.35;
+  opacity: 0;
+  animation: feat-step 0.4s ease-out forwards;
+}
+@keyframes feat-step {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: none; }
+}
+.feat-ann__step-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  background: color-mix(in srgb, var(--feat-accent) 18%, transparent);
+  color: var(--feat-accent);
+}
+.feat-ann__auto {
+  margin-top: 0.9rem;
+}
+.feat-ann__auto-track {
+  height: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  overflow: hidden;
+}
+.feat-ann__auto-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--feat-accent), color-mix(in srgb, var(--feat-accent) 55%, #fff));
+  transform-origin: left center;
+  /* Tek akıcı animasyon (adım adım değil); üzerine gelince duraklar */
+  animation-name: feat-auto-drain;
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+  will-change: transform;
+}
+@keyframes feat-auto-drain {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+.feat-ann__auto-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  margin-top: 0.4rem;
+  color: #64748b;
+  font-size: 0.7rem;
+  font-weight: 600;
+}
+.feat-ann__auto--paused .feat-ann__auto-fill {
+  opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+  .feat-ann__glow,
+  .feat-ann__card--hero .feat-ann__icon,
+  .feat-art img { animation: none; }
+  .feat-ann__step { animation: none; opacity: 1; }
 }
 
 .feat-ann__btn--text {

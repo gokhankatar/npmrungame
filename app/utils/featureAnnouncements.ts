@@ -13,6 +13,14 @@ export type FeatureAnnouncementBuiltIn = {
   secondaryTo?: string;
   /** true ise duyuru gösterilmez (örn. Xbox zaten bağlı) */
   hideIf?: (user: Record<string, unknown> | null | undefined) => boolean;
+  /** Kuyrukta en öne alınır (büyük duyurular) */
+  priority?: boolean;
+  /** Dokunulmazsa bu kadar ms sonra kendiliğinden kapanır (okundu sayılır) */
+  autoCloseMs?: number;
+  /** İkonlu maddeler (gövdenin altında) */
+  steps?: { icon: string; key: string }[];
+  /** İkon yerine 3D illüstrasyon sahnesi */
+  art?: "relax";
 };
 
 /** Owner’ın Firestore’dan yayınladığı duyuru */
@@ -43,6 +51,9 @@ export type FeatureAnnouncementDisplay = {
   ctaTo: string;
   secondaryLabel?: string;
   secondaryTo?: string;
+  autoCloseMs?: number;
+  steps?: { icon: string; text: string }[];
+  art?: "relax";
 };
 
 export const FEATURE_ANNOUNCE_DOC = "feature_announcements";
@@ -84,6 +95,18 @@ export const FEATURE_ANNOUNCE_ACCENTS = [
  * Yeni büyük güncellemeler için owner paneli → Duyurular kullan.
  */
 export const FEATURE_ANNOUNCEMENTS: FeatureAnnouncementBuiltIn[] = [
+  {
+    id: "auto-tracking-2026-12",
+    icon: "mdi-robot-happy-outline",
+    accent: "#34d399",
+    titleKey: "panel.announce.auto.title",
+    bodyKey: "panel.announce.auto.body",
+    ctaLabelKey: "panel.announce.auto.cta",
+    ctaTo: "/dashboard/playing",
+    priority: true,
+    autoCloseMs: 15_000,
+    art: "relax",
+  },
   {
     id: "xbox-link-2026-03",
     icon: "mdi-microsoft-xbox",

@@ -51,6 +51,20 @@
           />
         </div>
 
+        <div v-if="games.length" class="playing-help">
+          <span class="playing-help__text">
+            <v-icon icon="mdi-lifebuoy" size="18" />
+            {{ tx("panel.playing.helpText") }}
+          </span>
+          <NuxtLink
+            to="/dashboard/support?konu=oyun-takibi"
+            class="playing-help__btn"
+          >
+            {{ tx("panel.playing.helpCta") }}
+            <v-icon icon="mdi-arrow-right" size="16" />
+          </NuxtLink>
+        </div>
+
       </template>
     </v-col>
   </v-row>
@@ -222,7 +236,7 @@
 
 <script lang="ts" setup>
 import _ from "lodash";
-import { getDocs, deleteDoc, addDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { getDocs, deleteDoc, updateDoc, serverTimestamp } from "firebase/firestore";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import SteamNowPlaying from "~/components/panel/SteamNowPlaying.vue";
@@ -239,7 +253,7 @@ import { isAbortError } from "~/utils/isAbortError";
 import { shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
 import { openGameDetail } from "~/utils/openGameDetail";
-import { listHasGame, loadList } from "~/utils/listDupes";
+import { addListOnce, listHasGame, loadList } from "~/utils/listDupes";
 import { progressKey } from "~/composables/useGameProgress";
 import { IDLE_DAYS, idleDays } from "~/utils/completion";
 import { getGameTimestampMs } from "~/utils/gameYear";
@@ -426,10 +440,11 @@ async function autoComplete(list: any[]) {
         completionSource: p.result.allAchievements ? "all_achievements" : "time",
         autoCompleted: true,
       };
-      await addDoc(gamesCollection($firestore, uid, "completed_games"), payload);
+      const wrote = await addListOnce($firestore, uid, "completed_games", item, payload);
       done.push(payload);
+      if (!wrote) continue; // sunucu (cron) az önce ekledi
       if (year && !listHasGame(year, item)) {
-        await addDoc(gamesCollection($firestore, uid, "target_2026_games"), payload);
+        await addListOnce($firestore, uid, "target_2026_games", item, payload);
         year.push(payload);
       }
       await logPanelActivity($firestore, uid, {
@@ -490,13 +505,10 @@ const confirmCompleteGame = async () => {
         : Promise.resolve(null),
     ]);
     if (!listHasGame(completedList, game)) {
-      await addDoc(gamesCollection($firestore, uid, "completed_games"), payload);
+      await addListOnce($firestore, uid, "completed_games", game, payload);
     }
     if (yearList && !listHasGame(yearList, game)) {
-      await addDoc(
-        gamesCollection($firestore, uid, "target_2026_games"),
-        payload
-      );
+      await addListOnce($firestore, uid, "target_2026_games", game, payload);
     }
     await deleteDoc(gameDoc($firestore, uid, "current_games", firestoreId));
     await logPanelActivity($firestore, uid, {
@@ -529,6 +541,52 @@ onMounted(() => {
 
 <style scoped>
 @import "~/assets/css/main.css";
+
+.playing-help {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem 1rem;
+  margin-top: 1.25rem;
+  padding: 0.85rem 1rem;
+  border: 1px dashed rgb(255 255 255 / 0.12);
+  border-radius: 1rem;
+  background: rgb(255 255 255 / 0.02);
+}
+.playing-help__text {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: #94a3b8;
+  font-size: 0.85rem;
+}
+.playing-help__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgb(105 240 174 / 0.35);
+  border-radius: 999px;
+  color: #69f0ae;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+.playing-help__btn:hover {
+  background: rgb(105 240 174 / 0.1);
+}
+.v-theme--light .playing-help {
+  border-color: rgb(15 23 42 / 0.15);
+}
+.v-theme--light .playing-help__text {
+  color: #475569;
+}
+.v-theme--light .playing-help__btn {
+  color: #15803d;
+  border-color: rgb(21 128 61 / 0.35);
+}
 
 .playing-wide-list {
   display: grid;
