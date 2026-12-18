@@ -1,0 +1,53 @@
+# Otomatik oyun takibi
+
+**Durum:** Canlıda · 2026-12-18
+
+"Şu an oynadıklarım", "Bitirdiklerim" ve "Bu yıl bitirdiklerim" listeleri bağlı platformlardan otomatik dolar. Radar elle kalır.
+
+## Nasıl çalışır
+
+Ayrı bir zamanlayıcı yok. Takip, Keşfet başarım cron'unun (QStash, ~5 dk) içinde çalışır; ayrıntı için [discover-cron.md](./discover-cron.md).
+
+Her oyuncuya en fazla 15 dakikada bir bakılır (`TRACK_EVERY_MS`):
+
+1. **Süreler toplanır.** Cron'un zaten yaptığı isteklerden gelir: Steam son oynananlar, Xbox başlık geçmişi. PlayStation'da +1 istek atılır (oynananlar). Epic ve Nintendo için Firestore'da son 3 günde oynananlar sorgulanır.
+2. **Önceki ölçümle karşılaştırılır.** Süresi en az 10 dakika artan oyun "aktif" sayılır. İlk ölçümde yalnızca son 48 saatte oynananlar ya da o an Steam'de açık olan oyun aktif sayılır.
+3. **Ekleme.** Aktif oyun Şu an oynadıklarım'da ve Bitirdiklerim'de yoksa eklenir. Tek turda en fazla 3 oyun eklenir.
+4. **Bitirme.** Listedeki aktif oyunun süresi ana hikâye ortalamasına ulaşırsa (en az 2 oyuncu verisiyle) ya da tüm başarımları alınmışsa oyun Bitirdiklerim'e ve Bu yıl'a eklenir. Şu an oynadıklarım'da kalır.
+
+Hiçbir şey silinmez. Boştaki oyuncu için liste okunmaz.
+
+## Çift kayıt koruması
+
+Otomatik kayıtlar sabit kimlikle yazılır (`app/utils/autoListId.ts`):
+
+- Bitirme: `auto_<IGDB kimliği>` ya da `auto_steam_<appId>` (listedeki oyunun anahtarı).
+- Steam'den ekleme: `auto_steam_<appId>`, diğer platformlar: `auto_<IGDB kimliği>`.
+
+Sunucu bu kimlikle "belge yoksa yaz" (`mustNotExist`) yapar. Sayfa tarafı (`addListOnce`, `app/utils/listDupes.ts`) aynı kimliği transaction içinde kullanır. Cron ile sayfa aynı anda yazsa bile ikinci yazma reddedilir.
+
+## Eşleştirme
+
+- **Steam:** IGDB'ye kimlikle eşlenir (`igdb_steam_map`).
+- **PSN / Xbox / Epic / Nintendo:** Yalnızca normalize edilmiş ad birebir aynıysa eşleşir (`igdb_name_map`). Ana oyun, porta tercih edilir. Emin olunamazsa oyun eklenmez.
+- Bitirme süreleri: IGDB `game_time_to_beats`, kalıcı önbellek (`igdb_ttb`), port ise ana oyunun süresi.
+
+## Dosyalar
+
+| Dosya | Görev |
+|---|---|
+| `server/utils/playTracking.ts` | Takip mantığı (aktif oyun, ekleme, bitirme) |
+| `server/utils/discoverAchievementCron.ts` | Cron; takibi oyuncu başına çağırır, ölçümü `discover_scan_state/{uid}.track` alanında tutar |
+| `server/utils/timeToBeat.ts` | IGDB süreleri, Steam / ad eşleştirmesi, kart verisi |
+| `server/utils/igdbNamePick.ts` | Ad → IGDB seçimi (saf, test edilebilir) |
+| `app/components/user/User_Current_Games.vue` | Sayfa açıkken anlık otomatik bitirme |
+
+## İzleme
+
+Cron her çalıştırmada `ops/discover_ach_cron.lastStats` alanına `tracked`, `autoAdded` ve `autoCompleted` sayılarını yazar; hatalar `lastErrors` alanına `track:` önekiyle düşer.
+
+## Sonraki adımlar
+
+- Keşfet gönderileri: "%90'ı geçti" ve "bitirdi" (aşama başına bir kez, yalnızca etkinliği herkese açık oyuncular).
+- Bitirdiklerim'den "Bitirmedim, geri al".
+- Bitiş başarımı (finale) listesi: "süre + başarım" ayarı için.

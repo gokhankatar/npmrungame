@@ -35,7 +35,7 @@ Durum ve hatalar:
 - `discover_scan_state/{uid}` → `probeAt`, `deepAt`, `fp`, `errors` (ör. ölü PSN token'ı burada görünür). Bu koleksiyon güvenlik kurallarında tanımlı değil → istemciye kapalı.
 
 **`lastStats.pending` sürekli > 0 ise** bütçe oyuncu sayısına yetmiyor demektir: QStash aralığını kısalt
-(ör. 3 dk) veya Faz 2'ye (parçalı job) geç — bkz. `scaling-architecture.md`.
+(ör. 3 dk) veya Faz 2'ye (parçalı job) geç.
 
 ## Kurulum: Upstash QStash (Vercel Hobby için)
 

@@ -1,0 +1,61 @@
+# TODO
+
+## 1. Türkçe altyazı uygulaması (İLK İŞ — Windows makinede)
+
+Oyunun İngilizce altyazısını ekrandan okuyup oyunun üstünde Türkçe gösteren masaüstü modülü (Connector içinde). Mimari: [`docs/turkce-altyazi-mimari.md`](./turkce-altyazi-mimari.md)
+
+- [ ] **Aşama 0 — deneme:** .NET konsol; WGC ile bölge yakala → Windows.Media.Ocr; 3 oyunda gecikme ve doğruluk ölç (OneOCR / RapidOCR ile karşılaştır)
+- [ ] **Aşama 1 — ilk sürüm:** Connector modülü; bölge seçimi, değişim + kararlılık kapısı, OCR, sunucudan çeviri, katman, kısayollar
+- [ ] **Aşama 2 — hafıza:** sunucu çeviri hafızası, oyun paketleri, yerel SQLite, yakın eşleşme, ön yükleme
+- [ ] **Aşama 3 — erişim:** rozet seviyesi kontrolü, kota, "kötü çeviri" bildirimi, oyun .exe tanıma
+- [ ] **Aşama 4 — kalite:** iyileştirme geçişi, sözlük, topluluk düzeltmeleri + "Çevirmen" rozeti, "Türkçesi hazır oyunlar" sayfası
+- [ ] Karar: rozet seviyesi eşiği, ilk test oyunları, ücretsiz/premium, telif için hukuki görüş
+
+## 2. Otomatik oyun takibi — devamı
+
+Nasıl çalıştığı: [`docs/otomatik-oyun-takibi.md`](./otomatik-oyun-takibi.md)
+
+- [ ] Keşfet gönderileri: "%90'ı geçti" ve "bitirdi" (aşama başına bir kez, yalnızca etkinliği herkese açık oyuncular)
+- [ ] Bitirdiklerim'den "Bitirmedim, geri al" (yanlış otomatik eklemeler ve çift GTA VI kaydı için)
+- [ ] Bitiş başarımı (finale) listesi: Gemini önerir, sahip onaylar → "süre + başarım" ayarı
+- [ ] İlk günlerin cron istatistiklerini kontrol et (`ops/discover_ach_cron.lastStats`: tracked / autoAdded / autoCompleted)
+
+## 3. Güvenlik (başlamadan Gökhan'a sor)
+
+- [ ] `registered_users` içindeki PSN / Xbox / YouTube token'larını `registered_users/{uid}/private/...` alt koleksiyonuna taşı; sonra `firestore.rules` içinde `registered_users` okumasını `signedIn()` yap (landing'deki misafir okumasını `site_settings` veya herkese açık bir özet dokümanına çevir).
+
+## 4. Connector — sürüm / kurulum kontrolü
+
+Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da **eski sürüm** olduğunu algılayıp uyar.
+
+- [ ] Sürümü / kurulu olup olmadığını algıla (deep-link ping, localhost health ya da Connector'ın bildirdiği `appVersion` ile en son sürüm karşılaştırması)
+- [ ] Eski veya eksikse banner: "Connector uygulamasını güncellemen gerekiyor"
+- [ ] Tıklayınca güncel kurulumu indir (`/api/connector/download`)
+- [ ] Uyarı yalnızca Connector gereken platformlarda ve gerçekten sorun varken çıksın
+
+## 5. Quiz ve rozetler — 2. aşama
+
+- [ ] Quiz ve rozet sisteminin 2. aşaması ([`docs/quiz.md`](./quiz.md))
+
+## 6. Küçük işler
+
+- [ ] Mr.Falcon PSN verisini kontrol et
+- [ ] Keşfet / profil "son başarım": Keşfet gizliliği ve platform görünürlüğüyle uyum
+- [ ] (Opsiyonel) Keşfet akışında "X yeni başarım kazandı" satırı
+- [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
+- [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
+
+## 7. Kod düzeni (bir ara)
+
+`app/utils` (42 dosya) ve `app/composables` (29 dosya) kökleri kalabalık; konuya göre alt klasörlere ayrılacak.
+
+- Nuxt auto-import yalnızca **kök** dizini tarar: alt klasörler için `nuxt.config.ts` → `imports.dirs` (`composables/**`, `utils/**`) eklenmeli ya da import'lar açıkça yazılmalı.
+- Dosya adı = auto-import adı; çakışma olmasın.
+- `scripts/add-release-note.mjs` `releaseNotes.ts` yolunu kullanıyor; taşınırsa güncellenmeli.
+- Tek seferde değil, klasör klasör taşı, her adımda build al.
+- Tip kontrolü: kökteki `vue-tsc --noEmit` hiçbir dosyayı kontrol etmiyor (kök tsconfig'te `files: []`). Proje bazında çalıştır: `npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json` ve `-p .nuxt/tsconfig.server.json`. Sunucu projesinde 45 eski tip hatası temizlenecek.
+- iCloud bazen `* 2.*` kopyaları oluşturuyor (`find app server docs -name "* 2.*"`); commit'e alınmamalı.
+
+## Kararlar (yapılmayacaklar)
+
+- Ubisoft / Epic tersine mühendislikle "hesap bağla → kütüphane" senkronu yapılmayacak (resmi API yok, ToS / ban riski). Epic ve Nintendo Connector üzerinden çalışıyor.
