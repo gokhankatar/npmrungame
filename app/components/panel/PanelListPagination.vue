@@ -4,10 +4,10 @@
       <div class="panel-pager__meta">
         <span class="panel-pager__range">{{ rangeLabel }}</span>
         <span class="panel-pager__dot" aria-hidden="true" />
-        <span class="panel-pager__total">{{ totalCount }} oyun</span>
+        <span class="panel-pager__total">{{ totalCount }} {{ unit }}</span>
       </div>
 
-      <div class="panel-pager__size" role="group" aria-label="Sayfa başı oyun sayısı">
+      <div class="panel-pager__size" role="group" :aria-label="`Sayfa başı ${unit} sayısı`">
         <span class="panel-pager__size-label">Sayfa başı</span>
         <div class="panel-pager__chips">
           <button
@@ -49,9 +49,12 @@ const props = withDefaults(
     pageSize: number;
     totalCount: number;
     pageSizeOptions?: readonly number[];
+    /** Sayılan şey: oyun, oyuncu… */
+    unit?: string;
   }>(),
   {
     pageSizeOptions: () => PANEL_PAGE_SIZE_OPTIONS,
+    unit: "oyun",
   }
 );
 

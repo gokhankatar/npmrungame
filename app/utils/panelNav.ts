@@ -105,6 +105,18 @@ export const panelNavItems: PanelNavItem[] = [
     icon: "mdi-medal-outline",
     children: [
       {
+        title: "Ne oynasam",
+        titleKey: "panel.nav.playFit",
+        to: "/dashboard/ne-oynasam",
+        icon: "mdi-lightbulb-on-outline",
+      },
+      {
+        title: "Ne izlesem",
+        titleKey: "panel.nav.watchFit",
+        to: "/dashboard/ne-izlesem",
+        icon: "mdi-popcorn",
+      },
+      {
         title: "Quizler",
         titleKey: "panel.nav.quiz",
         to: "/dashboard/quiz",

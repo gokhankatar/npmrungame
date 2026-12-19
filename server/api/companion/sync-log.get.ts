@@ -1,6 +1,6 @@
 import { CONNECTIONS, connectionId, listDevices } from "../../utils/companion";
 import { requireUser, toHttpError } from "../../utils/companionHttp";
-import { syncLogPath, type SyncLogEntry } from "../../utils/companionSyncLog";
+import { readSyncLog } from "../../utils/companionSyncLog";
 import { firestoreAdminConfigured, fsGet } from "../../utils/firestoreAdmin";
 import type { Platform } from "../../../shared/platforms/types";
 
@@ -22,12 +22,11 @@ export default defineEventHandler(async (event) => {
       PLATFORMS.map(async (platform) => {
         const [conn, log, devices] = await Promise.all([
           fsGet(`${CONNECTIONS}/${connectionId(uid, platform)}`),
-          fsGet(syncLogPath(uid, platform)),
+          readSyncLog(uid, platform),
           listDevices(uid, platform),
         ]);
         const linked = !!conn || devices.length > 0;
         if (!linked) return { platform, linked: false as const };
-        const entries = ((log?.entries as SyncLogEntry[] | undefined) || []).slice(0, 30);
         return {
           platform,
           linked: true as const,
@@ -42,7 +41,7 @@ export default defineEventHandler(async (event) => {
             name: d.name,
             lastSeenAtMs: d.lastSeenAtMs || null,
           })),
-          entries,
+          entries: log?.entries || [],
         };
       })
     );

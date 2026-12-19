@@ -6,6 +6,7 @@
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import QuizLevelPicker from "~/components/quiz/QuizLevelPicker.vue";
 import { BADGE_BY_ID } from "~/utils/badges";
+import { quizKind, quizMediaById, quizName } from "~/utils/quizMedia";
 import {
   QUIZ_LENGTH,
   QUIZ_LEVEL_NAMES,
@@ -39,7 +40,13 @@ let deadline = 0;
 let timer: ReturnType<typeof setInterval> | null = null;
 
 const game = computed(() => me.value?.games.find((g) => g.appId === appId.value) || null);
-const name = computed(() => progress.value?.name || game.value?.name || "Quiz");
+const kind = computed(() => quizKind(appId.value));
+/** Cümlelerdeki "bu oyun / bu film / bu dizi" */
+const it = computed(() => ({ game: ["oyun", "game"], film: ["film", "film"], series: ["dizi", "series"] })[kind.value][en.value ? 1 : 0]!);
+const backTo = computed(() =>
+  kind.value === "game" ? "/dashboard/quiz" : { path: "/dashboard/quiz", query: { tur: kind.value === "film" ? "film" : "dizi", kategori: quizMediaById(appId.value)?.cat } }
+);
+const name = computed(() => quizName({ appId: appId.value, name: progress.value?.name || game.value?.name || "Quiz" }, en.value));
 const header = computed(() => progress.value?.header || game.value?.header || "");
 const poster = computed(() => game.value?.poster || "");
 const { level, setLevel } = useQuizLevel();
@@ -80,11 +87,38 @@ const QUIPS: Record<"right" | "wrong" | "late", [string, string, string][]> = {
     ["🐢", "Kaplumbağa bile bitirdi!", "Even the turtle finished!"],
   ],
 };
+const SCREEN_QUIPS: typeof QUIPS = {
+  right: [
+    ["🎬", "Tek çekimde oldu!", "Nailed it in one take!"],
+    ["🍿", "Patlamış mısırın hakkını vermişsin!", "You earned that popcorn!"],
+    ["🧠", "Senaryoyu sen mi yazdın?", "Did you write the script?"],
+    ["🏆", "En iyi izleyici ödülü senin!", "Best viewer award goes to you!"],
+    ["😎", "Çok rahattı, itiraf et.", "Too easy, admit it."],
+    ["🎯", "Tam isabet!", "Bullseye!"],
+    ["👑", "Saygılar ustam!", "Respect, master!"],
+    ["🔥", "Alev aldın, dokunamıyoruz!", "You're on fire!"],
+  ],
+  wrong: [
+    ["🎬", "Kestik! Bu sahneyi baştan alalım.", "Cut! Let's take that again."],
+    ["🍿", "Mısıra dalıp sahneyi kaçırmışsın.", "Popcorn distracted you there."],
+    ["🤡", "Kötü karakter bu turu aldı.", "The villain takes this round."],
+    ["📼", "İleri sarmayacaktın!", "You shouldn't have fast-forwarded!"],
+    ["📺", "Yayın koptu, değil mi?", "The stream dropped, right?"],
+    ["🙈", "Bunu görmemiş olalım.", "Let's pretend we didn't see that."],
+    ["🫠", "Yakındı. Şaka, değildi.", "So close. Kidding, it wasn't."],
+    ["😴", "Tam o sahnede uyuyakaldın galiba.", "Dozed off in that scene?"],
+  ],
+  late: [
+    ["⏰", "Film bitti, salon boşaldı!", "Show's over, the room is empty!"],
+    ["😴", "Jeneriğe kadar uyudun galiba.", "Slept until the credits?"],
+    ["🐢", "Kaplumbağa bile bitirdi!", "Even the turtle finished!"],
+  ],
+};
 /** Aynı quizde espriler tekrar etmesin diye soru sırasına göre seçilir */
 const quip = computed<[string, string]>(() => {
   const r = reply.value;
   if (!r) return ["", ""];
-  const list = QUIPS[r.correct ? "right" : picked.value === null || r.timedOut ? "late" : "wrong"];
+  const list = (kind.value === "game" ? QUIPS : SCREEN_QUIPS)[r.correct ? "right" : picked.value === null || r.timedOut ? "late" : "wrong"];
   const [emoji, tr, eng] = list[((question.value?.index || 0) + (appId.value % 7)) % list.length]!;
   return [emoji, en.value ? eng : tr];
 });
@@ -92,7 +126,7 @@ const quip = computed<[string, string]>(() => {
 const verdict = computed(() => {
   const c = result.value?.correct ?? 0;
   if (c === QUIZ_LENGTH) return en.value ? "Flawless!" : "Kusursuz!";
-  if (c >= 7) return en.value ? "You really know this game" : "Bu oyunu gerçekten biliyorsun";
+  if (c >= 7) return en.value ? `You really know this ${it.value}` : "Bu işi gerçekten biliyorsun";
   if (c >= 4) return en.value ? "Not bad at all" : "Hiç fena değil";
   return en.value ? "This one was tough" : "Bu seferki zorladı";
 });
@@ -116,9 +150,9 @@ const gaugeLen = computed(() => (answered.value / (progress.value?.total || QUIZ
 function showError(e: unknown) {
   const code = quizErrorCode(e);
   const t: Record<string, [string, string]> = {
-    no_new_questions: ["Bu oyunda çözmediğin yeterli soru kalmadı. Yeni sorular eklenince tekrar gel.", "You've answered everything we have for this game. Come back when new questions arrive."],
-    no_quiz: ["Bu oyunun quizi henüz yok.", "There is no quiz for this game yet."],
-    level_locked: ["Bu hafta bu oyunda yalnızca daha zor bir seviye çözebilirsin.", "This week you can only take a harder level for this game."],
+    no_new_questions: ["Burada çözmediğin yeterli soru kalmadı. Yeni sorular eklenince tekrar gel.", "You've answered everything we have here. Come back when new questions arrive."],
+    no_quiz: [`Bu ${kind.value === "game" ? "oyunun" : kind.value === "film" ? "filmin" : "dizinin"} quizi henüz hazır değil.`, `The quiz for this ${it.value} isn't ready yet.`],
+    level_locked: ["Bu hafta burada yalnızca daha zor bir seviye çözebilirsin.", "This week you can only take a harder level here."],
   };
   errorText.value = (t[code] || ["Bağlantıda bir sorun oldu. Quizin kayıtlı, kaldığın yerden devam edebilirsin.", "Something went wrong. Your quiz is saved and you can pick up where you left off."])[en.value ? 1 : 0];
   phase.value = "error";
@@ -204,7 +238,7 @@ onBeforeUnmount(stopTimer);
 
 <template>
   <div class="qp" :class="{ 'qp--wide': phase === 'intro' }">
-    <NuxtLink to="/dashboard/quiz" class="qp__back">
+    <NuxtLink :to="backTo" class="qp__back">
       <v-icon icon="mdi-arrow-left" size="18" /> {{ en ? "All quizzes" : "Tüm quizler" }}
     </NuxtLink>
 
@@ -222,7 +256,7 @@ onBeforeUnmount(stopTimer);
           <v-progress-circular v-if="busy" indeterminate size="18" width="2" />
           {{ busy ? (en ? "Loading" : "Yükleniyor") : en ? "Continue" : "Devam et" }}
         </button>
-        <NuxtLink v-else to="/dashboard/quiz" class="qp__btn">{{ en ? "Other quizzes" : "Diğer quizlere bak" }}</NuxtLink>
+        <NuxtLink v-else :to="backTo" class="qp__btn">{{ en ? "Other quizzes" : "Diğer quizlere bak" }}</NuxtLink>
       </div>
 
       <div v-else-if="phase === 'intro'" class="qi">
@@ -234,7 +268,7 @@ onBeforeUnmount(stopTimer);
             <template v-if="game?.state === 'resume'">{{ en ? "Your quiz is waiting where you left off." : "Quizin kaldığın yerde seni bekliyor." }}</template>
             <template v-else-if="game?.cleared">{{ clearedText }}</template>
             <template v-else-if="game?.hours">{{ en ? `You have ${game.hours} hours in this game. Let's see what stuck.` : `Bu oyunda ${game.hours} saatin var. Bakalım aklında ne kalmış.` }}</template>
-            <template v-else>{{ en ? "How well do you know this game?" : "Bu oyunu ne kadar iyi biliyorsun?" }}</template>
+            <template v-else>{{ en ? `How well do you know this ${it}?` : kind === "game" ? "Bu oyunu ne kadar iyi biliyorsun?" : `Bu ${it}yi ne kadar iyi hatırlıyorsun?`.replace("filmyi", "filmi") }}</template>
           </p>
         </div>
         <div class="qi__main">
@@ -354,7 +388,7 @@ onBeforeUnmount(stopTimer);
             {{ en ? "New badge" : "Yeni rozet" }}: {{ en ? BADGE_BY_ID[b.id]?.nameEn : BADGE_BY_ID[b.id]?.name }}
           </NuxtLink>
         </div>
-        <NuxtLink to="/dashboard/quiz" class="qp__btn">{{ en ? "Other quizzes" : "Diğer quizlere bak" }}</NuxtLink>
+        <NuxtLink :to="backTo" class="qp__btn">{{ en ? "Other quizzes" : "Diğer quizlere bak" }}</NuxtLink>
         <p class="qp__src">
           {{ en ? "Questions were prepared from:" : "Soruların kaynağı:" }}
           <template v-for="(s, i) in result.sources" :key="s.url"><template v-if="i">, </template><a :href="s.url" target="_blank" rel="noopener noreferrer">{{ s.title }}</a></template>.

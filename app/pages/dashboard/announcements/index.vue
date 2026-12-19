@@ -16,7 +16,7 @@ import { RELEASE_NOTES, releaseNoteBody } from "~/utils/releaseNotes";
 const releaseNotes = RELEASE_NOTES;
 
 /* Owner: kullanıcı gibi önizle + kayıttan sonra zili güncelle */
-const { loadRemote: refreshShared, showPreview } = useFeatureAnnouncements();
+const { loadRemote: refreshShared, showPreview, builtInDisplay } = useFeatureAnnouncements();
 
 function previewItem(item: {
   id: string;
@@ -473,6 +473,25 @@ watch(
           </div>
         </li>
       </ul>
+
+      <section v-if="canEdit" class="ann__rel">
+        <h2 class="ann__rel-title">{{ tx("panel.announcements.builtInTitle") }}</h2>
+        <p class="ann__rel-hint">{{ tx("panel.announcements.builtInHint") }}</p>
+        <ul class="ann__list">
+          <li v-for="(a, i) in builtInDisplay()" :key="a.id" class="ann__card" :style="{ '--i': i, '--ann-accent': a.accent }" data-active="1">
+            <div class="ann__icon" aria-hidden="true"><v-icon :icon="a.icon" size="22" /></div>
+            <div class="ann__body">
+              <div class="ann__row"><h3>{{ a.title }}</h3></div>
+              <p>{{ a.body }}</p>
+              <div class="ann__foot">
+                <div class="ann__actions">
+                  <button type="button" class="ann__action" @click="showPreview(a)">{{ tx("panel.announcements.preview") }}</button>
+                </div>
+              </div>
+            </div>
+          </li>
+        </ul>
+      </section>
 
       <section v-if="releaseNotes.length" class="ann__rel">
         <h2 class="ann__rel-title">{{ tx("panel.announcements.releaseTitle") }}</h2>

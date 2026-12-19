@@ -83,18 +83,10 @@ export const PRODUCT_ROADMAP: RoadmapItem[] = [
     status: "in_progress",
     icon: "mdi-microsoft-xbox",
   },
-  {
-    id: "ea",
-    titleKey: "panel.roadmap.items.ea.title",
-    blurbKey: "panel.roadmap.items.ea.blurb",
-    status: "planned",
-    icon: "mdi-gamepad-variant-outline",
-  },
-  {
-    id: "ubisoft",
-    titleKey: "panel.roadmap.items.ubisoft.title",
-    blurbKey: "panel.roadmap.items.ubisoft.blurb",
-    status: "planned",
-    icon: "mdi-controller-classic-outline",
-  },
 ];
+
+/** Kayıtlı oyuncu sayısı eşiğe gelince yapılacak uygulamalar (eşik arayüzde gösterilmez) */
+export const APP_GOALS = [
+  { id: "desktop", players: 100, icon: "mdi-monitor" },
+  { id: "mobile", players: 250, icon: "mdi-cellphone" },
+] as const;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import RoadmapApps from "~/components/panel/RoadmapApps.vue";
 import store from "~/store/store";
 import { canAccessAdminArea } from "~/utils/userRoles";
 import { useAppLocale } from "~/composables/useAppLocale";
@@ -137,6 +138,8 @@ watch(
     </header>
 
     <p v-if="errorMsg" class="rm__err">{{ errorMsg }}</p>
+
+    <RoadmapApps />
 
     <section v-if="isOwner && formOpen" class="rm__form">
       <h2 class="rm__form-title">{{ tx("panel.roadmap.addItem") }}</h2>

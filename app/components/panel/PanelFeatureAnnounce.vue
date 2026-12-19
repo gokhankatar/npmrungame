@@ -120,6 +120,14 @@ function onSecondary() {
           <img src="/media/announce/game.png" alt="" class="feat-art__pad" width="84" height="84" />
           <img src="/media/announce/sparkles.png" alt="" class="feat-art__spark" width="40" height="40" />
         </div>
+        <div v-else-if="current.art === 'fit'" class="feat-fit" aria-hidden="true">
+          <svg viewBox="0 0 120 120">
+            <circle cx="60" cy="60" r="52" />
+            <circle class="fill" cx="60" cy="60" r="52" pathLength="100" />
+          </svg>
+          <img src="/media/announce/game.png" alt="" width="84" height="84" />
+          <img src="/media/announce/sparkles.png" alt="" class="spark" width="36" height="36" />
+        </div>
         <div v-else class="feat-ann__icon" aria-hidden="true">
           <v-icon :icon="current.icon" size="28" />
         </div>
@@ -194,6 +202,16 @@ function onSecondary() {
 </template>
 
 <style scoped>
+.feat-fit { position: relative; display: grid; place-items: center; width: 9rem; height: 9rem; margin: 0 auto 0.75rem; }
+.feat-fit > * { grid-area: 1 / 1; }
+.feat-fit svg { width: 100%; transform: rotate(-90deg); }
+.feat-fit circle { fill: none; stroke: rgb(148 163 184 / 0.2); stroke-width: 8; }
+.feat-fit .fill { stroke: var(--feat-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 9; filter: drop-shadow(0 0 6px var(--feat-accent)); animation: feat-fit-fill 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.feat-fit img { animation: feat-fit-float 3.4s ease-in-out infinite; }
+.feat-fit .spark { position: absolute; top: 0.4rem; right: 0.2rem; animation-delay: -1.4s; }
+@keyframes feat-fit-fill { from { stroke-dashoffset: 100; } }
+@keyframes feat-fit-float { 50% { transform: translateY(-6px) rotate(-5deg); } }
+@media (prefers-reduced-motion: reduce) { .feat-fit * { animation: none; } }
 .feat-ann {
   position: fixed;
   inset: 0;

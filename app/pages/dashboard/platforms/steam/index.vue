@@ -2848,7 +2848,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .steam-card--list .steam-card__bar-pct {
   color: #ca8a04;
 }
-:global(.panel-shell[data-theme="dark"]) .steam-card--list .steam-card__bar-pct {
+:global(.panel-shell[data-theme="dark"] .steam-card--list .steam-card__bar-pct) {
   color: #f5d76e;
 }
 .steam-card__bar-track {

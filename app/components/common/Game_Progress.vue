@@ -3,7 +3,7 @@
  * Ortalama süreye göre oynama oranı (ana hikâye / yan içerik / eksiksiz) + tamamlanma durumu.
  * Oran gerçek hikâye ilerlemesi değildir; IGDB oyuncu ortalamalarına göre oynanan sürenin oranıdır.
  */
-import { COMPLETION_LABELS, hoursText, progressPhase, ttbUsable } from "~/utils/completion";
+import { COMPLETION_LABELS, displayRatios, hoursText, progressPhase, ttbUsable } from "~/utils/completion";
 import type { GameProgress } from "~/composables/useGameProgress";
 
 const props = defineProps<{
@@ -12,6 +12,8 @@ const props = defineProps<{
   wide?: boolean;
   /** Oyun Bitirdiklerimde de var: durum çipinde "Bitirdiklerine eklendi" yazar */
   completed?: boolean;
+  /** Başka bir oyuncunun kartı: "sen" diye hitap eden cümleler gösterilmez */
+  other?: boolean;
 }>();
 const { locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
@@ -58,7 +60,7 @@ const achTip = computed(() => {
   if (!a) return "";
   return en.value
     ? `Achievements collected: ${a.got}/${a.total} (${achPct.value}%)`
-    : `Topladığın başarımlar: ${a.got}/${a.total} (%${achPct.value})`;
+    : `${props.other ? "Toplanan" : "Topladığın"} başarımlar: ${a.got}/${a.total} (%${achPct.value})`;
 });
 const achPct = computed(() => {
   const a = p.value?.ach;
@@ -68,17 +70,22 @@ const hours = computed(() => (p.value?.minutes == null ? null : p.value.minutes 
 const label = computed(() => (p.value ? COMPLETION_LABELS[p.value.result.label][en.value ? 1 : 0] : ""));
 const bars = computed(() => {
   const t = p.value?.ttb;
-  const r = p.value?.result.ratios;
-  if (!p.value || !r || !ttbUsable(t) || p.value.result.endless) return [];
+  const r = p.value ? displayRatios(p.value.result, t || null, p.value.minutes) : null;
+  if (!r || !t) return [];
   return (
     [
-      ["main", en.value ? "Main Story" : "Ana Hikâye", t.main, r.main],
-      ["extra", en.value ? "Side Content" : "Yan İçerik", t.extra, r.extra],
-      ["full", en.value ? "Completionist" : "Eksiksiz", t.full, r.full],
+      ["main", t.modes ? "Solo" : en.value ? "Main Story" : "Ana Hikâye", t.main, r.main],
+      ["extra", t.modes ? "Co-op" : en.value ? "Side Content" : "Yan İçerik", t.extra, r.extra],
+      ["full", t.modes ? (en.value ? "Versus" : "Rekabetçi") : en.value ? "Completionist" : "Eksiksiz", t.full, r.full],
     ] as const
   )
     .filter(([, , ref, ratio]) => ref != null && ratio != null)
     .map(([key, name, ref, ratio]) => ({ key, name, ref: ref!, pct: Math.round(ratio! * 100), over: ratio! >= 1 }));
+});
+/** Ustalık: eksiksiz süresini de aşmış ve tüm başarımları almış */
+const mastered = computed(() => {
+  const a = p.value?.ach;
+  return !!a && a.total > 0 && a.got >= a.total && bars.value.some((b) => b.key === "full" && b.over);
 });
 const longHours = (h: number) => hoursText(h).replace(/ sa$/, " saat");
 /** Geniş kartta tek cümlelik özet: ana hikâyeye göre nerede, ne kadar kaldı */
@@ -146,7 +153,7 @@ const note = computed(() => {
   const x = p.value;
   if (!x) return "";
   if (x.result.endless) return en.value ? "No single ending, so no time estimate." : "Tek bir bitişi yok, süre tahmini yapılmaz.";
-  if (x.minutes == null) return en.value ? "Playtime isn't available from your platforms." : "Platformlarından oynama süresi alınamadı.";
+  if (x.minutes == null) return en.value ? "Playtime isn't available from your platforms." : props.other ? "Oynama süresi bilinmiyor." : "Platformlarından oynama süresi alınamadı.";
   if (!ttbUsable(x.ttb)) return en.value ? "Not enough data on average completion time yet." : "Ortalama bitirme süresi için henüz yeterli veri yok.";
   return "";
 });
@@ -161,11 +168,16 @@ const note = computed(() => {
     <div class="gprog__head">
       <div class="gprog__lead">
       <div class="gprog__chips">
+        <span v-if="mastered" class="gprog__chip gprog__chip--mine">
+          <v-icon icon="mdi-crown" size="15" />{{
+            other ? (en ? "This is their game" : "Bu oyun onun oyunu") : en ? "This game is yours" : "Bu oyun senin oyunun"
+          }}
+        </span>
         <!-- Durum çipi: oyun sürerken gösterilmez (oynama çipi yeterli) -->
         <span v-if="completed" class="gprog__chip" data-tone="green">
           <v-icon icon="mdi-check-decagram" size="14" />{{ en ? "Added to completed" : "Bitirdiklerine eklendi" }}
         </span>
-        <span v-else-if="p.result.label !== 'playing'" class="gprog__chip" :data-tone="TONE[p.result.label]">
+        <span v-else-if="p.result.label !== 'playing' && !(p.result.label === 'endless' && bars.length)" class="gprog__chip" :data-tone="TONE[p.result.label]">
           <v-icon :icon="LABEL_ICON[p.result.label]" size="14" />{{ label }}
         </span>
         <!-- Oynama süresi: rengi hedefe göre (ana hikâye yeşil → yan içerik mavi → eksiksiz mor → altın) -->
@@ -181,7 +193,7 @@ const note = computed(() => {
           <v-icon :icon="PLATFORM_ICON[p.platform]" size="14" />{{ PLATFORM[p.platform] }}
         </span>
       </div>
-      <p v-if="wide && bars.length && insight.text" class="gprog__insight" :data-phase="phase || 'main'">
+      <p v-if="wide && !other && bars.length && insight.text" class="gprog__insight" :data-phase="phase || 'main'">
         <span class="gprog__shine-text">{{ insight.text }}</span>
         <v-icon :icon="insight.icon" size="16" class="gprog__insight-icon" />
       </p>
@@ -192,6 +204,7 @@ const note = computed(() => {
           <template #activator="{ props: tipProps }">
       <div
         class="gprog__ring"
+        :class="{ 'gprog__ring--max': p.ach.got >= p.ach.total }"
         role="img"
         :aria-label="`${p.ach.got}/${p.ach.total} ${en ? 'achievements' : 'başarım'}`"
         v-bind="tipProps"
@@ -275,6 +288,43 @@ const note = computed(() => {
 </template>
 
 <style scoped>
+.gprog .gprog__chip--mine {
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(100deg, #f59e0b, #fde68a 50%, #f59e0b);
+  background-size: 200% 100%;
+  color: #2a1a00;
+  animation: gprog-mine-flow 3.6s linear infinite, gprog-mine-glow 2.4s ease-in-out infinite;
+}
+.gprog__chip--mine::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  background: linear-gradient(100deg, transparent, rgb(255 255 255 / 0.75), transparent);
+  transform: translateX(-140%);
+  animation: gprog-mine-sweep 3.6s ease-in-out infinite;
+}
+.gprog__chip--mine :deep(.v-icon) {
+  animation: gprog-mine-crown 3.6s ease-in-out infinite;
+}
+@keyframes gprog-mine-flow { to { background-position: -200% 0; } }
+@keyframes gprog-mine-glow {
+  0%, 100% { box-shadow: 0 0 6px rgb(251 191 36 / 0.35); }
+  50% { box-shadow: 0 0 16px rgb(251 191 36 / 0.75); }
+}
+@keyframes gprog-mine-sweep { 55%, 100% { transform: translateX(400%); } }
+@keyframes gprog-mine-crown {
+  0%, 60%, 100% { transform: none; }
+  68% { transform: rotate(-14deg) scale(1.15); }
+  76% { transform: rotate(12deg) scale(1.15); }
+  84% { transform: rotate(-6deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gprog .gprog__chip--mine,
+  .gprog__chip--mine::after,
+  .gprog__chip--mine :deep(.v-icon) { animation: none; }
+}
 .gprog {
   display: grid;
   gap: 0.4rem;
@@ -533,6 +583,47 @@ const note = computed(() => {
 }
 .gprog__ring-pct .v-icon {
   opacity: 0.85;
+}
+/* Tüm başarımlar: altın halkada dönen ışık ve nefes alan parıltı */
+.gprog__ring--max {
+  isolation: isolate;
+}
+.gprog__ring--max::before {
+  content: "";
+  position: absolute;
+  inset: -22%;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(251 191 36 / 0.5) 35%, rgb(251 191 36 / 0.16) 68%, transparent);
+  animation: gprog-ring-breathe 2.8s ease-in-out infinite;
+}
+.gprog__ring--max::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 52%, rgb(255 251 235 / 0.25) 68%, #fffbeb 96%, transparent);
+  -webkit-mask: radial-gradient(closest-side, transparent 71%, #000 73% 90%, transparent 92%);
+  mask: radial-gradient(closest-side, transparent 71%, #000 73% 90%, transparent 92%);
+  animation: gprog-ring-orbit 2.4s linear infinite;
+}
+.gprog__ring--max .gprog__ring-pct .v-icon {
+  opacity: 1;
+  filter: drop-shadow(0 0 4px rgb(251 191 36 / 0.9));
+}
+@keyframes gprog-ring-orbit {
+  to { transform: rotate(360deg); }
+}
+@keyframes gprog-ring-breathe {
+  0%, 100% { opacity: 0.35; transform: scale(0.94); }
+  50% { opacity: 0.85; transform: scale(1.04); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gprog__ring--max::before,
+  .gprog__ring--max::after {
+    animation: none;
+  }
+  .gprog__ring--max::after { display: none; }
 }
 .gprog__ring-text {
   display: grid;

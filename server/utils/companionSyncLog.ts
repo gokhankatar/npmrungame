@@ -10,11 +10,14 @@ import {
 
 /**
  * Connector senkron günlüğü — kullanıcı "Senkronizasyonlar" sayfasında görür.
- * Tek belge / kullanıcı+platform: son LOG_MAX olay (yeni → eski).
+ * Tek belge / kullanıcı+platform: son 48 saatin olayları (yeni → eski).
+ * Eskiler yeni olay yazılırken ve sayfa açılınca silinir.
  * Yalnızca sunucu (admin REST) yazar/okur; istemci kuralı gerekmez.
  */
 export const SYNC_LOGS = "companion_sync_logs";
-export const LOG_MAX = 30;
+export const LOG_TTL_MS = 48 * 60 * 60 * 1000;
+/** Üst sınır: 20 dk'da bir otomatik senkron 48 saatte 144 olay eder; gerisi elle senkron payı */
+export const LOG_MAX = 200;
 
 export type SyncLogStatus = "uploaded" | "unchanged" | "error";
 
@@ -63,6 +66,30 @@ export function syncLogPath(uid: string, platform: Platform) {
   return `${SYNC_LOGS}/${connectionId(uid, platform)}`;
 }
 
+/** 48 saatten yeni olaylar, yeni → eski */
+export function freshLogEntries(entries: unknown, now = Date.now()): SyncLogEntry[] {
+  return ((Array.isArray(entries) ? entries : []) as SyncLogEntry[])
+    .filter((e) => Number(e?.atMs) > now - LOG_TTL_MS)
+    .sort((a, b) => b.atMs - a.atMs)
+    .slice(0, LOG_MAX);
+}
+
+/** Günlüğü okur; süresi dolmuş olay varsa belgeden de siler (araya yeni yazım girerse dokunmaz) */
+export async function readSyncLog(uid: string, platform: Platform, cfg: AdminConfig = adminConfig()) {
+  const path = syncLogPath(uid, platform);
+  const meta = await fsGetMeta(path, cfg);
+  if (!meta) return null;
+  const doc = meta.data as Partial<SyncLogDoc>;
+  const entries = freshLogEntries(doc.entries);
+  if (entries.length < (doc.entries?.length || 0)) {
+    await fsCommit(
+      [{ type: "set", path, data: { entries }, updateMask: ["entries"], ifUpdateTime: meta.updateTime }],
+      cfg
+    ).catch(() => {});
+  }
+  return { ...doc, entries };
+}
+
 export async function appendSyncLog(
   uid: string,
   platform: Platform,
@@ -82,7 +109,7 @@ export async function appendSyncLog(
   for (let attempt = 0; attempt < 2; attempt++) {
     const meta = await fsGetMeta(path, cfg);
     const prev = (meta?.data?.entries as SyncLogEntry[] | undefined) || [];
-    const entries = [row, ...prev].sort((a, b) => b.atMs - a.atMs).slice(0, LOG_MAX);
+    const entries = freshLogEntries([row, ...prev]);
     const doc: SyncLogDoc = {
       uid,
       platform,

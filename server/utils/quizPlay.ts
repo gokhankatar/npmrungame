@@ -24,7 +24,8 @@ import {
   type QuizState,
   weekNo,
 } from "~/utils/quiz";
-import { computeBadgesForUser } from "./badgeCron";
+import { quizKind } from "~/utils/quizMedia";
+import { computeBadgesForUser, quizInvitePath } from "./badgeCron";
 import { cacheDel, cacheDelPrefix, cacheGet, cacheSet, cacheSetNx } from "./cache";
 import { adminConfig, fsCommit, fsGet, fsGetMeta, type WriteOp } from "./firestoreAdmin";
 import { type BankQuestion, isConflict, isPlayable, readBank, readIndex } from "./quizBank";
@@ -337,6 +338,8 @@ async function finish(s: Session) {
             ifUpdateTime: a.updateTime,
           },
           playerOp(s.uid, player, p?.updateTime),
+          // İlk quizini bitirdi → "hiç quiz çözdün mü?" daveti kalksın
+          ...(player.played === 1 ? [{ type: "delete" as const, path: quizInvitePath(s.uid) }] : []),
           // Sıralama puanı bir sonraki turda (en geç 15 dk) yeniden hesaplanır
           rankDirtyOp(s.uid, "quiz"),
         ],
@@ -417,7 +420,9 @@ export async function quizMe(uid: string): Promise<QuizMe> {
       };
     })
   );
-  games.sort((a, b) => Number(b.recent) - Number(a.recent) || b.hours - a.hours);
+  // Önce oyunlar; özetteki ve Keşfet'teki davetler ilk sıradakini gösterir
+  const media = (g: QuizGameCard) => Number(quizKind(g.appId) !== "game");
+  games.sort((a, b) => media(a) - media(b) || Number(b.recent) - Number(a.recent) || b.hours - a.hours);
   const me: QuizMe = { points: player.points, played: player.played, perfect: player.perfect, games };
   await cacheSet(key, me, ME_TTL);
   return me;

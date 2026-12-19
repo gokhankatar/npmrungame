@@ -145,37 +145,6 @@ onMounted(async () => {
   const uid = await waitForAuth();
   isLoggedIn.value = !!uid;
 });
-
-const features = [
-  {
-    title: "Keşfet",
-    text: "Diğer oyuncular kim ne oynuyor, kim ne bitirdi — arkadaş ekle.",
-    to: "/kesfet",
-    icon: "mdi-compass-outline",
-    tone: "green",
-  },
-  {
-    title: "Oynuyorum",
-    text: "Şu an bitirdiğin / bıraktığın oyunları notlarla takip et.",
-    to: "/basla",
-    icon: "mdi-gamepad-variant",
-    tone: "cyan",
-  },
-  {
-    title: "Top 9",
-    text: "En sevdiğin 9 oyunu seç, görsel üret ve paylaş.",
-    to: "/top-9",
-    icon: "mdi-view-grid",
-    tone: "amber",
-  },
-  {
-    title: "Steam hub",
-    text: "Kütüphane, başarımlar ve yıllık özet — Steam bağlayınca.",
-    to: "/basla",
-    icon: "mdi-steam",
-    tone: "blue",
-  },
-] as const;
 </script>
 
 <template>
@@ -353,31 +322,12 @@ const features = [
         :cta-label="isLoggedIn ? 'Panele dön' : 'Takibe başla'"
       />
 
+      <section class="land__section" aria-labelledby="land-fit">
+        <LandingPlayFit :logged-in="isLoggedIn" />
+      </section>
+
       <section class="land__section" aria-labelledby="land-feat">
-        <h2 id="land-feat" class="land__h2">Panelde neler var?</h2>
-        <p class="land__section-lead">
-          Liste tut, not al, Steam özetini gör — dağınık Excel’lere gerek yok.
-        </p>
-        <div class="land__grid">
-          <NuxtLink
-            v-for="f in features"
-            :key="f.title"
-            :to="f.to"
-            class="land__card"
-            :class="`land__card--${f.tone}`"
-          >
-            <span class="land__card-ico" aria-hidden="true">
-              <v-icon :icon="f.icon" size="22" />
-            </span>
-            <div class="land__card-body">
-              <h3>{{ f.title }}</h3>
-              <p>{{ f.text }}</p>
-              </div>
-            <span class="land__card-arrow" aria-hidden="true">
-              <v-icon icon="mdi-arrow-right" size="18" />
-            </span>
-          </NuxtLink>
-        </div>
+        <LandingFeatures :logged-in="isLoggedIn" />
       </section>
 
       <section class="land__section" aria-labelledby="land-videos">
@@ -1082,121 +1032,6 @@ main,
   color: var(--land-muted);
   max-width: 36rem;
   line-height: 1.5;
-}
-
-.land__grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-  margin-top: 1.35rem;
-}
-
-@media (max-width: 720px) {
-  .land__grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.land__card {
-  --card-accent: #69f0ae;
-  position: relative;
-  display: grid;
-  grid-template-columns: auto 1fr auto;
-  gap: 0.9rem;
-  align-items: center;
-  padding: 1.15rem 1.15rem;
-  border-radius: 1.15rem;
-  text-decoration: none;
-  color: inherit;
-  overflow: hidden;
-  background:
-    radial-gradient(
-      ellipse 90% 80% at 0% 0%,
-      color-mix(in srgb, var(--card-accent) 16%, transparent),
-      transparent 55%
-    ),
-    rgba(255, 255, 255, 0.035);
-  border: 1px solid color-mix(in srgb, var(--card-accent) 22%, rgba(255, 255, 255, 0.08));
-  transition:
-    border-color 0.2s ease,
-    background 0.2s ease,
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
-}
-
-.land__card--green {
-  --card-accent: #69f0ae;
-}
-
-.land__card--cyan {
-  --card-accent: #4dd0e1;
-}
-
-.land__card--amber {
-  --card-accent: #ffd54f;
-}
-
-.land__card--blue {
-  --card-accent: #66c0f4;
-}
-
-.land__card:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, var(--card-accent) 55%, transparent);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
-  background:
-    radial-gradient(
-      ellipse 100% 90% at 0% 0%,
-      color-mix(in srgb, var(--card-accent) 24%, transparent),
-      transparent 58%
-    ),
-    rgba(255, 255, 255, 0.05);
-}
-
-.land__card-ico {
-  display: inline-flex;
-  width: 2.75rem;
-  height: 2.75rem;
-  align-items: center;
-  justify-content: center;
-  border-radius: 0.85rem;
-  flex-shrink: 0;
-  color: var(--card-accent);
-  background: color-mix(in srgb, var(--card-accent) 16%, transparent);
-  border: 1px solid color-mix(in srgb, var(--card-accent) 32%, transparent);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
-}
-
-.land__card-body {
-  min-width: 0;
-}
-
-.land__card h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 800;
-  letter-spacing: -0.02em;
-}
-
-.land__card p {
-  margin: 0.35rem 0 0;
-  color: var(--land-muted);
-  font-size: 0.88rem;
-  line-height: 1.45;
-}
-
-.land__card-arrow {
-  display: inline-flex;
-  color: var(--card-accent);
-  opacity: 0.55;
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
-}
-
-.land__card:hover .land__card-arrow {
-  opacity: 1;
-  transform: translateX(3px);
 }
 
 .land__section-head {

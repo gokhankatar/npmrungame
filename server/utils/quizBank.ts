@@ -4,6 +4,7 @@
  * Bu koleksiyonlara istemci erişemez (firestore.rules'ta tanımlı değiller → kapalı).
  */
 import { openLevels, QUIZ_LEVELS, type QuizLevel, type QuizSource } from "~/utils/quiz";
+import { quizBigPoster, quizKind, quizMediaById } from "~/utils/quizMedia";
 import { cacheDel, cacheGet, cacheSet, cached } from "./cache";
 import {
   adminConfig,
@@ -82,11 +83,21 @@ function toBank(appId: number, d: Record<string, any>): QuizBank {
   };
 }
 
-/** Yeni oyunların görsel adresi tahmin edilemez (içinde hash var) → Steam'den sorulur, 1 gün saklanır */
-export async function steamArt(appIds: number[]): Promise<Map<number, SteamArt>> {
+/** Film ya da dizi numarası listede yoksa quiz açılamaz */
+export function assertKnownMedia(appId: number) {
+  if (quizKind(appId) !== "game" && !quizMediaById(appId)) throw createError({ statusCode: 400, statusMessage: "bad_app_id" });
+}
+
+/** Yeni oyunların görsel adresi tahmin edilemez (içinde hash var) → Steam'den sorulur, 1 gün saklanır. Film ve dizininki listede hazırdır */
+export async function steamArt(ids: number[]): Promise<Map<number, SteamArt>> {
+  const appIds = ids.filter((id) => quizKind(id) === "game");
   const key = (id: number) => `quiz:art:v1:${id}`;
   const hits = await Promise.all(appIds.map((id) => cacheGet<SteamArt>(key(id))));
   const art = new Map<number, SteamArt>();
+  for (const id of ids) {
+    const poster = quizMediaById(id)?.poster;
+    if (poster) art.set(id, { header: quizBigPoster(poster), poster });
+  }
   appIds.forEach((id, i) => hits[i] && art.set(id, hits[i]!));
   const missing = appIds.filter((id) => !art.has(id));
   if (!missing.length) return art;
@@ -134,14 +145,14 @@ export const isPlayable = (r: QuizIndexRow) =>
   !r.deleted &&
   openLevels(r.approved).length > 0;
 
-export async function readBank(appId: number, cfg = adminConfig()): Promise<QuizBank | null> {
+export async function readBank(appId: number, cfg = adminConfig(), fresh = false): Promise<QuizBank | null> {
   const { data } = await cached(bankKey(appId), BANK_TTL, async () => {
     const m = await fsGetMeta(`${COLL}/${appId}`, cfg);
     // null önbelleğe "yok" olarak yazılamaz (cacheGet null = kayıt yok) → boş banka
     const bank = toBank(appId, m?.data || {});
     if (!bank.name) return bank;
     return { ...bank, header: (await steamArt([appId])).get(appId)?.header || bank.header };
-  });
+  }, { fresh });
   return data.name ? data : null;
 }
 

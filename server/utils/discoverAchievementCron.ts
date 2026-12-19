@@ -16,6 +16,7 @@
  *
  * Tarama durumu `discover_scan_state/{uid}` koleksiyonunda (istemci okuyamaz).
  */
+import { notifyNewMembers } from "./signupMail";
 import { FEED_ACH_MAX_AGE_MS, type PsnTrophyType } from "~/utils/lastAchievement";
 import { cacheDel, cacheGet, cacheKeys, cacheSet } from "./cache";
 import {
@@ -696,6 +697,8 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         "username",
         "avatarUrl",
         "photoURL",
+        // yeni üye bildirimi (signupMail)
+        "email",
       ],
       cfg
     ),
@@ -843,6 +846,12 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
     result.live = await runLiveFriendNotify(users, nowPlaying, cfg);
   } catch (e: any) {
     errors.push(`live:${errText(e)}`);
+  }
+
+  try {
+    await notifyNewMembers(users, cfg);
+  } catch (e: any) {
+    errors.push(`signup_mail:${errText(e)}`);
   }
 
   if (invalidateHome) {

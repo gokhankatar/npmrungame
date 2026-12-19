@@ -11,14 +11,15 @@ import {
   CHANNEL_OWNER_UID,
   gamesCollection,
   isChannelOwner,
-  type UserGameListKey,
 } from "~/utils/channelOwnerGames";
 import {
   lastActiveAtMs,
-  PLAYER_LIST_KEYS,
   PLAYER_LIST_LABELS,
+  PLAYER_VISIBLE_LIST_KEYS,
   type PlayerListCounts,
+  type PlayerVisibleListKey,
 } from "~/composables/useOwnerPlayerStats";
+import { resolveGameCardImageCandidates } from "~/composables/data/handleData";
 import {
   normalizeAppRole,
   type AppUserRole,
@@ -77,13 +78,14 @@ async function fetchCompanions(firestore: Firestore, uid: string) {
 export type PlayerListGame = {
   firestoreId: string;
   name: string;
-  cover: string;
+  /** Kapak adayları; ilki 404 verirse sıradaki denenir */
+  covers: string[];
   released?: string | null;
   metacritic?: number | null;
   [key: string]: unknown;
 };
 
-export type PlayerDetailLists = Record<UserGameListKey, PlayerListGame[]>;
+export type PlayerDetailLists = Record<PlayerVisibleListKey, PlayerListGame[]>;
 
 function createdAtMs(data: Record<string, any>): number | null {
   const ts =
@@ -100,10 +102,7 @@ function mapGameDoc(d: { id: string; data: () => Record<string, any> }): PlayerL
     firestoreId: d.id,
     ...data,
     name: String(data.name || "İsimsiz oyun"),
-    cover:
-      data.cover_image ||
-      data.background_image ||
-      "https://f4.bcbits.com/img/0016409163_71.jpg",
+    covers: resolveGameCardImageCandidates(data),
     released: data.released || data.releaseDate || null,
     metacritic: data.metacritic ?? null,
   };
@@ -195,7 +194,7 @@ export async function fetchPlayerLists(
   const counts = {} as PlayerListCounts;
 
   await Promise.all(
-    PLAYER_LIST_KEYS.map(async (key) => {
+    PLAYER_VISIBLE_LIST_KEYS.map(async (key) => {
       try {
         const snap = await getDocs(gamesCollection(firestore, uid, key));
         const games = snap.docs.map((d) => mapGameDoc(d));
@@ -212,7 +211,7 @@ export async function fetchPlayerLists(
 }
 
 export const PLAYER_DETAIL_TABS: {
-  key: UserGameListKey | "steam";
+  key: PlayerVisibleListKey | "steam";
   label: string;
   icon: string;
 }[] = [
@@ -220,6 +219,5 @@ export const PLAYER_DETAIL_TABS: {
   { key: "completed_games", label: PLAYER_LIST_LABELS.completed_games, icon: "mdi-trophy-outline" },
   { key: "target_2026_games", label: PLAYER_LIST_LABELS.target_2026_games, icon: "mdi-calendar-check" },
   { key: "upcoming_games", label: PLAYER_LIST_LABELS.upcoming_games, icon: "mdi-radar" },
-  { key: "to_play_games", label: PLAYER_LIST_LABELS.to_play_games, icon: "mdi-playlist-play" },
   { key: "steam", label: "Steam", icon: "mdi-steam" },
 ];

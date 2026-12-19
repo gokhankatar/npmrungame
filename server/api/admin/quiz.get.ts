@@ -14,10 +14,11 @@ export default defineEventHandler((event) =>
     event,
     async () => {
       const { appId, q } = getQuery(event);
-      if (appId) return { questions: (await readBank(parseAppId(appId)))?.questions || [] };
+      if (appId) return { questions: (await readBank(parseAppId(appId), undefined, true))?.questions || [] };
       const term = String(q || "").trim().slice(0, 60);
       if (term) return { found: term.length < 2 ? [] : await searchSteamGames(term) };
-      const [targets, index] = await Promise.all([quizTargets().catch(() => []), readIndex()]);
+      // Site sahibi her zaman güncel listeyi görür (sunucu dışında üretilen sorular önbelleği silemez)
+      const [targets, index] = await Promise.all([quizTargets().catch(() => []), readIndex(undefined, true)]);
       const games = index.filter((r) => !r.deleted);
       const known = new Set(games.map((r) => r.appId));
       const suggested = targets.filter((t) => !known.has(t.appId)).slice(0, SUGGESTED);

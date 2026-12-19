@@ -1,5 +1,8 @@
 <script setup lang="ts">
+import Playing_Wide_Card from "~/components/common/Playing_Wide_Card.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import FitRightsCard from "~/components/play-fit/FitRightsCard.vue";
+import { progressKey, useGameProgress } from "~/composables/useGameProgress";
 import {
   fetchPlayerLists,
   fetchPlayerProfile,
@@ -8,10 +11,12 @@ import {
   type PlayerDetailProfile,
   type PlayerListGame,
 } from "~/composables/admin/fetchPlayerDetail";
-import type { PlayerListCounts } from "~/composables/useOwnerPlayerStats";
+import type {
+  PlayerListCounts,
+  PlayerVisibleListKey,
+} from "~/composables/useOwnerPlayerStats";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
-import type { UserGameListKey } from "~/utils/channelOwnerGames";
 import {
   APP_ROLE_OPTIONS,
   roleIcon,
@@ -24,6 +29,7 @@ import {
 } from "~/utils/friendSocial";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { formatDay, formatSeen, isRecentlySeen } from "~/utils/formatSeen";
 
 definePageMeta({
   layout: "panel",
@@ -44,7 +50,7 @@ const profile = ref<PlayerDetailProfile | null>(null);
 const lists = ref<PlayerDetailLists | null>(null);
 const counts = ref<PlayerListCounts | null>(null);
 
-const activeTab = ref<UserGameListKey | "steam">("current_games");
+const activeTab = ref<PlayerVisibleListKey | "steam">("current_games");
 const roleSaving = ref(false);
 const roleMsg = ref("");
 const roleMenuOpen = ref(false);
@@ -155,7 +161,7 @@ const tabItems = computed(() =>
         ? profile.value?.steamId
           ? steamOwnedCount.value || "—"
           : 0
-        : counts.value?.[t.key as UserGameListKey] ?? 0,
+        : counts.value?.[t.key as PlayerVisibleListKey] ?? 0,
     disabled: t.key === "steam" && !profile.value?.steamId,
   }))
 );
@@ -165,29 +171,25 @@ const activeListGames = computed<PlayerListGame[]>(() => {
   return lists.value[activeTab.value] || [];
 });
 
+/** "Oynuyor" sekmesi: oynama süresi ve ana hikâye / yan içerik / eksiksiz oranları */
+const { byId: progressById, loading: progressLoading, load: loadProgress } =
+  useGameProgress();
+
+/* Kapak 404 verirse sıradaki adaya geç (çıkmamış oyunlarda Steam dikey kapağı sık yok) */
+const coverFails = ref<Record<string, number>>({});
+function coverSrc(key: string, list: Array<string | undefined>) {
+  return list.filter(Boolean)[coverFails.value[key] || 0] || "";
+}
+function onCoverError(key: string) {
+  coverFails.value[key] = (coverFails.value[key] || 0) + 1;
+}
+
 function formatMinutes(min: number) {
   if (!min) return "0 dk";
   if (min < 60) return `${min} dk`;
   const h = Math.floor(min / 60);
   const m = min % 60;
   return m ? `${h} sa ${m} dk` : `${h} sa`;
-}
-
-/** "az önce / 12 dk önce / 3 saat önce / 2 gün önce" — 30 günden eskiyse tarih */
-function formatSeen(ms: number | null) {
-  if (!ms) return "—";
-  const min = Math.round((Date.now() - ms) / 60_000);
-  if (min < 2) return "az önce";
-  if (min < 60) return `${min} dk önce`;
-  const h = Math.round(min / 60);
-  if (h < 24) return `${h} saat önce`;
-  const d = Math.round(h / 24);
-  if (d < 30) return `${d} gün önce`;
-  return formatJoined(ms);
-}
-/** Son 15 dakikada görüldüyse yeşil nokta */
-function isRecentlySeen(ms: number | null) {
-  return !!ms && Date.now() - ms < 15 * 60_000;
 }
 
 type PlatformTile = {
@@ -277,21 +279,26 @@ function formatTry(cents: number | null) {
   }).format(cents / 100);
 }
 
-const libraryParts = computed(() =>
-  Object.entries(profile.value?.libraryValueParts || {})
+const libraryParts = computed(() => {
+  const parts = Object.entries(profile.value?.libraryValueParts || {})
     .filter(([, v]) => (v || 0) > 0)
-    .sort((a, b) => (b[1] || 0) - (a[1] || 0))
-    .map(([k, v]) => ({ key: k, label: PART_LABELS[k] || k, text: formatTry(v || 0) }))
-);
+    .sort((a, b) => (b[1] || 0) - (a[1] || 0));
+  const sum = parts.reduce((s, [, v]) => s + (v || 0), 0);
+  return parts.map(([k, v]) => ({
+    key: k,
+    label: PART_LABELS[k] || k,
+    text: formatTry(v || 0),
+    pct: ((v || 0) / sum) * 100,
+  }));
+});
 
-function formatJoined(ms: number | null) {
-  if (ms == null) return "—";
-  return new Date(ms).toLocaleDateString("tr-TR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
+/** "53 gündür üye" */
+const memberFor = computed(() => {
+  const at = profile.value?.createdAtMs;
+  if (!at) return "";
+  const days = Math.floor((Date.now() - at) / 86_400_000);
+  return days < 1 ? "Bugün katıldı" : `${days} gündür üye`;
+});
 
 async function loadSteam(steamId: string) {
   steamLoading.value = true;
@@ -367,15 +374,18 @@ async function load() {
     counts.value = C;
 
     // En dolu sekme ile başla
-    const preferred: UserGameListKey[] = [
+    const preferred: PlayerVisibleListKey[] = [
       "current_games",
       "completed_games",
       "target_2026_games",
       "upcoming_games",
-      "to_play_games",
     ];
     activeTab.value =
       preferred.find((k) => (C[k] || 0) > 0) || "current_games";
+
+    void loadProgress(L.current_games, {
+      player: { uid: p.uid, steamId: p.steamId },
+    });
 
     if (p.steamId) {
       // Steam sekmesi seçili değilse arka planda yükle
@@ -461,18 +471,10 @@ watch(activeTab, (tab) => {
           <PanelPageTitle :text="profile.displayName || profile.username" />
           <p class="player-detail__meta mb-0">
             <span>{{ profile.email || "—" }}</span>
-            <span>·</span>
-            <span>Kayıt: {{ formatJoined(profile.createdAtMs) }}</span>
-            <span>·</span>
-            <span
-              class="player-detail__seen"
-              :data-fresh="isRecentlySeen(profile.lastSeenAtMs)"
-              :title="profile.lastSeenAtMs ? new Date(profile.lastSeenAtMs).toLocaleString('tr-TR') : ''"
-            >
-              <i aria-hidden="true" />
-              Son aktiflik: {{ formatSeen(profile.lastSeenAtMs) }}
-            </span>
           </p>
+          <NuxtLink :to="`/dashboard/players/gozunden/${uid}`" class="player-detail__see">
+            <v-icon icon="mdi-eye-outline" size="17" /> Kullanıcı gözünden gör
+          </NuxtLink>
           <p
             v-if="steamSummary?.gameextrainfo"
             class="player-detail__playing mb-0"
@@ -486,9 +488,11 @@ watch(activeTab, (tab) => {
             v-for="t in tabItems.filter((x) => x.key !== 'steam')"
             :key="t.key"
             class="player-detail__chip"
+            :data-k="t.key"
           >
-            <span>{{ t.label }}</span>
+            <v-icon :icon="t.icon" size="18" />
             <strong>{{ t.count }}</strong>
+            <span>{{ t.label }}</span>
           </div>
         </div>
       </header>
@@ -531,14 +535,49 @@ watch(activeTab, (tab) => {
 
         <div class="player-detail__kpis">
           <div class="player-detail__kpi" data-k="rank">
-            <v-icon icon="mdi-trophy-outline" size="18" />
-            <div>
+            <span class="player-detail__kpi-ic">
+              <v-icon icon="mdi-trophy-outline" size="22" />
+            </span>
+            <div class="min-w-0">
               <small>Keşfet puanı</small>
               <strong>{{
                 profile.rankPoints != null
                   ? profile.rankPoints.toLocaleString("tr-TR")
                   : "—"
               }}</strong>
+            </div>
+          </div>
+          <div class="player-detail__kpi" data-k="joined">
+            <span class="player-detail__kpi-ic">
+              <v-icon icon="mdi-calendar-plus" size="22" />
+            </span>
+            <div class="min-w-0">
+              <small>Kayıt tarihi</small>
+              <strong>{{ formatDay(profile.createdAtMs) }}</strong>
+              <em v-if="memberFor">{{ memberFor }}</em>
+            </div>
+          </div>
+          <div
+            class="player-detail__kpi"
+            data-k="seen"
+            :data-fresh="isRecentlySeen(profile.lastSeenAtMs)"
+          >
+            <span class="player-detail__kpi-ic">
+              <v-icon icon="mdi-login-variant" size="22" />
+            </span>
+            <div class="min-w-0">
+              <small>Son giriş</small>
+              <strong>{{ formatSeen(profile.lastSeenAtMs) }}</strong>
+              <em v-if="profile.lastSeenAtMs">
+                {{
+                  new Date(profile.lastSeenAtMs).toLocaleString("tr-TR", {
+                    day: "numeric",
+                    month: "short",
+                    hour: "2-digit",
+                    minute: "2-digit",
+                  })
+                }}
+              </em>
             </div>
           </div>
           <div
@@ -551,15 +590,29 @@ watch(activeTab, (tab) => {
                 : ''
             "
           >
-            <v-icon icon="mdi-cash-multiple" size="18" />
+            <span class="player-detail__kpi-ic">
+              <v-icon icon="mdi-cash-multiple" size="22" />
+            </span>
             <div class="min-w-0">
               <small>Kütüphane değeri</small>
               <strong>{{ formatTry(profile.libraryValueTryCents) }}</strong>
-              <span v-if="libraryParts.length" class="player-detail__kpi-parts">
-                <span v-for="lp in libraryParts" :key="lp.key">
-                  {{ lp.label }} {{ lp.text }}
-                </span>
-              </span>
+            </div>
+            <div v-if="libraryParts.length" class="player-detail__split">
+              <div class="player-detail__split-bar" aria-hidden="true">
+                <i
+                  v-for="lp in libraryParts"
+                  :key="lp.key"
+                  :data-p="lp.key"
+                  :style="{ flexGrow: lp.pct }"
+                />
+              </div>
+              <ul>
+                <li v-for="lp in libraryParts" :key="lp.key">
+                  <i :data-p="lp.key" aria-hidden="true" />
+                  {{ lp.label }}
+                  <b>{{ lp.text }}</b>
+                </li>
+              </ul>
             </div>
           </div>
         </div>
@@ -627,6 +680,8 @@ watch(activeTab, (tab) => {
         </div>
       </section>
 
+      <FitRightsCard v-if="isChannelOwner(_store.user?.uid)" :uid="uid" />
+
       <p v-if="errorMsg" class="player-detail__error">{{ errorMsg }}</p>
 
       <div class="player-detail__tabs" role="tablist">
@@ -648,6 +703,13 @@ watch(activeTab, (tab) => {
           {{ t.label }}
           <span class="player-detail__tab-n">{{ t.count }}</span>
         </button>
+        <NuxtLink
+          v-if="activeTab !== 'steam'"
+          :to="{ path: `/dashboard/players/gozunden/${uid}`, query: { sayfa: activeTab } }"
+          class="player-detail__see player-detail__see--tab"
+        >
+          <v-icon icon="mdi-eye-outline" size="16" /> Bu sayfayı onun gözünden gör
+        </NuxtLink>
       </div>
 
       <!-- Liste sekmeleri -->
@@ -655,13 +717,34 @@ watch(activeTab, (tab) => {
         <div v-if="!activeListGames.length" class="player-detail__empty">
           Bu listede oyun yok.
         </div>
+        <div v-else-if="activeTab === 'current_games'" class="player-detail__playing-list">
+          <Playing_Wide_Card
+            v-for="(g, i) in activeListGames"
+            :key="g.firestoreId"
+            :item="g"
+            :index="i"
+            :progress="progressById[progressKey(g)]"
+            :loading="progressLoading"
+            other
+          />
+        </div>
         <div v-else class="player-detail__grid">
           <article
             v-for="g in activeListGames"
             :key="g.firestoreId"
             class="player-detail__card"
           >
-            <img :src="g.cover" alt="" class="player-detail__cover" />
+            <img
+              v-if="coverSrc(g.firestoreId, g.covers)"
+              :src="coverSrc(g.firestoreId, g.covers)"
+              alt=""
+              loading="lazy"
+              class="player-detail__cover"
+              @error="onCoverError(g.firestoreId)"
+            />
+            <span v-else class="player-detail__cover player-detail__cover--none">
+              <v-icon icon="mdi-gamepad-variant" size="18" />
+            </span>
             <div class="player-detail__card-body">
               <h3 class="player-detail__game-name">{{ g.name }}</h3>
               <p class="player-detail__game-sub mb-0">
@@ -729,8 +812,9 @@ watch(activeTab, (tab) => {
               class="player-detail__steam-card"
             >
               <img
-                :src="g.coverUrls?.[0] || g.iconUrl"
+                :src="coverSrc(`steam-${g.appId}`, [...(g.coverUrls || []), g.iconUrl])"
                 alt=""
+                @error="onCoverError(`steam-${g.appId}`)"
                 class="player-detail__steam-img"
               />
               <div class="min-w-0">
@@ -756,8 +840,9 @@ watch(activeTab, (tab) => {
               class="player-detail__steam-card"
             >
               <img
-                :src="g.coverUrls?.[0] || g.iconUrl"
+                :src="coverSrc(`steam-${g.appId}`, [...(g.coverUrls || []), g.iconUrl])"
                 alt=""
+                @error="onCoverError(`steam-${g.appId}`)"
                 class="player-detail__steam-img"
               />
               <div class="min-w-0">
@@ -952,53 +1037,145 @@ a.player-detail__plat:hover {
 
 .player-detail__kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.6rem;
   margin-top: 0.75rem;
   padding-top: 0.75rem;
-  border-top: 1px dashed rgba(255, 255, 255, 0.08);
+  border-top: 1px dashed var(--panel-border, rgb(255 255 255 / 0.08));
 }
 
 .player-detail__kpi {
+  --kc: 251 191 36;
   display: flex;
-  align-items: flex-start;
-  gap: 0.6rem;
-  padding: 0.6rem 0.75rem;
+  align-items: center;
+  gap: 0.8rem;
+  min-width: 0;
+  padding: 0.9rem 1rem;
+  border-radius: 0.95rem;
+  border: 1px solid rgb(var(--kc) / 0.28);
+  background: linear-gradient(135deg, rgb(var(--kc) / 0.13), rgb(var(--kc) / 0.02) 65%);
+}
+
+.player-detail__kpi[data-k="joined"] {
+  --kc: 167 139 250;
+}
+
+.player-detail__kpi[data-k="seen"] {
+  --kc: 56 189 248;
+}
+
+.player-detail__kpi[data-k="value"],
+.player-detail__kpi[data-fresh="true"] {
+  --kc: 52 211 153;
+}
+
+.player-detail__kpi[data-k="value"] {
+  grid-column: 1 / -1;
+}
+
+.player-detail__kpi em {
+  display: block;
+  font-size: 0.72rem;
+  font-style: normal;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.player-detail__kpi-ic {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 2.75rem;
+  height: 2.75rem;
   border-radius: 0.8rem;
-  background: rgba(0, 0, 0, 0.22);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-}
-
-.player-detail__kpi > .v-icon {
-  margin-top: 0.15rem;
-  color: #fbbf24;
-}
-
-.player-detail__kpi[data-k="value"] > .v-icon {
-  color: #69f0ae;
+  color: rgb(var(--kc));
+  background: rgb(var(--kc) / 0.16);
 }
 
 .player-detail__kpi small {
   display: block;
-  font-size: 0.66rem;
+  font-size: 0.72rem;
   font-weight: 700;
+  white-space: nowrap;
   color: var(--panel-muted, #94a3b8);
 }
 
 .player-detail__kpi strong {
   display: block;
-  font-size: 1.05rem;
-  font-weight: 850;
+  font-size: 1.5rem;
+  font-weight: 900;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
   color: var(--panel-text, #e8eef7);
 }
 
-.player-detail__kpi-parts {
+/* Değerin platformlara dağılımı */
+.player-detail__split {
+  flex: 1;
+  min-width: 0;
+  margin-left: 0.6rem;
+}
+
+.player-detail__split-bar {
+  display: flex;
+  gap: 2px;
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.player-detail__split-bar i {
+  flex: 1 1 0;
+  min-width: 3px;
+}
+
+.player-detail__split [data-p] { background: #94a3b8; }
+.player-detail__split [data-p="steam"] { background: #66c0f4; }
+.player-detail__split [data-p="psn"] { background: #3b82f6; }
+.player-detail__split [data-p="xbox"] { background: #22c55e; }
+
+.player-detail__split ul {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.6rem;
-  margin-top: 0.15rem;
-  font-size: 0.7rem;
+  gap: 0.3rem 1rem;
+  margin: 0.55rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.player-detail__split li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.74rem;
+  white-space: nowrap;
   color: var(--panel-muted, #94a3b8);
+}
+
+.player-detail__split li i {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+}
+
+.player-detail__split li b {
+  font-weight: 800;
+  color: var(--panel-text, #e8eef7);
+}
+
+@media (max-width: 760px) {
+  .player-detail__kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .player-detail__kpi {
+    flex-wrap: wrap;
+  }
+
+  .player-detail__split {
+    flex-basis: 100%;
+    margin-left: 0;
+  }
 }
 
 .player-detail__role-card {
@@ -1177,25 +1354,6 @@ a.player-detail__plat:hover {
   font-size: 0.78rem;
   color: rgba(255, 255, 255, 0.5);
 }
-.player-detail__seen {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-}
-.player-detail__seen i {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  background: #64748b;
-}
-.player-detail__seen[data-fresh="true"] {
-  color: #6ee7b7;
-}
-.player-detail__seen[data-fresh="true"] i {
-  background: #34d399;
-  box-shadow: 0 0 0 3px rgb(52 211 153 / 0.25);
-}
-
 .player-detail__steam-pill {
   display: inline-flex;
   align-items: center;
@@ -1210,30 +1368,50 @@ a.player-detail__plat:hover {
 }
 
 .player-detail__hero-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(5rem, 1fr));
+  gap: 0.5rem;
 }
 
 .player-detail__chip {
+  --cc: 52 211 153;
   display: flex;
   flex-direction: column;
-  min-width: 4.2rem;
-  padding: 0.4rem 0.55rem;
-  border-radius: 0.65rem;
-  background: rgba(0, 0, 0, 0.28);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  align-items: center;
+  padding: 0.65rem 0.5rem 0.55rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgb(var(--cc) / 0.28);
+  background: linear-gradient(180deg, rgb(var(--cc) / 0.15), rgb(var(--cc) / 0.03));
 }
 
-.player-detail__chip span {
-  font-size: 0.62rem;
-  color: rgba(255, 255, 255, 0.45);
-  font-weight: 700;
+.player-detail__chip[data-k="completed_games"] { --cc: 251 191 36; }
+.player-detail__chip[data-k="target_2026_games"] { --cc: 244 114 182; }
+.player-detail__chip[data-k="upcoming_games"] { --cc: 56 189 248; }
+
+.player-detail__chip .v-icon {
+  color: rgb(var(--cc));
 }
 
 .player-detail__chip strong {
-  font-size: 1rem;
-  color: #e8eef7;
+  margin-top: 0.25rem;
+  font-size: 1.35rem;
+  font-weight: 900;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--panel-text, #e8eef7);
+}
+
+.player-detail__chip span {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+
+@media (max-width: 760px) {
+  .player-detail__hero-stats {
+    width: 100%;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
 .player-detail__tabs {
@@ -1320,6 +1498,38 @@ a.player-detail__plat:hover {
   }
 }
 
+/* Oynuyor: "Şu an oynadıklarım" gibi tam genişlikte kart */
+.player-detail__playing-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.player-detail__see {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.15rem;
+  margin-top: 0.6rem;
+  padding: 0 0.9rem;
+  border-radius: 999px;
+  background: rgb(245 158 11 / 0.16);
+  color: #fcd34d;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.player-detail__see:hover {
+  background: rgb(245 158 11 / 0.28);
+}
+.player-detail__see--tab {
+  margin: 0 0 0 auto;
+}
+
+.player-detail__card-body {
+  flex: 1;
+  min-width: 0;
+}
+
 .player-detail__card {
   display: flex;
   gap: 0.65rem;
@@ -1337,6 +1547,12 @@ a.player-detail__plat:hover {
   border-radius: 0.4rem;
   flex-shrink: 0;
   background: #111;
+}
+
+.player-detail__cover--none {
+  display: grid;
+  place-items: center;
+  color: rgba(255, 255, 255, 0.3);
 }
 
 .player-detail__game-name {

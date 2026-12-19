@@ -27,6 +27,7 @@ export type FriendNotifType =
   | "role_user"
   | "friend_live"
   | "badge"
+  | "quiz_invite"
   | "profile_view"
   | "suggestion_reply";
 
@@ -288,6 +289,7 @@ export function useFriendInbox() {
             type !== "role_user" &&
             type !== "friend_live" &&
             type !== "badge" &&
+            type !== "quiz_invite" &&
             type !== "profile_view" &&
             type !== "suggestion_reply"
           ) {

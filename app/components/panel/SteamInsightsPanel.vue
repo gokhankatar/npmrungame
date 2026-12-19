@@ -1182,7 +1182,7 @@ watch(
 .si-year__stat--plat strong {
   color: #ca8a04;
 }
-:global(.panel-shell[data-theme="dark"]) .si-year__stat--plat strong {
+:global(.panel-shell[data-theme="dark"] .si-year__stat--plat strong) {
   color: #f5d76e;
 }
 .si-year__stat span {
@@ -1622,7 +1622,7 @@ watch(
   background: rgb(245 215 110 / 0.14);
   border: 1px solid rgb(202 138 4 / 0.35);
 }
-:global(.panel-shell[data-theme="dark"]) .si-near__plat {
+:global(.panel-shell[data-theme="dark"] .si-near__plat) {
   color: #f5d76e;
 }
 .si-near__list {
@@ -1690,7 +1690,7 @@ watch(
   color: #ca8a04;
   font-variant-numeric: tabular-nums;
 }
-:global(.panel-shell[data-theme="dark"]) .si-near__pct {
+:global(.panel-shell[data-theme="dark"] .si-near__pct) {
   color: #f5d76e;
 }
 .si-near__bar {

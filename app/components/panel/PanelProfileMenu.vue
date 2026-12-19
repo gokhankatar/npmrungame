@@ -3,6 +3,8 @@ import { signOut } from "firebase/auth";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
+import { useChatInbox } from "~/composables/useChatInbox";
+import { useFriendInbox } from "~/composables/useFriendInbox";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 
 const { tx } = useAppLocale();
@@ -11,6 +13,8 @@ const _store = store();
 const { displayName, avatarSrc } = useUserProfile();
 
 const open = ref(false);
+const { unreadCount: notifUnread } = useFriendInbox();
+const { unreadCount: chatUnread } = useChatInbox();
 const loggingOut = ref(false);
 const root = ref<HTMLElement | null>(null);
 
@@ -36,15 +40,17 @@ async function logout() {
   }
 }
 
-function goAccount() {
+function go(to: string) {
   open.value = false;
-  navigateTo("/dashboard/account");
+  navigateTo(to);
 }
 
-function goHome() {
-  open.value = false;
-  navigateTo("/");
-}
+const links = computed(() => [
+  { to: "/", icon: "mdi-home-outline", label: tx("panel.profile.home"), count: 0 },
+  { to: "/dashboard/account", icon: "mdi-account-cog-outline", label: tx("panel.profile.account"), count: 0 },
+  { to: "/dashboard/notifications", icon: "mdi-bell-outline", label: tx("panel.profile.notifications"), count: notifUnread.value },
+  { to: "/dashboard/messages", icon: "mdi-message-text-outline", label: tx("panel.profile.messages"), count: chatUnread.value },
+]);
 </script>
 
 <template>
@@ -81,14 +87,10 @@ function goHome() {
 
         <div class="ppm__divider" />
 
-        <button type="button" class="ppm__item" role="menuitem" @click="goAccount">
-          <v-icon icon="mdi-account-cog-outline" size="18" />
-          <span>{{ tx("panel.profile.account") }}</span>
-        </button>
-
-        <button type="button" class="ppm__item" role="menuitem" @click="goHome">
-          <v-icon icon="mdi-home-outline" size="18" />
-          <span>{{ tx("panel.profile.home") }}</span>
+        <button v-for="l in links" :key="l.to" type="button" class="ppm__item" role="menuitem" @click="go(l.to)">
+          <v-icon :icon="l.icon" size="18" />
+          <span>{{ l.label }}</span>
+          <b v-if="l.count" class="ppm__count">{{ l.count > 99 ? "99+" : l.count }}</b>
         </button>
 
         <button
@@ -257,6 +259,18 @@ function goHome() {
 
 .ppm__item:hover {
   background: rgb(105 240 174 / 0.1);
+}
+
+.ppm__count {
+  min-width: 1.35rem;
+  margin-left: auto;
+  padding: 0.1rem 0.4rem;
+  border-radius: 99px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 800;
+  text-align: center;
 }
 
 .ppm__item--danger {

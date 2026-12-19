@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Özet: "bu oyunda kendine güveniyor musun?" daveti. Oynanabilir quiz yoksa hiçbir şey çizilmez. */
+import { quizKind, quizName } from "~/utils/quizMedia";
 import { QUIZ_LENGTH, quizMax } from "~/utils/quiz";
 
 const { locale } = useAppLocale();
@@ -21,6 +22,7 @@ const lead = computed(() => {
       ? `You have ${g.hours} hours in it. How well do you really know it?`
       : `Bu oyunda ${g.hours} saatin var. Kendine güveniyor musun?`;
   }
+  if (quizKind(g.appId) !== "game") return en.value ? "Think you remember it well? Prove it." : "İyi hatırladığını düşünüyor musun? Göster.";
   return en.value ? "Think you know this game? Prove it." : "Bu oyunu iyi bildiğini düşünüyor musun? Göster.";
 });
 
@@ -28,7 +30,7 @@ onMounted(() => void loadMe().catch(() => {}));
 </script>
 
 <template>
-  <section v-if="game" class="pqc" :aria-label="en ? 'Game quiz' : 'Oyun quizi'">
+  <section v-if="game" class="pqc" aria-label="Quiz">
     <img v-if="game.header" :src="game.header" alt="" class="pqc__bg" loading="lazy" referrerpolicy="no-referrer" />
     <span class="pqc__shade" aria-hidden="true" />
     <div class="pqc__copy">
@@ -37,7 +39,7 @@ onMounted(() => void loadMe().catch(() => {}));
         {{ en ? `Quiz worth up to ${max} points` : `${max} puana kadar quiz` }} ·
         {{ QUIZ_LENGTH }} {{ en ? "questions" : "soru" }}
       </p>
-      <h2 class="pqc__title">{{ game.name }}</h2>
+      <h2 class="pqc__title">{{ quizName(game, en) }}</h2>
       <p class="pqc__lead">{{ lead }}</p>
     </div>
     <div class="pqc__actions">

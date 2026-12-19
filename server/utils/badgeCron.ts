@@ -39,6 +39,9 @@ const STATE_PATH = "ops/badge_cron";
 const BADGE_EVERY_MS = 2 * 60 * 60 * 1000;
 /** Kurucu üye: bu tarihten önce açılan hesaplar */
 const FOUNDER_BEFORE_MS = Date.parse("2027-01-01T00:00:00+03:00");
+/** Hiç quiz çözmemişe davet: hesap en az bu kadar eski olsun; her oyuncuya yalnızca bir kez gider */
+const QUIZ_INVITE_AFTER_MS = 24 * 60 * 60 * 1000;
+export const quizInvitePath = (uid: string) => `registered_users/${uid}/notifications/quiz_invite`;
 const COUNT_PARALLEL = 8;
 const SELF_MIN_GAP_MS = 10 * 60 * 1000;
 
@@ -60,6 +63,7 @@ const USER_FIELDS = [
   "discoverVisible",
   "badges",
   "badgesUpdatedAtMs",
+  "quizInviteAtMs",
 ];
 
 type UserRow = { uid: string; d: Record<string, any>; createTime?: string };
@@ -184,6 +188,26 @@ function userOps(u: UserRow, m: BadgeMetrics, now: number) {
   return { ops, badges: r.badges, changed: !same };
 }
 
+/** Hiç quiz başlatmamış oyuncuya bir kerelik davet bildirimi */
+export function quizInviteOps(u: { uid: string; d: Record<string, any>; createTime?: string }, hasPlayed: boolean, now: number): WriteOp[] {
+  const created = u.createTime ? Date.parse(u.createTime) : NaN;
+  if (hasPlayed || Number(u.d.quizInviteAtMs) > 0 || !(now - created >= QUIZ_INVITE_AFTER_MS)) return [];
+  return [
+    {
+      type: "set",
+      path: `registered_users/${u.uid}`,
+      data: { quizInviteAtMs: now },
+      updateMask: ["quizInviteAtMs"],
+      mustExist: true,
+    },
+    {
+      type: "set",
+      path: quizInvitePath(u.uid),
+      data: { type: "quiz_invite", fromUid: "", fromName: "npmrungame", fromPhoto: null, read: false, createdAtMs: now },
+    },
+  ];
+}
+
 async function avatarMap() {
   return (await cacheGet<Record<string, string>>("discover:steam-avatars:v1").catch(() => null)) || {};
 }
@@ -250,7 +274,7 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
     fsList("registered_users", USER_FIELDS, cfg),
     fsList("platform_connections", ["uid", "platform", "count"], cfg),
     fsList("user_top10_lists", ["games"], cfg).catch(() => []),
-    fsList("quiz_players", ["points", "played", "perfect"], cfg).catch(() => []),
+    fsList("quiz_players", ["points", "played", "perfect"], cfg).catch(() => null),
   ]);
   const users: UserRow[] = usersRaw.map((r) => ({
     uid: String(r.data.uid || r.id).trim() || r.id,
@@ -260,7 +284,7 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
   res.users = users.length;
 
   const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users), quiz: new Map() };
-  for (const q of quizzes) ctx.quiz.set(q.id, { points: num(q.data.points), played: num(q.data.played), perfect: num(q.data.perfect) });
+  for (const q of quizzes || []) ctx.quiz.set(q.id, { points: num(q.data.points), played: num(q.data.played), perfect: num(q.data.perfect) });
   for (const c of conns) {
     const uid = String(c.data.uid || "");
     const plat = String(c.data.platform || "");
@@ -290,6 +314,12 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
           const counts = await countsFor(u.uid, cfg);
           const r = userOps(u, metricsFor(u, ctx, counts), now);
           ops.push(...r.ops);
+          // Quiz listesi okunamadıysa kimin çözdüğü bilinmez → davet gönderme
+          if (quizzes) {
+            const invite = quizInviteOps(u, ctx.quiz.has(u.uid), now);
+            ops.push(...invite);
+            if (invite.length) res.notifications += 1;
+          }
           if (r.changed) res.written += 1;
           res.notifications += r.ops.length - (r.changed ? 1 : 0);
           rows.push({ u, badges: r.badges });

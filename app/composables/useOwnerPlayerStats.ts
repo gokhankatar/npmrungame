@@ -16,13 +16,10 @@ import {
 } from "~/utils/userRoles";
 import { resolveYearlyGameGoal } from "~/utils/yearlyGoal";
 
-export type PlayerListCounts = {
-  current_games: number;
-  completed_games: number;
-  upcoming_games: number;
-  to_play_games: number;
-  target_2026_games: number;
-};
+/** Panelde hâlâ var olan listeler (backlog kaldırıldı) */
+export type PlayerVisibleListKey = Exclude<UserGameListKey, "to_play_games">;
+
+export type PlayerListCounts = Record<PlayerVisibleListKey, number>;
 
 export type PlayerSteamLive = {
   personaname: string | null;
@@ -52,7 +49,7 @@ export type PlayerOverviewRow = {
   /** Firestore doc id (rol güncellemesi için) */
   firestoreId: string;
   createdAtMs: number | null;
-  /** Son giriş / aktivite (lastLoginAt || updatedAt) */
+  /** Panelde son aktiflik (lastSeenAt / lastLoginAt; ikisi de yoksa updatedAt) */
   lastActiveAtMs: number | null;
   /** Yıllık bitirme hedefi (registered_users.yearlyGameGoal) */
   yearlyGameGoal: number;
@@ -61,6 +58,7 @@ export type PlayerOverviewRow = {
   steamLive?: PlayerSteamLive | null;
 };
 
+/** Tüm listeler, eski backlog dahil: oyuncu silinirken hepsi temizlenir */
 export const PLAYER_LIST_KEYS: UserGameListKey[] = [
   "current_games",
   "completed_games",
@@ -69,11 +67,18 @@ export const PLAYER_LIST_KEYS: UserGameListKey[] = [
   "target_2026_games",
 ];
 
-export const PLAYER_LIST_LABELS: Record<UserGameListKey, string> = {
+/** Sayılan / gösterilen listeler */
+export const PLAYER_VISIBLE_LIST_KEYS: PlayerVisibleListKey[] = [
+  "current_games",
+  "completed_games",
+  "upcoming_games",
+  "target_2026_games",
+];
+
+export const PLAYER_LIST_LABELS: Record<PlayerVisibleListKey, string> = {
   current_games: "Oynuyor",
   completed_games: "Bitirdi",
   upcoming_games: "Radar",
-  to_play_games: "Backlog",
   target_2026_games: "Bu yıl",
 };
 
@@ -113,9 +118,9 @@ export function lastActiveAtMs(data: Record<string, any>): number | null {
     firestoreMs(data.lastSeenAt),
     firestoreMs(data.lastLoginAt),
     firestoreMs(data.lastSignInTime),
-    firestoreMs(data.updatedAt),
   ].filter((t): t is number => typeof t === "number" && t > 0);
-  return times.length ? Math.max(...times) : null;
+  // updatedAt yalnızca yedek: yönetici rol değiştirince de yazılıyor, aktiflik sayılmaz.
+  return times.length ? Math.max(...times) : firestoreMs(data.updatedAt);
 }
 
 function normalizePlayerEmail(email: string) {
@@ -215,7 +220,7 @@ async function loadCountsForUid(
   uid: string
 ): Promise<PlayerListCounts> {
   const entries = await Promise.all(
-    PLAYER_LIST_KEYS.map(async (key) => [key, await countList(firestore, uid, key)] as const)
+    PLAYER_VISIBLE_LIST_KEYS.map(async (key) => [key, await countList(firestore, uid, key)] as const)
   );
   return Object.fromEntries(entries) as PlayerListCounts;
 }
@@ -296,7 +301,7 @@ export async function fetchOwnerPlayerOverview(
   const counted = await Promise.all(
     uniqueByUid.map(async (row) => {
       const counts = await loadCountsForUid(firestore, row.uid);
-      const totalGames = PLAYER_LIST_KEYS.reduce((sum, k) => sum + counts[k], 0);
+      const totalGames = PLAYER_VISIBLE_LIST_KEYS.reduce((sum, k) => sum + counts[k], 0);
       return { ...row, counts, totalGames };
     })
   );
@@ -350,10 +355,12 @@ export async function fetchOwnerPlayerOverview(
     /* bağlantılar okunamazsa sütunda steam/psn/xbox yeter */
   }
 
-  return withCounts.sort((a, b) => {
-    if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
-    return b.totalGames - a.totalGames;
-  });
+  // Panelde en son aktif olan en üstte; tarihi bilinmeyenler sonda
+  return withCounts.sort(
+    (a, b) =>
+      (b.lastActiveAtMs ?? 0) - (a.lastActiveAtMs ?? 0) ||
+      b.totalGames - a.totalGames
+  );
 }
 
 export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
@@ -361,11 +368,10 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
     current_games: 0,
     completed_games: 0,
     upcoming_games: 0,
-    to_play_games: 0,
     target_2026_games: 0,
   };
   for (const row of rows) {
-    for (const key of PLAYER_LIST_KEYS) {
+    for (const key of PLAYER_VISIBLE_LIST_KEYS) {
       totals[key] += row.counts[key];
     }
   }
@@ -399,7 +405,7 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
     : 0;
   const avgGames = playerCount
     ? Math.round(
-        PLAYER_LIST_KEYS.reduce((s, k) => s + totals[k], 0) / playerCount
+        PLAYER_VISIBLE_LIST_KEYS.reduce((s, k) => s + totals[k], 0) / playerCount
       )
     : 0;
 
@@ -407,7 +413,7 @@ export function summarizePlayerRows(rows: PlayerOverviewRow[]) {
     playerCount,
     managerCount,
     totals,
-    libraryTotal: PLAYER_LIST_KEYS.reduce((s, k) => s + totals[k], 0),
+    libraryTotal: PLAYER_VISIBLE_LIST_KEYS.reduce((s, k) => s + totals[k], 0),
     steamLinkedCount,
     psnLinkedCount,
     xboxLinkedCount,

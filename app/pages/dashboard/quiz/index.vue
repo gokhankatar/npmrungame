@@ -1,9 +1,11 @@
 <script setup lang="ts">
-/** Quizler: toplam puan + oynanabilir oyunlar (önce son oynadıkların). */
+/** Quizler: toplam puan + oyun / film / dizi quizleri. Filmler ve diziler kategoriden açılır; bitirilenler altta toplanır. */
 import { NuxtLink } from "#components";
+import PanelSkeleton from "~/components/panel/PanelSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import QuizCard from "~/components/quiz/QuizCard.vue";
+import QuizCategoryCard from "~/components/quiz/QuizCategoryCard.vue";
 import store from "~/store/store";
 import { BADGE_BY_ID } from "~/utils/badges";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
@@ -15,7 +17,9 @@ import {
   QUIZ_POINTS,
   QUIZ_SECONDS,
   quizMax,
+  type QuizGameCard,
 } from "~/utils/quiz";
+import { mediaCards, QUIZ_CATEGORIES, quizKind, type QuizKind } from "~/utils/quizMedia";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
@@ -66,14 +70,52 @@ const goals = computed(() => {
   });
 });
 
-const isEmpty = computed(() => !!me.value && !me.value.games.length);
+/* ---- tür ve kategori adreste durur: quizden dönünce aynı yer açılır ---- */
+const route = useRoute();
+const router = useRouter();
+const TUR: Record<string, QuizKind> = { film: "film", dizi: "series" };
+const kind = computed<QuizKind>(() => TUR[String(route.query.tur || "")] || "game");
+const KINDS = computed(() => [
+  { key: "game" as const, tur: undefined, icon: "mdi-controller-classic", label: en.value ? "Games" : "Oyunlar" },
+  { key: "film" as const, tur: "film", icon: "mdi-movie-open", label: en.value ? "Films" : "Filmler" },
+  { key: "series" as const, tur: "dizi", icon: "mdi-television-classic", label: en.value ? "Series" : "Diziler" },
+]);
+const setKind = (tur?: string) => router.replace({ query: tur ? { tur } : {} });
+
+type Card = QuizGameCard & { cat?: string; made?: boolean };
+const cards = computed<Card[]>(() => {
+  const mine = (me.value?.games || []) as QuizGameCard[];
+  return kind.value === "game" ? mine.filter((g) => quizKind(g.appId) === "game") : mediaCards(kind.value, mine);
+});
+const categories = computed(() =>
+  kind.value === "game"
+    ? []
+    : QUIZ_CATEGORIES[kind.value]
+        .map((c) => {
+          const list = cards.value.filter((g) => g.cat === c.key);
+          return { c, total: list.length, ready: list.filter((g) => g.state === "ready" || g.state === "resume").length, posters: list.map((g) => g.poster).filter(Boolean).slice(0, 3) };
+        })
+        .filter((x) => x.total)
+);
+const category = computed(() => categories.value.find((x) => x.c.key === route.query.kategori)?.c || null);
+const inView = computed(() => (category.value ? cards.value.filter((g) => g.cat === category.value!.key) : cards.value));
+const ORDER = { resume: 0, ready: 1, soon: 2, done: 3 } as const;
+/** Film ve dizide hazır olanlar önce; oyunlarda sunucunun sırası (son oynananlar) korunur */
+const open = computed(() => {
+  const list = inView.value.filter((g) => g.state !== "done");
+  return kind.value === "game" ? list : [...list].sort((a, b) => ORDER[a.state] - ORDER[b.state]);
+});
+const done = computed(() => inView.value.filter((g) => g.state === "done"));
+const showDone = ref(false);
+
+const isEmpty = computed(() => !!me.value && kind.value === "game" && !cards.value.length);
 /** Boş ekrandaki örnek kartın şıkları (gerçek soru değil, oynanışı anlatır) */
 const DEMO = ["A", "B", "C", "D"];
 </script>
 
 <template>
   <div class="qz">
-    <PanelPageTitle v-if="isEmpty || !me" :text="en ? 'Quizzes' : 'Quizler'" />
+    <PanelPageTitle v-if="!me" :text="en ? 'Quizzes' : 'Quizler'" />
     <header v-else class="qh">
       <div class="qh__top">
         <div class="qh__text">
@@ -81,8 +123,8 @@ const DEMO = ["A", "B", "C", "D"];
           <p>
             {{
               en
-                ? "How well do you know the games you play? Take each game on easy, medium and hard once a week; your points count towards badges and your rank."
-                : "Oynadığın oyunları ne kadar biliyorsun? Her oyunu haftada bir kez kolay, orta ve zor çöz; puanların rozetine ve sıralamana yansısın."
+                ? "How well do you know your games, films and series? Take each quiz on easy, medium and hard once a week; your points count towards badges and your rank."
+                : "Oyunları, filmleri ve dizileri ne kadar biliyorsun? Her quizi haftada bir kez kolay, orta ve zor çöz; puanların rozetine ve sıralamana yansısın."
             }}
           </p>
           <NuxtLink v-if="isOwner" to="/dashboard/quiz-sorulari" class="qh__admin">
@@ -106,9 +148,13 @@ const DEMO = ["A", "B", "C", "D"];
       </ul>
     </header>
 
-    <div v-if="loading && !me" class="qz__state">
-      <v-progress-circular indeterminate size="28" width="3" />
+    <div v-if="me" class="qk" role="group" :aria-label="en ? 'Quiz type' : 'Quiz türü'">
+      <button v-for="k in KINDS" :key="k.key" type="button" :aria-pressed="kind === k.key" @click="setKind(k.tur)">
+        <v-icon :icon="k.icon" size="22" /> {{ k.label }}
+      </button>
     </div>
+
+    <PanelSkeleton v-if="loading && !me" :variant="kind !== 'game' && !category ? 'quiz-cats' : 'quiz'" />
     <div v-else-if="failed && !me" class="qz__state">
       <p>{{ en ? "Quizzes couldn't be loaded." : "Quizler yüklenemedi." }}</p>
       <button type="button" class="qz__retry" @click="load">{{ en ? "Try again" : "Tekrar dene" }}</button>
@@ -170,11 +216,45 @@ const DEMO = ["A", "B", "C", "D"];
       </dl>
     </section>
 
-    <ul v-else-if="me" class="qz__grid">
-      <li v-for="g in me.games" :key="g.appId">
-        <QuizCard :game="g" :left="left" :to="`/dashboard/quiz/${g.appId}`" />
-      </li>
-    </ul>
+    <template v-else-if="me">
+      <ul v-if="kind !== 'game' && !category" class="qz__cats">
+        <li v-for="x in categories" :key="x.c.key">
+          <QuizCategoryCard :category="x.c" :posters="x.posters" :total="x.total" :ready="x.ready" :to="{ query: { tur: route.query.tur, kategori: x.c.key } }" />
+        </li>
+      </ul>
+      <template v-else>
+        <div v-if="category" class="qz__cathead" :style="{ '--c': category.tone }">
+          <NuxtLink :to="{ query: { tur: route.query.tur } }" class="qz__back"><v-icon icon="mdi-arrow-left" size="18" /> {{ en ? "All categories" : "Tüm kategoriler" }}</NuxtLink>
+          <h2><v-icon :icon="category.icon" size="26" /> {{ en ? category.nameEn : category.name }}</h2>
+        </div>
+        <ul v-if="open.length" class="qz__grid">
+          <li v-for="g in open" :key="g.appId">
+            <QuizCard :game="g" :left="left" :upcoming="g.made === false" :to="`/dashboard/quiz/${g.appId}`" />
+          </li>
+        </ul>
+        <p v-else class="qz__alldone">
+          <v-icon icon="mdi-check-decagram" size="26" />
+          {{ en ? "You've finished every quiz here this week. They reopen on Monday." : "Buradaki tüm quizleri bu haftalık bitirdin. Pazartesi yeniden açılır." }}
+        </p>
+      </template>
+
+      <section v-if="done.length" class="qz__done">
+        <button type="button" :aria-expanded="showDone" aria-controls="quiz-done" @click="showDone = !showDone">
+          <v-icon icon="mdi-check-decagram" size="24" />
+          <span><strong>{{ en ? "Completed quizzes" : "Tamamladığın quizler" }}</strong><small>{{ en ? "Reopen on Monday" : "Pazartesi yeniden açılır" }}</small></span>
+          <b>{{ done.length }}</b>
+          <v-icon icon="mdi-chevron-down" size="24" class="qz__chev" />
+        </button>
+        <div id="quiz-done" class="qz__fold" :class="{ open: showDone }" :inert="!showDone">
+          <div>
+            <ul class="qz__grid">
+              <li v-for="g in done" :key="g.appId"><QuizCard :game="g" :to="`/dashboard/quiz/${g.appId}`" /></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+      <p v-if="kind === 'series'" class="qz__credit">{{ en ? "Series artwork:" : "Dizi görselleri:" }} <a href="https://www.tvmaze.com" target="_blank" rel="noopener noreferrer">TVmaze</a> (CC BY-SA)</p>
+    </template>
   </div>
 </template>
 
@@ -521,6 +601,37 @@ const DEMO = ["A", "B", "C", "D"];
   }
 }
 
+/* ---- Oyun / film / dizi geçişi ---- */
+.qk { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.35rem; margin-bottom: 1.25rem; padding: 0.35rem; border: 1px solid var(--panel-card-border); border-radius: 1.1rem; background: var(--panel-card); }
+.qk button { display: flex; align-items: center; justify-content: center; gap: 0.6rem; min-height: 3.1rem; border-radius: 0.8rem; color: var(--panel-muted, #94a3b8); font-weight: 800; transition: background 0.2s ease, color 0.2s ease; }
+.qk button[aria-pressed="false"]:hover { background: rgb(167 139 250 / 0.12); color: var(--panel-text); }
+.qk button[aria-pressed="true"] { background: #7c3aed; color: #fff; }
+.qk button:focus-visible, .qz__done > button:focus-visible { outline: 2px solid #a78bfa; outline-offset: 2px; }
+.qz__cats { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 1rem; margin: 0; padding: 0; list-style: none; }
+.qz__cathead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.4rem 1rem; margin-bottom: 1rem; }
+.qz__cathead h2 { display: flex; align-items: center; gap: 0.6rem; order: -1; margin: 0; font-size: 1.35rem; font-weight: 800; }
+.qz__cathead h2 .v-icon { color: rgb(var(--c)); }
+.qz__back { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; color: var(--panel-muted, #94a3b8); font-weight: 700; text-decoration: none; }
+.qz__back:hover { color: var(--panel-text); }
+.qz__alldone { display: flex; align-items: center; justify-content: center; gap: 0.7rem; margin: 0; padding: 2.2rem 1rem; border: 1px solid var(--panel-card-border); border-radius: 1.1rem; background: var(--panel-card); font-weight: 600; }
+.qz__alldone .v-icon { color: #10b981; }
+/* ---- Tamamlananlar ---- */
+.qz__done { margin-top: 1.5rem; border: 1px solid var(--panel-card-border); border-radius: 1.1rem; background: var(--panel-card); }
+.qz__done > button { display: flex; align-items: center; gap: 0.9rem; width: 100%; min-height: 4rem; padding: 0.6rem 1.1rem; border-radius: 1.1rem; text-align: left; }
+.qz__done > button > .v-icon:first-child { color: #10b981; }
+.qz__done > button span { display: grid; flex: 1; line-height: 1.35; }
+.qz__done > button small { color: var(--panel-muted, #94a3b8); font-size: 0.84rem; }
+.qz__done > button b { min-width: 2rem; padding: 0.15rem 0.6rem; border-radius: 99px; background: rgb(16 185 129 / 0.16); text-align: center; font-variant-numeric: tabular-nums; }
+.qz__chev { transition: transform 0.25s ease; }
+.qz__done > button[aria-expanded="true"] .qz__chev { transform: rotate(180deg); }
+.qz__fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.3s ease; }
+.qz__fold.open { grid-template-rows: 1fr; }
+.qz__fold > div { min-height: 0; overflow: hidden; }
+.qz__fold .qz__grid { padding: 0.4rem 1.1rem 1.1rem; }
+.qz__credit { margin: 1.5rem 0 0; color: var(--panel-muted, #94a3b8); font-size: 0.8rem; }
+.qz__credit a { color: inherit; text-decoration: underline; }
+@media (prefers-reduced-motion: reduce) { .qz__fold, .qz__chev { transition: none; } }
+
 .qz__grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
@@ -561,6 +672,10 @@ const DEMO = ["A", "B", "C", "D"];
     gap: 0.5rem;
     text-align: left;
   }
+  .qz__cats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.7rem; }
+  .qz__cats li:first-child:nth-last-child(odd) { grid-column: 1 / -1; }
+  .qk button { gap: 0.4rem; font-size: 0.9rem; }
+  .qz__fold .qz__grid { padding-inline: 0.7rem; }
   .qz__grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 0.7rem;

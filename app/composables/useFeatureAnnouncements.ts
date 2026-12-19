@@ -8,7 +8,8 @@ import {
   markFeatureSeen,
   parseSiteFeatureAnnouncements,
   readSeenFeatureIds,
-  storageKeyForSeen,
+  clearSeenFeatureIds,
+  writeSeenFeatureIds,
   type FeatureAnnouncementDisplay,
   type SiteFeatureAnnouncement,
 } from "~/utils/featureAnnouncements";
@@ -26,6 +27,9 @@ const previewing = ref(false);
 /** Yalnızca bu oturumda, kaydedilmeyen demo duyurular (owner testi için) */
 const localDemos = ref<FeatureAnnouncementDisplay[]>([]);
 let seenSyncedFor: string | null = null;
+/** Pop-up bu kadar ekranda kaldıysa okunmuş sayılır: kapatmadan sayfayı yenileyen aynı duyuruyu tekrar görmez */
+const READ_AFTER_MS = 4_000;
+let readTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function useFeatureAnnouncements() {
   const { $firestore } = useNuxtApp();
@@ -55,10 +59,10 @@ export function useFeatureAnnouncements() {
   }
 
   /** Başka cihazda okunmuş duyurular burada da okunmuş sayılsın */
-  async function syncSeen() {
+  async function syncSeen(): Promise<boolean> {
     const uid = String(_store.user?.uid || "").trim();
-    if (!uid || !$firestore || seenSyncedFor === uid) return;
-    seenSyncedFor = uid;
+    if (!uid || !$firestore) return false;
+    if (seenSyncedFor === uid) return true;
     try {
       const snap = await getDoc(doc($firestore, "registered_users", uid));
       const remote = (snap.data() as any)?.featureSeen;
@@ -67,24 +71,24 @@ export function useFeatureAnnouncements() {
         : [];
       const local = readSeenFeatureIds(uid);
       const merged = [...new Set([...remoteIds, ...local])];
-      if (merged.length !== local.length && import.meta.client) {
-        localStorage.setItem(storageKeyForSeen(uid), JSON.stringify(merged));
-      }
+      if (merged.length !== local.length) writeSeenFeatureIds(uid, merged);
       const missing = local.filter((id) => !remoteIds.includes(id));
       if (missing.length) {
         void updateDoc(doc($firestore, "registered_users", uid), {
           featureSeen: arrayUnion(...missing),
         }).catch(() => {});
       }
+      seenSyncedFor = uid;
       seenVersion.value++;
+      return true;
     } catch {
-      /* yerel kayıt yine çalışır */
+      return false; // bir sonraki açılışta yeniden denenir
     }
   }
 
   async function ensureLoaded() {
     if (!remoteLoaded.value) await loadRemote();
-    await syncSeen();
+    return syncSeen();
   }
 
   function builtInDisplay(): FeatureAnnouncementDisplay[] {
@@ -202,6 +206,7 @@ export function useFeatureAnnouncements() {
   }
 
   function dismiss() {
+    clearTimeout(readTimer);
     const id = current.value?.id;
     if (id && !previewing.value) markSeen(id);
     previewing.value = false;
@@ -211,7 +216,9 @@ export function useFeatureAnnouncements() {
 
   async function maybeShow() {
     if (!import.meta.client) return;
-    await ensureLoaded();
+    // Başka cihazda okunanlar bilinmiyorsa pop-up açma: okunmuş duyuru tekrar çıkabilir (zilde yine durur)
+    if (!(await ensureLoaded()) || open.value) return;
+    seenVersion.value++; // başka sekmede okunmuş olabilir
     const next = resolveNext();
     if (!next) {
       open.value = false;
@@ -221,6 +228,10 @@ export function useFeatureAnnouncements() {
     previewing.value = false;
     current.value = next;
     open.value = true;
+    clearTimeout(readTimer);
+    readTimer = setTimeout(() => {
+      if (open.value && !previewing.value && current.value?.id === next.id) markSeen(next.id);
+    }, READ_AFTER_MS);
   }
 
   /** Zil menüsünden bir duyuruyu aç (okundu sayılır) */
@@ -261,7 +272,7 @@ export function useFeatureAnnouncements() {
   function resetSeen() {
     const uid = String(_store.user?.uid || "").trim();
     if (!uid || !import.meta.client) return;
-    localStorage.removeItem(storageKeyForSeen(uid));
+    clearSeenFeatureIds(uid);
     if ($firestore) {
       void updateDoc(doc($firestore, "registered_users", uid), {
         featureSeen: [],
@@ -271,6 +282,7 @@ export function useFeatureAnnouncements() {
   }
 
   return {
+    builtInDisplay,
     open,
     current,
     remoteItems,

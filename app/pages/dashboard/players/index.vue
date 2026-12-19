@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue";
 import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
+import PanelCountNumber from "~/components/panel/PanelCountNumber.vue";
+import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAdminBulkDelete } from "~/composables/admin/useAdminBulkDelete";
 import {
@@ -15,8 +17,12 @@ import {
   summarizePlayerRows,
   type PlayerOverviewRow,
 } from "~/composables/useOwnerPlayerStats";
+import { useFitRights } from "~/composables/admin/fitRights";
+import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { formatDay, formatSeen, isRecentlySeen } from "~/utils/formatSeen";
+import type { FitAdminRow } from "~/utils/playFit";
 import { EPIC_GAMES_ICON } from "~/utils/panelNav";
 
 definePageMeta({
@@ -131,8 +137,18 @@ const filtered = computed(() => {
   );
 });
 
-const filteredDeletable = computed(() =>
-  filtered.value.filter((p) => !p.isOwner)
+const {
+  page: playersPage,
+  pageSize: playersPageSize,
+  pageCount: playersPageCount,
+  paginatedItems: pagedPlayers,
+  totalCount: playersTotal,
+  resetPage: resetPlayersPage,
+} = usePanelListPagination(filtered);
+
+/** "Tümünü seç" yalnızca ekrandaki sayfayı kapsar; görünmeyen oyuncu silinmesin */
+const pagedDeletable = computed(() =>
+  pagedPlayers.value.filter((p) => !p.isOwner)
 );
 
 const filteredBanned = computed(() => {
@@ -148,11 +164,41 @@ const filteredBanned = computed(() => {
   );
 });
 
+const {
+  page: bannedPage,
+  pageSize: bannedPageSize,
+  pageCount: bannedPageCount,
+  paginatedItems: pagedBanned,
+  totalCount: bannedTotal,
+  resetPage: resetBannedPage,
+} = usePanelListPagination(filteredBanned);
+
+watch(search, () => {
+  resetPlayersPage();
+  resetBannedPage();
+});
+
 function reasonLabel(reason: string | null) {
   if (reason === "admin_delete") return "Admin sildi";
   if (!reason) return "—";
   return reason;
 }
+
+/** "Ne oynasam" analiz hakları: yüklenemezse sütunda "—" görünür, liste etkilenmez */
+const { load: loadFitRights } = useFitRights();
+const fitRights = ref<Record<string, FitAdminRow>>({});
+async function refreshFitRights() {
+  if (!isChannelOwner(_store.user?.uid)) return;
+  try {
+    fitRights.value = await loadFitRights();
+  } catch {
+    fitRights.value = {};
+  }
+}
+/** Sekmeye dönünce haklar güncellensin */
+const onVisible = () => document.visibilityState === "visible" && void refreshFitRights();
+onMounted(() => document.addEventListener("visibilitychange", onVisible));
+onUnmounted(() => document.removeEventListener("visibilitychange", onVisible));
 
 async function load() {
   if (!_store.user?.uid || !isChannelOwner(_store.user.uid)) {
@@ -163,6 +209,7 @@ async function load() {
 
   loading.value = true;
   errorMsg.value = "";
+  void refreshFitRights();
   try {
     const [base, banned] = await Promise.all([
       fetchOwnerPlayerOverview($firestore),
@@ -187,15 +234,6 @@ watch(
   },
   { immediate: true }
 );
-
-function formatJoined(ms: number | null) {
-  if (ms == null) return "—";
-  return new Date(ms).toLocaleDateString("tr-TR", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 function roleLabel(role: string) {
   if (role === "senior") return "Üst yönetici";
@@ -480,12 +518,12 @@ async function confirmBanBulkDelete() {
           <div class="op-stat__year-copy">
             <p class="op-stat__label">Bu yıl bitirdiğin oyunlar</p>
             <p class="op-stat__value op-stat__value--xl">
-              {{ ownerYearCompleted }}
+              <PanelCountNumber :value="ownerYearCompleted" :compact="false" />
               <span class="op-stat__goal-slash">/ {{ ownerYearGoal }}</span>
             </p>
             <p class="op-stat__sub">
               <template v-if="ownerGoalRemaining > 0">
-                Hedefe <strong>{{ ownerGoalRemaining }}</strong> oyun kaldı ·
+                Hedefe <strong><PanelCountNumber :value="ownerGoalRemaining" :compact="false" /></strong> oyun kaldı ·
                 %{{ ownerGoalPct }}
               </template>
               <template v-else>
@@ -517,11 +555,11 @@ async function confirmBanBulkDelete() {
               {{ summary.managerCount }} yönetici
             </span>
           </div>
-          <strong class="op-insight__value">{{ summary.playerCount }}</strong>
+          <strong class="op-insight__value"><PanelCountNumber :value="summary.playerCount" :compact="false" /></strong>
           <p class="op-insight__label">Kayıtlı oyuncu</p>
           <p class="op-insight__hint">
             Banlı / silinen
-            <strong>{{ bannedPlayers.length }}</strong>
+            <strong><PanelCountNumber :value="bannedPlayers.length" :compact="false" /></strong>
           </p>
         </article>
 
@@ -540,8 +578,7 @@ async function confirmBanBulkDelete() {
             </span>
           </div>
           <strong class="op-insight__value"
-            >{{ summary.anyPlatformLinkedCount
-            }}<small>/{{ summary.playerCount }}</small></strong
+            ><PanelCountNumber :value="summary.anyPlatformLinkedCount" :compact="false" /><small>/<PanelCountNumber :value="summary.playerCount" :compact="false" /></small></strong
           >
           <p class="op-insight__label">En az bir platform bağlı</p>
           <div
@@ -554,27 +591,27 @@ async function confirmBanBulkDelete() {
           <ul class="op-insight__plats" aria-label="Platform dağılımı">
             <li title="Steam">
               <v-icon icon="mdi-steam" size="13" />
-              {{ summary.steamLinkedCount }}
+              <PanelCountNumber :value="summary.steamLinkedCount" :compact="false" />
             </li>
             <li title="PlayStation">
               <v-icon icon="mdi-sony-playstation" size="13" />
-              {{ summary.psnLinkedCount }}
+              <PanelCountNumber :value="summary.psnLinkedCount" :compact="false" />
             </li>
             <li title="Xbox">
               <v-icon icon="mdi-microsoft-xbox" size="13" />
-              {{ summary.xboxLinkedCount }}
+              <PanelCountNumber :value="summary.xboxLinkedCount" :compact="false" />
             </li>
             <li title="Epic">
               <v-icon :icon="EPIC_GAMES_ICON" size="13" />
-              {{ summary.epicLinkedCount }}
+              <PanelCountNumber :value="summary.epicLinkedCount" :compact="false" />
             </li>
             <li title="Nintendo">
               <v-icon icon="mdi-nintendo-switch" size="13" />
-              {{ summary.nintendoLinkedCount }}
+              <PanelCountNumber :value="summary.nintendoLinkedCount" :compact="false" />
             </li>
             <li v-if="summary.youtubeLinkedCount" title="YouTube">
               <v-icon icon="mdi-youtube" size="13" />
-              {{ summary.youtubeLinkedCount }}
+              <PanelCountNumber :value="summary.youtubeLinkedCount" :compact="false" />
             </li>
           </ul>
         </article>
@@ -586,13 +623,11 @@ async function confirmBanBulkDelete() {
               Oynuyor
             </span>
           </div>
-          <strong class="op-insight__value">{{
-            summary.totals.current_games
-          }}</strong>
+          <strong class="op-insight__value"><PanelCountNumber :value="summary.totals.current_games" :compact="false" /></strong>
           <p class="op-insight__label">Aktif listedeki oyun</p>
           <p class="op-insight__hint">
             Ort. liste / oyuncu
-            <strong>{{ summary.avgGames }}</strong>
+            <strong><PanelCountNumber :value="summary.avgGames" :compact="false" /></strong>
           </p>
         </article>
 
@@ -603,13 +638,11 @@ async function confirmBanBulkDelete() {
               Bu yıl
             </span>
           </div>
-          <strong class="op-insight__value">{{
-            summary.totals.target_2026_games
-          }}</strong>
+          <strong class="op-insight__value"><PanelCountNumber :value="summary.totals.target_2026_games" :compact="false" /></strong>
           <p class="op-insight__label">Toplulukta bu yıl biten</p>
           <p class="op-insight__hint">
             Tüm zamanlar bitirilen
-            <strong>{{ summary.totals.completed_games }}</strong>
+            <strong><PanelCountNumber :value="summary.totals.completed_games" :compact="false" /></strong>
           </p>
         </article>
 
@@ -620,32 +653,11 @@ async function confirmBanBulkDelete() {
               Radar
             </span>
           </div>
-          <strong class="op-insight__value">{{
-            summary.totals.upcoming_games
-          }}</strong>
+          <strong class="op-insight__value"><PanelCountNumber :value="summary.totals.upcoming_games" :compact="false" /></strong>
           <p class="op-insight__label">İzlenen / merak edilen</p>
           <p class="op-insight__hint">
             Kütüphane toplamı
-            <strong>{{ summary.libraryTotal }}</strong>
-          </p>
-        </article>
-
-        <article class="op-insight op-insight--backlog">
-          <div class="op-insight__top">
-            <span class="op-insight__chip">
-              <v-icon icon="mdi-bookshelf" size="14" />
-              Backlog
-            </span>
-          </div>
-          <strong class="op-insight__value">{{
-            summary.totals.to_play_games
-          }}</strong>
-          <p class="op-insight__label">Oynanacak kuyruk</p>
-          <p class="op-insight__hint">
-            Radar + backlog
-            <strong>{{
-              summary.totals.upcoming_games + summary.totals.to_play_games
-            }}</strong>
+            <strong><PanelCountNumber :value="summary.libraryTotal" :compact="false" /></strong>
           </p>
         </article>
       </div>
@@ -705,9 +717,9 @@ async function confirmBanBulkDelete() {
       v-if="listTab === 'active'"
       :active="bulkDeleteMode"
       :selected-count="selectedCount"
-      :total-count="filteredDeletable.length"
+      :total-count="pagedDeletable.length"
       entity-label="oyuncu"
-      @select-all="selectAll(filteredDeletable)"
+      @select-all="selectAll(pagedDeletable)"
       @clear="clearSelection"
       @delete="bulkConfirmOpen = true"
       @cancel="exitBulkMode"
@@ -717,9 +729,9 @@ async function confirmBanBulkDelete() {
       v-else
       :active="bannedBulkMode"
       :selected-count="bannedSelectedCount"
-      :total-count="filteredBanned.length"
+      :total-count="pagedBanned.length"
       entity-label="ban kaydı"
-      @select-all="selectAllBanned(filteredBanned)"
+      @select-all="selectAllBanned(pagedBanned)"
       @clear="clearBannedSelection"
       @delete="banBulkConfirmOpen = true"
       @cancel="exitBannedBulkMode"
@@ -746,14 +758,14 @@ async function confirmBanBulkDelete() {
               <th>Rol</th>
               <th>Platformlar</th>
               <th>Toplam</th>
-              <th>Kayıt</th>
+              <th>Analiz hakkı</th>
               <th>Son giriş</th>
               <th class="owner-players__th-actions">İşlem</th>
             </tr>
           </thead>
           <tbody>
             <tr
-              v-for="p in filtered"
+              v-for="p in pagedPlayers"
               :key="p.uid"
               :class="{
                 'owner-players__row--selected':
@@ -887,15 +899,24 @@ async function confirmBanBulkDelete() {
                 <strong class="owner-players__total">{{ p.totalGames }}</strong>
               </td>
               <td>
-                <span class="owner-players__date-chip">
-                  <v-icon icon="mdi-calendar-plus" size="14" />
-                  {{ formatJoined(p.createdAtMs) }}
+                <span
+                  v-if="fitRights[p.uid]"
+                  class="owner-players__fit"
+                  :data-empty="!fitRights[p.uid]!.left || undefined"
+                  :title="`${fitRights[p.uid]!.used} analiz yaptı, ${fitRights[p.uid]!.bonus} ek hak verildi`"
+                >
+                  <b>{{ fitRights[p.uid]!.left }}</b> / {{ fitRights[p.uid]!.allowance }}
                 </span>
+                <span v-else class="owner-players__steam-muted">—</span>
               </td>
               <td>
-                <span class="owner-players__date-chip owner-players__date-chip--login">
+                <span
+                  class="owner-players__date-chip owner-players__date-chip--login"
+                  :data-fresh="isRecentlySeen(p.lastActiveAtMs)"
+                  :title="p.lastActiveAtMs ? new Date(p.lastActiveAtMs).toLocaleString('tr-TR') : ''"
+                >
                   <v-icon icon="mdi-login-variant" size="14" />
-                  {{ formatJoined(p.lastActiveAtMs) }}
+                  {{ formatSeen(p.lastActiveAtMs) }}
                 </span>
               </td>
               <td class="owner-players__td-actions" @click.stop>
@@ -925,6 +946,13 @@ async function confirmBanBulkDelete() {
           </tbody>
         </table>
       </div>
+      <PanelListPagination
+        v-model="playersPage"
+        v-model:page-size="playersPageSize"
+        :page-count="playersPageCount"
+        :total-count="playersTotal"
+        unit="oyuncu"
+      />
     </template>
 
     <template v-else>
@@ -948,7 +976,7 @@ async function confirmBanBulkDelete() {
           </thead>
           <tbody>
             <tr
-              v-for="b in filteredBanned"
+              v-for="b in pagedBanned"
               :key="`${b.source}-${b.id}`"
               :class="{
                 'owner-players__row--selected':
@@ -986,7 +1014,7 @@ async function confirmBanBulkDelete() {
                 <code class="owner-players__uid">{{ b.uid || "—" }}</code>
               </td>
               <td>{{ reasonLabel(b.reason) }}</td>
-              <td>{{ formatJoined(b.bannedAtMs) }}</td>
+              <td>{{ formatDay(b.bannedAtMs) }}</td>
               <td class="owner-players__td-actions" @click.stop>
                 <button
                   type="button"
@@ -1002,6 +1030,13 @@ async function confirmBanBulkDelete() {
           </tbody>
         </table>
       </div>
+      <PanelListPagination
+        v-model="bannedPage"
+        v-model:page-size="bannedPageSize"
+        :page-count="bannedPageCount"
+        :total-count="bannedTotal"
+        unit="kayıt"
+      />
     </template>
 
     <v-dialog
@@ -1452,8 +1487,15 @@ async function confirmBanBulkDelete() {
 }
 
 @media (min-width: 1100px) {
+  /* 5 kart: üstte 3, altta 2 (boşluk kalmasın) */
   .op-insight-grid {
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(6, 1fr);
+  }
+  .op-insight {
+    grid-column: span 2;
+  }
+  .op-insight:nth-child(n + 4) {
+    grid-column: span 3;
   }
 }
 
@@ -1522,17 +1564,6 @@ async function confirmBanBulkDelete() {
     var(--panel-card, #0c1220);
 }
 
-.op-insight--backlog {
-  border-color: color-mix(in srgb, #94a3b8 28%, transparent);
-  background:
-    radial-gradient(
-      110% 90% at 100% 0%,
-      color-mix(in srgb, #94a3b8 12%, transparent),
-      transparent 55%
-    ),
-    var(--panel-card, #0c1220);
-}
-
 .op-insight__top {
   display: flex;
   align-items: center;
@@ -1584,12 +1615,6 @@ async function confirmBanBulkDelete() {
   color: #67e8f9;
   border-color: color-mix(in srgb, #26c6da 35%, transparent);
   background: color-mix(in srgb, #26c6da 10%, transparent);
-}
-
-.op-insight--backlog .op-insight__chip {
-  color: #cbd5e1;
-  border-color: color-mix(in srgb, #94a3b8 35%, transparent);
-  background: color-mix(in srgb, #94a3b8 10%, transparent);
 }
 
 .op-insight__live {
@@ -1969,10 +1994,32 @@ async function confirmBanBulkDelete() {
   white-space: nowrap;
 }
 
+.owner-players__fit {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.owner-players__fit b {
+  color: #10b981;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.owner-players__fit[data-empty] b {
+  color: inherit;
+}
+
 .owner-players__date-chip--login {
   border-color: color-mix(in srgb, #60a5fa 35%, transparent);
   background: color-mix(in srgb, #60a5fa 10%, transparent);
   color: #93c5fd;
+}
+
+/* Son 15 dakikada panelde */
+.owner-players__date-chip--login[data-fresh="true"] {
+  border-color: color-mix(in srgb, #34d399 45%, transparent);
+  background: color-mix(in srgb, #34d399 14%, transparent);
+  color: #34d399;
 }
 
 .owner-players__steam {

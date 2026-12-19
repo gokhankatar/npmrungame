@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /** Dikey quiz kartı: Quizler sayfası ve Keşfet kullanır. */
 import { NuxtLink } from "#components";
+import { quizKind, quizName } from "~/utils/quizMedia";
 import {
   QUIZ_COUNTDOWN_MS,
   QUIZ_LENGTH,
@@ -16,6 +17,8 @@ const props = defineProps<{
   to: string;
   /** Haftalık hakkın bitmesine kalan ms (0: geri sayım gösterilmez) */
   left?: number;
+  /** Quizi henüz hiç hazırlanmadı (film / dizi) */
+  upcoming?: boolean;
 }>();
 
 const { locale } = useAppLocale();
@@ -49,12 +52,18 @@ const chip = computed(() => {
 });
 
 const LEVEL_UP: [string, string] = ["Zorluğu artır", "Level up"];
+const UPCOMING: [string, string] = ["Çok yakında", "Coming soon"];
 const CTA: Record<QuizState, [string, string]> = {
   ready: ["Quize başla", "Take the quiz"],
   resume: ["Devam et", "Continue"],
   done: ["Sonucu gör", "See result"],
   soon: ["Yeni sorular yakında", "New questions soon"],
 };
+const ctaIcon = computed(() => {
+  if (props.upcoming || props.game.state === "soon") return "mdi-timer-sand";
+  if (props.game.state === "done") return "mdi-podium";
+  return props.game.state === "ready" && props.game.cleared ? "mdi-trending-up" : "mdi-play-circle";
+});
 </script>
 
 <template>
@@ -74,13 +83,13 @@ const CTA: Record<QuizState, [string, string]> = {
       referrerpolicy="no-referrer"
       @error="broken.push(cover)"
     />
-    <span v-else class="qcard__img qcard__img--none"><v-icon icon="mdi-gamepad-variant-outline" size="40" /></span>
+    <span v-else class="qcard__img qcard__img--none"><v-icon :icon="quizKind(game.appId) === 'game' ? 'mdi-gamepad-variant-outline' : 'mdi-movie-open-outline'" size="40" /></span>
     <span v-if="game.state !== 'soon'" class="qcard__points" :class="started && `qcard__points--${game.level}`">
       <v-icon :icon="game.state === 'done' || game.cleared ? 'mdi-check-bold' : 'mdi-star-four-points'" size="13" />
       {{ chip }}
     </span>
     <span class="qcard__body">
-      <strong>{{ game.name }}</strong>
+      <strong>{{ quizName(game, en) }}</strong>
       <small>
         <template v-if="game.state === 'done'">{{ game.correct }}/{{ QUIZ_LENGTH }} {{ en ? "correct" : "doğru" }}</template>
         <template v-else-if="game.hours">{{ game.hours }} {{ en ? "hours played" : "saat oynadın" }}</template>
@@ -97,7 +106,7 @@ const CTA: Record<QuizState, [string, string]> = {
           <b>{{ clock }}</b>
         </span>
       </span>
-      <span class="qcard__cta">{{ (game.state === "ready" && game.cleared ? LEVEL_UP : CTA[game.state])[en ? 1 : 0] }}</span>
+      <span class="qcard__cta"><v-icon :icon="ctaIcon" size="20" aria-hidden="true" />{{ (upcoming ? UPCOMING : game.state === "ready" && game.cleared ? LEVEL_UP : CTA[game.state])[en ? 1 : 0] }}</span>
     </span>
   </component>
 </template>
@@ -232,8 +241,12 @@ a.qcard:hover .qcard__img {
   transition: transform 1s linear;
 }
 .qcard__cta {
-  display: grid;
-  place-items: center;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  overflow: hidden;
   min-height: 2.6rem;
   margin-top: 0.7rem;
   border-radius: 0.65rem;
@@ -254,7 +267,44 @@ a.qcard--done:hover .qcard__cta,
 .qcard--soon .qcard__cta {
   color: #cbd5e1;
 }
+/* Başla: simge sağa göz kırpar, kartın üstüne gelince butondan ışık geçer */
+.qcard--ready .qcard__cta .v-icon,
+.qcard--resume .qcard__cta .v-icon {
+  animation: qc-nudge 2.6s ease-in-out infinite;
+}
+.qcard--ready .qcard__cta::after,
+.qcard--resume .qcard__cta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%);
+  transform: translateX(-100%);
+}
+a.qcard:hover .qcard__cta::after {
+  transform: translateX(100%);
+  transition: transform 0.7s ease;
+}
+/* Çok yakında: kum saati ara ara ters döner, kum akarmış gibi bekler */
+.qcard--soon .qcard__cta .v-icon {
+  color: #fbbf24;
+  animation: qc-sand 5s cubic-bezier(0.6, 0, 0.3, 1) infinite;
+}
+@keyframes qc-nudge {
+  0%, 60%, 100% { transform: none; }
+  72% { transform: translateX(3px) scale(1.15); }
+  84% { transform: translateX(-1px); }
+}
+@keyframes qc-sand {
+  0%, 38% { transform: rotate(0); }
+  50%, 88% { transform: rotate(180deg); }
+  100% { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .qcard__cta .v-icon { animation: none !important; }
+  .qcard__cta::after { display: none; }
+}
 @media (max-width: 600px) {
+  .qcard__cta { font-size: 0.82rem; }
   .qcard__body {
     padding: 3.5rem 0.6rem 0.6rem;
   }

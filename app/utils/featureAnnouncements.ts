@@ -20,7 +20,7 @@ export type FeatureAnnouncementBuiltIn = {
   /** İkonlu maddeler (gövdenin altında) */
   steps?: { icon: string; key: string }[];
   /** İkon yerine 3D illüstrasyon sahnesi */
-  art?: "relax";
+  art?: "relax" | "fit";
 };
 
 /** Owner’ın Firestore’dan yayınladığı duyuru */
@@ -53,7 +53,7 @@ export type FeatureAnnouncementDisplay = {
   secondaryTo?: string;
   autoCloseMs?: number;
   steps?: { icon: string; text: string }[];
-  art?: "relax";
+  art?: "relax" | "fit";
 };
 
 export const FEATURE_ANNOUNCE_DOC = "feature_announcements";
@@ -96,6 +96,22 @@ export const FEATURE_ANNOUNCE_ACCENTS = [
  */
 export const FEATURE_ANNOUNCEMENTS: FeatureAnnouncementBuiltIn[] = [
   {
+    id: "play-fit-2026-12",
+    icon: "mdi-auto-fix",
+    accent: "#34d399",
+    titleKey: "panel.announce.fit.title",
+    bodyKey: "panel.announce.fit.body",
+    ctaLabelKey: "panel.announce.fit.cta",
+    ctaTo: "/dashboard/ne-oynasam?mod=oner",
+    priority: true,
+    art: "fit",
+    steps: [
+      { icon: "mdi-heart-pulse", key: "panel.announce.fit.s1" },
+      { icon: "mdi-clock-check-outline", key: "panel.announce.fit.s2" },
+      { icon: "mdi-gamepad-variant-outline", key: "panel.announce.fit.s3" },
+    ],
+  },
+  {
     id: "auto-tracking-2026-12",
     icon: "mdi-robot-happy-outline",
     accent: "#34d399",
@@ -125,8 +141,34 @@ export function storageKeyForSeen(uid: string) {
   return `npmrungame.featureSeen.${uid}`;
 }
 
+/** Depolama kapalıysa (gizli pencere vb.) en azından bu oturumda tekrar gösterilmesin */
+const sessionSeen = new Map<string, Set<string>>();
+
 export function readSeenFeatureIds(uid: string): string[] {
   if (!import.meta.client || !uid) return [];
+  return [...new Set([...readStoredSeen(uid), ...(sessionSeen.get(uid) || [])])];
+}
+
+export function writeSeenFeatureIds(uid: string, ids: string[]) {
+  if (!import.meta.client || !uid) return;
+  sessionSeen.set(uid, new Set(ids));
+  try {
+    localStorage.setItem(storageKeyForSeen(uid), JSON.stringify(ids));
+  } catch {
+    /* depolama kapalı ya da dolu */
+  }
+}
+
+export function clearSeenFeatureIds(uid: string) {
+  sessionSeen.delete(uid);
+  try {
+    localStorage.removeItem(storageKeyForSeen(uid));
+  } catch {
+    /* depolama kapalı */
+  }
+}
+
+function readStoredSeen(uid: string): string[] {
   try {
     const raw = localStorage.getItem(storageKeyForSeen(uid));
     if (!raw) return [];
@@ -141,9 +183,7 @@ export function readSeenFeatureIds(uid: string): string[] {
 
 export function markFeatureSeen(uid: string, featureId: string) {
   if (!import.meta.client || !uid || !featureId) return;
-  const next = new Set(readSeenFeatureIds(uid));
-  next.add(featureId);
-  localStorage.setItem(storageKeyForSeen(uid), JSON.stringify([...next]));
+  writeSeenFeatureIds(uid, [...new Set([...readSeenFeatureIds(uid), featureId])]);
 }
 
 export function newFeatureAnnounceId() {

@@ -22,11 +22,15 @@ export type GameProgress = {
   /** Platformların bildirdiği en son oynama zamanı (ms; null: bilinmiyor) */
   lastPlayedAt: number | null;
   result: CompletionResult;
+  /** Kayıtta eksikse IGDB'den gelen kapak, çıkış tarihi ve türler */
+  card: GameCardInfo | null;
 };
+
+export type GameCardInfo = { cover: string | null; released: string | null; genres: readonly { name: string; slug?: string }[] };
 
 type Platform = "steam" | "psn" | "xbox" | "epic" | "nintendo";
 type Source = { platform: Platform; minutes: number | null; appId?: number; ach?: { got: number; total: number } | null; last?: number | null };
-type Row = { key: string; id: number; facts: { ttb: TtbTimes | null; kind: GameKind } | null; sources: Source[] };
+type Row = { key: string; id: number; facts: { ttb: TtbTimes | null; kind: GameKind } | null; sources: Source[]; card?: GameCardInfo };
 
 /** PSN süre biçimi: PT12H34M56S / P1DT2H */
 function isoMinutes(raw: unknown): number | null {
@@ -62,6 +66,10 @@ function within<T>(p: Promise<T>, ms: number, fallback: T, tag: string, timings:
   return Promise.race([done, late]).finally(() => clearTimeout(timer));
 }
 const PLATFORM_MS = 15_000;
+
+/** Steam'den eklenen oyunlarda yalnızca yatay görsel olur; yıl ve tür yazılmaz */
+export const lacksPoster = (i: any) => !i?.cover_image || /steamstatic|steamcdn/i.test(String(i.cover_image));
+const isBare = (i: any) => lacksPoster(i) || !(i?.released || i?.releaseDate) || !i?.genres?.length;
 
 const trophyCount = (t: unknown) =>
   t && typeof t === "object" ? Object.values(t as Record<string, unknown>).reduce<number>((s, v) => s + (Number(v) || 0), 0) : 0;
@@ -179,13 +187,17 @@ export function useGameProgress() {
 
   /** items: listedeki oyunlar (IGDB kimliği + ad). declared: oyuncunun bitirdim dediği oyunlar */
   /** items: listedeki oyun dokümanları (id: IGDB kimliği ya da steam_<appId>, steamAppId, name) */
-  async function load(items: any[], opts: { declared?: Set<number> } = {}) {
+  /** player: başka bir oyuncu (yönetim); Steam dışı süreleri sunucu kendi kayıtlarından ekler */
+  async function load(
+    items: any[],
+    opts: { declared?: Set<number>; player?: { uid: string; steamId: string | null } } = {}
+  ) {
     const list = items
       .map((i) => {
         const key = progressKey(i);
         const id = /^\d+$/.test(key) ? Number(key) : 0;
         const appId = Number(i?.steamAppId || 0) || Number(key.match(/^steam_(\d+)$/)?.[1] || 0);
-        return { key, id, appId, name: String(i?.name || "") };
+        return { key, id, appId, name: String(i?.name || ""), bare: isBare(i) };
       })
       .filter((i) => i.key)
       .slice(0, 60);
@@ -194,21 +206,27 @@ export function useGameProgress() {
     loading.value = true;
     try {
       await waitForAuth();
-      const steamId = String((_store.user as any)?.steamId || "").trim();
+      const player = opts.player;
+      const steamId = String((player ? player.steamId : (_store.user as any)?.steamId) || "").trim();
       const timings: Record<string, number | string> = {};
       const t0 = Date.now();
       const [steam, psnList, xboxList, epicList, nintendoList] = await Promise.all([
         within(steamRows(steamId), PLATFORM_MS, [], "steam", timings),
-        within(psnRows(), PLATFORM_MS, [], "psn", timings),
-        within(xboxRows(), PLATFORM_MS, [], "xbox", timings),
-        within(importRows(epicImp, "epic"), PLATFORM_MS, [], "epic", timings),
-        within(importRows(nintendoImp, "nintendo"), PLATFORM_MS, [], "nintendo", timings),
+        player ? [] : within(psnRows(), PLATFORM_MS, [], "psn", timings),
+        player ? [] : within(xboxRows(), PLATFORM_MS, [], "xbox", timings),
+        player ? [] : within(importRows(epicImp, "epic"), PLATFORM_MS, [], "epic", timings),
+        player ? [] : within(importRows(nintendoImp, "nintendo"), PLATFORM_MS, [], "nintendo", timings),
       ]);
       const token = await $auth?.currentUser?.getIdToken?.();
       const res = await $fetch<{ rows: Row[] }>("/api/games/progress", {
         method: "POST",
         headers: { Authorization: `Bearer ${token || ""}` },
-        body: { items: list, steam, named: [...psnList, ...xboxList, ...epicList, ...nintendoList] },
+        body: {
+          items: list,
+          steam,
+          named: [...psnList, ...xboxList, ...epicList, ...nintendoList],
+          player: player?.uid,
+        },
         retry: 0,
         timeout: 40_000,
       });
@@ -252,6 +270,7 @@ export function useGameProgress() {
         const kind = r.facts?.kind || "unknown";
         next[r.key] = {
           id: r.id,
+          card: r.card || null,
           ttb,
           kind,
           platform: main?.platform || null,

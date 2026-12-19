@@ -45,6 +45,8 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
+- [ ] 100 kayıtlı oyuncuda masaüstü, 250 oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `app/utils/productRoadmap.ts` → `APP_GOALS`)
+
 ## 7. Kod düzeni (bir ara)
 
 `app/utils` (42 dosya) ve `app/composables` (29 dosya) kökleri kalabalık; konuya göre alt klasörlere ayrılacak.

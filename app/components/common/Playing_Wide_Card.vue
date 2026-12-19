@@ -3,7 +3,7 @@
  * "Şu an oynadıklarım" için tam genişlik kart: kapak + bitirme süresi oranları + aksiyonlar.
  */
 import Game_Progress from "~/components/common/Game_Progress.vue";
-import type { GameProgress } from "~/composables/useGameProgress";
+import { lacksPoster, type GameProgress } from "~/composables/useGameProgress";
 import {
   formatGameYearAndGenres,
   resolveGameCardImageCandidates,
@@ -20,6 +20,8 @@ const props = defineProps<{
   idle?: { days: number; finished: boolean } | null;
   /** Oyun Bitirdiklerimde de var */
   completed?: boolean;
+  /** Yönetimde başka bir oyuncunun oyunu: işlem düğmesi ve "sen" dili yok */
+  other?: boolean;
 }>();
 const emit = defineEmits<{
   open: [item: any];
@@ -32,21 +34,29 @@ const emit = defineEmits<{
 const { locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
 
-const candidates = computed(() => resolveGameCardImageCandidates(props.item));
+/** Kayıtta dikey kapak yoksa IGDB kapağı öne geçer */
+const candidates = computed(() => {
+  const own = resolveGameCardImageCandidates(props.item);
+  const poster = props.progress?.card?.cover;
+  return poster && lacksPoster(props.item) ? [poster, ...own] : own;
+});
 const failIndex = ref(0);
 const cover = computed(() => candidates.value[failIndex.value] || "");
 function onImgError() {
   if (failIndex.value < candidates.value.length - 1) failIndex.value++;
 }
 watch(
-  () => props.item?.firestoreId,
+  () => [props.item?.firestoreId, candidates.value[0]],
   () => (failIndex.value = 0)
 );
 
 const meta = computed(() => {
   try {
-    const m = formatGameYearAndGenres(props.item || {});
-    return m === "TBA" ? "" : m;
+    const m = formatGameYearAndGenres({
+      released: props.item?.released || props.item?.releaseDate || props.progress?.card?.released,
+      genres: props.item?.genres?.length ? props.item.genres : props.progress?.card?.genres,
+    } as any);
+    return m.replace(/^TBA( · )?/, "");
   } catch {
     return "";
   }
@@ -89,10 +99,10 @@ const cheer = computed(() => {
 <template>
   <article
     class="pwc"
-    :class="{ 'pwc--idle': idle }"
+    :class="{ 'pwc--idle': idle, 'pwc--other': other }"
     :data-phase="!idle && phase && phase !== 'main' ? phase : undefined"
     :style="{ animationDelay: `${(index || 0) * 0.06}s` }"
-    tabindex="0"
+    :tabindex="other ? undefined : 0"
     @click="emit('open', item)"
     @keydown.enter.self="emit('open', item)"
   >
@@ -147,7 +157,7 @@ const cheer = computed(() => {
           </button>
         </div>
       </div>
-      <p v-if="cheer && !idle" class="pwc__cheer" role="status">
+      <p v-if="cheer && !idle && !other" class="pwc__cheer" role="status">
         <v-icon :icon="cheer.icon" size="16" />
         <span>{{ cheer.text }}</span>
       </p>
@@ -157,7 +167,7 @@ const cheer = computed(() => {
           <h3 class="pwc__name">{{ item.name }}</h3>
           <p v-if="meta" class="pwc__meta">{{ meta }}</p>
         </div>
-        <div class="pwc__actions" @click.stop>
+        <div v-if="!other" class="pwc__actions" @click.stop>
           <button type="button" class="pwc__btn" @click="emit('notes', item)">
             <v-icon icon="mdi-book-open-page-variant-outline" size="16" />
             <span>{{ en ? "Notebook" : "Platin Defter" }}</span>
@@ -166,10 +176,14 @@ const cheer = computed(() => {
         </div>
       </header>
 
-      <Game_Progress :progress="progress" :loading="loading" :completed="completed" wide />
+      <Game_Progress :progress="progress" :loading="loading" :completed="completed" :other="other" wide />
       <p v-if="!loading && !progress" class="pwc__empty">
         {{
-          en
+          other
+            ? en
+              ? "No playtime data for this game."
+              : "Bu oyun için süre verisi yok."
+            : en
             ? "No playtime data yet. Link a platform to see your progress against average completion times."
             : "Henüz süre verisi yok. Bir platform bağlarsan ortalama bitirme sürelerine göre ilerlemeni görürsün."
         }}
@@ -198,6 +212,9 @@ const cheer = computed(() => {
 .pwc:focus-visible {
   border-color: rgb(110 231 183 / 0.35);
   outline: none;
+}
+.pwc--other {
+  cursor: default;
 }
 .pwc__bg {
   position: absolute;

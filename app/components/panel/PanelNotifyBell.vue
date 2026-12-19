@@ -91,6 +91,12 @@ async function onMarkRead(id: string) {
 
 /** Yanıt gerektirmeyen bildirime tıklayınca okundu say */
 function onItemClick(n: (typeof notifications.value)[number]) {
+  if (n.type === "quiz_invite") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo("/dashboard/quiz");
+    return;
+  }
   if (n.type === "badge" || n.type === "profile_view") {
     open.value = false;
     if (!n.read) void markRead(n.id);
@@ -267,6 +273,9 @@ const whenFull = (ms: number) =>
                 :t="n.tier || 1"
                 :size="36"
               />
+              <span v-else-if="n.type === 'quiz_invite'" class="pnb__av pnb__av--quiz">
+                <v-icon icon="mdi-head-question-outline" size="20" />
+              </span>
               <img
                 v-else-if="n.fromPhoto"
                 :src="n.fromPhoto"
@@ -290,6 +299,14 @@ const whenFull = (ms: number) =>
                 </p>
                 <p class="pnb__sug-msg">{{ n.message }}</p>
                 <small v-if="n.snippet" class="pnb__sug-snip">“{{ n.snippet }}”</small>
+              </template>
+              <template v-else-if="n.type === 'quiz_invite'">
+                <p><strong>{{ tx("panel.notify.quizInviteTitle") }}</strong></p>
+                <p>{{ tx("panel.notify.quizInviteText") }}</p>
+                <span class="pnb__quiz-cta">
+                  {{ tx("panel.notify.quizInviteCta") }}
+                  <v-icon icon="mdi-arrow-right" size="15" />
+                </span>
               </template>
               <p v-else-if="n.type === 'profile_view'">
                 <strong>{{ n.fromName }}</strong>
@@ -411,6 +428,25 @@ const whenFull = (ms: number) =>
   background: color-mix(in srgb, var(--panel-accent, #69f0ae) 8%, transparent);
 }
 
+.pnb__av--quiz {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #7c3aed, #db2777) !important;
+  color: #fff !important;
+}
+.pnb__quiz-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  width: fit-content;
+  margin: 0.45rem 0 0.3rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7c3aed, #db2777);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+}
 .pnb__badge {
   position: absolute;
   top: -0.25rem;

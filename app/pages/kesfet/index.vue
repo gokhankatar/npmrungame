@@ -12,7 +12,7 @@ import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
 import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
-import DiscoverQuizzes from "~/components/discover/DiscoverQuizzes.vue";
+import DiscoverActivities from "~/components/discover/DiscoverActivities.vue";
 import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";
 import {
   DISCOVER_FEED_PREVIEW,
@@ -734,7 +734,7 @@ async function onModAction(
           </ol>
         </section>
 
-        <DiscoverQuizzes />
+        <DiscoverActivities />
 
         <section
           v-if="richBoard.length"

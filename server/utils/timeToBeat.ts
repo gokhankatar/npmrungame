@@ -17,7 +17,7 @@
  *   igdb_ttb/{igdbId}         { v, igdbId, name, ttb, ttbFrom, modes, genres, fetchedAt }
  *   igdb_steam_map/{appId}    { igdbId (0: eşleşme yok), fetchedAt }
  */
-import { normName as normNameLocal, type GameKind, type TtbTimes } from "~/utils/completion";
+import { normName as normNameLocal, TTB_MIN_SAMPLES, type GameKind, type TtbTimes } from "~/utils/completion";
 export { normName } from "~/utils/completion";
 import { cacheGet, cacheSet } from "./cache";
 import { firestoreAdminConfigured, fsBatchGet, fsCommitChunked, type WriteOp } from "./firestoreAdmin";
@@ -64,7 +64,7 @@ export type StoredMap = { igdbId: number; fetchedAt: number };
 /* ---- IGDB sırası: aynı anda tek istek, aralarında bekleme ---- */
 let queue: Promise<unknown> = Promise.resolve();
 let lastAt = 0;
-function igdbQueued<T>(endpoint: string, body: string): Promise<T> {
+export function igdbQueued<T>(endpoint: string, body: string): Promise<T> {
   const run = queue.then(async () => {
     const wait = lastAt + GAP_MS - Date.now();
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
@@ -202,10 +202,28 @@ export function kindOf(g: { game_modes?: number[]; genres?: number[] } | undefin
   return ttb?.main ? "story" : "unknown";
 }
 
+/**
+ * Elle girilen süreler (saat), IGDB kimliğiyle: IGDB'de süresi olmayan ya da bozuk olan oyunlar.
+ * Kaynak: HowLongToBeat.
+ */
+const MANUAL_TTB: Record<number, [main: number, extra: number, full: number]> = {
+  125642: [35.5, 53, 81.5], // Path of Exile 2 (IGDB: 4 / 48.7 / 8)
+};
+/** Finali olmayan oyunlar: HowLongToBeat'in oynama biçimine göre ortalamaları (saat) */
+const MANUAL_MODES: Record<number, [solo: number, coop: number, versus: number]> = {
+  185258: [106, 129, 156], // ARC Raiders
+};
+function manualTtb(igdbId: number): TtbTimes | null {
+  const x = MANUAL_MODES[igdbId];
+  if (x) return { main: x[0], extra: x[1], full: x[2], count: TTB_MIN_SAMPLES, updatedAt: null, manual: true, modes: true };
+  const m = MANUAL_TTB[igdbId];
+  return m ? { main: m[0], extra: m[1], full: m[2], count: TTB_MIN_SAMPLES, updatedAt: null, manual: true } : null;
+}
+
 const toFacts = (s: StoredFacts): GameFacts => ({
   igdbId: s.igdbId,
   name: s.name,
-  ttb: s.ttb,
+  ttb: manualTtb(s.igdbId) || s.ttb,
   kind: s.name ? kindOf({ game_modes: s.modes, genres: s.genres }, s.ttb) : "unknown",
 });
 

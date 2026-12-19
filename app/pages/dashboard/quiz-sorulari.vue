@@ -1,7 +1,11 @@
 <script setup lang="ts">
 /** Site sahibi: quiz üretir, soruları onaylar, kartları gizler ya da siler, puanları görür. */
+import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
+import QuizApproveAll from "~/components/quiz/QuizApproveAll.vue";
+import { useQuizApproveAll } from "~/composables/useQuizApproveAll";
+import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import { isChannelOwner } from "~/utils/channelOwnerGames";
 import {
   openLevels,
@@ -12,6 +16,7 @@ import {
   type QuizScoreRow,
   type QuizSource,
 } from "~/utils/quiz";
+import { QUIZ_CATEGORIES, QUIZ_MEDIA, quizKind, type QuizKind } from "~/utils/quizMedia";
 import store from "~/store/store";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
@@ -137,6 +142,24 @@ const setStatus = (key: string, action: "approve" | "reject", ids: string[]) =>
     await loadGames();
   });
 
+/* ---- Toplu onay: her quiz bitince listedeki sayıları yerinde güncelle, sonunda tazele ---- */
+const { state: bulk } = useQuizApproveAll();
+const waiting = computed(() => games.value.filter((g) => g.pending > 0 && !g.hidden));
+watch(
+  () => bulk.done.length,
+  () => {
+    const d = bulk.done[0];
+    const g = d && games.value.find((x) => x.appId === d.appId);
+    if (g) Object.assign(g, { pending: 0, approved: d.approved });
+  }
+);
+watch(
+  () => bulk.running,
+  (on) => {
+    if (!on) void loadGames().catch(() => {});
+  }
+);
+
 /* ---- Kart görünürlüğü ve silme ---- */
 const asking = ref(0);
 const stateOf = (g: Game) => (g.hidden ? "Gizli" : playable(g) ? "Yayında" : g.pending ? "Onayını bekliyor" : "Soru yetersiz");
@@ -158,9 +181,34 @@ const GAME_FILTERS: { id: GameFilter; label: string; icon: string; tone?: string
   { id: "hidden", label: "Gizli", icon: "mdi-eye-off-outline", tone: "slate", test: (g) => g.hidden },
 ];
 const gameFilter = ref<GameFilter>("all");
-const filterCount = (id: GameFilter) => games.value.filter(GAME_FILTERS.find((x) => x.id === id)!.test).length;
+/** Oyun / film / dizi: hem listede hem üretimde geçerli */
+const kind = ref<QuizKind>("game");
+const KINDS: { id: QuizKind; label: string; icon: string }[] = [
+  { id: "game", label: "Oyunlar", icon: "mdi-controller-classic" },
+  { id: "film", label: "Filmler", icon: "mdi-movie-open" },
+  { id: "series", label: "Diziler", icon: "mdi-television-classic" },
+];
+const kindGames = computed(() => games.value.filter((g) => quizKind(g.appId) === kind.value));
+const filterCount = (id: GameFilter) => kindGames.value.filter(GAME_FILTERS.find((x) => x.id === id)!.test).length;
 const filters = computed(() => GAME_FILTERS.filter((x) => x.id === "all" || x.id === gameFilter.value || filterCount(x.id) > 0));
-const shownGames = computed(() => games.value.filter(GAME_FILTERS.find((x) => x.id === gameFilter.value)!.test));
+const gameTerm = ref("");
+/** Onay bekleyenler üstte; aralarında en son üretilen önce */
+const shownGames = computed(() =>
+  kindGames.value
+    .filter(GAME_FILTERS.find((x) => x.id === gameFilter.value)!.test)
+    .filter((g) => g.name.toLocaleLowerCase("tr").includes(gameTerm.value.trim().toLocaleLowerCase("tr")))
+    .sort((a, b) => Number(b.pending > 0) - Number(a.pending > 0) || (a.pending > 0 ? b.generatedAtMs - a.generatedAtMs : 0))
+);
+const kindWaiting = (k: QuizKind) => waiting.value.filter((g) => quizKind(g.appId) === k).length;
+
+const { page: gPage, pageSize: gSize, pageCount: gPages, paginatedItems: gItems, totalCount: gTotal } = usePanelListPagination(shownGames, 12);
+const gamesTop = ref<HTMLElement | null>(null);
+watch([kind, gameFilter, gameTerm], () => (gPage.value = 1));
+watch(kind, () => (gameTerm.value = ""));
+watch(gPage, async () => {
+  await nextTick();
+  gamesTop.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+});
 
 const setVisible = (g: Game) =>
   run(`hide:${g.appId}`, async () => {
@@ -300,7 +348,7 @@ watch(term, (v) => {
   const no = ++searchNo;
   const q = v.trim();
   searchFailed.value = false;
-  if (q.length < 2) {
+  if (q.length < 2 || kind.value !== "game") {
     found.value = null;
     searching.value = false;
     return;
@@ -317,7 +365,24 @@ watch(term, (v) => {
     }
   }, 350);
 });
-const options = computed(() => found.value || suggested.value);
+/** Film ve dizi hazır listeden seçilir, kategoriye göre süzülür; Steam araması yalnızca oyun içindir */
+const cat = ref("");
+watch(kind, () => {
+  cat.value = "";
+  term.value = "";
+  gameFilter.value = "all";
+});
+const cats = computed(() => (kind.value === "game" ? [] : QUIZ_CATEGORIES[kind.value]));
+const options = computed<Pick[]>(() =>
+  kind.value === "game"
+    ? found.value || suggested.value
+    : QUIZ_MEDIA.filter((m) => quizKind(m.id) === kind.value && (!cat.value || m.cat === cat.value) && m.name.toLocaleLowerCase("tr").includes(term.value.trim().toLocaleLowerCase("tr")))
+        .map((m) => ({ appId: m.id, name: m.name, header: "", poster: m.poster }))
+        .sort((a, b) => Number(hasQuiz(a.appId)) - Number(hasQuiz(b.appId)))
+);
+
+const { page: oPage, pageSize: oSize, pageCount: oPages, paginatedItems: oItems, totalCount: oTotal } = usePanelListPagination(options, 24);
+watch([kind, cat, term], () => (oPage.value = 1));
 
 onBeforeUnmount(() => {
   left = true;
@@ -334,10 +399,16 @@ onMounted(async () => {
 <template>
   <div class="qa">
     <PanelPageTitle text="Quiz yönetimi" />
-    <div class="qa__views">
+    <div class="qa__views qa__nav">
       <button type="button" class="qa__tab" :aria-pressed="view === 'questions'" @click="view = 'questions'"><v-icon icon="mdi-cards-outline" size="17" /> Quizler</button>
       <button type="button" class="qa__tab" :aria-pressed="view === 'add'" @click="view = 'add'"><v-icon icon="mdi-creation" size="17" /> Yeni quiz üret</button>
       <button type="button" class="qa__tab" :aria-pressed="view === 'results'" @click="openResults"><v-icon icon="mdi-podium" size="17" /> Kim kaç puan aldı</button>
+    </div>
+
+    <QuizApproveAll v-if="view === 'questions' && !current && !loading" :items="waiting" />
+
+    <div v-if="view !== 'results' && !(view === 'questions' && current)" class="qa__views qa__kinds" role="group" aria-label="Quiz türü">
+      <button v-for="k in KINDS" :key="k.id" type="button" class="qa__tab" :aria-pressed="kind === k.id" @click="kind = k.id"><v-icon :icon="k.icon" size="17" /> {{ k.label }}<b v-if="kindWaiting(k.id)" class="qa__wait" :title="`${kindWaiting(k.id)} quiz onayını bekliyor`">{{ kindWaiting(k.id) }}</b></button>
     </div>
 
     <section v-if="view === 'results'">
@@ -356,7 +427,7 @@ onMounted(async () => {
               <PanelUserAvatar :src="p.photo" :name="p.name" :size="40" />
               <span class="qa__who">
                 {{ p.name }}
-                <small>{{ p.rows.length }} quiz · {{ p.games }} oyun · son {{ when(p.lastMs) }}</small>
+                <small>{{ p.rows.length }} quiz · {{ p.games }} farklı konu · son {{ when(p.lastMs) }}</small>
               </span>
               <span class="qa__pts"><strong>{{ p.points }}</strong><small>toplam puan</small></span>
               <v-icon icon="mdi-chevron-down" size="22" class="qa__chev" />
@@ -386,9 +457,9 @@ onMounted(async () => {
 
       <div v-if="jobs.length" class="qa__jobs" aria-live="polite">
         <div class="qa__jobsum">
-          <span><strong>{{ jobsDone }}/{{ jobs.length }}</strong> oyun bitti</span>
+          <span><strong>{{ jobsDone }}/{{ jobs.length }}</strong> quiz bitti</span>
           <span><strong>{{ jobsAdded }}</strong> soru hazır</span>
-          <small v-if="running">Her oyun yaklaşık {{ EST_SEC }} saniye sürüyor. Bitene kadar bu sayfada kal.</small>
+          <small v-if="running">Her quiz yaklaşık {{ EST_SEC }} saniye sürüyor. Bitene kadar bu sayfada kal.</small>
         </div>
         <ul>
           <li v-for="j in jobs" :key="j.appId" :class="`qa__job--${j.state}`">
@@ -418,18 +489,22 @@ onMounted(async () => {
       </div>
 
       <template v-if="!running">
-        <p class="qa__lead">En fazla {{ PICK_MAX }} oyun seç. Hazırlanan sorular sen onaylayınca yayına çıkar.</p>
+        <p class="qa__lead">En fazla {{ PICK_MAX }} {{ kind === "game" ? "oyun" : kind === "film" ? "film" : "dizi" }} seç. Hazırlanan sorular sen onaylayınca yayına çıkar.</p>
         <label class="qa__search">
           <v-icon icon="mdi-magnify" size="20" />
-          <input v-model="term" type="search" placeholder="Steam'de oyun ara" aria-label="Steam'de oyun ara" autocomplete="off" />
+          <input v-model="term" type="search" :placeholder="kind === 'game' ? 'Steam\'de oyun ara' : 'Listede ara'" :aria-label="kind === 'game' ? 'Steam\'de oyun ara' : 'Listede ara'" autocomplete="off" />
           <v-progress-circular v-if="searching" indeterminate size="18" width="2" />
         </label>
-        <h2 class="qa__h">{{ found ? "Arama sonuçları" : "Sitede en çok oynananlardan öneriler" }}</h2>
+        <div v-if="cats.length" class="qa__bar" role="group" aria-label="Kategori">
+          <button type="button" class="qa__tab" :aria-pressed="!cat" @click="cat = ''">Tümü</button>
+          <button v-for="c in cats" :key="c.key" type="button" class="qa__tab" :aria-pressed="cat === c.key" @click="cat = c.key"><v-icon :icon="c.icon" size="16" /> {{ c.name }}</button>
+        </div>
+        <h2 v-else class="qa__h">{{ found ? "Arama sonuçları" : "Sitede en çok oynananlardan öneriler" }}</h2>
         <p v-if="searchFailed" class="qa__empty">Arama yapılamadı, tekrar dene.</p>
         <p v-else-if="found && !found.length && !searching" class="qa__empty">Bu adla oyun bulunamadı. Oyunun İngilizce adını dene.</p>
         <p v-else-if="!options.length && !searching && !loading" class="qa__empty">Yeni öneri yok. Yukarıdan oyun arayabilirsin.</p>
         <ul v-else class="qa__picks">
-          <li v-for="g in options" :key="g.appId">
+          <li v-for="g in oItems" :key="g.appId">
             <button
               type="button"
               class="qa__pick"
@@ -443,6 +518,7 @@ onMounted(async () => {
             </button>
           </li>
         </ul>
+        <PanelListPagination v-if="options.length > 24" v-model="oPage" v-model:page-size="oSize" :page-count="oPages" :total-count="oTotal" :unit="kind === 'film' ? 'film' : kind === 'series' ? 'dizi' : 'oyun'" />
         <div v-if="picks.length" class="qa__tray">
           <span class="qa__tray-names">
             <button v-for="p in picks" :key="p.appId" type="button" class="qa__chip" :aria-label="`${p.name} seçimini kaldır`" @click="toggle(p)">
@@ -460,7 +536,7 @@ onMounted(async () => {
         seçilebilmesi için o seviyeden en az 2 soru gerekir.
       </p>
       <p v-if="message" class="qa__note" role="status">{{ message }}</p>
-      <div v-if="!loading && games.length" class="qa__bar" role="group" aria-label="Quiz filtresi">
+      <div v-if="!loading && kindGames.length" class="qa__bar" role="group" aria-label="Quiz filtresi">
         <button
           v-for="x in filters"
           :key="x.id"
@@ -473,14 +549,18 @@ onMounted(async () => {
           <v-icon :icon="x.icon" size="16" /> {{ x.label }} <span class="qa__fcount">{{ filterCount(x.id) }}</span>
         </button>
       </div>
-      <p v-if="!loading && games.length && !shownGames.length" class="qa__empty">Bu filtrede quiz yok.</p>
+      <label v-if="!loading && kindGames.length > 12" class="qa__search qa__search--list">
+        <v-icon icon="mdi-magnify" size="20" />
+        <input v-model="gameTerm" type="search" placeholder="Quizlerde ara" aria-label="Quizlerde ara" autocomplete="off" />
+      </label>
+      <p v-if="!loading && kindGames.length && !shownGames.length" class="qa__empty">{{ gameTerm.trim() ? `"${gameTerm.trim()}" için quiz bulunamadı.` : "Bu filtrede quiz yok." }}</p>
       <div v-if="loading" class="qa__empty"><v-progress-circular indeterminate size="28" width="3" /></div>
-      <div v-else-if="!games.length" class="qa__empty">
-        <p>Henüz quiz yok.</p>
+      <div v-else-if="!kindGames.length" class="qa__empty">
+        <p>Bu türde henüz quiz yok.</p>
         <button type="button" class="qa__btn qa__btn--ok" @click="view = 'add'"><v-icon icon="mdi-creation" size="17" /> Yeni quiz üret</button>
       </div>
-      <ul v-else class="qa__games">
-        <li v-for="g in shownGames" :key="g.appId" :class="{ 'qa__game--off': g.hidden }">
+      <ul v-else ref="gamesTop" class="qa__games">
+        <li v-for="g in gItems" :key="g.appId" :class="{ 'qa__game--off': g.hidden }">
           <img v-if="g.poster || g.header" :src="g.poster || g.header" alt="" loading="lazy" referrerpolicy="no-referrer" />
           <div class="qa__game">
             <strong>{{ g.name }}</strong>
@@ -517,6 +597,7 @@ onMounted(async () => {
           </div>
         </li>
       </ul>
+      <PanelListPagination v-if="shownGames.length > 12" v-model="gPage" v-model:page-size="gSize" :page-count="gPages" :total-count="gTotal" unit="quiz" />
     </section>
 
     <section v-else>
@@ -602,6 +683,7 @@ onMounted(async () => {
   border: 1px solid rgb(167 139 250 / 0.4);
   background: rgb(167 139 250 / 0.1);
 }
+.qa__games { scroll-margin-top: 6rem; }
 .qa__views {
   display: flex;
   flex-wrap: wrap;
@@ -878,6 +960,7 @@ onMounted(async () => {
   border-radius: 0.9rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.18));
 }
+.qa__search--list { margin: 0 0 1rem; }
 .qa__search:focus-within {
   border-color: #a78bfa;
 }
@@ -1005,6 +1088,16 @@ onMounted(async () => {
   background: rgb(167 139 250 / 0.16);
   color: #c4b5fd;
 }
+/* Üst satır sayfa sekmesi (altı çizili), alt satır içerik türü (birleşik düğme) */
+.qa__nav { gap: 0 0.4rem; border-bottom: 1px solid var(--panel-border, rgb(255 255 255 / 0.14)); }
+.qa__nav .qa__tab { min-height: 3rem; margin-bottom: -1px; border: 0; border-bottom: 3px solid transparent; border-radius: 0; font-size: 0.95rem; }
+.qa__nav .qa__tab[aria-pressed="true"] { border-bottom-color: #a78bfa; background: none; }
+.qa__kinds { display: inline-flex; gap: 0.25rem; padding: 0.3rem; border: 1px solid var(--panel-border, rgb(255 255 255 / 0.14)); border-radius: 1rem; background: var(--panel-card); }
+.qa__kinds .qa__tab { border: 0; border-radius: 0.75rem; }
+.qa__wait { min-width: 1.35rem; padding: 0.1rem 0.4rem; border-radius: 99px; background: #fbbf24; color: #1c1300; font-size: 0.72rem; font-weight: 800; line-height: 1.3; text-align: center; }
+.qa__kinds .qa__tab[aria-pressed="true"], :global(.panel-shell[data-theme="light"] .qa .qa__kinds .qa__tab[aria-pressed="true"]) { background: #34d399; color: #04150e; }
+.qa__kinds .qa__tab[aria-pressed="false"]:hover { background: rgb(148 163 184 / 0.14); }
+@media (max-width: 600px) { .qa__nav { flex-wrap: nowrap; justify-content: space-between; gap: 0; } .qa__nav .qa__tab { padding: 0 0.35rem; font-size: 0.82rem; } .qa__nav .qa__tab .v-icon { display: none; } .qa__kinds { display: flex; flex-wrap: nowrap; } .qa__kinds .qa__tab { flex: 1; min-width: 0; gap: 0.3rem; padding: 0 0.3rem; font-size: 0.85rem; } .qa__kinds .qa__tab .v-icon { display: none; } }
 .qa__btn[data-tone] {
   border-color: rgb(var(--t) / 0.4);
   background: rgb(var(--t) / 0.1);

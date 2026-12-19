@@ -3,18 +3,23 @@
  * platformlardan gelen oynama süresiyle eşleşme.
  *
  * body: {
- *   items: [{ key, id?: IGDB oyun kimliği, appId?: Steam kimliği, name }] (en fazla 60)
+ *   items: [{ key, id?: IGDB oyun kimliği, appId?: Steam kimliği, name, bare? }] (en fazla 60)
+ *          bare: kayıtta dikey kapak, yıl ya da tür yok → yanıtta IGDB'den "card" gelir
  *          IGDB kimliği yoksa (Steam'den eklenen oyun) Steam kimliğinden eşlenir; yanıt satırı "key" ile döner
  *   steam?: [{ appId, min, last? }]                                       (en fazla 400; Steam'de oynananlar)
  *   named?: [{ platform: "psn" | "xbox" | "epic" | "nintendo", name, min: number | null, got?, total?, last? }]  (en fazla 600)
  *   last: platformun bildirdiği son oynama zamanı (ms)
  * }
+ *   player?: oyuncu uid'i. Yalnızca kanal sahibi kullanabilir (yönetim > oyuncu detayı); PSN/Xbox/Epic/Nintendo
+ *          süreleri istemciden değil, o oyuncunun sunucudaki kayıtlarından gelir.
  * Değerlendirme (evaluateCompletion) istemcide yapılır: Steam başarımları orada eklenir.
  */
 import { requireUser, rateLimit } from "../../utils/companionHttp";
-import { gameFacts, normName, steamToIgdb, type GameFacts } from "../../utils/timeToBeat";
+import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { fsGet, fsList } from "../../utils/firestoreAdmin";
+import { gameFacts, igdbCardGames, normName, steamToIgdb, type GameFacts } from "../../utils/timeToBeat";
 
-type Item = { key: string; id: number; appId: number; name: string };
+type Item = { key: string; id: number; appId: number; name: string; bare: boolean };
 type SteamRow = { appId: number; min: number; last: number | null };
 type Named = "psn" | "xbox" | "epic" | "nintendo";
 const NAMED: Named[] = ["psn", "xbox", "epic", "nintendo"];
@@ -32,6 +37,8 @@ export type ProgressRow = {
   key: string;
   id: number;
   facts: GameFacts | null;
+  /** Yalnızca "bare" oyunlarda: kartın eksik kapağı, çıkış tarihi ve türleri */
+  card?: { cover: string | null; released: string | null; genres: { name: string; slug?: string }[] };
   sources: ProgressSource[];
 };
 
@@ -42,11 +49,50 @@ const stamp = (v: unknown) => {
 };
 const int = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : null);
 
+/**
+ * Başka bir oyuncunun süreleri: takip cron'unun son ölçümü (Steam/PSN/Xbox) + Connector kayıtları.
+ * Steam ölçümü gerekli: kütüphane listesi Aile Paylaşımı ile oynanan oyunları içermiyor.
+ */
+async function playerRows(player: string): Promise<{ steam: SteamRow[]; named: NamedRow[] }> {
+  const imports = async (platform: "epic" | "nintendo"): Promise<NamedRow[]> =>
+    (await fsList(`user_platform_games/${player}/${platform}`, ["title", "playtimeSeconds", "lastPlayedDate", "achievements"])).map(
+      ({ data: d }) => ({
+        platform,
+        name: String(d.title || ""),
+        min: typeof d.playtimeSeconds === "number" ? Math.round(d.playtimeSeconds / 60) : null,
+        got: int(d.achievements?.unlocked) ?? undefined,
+        total: int(d.achievements?.total) ?? undefined,
+        last: stamp(Date.parse(String(d.lastPlayedDate || ""))),
+      })
+    );
+  // Bir kaynak okunamazsa diğerleri yine gösterilsin
+  const [scan, epic, nintendo] = await Promise.all([
+    fsGet(`discover_scan_state/${player}`).catch(() => null),
+    imports("epic").catch(() => []),
+    imports("nintendo").catch(() => []),
+  ]);
+  const snap = (scan?.track?.snap || {}) as Record<string, number>;
+  const consoles: NamedRow[] = Object.entries(snap).flatMap(([k, min]) => {
+    const m = k.match(/^(psn|xbox):(.+)$/);
+    return m ? [{ platform: m[1] as Named, name: m[2]!.replace(/_/g, " "), min: int(min), last: null }] : [];
+  });
+  const steam: SteamRow[] = Object.entries(snap).flatMap(([k, min]) => {
+    const appId = Number(k.match(/^steam:(\d+)$/)?.[1] || 0);
+    return appId ? [{ appId, min: int(min) ?? 0, last: null }] : [];
+  });
+  return { steam, named: [...consoles, ...epic, ...nintendo].filter((x) => x.name) };
+}
+
 export default defineEventHandler(async (event) => {
   const uid = await requireUser(event);
   rateLimit(`progress:${uid}`, 20, 60_000);
   setHeader(event, "Cache-Control", "private, no-store");
   const body = (await readBody(event)) || {};
+
+  const player = String(body.player || "").trim();
+  if (player && (!isChannelOwner(uid) || !/^[\w-]{1,128}$/.test(player))) {
+    throw createError({ statusCode: 403, statusMessage: "Yetkisiz" });
+  }
 
   const items: Item[] = (Array.isArray(body.items) ? body.items : [])
     .slice(0, 60)
@@ -55,13 +101,14 @@ export default defineEventHandler(async (event) => {
       id: int(x?.id) || 0,
       appId: int(x?.appId) || 0,
       name: String(x?.name || "").slice(0, 200),
+      bare: x?.bare === true,
     }))
     .filter((x: Item) => x.key && (x.id > 0 || x.appId > 0));
   const steam: SteamRow[] = (Array.isArray(body.steam) ? body.steam : [])
     .slice(0, 400)
     .map((x: any) => ({ appId: int(x?.appId) || 0, min: int(x?.min) ?? 0, last: stamp(x?.last) }))
     .filter((x: SteamRow) => x.appId > 0);
-  const named: NamedRow[] = (Array.isArray(body.named) ? body.named : [])
+  const own: NamedRow[] = (Array.isArray(body.named) ? body.named : [])
     .slice(0, 600)
     .filter((x: any) => NAMED.includes(x?.platform))
     .map((x: any) => ({
@@ -74,10 +121,20 @@ export default defineEventHandler(async (event) => {
     }))
     .filter((x: NamedRow) => x.name);
   if (!items.length) return { rows: [] as ProgressRow[] };
+  let named = own;
+  if (player) {
+    const rows = await playerRows(player);
+    named = rows.named;
+    const known = new Set(steam.map((s) => s.appId));
+    steam.push(...rows.steam.filter((s) => !known.has(s.appId)));
+  }
 
   const steamMap = await steamToIgdb([...steam.map((s) => s.appId), ...items.map((i) => i.appId)]);
   for (const it of items) if (!it.id && it.appId) it.id = steamMap.get(it.appId) || 0;
-  const facts = await gameFacts(items.map((i) => i.id).filter((id) => id > 0));
+  const [facts, cards] = await Promise.all([
+    gameFacts(items.map((i) => i.id).filter((id) => id > 0)),
+    igdbCardGames(items.filter((i) => i.bare && i.id > 0).map((i) => i.id).slice(0, 50)),
+  ]);
 
   const byName = new Map<string, NamedRow[]>();
   for (const n of named) {
@@ -104,7 +161,15 @@ export default defineEventHandler(async (event) => {
         });
       }
     }
-    return { key: it.key, id: it.id, facts: f, sources };
+    const c = it.bare ? cards.get(it.id) : null;
+    const card = c
+      ? {
+          cover: c.cover_image || null,
+          released: c.released || null,
+          genres: (c.genres || []).map((g: any) => ({ name: String(g.name || ""), slug: g.slug })),
+        }
+      : undefined;
+    return { key: it.key, id: it.id, facts: f, sources, card };
   });
   return { rows };
 });

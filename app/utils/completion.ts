@@ -18,6 +18,10 @@ export type TtbTimes = {
   count: number;
   /** IGDB verisinin son güncellenmesi (ms) */
   updatedAt: number | null;
+  /** Elle girilmiş süre (IGDB'de yok ya da bozuk) */
+  manual?: boolean;
+  /** Finali olmayan oyun: main/extra/full yerine solo / co-op / rekabetçi ortalama oynama süresi */
+  modes?: boolean;
 };
 
 /** story: hikâyeli · endless: tek bir bitiş ölçütü olmayan (çok oyunculu, servis, sandbox) · unknown */
@@ -76,6 +80,23 @@ export const ttbReliable = (t: TtbTimes | null | undefined): t is TtbTimes =>
 /** Gösterilebilir: en az bir bildirim ve ana hikâye süresi var (az örnekliyse uyarıyla) */
 export const ttbUsable = (t: TtbTimes | null | undefined): t is TtbTimes =>
   !!t && (t.main || 0) > 0 && t.count >= 1;
+
+/**
+ * Ekranda gösterilecek oranlar. Süresiz oyunlarda yalnızca elle girilmiş süre varsa gösterilir.
+ * result.ratios süresiz oyunda BİLEREK boş kalır: otomatik "Bitirdiklerim" ekleme onu kullanıyor,
+ * çok oynanan servis oyunları bitmiş sayılmasın.
+ */
+export function displayRatios(
+  r: CompletionResult,
+  ttb: TtbTimes | null,
+  minutes: number | null
+): CompletionResult["ratios"] | null {
+  if (!ttbUsable(ttb)) return null;
+  if (!r.endless) return r.ratios;
+  if (!ttb.manual || minutes == null) return null;
+  const of = (ref: number | null) => (ref ? minutes / 60 / ref : null);
+  return { main: of(ttb.main), extra: of(ttb.extra), full: of(ttb.full) };
+}
 
 export function evaluateCompletion(i: CompletionInput): CompletionResult {
   const hours = i.minutes == null ? null : Math.max(0, i.minutes) / 60;

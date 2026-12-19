@@ -87,6 +87,7 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   if (!n.read && !canRespond(n)) void readOne(n.id);
   if (t?.closest("a")) return;
   if (n.type === "badge") void navigateTo("/dashboard/rozetler");
+  else if (n.type === "quiz_invite") void navigateTo("/dashboard/quiz");
   else if (n.type === "profile_view" || n.type === "friend_accepted") void navigateTo(`/oyuncu/${n.fromUid}`);
 }
 
@@ -227,6 +228,8 @@ function notifText(n: (typeof notifications.value)[number]) {
       return tx("panel.notify.friendLiveShort");
     case "badge":
       return tx("panel.notify.badgeEarned");
+    case "quiz_invite":
+      return tx("panel.notify.quizInviteText");
     case "profile_view":
       return tx("panel.notify.profileView");
     case "suggestion_reply":
@@ -409,6 +412,9 @@ onMounted(() => {
           >
             <BadgeMedal :id="n.badgeId" :t="n.tier || 1" :size="40" />
           </NuxtLink>
+          <span v-else-if="n.type === 'quiz_invite'" class="ncenter__av ncenter__av--quiz">
+            <v-icon icon="mdi-head-question-outline" size="22" />
+          </span>
           <img
             v-else-if="n.fromPhoto"
             :src="n.fromPhoto"
@@ -423,7 +429,7 @@ onMounted(() => {
         <div class="ncenter__body">
           <div class="ncenter__row">
             <p>
-              <strong>{{ n.fromName }}</strong>
+              <strong>{{ n.type === "quiz_invite" ? tx("panel.notify.quizInviteTitle") : n.fromName }}</strong>
               <span class="ncenter__txt">{{ notifText(n) }}</span>
               <em v-if="n.isTest"> (test)</em>
             </p>
@@ -516,6 +522,12 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.ncenter__av--quiz {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #7c3aed, #db2777) !important;
+  color: #fff !important;
+}
 .ncenter {
   width: 100%;
   max-width: 64rem;
@@ -1013,8 +1025,8 @@ onMounted(() => {
     grid-template-columns: 1.2rem 2.4rem minmax(0, 1fr);
     gap: 0.6rem;
   }
-  .ncenter__av-wrap,
-  .ncenter__av {
+  .ncenter__item .ncenter__av-wrap,
+  .ncenter__item .ncenter__av {
     width: 2.4rem;
     height: 2.4rem;
   }
