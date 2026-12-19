@@ -63,6 +63,8 @@ export type QuizGameCard = {
   hours: number;
   /** Son 2 haftada oynadı */
   recent: boolean;
+  /** Sorularının son üretildiği an (ms); en yeni quiz listede önce gelir */
+  at?: number;
   state: QuizState;
   /** Çözebileceği zorluklar (yeterli, görmediği soru olanlar) */
   open: QuizLevel[];
@@ -81,6 +83,9 @@ export const cardLevel = (g: QuizGameCard, wanted: QuizLevel): QuizLevel =>
 
 /** Keşfet'te ziyaretçiye gösterilen liste */
 export type QuizFeatured = { total: number; games: QuizGameCard[] };
+
+/** En son üretilen önce */
+export const newestFirst = (a: { at?: number }, b: { at?: number }) => (b.at || 0) - (a.at || 0);
 
 export type QuizMe = {
   points: number;

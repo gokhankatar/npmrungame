@@ -1,14 +1,17 @@
 <script setup lang="ts">
-export type PanelSortMode = "added" | "release-new" | "release-old" | "meta";
+export type PanelSortMode = "finished" | "added" | "release-new" | "release-old" | "meta";
 
 const props = withDefaults(
   defineProps<{
     modelValue?: PanelSortMode;
     showMeta?: boolean;
+    /** Bitirilen oyun listelerinde "En son bitirilen" */
+    showFinished?: boolean;
   }>(),
   {
     modelValue: "added",
     showMeta: true,
+    showFinished: false,
   }
 );
 
@@ -22,6 +25,12 @@ const options: {
   hint: string;
   icon: string;
 }[] = [
+  {
+    value: "finished",
+    title: "En son bitirilen",
+    hint: "Son bitirdiğin oyun önce",
+    icon: "mdi-trophy-outline",
+  },
   {
     value: "added",
     title: "En son eklenen",
@@ -49,7 +58,7 @@ const options: {
 ];
 
 const visibleOptions = computed(() =>
-  options.filter((o) => props.showMeta || o.value !== "meta")
+  options.filter((o) => (props.showMeta || o.value !== "meta") && (props.showFinished || o.value !== "finished"))
 );
 
 const current = computed(
@@ -258,27 +267,27 @@ function pick(mode: PanelSortMode) {
 }
 
 /* Açık tema */
-:global(.v-theme--light) .panel-sort__menu {
+.v-theme--light .panel-sort__menu {
   border-color: rgb(15 23 42 / 0.1);
   background: rgb(255 255 255 / 0.98);
   box-shadow: 0 18px 40px rgb(15 23 42 / 0.14);
 }
-:global(.v-theme--light) .panel-sort__item {
+.v-theme--light .panel-sort__item {
   color: #0f172a;
 }
-:global(.v-theme--light) .panel-sort__item:hover {
+.v-theme--light .panel-sort__item:hover {
   background: rgb(15 23 42 / 0.05);
 }
-:global(.v-theme--light) .panel-sort__item-icon {
+.v-theme--light .panel-sort__item-icon {
   background: rgb(15 23 42 / 0.06);
   color: #334155;
 }
-:global(.v-theme--light) .panel-sort__head {
+.v-theme--light .panel-sort__head {
   color: #64748b;
 }
-:global(.v-theme--light) .panel-sort__item--active .panel-sort__item-title,
-:global(.v-theme--light) .panel-sort__item--active .panel-sort__item-icon,
-:global(.v-theme--light) .panel-sort__check {
+.v-theme--light .panel-sort__item--active .panel-sort__item-title,
+.v-theme--light .panel-sort__item--active .panel-sort__item-icon,
+.v-theme--light .panel-sort__check {
   color: #15803d;
 }
 </style>

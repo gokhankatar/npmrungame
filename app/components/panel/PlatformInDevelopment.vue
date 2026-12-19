@@ -308,11 +308,11 @@ const { tx } = useAppLocale();
   animation-delay: 0.36s;
 }
 
-:global(.panel-shell[data-theme="light"]) .pwip-card__title {
+.panel-shell[data-theme="light"] .pwip-card__title {
   color: #0f172a;
 }
 
-:global(.panel-shell[data-theme="light"]) .pwip-card__badge {
+.panel-shell[data-theme="light"] .pwip-card__badge {
   color: #b91c1c;
 }
 

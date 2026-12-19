@@ -2,7 +2,9 @@
 /**
  * "Şu an oynadıklarım" için tam genişlik kart: kapak + bitirme süresi oranları + aksiyonlar.
  */
+import Friend_Hours from "~/components/common/Friend_Hours.vue";
 import Game_Progress from "~/components/common/Game_Progress.vue";
+import type { FriendHoursRow } from "~/utils/friendStatus";
 import { lacksPoster, type GameProgress } from "~/composables/useGameProgress";
 import {
   formatGameYearAndGenres,
@@ -22,6 +24,8 @@ const props = defineProps<{
   completed?: boolean;
   /** Yönetimde başka bir oyuncunun oyunu: işlem düğmesi ve "sen" dili yok */
   other?: boolean;
+  /** Bu oyunu oynayan arkadaşlar */
+  friends?: FriendHoursRow[];
 }>();
 const emit = defineEmits<{
   open: [item: any];
@@ -166,6 +170,7 @@ const cheer = computed(() => {
         <div class="pwc__titles">
           <h3 class="pwc__name">{{ item.name }}</h3>
           <p v-if="meta" class="pwc__meta">{{ meta }}</p>
+          <Friend_Hours v-if="friends?.length" :rows="friends" />
         </div>
         <div v-if="!other" class="pwc__actions" @click.stop>
           <button type="button" class="pwc__btn" @click="emit('notes', item)">

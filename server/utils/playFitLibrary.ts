@@ -31,6 +31,8 @@ type Raw = {
   got: number;
   total: number | null;
   allAch?: boolean;
+  /** Son dönemde günde ortalama dakika */
+  perDay?: number;
 };
 
 const num = (v: unknown) => (Number(v) > 0 ? Number(v) : 0);
@@ -42,23 +44,37 @@ function isoMinutes(raw: unknown) {
 }
 
 /** Yenilenen oturum anahtarı hemen kaydedilir: yenileme eskisini geçersiz kılabiliyor */
-async function saveTokens(uid: string, patch: Record<string, unknown>) {
+export async function saveTokens(uid: string, patch: Record<string, unknown>) {
   const mask = Object.keys(patch);
   if (!mask.length) return;
   await fsCommit([{ type: "set", path: `registered_users/${uid}`, data: patch, updateMask: mask, mustExist: true }]);
 }
 
 async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
-  const [owned, scan] = await Promise.all([
+  const [owned, recent, scan, track] = await Promise.all([
     steamGet<{ response?: { games?: { appid: number; name?: string; playtime_forever?: number }[] } }>(
       "/IPlayerService/GetOwnedGames/v0001/",
       { steamid: steamId, include_appinfo: 1, include_played_free_games: 1 }
     ),
+    // Son 14 günün süresi (Aile Paylaşımı dahil)
+    steamGet<{ response?: { games?: { appid: number; playtime_2weeks?: number }[] } }>(
+      "/IPlayerService/GetRecentlyPlayedGames/v0001/",
+      { steamid: steamId }
+    ).catch(() => null),
     // Oyun başına [dakika, açılan başarım, tamamı mı]: puan cron'u zaten tarıyor
     fsGet(`rank_scan_state/${uid}`).catch(() => null),
+    fsGet(`discover_scan_state/${uid}`).catch(() => null),
   ]);
   const ach = (scan?.steam || {}) as Record<string, [number, number, number]>;
-  return (owned.response?.games || []).map((g) => {
+  const games = owned.response?.games || [];
+  const twoWeeks = new Map((recent?.response?.games || []).map((g) => [g.appid, num(g.playtime_2weeks)]));
+  // Aile Paylaşımı ile oynananlar kütüphane listesinde yok: takip cron'unun ölçümünden gelir
+  const known = new Set(games.map((g) => g.appid));
+  for (const [k, min] of Object.entries((track?.track?.snap || {}) as Record<string, number>)) {
+    const id = Number(k.match(/^steam:(\d+)$/)?.[1] || 0);
+    if (id && !known.has(id)) games.push({ appid: id, name: `steam_${id}`, playtime_forever: num(min) });
+  }
+  return games.map((g) => {
     const a = ach[String(g.appid)];
     const all = !!a?.[2];
     return {
@@ -66,6 +82,7 @@ async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
       appId: g.appid,
       name: String(g.name || ""),
       minutes: num(g.playtime_forever),
+      perDay: (twoWeeks.get(g.appid) || 0) / 14,
       got: num(a?.[1]),
       total: all ? num(a![1]) : null,
       allAch: all,
@@ -111,7 +128,12 @@ async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
       const res = await fetchPsnPlayed(tokens, { limit: 200, offset });
       adopt(res.refreshed);
       const page = res.data?.titles || [];
-      for (const t of page) row(t.name).minutes += isoMinutes(t.playDuration);
+      for (const t of page) {
+        const r = row(t.name);
+        const min = isoMinutes(t.playDuration);
+        r.minutes += min;
+        r.perDay = num(r.perDay) + perDay(min, t.firstPlayedDateTime, t.lastPlayedDateTime);
+      }
       if (page.length < 200) break;
     }
     return [...byName.values()];
@@ -148,7 +170,7 @@ async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
 }
 
 async function connectorRows(uid: string, platform: "epic" | "nintendo"): Promise<Raw[]> {
-  const docs = await fsList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements"]);
+  const docs = await fsList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements", "firstPlayedAt", "lastPlayedAt"]);
   return docs
     .map(({ data: d }) => {
       const total = num(d.achievements?.total) || null;
@@ -157,6 +179,7 @@ async function connectorRows(uid: string, platform: "epic" | "nintendo"): Promis
         platform,
         name: String(d.title || "").trim(),
         minutes: num(d.playtimeSeconds) / 60,
+        perDay: perDay(num(d.playtimeSeconds) / 60, d.firstPlayedAt, d.lastPlayedAt),
         got,
         total,
         allAch: !!total && got >= total,
@@ -261,11 +284,29 @@ export async function controllerSupport(appId: number | null): Promise<FitContro
 
 /* ------------------------------------------------------------------ kütüphane */
 
-export type FitLibrary = { plays: FitPlay[]; missing: string[] };
+export type FitLibrary = { plays: FitPlay[]; missing: string[]; /** Günde ortalama oynadığı saat; ölçülemiyorsa null */ daily: number | null };
+/** Günlük ortalama bu kadar günden hesaplanır (Steam yalnızca son 14 günü verir) */
+const DAILY_DAYS = 60;
+const DAY_MS = 86_400_000;
+const msOf = (v: unknown) => (typeof v === "number" ? v : Date.parse(String(v || ""))) || 0;
+/** Oyunun ilk–son oynanma arasına eşit yayıldığı varsayımıyla, son DAILY_DAYS güne düşen dakika / gün */
+export function perDay(minutes: number, first: unknown, last: unknown, now = Date.now()) {
+  const l = Math.min(now, msOf(last));
+  const f = msOf(first);
+  const from = now - DAILY_DAYS * DAY_MS;
+  if (!f || l < from || f > l) return 0;
+  const share = f >= from ? 1 : (l - from) / (l - f);
+  return (minutes * share) / DAILY_DAYS;
+}
+/** Günde 10 dakikadan az ya da ölçüm yoksa tempo gösterilmez */
+function dailyHours(rows: Raw[]) {
+  const min = rows.reduce((s, r) => s + num(r.perDay), 0);
+  return min < 10 ? null : Math.min(14, Math.round(min / 6) / 10);
+}
 const steamIdOf = (id: unknown) => Number(String(id ?? "").match(/^steam_(\d+)$/)?.[1] || 0);
 
 export async function fitLibrary(uid: string): Promise<FitLibrary> {
-  const cacheKey = `playfit:lib:v1:${uid}`;
+  const cacheKey = `playfit:lib:v4:${uid}`;
   const hit = await cacheGet<FitLibrary>(cacheKey).catch(() => null);
   if (hit) return hit;
 
@@ -328,7 +369,10 @@ export async function fitLibrary(uid: string): Promise<FitLibrary> {
       allAch: false,
       declared: declared.has(id),
       consoleMinutes: 0,
+      refs: {},
     };
+    if (r.platform === "steam") m.refs!.steam ??= r.appId;
+    else if (r.platform === "psn" || r.platform === "xbox") m.refs![r.platform] ??= r.name;
     m.minutes += r.minutes;
     if (r.platform === "psn" || r.platform === "nintendo" || r.platform === "xbox") m.consoleMinutes += r.minutes;
     if (r.got > m.got || m.total == null) {
@@ -345,7 +389,7 @@ export async function fitLibrary(uid: string): Promise<FitLibrary> {
     const game = games.get(id);
     if (game) plays.push({ ...m, minutes: Math.round(m.minutes), consoleMinutes: Math.round(m.consoleMinutes), game });
   }
-  const lib = { plays, missing };
+  const lib = { plays, missing, daily: dailyHours(rows.flat()) };
   if (!missing.length) await cacheSet(cacheKey, lib, PROFILE_TTL_SEC).catch(() => {});
   return lib;
 }

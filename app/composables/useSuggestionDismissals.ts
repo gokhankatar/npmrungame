@@ -1,7 +1,7 @@
 import { arrayUnion, doc, getDoc, updateDoc } from "firebase/firestore";
 import store from "~/store/store";
 
-export type DismissalKind = "psn" | "steam" | "friend";
+export type DismissalKind = "psn" | "steam" | "friend" | "completed";
 
 /**
  * Radar önerilerinde “Kaldır”lanan öğeleri hesaba (Firestore) kaydeder.

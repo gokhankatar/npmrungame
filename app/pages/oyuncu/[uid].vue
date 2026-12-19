@@ -33,7 +33,7 @@ import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
 import { BADGES, badgesFor, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges";
 import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
-import { getGameTimestampMs } from "~/utils/gameYear";
+import { getFinishedMs } from "~/utils/gameYear";
 import {
   parseLastAchievement,
   type LastAchievement,
@@ -411,7 +411,7 @@ async function loadGames(
     if (listKey === "completed_games") {
       const snap = await getDocs(gamesCollection(firestore, uid, listKey));
       return snap.docs
-        .map((d) => ({ d, ms: getGameTimestampMs(d.data()) ?? 0 }))
+        .map((d) => ({ d, ms: getFinishedMs(d.data()) }))
         .sort((a, b) => b.ms - a.ms)
         .slice(0, max)
         .map(({ d }) => mapGame(d));

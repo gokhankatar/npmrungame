@@ -4,7 +4,7 @@ import store from "~/store/store";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { gamesCollection } from "~/utils/channelOwnerGames";
-import { getGameTimestampMs } from "~/utils/gameYear";
+import { getFinishedMs, getGameTimestampMs } from "~/utils/gameYear";
 
 type GameRow = Record<string, any> & { firestoreId: string };
 
@@ -65,7 +65,7 @@ async function load() {
     const sortedPlaying = [...current].sort((a, b) => sortMs(b) - sortMs(a));
     nowPlaying.value = sortedPlaying[0] ?? null;
 
-    const sortedCompleted = [...completed].sort((a, b) => sortMs(b) - sortMs(a));
+    const sortedCompleted = [...completed].sort((a, b) => getFinishedMs(b) - getFinishedMs(a));
     lastCompleted.value = sortedCompleted[0] ?? null;
 
     yearCount.value = yearList.length;

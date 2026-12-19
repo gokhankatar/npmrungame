@@ -17,7 +17,7 @@
  *   igdb_ttb/{igdbId}         { v, igdbId, name, ttb, ttbFrom, modes, genres, fetchedAt }
  *   igdb_steam_map/{appId}    { igdbId (0: eşleşme yok), fetchedAt }
  */
-import { normName as normNameLocal, TTB_MIN_SAMPLES, type GameKind, type TtbTimes } from "~/utils/completion";
+import { cleanTtb, normName as normNameLocal, TTB_MIN_SAMPLES, type GameKind, type TtbTimes } from "~/utils/completion";
 export { normName } from "~/utils/completion";
 import { cacheGet, cacheSet } from "./cache";
 import { firestoreAdminConfigured, fsBatchGet, fsCommitChunked, type WriteOp } from "./firestoreAdmin";
@@ -208,6 +208,7 @@ export function kindOf(g: { game_modes?: number[]; genres?: number[] } | undefin
  */
 const MANUAL_TTB: Record<number, [main: number, extra: number, full: number]> = {
   125642: [35.5, 53, 81.5], // Path of Exile 2 (IGDB: 4 / 48.7 / 8)
+  52189: [60, 80, 200], // Grand Theft Auto VI (IGDB: 837 / 3678 / 180; yeni oyun, basın ve ilk oyuncu tahminleri, Aralık 2026)
 };
 /** Finali olmayan oyunlar: HowLongToBeat'in oynama biçimine göre ortalamaları (saat) */
 const MANUAL_MODES: Record<number, [solo: number, coop: number, versus: number]> = {
@@ -220,12 +221,16 @@ function manualTtb(igdbId: number): TtbTimes | null {
   return m ? { main: m[0], extra: m[1], full: m[2], count: TTB_MIN_SAMPLES, updatedAt: null, manual: true } : null;
 }
 
-const toFacts = (s: StoredFacts): GameFacts => ({
-  igdbId: s.igdbId,
-  name: s.name,
-  ttb: manualTtb(s.igdbId) || s.ttb,
-  kind: s.name ? kindOf({ game_modes: s.modes, genres: s.genres }, s.ttb) : "unknown",
-});
+const toFacts = (s: StoredFacts): GameFacts => {
+  const manual = manualTtb(s.igdbId);
+  const clean = cleanTtb(s.ttb);
+  return {
+    igdbId: s.igdbId,
+    name: s.name,
+    ttb: manual || clean,
+    kind: s.name ? kindOf({ game_modes: s.modes, genres: s.genres }, clean || manual) : "unknown",
+  };
+};
 
 type TtbRow = { game_id: number; hastily?: number; normally?: number; completely?: number; count?: number; updated_at?: number };
 type GameRow = { id: number; name?: string; game_modes?: number[]; genres?: number[]; parent_game?: number; version_parent?: number };

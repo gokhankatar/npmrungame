@@ -114,6 +114,59 @@ const connectorMissing = computed(
 
 /* ── Tümünü senkronla (Connector açık ve güncelse) ── */
 const syncingAll = ref(false);
+
+/*
+ * Senkron sırasında kart siyah beyazdan rengine soldan sağa dolar. Connector yüzde bildirmez:
+ * hız, bu tarayıcıdaki son senkronun süresinden tahmin edilir; kart ancak günlüğe kayıt düşünce tam renklenir.
+ */
+const FILL_KEY = "npmrg.sync.sec";
+const fill = ref<Partial<Record<ConnectorSyncPlatform, number>>>({});
+const activePlat = ref<ConnectorSyncPlatform | null>(null);
+let fillTimer: ReturnType<typeof setInterval> | null = null;
+let fillStart = 0;
+
+function lastSeconds(): Partial<Record<ConnectorSyncPlatform, number>> {
+  try {
+    return JSON.parse(localStorage.getItem(FILL_KEY) || "{}") || {};
+  } catch {
+    return {};
+  }
+}
+function startFill(p: ConnectorSyncPlatform) {
+  if (activePlat.value === p) return;
+  if (fillTimer) clearInterval(fillTimer);
+  activePlat.value = p;
+  fillStart = Date.now();
+  const expected = Math.min(120, Math.max(6, Number(lastSeconds()[p]) || 20));
+  fill.value[p] = 0;
+  fillTimer = setInterval(() => {
+    fill.value[p] = 95 * (1 - Math.exp((-2 * (Date.now() - fillStart)) / 1000 / expected));
+  }, 250);
+}
+/** Kaydı düştü: kalan kısım hızla dolar, sonra örtü kalkar */
+function finishFill(p: ConnectorSyncPlatform) {
+  if (fill.value[p] == null || fill.value[p] === 100) return;
+  if (activePlat.value === p) {
+    if (fillTimer) clearInterval(fillTimer);
+    fillTimer = null;
+    activePlat.value = null;
+    try {
+      localStorage.setItem(FILL_KEY, JSON.stringify({ ...lastSeconds(), [p]: Math.round((Date.now() - fillStart) / 1000) }));
+    } catch {
+      /* depolama kapalı */
+    }
+  }
+  fill.value[p] = 100;
+  setTimeout(() => {
+    if (fill.value[p] === 100) delete fill.value[p];
+  }, 900);
+}
+function stopFill() {
+  if (fillTimer) clearInterval(fillTimer);
+  fillTimer = null;
+  activePlat.value = null;
+  for (const p of Object.keys(fill.value) as ConnectorSyncPlatform[]) if (fill.value[p] !== 100) delete fill.value[p];
+}
 const canSyncAll = computed(
   () => !!local.value?.ok && !!local.value.canSyncAll && !outdated.value,
 );
@@ -136,13 +189,20 @@ async function syncAll() {
       );
       return;
     }
+    const isDone = (x: LinkedInfo) => (lastRunMs(x) || 0) > (before.get(x.platform) || 0);
+    for (const x of sync.linked.value) fill.value[x.platform] = 0;
+    const showProgress = () => {
+      sync.linked.value.filter(isDone).forEach((x) => finishFill(x.platform));
+      const next = sync.linked.value.find((x) => !isDone(x));
+      if (next) startFill(next.platform);
+    };
+    showProgress();
     // Platformlar sırayla senkronlanır; hepsi günlüğe düşene kadar izle (~4 dk)
     for (let i = 0; i < 80; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       await sync.load(true);
-      const done = sync.linked.value.every(
-        (x) => (lastRunMs(x) || 0) > (before.get(x.platform) || 0),
-      );
+      showProgress();
+      const done = sync.linked.value.every(isDone);
       if (done) {
         notice.value = tx("panel.sync.allDone");
         return;
@@ -150,6 +210,7 @@ async function syncAll() {
     }
     notice.value = tx("panel.sync.slow");
   } finally {
+    stopFill();
     syncingAll.value = false;
     now.value = Date.now();
   }
@@ -206,6 +267,7 @@ async function updateConnector() {
 }
 onBeforeUnmount(() => {
   if (clock) clearInterval(clock);
+  stopFill();
   stopProbing();
   document.removeEventListener("visibilitychange", onVisible);
 });
@@ -315,18 +377,21 @@ async function syncNow(p: LinkedInfo) {
       notice.value = tx("panel.sync.cooldown");
       return;
     }
+    startFill(p.platform);
     // Connector bitince günlüğe yeni kayıt düşer
     for (let i = 0; i < 40; i++) {
       await new Promise((r) => setTimeout(r, 3000));
       await sync.load(true);
       const fresh = sync.linked.value.find((x) => x.platform === p.platform);
       if (fresh && (lastRunMs(fresh) || 0) > before) {
+        finishFill(p.platform);
         notice.value = tx("panel.sync.done");
         return;
       }
     }
     notice.value = tx("panel.sync.slow");
   } finally {
+    stopFill();
     syncingPlat.value = null;
     now.value = Date.now();
   }
@@ -437,6 +502,9 @@ async function syncNow(p: LinkedInfo) {
           class="sy-card"
           :data-plat="p.platform"
           :data-health="health(p)"
+          :class="{ 'sy-card--fill': fill[p.platform] != null, 'sy-card--active': activePlat === p.platform }"
+          :style="{ '--fill': `${fill[p.platform] ?? 100}%` }"
+          :aria-busy="fill[p.platform] != null"
         >
           <div class="sy-card__top">
             <NuxtLink :to="PLAT_META[p.platform].href" class="sy-card__plat">
@@ -445,7 +513,11 @@ async function syncNow(p: LinkedInfo) {
               </span>
               {{ PLAT_META[p.platform].name }}
             </NuxtLink>
-            <span class="sy-badge" :data-health="health(p)">
+            <span v-if="fill[p.platform] != null && fill[p.platform] !== 100" class="sy-badge">
+              <v-icon :icon="activePlat === p.platform ? 'mdi-sync' : 'mdi-timer-sand'" size="15" :class="{ sy__spin: activePlat === p.platform }" />
+              {{ activePlat === p.platform ? tx("panel.sync.syncing") : tx("panel.sync.queued") }}
+            </span>
+            <span v-else class="sy-badge" :data-health="health(p)">
               <v-icon :icon="HEALTH_ICON[health(p)]" size="15" />
               {{ tx(`panel.sync.health.${health(p)}`) }}
             </span>
@@ -481,7 +553,7 @@ async function syncNow(p: LinkedInfo) {
               v-if="localHas(p.platform)"
               type="button"
               class="sy__btn sy__btn--accent"
-              :disabled="!!syncingPlat"
+              :disabled="!!syncingPlat || syncingAll"
               @click="syncNow(p)"
             >
               <v-icon
@@ -668,6 +740,29 @@ async function syncNow(p: LinkedInfo) {
       transparent 60%
     ),
     var(--panel-card, #0c1220);
+}
+/* Senkron: renkli kartın üstünde siyah beyaz örtü; sol kenarı ilerledikçe renk açılır */
+.sy-card {
+  position: relative;
+  overflow: hidden;
+}
+.sy-card--fill::after {
+  content: "";
+  position: absolute;
+  inset: 0 0 0 var(--fill);
+  pointer-events: none;
+  backdrop-filter: grayscale(1) brightness(0.72);
+  -webkit-backdrop-filter: grayscale(1) brightness(0.72);
+  transition: left 0.45s linear;
+}
+.sy-card--active::after {
+  border-left: 2px solid #34d399;
+  box-shadow: -10px 0 22px rgb(52 211 153 / 0.45);
+}
+@media (prefers-reduced-motion: reduce) {
+  .sy-card--fill::after {
+    transition: none;
+  }
 }
 .sy-card[data-plat="epic"] {
   --plat: #e2e8f0;
@@ -991,17 +1086,41 @@ async function syncNow(p: LinkedInfo) {
 }
 
 /* Açık tema: koyu renkli metinler */
-:global(.panel-shell[data-theme="light"]) .sy-card__err {
+.panel-shell[data-theme="light"] .sy-card__err {
   color: #991b1b;
 }
-:global(.panel-shell[data-theme="light"]) .sy-card__warn {
+.panel-shell[data-theme="light"] .sy-card__warn {
   color: #92400e;
 }
-:global(.panel-shell[data-theme="light"]) .sy-row__msg {
+.panel-shell[data-theme="light"] .sy-row__msg {
   color: #b91c1c;
 }
-:global(.panel-shell[data-theme="light"]) .sy-card[data-plat="epic"] {
+.panel-shell[data-theme="light"] .sy-card[data-plat="epic"] {
   --plat: #334155;
 }
-
+.panel-shell[data-theme="light"] .sy-card[data-health="ok"] .sy-card__when,
+.panel-shell[data-theme="light"] .sy-badge[data-health="ok"] {
+  color: #047857;
+}
+.panel-shell[data-theme="light"] .sy-card[data-health="late"] .sy-card__when,
+.panel-shell[data-theme="light"] .sy-badge[data-health="late"] {
+  color: #92400e;
+}
+.panel-shell[data-theme="light"] .sy-card[data-health="error"] .sy-card__when,
+.panel-shell[data-theme="light"] .sy-badge[data-health="error"] {
+  color: #b91c1c;
+}
+.panel-shell[data-theme="light"] .sy-row[data-status="uploaded"] {
+  --c: #047857;
+}
+.panel-shell[data-theme="light"] .sy-row[data-status="unchanged"] {
+  --c: #1d4ed8;
+}
+.panel-shell[data-theme="light"] .sy-row[data-status="error"] {
+  --c: #b91c1c;
+}
+.panel-shell[data-theme="light"] .sy-card--fill::after {
+  backdrop-filter: grayscale(1) brightness(0.88);
+  -webkit-backdrop-filter: grayscale(1) brightness(0.88);
+}
 </style>

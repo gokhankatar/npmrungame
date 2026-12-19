@@ -20,6 +20,17 @@ export function getGameTimestampMs(game: any): number | null {
   return null;
 }
 
+/** Bitirme anı (ms): "son bitirdiği" sıralaması. Tarihi yazılmamışsa eklenme anı. */
+export function getFinishedMs(game: any): number {
+  const added = getGameTimestampMs(game) ?? 0;
+  const raw = game?.completed_at;
+  const t = raw?.toMillis?.() ?? Date.parse(String(raw || ""));
+  if (!Number.isFinite(t)) return added;
+  // Yalnızca gün yazılmışsa ve o gün eklenmişse saat, eklenme anından gelir
+  const sameDay = added && new Date(added).toISOString().slice(0, 10) === new Date(t).toISOString().slice(0, 10);
+  return sameDay ? Math.max(added, t) : t;
+}
+
 export function getGameYear(game: any): number | null {
   const ms = getGameTimestampMs(game);
   if (ms == null) return null;

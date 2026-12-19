@@ -22,14 +22,17 @@ export type GameProgress = {
   /** Platformların bildirdiği en son oynama zamanı (ms; null: bilinmiyor) */
   lastPlayedAt: number | null;
   result: CompletionResult;
+  /** Bitiş başarımı. Boşsa sorulmadı ya da şu an okunamadı */
+  finale?: FinaleState;
   /** Kayıtta eksikse IGDB'den gelen kapak, çıkış tarihi ve türler */
   card: GameCardInfo | null;
 };
 
+export type FinaleState = { known: boolean; done: boolean; at: number | null; name: string | null };
 export type GameCardInfo = { cover: string | null; released: string | null; genres: readonly { name: string; slug?: string }[] };
 
 type Platform = "steam" | "psn" | "xbox" | "epic" | "nintendo";
-type Source = { platform: Platform; minutes: number | null; appId?: number; ach?: { got: number; total: number } | null; last?: number | null };
+type Source = { platform: Platform; name?: string; minutes: number | null; appId?: number; ach?: { got: number; total: number } | null; last?: number | null };
 type Row = { key: string; id: number; facts: { ttb: TtbTimes | null; kind: GameKind } | null; sources: Source[]; card?: GameCardInfo };
 
 /** PSN süre biçimi: PT12H34M56S / P1DT2H */
@@ -190,7 +193,7 @@ export function useGameProgress() {
   /** player: başka bir oyuncu (yönetim); Steam dışı süreleri sunucu kendi kayıtlarından ekler */
   async function load(
     items: any[],
-    opts: { declared?: Set<number>; player?: { uid: string; steamId: string | null } } = {}
+    opts: { declared?: Set<number>; /** Bitiş başarımlarına da bakılsın (kendi listesi) */ finale?: boolean; player?: { uid: string; steamId: string | null } } = {}
   ) {
     const list = items
       .map((i) => {
@@ -224,6 +227,7 @@ export function useGameProgress() {
         body: {
           items: list,
           steam,
+          steamLinked: /^\d{17}$/.test(steamId),
           named: [...psnList, ...xboxList, ...epicList, ...nintendoList],
           player: player?.uid,
         },
@@ -239,10 +243,11 @@ export function useGameProgress() {
 
       const steamPairs: [number, number][] = [];
       for (const r of res.rows) for (const s of r.sources) if (s.platform === "steam" && s.appId) steamPairs.push([s.appId, s.minutes || 0]);
-      if (steamPairs.length) {
-        const ach = await within(steamAch(steamId, steamPairs), 20_000, {}, "steamAch", timings);
-        if (my === seq && Object.keys(ach).length) byId.value = build(res.rows, ach, opts.declared);
-      }
+      const [ach, finales] = await Promise.all([
+        steamPairs.length ? within(steamAch(steamId, steamPairs), 20_000, {}, "steamAch", timings) : {},
+        opts.finale && !player ? within(finaleStates(res.rows, list, token), 30_000, {}, "bitiş", timings) : {},
+      ]);
+      if (my === seq && (Object.keys(ach).length || Object.keys(finales).length)) byId.value = build(res.rows, ach, opts.declared, finales);
       if (import.meta.dev) console.info("[ilerleme] süreler (ms)", JSON.stringify(timings));
     } catch (e) {
       if (import.meta.dev) console.warn("[ilerleme] yüklenemedi", e);
@@ -252,10 +257,39 @@ export function useGameProgress() {
     }
   }
 
+  /** Oyunun bitiş başarımı alınmış mı (sunucu platform oturumlarıyla kendisi bakar) */
+  async function finaleStates(rows: Row[], list: { key: string; name: string }[], token?: string) {
+    const names = new Map(list.map((i) => [i.key, i.name]));
+    const items = rows
+      .map((r) => {
+        const of = (p: Platform) => r.sources.find((s) => s.platform === p);
+        return {
+          key: r.key,
+          name: names.get(r.key) || "",
+          steam: of("steam")?.appId,
+          psn: of("psn")?.name,
+          xbox: of("xbox")?.name,
+          min: r.sources.reduce((m, s) => m + (s.minutes || 0), 0),
+          last: Math.max(0, ...r.sources.map((s) => s.last || 0)),
+        };
+      })
+      .filter((i) => i.min > 0)
+      .sort((a, b) => b.last - a.last);
+    if (!items.length) return {} as Record<string, FinaleState>;
+    const r = await $fetch<{ states: Record<string, FinaleState> }>("/api/games/finale", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token || ""}` },
+      body: { items },
+      retry: 0,
+    });
+    return r.states;
+  }
+
   function build(
     rows: Row[],
     ach: Record<string, { unlocked: number; total: number } | null>,
-    declared?: Set<number>
+    declared?: Set<number>,
+    finales: Record<string, FinaleState> = {}
   ): Record<string, GameProgress> {
       const next: Record<string, GameProgress> = {};
       for (const r of rows) {
@@ -283,7 +317,9 @@ export function useGameProgress() {
             kind,
             ach: main?.ach || null,
             declared: declared?.has(r.id),
+            finaleVerified: finales[r.key]?.done,
           }),
+          finale: finales[r.key],
         };
       }
       return next;

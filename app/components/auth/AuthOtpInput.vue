@@ -156,7 +156,7 @@ onMounted(() => {
     background 0.15s ease;
 }
 
-:global(.auth-screen[data-theme="dark"]) .auth-otp__cell {
+.auth-screen[data-theme="dark"] .auth-otp__cell {
   border-color: rgb(255 255 255 / 0.14);
   background: rgb(30 41 59 / 0.85);
   color: #fff;
@@ -169,7 +169,7 @@ onMounted(() => {
   transform: translateY(-1px);
 }
 
-:global(.auth-screen[data-theme="dark"]) .auth-otp__cell:focus {
+.auth-screen[data-theme="dark"] .auth-otp__cell:focus {
   border-color: #69f0ae;
   box-shadow: 0 0 0 3px rgb(105 240 174 / 0.28);
 }

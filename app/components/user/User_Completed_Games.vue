@@ -17,6 +17,7 @@
         <PanelListSort
           v-if="games.length || isLoading"
           v-model="sortMode"
+          show-finished
         />
       </div>
     </v-col>
@@ -144,7 +145,7 @@ import {
 } from "~/composables/usePanelBulkEdit";
 import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import { isAbortError } from "~/utils/isAbortError";
-import { getGameTimestampMs, shouldMirrorToThisYearList } from "~/utils/gameYear";
+import { getFinishedMs, getGameTimestampMs, shouldMirrorToThisYearList } from "~/utils/gameYear";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { logPanelActivity } from "~/utils/panelActivity";
@@ -172,7 +173,7 @@ const isBulkDeleting = ref(false);
 const isLoading = ref(false);
 
 const games = ref<any[]>([]);
-const sortMode = ref<PanelSortMode>("added");
+const sortMode = ref<PanelSortMode>("finished");
 const viewMode = ref<"card" | "list" | "table">("card");
 const listSearch = ref("");
 
@@ -204,7 +205,9 @@ function releaseSortKey(g: any) {
 function applySort(list: any[] = games.value) {
   const mode = sortMode.value;
   let next = [...list];
-  if (mode === "added") {
+  if (mode === "finished") {
+    next = _.sortBy(next, getFinishedMs).reverse();
+  } else if (mode === "added") {
     next = _.sortBy(next, (g) => getGameTimestampMs(g) ?? 0).reverse();
   } else if (mode === "release-new") {
     next = _.sortBy(next, releaseSortKey).reverse();

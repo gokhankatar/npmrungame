@@ -5,7 +5,8 @@
  *    isteklerden; PlayStation'da +1 istek, Epic/Nintendo'da Firestore sorgusu).
  * 2. Önceki ölçümle karşılaştırılır: süresi MIN_DELTA_MIN kadar artan oyun "aktif" sayılır.
  * 3. Aktif oyun "Şu an oynadıklarım"da yoksa (ve Bitirdiklerim'de de yoksa) eklenir.
- * 4. Listedeki oyunun süresi ana hikâye ortalamasına ulaştıysa Bitirdiklerim'e (ve bu yıla) eklenir.
+ * 4. Listedeki oyun bittiyse Bitirdiklerim'e (ve bu yıla) eklenir. Ayarda "süre + başarım" seçiliyse ve oyunun
+ *    bitiş başarımı biliniyorsa karar odur; yoksa sürenin ana hikâye ortalamasına ulaşması.
  *
  * Güvenlik:
  * - Çift kayıt: otomatik kayıtlar sabit kimlikle (auto_<anahtar>) "yoksa yaz" koşuluyla yazılır.
@@ -21,6 +22,8 @@ import { evaluateCompletion, normName } from "~/utils/completion";
 import { isNintendoDemoTitle } from "~/utils/isNintendoDemoTitle";
 import { listHasGame } from "~/utils/sameGame";
 import { extractSteamAppId } from "~/utils/steamMatch";
+import type { FinaleState } from "./finaleAchievement";
+import { mergeFinale } from "./finaleCheck";
 import { type AdminConfig, fsCommit, fsList, fsQueryGte, type WriteOp } from "./firestoreAdmin";
 import { gameFacts, igdbCardGames, nameToIgdb, steamToIgdb } from "./timeToBeat";
 
@@ -45,6 +48,8 @@ export type PlayedTitle = {
   minutes: number | null;
   lastPlayedAt: number | null;
   ach?: { got: number; total: number } | null;
+  /** Bitiş başarımı durumu (yalnızca gerekince sorulur). null: okunamadı */
+  finale?: () => Promise<FinaleState | null>;
 };
 export type TrackState = { v: 1; at: number; snap: Record<string, number> };
 
@@ -71,12 +76,13 @@ export function findActive(
   titles: PlayedTitle[],
   prev: TrackState | null,
   now: number,
-  steamNowAppId?: number | null
+  steamNowAppId?: number | null,
+  minDelta = MIN_DELTA_MIN
 ): PlayedTitle[] {
   return titles.filter((t) => {
     if (t.minutes == null || t.minutes < MIN_DELTA_MIN) return false;
     const before = prev?.snap[titleKey(t)];
-    if (before != null) return t.minutes - before >= MIN_DELTA_MIN;
+    if (before != null) return t.minutes - before >= minDelta;
     const playingNow = t.platform === "steam" && !!steamNowAppId && t.appId === steamNowAppId;
     return playingNow || (t.lastPlayedAt != null && now - t.lastPlayedAt <= FIRST_SEEN_WINDOW_MS);
   });
@@ -195,7 +201,9 @@ export async function trackUserPlay(opts: {
 
   const active = findActive(titles, prev, now, opts.steamNowAppId);
   result.active = active.length;
-  if (!active.length) {
+  // Final son birkaç dakikada görülmüş olabilir: bitirme için her artış yeter
+  const moved = findActive(titles, prev, now, opts.steamNowAppId, 1);
+  if (!moved.length) {
     if (prev && sameSnap(prev.snap, nextState.snap)) result.state = { ...prev, at: now };
     return result;
   }
@@ -225,18 +233,34 @@ export async function trackUserPlay(opts: {
   };
 
   // ---- Bitirme: listedeki oyunlardan aktif olanlara bakılır
-  const activeKeys = new Set(active.map(titleKey));
-  const toComplete: { item: Record<string, any>; source: "time" | "all_achievements" }[] = [];
+  const movedKeys = new Set(moved.map(titleKey));
+  const toComplete: { item: Record<string, any>; source: "time" | "all_achievements" | "finale"; at: number }[] = [];
+  const useAch = Boolean(user.completionUseAchievements);
+  let doneItems: Record<string, any>[] | null = null;
+  const loadDone = async () =>
+    (doneItems ??= (await fsList(listPath(uid, "completed_games"), ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => null))?.map((d) => d.data) ?? null);
   for (const item of currentItems) {
     const f = facts.get(igdbOfItem(item)) || null;
     const matched = titlesForItem(item, titles, steamMap, f?.name);
-    if (!matched.some((t) => activeKeys.has(titleKey(t)))) continue;
+    if (!matched.some((t) => movedKeys.has(titleKey(t)))) continue;
     // Platformlar arası süre toplanmaz: en çok oynanan platform esas
     const best = matched.reduce<PlayedTitle | null>((b, t) => (!b || (t.minutes ?? -1) > (b.minutes ?? -1) ? t : b), null);
     if (!best || !f) continue;
     const r = evaluateCompletion({ minutes: best.minutes, ttb: f.ttb, kind: f.kind, ach: best.ach || null });
-    if (r.allAchievements) toComplete.push({ item, source: "all_achievements" });
-    else if ((r.ratios.main ?? 0) >= 1 && (f.ttb?.count || 0) >= AUTO_MIN_SAMPLES) toComplete.push({ item, source: "time" });
+    if (r.allAchievements) {
+      toComplete.push({ item, source: "all_achievements", at: now });
+      continue;
+    }
+    const asks = useAch ? matched.filter((t) => t.finale) : [];
+    if (asks.length) {
+      const done = await loadDone();
+      if (!done || listHasGame(done, item)) continue;
+      const fin = mergeFinale(await Promise.all(asks.map((t) => t.finale!().catch(() => null))));
+      if (!fin) continue; // okunamadı: yanlış karar vermektense sonraki oynamada bakılır
+      if (fin.done) toComplete.push({ item, source: "finale", at: fin.at || now });
+      if (fin.known) continue;
+    }
+    if ((r.ratios.main ?? 0) >= 1 && (f.ttb?.count || 0) >= AUTO_MIN_SAMPLES) toComplete.push({ item, source: "time", at: now });
   }
 
   // ---- Ekleme: aktif olup listede olmayanlar
@@ -244,36 +268,35 @@ export async function trackUserPlay(opts: {
 
   if (!toComplete.length && !unlisted.length) return result;
 
-  const completed = await fsList(listPath(uid, "completed_games"), ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => null);
-  if (!completed) {
+  const doneList = await loadDone();
+  if (!doneList) {
     result.errors.push("completed_read");
     return result;
   }
-  const doneItems = completed.map((d) => d.data);
 
   // Bitirdiklerim'e ekle (+ bu yıl)
   if (toComplete.length) {
     const year = await fsList(listPath(uid, "target_2026_games"), ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => []);
     const yearItems = year.map((d) => d.data);
-    for (const { item, source } of toComplete) {
-      if (listHasGame(doneItems, item)) continue;
+    for (const { item, source, at } of toComplete) {
+      if (listHasGame(doneList, item)) continue;
       const docId = autoDocId(listItemKey(item));
       if (!docId) continue; // kimliksiz oyun otomatik bitirilmez (çift kayıt güvencesi yok)
       const { firestoreId: _f, keepPlayingAt: _k, ...rest } = item;
       const payload = {
         ...rest,
         createdAt: new Date(now),
-        completed_at: new Date(now).toISOString(),
+        completed_at: new Date(at).toISOString(),
         completionSource: source,
         autoCompleted: true,
       };
       const wrote = await createOnce(`${listPath(uid, "completed_games")}/${docId}`, payload, cfg, [
         activityOp(uid, { type: "completed", title: "Oyun bitirildi", gameName: String(item.name || ""), cover: coverOf(item), isPublic }, now),
       ]);
-      doneItems.push(payload);
+      doneList.push(payload);
       if (!wrote) continue;
       result.completed.push(String(item.name || docId));
-      if (!listHasGame(yearItems, item)) {
+      if (new Date(at).getFullYear() === new Date(now).getFullYear() && !listHasGame(yearItems, item)) {
         await createOnce(`${listPath(uid, "target_2026_games")}/${docId}`, payload, cfg);
         yearItems.push(payload);
       }
@@ -299,7 +322,7 @@ export async function trackUserPlay(opts: {
         ...card,
         ...(title.platform === "steam" && title.appId ? { steamAppId: title.appId } : {}),
       };
-      if (listHasGame(doneItems, item) || listHasGame(currentItems, item)) continue;
+      if (listHasGame(doneList, item) || listHasGame(currentItems, item)) continue;
       // Steam oyununda kimlik, sayfadaki "Şu an oynadıklarıma ekle" ile aynı (auto_steam_<appId>)
       const docId = autoDocId(title.platform === "steam" && title.appId ? `steam_${title.appId}` : String(igdbId));
       const payload = { ...item, source: "auto_track", autoAdded: true, trackedPlatform: title.platform, createdAt: new Date(now) };

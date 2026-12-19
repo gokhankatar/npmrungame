@@ -187,6 +187,8 @@ function reasonLabel(reason: string | null) {
 /** "Ne oynasam" analiz hakları: yüklenemezse sütunda "—" görünür, liste etkilenmez */
 const { load: loadFitRights } = useFitRights();
 const fitRights = ref<Record<string, FitAdminRow>>({});
+/** Kalan hakkın toplam hakka oranı (0..1) */
+const fitShare = (r: FitAdminRow) => (r.allowance ? r.left / r.allowance : 0);
 async function refreshFitRights() {
   if (!isChannelOwner(_store.user?.uid)) return;
   try {
@@ -902,10 +904,11 @@ async function confirmBanBulkDelete() {
                 <span
                   v-if="fitRights[p.uid]"
                   class="owner-players__fit"
-                  :data-empty="!fitRights[p.uid]!.left || undefined"
+                  :data-tone="!fitRights[p.uid]!.left ? 'empty' : fitShare(fitRights[p.uid]!) <= 0.5 ? 'low' : 'ok'"
                   :title="`${fitRights[p.uid]!.used} analiz yaptı, ${fitRights[p.uid]!.bonus} ek hak verildi`"
                 >
-                  <b>{{ fitRights[p.uid]!.left }}</b> / {{ fitRights[p.uid]!.allowance }}
+                  <span><b>{{ fitRights[p.uid]!.left }}</b> / {{ fitRights[p.uid]!.allowance }}</span>
+                  <i aria-hidden="true"><u :style="{ transform: `scaleX(${fitShare(fitRights[p.uid]!)})` }" /></i>
                 </span>
                 <span v-else class="owner-players__steam-muted">—</span>
               </td>
@@ -1995,18 +1998,33 @@ async function confirmBanBulkDelete() {
 }
 
 .owner-players__fit {
+  --tone: #10b981;
+  display: inline-grid;
+  gap: 0.35rem;
+  min-width: 4.6rem;
   color: var(--panel-muted, #94a3b8);
-  font-size: 0.85rem;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+.owner-players__fit[data-tone="low"] { --tone: #f59e0b; }
+.owner-players__fit[data-tone="empty"] { --tone: #ef4444; }
 .owner-players__fit b {
-  color: #10b981;
-  font-size: 1.05rem;
+  color: var(--tone);
+  font-size: 1.1rem;
   font-weight: 800;
 }
-.owner-players__fit[data-empty] b {
-  color: inherit;
+.owner-players__fit i {
+  height: 0.4rem;
+  overflow: hidden;
+  border-radius: 99px;
+  background: rgb(148 163 184 / 0.25);
+}
+.owner-players__fit u {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--tone);
+  transform-origin: left;
 }
 
 .owner-players__date-chip--login {

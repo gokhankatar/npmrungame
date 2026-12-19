@@ -6,7 +6,8 @@
 import { QUIZ_MEDIA_ROWS } from "./quizMediaList";
 import type { QuizGameCard } from "./quiz";
 
-export type QuizKind = "game" | "film" | "series";
+export const QUIZ_KINDS = ["game", "film", "series"] as const;
+export type QuizKind = (typeof QUIZ_KINDS)[number];
 
 const FILM_BASE = 1_000_000_000;
 const SERIES_BASE = 1_500_000_000;

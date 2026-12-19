@@ -42,6 +42,7 @@
             :progress="progress.byId.value[progressKey(item)]"
             :loading="progress.loading.value"
             :idle="idleOf(item)"
+            :friends="friendHours.of(item)"
             :completed="listHasGame(completedList, item)"
             @open="handleRowClick"
             @keep="keepPlaying"
@@ -246,6 +247,7 @@ import Playing_Wide_Card from "~/components/common/Playing_Wide_Card.vue";
 
 /* Ortalama süreye göre oynama oranı (IGDB) — liste her yüklendiğinde */
 const progress = useGameProgress();
+const friendHours = useFriendHours();
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/useAppLocale";
 import { logPanelActivity } from "~/utils/panelActivity";
@@ -324,7 +326,8 @@ const getGames = async () => {
     games.value = _.sortBy(gamesList, (g: any) => g.released).reverse();
     const uid = _store.user.uid;
     void Promise.all([
-      progress.load(gamesList),
+      friendHours.load(gamesList),
+      progress.load(gamesList, { finale: Boolean((_store.user as any)?.completionUseAchievements) }),
       loadList($firestore, uid, "completed_games")
         .then((list) => (completedList.value = list))
         .catch(() => {}),
@@ -397,13 +400,11 @@ const idleOf = (item: any) => {
  * Otomatik bitirme: ana hikâyenin ortalama süresine ulaşılan (ya da tüm başarımları alınan) oyunlar
  * Bitirdiklerime (ve bu yılın listesine) eklenir; oyun "Şu an oynadıklarım"da kalır, yan içerik devam edebilir.
  * - Ortalama en az AUTO_MIN_SAMPLES oyuncuya dayanmalı (tek kişilik veriyle oyun bitmiş sayılmaz).
- * - Ayarlarda "süre + başarımlar" seçiliyse ve oyunun bilinen bir bitiş başarımı varsa karar ona bırakılır;
- *   bitiş başarımı listesi henüz yok (yönetici onaylı liste ikinci aşamada) → şimdilik hep süre esas.
+ * - Ayarlarda "süre + başarımlar" seçiliyse ve oyunun bilinen bir bitiş başarımı varsa karar ona bırakılır.
  * - Aynı oyun ikinci kez eklenmez (Bitirdiklerim taze okunup kontrol edilir).
  */
 const AUTO_MIN_SAMPLES = 2;
 let autoRunning = false;
-const finaleAchievementKnown = (_item: any) => false; // TODO(2. aşama): onaylı bitiş başarımları
 async function autoComplete(list: any[]) {
   const uid = _store.user?.uid;
   if (!uid || !$firestore || autoRunning) return;
@@ -412,7 +413,10 @@ async function autoComplete(list: any[]) {
     const p = progress.byId.value[progressKey(item)];
     if (!p) return false;
     if (p.result.allAchievements) return true;
-    if (useAch && finaleAchievementKnown(item)) return false; // karar bitiş başarımında
+    if (useAch) {
+      if (!p.finale) return false; // okunamadı: sonraki açılışta bakılır
+      if (p.finale.known) return p.finale.done;
+    }
     const main = p.result.ratios.main;
     return main != null && main >= 1 && (p.ttb?.count || 0) >= AUTO_MIN_SAMPLES;
   });
@@ -432,18 +436,19 @@ async function autoComplete(list: any[]) {
       const { firestoreId, keepPlayingAt, ...rest } = item;
       void firestoreId;
       void keepPlayingAt;
+      const at = (useAch && p.finale?.done && p.finale.at) || Date.now();
       const payload = {
         ...rest,
         createdAt: serverTimestamp(),
-        completed_at: new Date().toISOString(),
-        /** Neye göre bitmiş sayıldı: süre (ortalama ana hikâye) ya da tüm başarımlar */
-        completionSource: p.result.allAchievements ? "all_achievements" : "time",
+        completed_at: new Date(at).toISOString(),
+        /** Neye göre bitmiş sayıldı: tüm başarımlar, bitiş başarımı ya da süre (ortalama ana hikâye) */
+        completionSource: p.result.allAchievements ? "all_achievements" : p.finale?.done ? "finale" : "time",
         autoCompleted: true,
       };
       const wrote = await addListOnce($firestore, uid, "completed_games", item, payload);
       done.push(payload);
       if (!wrote) continue; // sunucu (cron) az önce ekledi
-      if (year && !listHasGame(year, item)) {
+      if (year && new Date(at).getFullYear() === new Date().getFullYear() && !listHasGame(year, item)) {
         await addListOnce($firestore, uid, "target_2026_games", item, payload);
         year.push(payload);
       }

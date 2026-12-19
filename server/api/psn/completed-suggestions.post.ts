@@ -4,8 +4,10 @@ import {
   psnCacheSubject,
   wantsFresh,
 } from "../../utils/cache";
+import { listFinale, psnEarned } from "../../utils/finaleAchievement";
 import {
   fetchPsnTitles,
+  fetchPsnTitleTrophies,
   mapPsnUpstreamFailure,
   psnError,
   readPsnTokensFromBody,
@@ -61,6 +63,9 @@ function toUnix(iso: string | null | undefined) {
   return Number.isFinite(ms) ? Math.floor(ms / 1000) : 0;
 }
 
+/** Platini alınmamış oyunlardan bitiş kupasına bakılacak en fazla oyun ve yapay zekâya sorulacak yeni oyun */
+const FINALE_MAX = 12;
+const ASK_MAX = 4;
 const TTL_SEC = 900; // 15 dk — pahalı tarama
 
 export default defineEventHandler(async (event) => {
@@ -145,6 +150,7 @@ export default defineEventHandler(async (event) => {
               npCommunicationId: String(t.npCommunicationId || ""),
               name: String(t.name || "").trim(),
               iconUrl: t.iconUrl || "",
+              service: t.npServiceName || null,
               platform: t.platform ? String(t.platform) : null,
               completionPct,
               unlocked: earned,
@@ -166,16 +172,41 @@ export default defineEventHandler(async (event) => {
 
         const suggestions: PsnCompletedSuggestion[] = [];
 
+        // Platini olmayan oyunda karar bitiş kupasında (en çok ilerlenenden başlanır)
+        const open = pool.filter((g) => !g.isComplete && g.completionPct >= 20).slice(0, FINALE_MAX);
+        const finales = new Map<string, Awaited<ReturnType<typeof listFinale>>>();
+        let asked = 0;
+        let next = 0;
+        await Promise.all(
+          Array.from({ length: 4 }, async () => {
+            while (next < open.length) {
+              const g = open[next++]!;
+              const tro = await fetchPsnTitleTrophies(refreshedToken ? { ...tokens, ...(refreshedToken as object) } : tokens, g.npCommunicationId, g.service).catch(() => null);
+              if (!tro) continue;
+              const rows = psnEarned(tro.data?.trophies || []);
+              let state = await listFinale(`psn:${g.npCommunicationId}`, g.name, rows, { ask: false });
+              if (!state && asked < ASK_MAX) {
+                asked++;
+                state = await listFinale(`psn:${g.npCommunicationId}`, g.name, rows, { timeout: 12_000 });
+              }
+              finales.set(g.npCommunicationId, state);
+            }
+          })
+        );
+
         for (const game of pool) {
+          const finale = finales.get(game.npCommunicationId);
           const { score, reasons } = scoreCompletedCandidate({
             completionPct: game.completionPct,
             isComplete: game.isComplete,
-            storyUnlocked: game.hasPlatinum,
+            storyUnlocked: game.hasPlatinum || !!finale?.done,
+            // PlayStation bu listede süre vermiyor: bitiş kupası bilinmiyorsa kupaların çoğu alınmış olmalı
+            timeDone: !finale?.known && game.completionPct >= 80,
             playtimeForeverMin: 0,
             lastPlayed: game.lastPlayed,
           });
 
-          if (!game.hasPlatinum && (score < 48 || !reasons.length)) continue;
+          if (!game.hasPlatinum && !reasons.length) continue;
 
           let finalScore = score;
           let finalReasons = reasons;
@@ -196,8 +227,8 @@ export default defineEventHandler(async (event) => {
             hasPlatinum: game.hasPlatinum,
             playtimeForeverMin: 0,
             lastPlayed: game.lastPlayed,
-            finishedAt: game.lastPlayed,
-            storyAchievement: game.hasPlatinum ? "Platinum" : null,
+            finishedAt: !game.isComplete && finale?.at ? Math.round(finale.at / 1000) : game.lastPlayed,
+            storyAchievement: game.hasPlatinum ? "Platinum" : finale?.name || null,
             reasons: finalReasons,
             score: finalScore,
             cover_image: cover,

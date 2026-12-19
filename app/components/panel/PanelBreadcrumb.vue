@@ -63,13 +63,13 @@ defineProps<{
   user-select: none;
 }
 
-:global(.panel-shell[data-theme="light"]) .pbc__link {
+.panel-shell[data-theme="light"] .pbc__link {
   color: #047857;
 }
-:global(.panel-shell[data-theme="light"]) .pbc__current {
+.panel-shell[data-theme="light"] .pbc__current {
   color: #0f172a;
 }
-:global(.panel-shell[data-theme="light"]) .pbc__sep {
+.panel-shell[data-theme="light"] .pbc__sep {
   color: #64748b;
 }
 </style>

@@ -51,3 +51,13 @@ Cron her çalıştırmada `ops/discover_ach_cron.lastStats` alanına `tracked`, 
 - Keşfet gönderileri: "%90'ı geçti" ve "bitirdi" (aşama başına bir kez, yalnızca etkinliği herkese açık oyuncular).
 - Bitirdiklerim'den "Bitirmedim, geri al".
 - Bitiş başarımı (finale) listesi: "süre + başarım" ayarı için.
+
+## Bitiş başarımı
+
+Ayarlarda "Oyun sürelerim + başarımlarımı esas al" seçiliyse, oyunun bitiş başarımı bilindiğinde karar odur; bilinmiyorsa ana hikâye süresi. Tüm başarımlar alındıysa oyun her durumda bitmiş sayılır.
+
+- **Nasıl bulunuyor:** `server/utils/finaleAchievement.ts`, oyunun başarım listesini bir kez iki Gemini modeline sorar, sonuçları birleştirir ve saklar (`finale:v3:<platform>:<kimlik>`). Emin olunmayan ya da sonu olmayan oyunda liste boştur.
+- **Nadir sonlar:** seçilenlerin hepsi oyuncuların %8'inden azında varsa, alınmış olması bitirme sayılır, alınmamış olması sayılmaz (süreye bakılır).
+- **Oyuncunun durumu:** `server/utils/finaleCheck.ts` (Steam, PlayStation, Xbox). Epic ve Nintendo'da hep süre.
+- **Tarih:** `completed_at`, başarımın alındığı gündür; bu yıl değilse "Bu yıl bitirdiklerim"e yazılmaz.
+- **Kullanan yerler:** takip cron'u, Şu an oynadıklarım sayfası, "Bu oyunları bitirmiş olabilirsin" ve Ne oynasam.

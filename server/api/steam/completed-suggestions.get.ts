@@ -1,14 +1,15 @@
+import { evaluateCompletion } from "~/utils/completion";
 import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
+import { steamFinale } from "../../utils/finaleAchievement";
+import { gameFacts, steamToIgdb } from "../../utils/timeToBeat";
 import {
   fetchSteamStoreHeader,
-  requireSteamApiKey,
   requireSteamId,
   steamCoverCandidates,
   steamGet,
   steamHeaderUrl,
 } from "../../utils/steamApi";
 import {
-  looksLikeStoryAchievement,
   scoreCompletedCandidate,
   type CompletedSignalReason,
 } from "../../utils/steamCompletedSignals";
@@ -34,6 +35,8 @@ type AchievementsResponse = {
       apiname: string;
       achieved: number;
       unlocktime: number;
+      /** Dil istendiğinde gelir */
+      name?: string;
     }>;
     error?: string;
   };
@@ -79,6 +82,12 @@ async function mapPool<T, R>(
   return out;
 }
 
+/** Daha az başarımı olan oyunda (ör. CS2: tek başarım) "%100" bitirme anlamına gelmez */
+const MIN_ACHIEVEMENTS = 5;
+/** Süre ortalamasının dayandığı en az oyuncu (otomatik bitirmeyle aynı) */
+const MIN_SAMPLES = 2;
+/** Tek taramada yapay zekâya sorulacak yeni oyun; kalanlar sonraki taramada */
+const ASK_MAX = 4;
 const TTL_SEC = 900; // 15 dk — achievement tarama pahalı
 
 export default defineEventHandler(async (event) => {
@@ -143,6 +152,10 @@ export default defineEventHandler(async (event) => {
       };
     }
 
+    const steamMap = await steamToIgdb(pool.map((g) => g.appId)).catch(() => new Map<number, number>());
+    const times = await gameFacts([...steamMap.values()].filter((id) => id > 0)).catch(() => new Map() as Awaited<ReturnType<typeof gameFacts>>);
+    let asked = 0;
+
     const suggestions = await mapPool(pool, 5, async (game) => {
       const player = await steamGet<AchievementsResponse>(
         "/ISteamUserStats/GetPlayerAchievements/v0001/",
@@ -153,7 +166,7 @@ export default defineEventHandler(async (event) => {
       if (!stats || stats.success === false) return null;
 
       const raw = stats.achievements || [];
-      if (!raw.length) return null;
+      if (raw.length < MIN_ACHIEVEMENTS) return null;
 
       const unlockedRows = raw.filter((a) => a.achieved === 1);
       const unlocked = unlockedRows.length;
@@ -161,77 +174,28 @@ export default defineEventHandler(async (event) => {
       const completionPct = total ? Math.round((unlocked / total) * 100) : 0;
       const isComplete = total > 0 && unlocked === total;
 
-      let storyAchievement: string | null = null;
-      let storyUnlockTime = 0;
-      for (const a of unlockedRows) {
-        if (looksLikeStoryAchievement([a.apiname])) {
-          storyAchievement = a.apiname;
-          storyUnlockTime = Math.max(storyUnlockTime, a.unlocktime || 0);
-          break;
-        }
+      // Bitiş başarımı belliyse karar odur; değilse ana hikâye süresi dolmuş olmalı
+      let finale = await steamFinale(steamId, game.appId, game.name, { ask: false, rows: raw });
+      if (!finale && asked < ASK_MAX) {
+        asked++;
+        finale = await steamFinale(steamId, game.appId, game.name, { rows: raw, timeout: 12_000 });
       }
-
-      // Orta completion’da apiName yetmezse schema displayName’e bak
-      if (
-        !storyAchievement &&
-        completionPct >= 40 &&
-        completionPct < 80 &&
-        unlockedRows.length
-      ) {
-        try {
-          const key = requireSteamApiKey();
-          const schema = await $fetch<{
-            game?: {
-              availableGameStats?: {
-                achievements?: Array<{
-                  name: string;
-                  displayName?: string;
-                  description?: string;
-                }>;
-              };
-            };
-          }>(
-            "https://api.steampowered.com/ISteamUserStats/GetSchemaForGame/v2/",
-            {
-              params: { key, appid: game.appId, l: "turkish" },
-              timeout: 10_000,
-            }
-          ).catch(() => null);
-
-          const schemaMap = new Map(
-            (
-              schema?.game?.availableGameStats?.achievements || []
-            ).map((a) => [a.name, a])
-          );
-
-          for (const a of unlockedRows) {
-            const meta = schemaMap.get(a.apiname);
-            if (
-              looksLikeStoryAchievement([
-                a.apiname,
-                meta?.displayName,
-                meta?.description,
-              ])
-            ) {
-              storyAchievement = meta?.displayName || a.apiname;
-              storyUnlockTime = Math.max(storyUnlockTime, a.unlocktime || 0);
-              break;
-            }
-          }
-        } catch {
-          /* schema opsiyonel */
-        }
-      }
+      const facts = times.get(steamMap.get(game.appId) || 0);
+      const ratio = facts ? evaluateCompletion({ minutes: game.playtimeForeverMin, ttb: facts.ttb, kind: facts.kind }).ratios.main : null;
+      const timeDone = !finale?.known && (ratio ?? 0) >= 1 && (facts?.ttb?.count || 0) >= MIN_SAMPLES;
+      const storyAchievement = finale?.done ? unlockedRows.find((a) => a.apiname === finale.name)?.name || finale.name : null;
+      const storyUnlockTime = finale?.at ? Math.round(finale.at / 1000) : 0;
 
       const { score, reasons } = scoreCompletedCandidate({
         completionPct,
         isComplete,
-        storyUnlocked: Boolean(storyAchievement),
+        storyUnlocked: Boolean(finale?.done),
+        timeDone,
         playtimeForeverMin: game.playtimeForeverMin,
         lastPlayed: game.lastPlayed || storyUnlockTime,
       });
 
-      if (score < 48 || !reasons.length) return null;
+      if (!reasons.length) return null;
 
       const storeHeader = await fetchSteamStoreHeader(game.appId).catch(
         () => null

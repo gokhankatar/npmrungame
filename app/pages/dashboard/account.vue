@@ -2592,124 +2592,128 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 }
 
 /* —— Aydınlık mod: pastel / açık mürekkep kontrastı —— */
-:global(.panel-shell[data-theme="light"]) .account-username-chip,
-:global(html:not(.dark)) .account-username-chip {
+.panel-shell[data-theme="light"] .account-username-chip,
+html:not(.dark) .account-username-chip {
   color: #065f46;
   border-color: rgba(4, 120, 87, 0.4);
   background: rgba(4, 120, 87, 0.12);
 }
 
-:global(.panel-shell[data-theme="light"]) .account-username-chip--on,
-:global(html:not(.dark)) .account-username-chip--on {
+.panel-shell[data-theme="light"] .account-username-chip--on,
+html:not(.dark) .account-username-chip--on {
   color: #064e3b;
   border-color: rgba(4, 120, 87, 0.55);
   background: rgba(4, 120, 87, 0.18);
   box-shadow: 0 0 0 2px rgba(4, 120, 87, 0.16);
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platform__badge--on,
-:global(html:not(.dark)) .account-platform__badge--on {
+.panel-shell[data-theme="light"] .account-platform__badge--on,
+html:not(.dark) .account-platform__badge--on {
   color: #047857;
   font-weight: 800;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platform__facts dt,
-:global(html:not(.dark)) .account-platform__facts dt {
+.panel-shell[data-theme="light"] .account-platform__facts dt,
+html:not(.dark) .account-platform__facts dt {
   color: #475569;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platforms__guide,
-:global(.panel-shell[data-theme="light"]) .account-platforms__lead,
-:global(.panel-shell[data-theme="light"]) .account-psn-steps,
-:global(.panel-shell[data-theme="light"]) .account-yt-row small,
-:global(.panel-shell[data-theme="light"]) .account-hint,
-:global(html:not(.dark)) .account-platforms__guide,
-:global(html:not(.dark)) .account-platforms__lead,
-:global(html:not(.dark)) .account-psn-steps,
-:global(html:not(.dark)) .account-yt-row small,
-:global(html:not(.dark)) .account-hint {
+.panel-shell[data-theme="light"] .account-platforms__guide,
+.panel-shell[data-theme="light"] .account-platforms__lead,
+.panel-shell[data-theme="light"] .account-psn-steps,
+.panel-shell[data-theme="light"] .account-yt-row small,
+.panel-shell[data-theme="light"] .account-hint,
+html:not(.dark) .account-platforms__guide,
+html:not(.dark) .account-platforms__lead,
+html:not(.dark) .account-psn-steps,
+html:not(.dark) .account-yt-row small,
+html:not(.dark) .account-hint {
   color: #334155;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platforms__guide a,
-:global(.panel-shell[data-theme="light"]) .account-psn-steps a,
-:global(html:not(.dark)) .account-platforms__guide a,
-:global(html:not(.dark)) .account-psn-steps a {
+.panel-shell[data-theme="light"] .account-platforms__guide a,
+.panel-shell[data-theme="light"] .account-psn-steps a,
+html:not(.dark) .account-platforms__guide a,
+html:not(.dark) .account-psn-steps a {
   color: #0369a1;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-btn--yt-link,
-:global(html:not(.dark)) .account-btn--yt-link {
+.panel-shell[data-theme="light"] .account-btn--yt-link,
+html:not(.dark) .account-btn--yt-link {
   background: rgba(220, 38, 38, 0.12);
   border-color: rgba(185, 28, 28, 0.45);
   color: #b91c1c;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-btn--xbox-link,
-:global(html:not(.dark)) .account-btn--xbox-link {
+.panel-shell[data-theme="light"] .account-btn--xbox-link,
+html:not(.dark) .account-btn--xbox-link {
   background: rgba(16, 124, 16, 0.14);
   border-color: rgba(13, 106, 13, 0.5);
   color: #0d6a0d;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-btn--epic-link,
-:global(html:not(.dark)) .account-btn--epic-link {
+.panel-shell[data-theme="light"] .account-btn--epic-link,
+html:not(.dark) .account-btn--epic-link {
   background: rgba(109, 40, 217, 0.12);
   border-color: rgba(91, 33, 182, 0.45);
   color: #5b21b6;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-btn--nintendo-link,
-:global(html:not(.dark)) .account-btn--nintendo-link {
+.panel-shell[data-theme="light"] .account-btn--nintendo-link,
+html:not(.dark) .account-btn--nintendo-link {
   background: rgba(230, 0, 18, 0.12);
   border-color: rgba(196, 0, 16, 0.45);
   color: #b91c1c;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-btn--psn-link,
-:global(html:not(.dark)) .account-btn--psn-link {
+.panel-shell[data-theme="light"] .account-btn--psn-link,
+html:not(.dark) .account-btn--psn-link {
   background: rgba(0, 112, 209, 0.12);
   border-color: rgba(0, 91, 171, 0.45);
   color: #005bab;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platform__icon--yt,
-:global(html:not(.dark)) .account-platform__icon--yt {
+.panel-shell[data-theme="light"] .account-platform__icon--yt,
+html:not(.dark) .account-platform__icon--yt {
   background: rgba(220, 38, 38, 0.14) !important;
   color: #b91c1c !important;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platform__icon--xbox,
-:global(html:not(.dark)) .account-platform__icon--xbox {
+.panel-shell[data-theme="light"] .account-platform__icon--xbox,
+html:not(.dark) .account-platform__icon--xbox {
   background: rgba(16, 124, 16, 0.16) !important;
   color: #0d6a0d !important;
   border-color: rgba(13, 106, 13, 0.45) !important;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platform__icon--epic,
-:global(html:not(.dark)) .account-platform__icon--epic {
+.panel-shell[data-theme="light"] .account-platform__icon--epic,
+html:not(.dark) .account-platform__icon--epic {
   background: rgba(109, 40, 217, 0.14) !important;
   color: #5b21b6 !important;
   border-color: rgba(91, 33, 182, 0.42) !important;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platform__icon--nintendo,
-:global(html:not(.dark)) .account-platform__icon--nintendo {
+.panel-shell[data-theme="light"] .account-platform__icon--nintendo,
+html:not(.dark) .account-platform__icon--nintendo {
   background: rgba(230, 0, 18, 0.12) !important;
   color: #b91c1c !important;
   border-color: rgba(196, 0, 16, 0.42) !important;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-platform__icon--psn,
-:global(html:not(.dark)) .account-platform__icon--psn {
+.panel-shell[data-theme="light"] .account-platform__icon--psn,
+html:not(.dark) .account-platform__icon--psn {
   background: rgba(0, 112, 209, 0.14) !important;
   color: #005bab !important;
   border-color: rgba(0, 91, 171, 0.42) !important;
 }
 
-:global(.panel-shell[data-theme="light"]) .account-steam-auto,
-:global(html:not(.dark)) .account-steam-auto {
+.panel-shell[data-theme="light"] .account-steam-auto,
+html:not(.dark) .account-steam-auto {
   border-color: rgba(15, 23, 42, 0.12);
   background: rgba(15, 23, 42, 0.04);
+}
+
+.panel-shell[data-theme="light"] .account-hero__eyebrow {
+  color: #047857;
 }
 </style>

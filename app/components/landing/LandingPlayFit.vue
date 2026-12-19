@@ -2,7 +2,7 @@
 /** Anasayfa tanıtımı: "Ne oynasam" örnek analizi. Süreler gerçek (IGDB), oyuncu örnektir. */
 import PlayFitOrbit from "~/components/play-fit/PlayFitOrbit.vue";
 import PlayFitResult from "~/components/play-fit/PlayFitResult.vue";
-import { FIT_TIERS, type FitResult } from "~/utils/playFit";
+import { FIT_RENEW_DAYS, FIT_TIERS, type FitResult } from "~/utils/playFit";
 
 defineProps<{ loggedIn: boolean }>();
 const { locale } = useAppLocale();
@@ -64,8 +64,8 @@ const SAMPLE: FitResult = {
     <p class="lpf__foot">
       {{
         en
-          ? `Earn ${FIT_TIERS[2].badges} badges to unlock your first analysis, ${FIT_TIERS[0].badges} badges for ${FIT_TIERS[0].analyses}.`
-          : `${FIT_TIERS[2].badges} rozetle ilk analizin açılır, ${FIT_TIERS[0].badges} rozetle toplam ${FIT_TIERS[0].analyses} analiz hakkın olur.`
+          ? `Earn ${FIT_TIERS[2].badges} badges to unlock your first analysis, ${FIT_TIERS[0].badges} badges for ${FIT_TIERS[0].analyses} every ${FIT_RENEW_DAYS} days.`
+          : `${FIT_TIERS[2].badges} rozetle ilk analizin açılır, ${FIT_TIERS[0].badges} rozetle ${FIT_RENEW_DAYS} günde ${FIT_TIERS[0].analyses} analiz hakkın olur.`
       }}
     </p>
 

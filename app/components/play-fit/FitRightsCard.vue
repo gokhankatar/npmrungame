@@ -58,7 +58,7 @@ async function give(n: number) {
     <div class="frc__copy">
       <h2 id="frc-title">Analiz hakkı</h2>
       <p v-if="row">
-        {{ row.used }} analiz yaptı. {{ row.badges }} rozetten {{ row.allowance - row.bonus }} hak<template v-if="row.bonus">, senden {{ row.bonus }} ek hak</template>.
+        {{ row.used }} analiz yaptı. {{ row.badges }} rozetten 30 günde {{ row.base }} hak<template v-if="row.bonus">, senden {{ row.bonus }} ek hak</template>.
       </p>
       <p v-else-if="failed">Haklar yüklenemedi. <button type="button" class="frc__link" @click="refresh">Tekrar dene</button></p>
       <p v-else>Yükleniyor…</p>

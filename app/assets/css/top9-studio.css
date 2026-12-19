@@ -19,7 +19,7 @@
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
 }
 
-:global(.panel-shell[data-theme="light"]) .top9-studio {
+.panel-shell[data-theme="light"] .top9-studio {
   --t9-ink: #1a3d2e;
   --t9-muted: #3d5c4c;
   --t9-card: #f3efe4;

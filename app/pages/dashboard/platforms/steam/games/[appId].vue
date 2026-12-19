@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import Friend_Hours from "~/components/common/Friend_Hours.vue";
 import PanelBreadcrumb from "~/components/panel/PanelBreadcrumb.vue";
 import { useAppLocale } from "~/composables/useAppLocale";
 import {
@@ -29,6 +30,11 @@ const appId = computed(() => {
   const raw = String(route.params.appId || "");
   return /^\d+$/.test(raw) ? Number(raw) : 0;
 });
+
+const friendHours = useFriendHours();
+const hoursItem = computed(() => ({ id: `steam_${appId.value}`, steamAppId: appId.value, name: findGame(appId.value)?.name || "" }));
+// Ad, konsolda oynayan arkadaşları eşleştirir: kütüphane gelince bir kez daha sorulur
+watch(() => `${appId.value}|${hoursItem.value.name}`, () => appId.value && void friendHours.load([hoursItem.value]), { immediate: true });
 
 const loading = ref(true);
 const errorMsg = ref("");
@@ -365,6 +371,8 @@ watch(
         </div>
       </div>
     </section>
+
+    <Friend_Hours list :rows="friendHours.of(hoursItem)" />
 
     <div v-if="loading" class="sg-loading">
       <v-progress-circular indeterminate color="#69f0ae" size="36" />
@@ -778,7 +786,7 @@ watch(
   background: color-mix(in srgb, var(--panel-accent, #69f0ae) 22%, transparent);
   color: inherit;
 }
-/* :global(.x[attr]) .y  → Vue scoped .y’yi düşürüp stilleri panel-shell’e basıyordu */
+/* .x[attr] .y  → Vue scoped .y’yi düşürüp stilleri panel-shell’e basıyordu */
 :global(.panel-shell[data-theme="light"] .sg-chip) {
   background: #c2cad6;
   color: #334155;

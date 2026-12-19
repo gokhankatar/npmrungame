@@ -16,6 +16,7 @@
  *
  * Tarama durumu `discover_scan_state/{uid}` koleksiyonunda (istemci okuyamaz).
  */
+import { listFinale, psnEarned, steamFinale, xboxEarned } from "./finaleAchievement";
 import { notifyNewMembers } from "./signupMail";
 import { FEED_ACH_MAX_AGE_MS, type PsnTrophyType } from "~/utils/lastAchievement";
 import { cacheDel, cacheGet, cacheKeys, cacheSet } from "./cache";
@@ -35,6 +36,7 @@ import {
   type WriteOp,
 } from "./firestoreAdmin";
 import { exchangeRefreshTokenForAuthTokens } from "psn-api";
+import { normName } from "~/utils/completion";
 import {
   fetchPsnPlayed,
   fetchPsnTitleTrophies,
@@ -81,6 +83,8 @@ const PSN_PROBE_LIMIT = 10;
 const XBOX_PROBE_LIMIT = 10;
 /** Tek oyuncuda tek platform için derin taranacak en fazla başlık */
 const DEEP_TITLES_MAX = 6;
+/** Bitiş başarımı ilk kez sorulurken beklenecek en uzun süre */
+const FINALE_ASK_MS = 10_000;
 const STEAM_SCHEMA_TTL_SEC = 24 * 60 * 60;
 
 type Plat = "steam" | "psn" | "xbox";
@@ -347,6 +351,7 @@ async function scanSteam(
     appId: g.appId,
     minutes: g.playtime,
     lastPlayedAt: playing?.appId === g.appId ? now : null,
+    finale: () => steamFinale(steamId, g.appId, g.name, { timeout: FINALE_ASK_MS }),
   }));
   return { rows, fp, deepTitles: list.length, tokenPatch: {}, played };
 }
@@ -490,6 +495,18 @@ async function scanPsn(
           name: t.name,
           minutes: isoMinutes(t.playDuration),
           lastPlayedAt: isoMs(t.lastPlayedDateTime),
+          finale: async () => {
+            // Son kupa alınan oyunlar arasında yoksa yeni kupa da yoktur
+            const hit = (titlesRes.data?.titles || []).find((x) => x.npCommunicationId && normName(String(x.name || "")) === normName(t.name));
+            if (!hit) return null;
+            const id = String(hit.npCommunicationId);
+            const tro = await fetchPsnTitleTrophies(tokens, id, hit.npServiceName || null);
+            if (tro.refreshed) {
+              tokens = { ...tokens, ...tro.refreshed };
+              psnTokenPatch(tro.refreshed, tokenPatch);
+            }
+            return listFinale(`psn:${id}`, t.name, psnEarned(tro.data?.trophies || []), { timeout: FINALE_ASK_MS });
+          },
         }));
     } catch {
       /* süre alınamazsa takip bu turda PSN'siz çalışır */
@@ -579,6 +596,7 @@ async function scanXbox(
       ach: t.achievement?.totalAchievements
         ? { got: Math.min(t.achievement.currentAchievements || 0, t.achievement.totalAchievements), total: t.achievement.totalAchievements }
         : null,
+      finale: async () => listFinale(`xbox:${t.titleId}`, t.name, xboxEarned(await fetchXboxAchievements(bundle.session, String(t.titleId))), { timeout: FINALE_ASK_MS }),
     }));
   return { rows, fp, deepTitles: ids.length, tokenPatch, played };
 }
@@ -687,6 +705,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         "psnLastTitle",
         // oyun takibi (etkinlik görünürlüğü)
         "activityPublic",
+        "completionUseAchievements",
         // canlı bildirim (liveFriendNotify)
         "livePresence",
         "discoverShowLive",
@@ -801,6 +820,8 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
           result.autoAdded = (result.autoAdded || 0) + tr.added.length;
           result.autoCompleted = (result.autoCompleted || 0) + tr.completed.length;
           for (const e of tr.errors) errors.push(`track:${u.uid}:${e}`);
+          // Takip sırasında yenilenen oturum kaybolmasın
+          for (const s of settled) if (s.status === "fulfilled") Object.assign(userPatch, s.value.tokenPatch);
         } catch (e: any) {
           errors.push(`track:${u.uid}:${errText(e)}`);
         }

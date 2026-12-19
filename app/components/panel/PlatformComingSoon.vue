@@ -175,10 +175,10 @@ const features = computed(() => {
   color: var(--panel-text, #e8eef7);
   letter-spacing: -0.02em;
 }
-:global(.panel-shell[data-theme="light"]) .pcs-card__title {
+.panel-shell[data-theme="light"] .pcs-card__title {
   color: #065f46;
 }
-:global(.panel-shell[data-theme="light"]) .pcs-card__badge {
+.panel-shell[data-theme="light"] .pcs-card__badge {
   color: #047857;
 }
 .pcs-card__lead {
@@ -255,12 +255,12 @@ const features = computed(() => {
   border-color: var(--panel-accent, #69f0ae);
 }
 
-:global(.panel-shell[data-theme="light"]) .pcs-card__grid {
+.panel-shell[data-theme="light"] .pcs-card__grid {
   background-image:
     linear-gradient(rgb(15 23 42 / 0.05) 1px, transparent 1px),
     linear-gradient(90deg, rgb(15 23 42 / 0.05) 1px, transparent 1px);
 }
-:global(.panel-shell[data-theme="light"]) .pcs-card__icon-wrap {
+.panel-shell[data-theme="light"] .pcs-card__icon-wrap {
   border-color: rgb(15 23 42 / 0.1);
   box-shadow: 0 10px 24px rgb(15 23 42 / 0.08);
 }

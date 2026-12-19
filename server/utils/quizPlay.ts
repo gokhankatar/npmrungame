@@ -15,6 +15,7 @@ import {
   QUIZ_SECONDS,
   type QuizAnswerReply,
   quizMix,
+  newestFirst,
   type QuizGameCard,
   type QuizLevel,
   type QuizMe,
@@ -411,6 +412,7 @@ export async function quizMe(uid: string): Promise<QuizMe> {
         poster: g.poster,
         hours: hours >= MIN_HOURS ? hours : 0,
         recent: (o?.playtime2WeeksMin || 0) > 0,
+        at: g.generatedAtMs,
         state,
         open,
         level: asLevel(last?.l),
@@ -420,9 +422,9 @@ export async function quizMe(uid: string): Promise<QuizMe> {
       };
     })
   );
-  // Önce oyunlar; özetteki ve Keşfet'teki davetler ilk sıradakini gösterir
+  // Önce oyunlar; özetteki davet ilk sıradakini gösterir. Quizler sayfası kendi içinde en yeniye göre dizer
   const media = (g: QuizGameCard) => Number(quizKind(g.appId) !== "game");
-  games.sort((a, b) => media(a) - media(b) || Number(b.recent) - Number(a.recent) || b.hours - a.hours);
+  games.sort((a, b) => media(a) - media(b) || Number(b.recent) - Number(a.recent) || b.hours - a.hours || newestFirst(a, b));
   const me: QuizMe = { points: player.points, played: player.played, perfect: player.perfect, games };
   await cacheSet(key, me, ME_TTL);
   return me;

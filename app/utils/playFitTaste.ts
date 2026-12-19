@@ -8,6 +8,7 @@ import {
   type FitController,
   type FitGame,
   type FitResult,
+  FIT_TIME_V,
   pickInput,
   tasteKeys,
   traitKeys,
@@ -230,6 +231,7 @@ export function analyzeTaste(
     },
     input: pickInput(target, [], opts.controller ?? null),
     played: null,
+    timeV: FIT_TIME_V,
     missing: [],
     at: opts.now ?? Date.now(),
   };

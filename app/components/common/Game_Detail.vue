@@ -133,6 +133,8 @@
     </header>
 
     <div class="gd-body">
+      <Friend_Hours v-if="game" list :rows="friendHours.of(game)" />
+
       <!-- Bento screenshots -->
       <section v-if="isGettingScreenshots || displayShots.length" class="gd-gallery">
         <div class="gd-section-head">
@@ -449,6 +451,7 @@ import {
   readGameDetailSeed,
 } from "~/utils/openGameDetail";
 import Animated_Text from "./Animated_Text.vue";
+import Friend_Hours from "./Friend_Hours.vue";
 
 const STORE_ICONS: Record<string, string> = {
   Steam: "mdi-steam",
@@ -512,6 +515,8 @@ const game = ref<any | null>(
       }
     : null
 );
+const friendHours = useFriendHours();
+watch(() => game.value?.id && game.value?.name && `${game.value.id}|${game.value.name}`, (k) => k && void friendHours.load([game.value]), { immediate: import.meta.client });
 const imgArr = ref<any[]>([]);
 const galleryIndex = ref(0);
 

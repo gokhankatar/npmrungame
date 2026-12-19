@@ -5,8 +5,10 @@ import PlayFitIntro from "~/components/play-fit/PlayFitIntro.vue";
 import PlayFitResult from "~/components/play-fit/PlayFitResult.vue";
 import PanelSkeleton from "~/components/panel/PanelSkeleton.vue";
 import TasteSurvey from "~/components/play-fit/TasteSurvey.vue";
-import { resolveGameCardImage } from "~/composables/data/handleData";
-import { FIT_TIERS, type FitMe, type FitPickItem, type FitResult } from "~/utils/playFit";
+import PlayedCheck from "~/components/play-fit/PlayedCheck.vue";
+import type { GameHit } from "~/composables/useGameSearch";
+import { addPlayedBefore } from "~/utils/playedBefore";
+import { FIT_RENEW_DAYS, FIT_TIERS, type FitMe, type FitPickItem, type FitResult } from "~/utils/playFit";
 import { fitTone } from "~/utils/playFitText";
 import type { Taste } from "~/utils/playFitTaste";
 import store from "~/store/store";
@@ -19,7 +21,7 @@ const en = computed(() => locale.value === "en");
 const L = (tr: string, e: string) => (en.value ? e : tr);
 useSeoMeta({ title: () => L("Ne oynasam | npmrungame", "What to play | npmrungame"), robots: "noindex, nofollow" });
 
-const { $auth } = useNuxtApp() as any;
+const { $auth, $firestore } = useNuxtApp() as any;
 const { waitForAuth } = useAuthReady();
 const route = useRoute();
 const router = useRouter();
@@ -47,6 +49,8 @@ async function loadMe() {
   }
 }
 const tiers = [...FIT_TIERS].reverse();
+/** Kullanılan hakkın geri geleceği gün */
+const renewDay = computed(() => (me.value?.renewAt ? new Date(me.value.renewAt).toLocaleDateString(en.value ? "en-US" : "tr-TR", { day: "numeric", month: "long" }) : ""));
 const locked = computed(() => !!me.value && me.value.allowance === 0);
 const outOf = computed(() => !!me.value && me.value.allowance > 0 && me.value.left === 0);
 
@@ -94,53 +98,12 @@ async function finishSurvey(taste: Taste) {
   }
   survey.value = "";
   noData.value = false;
-  if (!demo && me.value!.left > 0) await analyze();
+  if (!demo && me.value!.left > 0) await startCheck();
 }
 
 /* ---- arama ---- */
-type Hit = { id: number; name: string; cover: string; year: string };
-const query = ref("");
-const hits = ref<Hit[]>([]);
-const searching = ref(false);
-const searchFailed = ref(false);
-const searched = ref("");
-let timer: ReturnType<typeof setTimeout> | undefined;
-let seq = 0;
-watch(query, (v) => {
-  clearTimeout(timer);
-  const my = ++seq;
-  const q = v.trim();
-  searchFailed.value = false;
-  if (q.length < 2) {
-    hits.value = [];
-    searched.value = "";
-    searching.value = false;
-    return;
-  }
-  searching.value = true;
-  timer = setTimeout(async () => {
-    let found: Hit[] = [];
-    let failed = false;
-    try {
-      const res = await $fetch<{ results?: any[]; source?: string }>("/api/search-games", { query: { search: q, page: 1 } });
-      // Yedek kaynağın kimlikleri IGDB değil: onlarla analiz yapılamaz
-      if (res?.source === "rawg") failed = true;
-      else
-        found = (res?.results || [])
-          .filter((g) => Number(g?.id) > 0 && g?.name)
-          .slice(0, 8)
-          .map((g) => ({ id: Number(g.id), name: g.name, cover: resolveGameCardImage(g), year: String(g.released || "").slice(0, 4) }));
-    } catch {
-      failed = true;
-    }
-    if (my !== seq) return;
-    hits.value = found;
-    searchFailed.value = failed;
-    searched.value = q;
-    searching.value = false;
-  }, 350);
-});
-onUnmounted(() => clearTimeout(timer));
+type Hit = GameHit;
+const { query, hits, searching, searchFailed, searched } = useGameSearch();
 
 /* ---- iki yol: aklındaki oyunu sor ya da biz önerelim ---- */
 type Mode = "ask" | "suggest";
@@ -162,6 +125,7 @@ const MODES = computed(() => [
 function setMode(m: Mode) {
   if (busy.value || m === mode.value) return;
   mode.value = m;
+  checking.value = false;
   picked.value = null;
   result.value = null;
   error.value = "";
@@ -170,6 +134,46 @@ function setMode(m: Mode) {
 }
 
 const showModes = computed(() => !!me.value && me.value.left > 0 && !survey.value && !needTaste.value);
+
+/* ---- öneriden önce: listelerde görünmeyen, oynanmış oyun var mı? ---- */
+const checking = ref(false);
+const checkGames = ref<FitPickItem[]>([]);
+const checkLoading = ref(false);
+const checkSaving = ref(false);
+async function startCheck() {
+  if (busy.value || checking.value) return;
+  error.value = "";
+  result.value = null;
+  checkGames.value = [];
+  checking.value = checkLoading.value = true;
+  try {
+    checkGames.value = (await api<{ games: FitPickItem[] }>("/api/play-fit/check")).games;
+  } catch (e: any) {
+    // Yeterli oyun yoksa anket gerekir; başka bir aksaklıkta soru yine sorulur (aramayla eklenebilir)
+    if (e?.data?.statusMessage === "not_enough_games") {
+      checking.value = false;
+      noData.value = true;
+    }
+  } finally {
+    checkLoading.value = false;
+  }
+}
+async function finishCheck(played: number[]) {
+  error.value = "";
+  if (played.length) {
+    checkSaving.value = true;
+    try {
+      await addPlayedBefore($firestore, _store.user!.uid, played);
+    } catch {
+      error.value = L("Cevapların kaydedilemedi, tekrar dene. Hakkın duruyor.", "Couldn't save your answers, try again. Nothing was used.");
+      return;
+    } finally {
+      checkSaving.value = false;
+    }
+  }
+  checking.value = false;
+  await analyze();
+}
 
 /* ---- analiz ---- */
 const picked = ref<Hit | null>(null);
@@ -325,6 +329,7 @@ async function analyze(partial = false) {
 const opening = ref(0);
 async function openSaved(id: number) {
   if (opening.value) return;
+  checking.value = false;
   opening.value = id;
   error.value = "";
   picked.value = null;
@@ -360,8 +365,9 @@ onMounted(async () => {
       </div>
       <div v-if="me && me.allowance" class="no__left">
         <strong>{{ me.left }}</strong>
-        <span>{{ L(`analiz hakkın kaldı (toplam ${me.allowance})`, `analyses left (of ${me.allowance})`) }}</span>
+        <span>{{ L(`analiz hakkın kaldı (${FIT_RENEW_DAYS} günde ${me.allowance})`, `analyses left (${me.allowance} every ${FIT_RENEW_DAYS} days)`) }}</span>
         <i aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" /></i>
+        <small v-if="renewDay">{{ L(`Sıradaki hakkın ${renewDay} günü gelir`, `Next one returns on ${renewDay}`) }}</small>
       </div>
     </header>
 
@@ -403,14 +409,14 @@ onMounted(async () => {
             {{
               locked
                 ? L(`Analiz için en az ${tiers[0]!.badges} rozet gerekiyor`, `You need at least ${tiers[0]!.badges} badges`)
-                : L("Analiz haklarını kullandın", "You've used all your analyses")
+                : renewDay ? L(`Sıradaki analiz hakkın ${renewDay} günü gelecek`, `Your next analysis returns on ${renewDay}`) : L("Analiz haklarını kullandın", "You've used all your analyses")
             }}
           </h2>
           <p v-if="me.next">
             {{
               L(
-                `Şu an ${me.badges} rozetin var. ${me.next.badges} rozete ulaşınca toplam ${me.next.analyses} analiz hakkın olur.`,
-                `You have ${me.badges} badges. At ${me.next.badges} you'll have ${me.next.analyses} analyses in total.`
+                `Şu an ${me.badges} rozetin var. ${me.next.badges} rozete ulaşınca ${FIT_RENEW_DAYS} günde ${me.next.analyses} analiz hakkın olur.`,
+                `You have ${me.badges} badges. At ${me.next.badges} you'll have ${me.next.analyses} analyses every ${FIT_RENEW_DAYS} days.`
               )
             }}
           </p>
@@ -467,7 +473,9 @@ onMounted(async () => {
         <p v-else-if="searched && !searching" class="no__hint">{{ L("Bu isimde oyun bulamadık. Orijinal adıyla dene.", "No game found. Try its original name.") }}</p>
       </section>
 
-      <section v-if="picked || busy || (mode === 'suggest' && showModes && !result)" class="no__pick" :class="{ 'no__pick--suggest': !picked }" aria-live="polite">
+      <PlayedCheck v-if="checking && !busy" :games="checkGames" :loading="checkLoading" :saving="checkSaving" @go="finishCheck" @close="checking = false" />
+
+      <section v-else-if="picked || busy || (mode === 'suggest' && showModes && !result)" class="no__pick" :class="{ 'no__pick--suggest': !picked }" aria-live="polite">
         <img v-if="picked" :src="picked.cover" alt="" width="132" height="176" />
         <span v-else class="no__wand" :class="{ 'no__wand--busy': busy }" aria-hidden="true">
           <Transition name="no-ico" mode="out-in">
@@ -523,7 +531,7 @@ onMounted(async () => {
             </div>
           </template>
         </div>
-        <button v-if="!picked && !busy && !missing.length" type="button" class="no__wow" :disabled="me.left <= 0" @click="analyze()">
+        <button v-if="!picked && !busy && !missing.length" type="button" class="no__wow" :disabled="me.left <= 0" @click="startCheck()">
           <span>
             <v-icon icon="mdi-gift-open" size="26" class="no__wow-ico" />
             {{ L("Şaşırt beni", "Surprise me") }}
@@ -547,7 +555,7 @@ onMounted(async () => {
         </ul>
       </section>
 
-      <PlayFitIntro v-if="!survey && !busy && !picked && !result && !opening && !query.trim()" />
+      <PlayFitIntro v-if="!survey && !busy && !checking && !picked && !result && !opening && !query.trim()" />
 
       <section v-if="me.list.length" class="no__old">
         <h2>{{ L("Son analizlerin", "Your recent analyses") }}</h2>
@@ -575,9 +583,10 @@ onMounted(async () => {
 .no ul { list-style: none; }
 .no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }
 .no__intro p { max-width: 62ch; margin-top: 0.5rem; color: var(--panel-muted, #94a3b8); line-height: 1.55; }
-.no__left { display: grid; grid-template-columns: auto auto; align-items: center; gap: 0.1rem 0.7rem; }
+.no__left { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.1rem 0.7rem; }
 .no__left strong { font-size: 2.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.no__left span { max-width: 12ch; color: var(--panel-muted, #94a3b8); font-size: 0.86rem; line-height: 1.3; }
+.no__left span { max-width: 32ch; color: var(--panel-muted, #94a3b8); font-size: 0.86rem; line-height: 1.3; }
+.no__left small { grid-column: 1 / -1; margin-top: 0.35rem; color: var(--panel-muted, #94a3b8); font-size: 0.8rem; }
 .no__left i { display: flex; grid-column: 1 / -1; gap: 0.3rem; margin-top: 0.45rem; }
 .no__left u { flex: 1; height: 0.35rem; border-radius: 99px; background: rgb(148 163 184 / 0.3); }
 .no__left u.on { background: #34d399; }

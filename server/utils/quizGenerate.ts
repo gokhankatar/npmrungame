@@ -28,7 +28,7 @@ const BANK_MAX = 400;
 const WIKI_CHARS = 24_000;
 const SOURCE_CHARS = 48_000;
 /** İkisi de ücretsiz katmanda; yoğunlukta (503) süre bitene kadar dönüşümlü denenir */
-const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
+export const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 const RETRY_WAIT_MS = 2_000;
 /** Vercel 60 sn'de keser; kayıt için pay bırakılır */
 const BUDGET_MS = 52_000;
@@ -234,7 +234,14 @@ function buildPrompt(g: QuizTarget, sources: SourceText[], existing: string[]) {
   ].join("\n");
 }
 
-async function askModel(model: string, prompt: string, timeout: number): Promise<unknown> {
+/** Tek soru, şemaya uyan JSON yanıt. Hata ya da boş yanıtta fırlatır. */
+export async function askModel(
+  model: string,
+  prompt: string,
+  timeout: number,
+  schema: object = SCHEMA,
+  thinking: "low" | "medium" | "high" = "high"
+): Promise<unknown> {
   const res = await $fetch<{
     status?: string;
     steps?: { type?: string; content?: { type?: string; text?: string }[] }[];
@@ -246,8 +253,8 @@ async function askModel(model: string, prompt: string, timeout: number): Promise
       input: prompt,
       store: false,
       // "low" ile Türkçe ve şıklar belirgin biçimde bozuluyor
-      generation_config: { thinking_level: "high" },
-      response_format: { type: "text", mime_type: "application/json", schema: SCHEMA },
+      generation_config: { thinking_level: thinking },
+      response_format: { type: "text", mime_type: "application/json", schema },
     },
     timeout,
     retry: 0,

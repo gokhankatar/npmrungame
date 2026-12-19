@@ -1,7 +1,7 @@
 /**
  * "Bana oyun öner": aday havuzu + puanlama. Adaylar:
  *  1) en sevdiği oyunların IGDB benzerleri, 2) sevdiği türlerde çok oylanmış, iyi puanlı oyunlar.
- * Oynadıkları, bitirdikleri, daha önce analiz ettikleri, çıkmamış oyunlar ve platformunda olmayanlar elenir.
+ * Oynadıkları (şu an oynadıkları dahil), bitirdikleri, daha önce analiz ettikleri, çıkmamış oyunlar ve platformunda olmayanlar elenir.
  */
 import { userGamesPath } from "~/utils/channelOwnerGames";
 import { analyzeFit, FIT_KEYWORDS, likeScores, type FitGame, type FitPlay, type FitResult } from "~/utils/playFit";
@@ -109,19 +109,53 @@ export function rankCandidates(
     .sort((a, b) => rank(b) - rank(a) || (b.game.rating || 0) - (a.game.rating || 0));
 }
 
-/** En uygun oyunu, kaç aday arasından seçildiğini ve sonraki yakın oyunları döner */
-export async function suggestFit(uid: string, plays: FitPlay[], analysed: number[]) {
-  const [candidates, platforms, done] = await Promise.all([
+/** Bundan az oynanan oyun (dk) "oynadı" sayılmaz */
+const PLAYED_MIN = 20;
+type Known = { ids: Set<number>; names: Set<string> };
+const NONE: Known = { ids: new Set(), names: new Set() };
+
+/** Önerilmeyecek oyunlar: şu an oynadıkları, bitirdikleri, "daha önce oynadım" dedikleri ve takip ölçümünde süresi olanlar. Listeler her seferinde taze okunur. */
+export async function knownGames(uid: string): Promise<Known> {
+  const [lists, scan, user] = await Promise.all([
+    Promise.all((["current_games", "completed_games", "target_2026_games"] as const).map((k) => fsList(userGamesPath(uid, k).join("/"), ["id", "name", "steamAppId"]))),
+    fsGet(`discover_scan_state/${uid}`).catch(() => null),
+    fsGet(`registered_users/${uid}`),
+  ]);
+  const played = user?.suggestionDismissed?.played;
+  const ids = new Set<number>((Array.isArray(played) ? played : []).map(Number).filter((n) => n > 0));
+  const names = new Set<string>();
+  const apps: number[] = [];
+  for (const { data: d } of lists.flat()) {
+    const id = String(d.id ?? "");
+    if (/^\d+$/.test(id)) ids.add(Number(id));
+    apps.push(Number(d.steamAppId) || Number(id.match(/^steam_(\d+)$/)?.[1] || 0));
+    names.add(normName(String(d.name || "")));
+  }
+  for (const [k, min] of Object.entries((scan?.track?.snap || {}) as Record<string, number>)) {
+    if (!(Number(min) >= PLAYED_MIN)) continue;
+    const [platform, key = ""] = [k.slice(0, k.indexOf(":")), k.slice(k.indexOf(":") + 1)];
+    if (platform === "steam") apps.push(Number(key) || 0);
+    else names.add(normName(key.replace(/_/g, " ")));
+  }
+  names.delete("");
+  for (const id of (await steamToIgdb(apps.filter((a) => a > 0))).values()) ids.add(id);
+  return { ids, names };
+}
+
+/** Adaylar ve puan sırası (en iyisi başta) */
+export async function rankFit(uid: string, plays: FitPlay[], analysed: number[]) {
+  const [candidates, platforms, known] = await Promise.all([
     candidateIds(plays).then(async (ids) => [...(await fitGames(ids)).values()]),
     ownPlatforms(uid),
-    fsList(userGamesPath(uid, "completed_games").join("/"), ["id", "name"]),
+    knownGames(uid),
   ]);
-  const apps = done.map((x) => Number(String(x.data.id ?? "").match(/^steam_(\d+)$/)?.[1] || 0));
-  const steam = await steamToIgdb(apps);
-  const ids = new Set<number>([...analysed, ...steam.values()]);
-  for (const { data } of done) if (/^\d+$/.test(String(data.id ?? ""))) ids.add(Number(data.id));
-  const names = new Set(done.map((x) => normName(String(x.data.name || ""))).filter(Boolean));
-  return best(candidates, rankCandidates(candidates, plays, { ids, names, platforms }));
+  return { candidates, ranked: rankCandidates(candidates, plays, { ids: new Set([...analysed, ...known.ids]), names: known.names, platforms }) };
+}
+
+/** En uygun oyunu, kaç aday arasından seçildiğini ve sonraki yakın oyunları döner */
+export async function suggestFit(uid: string, plays: FitPlay[], analysed: number[]) {
+  const { candidates, ranked } = await rankFit(uid, plays, analysed);
+  return best(candidates, ranked);
 }
 
 /** Anket cevaplarına göre adaylar: favorilerinin benzerleri + sevdiği tarzların iyi puanlı oyunları */
@@ -153,11 +187,22 @@ async function tasteCandidateIds(taste: Taste, favs: FitGame[]): Promise<number[
   return [...out];
 }
 
-export async function suggestTaste(taste: Taste, favs: FitGame[], analysed: number[]) {
+export async function rankTaste(taste: Taste, favs: FitGame[], analysed: number[], known: Known = NONE) {
   const candidates = [...(await fitGames(await tasteCandidateIds(taste, favs))).values()];
-  const skip = { ids: new Set([...analysed, ...taste.favs]), names: new Set(favs.map((g) => normName(g.name))), platforms: tastePlatformIds(taste) };
-  return best(candidates, rankCandidates(candidates, [], skip, (g) => analyzeTaste(g, taste, favs)));
+  const skip = { ids: new Set([...analysed, ...taste.favs, ...known.ids]), names: new Set([...favs.map((g) => normName(g.name)), ...known.names]), platforms: tastePlatformIds(taste) };
+  return { candidates, ranked: rankCandidates(candidates, [], skip, (g) => analyzeTaste(g, taste, favs)) };
 }
+
+export async function suggestTaste(...args: Parameters<typeof rankTaste>) {
+  const { candidates, ranked } = await rankTaste(...args);
+  return best(candidates, ranked);
+}
+
+/** "Bunlardan bitirdiğin var mı?" listesi: en olası öneriler, hangisinin önde olduğu belli olmasın diye ada göre */
+const CHECK = 15;
+export const checkList = (ranked: FitResult[]) =>
+  ranked.slice(0, CHECK).map(toItem).sort((a, b) => a.name.localeCompare(b.name, "tr"));
+const toItem = (r: FitResult) => ({ id: r.game.id, name: r.game.name, cover: r.game.cover, year: r.game.year });
 
 function best(candidates: FitGame[], ranked: FitResult[]) {
   const best = ranked[0];
@@ -166,7 +211,7 @@ function best(candidates: FitGame[], ranked: FitResult[]) {
     target: candidates.find((g) => g.id === best.game.id)!,
     pick: {
       from: ranked.length,
-      also: ranked.slice(1, 5).map((r) => ({ id: r.game.id, name: r.game.name, cover: r.game.cover, year: r.game.year })),
+      also: ranked.slice(1, 5).map(toItem),
     },
   };
 }

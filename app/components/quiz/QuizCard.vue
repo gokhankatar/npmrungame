@@ -90,10 +90,11 @@ const ctaIcon = computed(() => {
     </span>
     <span class="qcard__body">
       <strong>{{ quizName(game, en) }}</strong>
-      <small>
-        <template v-if="game.state === 'done'">{{ game.correct }}/{{ QUIZ_LENGTH }} {{ en ? "correct" : "doğru" }}</template>
-        <template v-else-if="game.hours">{{ game.hours }} {{ en ? "hours played" : "saat oynadın" }}</template>
-        <template v-else>{{ QUIZ_LENGTH }} {{ en ? "questions" : "soru" }}</template>
+      <small class="qcard__meta">
+        <span v-if="game.hours" class="qcard__hours" :title="en ? `You played ${game.hours} hours` : `${game.hours} saat oynadın`">
+          <v-icon icon="mdi-clock-time-four-outline" size="14" aria-hidden="true" />{{ game.hours.toLocaleString(en ? "en-US" : "tr-TR") }} {{ en ? "h" : "saat" }}
+        </span>
+        <span class="qcard__count">{{ game.state === "done" ? `${game.correct}/${QUIZ_LENGTH} ${en ? "correct" : "doğru"}` : `${QUIZ_LENGTH} ${en ? "questions" : "soru"}` }}</span>
       </small>
       <span v-if="counting" class="qcard__left">
         <span class="qcard__left-label">
@@ -199,9 +200,32 @@ a.qcard:hover .qcard__img {
   line-height: 1.25;
 }
 .qcard__body small {
-  margin-top: 0.15rem;
+  margin-top: 0.35rem;
   color: #cbd5e1;
   font-size: 0.82rem;
+}
+.qcard__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.3rem 0.5rem;
+  min-height: 1.6rem;
+}
+.qcard__hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.16rem 0.55rem 0.16rem 0.4rem;
+  border-radius: 99px;
+  background: rgb(52 211 153 / 0.18);
+  color: #6ee7b7;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.qcard__count {
+  margin-left: auto;
+  white-space: nowrap;
 }
 .qcard__left {
   --left-color: #fb7185;

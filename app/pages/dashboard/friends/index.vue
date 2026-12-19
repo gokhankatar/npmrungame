@@ -8,7 +8,32 @@ import {
   friendProfileLabel,
   friendProfilePhoto,
 } from "~/utils/friendSocial";
+import { FRIEND_PLATFORMS, type FriendStatus } from "~/utils/friendStatus";
+import { formatNotifTime } from "~/utils/notifTime";
 import store from "~/store/store";
+
+/* ---- arkadaşların durumu: oyunda / çevrimiçi / en son ne zaman ---- */
+const { status, nowMs, loadStatus } = useFriendStatus();
+const RANK = { playing: 0, online: 1, away: 2 } as const;
+const rankOf = (uid: string) => (status.value[uid] ? RANK[status.value[uid]!.state] : 3);
+/** Oyunda olanlar, sonra çevrimiçiler, sonra en son görülenler */
+const friendCards = computed(() =>
+  friends.value
+    .map((f) => ({ ...f, s: status.value[f.otherUid] || null }))
+    .sort((a, b) => rankOf(a.otherUid) - rankOf(b.otherUid) || (b.s?.seenMs || 0) - (a.s?.seenMs || 0))
+);
+const isEn = computed(() => locale.value === "en");
+function statusText(s: FriendStatus) {
+  if (s.state === "online") return isEn.value ? "Online" : "Çevrimiçi";
+  if (s.state === "away") {
+    const ago = formatNotifTime(s.seenMs || 0, isEn.value ? "en" : "tr", nowMs.value);
+    return isEn.value ? `Last online: ${ago}` : `${ago.charAt(0).toLocaleUpperCase("tr")}${ago.slice(1)} çevrimiçiydi`;
+  }
+  const min = s.sinceMs ? Math.floor((nowMs.value - s.sinceMs) / 60_000) : 0;
+  if (min < 1) return isEn.value ? "In game now" : "Şu an oyunda";
+  const t = min < 60 ? `${min} ${isEn.value ? "min" : "dakika"}` : `${Math.floor(min / 60)} ${isEn.value ? "h" : "saat"}`;
+  return isEn.value ? `Playing for ${t}` : `${t}${min < 60 ? "dır" : "tir"} oyunda`;
+}
 
 definePageMeta({
   layout: "panel",
@@ -24,7 +49,7 @@ type SearchHit = {
   status: "none" | "friends" | "out" | "in";
 };
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const { $firestore } = useNuxtApp();
 const { waitForAuth } = useAuthReady();
 const _store = store();
@@ -362,7 +387,7 @@ onUnmounted(() => {
           type="button"
           class="friends__btn friends__btn--ghost"
           :disabled="loading"
-          @click="refresh"
+          @click="refresh(), loadStatus()"
         >
           <v-icon icon="mdi-refresh" size="16" />
           {{ tx("panel.notify.refresh") }}
@@ -673,7 +698,7 @@ onUnmounted(() => {
         </NuxtLink>
       </div>
       <ul v-else class="friends__grid">
-        <li v-for="f in friends" :key="f.otherUid" class="friends__card">
+        <li v-for="f in friendCards" :key="f.otherUid" class="friends__card" :data-state="f.s?.state">
           <NuxtLink :to="`/oyuncu/${f.otherUid}`" class="friends__card-link">
             <img
               v-if="f.otherPhoto"
@@ -687,6 +712,12 @@ onUnmounted(() => {
               >{{ f.otherName.slice(0, 1) }}</span
             >
             <strong>{{ f.otherName }}</strong>
+            <span v-if="f.s" class="friends__status">
+              <span class="friends__state"><i v-if="f.s.state !== 'away'" aria-hidden="true" />{{ statusText(f.s) }}</span>
+              <span v-if="f.s.state === 'playing'" class="friends__game" :title="f.s.game">
+                <v-icon :icon="FRIEND_PLATFORMS[f.s.platform!].icon" size="15" /><span>{{ f.s.game }}</span>
+              </span>
+            </span>
           </NuxtLink>
           <div class="friends__card-actions">
             <NuxtLink
@@ -911,7 +942,66 @@ onUnmounted(() => {
   background: var(--panel-card, #0c1220);
 }
 
+.friends__card[data-state="online"] {
+  border-color: #22c55e;
+}
+.friends__card[data-state="playing"] {
+  border-color: #ef4444;
+  background: linear-gradient(rgb(239 68 68 / 0.14), transparent 60%), var(--panel-card, #0c1220);
+  animation: friends-border 1.8s ease-in-out infinite;
+}
+@keyframes friends-border {
+  0%, 100% { border-color: #ef4444; box-shadow: 0 0 0 1px #ef4444, 0 0 1.1rem rgb(239 68 68 / 0.4); }
+  50% { border-color: rgb(239 68 68 / 0.25); box-shadow: 0 0 0 1px transparent, 0 0 1.1rem transparent; }
+}
+.friends__status {
+  display: grid;
+  justify-items: center;
+  gap: 0.25rem;
+  max-width: 100%;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.friends__state {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+.friends__state i {
+  width: 0.55rem;
+  height: 0.55rem;
+  border-radius: 50%;
+  background: #22c55e;
+}
+.friends__card[data-state="playing"] .friends__state i {
+  background: #ef4444;
+  animation: friends-live 1.8s ease-out infinite;
+}
+@keyframes friends-live {
+  from { box-shadow: 0 0 0 0 rgb(239 68 68 / 0.6); }
+  to { box-shadow: 0 0 0 0.5rem rgb(239 68 68 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .friends__card[data-state="playing"],
+  .friends__card[data-state="playing"] .friends__state i { animation: none; }
+}
+.friends__game {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  color: var(--panel-text, #e8eef7);
+  font-size: 0.86rem;
+  font-weight: 750;
+}
+.friends__game span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .friends__card-actions {
+  margin-top: auto;
   display: flex;
   flex-wrap: wrap;
   justify-content: center;

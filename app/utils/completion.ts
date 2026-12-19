@@ -75,6 +75,19 @@ export const TTB_MIN_SAMPLES = 3;
  */
 export const LIKELY_FACTOR = 1.2;
 
+/** Hiçbir hikâye bu kadar sürmez: servis oyunu ya da şaka kaydı */
+const MAX_STORY_HOURS = 150;
+/**
+ * IGDB süreleri oyuncu bildirimidir ve bozuk olabilir (ör. ana 837, yan 3678, tam 180 saat).
+ * Ana hikâye tamamından uzunsa hiçbiri kullanılmaz; yalnızca yan/tam çelişiyorsa ana hikâye kalır.
+ */
+export function cleanTtb(t: TtbTimes | null): TtbTimes | null {
+  if (!t?.main) return t;
+  if (t.main > MAX_STORY_HOURS || (t.full && t.main > t.full * 1.1)) return null;
+  if (t.extra && t.full && t.extra > t.full * 1.1) return { ...t, extra: null, full: null };
+  return t.extra && t.main > t.extra * 1.1 ? { ...t, extra: null } : t;
+}
+
 export const ttbReliable = (t: TtbTimes | null | undefined): t is TtbTimes =>
   !!t && (t.main || 0) > 0 && t.count >= TTB_MIN_SAMPLES;
 /** Gösterilebilir: en az bir bildirim ve ana hikâye süresi var (az örnekliyse uyarıyla) */
@@ -82,7 +95,7 @@ export const ttbUsable = (t: TtbTimes | null | undefined): t is TtbTimes =>
   !!t && (t.main || 0) > 0 && t.count >= 1;
 
 /**
- * Ekranda gösterilecek oranlar. Süresiz oyunlarda yalnızca elle girilmiş süre varsa gösterilir.
+ * Ekranda gösterilecek oranlar. Finali olmayan oyunlarda yalnızca elle girilmiş oynama biçimi süreleri varsa gösterilir.
  * result.ratios süresiz oyunda BİLEREK boş kalır: otomatik "Bitirdiklerim" ekleme onu kullanıyor,
  * çok oynanan servis oyunları bitmiş sayılmasın.
  */
@@ -100,7 +113,8 @@ export function displayRatios(
 
 export function evaluateCompletion(i: CompletionInput): CompletionResult {
   const hours = i.minutes == null ? null : Math.max(0, i.minutes) / 60;
-  const endless = i.kind === "endless";
+  // Elle hikâye süresi girilmişse oyunun bir finali vardır (ör. Path of Exile 2); `modes` ise finali olmayan oyundur
+  const endless = i.kind === "endless" && !(i.ttb?.manual && !i.ttb.modes);
   const reliable = !endless && ttbReliable(i.ttb);
   const usable = !endless && ttbUsable(i.ttb);
   const ratio = (ref: number | null | undefined) => (usable && hours != null && ref && ref > 0 ? hours / ref : null);
@@ -145,7 +159,8 @@ export const COMPLETION_LABELS: Record<CompletionLabel, [string, string]> = {
 export function hoursText(h: number | null | undefined, en = false) {
   if (h == null) return "—";
   if (h < 1) return `${Math.max(1, Math.round(h * 60))} ${en ? "min" : "dk"}`;
-  return `${h < 10 ? Math.round(h * 10) / 10 : Math.round(h)} ${en ? "h" : "sa"}`;
+  const n = h < 10 ? Math.round(h * 10) / 10 : Math.round(h);
+  return `${n.toLocaleString(en ? "en-US" : "tr-TR")} ${en ? "h" : "sa"}`;
 }
 
 /**

@@ -9,6 +9,7 @@
  *   steam?: [{ appId, min, last? }]                                       (en fazla 400; Steam'de oynananlar)
  *   named?: [{ platform: "psn" | "xbox" | "epic" | "nintendo", name, min: number | null, got?, total?, last? }]  (en fazla 600)
  *   last: platformun bildirdiği son oynama zamanı (ms)
+ *   steamLinked?: boolean  (kendi Steam hesabı bağlı; canlı listede olmayan oyunlar son ölçümden eklenir)
  * }
  *   player?: oyuncu uid'i. Yalnızca kanal sahibi kullanabilir (yönetim > oyuncu detayı); PSN/Xbox/Epic/Nintendo
  *          süreleri istemciden değil, o oyuncunun sunucudaki kayıtlarından gelir.
@@ -27,6 +28,8 @@ type NamedRow = { platform: Named; name: string; min: number | null; got?: numbe
 
 export type ProgressSource = {
   platform: "steam" | Named;
+  /** Platformdaki adı (Steam'de yok) */
+  name?: string;
   minutes: number | null;
   appId?: number;
   ach?: { got: number; total: number } | null;
@@ -48,6 +51,34 @@ const stamp = (v: unknown) => {
   return Number.isFinite(n) && n > 946_684_800_000 && n < Date.now() + 86_400_000 ? Math.round(n) : null;
 };
 const int = (v: unknown) => (Number.isFinite(Number(v)) ? Math.max(0, Math.round(Number(v))) : null);
+
+/** Takip cron'unun son ölçümü (Steam / PSN / Xbox) → satırlar */
+function snapRows(scan: Record<string, any> | null): { steam: SteamRow[]; consoles: NamedRow[] } {
+  const steam: SteamRow[] = [];
+  const consoles: NamedRow[] = [];
+  for (const [k, raw] of Object.entries((scan?.track?.snap || {}) as Record<string, number>)) {
+    const min = int(raw) ?? 0;
+    const appId = Number(k.match(/^steam:(\d+)$/)?.[1] || 0);
+    const m = k.match(/^(psn|xbox):(.+)$/);
+    if (appId) steam.push({ appId, min, last: null });
+    else if (m) consoles.push({ platform: m[1] as Named, name: m[2]!.replace(/_/g, " "), min, last: null });
+  }
+  return { steam, consoles };
+}
+
+/**
+ * Oyuncunun kendi kartı: canlı platform yanıtındaki boşlukları son ölçümle doldurur.
+ * Steam kütüphanesi Aile Paylaşımı oyunlarını içermez; Xbox bazı oyunlarda süreyi boş döndürür.
+ */
+export function fillFromSnap(steam: SteamRow[], named: NamedRow[], scan: Record<string, any> | null, steamLinked: boolean) {
+  const snap = snapRows(scan);
+  const known = new Set(steam.map((s) => s.appId));
+  const minutes = new Map(snap.consoles.map((c) => [`${c.platform}:${normName(c.name)}`, c.min]));
+  return {
+    steam: steamLinked ? [...steam, ...snap.steam.filter((s) => s.min > 0 && !known.has(s.appId))] : steam,
+    named: named.map((n) => (n.min == null ? { ...n, min: minutes.get(`${n.platform}:${normName(n.name)}`) || null } : n)),
+  };
+}
 
 /**
  * Başka bir oyuncunun süreleri: takip cron'unun son ölçümü (Steam/PSN/Xbox) + Connector kayıtları.
@@ -71,15 +102,7 @@ async function playerRows(player: string): Promise<{ steam: SteamRow[]; named: N
     imports("epic").catch(() => []),
     imports("nintendo").catch(() => []),
   ]);
-  const snap = (scan?.track?.snap || {}) as Record<string, number>;
-  const consoles: NamedRow[] = Object.entries(snap).flatMap(([k, min]) => {
-    const m = k.match(/^(psn|xbox):(.+)$/);
-    return m ? [{ platform: m[1] as Named, name: m[2]!.replace(/_/g, " "), min: int(min), last: null }] : [];
-  });
-  const steam: SteamRow[] = Object.entries(snap).flatMap(([k, min]) => {
-    const appId = Number(k.match(/^steam:(\d+)$/)?.[1] || 0);
-    return appId ? [{ appId, min: int(min) ?? 0, last: null }] : [];
-  });
+  const { steam, consoles } = snapRows(scan);
   return { steam, named: [...consoles, ...epic, ...nintendo].filter((x) => x.name) };
 }
 
@@ -104,7 +127,7 @@ export default defineEventHandler(async (event) => {
       bare: x?.bare === true,
     }))
     .filter((x: Item) => x.key && (x.id > 0 || x.appId > 0));
-  const steam: SteamRow[] = (Array.isArray(body.steam) ? body.steam : [])
+  let steam: SteamRow[] = (Array.isArray(body.steam) ? body.steam : [])
     .slice(0, 400)
     .map((x: any) => ({ appId: int(x?.appId) || 0, min: int(x?.min) ?? 0, last: stamp(x?.last) }))
     .filter((x: SteamRow) => x.appId > 0);
@@ -127,6 +150,11 @@ export default defineEventHandler(async (event) => {
     named = rows.named;
     const known = new Set(steam.map((s) => s.appId));
     steam.push(...rows.steam.filter((s) => !known.has(s.appId)));
+  } else {
+    const scan = await fsGet(`discover_scan_state/${uid}`).catch(() => null);
+    const filled = fillFromSnap(steam, own, scan, body.steamLinked === true);
+    steam = filled.steam;
+    named = filled.named;
   }
 
   const steamMap = await steamToIgdb([...steam.map((s) => s.appId), ...items.map((i) => i.appId)]);
@@ -155,6 +183,7 @@ export default defineEventHandler(async (event) => {
         if (sources.some((x) => x.platform === n.platform)) continue; // aynı platform iki kez sayılmaz
         sources.push({
           platform: n.platform,
+          name: n.name,
           minutes: n.min,
           ach: n.total ? { got: Math.min(n.got || 0, n.total), total: n.total } : null,
           last: n.last,

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 /** Keşfet: yan yana iki kart (Bana oyun bul + Aktivitelere katıl). Misafir kayda gider, kayıttan sonra aynı sayfaya döner. */
 import { withAuthNext } from "~/utils/authNext";
-import type { QuizFeatured, QuizGameCard } from "~/utils/quiz";
+import { newestFirst, type QuizFeatured, type QuizGameCard } from "~/utils/quiz";
+import { QUIZ_KINDS, quizBigPoster, quizKind, quizMediaById, quizName } from "~/utils/quizMedia";
 
-const LIMIT = 3;
 /** Önce çözebileceği quizler, sonra bitirdikleri */
-const ORDER = { resume: 0, ready: 1, done: 2, soon: 3 } as const;
+const ORDER = { resume: 0, ready: 0, done: 1, soon: 2 } as const;
 const ART = (id: string) => `https://images.igdb.com/igdb/image/upload/t_720p/${id}.jpg`;
 
 const { locale } = useAppLocale();
@@ -18,18 +18,24 @@ const total = ref(0);
 const games = ref<QuizGameCard[]>([]);
 const linkTo = (path: string) => (guest.value ? withAuthNext("/auth/register", path) : path);
 
+/** Bir oyun, bir film, bir dizi */
+const oneOfEach = (list: QuizGameCard[]) => QUIZ_KINDS.flatMap((k) => list.find((g) => quizKind(g.appId) === k) || []);
+const KIND = { game: ["Oyun", "Game"], film: ["Film", "Film"], series: ["Dizi", "Series"] } as const;
+const art = (g: QuizGameCard) => g.header || quizBigPoster(quizMediaById(g.appId)?.poster || g.poster);
+
 async function load() {
   guest.value = !(await waitForAuth());
   const mine = guest.value ? null : await loadMe().catch(() => null);
   if (mine) {
     const list = mine.games.filter((g) => g.state !== "soon");
     total.value = list.length;
-    games.value = list.sort((a, b) => ORDER[a.state] - ORDER[b.state]).slice(0, LIMIT);
+    list.sort((a, b) => ORDER[a.state] - ORDER[b.state] || newestFirst(a, b));
+    games.value = oneOfEach(list);
     return;
   }
   const list = await $fetch<QuizFeatured>("/api/quiz/featured").catch(() => null);
   total.value = list?.total || 0;
-  games.value = (list?.games || []).filter((g) => g.state !== "soon").slice(0, LIMIT);
+  games.value = oneOfEach(list?.games || []);
 }
 onMounted(load);
 
@@ -61,15 +67,15 @@ const stateText = (g: QuizGameCard) =>
       <div class="dac__copy">
         <h2>{{ en ? "Join the activities" : "Aktivitelere katıl" }}</h2>
         <p>
-          {{ en ? "Take quizzes on the games you know, earn points and badges." : "Bildiğin oyunların quizlerini çöz, puan ve rozet kazan." }}
+          {{ en ? "Take quizzes on the games, films and series you know, earn points and badges." : "Bildiğin oyunların, filmlerin ve dizilerin quizlerini çöz, puan ve rozet kazan." }}
         </p>
       </div>
       <div class="dac__foot">
         <ul v-if="games.length" class="dac__minis">
           <li v-for="g in games" :key="g.appId">
             <NuxtLink :to="linkTo(`/dashboard/quiz/${g.appId}`)">
-              <img :src="g.header || g.poster" alt="" loading="lazy" referrerpolicy="no-referrer" />
-              <span><strong>{{ g.name }}</strong><small>{{ stateText(g) }}</small></span>
+              <img :src="art(g)" alt="" loading="lazy" referrerpolicy="no-referrer" />
+              <span><em>{{ KIND[quizKind(g.appId)][en ? 1 : 0] }}</em><strong>{{ quizName(g, en) }}</strong><small>{{ stateText(g) }}</small></span>
             </NuxtLink>
           </li>
         </ul>
@@ -102,7 +108,8 @@ const stateText = (g: QuizGameCard) =>
 .dac__minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
 .dac__minis a { display: block; height: 100%; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 0.8rem; overflow: hidden; background: #0f172a; color: #fff; text-decoration: none; transition: border-color 0.15s ease; }
 .dac__minis a:hover { border-color: rgb(var(--c)); }
-.dac__minis img { display: block; width: 100%; aspect-ratio: 460 / 215; object-fit: cover; }
+.dac__minis img { display: block; width: 100%; aspect-ratio: 460 / 215; object-fit: cover; object-position: 50% 25%; }
+.dac__minis em { color: #cbd5e1; font-size: 0.7rem; font-style: normal; font-weight: 600; }
 .dac__minis span { display: grid; padding: 0.45rem 0.6rem 0.55rem; }
 .dac__minis strong { overflow: hidden; font-size: 0.82rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .dac__minis small { color: #c4b5fd; font-size: 0.74rem; font-weight: 600; }

@@ -5,9 +5,10 @@ import { useAppLocale } from "~/composables/useAppLocale";
 import { useUserProfile } from "~/composables/useUserProfile";
 import { useChatInbox } from "~/composables/useChatInbox";
 import { useFriendInbox } from "~/composables/useFriendInbox";
+import { levelFromXp } from "~/utils/badges";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const { $auth } = useNuxtApp();
 const _store = store();
 const { displayName, avatarSrc } = useUserProfile();
@@ -17,6 +18,14 @@ const { unreadCount: notifUnread } = useFriendInbox();
 const { unreadCount: chatUnread } = useChatInbox();
 const loggingOut = ref(false);
 const root = ref<HTMLElement | null>(null);
+
+/** Rozet puanından seviye; puan henüz yüklenmediyse çizilmez */
+const level = computed(() => {
+  const xp = (_store.user as any)?.badgeXp;
+  return xp == null ? null : { ...levelFromXp(Number(xp) || 0), xp: Number(xp) || 0 };
+});
+const en = computed(() => locale.value === "en");
+const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
 
 const email = computed(() => _store.user?.email || "");
 
@@ -84,6 +93,15 @@ const links = computed(() => [
             <small v-if="email">{{ email }}</small>
           </div>
         </div>
+
+        <button v-if="level" type="button" class="ppm__level" role="menuitem" @click="go('/dashboard/rozetler')">
+          <span class="ppm__level-top">
+            <strong>{{ en ? `Level ${level.level}` : `Seviye ${level.level}` }}</strong>
+            <small>{{ fmt(level.xp) }} / {{ fmt(level.next) }} XP</small>
+          </span>
+          <span class="ppm__level-bar" aria-hidden="true"><span :style="{ transform: `scaleX(${level.pct / 100})` }" /></span>
+          <small>{{ en ? `${fmt(level.next - level.xp)} XP to level ${level.level + 1}` : `Seviye ${level.level + 1} için ${fmt(level.next - level.xp)} XP kaldı` }}</small>
+        </button>
 
         <div class="ppm__divider" />
 
@@ -232,6 +250,28 @@ const links = computed(() => [
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+.ppm__level {
+  display: grid;
+  gap: 0.4rem;
+  width: 100%;
+  margin-bottom: 0.5rem;
+  padding: 0.7rem 0.75rem;
+  border: none;
+  border-radius: 0.8rem;
+  background: rgb(52 211 153 / 0.12);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.15s ease;
+}
+.ppm__level:hover { background: rgb(52 211 153 / 0.2); }
+.ppm__level-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
+.ppm__level strong { font-size: 0.95rem; font-weight: 800; }
+.ppm__level small { color: var(--panel-muted, #94a3b8); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
+.ppm__level-bar { height: 0.45rem; overflow: hidden; border-radius: 99px; background: rgb(148 163 184 / 0.25); }
+.ppm__level-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #34d399, #22d3ee); transform-origin: left; }
 
 .ppm__divider {
   height: 1px;

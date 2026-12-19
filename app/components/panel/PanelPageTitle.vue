@@ -24,7 +24,7 @@ const label = computed(() => props.text.toLocaleUpperCase("tr-TR"));
 }
 
 /* Light: açık neon yeşil beyazda kayboluyor → koyu emerald */
-:global(.panel-shell[data-theme="light"]) .ppt {
+.panel-shell[data-theme="light"] .ppt {
   color: #047857;
   text-shadow: none;
 }

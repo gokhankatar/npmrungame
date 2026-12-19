@@ -35,13 +35,32 @@ const times = computed(() => {
 });
 
 /** Günde kaç saat oynarsa kaç günde biter */
+const daily = computed(() => props.r.time.daily || 0);
 const PACE = computed(() => [
+  ...(daily.value ? [{ h: daily.value, icon: "mdi-run-fast", name: L("Senin tempon", "Your pace") }] : []),
   { h: 1, icon: "mdi-coffee-outline", name: L("Sakin", "Relaxed") },
   { h: 2, icon: "mdi-controller-classic", name: L("Düzenli", "Steady") },
   { h: 4, icon: "mdi-fire", name: L("Maraton", "Marathon") },
-]);
-const pace = ref(2);
-const days = computed(() => (props.r.time.you ? Math.ceil(props.r.time.you / pace.value) : null));
+].filter((p, i) => !i || p.h !== daily.value)); // ortalaması tam 1/2/4 saatse aynı seçenek iki kez çıkmasın
+const pace = ref(daily.value || 2);
+const nf = (x: number) => x.toLocaleString(en.value ? "en-US" : "tr-TR");
+const done = computed(() => !!props.r.played?.done);
+/** Yarıda bıraktığı oyunda yalnızca kalan süre sayılır */
+const left = computed(() => (props.r.time.you && !done.value ? Math.max(1, props.r.time.you - (props.r.played?.hours || 0)) : null));
+const started = computed(() => !done.value && (props.r.played?.hours || 0) >= 1);
+const days = computed(() => (left.value ? Math.ceil(left.value / pace.value) : null));
+const perDayText = (x: number) => (x < 1 ? L(`${Math.round(x * 60)} dakika`, `${Math.round(x * 60)} min`) : L(`${nf(x)} saat`, `${nf(x)} h`));
+/** Bitirdiği sürenin ortalama ana hikâyeye göre yorumu */
+const doneNote = computed(() => {
+  const { main, extra, full } = props.r.time;
+  const own = props.r.played?.hours || 0;
+  if (!main) return L("Ortalama bitirme süresi bilinmediği için karşılaştırma yok.", "There's no average to compare it with yet.");
+  const x = (own / main).toLocaleString(en.value ? "en-US" : "tr-TR", { maximumFractionDigits: 1 });
+  if (full && own >= full) return L(`Eksiksiz bitirenlerin ortalaması ${h(full)}; sen onu da geçtin.`, `Completionists average ${h(full)}; you went past that.`);
+  if (own >= (extra || main * 1.4)) return L(`Ana hikâye ortalamasının ${x} katı. Yan içeriklere de iyice dalmışsın.`, `${x} times the main story average. You clearly enjoyed the side content.`);
+  if (own >= main * 0.9) return L(`Ana hikâye ortalaması ${h(main)}; sen de o civarda bitirdin.`, `The main story averages ${h(main)}; you finished around that.`);
+  return L(`Ana hikâye ortalaması ${h(main)}; sen daha hızlı bitirdin.`, `The main story averages ${h(main)}; you were faster.`);
+});
 /** Bugünden sayınca finalin denk geldiği gün */
 const finishOn = computed(() => {
   if (!days.value) return "";
@@ -89,7 +108,7 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
         <p class="pf__conf">
           {{ confidenceText(r.confidence, en) }}
           <template v-if="r.played">
-            · {{ L(`Bu oyunu zaten ${h(r.played.hours)} oynamışsın`, `You've already played this for ${h(r.played.hours)}`) }}
+            · {{ done ? L(`Bu oyunu ${h(r.played.hours)} oynayıp bitirmişsin`, `You finished this in ${h(r.played.hours)}`) : L(`Bu oyunu zaten ${h(r.played.hours)} oynamışsın`, `You've already played this for ${h(r.played.hours)}`) }}
           </template>
         </p>
       </div>
@@ -113,36 +132,39 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
     </p>
 
     <section class="pf__sec">
-      <h3>{{ L("Kaç saatte bitirirsin?", "How long will it take you?") }}</h3>
-      <template v-if="r.time.main">
+      <h3>{{ done ? L("Kaç saatte bitirdin?", "How long did it take you?") : L("Kaç saatte bitirirsin?", "How long will it take you?") }}</h3>
+      <template v-if="r.time.main || done">
         <ul class="pf__times">
-          <li v-for="t in times" :key="t.k" :data-k="t.k">
+          <li v-for="t in r.time.main ? times : []" :key="t.k" :data-k="t.k">
             <v-icon :icon="t.icon" size="22" />
             <small>{{ t.label }}</small>
             <strong>{{ t.v ? h(t.v) : "—" }}</strong>
           </li>
           <li v-if="r.time.you" data-k="you">
-            <v-icon icon="mdi-run-fast" size="22" />
-            <small>{{ L("Senin temponla", "At your pace") }}</small>
-            <strong>~{{ h(r.time.you) }}</strong>
+            <v-icon :icon="done ? 'mdi-flag-checkered' : 'mdi-run-fast'" size="22" />
+            <small>{{ done ? L("Senin süren", "Your time") : L("Senin temponla", "At your pace") }}</small>
+            <strong>{{ done ? "" : "~" }}{{ h(r.time.you) }}</strong>
           </li>
         </ul>
-        <div v-if="days && !compact" class="pf__pace">
+        <div v-if="done && r.played && !compact" class="pf__fin pf__fin--done">
+          <p><strong>{{ nf(Math.round(r.played.hours)) }}</strong> <span><b>{{ L("saatte bitirdin", "hours to finish") }}</b><small>{{ doneNote }}</small></span></p>
+        </div>
+        <div v-else-if="days && !compact" class="pf__pace">
           <div class="pf__pick" role="group" :aria-label="L('Günde kaç saat oynarsın?', 'How many hours a day?')">
-            <button v-for="p in PACE" :key="p.h" type="button" :aria-pressed="pace === p.h" @click="pace = p.h">
+            <button v-for="p in PACE" :key="p.name" type="button" :aria-pressed="pace === p.h" @click="pace = p.h">
               <v-icon :icon="p.icon" size="22" />
-              <span><strong>{{ p.name }}</strong><small>{{ L(`Günde ${p.h} saat`, `${p.h} h a day`) }}</small></span>
+              <span><strong>{{ p.name }}</strong><small>{{ p.h === daily ? L(`Günde ortalama ${perDayText(p.h)}`, `${perDayText(p.h)} a day on average`) : L(`Günde ${p.h} saat`, `${p.h} h a day`) }}</small></span>
             </button>
           </div>
           <div class="pf__fin" aria-live="polite">
-            <p><strong>{{ days }}</strong> <span><b>{{ L("günde biter", days === 1 ? "day to finish" : "days to finish") }}</b><small>{{ L(`Bugün başlarsan final ${finishOn}`, `Start today, finish ${finishOn}`) }}</small></span></p>
+            <p><strong>{{ nf(days) }}</strong> <span><b>{{ L("günde biter", days === 1 ? "day to finish" : "days to finish") }}</b><small>{{ started ? L(`Kalan yaklaşık ${h(left)}. Bugün devam edersen final ${finishOn}`, `About ${h(left)} left. Continue today, finish ${finishOn}`) : L(`Bugün başlarsan final ${finishOn}`, `Start today, finish ${finishOn}`) }}</small></span></p>
             <div :key="pace" class="pf__cal" aria-hidden="true">
               <i v-for="n in cells" :key="n" :style="{ '--i': n }"><v-icon v-if="n === cells" icon="mdi-flag-checkered" size="13" /></i>
             </div>
             <small v-if="inWeeks">{{ L("Her kutu 1 hafta", "Each box is a week") }}</small>
           </div>
         </div>
-        <p v-if="r.time.count < 3 && !r.time.manual && !compact" class="pf__note">
+        <p v-if="r.time.main && r.time.count < 3 && !r.time.manual && !compact" class="pf__note">
           {{ L("Süreler az sayıda oyuncunun bildirimine dayanıyor.", "Times are based on only a few player reports.") }}
         </p>
       </template>
@@ -312,6 +334,7 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
 .pf__times small { display: block; color: #cbd5e1; font-size: 0.82rem; font-weight: 600; }
 .pf__times strong { display: block; margin-top: 0.2rem; color: rgb(var(--c)); font-size: 1.65rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .pf__times li > .v-icon { float: right; color: rgb(var(--c)); }
+.pf__fin--done { margin-top: 0.7rem; }
 .pf__pace { display: grid; grid-template-columns: minmax(0, 13.5rem) minmax(0, 1fr); gap: 0.7rem; margin-top: 0.7rem; }
 .pf__pick { display: grid; gap: 0.4rem; }
 .pf__pick button { display: flex; align-items: center; gap: 0.75rem; min-height: 3.1rem; padding: 0.4rem 0.9rem; border: 1px solid rgb(255 255 255 / 0.12); border-radius: 0.9rem; color: #cbd5e1; text-align: left; transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease; }
@@ -418,7 +441,7 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
 @media (max-width: 480px) {
   .pf__times { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf__pace, .pf__pros ul { grid-template-columns: minmax(0, 1fr); }
-  .pf__pick { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pf__pick { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pf__pick button { flex-direction: column; gap: 0.3rem; padding: 0.6rem 0.3rem; text-align: center; }
   .pf__parts > div { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
   .pf__vs { gap: 0.6rem; }

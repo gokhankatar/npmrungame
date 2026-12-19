@@ -17,9 +17,9 @@
   padding-bottom: 3.5rem;
 }
 
-:global(html:not(.dark)) .game-detail-page,
-:global(.bare-layout[data-theme="light"]) .game-detail-page,
-:global(.panel-shell[data-theme="light"]) .game-detail-page {
+html:not(.dark) .game-detail-page,
+.bare-layout[data-theme="light"] .game-detail-page,
+.panel-shell[data-theme="light"] .game-detail-page {
   --gd-ink: #0f172a;
   --gd-muted: #64748b;
   --gd-page: #eef2f7;
@@ -538,9 +538,9 @@ button.gd-meter:hover {
   box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
 }
 
-:global(html:not(.dark)) .gd-card,
-:global(.bare-layout[data-theme="light"]) .gd-card,
-:global(.panel-shell[data-theme="light"]) .gd-card {
+html:not(.dark) .gd-card,
+.bare-layout[data-theme="light"] .gd-card,
+.panel-shell[data-theme="light"] .gd-card {
   box-shadow: 0 12px 28px rgb(15 23 42 / 0.06);
 }
 

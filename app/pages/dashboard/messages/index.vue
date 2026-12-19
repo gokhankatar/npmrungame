@@ -34,6 +34,7 @@ import {
   type ChatMessage,
 } from "~/utils/chat";
 import { friendProfileLabel, friendProfilePhoto } from "~/utils/friendSocial";
+import { messageLinks, messageParts } from "~/utils/messageLinks";
 import store from "~/store/store";
 
 definePageMeta({
@@ -1044,7 +1045,19 @@ onUnmounted(() => {
                 >
                   <v-icon icon="mdi-dots-vertical" size="16" />
                 </button>
-                <p>{{ m.text }}</p>
+                <p><template v-for="(part, i) in messageParts(m.text)" :key="i"><a v-if="part.href" :href="part.href" target="_blank" rel="noopener noreferrer nofollow">{{ part.text }}</a><template v-else>{{ part.text }}</template></template></p>
+                <a
+                  v-for="link in messageLinks(m.text)"
+                  :key="link.href"
+                  class="msg__go"
+                  :href="link.href"
+                  target="_blank"
+                  rel="noopener noreferrer nofollow"
+                >
+                  <v-icon icon="mdi-open-in-new" size="16" />
+                  <span>{{ tx("panel.messages.openLink") }}</span>
+                  <small>{{ link.host }}</small>
+                </a>
                 <span class="msg__meta">
                   <time>{{ fmtTime(m.createdAtMs) }}</time>
                   <span
@@ -1714,6 +1727,54 @@ onUnmounted(() => {
   opacity: 0.65;
 }
 
+.msg__bubble p a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.msg__go {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 2.25rem;
+  margin-top: 0.45rem;
+  padding: 0.35rem 0.75rem;
+  border-radius: 0.65rem;
+  background: rgb(148 163 184 / 0.2);
+  color: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.15s ease;
+}
+.msg__go:hover {
+  background: rgb(148 163 184 / 0.34);
+}
+.msg__bubble--me .msg__go {
+  background: rgb(255 255 255 / 0.18);
+}
+.msg__bubble--me .msg__go:hover {
+  background: rgb(255 255 255 / 0.3);
+}
+.msg__go span {
+  flex: none;
+}
+.msg__go small {
+  overflow: hidden;
+  min-width: 0;
+  font-size: 0.76rem;
+  font-weight: 500;
+  opacity: 0.85;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.msg__go:focus-visible,
+.msg__bubble p a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
 .msg__bubble p {
   margin: 0;
   font-size: 0.92rem;

@@ -24,6 +24,7 @@ import {
   normalizeAppRole,
   type AppUserRole,
 } from "~/utils/userRoles";
+import { getFinishedMs, getGameTimestampMs } from "~/utils/gameYear";
 import { resolveYearlyGameGoal } from "~/utils/yearlyGoal";
 
 export type PlayerDetailProfile = {
@@ -197,7 +198,9 @@ export async function fetchPlayerLists(
     PLAYER_VISIBLE_LIST_KEYS.map(async (key) => {
       try {
         const snap = await getDocs(gamesCollection(firestore, uid, key));
-        const games = snap.docs.map((d) => mapGameDoc(d));
+        // Oyuncunun kendi sayfasıyla aynı sıra: bitirilenlerde son bitirdiği, diğerlerinde son eklediği başta
+        const at = key === "completed_games" || key === "target_2026_games" ? getFinishedMs : (g: any) => getGameTimestampMs(g) ?? 0;
+        const games = snap.docs.map((d) => mapGameDoc(d)).sort((a, b) => at(b) - at(a));
         lists[key] = games;
         counts[key] = games.length;
       } catch {

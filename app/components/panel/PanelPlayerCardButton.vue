@@ -113,7 +113,7 @@ async function run(mode: Mode) {
   width: 900px;
   pointer-events: none;
 }
-:global(.panel-shell[data-theme="light"]) .pcb__btn {
+.panel-shell[data-theme="light"] .pcb__btn {
   color: #047857;
   border-color: rgb(4 120 87 / 0.45);
 }

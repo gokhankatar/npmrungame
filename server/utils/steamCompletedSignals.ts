@@ -1,22 +1,16 @@
-/** Hikâye / bitirme başarımı ipuçları (apiName + displayName) */
-const STORY_RE =
-  /\b(story|main.?story|campaign|ending|true.?ending|bad.?ending|good.?ending|alternate.?ending|beat|beaten|finish|finished|complete|completed|completion|credits|epilogue|finale|clear|cleared|platinum|plati+n|100.?percent|game.?complete|complete.?the.?game|finish.?the.?game|beat.?the.?game|victory|conquer|bitir|tamamla|hikaye|son)\b/i;
-
-export function looksLikeStoryAchievement(parts: Array<string | null | undefined>) {
-  const blob = parts.filter(Boolean).join(" ");
-  if (!blob.trim()) return false;
-  return STORY_RE.test(blob);
-}
-
 export type CompletedSignalReason =
   | "perfect"
   | "high_completion"
-  | "story_achievement";
+  | "story_achievement"
+  | "main_time";
 
 export function scoreCompletedCandidate(opts: {
   completionPct: number;
   isComplete: boolean;
+  /** Bitiş başarımı alınmış */
   storyUnlocked: boolean;
+  /** Bitiş başarımı bilinmiyor ama ana hikâye süresi dolmuş */
+  timeDone?: boolean;
   playtimeForeverMin: number;
   lastPlayed: number;
 }): { score: number; reasons: CompletedSignalReason[] } {
@@ -26,15 +20,12 @@ export function scoreCompletedCandidate(opts: {
   if (opts.isComplete || opts.completionPct >= 100) {
     reasons.push("perfect");
     score += 100;
-  } else if (opts.completionPct >= 80) {
-    reasons.push("high_completion");
-    score += 70 + Math.min(20, opts.completionPct - 80);
-  } else if (opts.completionPct >= 55 && opts.storyUnlocked) {
+  } else if (opts.storyUnlocked) {
     reasons.push("story_achievement");
-    score += 55 + Math.round(opts.completionPct / 5);
-  } else if (opts.storyUnlocked && opts.playtimeForeverMin >= 120) {
-    reasons.push("story_achievement");
-    score += 48;
+    score += 70 + Math.round(opts.completionPct / 5);
+  } else if (opts.timeDone) {
+    reasons.push(opts.completionPct >= 80 ? "high_completion" : "main_time");
+    score += 48 + Math.round(opts.completionPct / 5);
   }
 
   if (!reasons.length) return { score: 0, reasons };

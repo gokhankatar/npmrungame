@@ -2652,7 +2652,7 @@ onBeforeUnmount(() => {
   transform: rotate(-10deg) scale(1.04);
 }
 
-:global(.panel-shell[data-theme="light"]) .phpc-card__bg::after {
+.panel-shell[data-theme="light"] .phpc-card__bg::after {
   background: linear-gradient(
     90deg,
     rgb(255 255 255 / 0.4),
@@ -2660,7 +2660,7 @@ onBeforeUnmount(() => {
   );
 }
 
-:global(.panel-shell[data-theme="light"]) .phpc-card__bg .phpc-card__wm {
+.panel-shell[data-theme="light"] .phpc-card__bg .phpc-card__wm {
   opacity: 0.1;
 }
 

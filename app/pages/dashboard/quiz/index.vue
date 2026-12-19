@@ -16,6 +16,7 @@ import {
   QUIZ_LEVEL_NAMES_EN,
   QUIZ_POINTS,
   QUIZ_SECONDS,
+  newestFirst,
   quizMax,
   type QuizGameCard,
 } from "~/utils/quiz";
@@ -99,12 +100,9 @@ const categories = computed(() =>
 );
 const category = computed(() => categories.value.find((x) => x.c.key === route.query.kategori)?.c || null);
 const inView = computed(() => (category.value ? cards.value.filter((g) => g.cat === category.value!.key) : cards.value));
-const ORDER = { resume: 0, ready: 1, soon: 2, done: 3 } as const;
-/** Film ve dizide hazır olanlar önce; oyunlarda sunucunun sırası (son oynananlar) korunur */
-const open = computed(() => {
-  const list = inView.value.filter((g) => g.state !== "done");
-  return kind.value === "game" ? list : [...list].sort((a, b) => ORDER[a.state] - ORDER[b.state]);
-});
+const ORDER = { resume: 0, ready: 0, soon: 1, done: 2 } as const;
+/** Çözülebilenler önce, kendi içinde en son üretilen başta (yarım kalan da sırasında durur) */
+const open = computed(() => inView.value.filter((g) => g.state !== "done").sort((a, b) => ORDER[a.state] - ORDER[b.state] || newestFirst(a, b)));
 const done = computed(() => inView.value.filter((g) => g.state === "done"));
 const showDone = ref(false);
 

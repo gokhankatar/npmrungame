@@ -143,9 +143,10 @@ export function summary(r: FitResult, en = false): string {
     return fit + bad;
   }
   const b = r.basedOn;
+  const n = (x: number) => x.toLocaleString(en ? "en-US" : "tr-TR");
   const base = en
-    ? `Based on ${b.games} games, ${b.hours} hours and ${b.achievements} achievements.`
-    : `${b.games} oyunun, ${b.hours} saatin ve ${b.achievements} başarımın incelendi.`;
+    ? `Based on ${n(b.games)} games, ${n(b.hours)} hours and ${n(b.achievements)} achievements.`
+    : `${n(b.games)} oyunun, ${n(b.hours)} saatin ve ${n(b.achievements)} başarımın incelendi.`;
   const t = r.likes[0];
   const best = r.neighbors.find((n) => n.like >= 6);
   if (r.score >= 7 && t) {
@@ -211,6 +212,7 @@ function surveyFlow(r: FitResult, en: boolean, start: number | null): FlowStep[]
 
 /** Oyunun oyuncu için nasıl akacağı: başlangıç, orta, final. Her cümle kendi verisine dayanır. */
 export function flow(r: FitResult, en = false): FlowStep[] {
+  const num = (x: number) => x.toLocaleString(en ? "en-US" : "tr-TR");
   const L = (tr: string, e: string) => (en ? e : tr);
   const h = (x: number) => hoursText(x, en);
   const you = r.time.you;
@@ -223,13 +225,13 @@ export function flow(r: FitResult, en = false): FlowStep[] {
   let a: string;
   if (r.series) {
     a = L(
-      `Bu serinin yabancısı değilsin: ${q(r.series.name)} oyununda ${r.series.hours} saatin var. Isınma süren kısa olur.`,
-      `You know this series: you have ${r.series.hours} hours in ${q(r.series.name)}. You'll warm up quickly.`
+      `Bu serinin yabancısı değilsin: ${q(r.series.name)} oyununda ${num(r.series.hours)} saatin var. Isınma süren kısa olur.`,
+      `You know this series: you have ${num(r.series.hours)} hours in ${q(r.series.name)}. You'll warm up quickly.`
     );
   } else if (known && known.games >= 4) {
     a = L(
-      `${traitLabel(known.key)}: bu türde ${known.games} oyun, ${known.hours} saat geçmişin var. Mekaniklere çabuk alışırsın.`,
-      `You've played ${known.games} ${traitLabel(known.key, true)} games for ${known.hours} hours. The mechanics will click fast.`
+      `${traitLabel(known.key)}: bu türde ${known.games} oyun, ${num(known.hours)} saat geçmişin var. Mekaniklere çabuk alışırsın.`,
+      `You've played ${known.games} ${traitLabel(known.key, true)} games for ${num(known.hours)} hours. The mechanics will click fast.`
     );
   } else {
     a = L(
@@ -277,7 +279,12 @@ export function flow(r: FitResult, en = false): FlowStep[] {
 
   const f = r.time.finish;
   let c: string;
-  if (r.game.kind === "endless") {
+  if (r.played?.done) {
+    c = L(
+      `Finali gördün: ${h(r.played.hours)} oynadın${r.played.got ? ` ve ${r.played.got} başarım açtın` : ""}.`,
+      `You've seen the ending: ${h(r.played.hours)} played${r.played.got ? ` and ${r.played.got} achievements unlocked` : ""}.`
+    );
+  } else if (r.game.kind === "endless") {
     c = L(
       "Bu oyunun tek bir finali yok; sardığı sürece dönüp oynayacağın türden.",
       "There's no single ending here; it's one you keep coming back to as long as it's fun."
@@ -292,13 +299,13 @@ export function flow(r: FitResult, en = false): FlowStep[] {
     c = L(`Benzer oyunları çoğunlukla yarım bırakmışsın. Finali görme ihtimalin %${f}.`, `You usually leave games like this unfinished. Chance you'll see the ending: ${f}%.`);
   }
   const { main, usual } = r.time;
-  if (main && usual && main > usual * 2) {
+  if (!r.played?.done && main && usual && main > usual * 2) {
     c += L(` Alıştığından uzun: bitirdiğin oyunlar genelde ${h(usual)} civarı.`, ` It's longer than you're used to: games you finish are usually around ${h(usual)}.`);
   }
   out.push({
     icon: "mdi-trophy-outline",
     title: L("Final", "The ending"),
-    when: you ? L(`Yaklaşık ${h(you)}`, `Around ${h(you)}`) : L("Açık uçlu", "Open-ended"),
+    when: r.played?.done ? L("Bitirdin", "Finished") : you ? L(`Yaklaşık ${h(you)}`, `Around ${h(you)}`) : L("Açık uçlu", "Open-ended"),
     text: c,
   });
   return out;

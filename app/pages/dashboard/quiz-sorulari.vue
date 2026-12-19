@@ -75,6 +75,15 @@ async function run(key: string, fn: () => Promise<void>) {
   }
 }
 
+/** Liste hiç yüklenemedi: "quiz yok" yerine tekrar dene gösterilir */
+const listFailed = ref(false);
+async function loadList() {
+  loading.value = true;
+  listFailed.value = false;
+  await loadGames().catch(() => (listFailed.value = true));
+  loading.value = false;
+}
+
 async function loadGames() {
   const r = await quizFetch<{ configured: boolean; games: Game[]; suggested: Pick[] }>("/api/admin/quiz");
   configured.value = r.configured;
@@ -192,12 +201,12 @@ const kindGames = computed(() => games.value.filter((g) => quizKind(g.appId) ===
 const filterCount = (id: GameFilter) => kindGames.value.filter(GAME_FILTERS.find((x) => x.id === id)!.test).length;
 const filters = computed(() => GAME_FILTERS.filter((x) => x.id === "all" || x.id === gameFilter.value || filterCount(x.id) > 0));
 const gameTerm = ref("");
-/** Onay bekleyenler üstte; aralarında en son üretilen önce */
+/** En son üretilen önce (onay bekleyenler için filtre var) */
 const shownGames = computed(() =>
   kindGames.value
     .filter(GAME_FILTERS.find((x) => x.id === gameFilter.value)!.test)
     .filter((g) => g.name.toLocaleLowerCase("tr").includes(gameTerm.value.trim().toLocaleLowerCase("tr")))
-    .sort((a, b) => Number(b.pending > 0) - Number(a.pending > 0) || (a.pending > 0 ? b.generatedAtMs - a.generatedAtMs : 0))
+    .sort((a, b) => b.generatedAtMs - a.generatedAtMs)
 );
 const kindWaiting = (k: QuizKind) => waiting.value.filter((g) => quizKind(g.appId) === k).length;
 
@@ -391,8 +400,7 @@ onBeforeUnmount(() => {
 
 onMounted(async () => {
   if (!isChannelOwner(_store.user?.uid)) return void navigateTo("/dashboard", { replace: true });
-  await run("load", loadGames);
-  loading.value = false;
+  await loadList();
 });
 </script>
 
@@ -555,6 +563,10 @@ onMounted(async () => {
       </label>
       <p v-if="!loading && kindGames.length && !shownGames.length" class="qa__empty">{{ gameTerm.trim() ? `"${gameTerm.trim()}" için quiz bulunamadı.` : "Bu filtrede quiz yok." }}</p>
       <div v-if="loading" class="qa__empty"><v-progress-circular indeterminate size="28" width="3" /></div>
+      <div v-else-if="listFailed" class="qa__empty" role="alert">
+        <p>Quizler yüklenemedi, bağlantı bir an kopmuş olabilir.</p>
+        <button type="button" class="qa__btn" data-tone="amber" @click="loadList"><v-icon icon="mdi-refresh" size="17" /> Tekrar dene</button>
+      </div>
       <div v-else-if="!kindGames.length" class="qa__empty">
         <p>Bu türde henüz quiz yok.</p>
         <button type="button" class="qa__btn qa__btn--ok" @click="view = 'add'"><v-icon icon="mdi-creation" size="17" /> Yeni quiz üret</button>
@@ -570,6 +582,7 @@ onMounted(async () => {
               <template v-if="playable(g)"> · açık zorluklar: {{ levelsOf(g) }}</template>
             </small>
             <small v-if="g.lastError" class="qa__err">{{ explain(g.lastError) }}</small>
+            <small v-else-if="g.generatedAtMs" class="qa__made"><v-icon icon="mdi-calendar-clock" size="13" /> {{ when(g.generatedAtMs) }} üretildi</small>
             <div v-if="asking === g.appId" class="qa__acts">
               <span class="qa__ask">Tüm soruları kalıcı silinsin mi? Oyuncuların puanları kalır.</span>
               <button type="button" class="qa__btn" :disabled="busy" @click="asking = 0"><v-icon icon="mdi-close" size="17" /> Vazgeç</button>
@@ -664,6 +677,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
+.qa .qa__made { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; opacity: 0.8; }
 .qa {
   max-width: 60rem;
   margin: 0 auto;

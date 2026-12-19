@@ -90,14 +90,14 @@ watch(
   transform: translateY(0);
 }
 
-:global(.panel-shell[data-theme="light"]) .scroll-top-btn {
+.panel-shell[data-theme="light"] .scroll-top-btn {
   color: #ffffff;
   background: #047857;
   border-color: #065f46;
   box-shadow: 0 6px 16px rgb(15 23 42 / 0.16);
 }
 
-:global(.panel-shell[data-theme="light"]) .scroll-top-btn:hover {
+.panel-shell[data-theme="light"] .scroll-top-btn:hover {
   background: #059669;
 }
 

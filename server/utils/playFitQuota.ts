@@ -1,26 +1,26 @@
 /**
  * "Ne oynasam" hak sayacı.
  *
- * - Hak = oyuncunun kazandığı rozet sayısına göre toplam (yenilenmez). Rozetleri yalnızca sunucu yazar.
- * - Kullanılan = play_fit/{uid}.games haritasının boyu. Ayrı bir sayaç yok; analizle sayı ayrışamaz.
+ * - Hak = oyuncunun kazandığı rozet sayısına göre; her kullanım 30 gün sonra geri gelir. Rozetleri yalnızca sunucu yazar.
+ * - Kullanılan = play_fit/{uid}.games haritasındaki kayıtlar ve tarihleri. Ayrı bir sayaç yok; analizle sayı ayrışamaz.
  * - Analiz ve haritadaki kaydı TEK commit'te, belge son okunduğu gibi duruyorsa yazılır: aynı anda
  *   gelen istekler fazladan hak kullanamaz. Sonuç, commit başarılı olmadan oyuncuya dönmez.
  * - İki koleksiyon da firestore.rules'da yok = istemciye tamamen kapalı.
  * - `starter`: platform bağlamadan zevk anketini dolduran oyuncuya verilen tek hak. Rozet hakkına
  *   eklenmez, onun altında kalırsa 1'e tamamlar; sonradan platform bağlamak hakkı geri almaz ya da artırmaz.
- * - `bonus`: kanal sahibinin yönetim panelinden verdiği ek hak (sayı).
+ * - `bonus`: kanal sahibinin yönetim panelinden verdiği ek hak (sayı). Yenilenmez; ondan harcanan kayıt `b: true` taşır.
  */
 import { parseBadgeMap } from "~/utils/badges";
-import { fitAllowance, fitNextTier, type FitAdminRow, type FitListItem, type FitMe, type FitResult } from "~/utils/playFit";
+import { fitAllowance, fitNextTier, fitRights, type FitAdminRow, type FitListItem, type FitMe, type FitResult } from "~/utils/playFit";
 import { parseTaste, type Taste } from "~/utils/playFitTaste";
-import { fsCommit, fsGet, fsGetMeta, fsList } from "./firestoreAdmin";
+import { fsCommit, fsGet, fsGetMeta, fsList, type WriteOp } from "./firestoreAdmin";
 import { ownPlatforms } from "./playFitSuggest";
 
 const userPath = (uid: string) => `play_fit/${uid}`;
 const resultPath = (uid: string, igdbId: number) => `play_fit_results/${uid}_${igdbId}`;
 const MAX_TRIES = 6;
 
-type Entry = Omit<FitListItem, "igdbId">;
+type Entry = Omit<FitListItem, "igdbId"> & { b?: boolean };
 const gamesOf = (d: Record<string, any> | null | undefined): Record<string, Entry> =>
   d?.games && typeof d.games === "object" ? d.games : {};
 
@@ -31,18 +31,18 @@ async function whoIs(uid: string): Promise<Who> {
   const user = (await fsGet(`registered_users/${uid}`)) || {};
   return { badges: countBadges(user.badges), linked: (await ownPlatforms(uid, user)).size > 0 };
 }
-const allowanceOf = (badges: number, d: Record<string, any> | null | undefined) =>
-  Math.max(fitAllowance(badges), d?.starter === true ? 1 : 0) + bonusOf(d);
+const baseOf = (badges: number, d: Record<string, any> | null | undefined) => Math.max(fitAllowance(badges), d?.starter === true ? 1 : 0);
+const rightsOf = (badges: number, d: Record<string, any> | null | undefined) => fitRights(baseOf(badges, d), bonusOf(d), Object.values(gamesOf(d)));
 
 function toMe({ badges, linked }: Who, d: Record<string, any> | null | undefined): FitMe {
   const games = gamesOf(d);
-  const used = Object.keys(games).length;
-  const allowance = allowanceOf(badges, d);
+  const { allowance, left, renewAt } = rightsOf(badges, d);
   return {
     badges,
     allowance,
-    used,
-    left: Math.max(0, allowance - used),
+    used: Object.keys(games).length,
+    left,
+    renewAt,
     next: fitNextTier(badges),
     list: Object.entries(games)
       .map(([id, g]) => ({ igdbId: Number(id), name: g.name, cover: g.cover ?? null, score: g.score, at: g.at }))
@@ -69,7 +69,7 @@ export async function saveTaste(uid: string, taste: Taste): Promise<FitMe> {
 export const FIT_MAX_BONUS = 1000;
 function toAdminRow(badges: number, d: Record<string, any> | null | undefined): FitAdminRow {
   const { allowance, used, left } = toMe({ badges, linked: true }, d);
-  return { badges, allowance, used, left, bonus: bonusOf(d) };
+  return { badges, base: baseOf(badges, d), allowance, used, left, bonus: bonusOf(d) };
 }
 
 /** uid verilirse yalnızca o oyuncu, yoksa tüm kayıtlı oyuncular */
@@ -116,6 +116,19 @@ export async function savedFit(uid: string, igdbId: number): Promise<FitResult |
   return (await fsGet(resultPath(uid, igdbId)))?.result ?? null;
 }
 
+/** Kayıtlı analizin sonucunu değiştirir (haklara dokunmaz) */
+export async function updateFitTime(uid: string, result: FitResult) {
+  const id = result.game.id;
+  const ops: WriteOp[] = [{ type: "set", path: resultPath(uid, id), data: { result }, updateMask: ["result"], mustExist: true }];
+  const meta = await fsGetMeta(userPath(uid));
+  const games = gamesOf(meta?.data);
+  // Puan değiştiyse listedeki de birlikte değişir; araya analiz girerse commit reddedilir, sonraki açılışta yinelenir
+  if (meta && games[id] && games[id].score !== result.score) {
+    ops.push({ type: "set", path: userPath(uid), data: { games: { ...games, [id]: { ...games[id], score: result.score } } }, updateMask: ["games"], ifUpdateTime: meta.updateTime });
+  }
+  await fsCommit(ops);
+}
+
 /** Analizi kaydeder ve bir hak düşer. Aynı oyun zaten varsa kayıtlı sonuç döner, hak düşmez. */
 export async function spendFit(uid: string, result: FitResult): Promise<{ result: FitResult; me: FitMe }> {
   const id = result.game.id;
@@ -125,11 +138,12 @@ export async function spendFit(uid: string, result: FitResult): Promise<{ result
     const games = gamesOf(meta?.data);
     // Aynı oyun için paralel istek ya da cevabı kaybolmuş commit
     if (games[id]) return { result: (await savedFit(uid, id)) ?? result, me: toMe(who, meta!.data) };
-    if (toMe(who, meta?.data).left <= 0) throw createError({ statusCode: 403, statusMessage: "no_rights" });
+    const rights = rightsOf(who.badges, meta?.data);
+    if (rights.left <= 0) throw createError({ statusCode: 403, statusMessage: "no_rights" });
 
     const next = {
       ...games,
-      [id]: { name: result.game.name, cover: result.game.cover, score: result.score, at: result.at },
+      [id]: { name: result.game.name, cover: result.game.cover, score: result.score, at: result.at, ...(rights.baseLeft ? {} : { b: true }) },
     };
     try {
       await fsCommit([

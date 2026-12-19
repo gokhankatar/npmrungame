@@ -22,7 +22,7 @@ type Suggestion = {
   /** Tahmini bitirme anı (unix sn), bilinmiyorsa 0 */
   finishedAt: number;
   storyAchievement: string | null;
-  reasons: Array<"perfect" | "high_completion" | "story_achievement">;
+  reasons: Array<"perfect" | "high_completion" | "story_achievement" | "main_time">;
   score: number;
   cover_image: string;
   background_image: string;
@@ -50,6 +50,7 @@ const { $firestore } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
 const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
+const dismissals = useSuggestionDismissals();
 
 const loading = ref(false);
 const addingKey = ref<string | null>(null);
@@ -280,6 +281,7 @@ function reasonLabel(s: Suggestion) {
         : "panel.steamSuggest.reasonHigh"
     ).replace("{pct}", String(s.completionPct));
   }
+  if (s.reasons.includes("main_time")) return tx("panel.steamSuggest.reasonTime");
   return tx("panel.steamSuggest.reasonStory").replace(
     "{name}",
     s.storyAchievement || "—"
@@ -410,6 +412,7 @@ function removeSuggestion(key: string) {
   dismissed.value.add(key);
   suggestions.value = suggestions.value.filter((s) => s.key !== key);
   if (uid) saveDismissed(uid);
+  void dismissals.push("completed", [key]);
 }
 
 function hidePanel() {
@@ -488,7 +491,10 @@ async function loadSuggestions() {
   errorMsg.value = "";
   loadDismissed(uid);
   loadPanelHidden(uid);
-  await loadLinkedLists(uid);
+  // "Kaldır" hesaba yazılır; başka cihazda ya da tarayıcıda kaldırılanlar da burada elenir
+  const [removed] = await Promise.all([dismissals.merge("completed", dismissed.value), loadLinkedLists(uid)]);
+  for (const k of removed) dismissed.value.add(k);
+  saveDismissed(uid);
 
   try {
     const tasks: Promise<void>[] = [];
@@ -1021,5 +1027,52 @@ watch(
     grid-column: 1 / -1;
     justify-content: flex-end;
   }
+}
+
+/* Açık tema */
+.panel-shell[data-theme="light"] .scs {
+  border-color: rgb(3 105 161 / 0.3);
+  background: var(--panel-card);
+}
+.panel-shell[data-theme="light"] .scs__title,
+.panel-shell[data-theme="light"] .scs-reveal,
+.panel-shell[data-theme="light"] .scs-reveal em {
+  color: #075985;
+}
+.panel-shell[data-theme="light"] .scs-reveal {
+  border-color: rgb(3 105 161 / 0.4);
+  background: rgb(3 105 161 / 0.1);
+}
+.panel-shell[data-theme="light"] .scs__title strong,
+.panel-shell[data-theme="light"] .scs__meta strong {
+  color: var(--panel-text, #0f172a);
+}
+.panel-shell[data-theme="light"] .scs__title p,
+.panel-shell[data-theme="light"] .scs__meta span,
+.panel-shell[data-theme="light"] .scs__meta small,
+.panel-shell[data-theme="light"] .scs__loading {
+  color: #475569;
+}
+.panel-shell[data-theme="light"] .scs__item {
+  border-color: rgb(15 23 42 / 0.12);
+  background: rgb(255 255 255 / 0.35);
+}
+.panel-shell[data-theme="light"] .scs__btn--ghost {
+  border-color: rgb(15 23 42 / 0.2);
+  background: rgb(255 255 255 / 0.4);
+  color: #334155;
+}
+.panel-shell[data-theme="light"] .scs__btn--primary {
+  border-color: #047857;
+  background: #047857;
+  color: #fff;
+}
+.panel-shell[data-theme="light"] .scs__btn--danger {
+  border-color: rgb(185 28 28 / 0.45);
+  background: rgb(185 28 28 / 0.08);
+  color: #b91c1c;
+}
+.panel-shell[data-theme="light"] .scs__err {
+  color: #b91c1c;
 }
 </style>

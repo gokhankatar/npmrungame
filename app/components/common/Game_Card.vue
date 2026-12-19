@@ -559,12 +559,12 @@ html.dark .game-card-skeleton,
   background: linear-gradient(145deg, #1a222c 0%, #12171e 55%, #0e1319 100%);
 }
 
-:global(html:not(.dark)) .game-card-skeleton {
+html:not(.dark) .game-card-skeleton {
   background: linear-gradient(145deg, #e8eef2 0%, #d8e0e6 55%, #cfd8df 100%);
   border-color: rgba(15, 23, 42, 0.08);
 }
 
-:global(html:not(.dark)) .game-card-skeleton__shine {
+html:not(.dark) .game-card-skeleton__shine {
   background: linear-gradient(
     110deg,
     transparent 25%,
@@ -574,7 +574,7 @@ html.dark .game-card-skeleton,
   background-size: 200% 100%;
 }
 
-:global(html:not(.dark)) .game-card-skeleton__meta i {
+html:not(.dark) .game-card-skeleton__meta i {
   background: rgba(15, 23, 42, 0.12);
 }
 

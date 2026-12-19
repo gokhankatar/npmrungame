@@ -1261,9 +1261,9 @@
   background: #0c1220;
 }
 
-:global(html:not(.dark)) .top10-page--panel .top10-hero--panel,
-:global(.bare-layout[data-theme="light"]) .top10-page--panel .top10-hero--panel,
-:global(.panel-shell[data-theme="light"]) .top10-page--panel .top10-hero--panel {
+html:not(.dark) .top10-page--panel .top10-hero--panel,
+.bare-layout[data-theme="light"] .top10-page--panel .top10-hero--panel,
+.panel-shell[data-theme="light"] .top10-page--panel .top10-hero--panel {
   background: #fff;
   border-color: rgb(15 23 42 / 0.1);
 }
@@ -1277,9 +1277,9 @@
   color: #e8eef7;
 }
 
-:global(html:not(.dark)) .top10-page--panel .top10-hero-title,
-:global(.bare-layout[data-theme="light"]) .top10-page--panel .top10-hero-title,
-:global(.panel-shell[data-theme="light"]) .top10-page--panel .top10-hero-title {
+html:not(.dark) .top10-page--panel .top10-hero-title,
+.bare-layout[data-theme="light"] .top10-page--panel .top10-hero-title,
+.panel-shell[data-theme="light"] .top10-page--panel .top10-hero-title {
   color: #0f172a;
 }
 
@@ -1302,12 +1302,12 @@
   border-color: rgb(255 255 255 / 0.1);
 }
 
-:global(html:not(.dark)) .top10-page--panel .top10-panel,
-:global(.bare-layout[data-theme="light"]) .top10-page--panel .top10-panel,
-:global(.panel-shell[data-theme="light"]) .top10-page--panel .top10-panel,
-:global(html:not(.dark)) .top10-page--panel .top10-panel--preview,
-:global(.bare-layout[data-theme="light"]) .top10-page--panel .top10-panel--preview,
-:global(.panel-shell[data-theme="light"]) .top10-page--panel .top10-panel--preview {
+html:not(.dark) .top10-page--panel .top10-panel,
+.bare-layout[data-theme="light"] .top10-page--panel .top10-panel,
+.panel-shell[data-theme="light"] .top10-page--panel .top10-panel,
+html:not(.dark) .top10-page--panel .top10-panel--preview,
+.bare-layout[data-theme="light"] .top10-page--panel .top10-panel--preview,
+.panel-shell[data-theme="light"] .top10-page--panel .top10-panel--preview {
   background: #fff;
   border-color: rgb(15 23 42 / 0.1);
   box-shadow: 0 8px 24px rgb(15 23 42 / 0.06);

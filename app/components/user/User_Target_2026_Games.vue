@@ -17,6 +17,7 @@
         <PanelListSort
           v-if="games.length || isLoading"
           v-model="sortMode"
+          show-finished
         />
       </div>
     </v-col>
@@ -225,7 +226,7 @@ import {
 } from "~/composables/usePanelBulkEdit";
 import { usePanelListPagination } from "~/composables/usePanelListPagination";
 import { isAbortError } from "~/utils/isAbortError";
-import { getGameTimestampMs, isFinishedThisYear } from "~/utils/gameYear";
+import { getFinishedMs, getGameTimestampMs, isFinishedThisYear } from "~/utils/gameYear";
 import { openGameDetail } from "~/utils/openGameDetail";
 import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
 import {
@@ -262,7 +263,7 @@ const isBulkDeleting = ref(false);
 const isLoading = ref(false);
 
 const games = ref<any[]>([]);
-const sortMode = ref<PanelSortMode>("added");
+const sortMode = ref<PanelSortMode>("finished");
 const viewMode = ref<"card" | "list" | "table">("card");
 
 // Arama kutusu yalnızca liste kalabalıklaşınca (10'dan fazla oyun) görünür
@@ -325,7 +326,9 @@ function releaseSortKey(g: any) {
 function applySort(list: any[] = games.value) {
   const mode = sortMode.value;
   let next = [...list];
-  if (mode === "added") {
+  if (mode === "finished") {
+    next = _.sortBy(next, getFinishedMs).reverse();
+  } else if (mode === "added") {
     next = _.sortBy(next, (g) => getGameTimestampMs(g) ?? 0).reverse();
   } else if (mode === "release-new") {
     next = _.sortBy(next, releaseSortKey).reverse();

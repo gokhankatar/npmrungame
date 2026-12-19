@@ -13,7 +13,7 @@ import type { Taste } from "./playFitTaste";
 
 /* ------------------------------------------------------------------ haklar */
 
-/** Kazanılan rozet sayısı → toplam analiz hakkı (büyükten küçüğe) */
+/** Kazanılan rozet sayısı → 30 günlük analiz hakkı (büyükten küçüğe) */
 export const FIT_TIERS = [
   { badges: 10, analyses: 5 },
   { badges: 5, analyses: 3 },
@@ -21,6 +21,30 @@ export const FIT_TIERS = [
 ] as const;
 
 export const fitAllowance = (badges: number) => FIT_TIERS.find((t) => badges >= t.badges)?.analyses ?? 0;
+/** Kullanılan rozet hakkı bu kadar gün sonra geri gelir */
+export const FIT_RENEW_DAYS = 30;
+const RENEW_MS = FIT_RENEW_DAYS * 86_400_000;
+
+/**
+ * Kalan hak. Rozet hakkı (base) kullanımından 30 gün sonra geri gelir; ek hak (bonus) bir kez kullanılır.
+ * Önce rozet hakkı harcanır; ek haktan giden analiz kaydında `b` işareti durur.
+ */
+export function fitRights(base: number, bonus: number, entries: { at: number; b?: boolean }[], now = Date.now()) {
+  const recent = entries.filter((e) => now - e.at < RENEW_MS);
+  const fromBase = recent.filter((e) => !e.b);
+  const bonusUsed = entries.filter((e) => e.b).length + Math.max(0, fromBase.length - base);
+  const baseLeft = Math.max(0, base - fromBase.length);
+  const left = baseLeft + Math.max(0, bonus - bonusUsed);
+  return {
+    left,
+    baseLeft,
+    /** Bu dönemin toplam hakkı: kalan + son 30 günde kullanılan */
+    allowance: Math.max(base, left + recent.length),
+    /** İlk kullanılan rozet hakkının geri geleceği an */
+    renewAt: base > 0 && fromBase.length >= 1 && baseLeft < base ? Math.min(...fromBase.map((e) => e.at)) + RENEW_MS : null,
+  };
+}
+
 export const fitNextTier = (badges: number) => [...FIT_TIERS].reverse().find((t) => badges < t.badges) ?? null;
 
 export type FitListItem = { igdbId: number; name: string; cover: string | null; score: number; at: number };
@@ -29,6 +53,8 @@ export type FitMe = {
   allowance: number;
   used: number;
   left: number;
+  /** Sıradaki hakkın geri geleceği an (ms); hepsi duruyorsa null */
+  renewAt: number | null;
   next: { badges: number; analyses: number } | null;
   list: FitListItem[];
   /** En az bir platform bağlı mı; değilse profil anketten çıkar */
@@ -38,8 +64,8 @@ export type FitMe = {
 
 export type FitPickItem = { id: number; name: string; cover: string | null; year: number | null };
 
-/** Yönetimde bir oyuncunun hak durumu. allowance = rozet hakkı + bonus */
-export type FitAdminRow = { badges: number; allowance: number; used: number; left: number; bonus: number };
+/** Yönetimde bir oyuncunun hak durumu. base: 30 günlük rozet hakkı, bonus: verilen ek hak, used: bugüne kadarki analiz */
+export type FitAdminRow = { badges: number; base: number; allowance: number; used: number; left: number; bonus: number };
 
 /* ------------------------------------------------------------------ girdiler */
 
@@ -79,6 +105,10 @@ export type FitPlay = {
   declared: boolean;
   /** Konsolda oynanan dakika */
   consoleMinutes: number;
+  /** Platformdaki karşılığı: Steam numarası, PlayStation / Xbox'taki adı */
+  refs?: { steam?: number; psn?: string; xbox?: string };
+  /** Bitiş başarımı: almış / almamış. Boşsa bilinmiyor, süreye bakılır */
+  finale?: boolean;
 };
 
 /* ------------------------------------------------------------------ sonuç */
@@ -119,6 +149,8 @@ export type FitInputReason =
   | "fullPad"
   | "noPad"
   | "consoleOnly";
+/** Süre hesabı değişince artar */
+export const FIT_TIME_V = 3;
 export type FitController = "full" | "partial" | "none" | null;
 export type FitResult = {
   v: 1;
@@ -156,13 +188,18 @@ export type FitResult = {
     manual: boolean;
     /** Oyuncunun kendi bitirme alışkanlığına göre */
     you: number | null;
+    /** Son dönemde günde ortalama oynadığı saat; ölçülemiyorsa yok */
+    daily?: number | null;
     /** Bitirme ihtimali 0..100 */
     finish: number | null;
     /** Bitirdiği oyunların ortanca ana hikâye süresi */
     usual: number | null;
   };
   input: { pad: number; pick: "pad" | "kbm" | "both"; reasons: FitInputReason[] };
-  played: { hours: number; got: number; total: number | null } | null;
+  /** done: oyunu bitirmiş; `time.you` o zaman tahmin değil kendi süresidir */
+  played: { hours: number; got: number; total: number | null; done?: boolean } | null;
+  /** Süre hesabının sürümü: eski kayıtların süresi ilk açılışta yenilenir */
+  timeV?: number;
   /** Okunamayan bağlı platformlar */
   missing: string[];
   at: number;
@@ -275,7 +312,7 @@ function ranks(a: number[]) {
 
 const mainRatio = (p: FitPlay) =>
   p.game.kind === "story" && p.game.ttb?.main ? p.minutes / 60 / p.game.ttb.main : null;
-export const isFinished = (p: FitPlay) => p.allAch || p.declared || (mainRatio(p) ?? 0) >= 1;
+export const isFinished = (p: FitPlay) => p.allAch || p.declared || (p.finale ?? (mainRatio(p) ?? 0) >= 1);
 
 /** Oynadığı her oyunun beğenisi (0..1) */
 export function likeScores(plays: FitPlay[]): number[] {
@@ -308,7 +345,7 @@ const dot = (a: Vec, b: Vec) => {
 export function analyzeFit(
   target: FitGame,
   allPlays: FitPlay[],
-  opts: { controller?: FitController; missing?: string[]; now?: number } = {}
+  opts: { controller?: FitController; missing?: string[]; daily?: number | null; now?: number } = {}
 ): FitResult {
   // Oyunun kendisi profile karışmaz: "zaten oynadın" bilgisi ayrı gösterilir
   const own = allPlays.find((p) => p.game.id === target.id) || null;
@@ -437,7 +474,11 @@ export function analyzeFit(
   const style = styles.length >= 3 ? median(styles)! : null;
   const full = target.ttb?.full || null;
   const typical = main ? (target.ttb?.extra ? Math.sqrt(target.ttb.extra * main) : main * 1.3) : null;
-  const you = main ? clamp(style ? main * style : typical!, main * 0.8, Math.max(main, full || main * 3)) : null;
+  const done = !!own && own.minutes > 0 && (!!main || target.kind !== "endless") && isFinished(own);
+  const ownHours = own ? own.minutes / 60 : 0;
+  const pace = main ? clamp(style ? main * style : typical!, main * 0.8, Math.max(main, full || main * 3)) : null;
+  // Bitirdiyse kendi süresi; yarıdaysa tahmin, oynadığının altında kalamaz
+  const you = done ? ownHours : pace == null ? null : Math.max(pace, ownHours * (own?.finale === false ? 1.1 : 1));
 
   return {
     v: 1,
@@ -502,11 +543,13 @@ export function analyzeFit(
       count: target.ttb?.count || 0,
       manual: !!target.ttb?.manual,
       you: you == null ? null : Math.max(1, Math.round(you)),
-      finish: finish == null ? null : Math.round(finish * 100),
+      daily: opts.daily ?? null,
+      finish: done || finish == null ? null : Math.round(finish * 100),
       usual: usual == null ? null : Math.round(usual),
     },
     input: pickInput(target, plays, opts.controller ?? null),
-    played: own ? { hours: r1(own.minutes / 60), got: own.got, total: own.total } : null,
+    played: own ? { hours: r1(own.minutes / 60), got: own.got, total: own.total, done } : null,
+    timeV: FIT_TIME_V,
     missing: opts.missing || [],
     at: opts.now ?? Date.now(),
   };

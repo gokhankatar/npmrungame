@@ -585,9 +585,10 @@ watch(rail, (isRail) => {
   color: var(--panel-muted);
 }
 
-@media (max-width: 720px) {
-  /* Dil/tema appbar’da taşıyor → sidebar’da */
-  .panel-appbar__prefs {
+@media (max-width: 1023px) {
+  /* Telefon ve tablet: dil/tema açılır menüde, ana sayfa profil menüsünde */
+  .panel-appbar__prefs,
+  .panel-icon-btn--home {
     display: none;
   }
 }
@@ -609,10 +610,6 @@ watch(rail, (isRail) => {
   .panel-icon-btn {
     width: 2.05rem;
     height: 2.05rem;
-  }
-
-  .panel-icon-btn--home {
-    display: none;
   }
 }
 
