@@ -2,8 +2,8 @@ import { countList } from "~/utils/games/listStore";
 import {
   collection,
   getDocs,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 import {
   CHANNEL_OWNER_UID,
   isChannelOwner,
@@ -201,33 +201,33 @@ function pickPreferredCounted(
 }
 
 async function countOrZero(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   listKey: UserGameListKey
 ): Promise<number> {
   try {
-    return await countList(firestore, uid, listKey);
+    return await countList(uid, listKey);
   } catch {
     return 0;
   }
 }
 
 async function loadCountsForUid(
-  firestore: Firestore,
+  db: Db,
   uid: string
 ): Promise<PlayerListCounts> {
   const entries = await Promise.all(
-    PLAYER_VISIBLE_LIST_KEYS.map(async (key) => [key, await countOrZero(firestore, uid, key)] as const)
+    PLAYER_VISIBLE_LIST_KEYS.map(async (key) => [key, await countOrZero(db, uid, key)] as const)
   );
   return Object.fromEntries(entries) as PlayerListCounts;
 }
 
 /** Kanal sahibi — tüm kayıtlı oyuncular + liste sayıları */
 export async function fetchOwnerPlayerOverview(
-  firestore: Firestore
+  db: Db
 ): Promise<PlayerOverviewRow[]> {
   const [usersSnap, emails] = await Promise.all([
-    getDocs(collection(firestore, "registered_users")),
+    getDocs(collection(db, "registered_users")),
     fetchUserEmails(useNuxtApp().$auth?.currentUser),
   ]);
 
@@ -300,7 +300,7 @@ export async function fetchOwnerPlayerOverview(
 
   const counted = await Promise.all(
     uniqueByUid.map(async (row) => {
-      const counts = await loadCountsForUid(firestore, row.uid);
+      const counts = await loadCountsForUid(db, row.uid);
       const totalGames = PLAYER_VISIBLE_LIST_KEYS.reduce((sum, k) => sum + counts[k], 0);
       return { ...row, counts, totalGames };
     })
@@ -323,7 +323,7 @@ export async function fetchOwnerPlayerOverview(
 
   // Companion Epic / Nintendo: staff platform_connections okuyabilir
   try {
-    const connSnap = await getDocs(collection(firestore, "platform_connections"));
+    const connSnap = await getDocs(collection(db, "platform_connections"));
     const epicUids = new Set<string>();
     const nintendoUids = new Set<string>();
     for (const c of connSnap.docs) {

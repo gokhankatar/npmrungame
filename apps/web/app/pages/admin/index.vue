@@ -18,7 +18,7 @@
 </template>
 
 <script lang="ts" setup>
-import { onAuthStateChanged } from "firebase/auth";
+import { adminInfo } from "~/data/session";
 import store from "~/store/store";
 import Dashboard from "~/components/admin/Dashboard.vue";
 import Completed_Games from "~/components/admin/Completed_Games.vue";
@@ -51,7 +51,7 @@ const { load: loadRememberMe } = useAdminRememberMe();
 onMounted(() => {
   const saved = loadRememberMe();
 
-  const unsubscribe = onAuthStateChanged($auth, (user) => {
+  const unsubscribe = $auth.onAuthStateChanged((user) => {
     unsubscribe();
 
     if (
@@ -61,7 +61,7 @@ onMounted(() => {
       user.email === saved.email
     ) {
       _store.login();
-      _store.setAdminUserInfo(user.metadata as Admin_User);
+      _store.setAdminUserInfo(adminInfo(user));
     }
 
     authChecked.value = true;

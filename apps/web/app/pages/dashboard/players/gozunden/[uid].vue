@@ -3,7 +3,7 @@
  * Yönetim: paneli bir oyuncunun gözünden gösterir. Kullanıcının gördüğü bileşenler onun verisiyle
  * çizilir; içerik `inert` olduğu için hiçbir şeye tıklanamaz, oyuncu adına bir şey yazılmaz.
  */
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "~/data/docs";
 import BadgeCard from "~/components/badges/BadgeCard.vue";
 import Game_Card from "~/components/common/Game_Card.vue";
 import Playing_Wide_Card from "~/components/common/Playing_Wide_Card.vue";
@@ -37,7 +37,7 @@ type PageKey = (typeof PAGES)[number]["key"];
 
 const route = useRoute();
 const router = useRouter();
-const { $firestore } = useNuxtApp() as any;
+const { $db } = useNuxtApp() as any;
 const _store = store();
 const progress = useGameProgress();
 
@@ -66,14 +66,14 @@ async function load() {
   loading.value = true;
   errorMsg.value = "";
   try {
-    const p = await fetchPlayerProfile($firestore, uid.value);
+    const p = await fetchPlayerProfile($db, uid.value);
     if (!p) {
       errorMsg.value = "Oyuncu bulunamadı.";
       return;
     }
     const [l, snap] = await Promise.all([
-      fetchPlayerLists($firestore, uid.value),
-      getDoc(doc($firestore, "registered_users", p.firestoreId)),
+      fetchPlayerLists($db, uid.value),
+      getDoc(doc($db, "registered_users", p.firestoreId)),
     ]);
     profile.value = p;
     lists.value = l.lists;

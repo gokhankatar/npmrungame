@@ -1,5 +1,6 @@
 import { createPairCode, isPlatform } from "../../utils/modules/connector/companion";
-import { assertCompanionAvailable, rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
 
 /** Oturum açmış kullanıcı için tek kullanımlık, 10 dk geçerli eşleştirme kodu üretir. */
 export default defineEventHandler(async (event) => {

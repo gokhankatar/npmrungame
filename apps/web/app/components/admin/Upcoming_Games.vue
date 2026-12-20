@@ -549,7 +549,7 @@
 
 <script lang="ts" setup>
 import axios from "axios";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 import { addListGame, getListDocs, patchListGame, removeListGame } from "~/utils/games/listStore";
 import { VForm } from "vuetify/components";
@@ -558,7 +558,7 @@ import store from "~/store/store";
 
 const COLLECTION = "upcoming_games";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const display = useDisplay();
 const _store = store();
 const { setSpotlight, getSpotlightId } = useDashboardSpotlight();
@@ -828,7 +828,7 @@ const onDatePicked = (value: Date | string | null) => {
 const fetchUpcomingGames = async () => {
   try {
     isLoading.value = true;
-    const snap = await getListDocs($firestore, CHANNEL_OWNER_UID, COLLECTION);
+    const snap = await getListDocs(CHANNEL_OWNER_UID, COLLECTION);
     upcomingGames.value = sortByReleaseDate(
       snap.docs.map((d) => {
         const data = d.data();
@@ -890,10 +890,10 @@ const handleSubmit = async () => {
     const payload = buildPayload();
 
     if (isEditing.value && editingId.value) {
-      await patchListGame($firestore, CHANNEL_OWNER_UID, COLLECTION, editingId.value, payload);
+      await patchListGame(CHANNEL_OWNER_UID, COLLECTION, editingId.value, payload);
       showToast(`${payload.name} güncellendi`);
     } else {
-      await addListGame($firestore, CHANNEL_OWNER_UID, COLLECTION, {
+      await addListGame(CHANNEL_OWNER_UID, COLLECTION, {
         ...payload,
         createdAt: serverTimestamp(),
       });
@@ -945,7 +945,7 @@ const confirmDelete = async () => {
 
   try {
     isDeleting.value = true;
-    await removeListGame($firestore, CHANNEL_OWNER_UID, COLLECTION, gameToDelete.value.firestoreId);
+    await removeListGame(CHANNEL_OWNER_UID, COLLECTION, gameToDelete.value.firestoreId);
     showToast(`${gameToDelete.value.name} silindi`);
     if (editingId.value === gameToDelete.value.firestoreId) resetForm();
     isDeleteDialogOpen.value = false;

@@ -1,4 +1,4 @@
-import { fsGet } from "../../infra/firestoreAdmin";
+import { docGet } from "../../infra/docStore";
 import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
 
 const SENIOR_ROLES = new Set([
@@ -15,7 +15,7 @@ const STAFF_ROLES = new Set(["manager", "yonetici", "yönetici", "admin", "senio
 /** registered_users/{uid}.role — yalnızca owner değiştirebildiği için değer güvenilirdir */
 async function roleOf(uid: string): Promise<string> {
   if (!/^[A-Za-z0-9_-]{6,128}$/.test(uid)) return "";
-  const d = await fsGet(`registered_users/${uid}`).catch(() => null);
+  const d = await docGet(`registered_users/${uid}`).catch(() => null);
   return String(d?.role || "").trim();
 }
 

@@ -20,7 +20,7 @@
 import { cleanTtb, normName as normNameLocal, TTB_MIN_SAMPLES, type GameKind, type TtbTimes } from "~/utils/games/completion";
 export { normName } from "~/utils/games/completion";
 import { cacheGet, cacheSet } from "../../infra/cache";
-import { firestoreAdminConfigured, fsBatchGet, fsCommitChunked, type WriteOp } from "../../infra/firestoreAdmin";
+import { docBatchGet, docCommitChunked, type WriteOp } from "../../infra/docStore";
 import { hasIgdbCredentials, igdbFetch } from "../../integrations/igdb/igdb";
 import { type NameHit, pickByName } from "../../integrations/igdb/igdbNamePick";
 export { pickByName } from "../../integrations/igdb/igdbNamePick";
@@ -80,13 +80,6 @@ export function igdbQueued<T>(endpoint: string, body: string): Promise<T> {
 
 const chunks = <T>(a: T[], n: number) => Array.from({ length: Math.ceil(a.length / n) }, (_, i) => a.slice(i * n, i * n + n));
 const uniq = (a: number[]) => [...new Set(a.filter((n) => Number.isInteger(n) && n > 0))];
-const useStore = () => {
-  try {
-    return firestoreAdminConfigured();
-  } catch {
-    return false;
-  }
-};
 
 /* ---- Tazelik kuralları ---- */
 export function factsFresh(f: StoredFacts, now = Date.now()): boolean {
@@ -121,11 +114,11 @@ async function readLayers<T extends { fetchedAt: number }>(
       else missing.push(id);
     })
   );
-  if (!missing.length || !useStore()) return { found, missing };
+  if (!missing.length) return { found, missing };
 
   let docs = new Map<string, Record<string, any>>();
   try {
-    docs = await fsBatchGet(missing.map(docPath));
+    docs = await docBatchGet(missing.map(docPath));
   } catch {
     return { found, missing };
   }
@@ -150,9 +143,8 @@ async function writeLayers<T>(
 ) {
   if (!rows.length) return;
   await Promise.all(rows.map((r) => cacheSet(redisKey(r.id), r.value, r.ttl).catch(() => {})));
-  if (!useStore()) return;
   const ops: WriteOp[] = rows.map((r) => ({ type: "set", path: docPath(r.id), data: r.value as Record<string, unknown> }));
-  await fsCommitChunked(ops).catch(() => {});
+  await docCommitChunked(ops).catch(() => {});
 }
 
 /** Steam uygulama kimliği → IGDB oyun kimliği (yoksa haritada yer almaz) */
@@ -329,9 +321,9 @@ export async function nameToIgdb(names: string[]): Promise<Map<string, number>> 
     })
   );
   let still = missing;
-  if (missing.length && useStore()) {
+  if (missing.length) {
     try {
-      const docs = await fsBatchGet(missing.map(nameDoc));
+      const docs = await docBatchGet(missing.map(nameDoc));
       still = [];
       for (const k of missing) {
         const d = docs.get(nameDoc(k)) as StoredName | undefined;
@@ -364,7 +356,7 @@ export async function nameToIgdb(names: string[]): Promise<Map<string, number>> 
     await cacheSet(nameRedis(k), value, value.igdbId ? REDIS_TTL_SEC : REDIS_SHORT_TTL_SEC).catch(() => {});
     ops.push({ type: "set", path: nameDoc(k), data: value as unknown as Record<string, unknown> });
   }
-  if (ops.length && useStore()) await fsCommitChunked(ops).catch(() => {});
+  if (ops.length) await docCommitChunked(ops).catch(() => {});
   return out;
 }
 

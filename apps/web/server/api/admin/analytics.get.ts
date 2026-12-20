@@ -2,21 +2,16 @@ import {
   ga4BatchReports,
   ga4Configured,
   SERVER_OWNER_UID,
-  uidFromIdToken,
 } from "../../utils/integrations/ga4/ga4";
 import { cached, wantsFresh } from "../../utils/infra/cache";
 import { isSeniorUid } from "../../utils/modules/auth/roles";
+import { requireUser } from "../../utils/modules/auth/session";
 
-/**
- * Owner'a özel site trafiği (GA4 Data API).
- * Client: Authorization: Bearer <Firebase ID token>
- */
+/** Owner'a özel site trafiği (GA4 Data API) */
 export default defineEventHandler(async (event) => {
-  const auth = String(getHeader(event, "authorization") || "");
-  const idToken = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const uid = await uidFromIdToken(idToken);
+  const uid = await requireUser(event);
   // Owner veya "üst yönetici" rolündeki kullanıcılar
-  if (!uid || (uid !== SERVER_OWNER_UID && !(await isSeniorUid(uid)))) {
+  if (uid !== SERVER_OWNER_UID && !(await isSeniorUid(uid))) {
     throw createError({ statusCode: 403, statusMessage: "forbidden" });
   }
 

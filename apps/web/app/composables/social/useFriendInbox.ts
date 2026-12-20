@@ -1,12 +1,14 @@
 import {
   collection,
+  deleteDoc,
   doc,
   getDoc,
   getDocs,
   serverTimestamp,
   setDoc,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
+import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
 import { pollChatConversations } from "~/composables/social/useChatInbox";
 import store from "~/store/store";
@@ -63,7 +65,8 @@ export type FriendSocialRow = {
   otherPhoto: string | null;
 };
 
-/** Arka plan: seyrek. Dropdown açıkken biraz daha sık. Sekme gizliyse dur. */
+/** Haber anında WebSocket'ten gelir ("inbox"); yoklama yalnızca bağlantı yokken sıktır. Sekme gizliyse durur. */
+const POLL_LIVE_MS = 5 * 60_000;
 const POLL_IDLE_MS = 20_000;
 const POLL_OPEN_MS = 8_000;
 
@@ -78,10 +81,13 @@ const open = ref(false);
 let timer: ReturnType<typeof setTimeout> | null = null;
 let subscribers = 0;
 let refreshing = false;
+let again = false;
+let offLive: (() => void)[] = [];
 let visibilityBound = false;
 
 function currentPollMs() {
   if (import.meta.client && document.hidden) return null;
+  if (liveReady.value) return POLL_LIVE_MS;
   return open.value ? POLL_OPEN_MS : POLL_IDLE_MS;
 }
 
@@ -93,7 +99,7 @@ function clearPollTimer() {
 }
 
 export function useFriendInbox() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const { waitForAuth } = useAuthReady();
   const _store = store();
 
@@ -128,11 +134,11 @@ export function useFriendInbox() {
   }
 
   async function loadProfile(
-    firestore: Firestore,
+    db: Db,
     uid: string
   ): Promise<{ name: string; photo: string | null }> {
     try {
-      const snap = await getDoc(doc(firestore, "registered_users", uid));
+      const snap = await getDoc(doc(db, "registered_users", uid));
       const data = snap.exists()
         ? (snap.data() as Record<string, any>)
         : undefined;
@@ -213,22 +219,23 @@ export function useFriendInbox() {
   }
 
   async function refresh() {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) {
+    if (!db || !uid) {
       notifications.value = [];
       socialRows.value = [];
       return;
     }
-    if (refreshing) return;
+    // Okuma sürerken yeni haber geldiyse bitince bir kez daha okunur
+    if (refreshing) return void (again = true);
     refreshing = true;
     loading.value = true;
     pollError.value = "";
     try {
       const [socialSnap, notifSnap] = await Promise.all([
-        getDocs(collection(firestore, "registered_users", uid, "social")),
+        getDocs(collection(db, "registered_users", uid, "social")),
         getDocs(
-          collection(firestore, "registered_users", uid, "notifications")
+          collection(db, "registered_users", uid, "notifications")
         ).catch(() => null),
       ]);
 
@@ -259,7 +266,7 @@ export function useFriendInbox() {
           photo = photo || (data.fromPhotoURL as string) || null;
         }
         if (!name || !photo) {
-          const p = await loadProfile(firestore, otherUid);
+          const p = await loadProfile(db, otherUid);
           name = name || p.name;
           photo = photo || p.photo;
         }
@@ -351,25 +358,29 @@ export function useFriendInbox() {
     } finally {
       loading.value = false;
       refreshing = false;
+      if (again) {
+        again = false;
+        void refresh();
+      }
     }
   }
 
   async function sendFriendRequest(otherUid: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
-    const to = await loadProfile(firestore, otherUid);
-    await writeFriendRequest(firestore, uid, otherUid, meLabel(), to);
+    if (!db || !uid) return;
+    const to = await loadProfile(db, otherUid);
+    await writeFriendRequest(db, uid, otherUid, meLabel(), to);
     await refresh();
   }
 
   async function acceptFriend(otherUid: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
     busyUid.value = otherUid;
     try {
-      await writeFriendAccept(firestore, uid, otherUid, meLabel());
+      await writeFriendAccept(db, uid, otherUid, meLabel());
       await refresh();
     } finally {
       busyUid.value = null;
@@ -377,12 +388,12 @@ export function useFriendInbox() {
   }
 
   async function declineFriend(otherUid: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
     busyUid.value = otherUid;
     try {
-      await writeFriendRemove(firestore, uid, otherUid);
+      await writeFriendRemove(db, uid, otherUid);
       await refresh();
     } finally {
       busyUid.value = null;
@@ -390,29 +401,29 @@ export function useFriendInbox() {
   }
 
   async function markRead(id: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
     const row = notifications.value.find((n) => n.id === id);
     if (row) row.read = true;
     await setDoc(
-      friendNotifRef(firestore, uid, id),
+      friendNotifRef(db, uid, id),
       { read: true },
       { merge: true }
     ).catch(() => null);
   }
 
   async function markAllRead() {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
     await Promise.all(
       notifications.value
         .filter((n) => !n.read)
         .map(async (n) => {
           n.read = true;
           await setDoc(
-            friendNotifRef(firestore, uid, n.id),
+            friendNotifRef(db, uid, n.id),
             { read: true },
             { merge: true }
           ).catch(() => null);
@@ -421,11 +432,11 @@ export function useFriendInbox() {
   }
 
   async function createTestNotification() {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
     const id = `friend_request_test_${Date.now()}`;
-    await setDoc(friendNotifRef(firestore, uid, id), {
+    await setDoc(friendNotifRef(db, uid, id), {
       type: "friend_request",
       fromUid: "test_user",
       fromName: "Test Oyuncu",
@@ -439,23 +450,21 @@ export function useFriendInbox() {
   }
 
   async function dismissNotification(id: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
-    const { deleteDoc } = await import("firebase/firestore");
-    await deleteDoc(friendNotifRef(firestore, uid, id)).catch(() => null);
+    if (!db || !uid) return;
+    await deleteDoc(friendNotifRef(db, uid, id)).catch(() => null);
     notifications.value = notifications.value.filter((n) => n.id !== id);
   }
 
   async function deleteAllNotifications() {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
-    const { deleteDoc } = await import("firebase/firestore");
+    if (!db || !uid) return;
     const ids = notifications.value.map((n) => n.id);
     await Promise.all(
       ids.map((id) =>
-        deleteDoc(friendNotifRef(firestore, uid, id)).catch(() => null)
+        deleteDoc(friendNotifRef(db, uid, id)).catch(() => null)
       )
     );
     notifications.value = [];
@@ -463,14 +472,13 @@ export function useFriendInbox() {
 
   /** Yalnızca okunmuşları siler (okunmamışlar kalır) */
   async function deleteReadNotifications() {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = await resolveUid();
-    if (!firestore || !uid) return;
-    const { deleteDoc } = await import("firebase/firestore");
+    if (!db || !uid) return;
     const ids = notifications.value.filter((n) => n.read).map((n) => n.id);
     await Promise.all(
       ids.map((id) =>
-        deleteDoc(friendNotifRef(firestore, uid, id)).catch(() => null)
+        deleteDoc(friendNotifRef(db, uid, id)).catch(() => null)
       )
     );
     notifications.value = notifications.value.filter((n) => !n.read);
@@ -494,6 +502,8 @@ export function useFriendInbox() {
     subscribers += 1;
     if (subscribers > 1) return;
     void refresh().finally(() => scheduleNextPoll());
+    const news = () => void refresh().finally(() => scheduleNextPoll());
+    offLive = [onLive("inbox", news), onLive("ready", news), useLiveConnection()];
 
     if (!visibilityBound) {
       visibilityBound = true;
@@ -504,6 +514,8 @@ export function useFriendInbox() {
   function stopPolling() {
     subscribers = Math.max(0, subscribers - 1);
     if (subscribers > 0) return;
+    offLive.forEach((off) => off());
+    offLive = [];
     clearPollTimer();
   }
 

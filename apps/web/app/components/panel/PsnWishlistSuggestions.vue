@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { addListGame } from "~/utils/games/listStore";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import { namesLikelyMatch, normalizeGameName } from "~/utils/platforms/steamMatch";
@@ -26,7 +26,7 @@ const emit = defineEmits<{
   added: [];
 }>();
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
 const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
@@ -129,13 +129,13 @@ function toPayload(item: WishItem) {
 
 async function persistOne(item: WishItem) {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) return false;
+  if (!uid || !$db) return false;
   if (alreadyListed(item)) {
     removeSuggestion(item.productId);
     return true;
   }
   const payload = toPayload(item);
-  await addListGame($firestore, uid, "upcoming_games", payload);
+  await addListGame(uid, "upcoming_games", payload);
   removeSuggestion(item.productId);
   return true;
 }

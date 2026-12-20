@@ -9,18 +9,15 @@ definePageMeta({
 });
 
 const { tx } = useAppLocale();
-const route = useRoute();
 const {
   completePasswordReset,
   verifyResetCode,
   pending,
   error,
-} = useFirebaseAuth();
+} = useAuth();
 
-const oobCode = computed(() => {
-  const raw = route.query.oobCode;
-  return typeof raw === "string" ? raw : "";
-});
+/** Postadaki bağlantının # sonrası: sunucu günlüklerine ve başka sitelere gitmez */
+const token = import.meta.client ? window.location.hash.slice(1) : "";
 
 const newPassword = ref("");
 const confirmPassword = ref("");
@@ -36,13 +33,13 @@ useSeoMeta({
 });
 
 onMounted(async () => {
-  if (!oobCode.value) {
+  if (!token) {
     checking.value = false;
     localError.value = tx("auth.reset.invalidLink");
     return;
   }
   try {
-    await verifyResetCode(oobCode.value);
+    await verifyResetCode(token);
     codeValid.value = true;
   } catch {
     localError.value = error.value || tx("auth.reset.invalidLink");
@@ -62,7 +59,7 @@ async function onSubmit() {
     return;
   }
   try {
-    await completePasswordReset(oobCode.value, newPassword.value);
+    await completePasswordReset(token, newPassword.value);
     success.value = true;
   } catch {
     localError.value = error.value;

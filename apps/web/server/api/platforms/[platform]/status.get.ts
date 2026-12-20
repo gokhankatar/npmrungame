@@ -1,6 +1,7 @@
 import { CONNECTIONS, connectionId, listDevices } from "../../../utils/modules/connector/companion";
-import { fsGet, firestoreAdminConfigured } from "../../../utils/infra/firestoreAdmin";
-import { platformParam, requireUser, toHttpError } from "../../../utils/modules/connector/companionHttp";
+import { docGet, } from "../../../utils/infra/docStore";
+import { requireUser } from "../../../utils/modules/auth/session";
+import { platformParam, toHttpError } from "../../../utils/modules/connector/companionHttp";
 
 /**
  * Platform bağlantı durumu + bayraklar. Doğrudan sağlayıcı erişimi her zaman
@@ -10,7 +11,7 @@ export default defineEventHandler(async (event) => {
   const platform = platformParam(event);
   const uid = await requireUser(event);
   const cfg = useRuntimeConfig(event) as any;
-  const companionEnabled = !!cfg.enableCompanionSync && firestoreAdminConfigured();
+  const companionEnabled = !!cfg.enableCompanionSync;
 
   const direct = {
     state: "permission_required" as const,
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
     return { platform, direct, companion: { enabled: false }, connection: null, devices: [] };
   }
   try {
-    const conn = await fsGet(`${CONNECTIONS}/${connectionId(uid, platform)}`);
+    const conn = await docGet(`${CONNECTIONS}/${connectionId(uid, platform)}`);
     const devices = await listDevices(uid, platform);
     setResponseHeader(event, "Cache-Control", "private, no-store");
     return {

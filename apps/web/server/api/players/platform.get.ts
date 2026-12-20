@@ -3,7 +3,8 @@
  * GET /api/players/platform?uid=…&platform=… → PlayerPlatform özeti
  */
 import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/social/friendStatus";
-import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
 import { playerPlatform, privatePlatforms } from "../../utils/modules/library/playerPlatform";
 
 export default defineEventHandler(async (event) => {

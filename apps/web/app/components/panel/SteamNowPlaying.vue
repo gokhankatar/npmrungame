@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { getListDocs } from "~/utils/games/listStore";
 import { sharedFetch } from "~/utils/common/sharedFetch";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { addListOnce, listHasGame, loadList } from "~/utils/games/listDupes";
@@ -52,7 +52,7 @@ const emit = defineEmits<{
 
 const { tx } = useAppLocale();
 const _store = store();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const loading = ref(false);
 const errorMsg = ref("");
@@ -279,12 +279,12 @@ const showPanel = computed(
 
 async function loadCompletedFill() {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) {
+  if (!uid || !$db) {
     completedRecent.value = [];
     return;
   }
   try {
-    const snap = await getListDocs($firestore, uid, "completed_games");
+    const snap = await getListDocs(uid, "completed_games");
     completedRecent.value = snap.docs
       .map((d) => ({ firestoreId: d.id, ...d.data() }))
       .sort(
@@ -411,11 +411,11 @@ async function addSteamToPlaying(opts: {
   coverUrls?: string[];
 }) {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore || addingPlayingKey.value) return;
+  if (!uid || !$db || addingPlayingKey.value) return;
   if (alreadyInPlaying(opts.name, opts.appId)) return;
   // Bitirdiklerimde olan oyun tekrar "şu an oynadıklarım"a girmesin
   try {
-    const done = await loadList($firestore, uid, "completed_games");
+    const done = await loadList($db, uid, "completed_games");
     if (listHasGame(done, { name: opts.name, steamAppId: opts.appId })) {
       errorMsg.value = tx("panel.steamNow.alreadyCompleted");
       return;
@@ -444,12 +444,12 @@ async function addSteamToPlaying(opts: {
       createdAt: serverTimestamp(),
     };
     // Sabit kimlikle "yoksa yaz": cron aynı oyunu aynı anda eklese de çift kayıt olmaz
-    const wrote = await addListOnce($firestore, uid, "current_games", payload, payload);
+    const wrote = await addListOnce($db, uid, "current_games", payload, payload);
     if (!wrote) {
       emit("addedToPlaying");
       return;
     }
-    await logPanelActivity($firestore, uid, {
+    await logPanelActivity($db, uid, {
       type: "playing_add",
       title: "Şu an oynadıklarıma eklendi",
       gameName: opts.name,

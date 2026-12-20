@@ -74,7 +74,7 @@ const visibleNavItems = computed(() => {
   function canSee(item: (typeof panelNavItems)[number]) {
     if (item.ownerOnly && !owner) return false;
     if (item.seniorAccess && !senior) return false;
-    if (item.managerOnly && !manager) return false;
+    if (item.memberOnly && owner) return false;
     if (item.adminAccess && !admin) return false;
     if (item.connectorOnly && !connectorLinked) return false;
     return true;

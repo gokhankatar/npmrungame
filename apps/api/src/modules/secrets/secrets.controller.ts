@@ -37,8 +37,8 @@ export class SecretsController {
 
   @Post(":uid/secrets")
   @HttpCode(200)
-  save(@Uid() uid: string, @Body(new ZodPipe(saveBody)) { patch, create }: SaveBody) {
-    return this.secrets.save(uid, patch, create);
+  save(@Uid() uid: string, @Body(new ZodPipe(saveBody)) { patch }: SaveBody) {
+    return this.secrets.save(uid, patch);
   }
 
   /** Hesap silinirken: kullanıcı satırı ve ona bağlı her şey */

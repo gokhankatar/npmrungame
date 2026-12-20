@@ -3,7 +3,8 @@
  * → { states: { [key]: { known, done, at, name } } } — oyunun bitiş başarımı belli mi, oyuncu almış mı.
  * Yanıtta olmayan oyun şu an okunamamıştır.
  */
-import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
 import { finaleStates, type FinaleWant } from "../../utils/modules/achievements/finaleCheck";
 
 const text = (v: unknown) => String(v || "").slice(0, 200) || undefined;

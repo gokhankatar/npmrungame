@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 definePageMeta({
   layout: false,
 });
@@ -48,8 +49,8 @@ onUnmounted(() => {
         <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
       </button>
       <nav class="t9__nav-links t9__nav-links--desktop" :aria-label="tt('Ana menü')">
+        <SubtitleNavLink chip />
         <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
         <NuxtLink to="/basla" class="t9__pill">
           <v-icon icon="mdi-rocket-launch" size="16" />
           {{ tt("Başla") }}
@@ -86,7 +87,7 @@ onUnmounted(() => {
       </div>
       <nav class="t9__nav-sheet__links" :aria-label="tt('Mobil menü')">
         <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/hakkimizda" @click="closeNav">{{ tt("Hakkımızda") }}</NuxtLink>
+        <SubtitleNavLink @click="closeNav" />
         <NuxtLink to="/basla" class="t9__pill" @click="closeNav">
           <v-icon icon="mdi-rocket-launch" size="16" />
           {{ tt("Başla") }}

@@ -2,7 +2,8 @@
  * GET /api/players/hours?uid=… → { hours: { [oyun anahtarı]: dakika } }
  * Oyuncunun "oynama listesi"ndeki oyunlarda geçirdiği süre.
  */
-import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
 import { listHours } from "../../utils/modules/friends/friends";
 
 export default defineEventHandler(async (event) => {

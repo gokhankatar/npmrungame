@@ -199,7 +199,6 @@
 import logo from "@/assets/img/oyuntakip-logo.png";
 import { navbarListItems } from "~/utils/site/Navbar_List";
 import store from "~/store/store";
-import { signOut } from "firebase/auth";
 
 const router = useRouter();
 const route = useRoute();

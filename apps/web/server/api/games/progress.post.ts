@@ -15,9 +15,10 @@
  *          süreleri istemciden değil, o oyuncunun sunucudaki kayıtlarından gelir.
  * Değerlendirme (evaluateCompletion) istemcide yapılır: Steam başarımları orada eklenir.
  */
-import { requireUser, rateLimit } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { rateLimit } from "../../utils/modules/connector/companionHttp";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
-import { fsGet, fsList } from "../../utils/infra/firestoreAdmin";
+import { docGet, docList } from "../../utils/infra/docStore";
 import { gameFacts, igdbCardGames, normName, steamToIgdb, type GameFacts } from "../../utils/modules/library/timeToBeat";
 
 type Item = { key: string; id: number; appId: number; name: string; bare: boolean };
@@ -86,7 +87,7 @@ export function fillFromSnap(steam: SteamRow[], named: NamedRow[], scan: Record<
  */
 async function playerRows(player: string): Promise<{ steam: SteamRow[]; named: NamedRow[] }> {
   const imports = async (platform: "epic" | "nintendo"): Promise<NamedRow[]> =>
-    (await fsList(`user_platform_games/${player}/${platform}`, ["title", "playtimeSeconds", "lastPlayedDate", "achievements"])).map(
+    (await docList(`user_platform_games/${player}/${platform}`, ["title", "playtimeSeconds", "lastPlayedDate", "achievements"])).map(
       ({ data: d }) => ({
         platform,
         name: String(d.title || ""),
@@ -98,7 +99,7 @@ async function playerRows(player: string): Promise<{ steam: SteamRow[]; named: N
     );
   // Bir kaynak okunamazsa diğerleri yine gösterilsin
   const [scan, epic, nintendo] = await Promise.all([
-    fsGet(`discover_scan_state/${player}`).catch(() => null),
+    docGet(`discover_scan_state/${player}`).catch(() => null),
     imports("epic").catch(() => []),
     imports("nintendo").catch(() => []),
   ]);
@@ -151,7 +152,7 @@ export default defineEventHandler(async (event) => {
     const known = new Set(steam.map((s) => s.appId));
     steam.push(...rows.steam.filter((s) => !known.has(s.appId)));
   } else {
-    const scan = await fsGet(`discover_scan_state/${uid}`).catch(() => null);
+    const scan = await docGet(`discover_scan_state/${uid}`).catch(() => null);
     const filled = fillFromSnap(steam, own, scan, body.steamLinked === true);
     steam = filled.steam;
     named = filled.named;

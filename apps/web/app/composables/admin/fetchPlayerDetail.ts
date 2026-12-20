@@ -6,8 +6,8 @@ import {
   getDocs,
   query,
   where,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 import { CHANNEL_OWNER_UID, isChannelOwner } from "~/utils/games/channelOwnerGames";
 import {
   lastActiveAtMs,
@@ -54,12 +54,12 @@ export type PlayerDetailProfile = {
   libraryValueUpdatedAtMs: number | null;
 };
 
-async function fetchCompanions(firestore: Firestore, uid: string) {
+async function fetchCompanions(db: Db, uid: string) {
   const out: PlayerDetailProfile["companions"] = {};
   await Promise.all(
     (["epic", "nintendo"] as const).map(async (p) => {
       try {
-        const snap = await getDoc(doc(firestore, "platform_connections", `${uid}_${p}`));
+        const snap = await getDoc(doc(db, "platform_connections", `${uid}_${p}`));
         if (!snap.exists()) return;
         const c = snap.data() as Record<string, any>;
         out[p] = {
@@ -109,17 +109,17 @@ function mapGameDoc(d: { id: string; data: () => Record<string, any> }): PlayerL
 
 /** registered_users içinden uid ile profil bul */
 export async function fetchPlayerProfile(
-  firestore: Firestore,
+  db: Db,
   uid: string
 ): Promise<PlayerDetailProfile | null> {
-  const byId = await getDoc(doc(firestore, "registered_users", uid));
+  const byId = await getDoc(doc(db, "registered_users", uid));
   let data: Record<string, any> | null = byId.exists() ? byId.data() : null;
   let firestoreId = byId.exists() ? byId.id : uid;
 
   if (!data) {
     try {
       const q = await getDocs(
-        query(collection(firestore, "registered_users"), where("uid", "==", uid))
+        query(collection(db, "registered_users"), where("uid", "==", uid))
       );
       if (!q.empty) {
         data = q.docs[0]!.data();
@@ -151,7 +151,7 @@ export async function fetchPlayerProfile(
     "Oyuncu";
   const rawSteam = String(data?.steamId || "").trim();
   const rawYt = String(data?.youtubeChannelId || "").trim();
-  const companions = await fetchCompanions(firestore, uid);
+  const companions = await fetchCompanions(db, uid);
   const num = (v: unknown) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Number(v) : null);
   const lvParts: PlayerDetailProfile["libraryValueParts"] = {};
   for (const k of ["steam", "psn", "xbox", "epic"] as const) {
@@ -187,7 +187,7 @@ export async function fetchPlayerProfile(
 }
 
 export async function fetchPlayerLists(
-  firestore: Firestore,
+  db: Db,
   uid: string
 ): Promise<{ lists: PlayerDetailLists; counts: PlayerListCounts }> {
   const lists = {} as PlayerDetailLists;
@@ -196,7 +196,7 @@ export async function fetchPlayerLists(
   await Promise.all(
     PLAYER_VISIBLE_LIST_KEYS.map(async (key) => {
       try {
-        const snap = await getListDocs(firestore, uid, key);
+        const snap = await getListDocs(uid, key);
         // Oyuncunun kendi sayfasıyla aynı sıra: bitirilenlerde son bitirdiği, diğerlerinde son eklediği başta
         const at = key === "completed_games" || key === "target_2026_games" ? getFinishedMs : (g: any) => getGameTimestampMs(g) ?? 0;
         const games = snap.docs.map((d) => mapGameDoc(d)).sort((a, b) => at(b) - at(a));

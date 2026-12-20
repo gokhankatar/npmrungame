@@ -21,7 +21,7 @@ const en = computed(() => locale.value === "en");
 const L = (tr: string, e: string) => (en.value ? e : tr);
 useSeoMeta({ title: () => L("Ne oynasam | npmrungame", "What to play | npmrungame"), robots: "noindex, nofollow" });
 
-const { $auth, $firestore } = useNuxtApp() as any;
+const { $auth, $db } = useNuxtApp() as any;
 const { waitForAuth } = useAuthReady();
 const route = useRoute();
 const router = useRouter();
@@ -163,7 +163,7 @@ async function finishCheck(played: number[]) {
   if (played.length) {
     checkSaving.value = true;
     try {
-      await addPlayedBefore($firestore, _store.user!.uid, played);
+      await addPlayedBefore($db, _store.user!.uid, played);
     } catch {
       error.value = L("Cevapların kaydedilemedi, tekrar dene. Jetonun duruyor.", "Couldn't save your answers, try again. Nothing was used.");
       return;

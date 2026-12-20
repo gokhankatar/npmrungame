@@ -7,16 +7,9 @@
  *     -H "Authorization: Bearer $CRON_SECRET"
  */
 import { assertCronRequest } from "../../utils/infra/cronAuth";
-import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
 import { runRankRecomputeCron } from "../../utils/modules/ranking/rankRecomputeCron";
 
 export default defineEventHandler(async (event) => {
   assertCronRequest(event);
-  if (!firestoreAdminConfigured()) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: "Firestore admin yapılandırılmamış",
-    });
-  }
   return runRankRecomputeCron();
 });

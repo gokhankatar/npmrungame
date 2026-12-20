@@ -33,7 +33,7 @@ useSeoMeta({
     <h2>{{ tt("2. Zorunlu / işlevsel") }}</h2>
     <ul>
       <li>
-        <strong>{{ tt("Oturum:") }}</strong> {{ tt("Firebase Authentication ile giriş durumun (güvenli oturum çerezleri / token’lar).") }}
+        <strong>{{ tt("Oturum:") }}</strong> {{ tt("giriş yaptığında açık kalmanı sağlayan çerezler (en çok 60 gün).") }}
       </li>
       <li>
         <strong>{{ tt("Dil:") }}</strong> {{ tt("panel dili tercihin (ör. TR / EN).") }}
@@ -64,7 +64,7 @@ useSeoMeta({
 
     <h2>{{ tt("4. Üçüncü taraflar") }}</h2>
     <p>
-      {{ tt("Google (Firebase / giriş), Supabase, Steam, PlayStation, Xbox, Epic Games, Nintendo ve YouTube gibi servislere bağlandığında o servislerin kendi çerez / gizlilik kuralları geçerli olabilir. Bunları ilgili platform ayarlarından yönetirsin.") }}
+      {{ tt("Google (giriş), Supabase, Steam, PlayStation, Xbox, Epic Games, Nintendo ve YouTube gibi servislere bağlandığında o servislerin kendi çerez / gizlilik kuralları geçerli olabilir. Bunları ilgili platform ayarlarından yönetirsin.") }}
     </p>
 
     <h2>{{ tt("5. Nasıl kontrol edersin?") }}</h2>

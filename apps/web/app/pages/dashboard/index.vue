@@ -16,7 +16,7 @@ definePageMeta({
 const { tx } = useAppLocale();
 const _store = store();
 const { user } = useUserProfile();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const steamId = computed(() => String(user.value?.steamId || "").trim());
 const youtubeChannelId = computed(() =>
@@ -201,7 +201,7 @@ const cards = computed(() =>
 
 async function loadCounts() {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) {
+  if (!uid || !$db) {
     loadingCounts.value = false;
     return;
   }
@@ -211,7 +211,7 @@ async function loadCounts() {
     const results = await Promise.all(
       entries.map(async ([path, colName]) => {
         try {
-          return [path, await countList($firestore, uid, colName)] as const;
+          return [path, await countList(uid, colName)] as const;
         } catch {
           return [path, 0] as const;
         }

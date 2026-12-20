@@ -27,15 +27,12 @@ import {
   withinFeedWindow,
 } from "./discoverAchievements";
 import {
-  adminConfig,
-  type AdminConfig,
-  firestoreAdminConfigured,
-  fsCommit,
-  fsGetMeta,
-  fsList,
+  docCommit,
+  docGetMeta,
+  docList,
   type WriteOp,
-} from "../../infra/firestoreAdmin";
-import { commitUser, fsListUsers } from "../users/privateFields";
+} from "../../infra/docStore";
+import { commitUser, listUsers } from "../users/privateFields";
 import { exchangeRefreshTokenForAuthTokens } from "psn-api";
 import { normName } from "~/utils/games/completion";
 import {
@@ -604,21 +601,20 @@ async function scanXbox(
 
 // ---------------------------------------------------------------- kilit
 
-async function acquireLock(cfg: AdminConfig, now: number) {
-  const meta = await fsGetMeta(CRON_STATE_PATH, cfg);
+async function acquireLock(now: number) {
+  const meta = await docGetMeta(CRON_STATE_PATH);
   if (meta && Number(meta.data.lockUntil || 0) > now) return false;
   try {
-    await fsCommit(
+    await docCommit(
       [
         {
           type: "set",
           path: CRON_STATE_PATH,
           data: { lockUntil: now + LOCK_MS },
-          updateMask: ["lockUntil"],
-          ...(meta ? { ifUpdateTime: meta.updateTime } : { mustNotExist: true }),
+          mask: ["lockUntil"],
+          ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
         },
-      ],
-      cfg
+      ]
     );
     return true;
   } catch {
@@ -641,11 +637,11 @@ type EligibleUser = {
 };
 
 /** Epic / Nintendo bağlantısı olan oyuncular (platform_connections/{uid}_{platform}); saatlik önbellek */
-async function importUids(cfg: AdminConfig): Promise<Set<string>> {
+async function importUids(): Promise<Set<string>> {
   const key = "track:import-uids:v1";
   const hit = await cacheGet<string[]>(key).catch(() => null);
   if (Array.isArray(hit)) return new Set(hit);
-  const rows = await fsList("platform_connections", ["state"], cfg).catch(() => null);
+  const rows = await docList("platform_connections", ["state"]).catch(() => null);
   if (!rows) return new Set();
   const uids = [...new Set(rows.map((r) => r.id.slice(0, Math.max(0, r.id.lastIndexOf("_")))).filter(Boolean))];
   await cacheSet(key, uids, 60 * 60).catch(() => {});
@@ -677,20 +673,15 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
     return result;
   };
 
-  if (!firestoreAdminConfigured()) {
-    errors.push("firestore_admin_not_configured");
-    return finish();
-  }
-  const cfg = adminConfig();
 
-  if (!(await acquireLock(cfg, started))) {
+  if (!(await acquireLock(started))) {
     result.ok = true;
     result.skipped = "locked";
     return finish();
   }
 
   const [users, states] = await Promise.all([
-    fsListUsers(
+    listUsers(
       [
         "uid",
         "steamId",
@@ -718,12 +709,11 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         "photoURL",
         // yeni üye bildirimi (signupMail)
         "email",
-      ],
-      cfg
+      ]
     ),
-    fsList(SCAN_STATE_COLL, [], cfg),
+    docList(SCAN_STATE_COLL, []),
   ]);
-  const withImport = await importUids(cfg);
+  const withImport = await importUids();
   const stateById = new Map(states.map((s) => [s.id, s.data]));
 
   const eligible: EligibleUser[] = [];
@@ -805,14 +795,13 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
       // Otomatik oyun takibi: Şu an oynadıklarım'a ekleme ve süreyle bitirme
       if (trackDue) {
         try {
-          if (u.hasImport) played.push(...(await importTitles(u.uid, cfg, now)));
+          if (u.hasImport) played.push(...(await importTitles(u.uid, now)));
           const tr = await trackUserPlay({
             uid: u.uid,
             user: u.data,
             titles: played,
             prev: u.state.track ?? null,
             steamNowAppId: u.steamId ? nowPlaying.get(u.steamId)?.appId ?? null : null,
-            cfg,
             now,
           });
           next.track = tr.state;
@@ -839,7 +828,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
       if (merged.added > 0) extra.push(rankDirtyOp(u.uid, "achievement", now));
 
       try {
-        await commitUser(u.uid, userPatch, { extra, cfg });
+        await commitUser(u.uid, userPatch, { extra });
         result.probed += 1;
         if (userChanged) result.usersUpdated += 1;
         if (merged.changed) invalidateHome = true;
@@ -854,13 +843,13 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
   result.ok = true;
 
   try {
-    result.live = await runLiveFriendNotify(users, nowPlaying, cfg);
+    result.live = await runLiveFriendNotify(users, nowPlaying);
   } catch (e: any) {
     errors.push(`live:${errText(e)}`);
   }
 
   try {
-    await notifyNewMembers(users, cfg);
+    await notifyNewMembers(users);
   } catch (e: any) {
     errors.push(`signup_mail:${errText(e)}`);
   }
@@ -874,7 +863,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
 
   finish();
   try {
-    await fsCommit(
+    await docCommit(
       [
         {
           type: "set",
@@ -897,10 +886,9 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
             },
             lastErrors: result.errors.slice(0, 10),
           },
-          updateMask: ["lockUntil", "lastRunAt", "lastStats", "lastErrors"],
+          mask: ["lockUntil", "lastRunAt", "lastStats", "lastErrors"],
         },
-      ],
-      cfg
+      ]
     );
   } catch (e: any) {
     errors.push(`state:${errText(e)}`);

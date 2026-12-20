@@ -1,4 +1,4 @@
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs } from "~/data/docs";
 import {
   countReleasingThisYear,
   countReleasingWithinDays,
@@ -9,7 +9,7 @@ import {
 } from "~/utils/games/upcomingGames";
 
 export const useUpcomingGames = () => {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
 
   const games = ref<UpcomingGame[]>([]);
   const isLoading = ref(true);
@@ -24,7 +24,7 @@ export const useUpcomingGames = () => {
     try {
       isLoading.value = true;
       error.value = null;
-      const snapshot = await getDocs(collection($firestore, UPCOMING_GAMES_COLLECTION));
+      const snapshot = await getDocs(collection($db, UPCOMING_GAMES_COLLECTION));
       games.value = snapshot.docs.map((d) => ({
         firestoreId: d.id,
         ...(d.data() as Omit<UpcomingGame, "firestoreId">),

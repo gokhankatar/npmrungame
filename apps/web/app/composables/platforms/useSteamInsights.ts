@@ -51,7 +51,7 @@ const RADAR_LISTS: UserGameListKey[] = [
 export function useSteamInsights() {
   const { user } = useUserProfile();
   const _store = store();
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const hub = useSteamHub();
 
   const steamId = computed(() => String(user.value?.steamId || "").trim());
@@ -305,7 +305,7 @@ export function useSteamInsights() {
     wishlistAppIds: number[]
   ) {
     const uid = _store.user?.uid;
-    if (!uid || !$firestore) return;
+    if (!uid || !$db) return;
     radarMatch.value.loading = true;
     try {
       const ownedIds = new Set(owned.map((g) => g.appId));
@@ -313,7 +313,7 @@ export function useSteamInsights() {
       const rows: RadarSteamRow[] = [];
 
       for (const listKey of RADAR_LISTS) {
-        const snap = await getListDocs($firestore, uid, listKey);
+        const snap = await getListDocs(uid, listKey);
         for (const docSnap of snap.docs) {
           const data = docSnap.data() as Record<string, any>;
           const name = String(data.name || data.title || "").trim();

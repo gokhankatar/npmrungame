@@ -1,9 +1,10 @@
-// node dist/import/run.js <quiz|lists|secrets|chat> <yedek dosyası> <anahtar dosyası> [--yaz] [--uzerine]
+// node dist/import/run.js <quiz|lists|secrets|chat|docs> <yedek dosyası> <anahtar dosyası> [--yaz] [--uzerine]
 // DATABASE_URL'deki PostgreSQL'e yazar; Firebase'e hiç bağlanmaz. --yaz yoksa yalnızca denetler.
 // Hedefte veri varsa durur: canlıya geçmiş bir parçanın üstüne eski yedek yazılmasın (--uzerine yalnızca deneme veritabanı için).
 import { createPrisma } from "../index.js";
 import { openBackup, type Backup } from "./backup.js";
 import { chatRows, compareChat, importChat } from "./chat.js";
+import { compareDocs, docRows, importDocs } from "./docs.js";
 import { importLists, listRows } from "./lists.js";
 import { secretBox } from "../secret-box.js";
 import { importQuiz, quizRows } from "./quiz.js";
@@ -62,6 +63,13 @@ const parts: Record<string, Part> = {
     load(b) {
       const rows = chatRows(b);
       return merging(sizes(rows), (p) => importChat(p, rows), (p) => compareChat(p, rows, b.readTime));
+    },
+  },
+  docs: {
+    count: async () => 0,
+    load(b) {
+      const rows = docRows(b);
+      return merging(sizes(rows), (p) => importDocs(p, rows), (p) => compareDocs(p, rows, b.readTime));
     },
   },
 };

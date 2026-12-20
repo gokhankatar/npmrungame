@@ -3,23 +3,23 @@ import {
   doc,
   serverTimestamp,
   setDoc,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 
 export function friendSocialRef(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   otherUid: string
 ) {
-  return doc(firestore, "registered_users", uid, "social", otherUid);
+  return doc(db, "registered_users", uid, "social", otherUid);
 }
 
 export function friendNotifRef(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   id: string
 ) {
-  return doc(firestore, "registered_users", uid, "notifications", id);
+  return doc(db, "registered_users", uid, "notifications", id);
 }
 
 export function friendProfileLabel(
@@ -43,7 +43,7 @@ export function friendProfilePhoto(
 }
 
 export async function writeFriendRequest(
-  firestore: Firestore,
+  db: Db,
   fromUid: string,
   toUid: string,
   from: { name: string; photo: string | null },
@@ -63,7 +63,7 @@ export async function writeFriendRequest(
   // Her dokümanda peer* = o satırdaki “karşı taraf” (listelerde doğru isim için)
   await Promise.all([
     setDoc(
-      friendSocialRef(firestore, fromUid, toUid),
+      friendSocialRef(db, fromUid, toUid),
       {
         ...base,
         peerDisplayName: to?.name || "",
@@ -72,7 +72,7 @@ export async function writeFriendRequest(
       { merge: true }
     ),
     setDoc(
-      friendSocialRef(firestore, toUid, fromUid),
+      friendSocialRef(db, toUid, fromUid),
       {
         ...base,
         peerDisplayName: from.name,
@@ -83,7 +83,7 @@ export async function writeFriendRequest(
   ]);
 
   await setDoc(
-    friendNotifRef(firestore, toUid, `friend_request_${fromUid}`),
+    friendNotifRef(db, toUid, `friend_request_${fromUid}`),
     {
       type: "friend_request",
       fromUid,
@@ -98,7 +98,7 @@ export async function writeFriendRequest(
 }
 
 export async function writeFriendAccept(
-  firestore: Firestore,
+  db: Db,
   meUid: string,
   otherUid: string,
   me: { name: string; photo: string | null }
@@ -107,7 +107,7 @@ export async function writeFriendAccept(
 
   await Promise.all([
     setDoc(
-      friendSocialRef(firestore, meUid, otherUid),
+      friendSocialRef(db, meUid, otherUid),
       {
         status: "accepted",
         initiatedBy: otherUid,
@@ -116,7 +116,7 @@ export async function writeFriendAccept(
       { merge: true }
     ),
     setDoc(
-      friendSocialRef(firestore, otherUid, meUid),
+      friendSocialRef(db, otherUid, meUid),
       {
         status: "accepted",
         initiatedBy: otherUid,
@@ -129,13 +129,13 @@ export async function writeFriendAccept(
   await Promise.all([
     // Bildirim silinmez: okundu + "kabul edildi" olarak arşivde kalır
     setDoc(
-      friendNotifRef(firestore, meUid, `friend_request_${otherUid}`),
+      friendNotifRef(db, meUid, `friend_request_${otherUid}`),
       { read: true, resolved: "accepted" },
       { merge: true }
     ).catch(() => null),
     setDoc(
       friendNotifRef(
-        firestore,
+        db,
         otherUid,
         `friend_accepted_${meUid}_${Date.now()}`
       ),
@@ -154,7 +154,7 @@ export async function writeFriendAccept(
 
 /** Owner → kullanıcı: yönetici atandı / geri alındı bildirimi */
 export async function writeRoleChangeNotification(
-  firestore: Firestore,
+  db: Db,
   toUid: string,
   role: "manager" | "senior" | "user",
   from: { uid: string; name: string; photo: string | null }
@@ -167,7 +167,7 @@ export async function writeRoleChangeNotification(
         ? "role_manager"
         : "role_user";
   await setDoc(
-    friendNotifRef(firestore, toUid, `${type}_${from.uid}_${Date.now()}`),
+    friendNotifRef(db, toUid, `${type}_${from.uid}_${Date.now()}`),
     {
       type,
       fromUid: from.uid,
@@ -181,19 +181,19 @@ export async function writeRoleChangeNotification(
 }
 
 export async function writeFriendRemove(
-  firestore: Firestore,
+  db: Db,
   meUid: string,
   otherUid: string
 ) {
   if (!meUid || !otherUid) return;
   await Promise.all([
-    deleteDoc(friendSocialRef(firestore, meUid, otherUid)).catch(() => null),
-    deleteDoc(friendSocialRef(firestore, otherUid, meUid)).catch(() => null),
+    deleteDoc(friendSocialRef(db, meUid, otherUid)).catch(() => null),
+    deleteDoc(friendSocialRef(db, otherUid, meUid)).catch(() => null),
     deleteDoc(
-      friendNotifRef(firestore, meUid, `friend_request_${otherUid}`)
+      friendNotifRef(db, meUid, `friend_request_${otherUid}`)
     ).catch(() => null),
     deleteDoc(
-      friendNotifRef(firestore, otherUid, `friend_request_${meUid}`)
+      friendNotifRef(db, otherUid, `friend_request_${meUid}`)
     ).catch(() => null),
   ]);
 }

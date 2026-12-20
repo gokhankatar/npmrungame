@@ -8,7 +8,7 @@ import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import { SITE_ONLINE_MS, type FriendHoursRow, type FriendPlatform, type FriendStatus } from "~/utils/social/friendStatus";
 import { parseLivePresence } from "~/utils/social/livePresence";
 import { cached, cacheGet } from "../../infra/cache";
-import { fsBatchGet, fsGet, fsList } from "../../infra/firestoreAdmin";
+import { docBatchGet, docGet, docList } from "../../infra/docStore";
 import { LIVE_ROSTER_KEY, type LiveRoster } from "./liveFriendNotify";
 import { steamGet } from "../../integrations/steam/steamApi";
 import { fitGames } from "../play-fit/playFitLibrary";
@@ -21,10 +21,10 @@ const GAMES_TTL = 30 * 60;
 const MIN_MINUTES = 30;
 
 async function friendProfiles(uid: string) {
-  const rows = await fsList(`registered_users/${uid}/social`, ["status"]);
+  const rows = await docList(`registered_users/${uid}/social`, ["status"]);
   const ids = rows.filter((r) => r.data.status === "accepted" && r.id !== uid).map((r) => r.id).slice(0, MAX_FRIENDS);
   if (!ids.length) return [];
-  const docs = await fsBatchGet(ids.map((id) => `registered_users/${id}`));
+  const docs = await docBatchGet(ids.map((id) => `registered_users/${id}`));
   return ids.flatMap((id) => {
     const d = docs.get(`registered_users/${id}`);
     return d ? [{ uid: id, d }] : [];
@@ -48,7 +48,7 @@ export async function friendStatuses(uid: string): Promise<Record<string, Friend
 /** Profildeki durum; "canlı" görünürlüğünü kapatan oyuncununki yalnızca kendisine döner */
 export async function playerStatus(me: string, uid: string): Promise<FriendStatus | null> {
   const { data } = await cached(`player:status:v1:${uid}`, STATUS_TTL, async () => {
-    const d = await fsGet(`registered_users/${uid}`);
+    const d = await docGet(`registered_users/${uid}`);
     if (!d) return { open: false, status: null };
     return { open: resolveDiscoverPrivacy(d).showLive, status: (await statusesOf([{ uid, d }]))[uid] || null };
   });
@@ -99,8 +99,8 @@ async function playedGames(uid: string, steamId: string): Promise<Played> {
   const { data } = await cached(`friends:games:v2:${uid}`, GAMES_TTL, async () => {
     const links = ["epic", "nintendo"] as const;
     const [scan, conns, owned] = await Promise.all([
-      fsGet(`discover_scan_state/${uid}`),
-      fsBatchGet(links.map((p) => `platform_connections/${uid}_${p}`)),
+      docGet(`discover_scan_state/${uid}`),
+      docBatchGet(links.map((p) => `platform_connections/${uid}_${p}`)),
       steamId
         ? steamGet<{ response?: { games?: { appid: number; playtime_forever?: number }[] } }>("/IPlayerService/GetOwnedGames/v0001/", { steamid: steamId, include_played_free_games: 1 }).catch(() => null)
         : null,
@@ -122,7 +122,7 @@ async function playedGames(uid: string, steamId: string): Promise<Played> {
     out.steam = [...steam].filter(([, min]) => min >= MIN_MINUTES);
     for (const p of links) {
       if (!conns.has(`platform_connections/${uid}_${p}`)) continue;
-      for (const { data: d } of await fsList(`user_platform_games/${uid}/${p}`, ["title", "playtimeSeconds"])) {
+      for (const { data: d } of await docList(`user_platform_games/${uid}/${p}`, ["title", "playtimeSeconds"])) {
         const min = Math.round((Number(d.playtimeSeconds) || 0) / 60);
         if (min >= MIN_MINUTES) out.named.push([p, normName(String(d.title || "")), min]);
       }
@@ -164,9 +164,9 @@ async function resolveItems(items: HoursItem[], played: Played[]) {
 /** Oyuncunun "oynama listesi"ndeki süreleri (dakika). Epic ve Nintendo yalnızca kendisine ve arkadaşlarına açıktır. */
 export async function listHours(me: string, uid: string): Promise<Record<string, number>> {
   const [d, social, list] = await Promise.all([
-    fsGet(`registered_users/${uid}`),
-    me === uid ? null : fsGet(`registered_users/${me}/social/${uid}`),
-    readGameList(uid, "current_games", ["id", "name", "steamAppId"]),
+    docGet(`registered_users/${uid}`),
+    me === uid ? null : docGet(`registered_users/${me}/social/${uid}`),
+    readGameList(uid, "current_games"),
   ]);
   if (!d || !list.length || (me !== uid && !resolveDiscoverPrivacy(d).showPlatforms)) return {};
   const all = await playedGames(uid, steamIdOf(d));

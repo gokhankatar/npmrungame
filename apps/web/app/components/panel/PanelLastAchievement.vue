@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { sharedFetch } from "~/utils/common/sharedFetch";
-import { doc, updateDoc } from "firebase/firestore";
+import { doc, updateDoc } from "~/data/docs";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
@@ -25,7 +25,7 @@ const emit = defineEmits<{
   synced: [count: number];
 }>();
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { tx } = useAppLocale();
 const { user } = useUserProfile();
 const steamHub = useSteamHub();
@@ -60,10 +60,10 @@ const visible = computed(
 
 async function persist(rows: LastAchievement[]) {
   const uid = String(user.value?.uid || "").trim();
-  if (!uid || !$firestore || !rows.length) return;
+  if (!uid || !$db || !rows.length) return;
   const recent = rows.slice(0, RECENT_ACH_STORE_MAX);
   try {
-    await updateDoc(doc($firestore, "registered_users", uid), {
+    await updateDoc(doc($db, "registered_users", uid), {
       lastAchievement: recent[0],
       recentAchievements: recent,
     });
@@ -691,8 +691,8 @@ async function load() {
       emit("synced", rows.length);
     } else {
       const uid = String(user.value?.uid || "").trim();
-      if (uid && $firestore) {
-        await updateDoc(doc($firestore, "registered_users", uid), {
+      if (uid && $db) {
+        await updateDoc(doc($db, "registered_users", uid), {
           recentAchievements: [],
           ...(cached ? {} : { lastAchievement: null }),
         }).catch(() => null);

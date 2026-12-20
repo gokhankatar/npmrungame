@@ -5,7 +5,7 @@ import {
   doc,
   updateDoc,
   writeBatch,
-} from "firebase/firestore";
+} from "~/data/docs";
 
 export const useNotificationsStore = defineStore("npmrungame_notifications", {
   state: () => ({
@@ -19,12 +19,12 @@ export const useNotificationsStore = defineStore("npmrungame_notifications", {
   },
 
   actions: {
-    async fetchNotifications($firestore: any) {
+    async fetchNotifications($db: any) {
       if (this.isLoading) return;
       this.isLoading = true;
 
       try {
-        const snap = await getDocs(collection($firestore, "notifications"));
+        const snap = await getDocs(collection($db, "notifications"));
         this.notifications = snap.docs.map((doc) => ({
           id: doc.id,
           ...doc.data(),
@@ -36,14 +36,14 @@ export const useNotificationsStore = defineStore("npmrungame_notifications", {
       }
     },
 
-    async markAsRead($firestore: any, id: string) {
+    async markAsRead($db: any, id: string) {
       const item = this.notifications.find((n) => n.id === id);
       if (!item || item.read_status) return;
 
       item.read_status = true;
 
       try {
-        await updateDoc(doc($firestore, "notifications", id), {
+        await updateDoc(doc($db, "notifications", id), {
           read_status: true,
         });
       } catch (err) {
@@ -53,11 +53,11 @@ export const useNotificationsStore = defineStore("npmrungame_notifications", {
     },
 
     // 🔥 MARK ALL AS READ
-    async markAllAsRead($firestore: any) {
+    async markAllAsRead($db: any) {
       if (this.isLoading) return;
       this.isLoading = true;
 
-      const batch = writeBatch($firestore);
+      const batch = writeBatch($db);
       const rollback: any[] = [];
 
       try {
@@ -65,7 +65,7 @@ export const useNotificationsStore = defineStore("npmrungame_notifications", {
           if (!n.read_status) {
             rollback.push(n);
             n.read_status = true;
-            batch.update(doc($firestore, "notifications", n.id), {
+            batch.update(doc($db, "notifications", n.id), {
               read_status: true,
             });
           }
@@ -81,16 +81,16 @@ export const useNotificationsStore = defineStore("npmrungame_notifications", {
     },
 
     // 🧨 DELETE ALL
-    async deleteAll($firestore: any) {
+    async deleteAll($db: any) {
       if (this.isLoading) return;
       this.isLoading = true;
 
-      const batch = writeBatch($firestore);
+      const batch = writeBatch($db);
       const backup = [...this.notifications];
 
       try {
         this.notifications.forEach((n) => {
-          batch.delete(doc($firestore, "notifications", n.id));
+          batch.delete(doc($db, "notifications", n.id));
         });
 
         await batch.commit();

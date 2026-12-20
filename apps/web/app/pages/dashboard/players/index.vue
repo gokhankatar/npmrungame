@@ -36,7 +36,7 @@ useHead({
   meta: [{ name: "robots", content: "noindex, nofollow" }],
 });
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const router = useRouter();
 
@@ -207,15 +207,15 @@ async function load() {
     await router.replace("/dashboard");
     return;
   }
-  if (!$firestore) return;
+  if (!$db) return;
 
   loading.value = true;
   errorMsg.value = "";
   void refreshFitRights();
   try {
     const [base, banned] = await Promise.all([
-      fetchOwnerPlayerOverview($firestore),
-      fetchBannedPlayers($firestore),
+      fetchOwnerPlayerOverview($db),
+      fetchBannedPlayers($db),
     ]);
     players.value = await enrichPlayersWithSteamLive(base);
     bannedPlayers.value = banned;
@@ -359,11 +359,11 @@ function openBanRemove(b: BannedPlayerRow) {
 
 async function confirmSingleDelete(alsoBan: boolean) {
   const p = singleTarget.value;
-  if (!p || !$firestore || p.isOwner) return;
+  if (!p || !$db || p.isOwner) return;
 
   try {
     isSingleDeleting.value = true;
-    await purgePlayerAccount($firestore, {
+    await purgePlayerAccount($db, {
       uid: p.uid,
       email: p.email,
       username: p.username,
@@ -384,11 +384,11 @@ async function confirmSingleDelete(alsoBan: boolean) {
 
 async function confirmBanRemove() {
   const b = banRemoveTarget.value;
-  if (!b || !$firestore) return;
+  if (!b || !$db) return;
 
   try {
     isRemovingBan.value = true;
-    await removeBannedPlayer($firestore, b);
+    await removeBannedPlayer($db, b);
     banRemoveConfirmOpen.value = false;
     banRemoveTarget.value = null;
     await load();
@@ -401,7 +401,7 @@ async function confirmBanRemove() {
 }
 
 async function confirmBulkDelete(alsoBan: boolean) {
-  if (!$firestore || !selectedIds.value.length) return;
+  if (!$db || !selectedIds.value.length) return;
 
   const targets = deletablePlayers.value.filter((p) =>
     selectedIds.value.includes(p.uid)
@@ -411,7 +411,7 @@ async function confirmBulkDelete(alsoBan: boolean) {
   try {
     isBulkDeleting.value = true;
     for (const p of targets) {
-      await purgePlayerAccount($firestore, {
+      await purgePlayerAccount($db, {
         uid: p.uid,
         email: p.email,
         username: p.username,
@@ -432,7 +432,7 @@ async function confirmBulkDelete(alsoBan: boolean) {
 }
 
 async function confirmBanBulkDelete() {
-  if (!$firestore || !bannedSelectedIds.value.length) return;
+  if (!$db || !bannedSelectedIds.value.length) return;
 
   const targets = filteredBanned.value.filter((b) =>
     isBannedSelected(b)
@@ -442,7 +442,7 @@ async function confirmBanBulkDelete() {
   try {
     isBanBulkDeleting.value = true;
     for (const b of targets) {
-      await removeBannedPlayer($firestore, b);
+      await removeBannedPlayer($db, b);
     }
     banBulkConfirmOpen.value = false;
     exitBannedBulkMode();

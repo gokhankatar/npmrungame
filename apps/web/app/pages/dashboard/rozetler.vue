@@ -3,7 +3,7 @@
  * Rozetlerim: seviye + XP, kategorilere göre premium rozet kartları, kademe ilerlemesi.
  * Açılışta sunucudan taze hesap ister (POST /api/badges/me, 10 dk sınırlı), sonra belgeyi okur.
  */
-import { doc, getDoc, type Firestore } from "firebase/firestore";
+import { doc, getDoc, type Db } from "~/data/docs";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import BadgeCard from "~/components/badges/BadgeCard.vue";
 import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
@@ -32,7 +32,7 @@ useSeoMeta({
   robots: "noindex, nofollow",
 });
 
-const { $firestore, $auth } = useNuxtApp() as any;
+const { $db, $auth } = useNuxtApp() as any;
 const { waitForAuth } = useAuthReady();
 const _store = store();
 const { board, load: loadBoard } = useBadgeBoard();
@@ -85,7 +85,7 @@ const CIRC = 2 * Math.PI * R;
 const ringOffset = computed(() => CIRC * (1 - lv.value.pct / 100));
 
 async function readDoc(uid: string) {
-  const fs = $firestore as Firestore | undefined;
+  const fs = $db as Db | undefined;
   if (!fs) return;
   const snap = await getDoc(doc(fs, "registered_users", uid));
   const d = (snap.data() || {}) as Record<string, any>;

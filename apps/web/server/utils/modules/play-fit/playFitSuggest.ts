@@ -7,8 +7,8 @@ import { readGameList } from "../library/gameLists";
 import { analyzeFit, FIT_KEYWORDS, likeScores, type FitGame, type FitPlay, type FitResult } from "~/utils/play-fit/playFit";
 import { analyzeTaste, TASTE_STYLES, TASTE_WORLDS, tastePlatformIds, type Taste } from "~/utils/play-fit/playFitTaste";
 import { cacheGet, cacheSet } from "../../infra/cache";
-import { fsBatchGet, fsGet } from "../../infra/firestoreAdmin";
-import { fsGetUser } from "../users/privateFields";
+import { docBatchGet, docGet } from "../../infra/docStore";
+import { getUser } from "../users/privateFields";
 import { fitGames } from "./playFitLibrary";
 import { igdbQueued, normName, steamToIgdb } from "../library/timeToBeat";
 
@@ -25,7 +25,7 @@ const BASE = "game_type = (0,4,8,9) & version_parent = null";
 /** IGDB platformları: PC 6 · PS4 48, PS5 167 · Xbox One 49, Series 169 · Switch 130, Switch 2 508 */
 export async function ownPlatforms(uid: string, user?: Record<string, any> | null): Promise<Set<number>> {
   const companions = [`platform_connections/${uid}_epic`, `platform_connections/${uid}_nintendo`];
-  const [u, c] = await Promise.all([user ?? fsGetUser(uid), fsBatchGet(companions).catch(() => new Map())]);
+  const [u, c] = await Promise.all([user ?? getUser(uid), docBatchGet(companions).catch(() => new Map())]);
   const out = new Set<number>();
   const add = (on: unknown, ids: number[]) => on && ids.forEach((i) => out.add(i));
   add(u?.steamId || c.has(companions[0]!), [6]);
@@ -118,9 +118,9 @@ const NONE: Known = { ids: new Set(), names: new Set() };
 /** Önerilmeyecek oyunlar: şu an oynadıkları, bitirdikleri, "daha önce oynadım" dedikleri ve takip ölçümünde süresi olanlar. Listeler her seferinde taze okunur. */
 export async function knownGames(uid: string): Promise<Known> {
   const [lists, scan, user] = await Promise.all([
-    Promise.all((["current_games", "completed_games", "target_2026_games"] as const).map((k) => readGameList(uid, k, ["id", "name", "steamAppId"]))),
-    fsGet(`discover_scan_state/${uid}`).catch(() => null),
-    fsGet(`registered_users/${uid}`),
+    Promise.all((["current_games", "completed_games", "target_2026_games"] as const).map((k) => readGameList(uid, k))),
+    docGet(`discover_scan_state/${uid}`).catch(() => null),
+    docGet(`registered_users/${uid}`),
   ]);
   const played = user?.suggestionDismissed?.played;
   const ids = new Set<number>((Array.isArray(played) ? played : []).map(Number).filter((n) => n > 0));

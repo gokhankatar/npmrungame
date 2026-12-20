@@ -1,5 +1,6 @@
 import { revokeDevice } from "../../../utils/modules/connector/companion";
-import { assertCompanionAvailable, requireUser, toHttpError } from "../../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../../utils/modules/auth/session";
+import { assertCompanionAvailable, toHttpError } from "../../../utils/modules/connector/companionHttp";
 
 /** Kullanıcı kendi cihazını iptal eder; belirteç anında geçersizleşir. */
 export default defineEventHandler(async (event) => {

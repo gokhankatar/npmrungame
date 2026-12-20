@@ -35,8 +35,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-} from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+} from "~/data/docs";
 import store from "~/store/store";
 import { savePrivateProfile } from "~/utils/auth/privateProfile";
 
@@ -47,14 +46,14 @@ definePageMeta({
 
 const route = useRoute();
 const router = useRouter();
-const { $firestore, $auth } = useNuxtApp();
+const { $db, $auth } = useNuxtApp();
 const _store = store();
 
 const isProcessing = ref(true);
 const error = ref("");
 
 function waitForAuthUser(timeoutMs = 8000) {
-  return new Promise<import("firebase/auth").User | null>((resolve) => {
+  return new Promise<import("~/data/session").AuthUser | null>((resolve) => {
     if ($auth?.currentUser) {
       resolve($auth.currentUser);
       return;
@@ -67,7 +66,7 @@ function waitForAuthUser(timeoutMs = 8000) {
       unsub();
       resolve($auth.currentUser);
     }, timeoutMs);
-    const unsub = onAuthStateChanged($auth, (user) => {
+    const unsub = $auth.onAuthStateChanged((user) => {
       clearTimeout(timer);
       unsub();
       resolve(user);
@@ -125,7 +124,7 @@ onMounted(async () => {
       return;
     }
 
-    if (!$firestore) throw new Error("Firestore yok");
+    if (!$db) throw new Error("Firestore yok");
 
     const tokens = {
       xboxAccessToken: data.accessToken,
@@ -141,7 +140,7 @@ onMounted(async () => {
       updatedAt: serverTimestamp(),
     };
 
-    const userDocRef = doc($firestore, "registered_users", authUser.uid);
+    const userDocRef = doc($db, "registered_users", authUser.uid);
     const snap = await getDoc(userDocRef);
     if (snap.exists()) {
       await updateDoc(userDocRef, payload);

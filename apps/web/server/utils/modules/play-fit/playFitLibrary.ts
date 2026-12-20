@@ -7,8 +7,8 @@ import { isNintendoDemoTitle } from "~/utils/platforms/isNintendoDemoTitle";
 import { FIT_KEYWORDS, type FitController, type FitGame, type FitPlay } from "~/utils/play-fit/playFit";
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { bootstrapPsnTokens, errText, psnTokenPatch } from "../discover/discoverAchievementCron";
-import { fsGet, fsList } from "../../infra/firestoreAdmin";
-import { commitUser, fsGetUser } from "../users/privateFields";
+import { docGet, docList } from "../../infra/docStore";
+import { commitUser, getUser } from "../users/privateFields";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
 import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "../../integrations/psn/psnApi";
 import { steamGet } from "../../integrations/steam/steamApi";
@@ -64,8 +64,8 @@ export async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
       { steamid: steamId }
     ).catch(() => null),
     // Oyun başına [dakika, açılan başarım, tamamı mı]: puan cron'u zaten tarıyor
-    fsGet(`rank_scan_state/${uid}`).catch(() => null),
-    fsGet(`discover_scan_state/${uid}`).catch(() => null),
+    docGet(`rank_scan_state/${uid}`).catch(() => null),
+    docGet(`discover_scan_state/${uid}`).catch(() => null),
   ]);
   const ach = (scan?.steam || {}) as Record<string, [number, number, number]>;
   const games = owned.response?.games || [];
@@ -175,7 +175,7 @@ export async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw
 }
 
 export async function connectorRows(uid: string, platform: "epic" | "nintendo"): Promise<Raw[]> {
-  const docs = await fsList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements", "firstPlayedAt", "lastPlayedAt", "imageUrl"]);
+  const docs = await docList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements", "firstPlayedAt", "lastPlayedAt", "imageUrl"]);
   return docs
     .map(({ data: d }) => {
       const total = num(d.achievements?.total) || null;
@@ -316,7 +316,7 @@ export async function fitLibrary(uid: string): Promise<FitLibrary> {
   const hit = await cacheGet<FitLibrary>(cacheKey).catch(() => null);
   if (hit) return hit;
 
-  const d = (await fsGetUser(uid)) || {};
+  const d = (await getUser(uid)) || {};
   const steamId = String(d.steamId || "").trim();
   const missing: string[] = [];
   const read = async (name: string, on: boolean, fn: () => Promise<Raw[]>): Promise<Raw[]> => {
@@ -330,7 +330,7 @@ export async function fitLibrary(uid: string): Promise<FitLibrary> {
     }
   };
   const [lists, ...rows] = await Promise.all([
-    readGameList(uid, "completed_games", ["id", "name"]).catch(() => []),
+    readGameList(uid, "completed_games").catch(() => []),
     read("steam", /^\d{17}$/.test(steamId), () => steamRows(uid, steamId)),
     read("psn", !!(d.psnAccessToken || d.psnRefreshToken), () => psnRows(uid, d)),
     read("xbox", !!(d.xboxAccessToken || d.xboxRefreshToken), () => xboxRows(uid, d)),

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import { useDiscoverSocial } from "~/composables/social/useDiscoverSocial";
 import { useDiscoverModeration } from "~/composables/social/useDiscoverModeration";
@@ -152,7 +153,7 @@ onUnmounted(() => {
 
 const liveCount = computed(() => liveNow.value.length);
 
-/* ── Şu an canlıda: aynı oyunu oynayan 2+ kişi tek geniş kartta ── */
+/* ── Şu an canlıda: aynı oyunu oynayan 2+ kişi tek kartta ── */
 type LivePerson = (typeof liveNow.value)[number];
 type LiveGroup = {
   key: string;
@@ -163,9 +164,8 @@ type LiveGroup = {
   players: LivePerson[];
 };
 function liveGameKey(p: LivePerson) {
-  if (p.playingPlatform === "steam" && p.playingAppId) return `steam:${p.playingAppId}`;
-  const name = String(p.playingNow || "").trim().toLocaleLowerCase("tr-TR");
-  return name ? `${p.playingPlatform || "x"}:${name}` : `uid:${p.uid}`;
+  // Ada göre: Steam'den, PlayStation'dan ya da Xbox'tan oynayan aynı kartta
+  return String(p.playingNow || "").replace(/[™®©]/g, "").trim().toLowerCase() || `uid:${p.uid}`;
 }
 const liveSplit = computed(() => {
   const map = new Map<string, LiveGroup>();
@@ -183,6 +183,11 @@ const liveSplit = computed(() => {
       };
       map.set(key, g);
     }
+    else if (!g.appId && p.playingPlatform === "steam") {
+      g.platform = "steam";
+      g.appId = p.playingAppId;
+      g.icon = p.playingIcon || g.icon;
+    }
     g.players.push(p);
   }
   const groups: LiveGroup[] = [];
@@ -196,7 +201,7 @@ const liveSplit = computed(() => {
 });
 function livePlayerNames(g: LiveGroup) {
   const names = g.players.map((p) => p.displayName);
-  if (names.length <= 3) return names.slice(0, -1).join(", ") + " ve " + names.at(-1);
+  if (names.length <= 3) return names.slice(0, -1).join(", ") + tt(" ve ") + names.at(-1);
   return tt(`{0} ve {1} kişi daha`, [names.slice(0, 2).join(", "), names.length - 2]);
 }
 
@@ -242,7 +247,7 @@ function liveCountOf(p: { playingPlatform: string | null; playingAppId: string |
   return name ? (nameLiveCounts.value[name] ?? null) : null;
 }
 function groupLiveCount(g: LiveGroup) {
-  return g.players[0] ? liveCountOf(g.players[0]) : null;
+  return liveCountOf({ playingPlatform: g.platform, playingAppId: g.appId, playingNow: g.name });
 }
 function fmtCount(n: number) {
   return n.toLocaleString(dateLocale());
@@ -554,8 +559,8 @@ async function onModAction(
           <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
         </button>
         <nav class="disc__nav-links disc__nav-links--desktop" :aria-label="tt('Keşfet menü')">
+          <SubtitleNavLink chip />
           <NuxtLink to="/">{{ tt("Anasayfa") }}</NuxtLink>
-          <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
           <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
           <NuxtLink v-if="meUid" to="/dashboard" class="disc__nav-panel"
             >{{ tt("Panele dön") }}</NuxtLink
@@ -598,7 +603,7 @@ async function onModAction(
       </div>
       <nav class="disc__nav-sheet__links" :aria-label="tt('Mobil menü')">
         <NuxtLink to="/" @click="closeNav">{{ tt("Anasayfa") }}</NuxtLink>
-        <NuxtLink to="/hakkimizda" @click="closeNav">{{ tt("Hakkımızda") }}</NuxtLink>
+        <SubtitleNavLink @click="closeNav" />
         <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink
           v-if="meUid"
@@ -2144,9 +2149,8 @@ async function onModAction(
     transform 0.15s ease;
 }
 
-/* Aynı oyunu oynayan 2+ kişi: tam genişlik kompakt kart */
+/* Aynı oyunu oynayan 2+ kişi */
 .disc__live-group {
-  grid-column: 1 / -1;
   display: flex;
   align-items: center;
   gap: 1rem;
@@ -2279,7 +2283,8 @@ async function onModAction(
   font-size: 0.68rem;
   box-shadow: none;
 }
-@media (max-width: 640px) {
+/* Yarım genişlikte sayaç alta iner */
+@media (max-width: 1180px) {
   .disc__live-group {
     flex-wrap: wrap;
   }

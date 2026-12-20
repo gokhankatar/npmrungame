@@ -1,12 +1,12 @@
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, where, type Firestore } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, limit, orderBy, query, where, type Db } from "~/data/docs";
 import { useChatInbox, useChatLive } from "~/composables/social/useChatInbox";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { desktopApp } from "~/utils/desktop/desktopApp";
 import { mergeToasts, notifyOff, toastFor } from "~/utils/desktop/desktopNotify";
-import { onLive } from "~/utils/live/liveSocket";
+import { liveReady, onLive } from "~/utils/live/liveSocket";
 import { friendProfileLabel } from "~/utils/social/friendSocial";
 
-/** Zil kayıtları henüz Firestore'da, anlık haber gelmiyor: yalnızca yeniler sorulur (boşken 1 okuma) */
+/** Zil haberi WebSocket'ten anında gelir ("inbox"); yoklama yalnızca bağlantı yokken */
 const POLL_MS = 60_000;
 /** Kaydı yazan bilgisayarın saati geride olabilir; bu kadar geriye de bakılır, görülenler elenir */
 const SKEW_MS = 5 * 60_000;
@@ -21,11 +21,11 @@ type Seen = { uid: string; atMs: number; keys: string[] };
 export function useDesktopBridge() {
   const app = desktopApp();
   if (!app) return;
-  const { $auth, $firestore } = useNuxtApp() as any;
+  const { $auth, $db } = useNuxtApp();
   const router = useRouter();
   const { tx } = useAppLocale();
   const { unreadCount } = useChatInbox();
-  const uid = () => ($auth?.currentUser?.uid as string | undefined) ?? null;
+  const uid = () => $auth.currentUser?.uid ?? null;
 
   useChatLive(uid);
   watch(unreadCount, (n) => app.setUnread(n), { immediate: true });
@@ -33,7 +33,7 @@ export function useDesktopBridge() {
   const names = new Map<string, string>();
   async function nameOf(other: string) {
     if (!names.has(other)) {
-      const snap = await getDoc(doc($firestore as Firestore, "registered_users", other)).catch(() => null);
+      const snap = await getDoc(doc($db as Db, "registered_users", other)).catch(() => null);
       if (snap?.exists()) names.set(other, friendProfileLabel(snap.data() as Record<string, any>, ""));
     }
     return names.get(other) || tt("Yeni mesaj");
@@ -62,7 +62,7 @@ export function useDesktopBridge() {
     const first = !localStorage.getItem(SEEN_KEY);
     const seen = loadSeen(me, now);
     const snap = await getDocs(
-      query(collection($firestore as Firestore, "registered_users", me, "notifications"), where("createdAtMs", ">", seen.atMs - SKEW_MS), orderBy("createdAtMs", "desc"), limit(20))
+      query(collection($db as Db, "registered_users", me, "notifications"), where("createdAtMs", ">", seen.atMs - SKEW_MS), orderBy("createdAtMs", "desc"), limit(20))
     );
     const off = notifyOff();
     const toasts = [];
@@ -90,9 +90,11 @@ export function useDesktopBridge() {
         app.notify({ title: await nameOf(other), body: message.text, path: `/dashboard/messages?with=${other}` });
       }),
       app.onOpenPath((path) => void router.push(path)),
-      $auth?.onAuthStateChanged?.(run) ?? (() => {}),
+      $auth.onAuthStateChanged(run),
+      onLive("inbox", run),
+      onLive("ready", run),
     ];
-    timer = setInterval(run, POLL_MS);
+    timer = setInterval(() => !liveReady.value && run(), POLL_MS);
   });
   onUnmounted(() => {
     clearInterval(timer);

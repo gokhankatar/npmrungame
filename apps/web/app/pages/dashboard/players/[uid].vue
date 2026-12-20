@@ -27,7 +27,7 @@ import {
   friendProfilePhoto,
   writeRoleChangeNotification,
 } from "~/utils/social/friendSocial";
-import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, serverTimestamp, updateDoc } from "~/data/docs";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 import { formatDay, formatSeen, isRecentlySeen } from "~/utils/social/formatSeen";
 
@@ -39,7 +39,7 @@ definePageMeta({
 
 const route = useRoute();
 const router = useRouter();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 
 const uid = computed(() => String(route.params.uid || "").trim());
@@ -74,7 +74,7 @@ async function setPlayerRole(role: AppUserRole) {
   if (
     !profile.value ||
     profile.value.isOwner ||
-    !$firestore ||
+    !$db ||
     profile.value.role === role ||
     roleSaving.value
   ) {
@@ -84,7 +84,7 @@ async function setPlayerRole(role: AppUserRole) {
   roleMsg.value = "";
   try {
     await updateDoc(
-      doc($firestore, "registered_users", profile.value.firestoreId),
+      doc($db, "registered_users", profile.value.firestoreId),
       {
         role,
         updatedAt: serverTimestamp(),
@@ -95,7 +95,7 @@ async function setPlayerRole(role: AppUserRole) {
     const me = _store.user as Record<string, any> | null;
     const meUid = String(me?.uid || "").trim();
     if (meUid) {
-      await writeRoleChangeNotification($firestore, profile.value.uid, role, {
+      await writeRoleChangeNotification($db, profile.value.uid, role, {
         uid: meUid,
         name: friendProfileLabel(me, "npmrungame"),
         photo: friendProfilePhoto(me),
@@ -349,7 +349,7 @@ async function load() {
     await router.replace("/dashboard");
     return;
   }
-  if (!$firestore || !uid.value) {
+  if (!$db || !uid.value) {
     errorMsg.value = "Geçersiz oyuncu.";
     loading.value = false;
     return;
@@ -358,7 +358,7 @@ async function load() {
   loading.value = true;
   errorMsg.value = "";
   try {
-    const p = await fetchPlayerProfile($firestore, uid.value);
+    const p = await fetchPlayerProfile($db, uid.value);
     if (!p) {
       profile.value = null;
       lists.value = null;
@@ -367,7 +367,7 @@ async function load() {
     }
     profile.value = p;
     const { lists: L, counts: C } = await fetchPlayerLists(
-      $firestore,
+      $db,
       uid.value
     );
     lists.value = L;

@@ -882,7 +882,7 @@ import {
   getDocs,
   serverTimestamp,
   updateDoc,
-} from "firebase/firestore";
+} from "~/data/docs";
 import { type Blog_Toast_Admin, type Add_Blog_Form_Model } from "~/composables/core/interfaces";
 import { VForm } from "vuetify/components";
 import _ from "lodash";
@@ -900,7 +900,7 @@ import featureImg from "~/assets/img/admin_gokhan_katar.jpg"
 import Blog_Card from "~/components/common/Blog_Card.vue";
 import Admin_Blog_List from "~/components/common/Admin_Blog_List.vue";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { formatDateTR } = useFirestoreDateFormatted();
 
 const display = useDisplay();
@@ -1011,11 +1011,11 @@ const submitBlog = async () => {
   try {
     // 1️⃣ Upload Img To Supabase
     const imageUrl = await uploadBlogImage(formModels.value?.file!);
-    const blogsCollection = collection($firestore, "blogs");
+    const blogsCollection = collection($db, "blogs");
 
     const formattedContent = useBlogHtmlFormatter(formModels.value?.content);
 
-    // 2️⃣ Add To Firebase
+    // 2️⃣ Veritabanına ekle
     await addDoc(blogsCollection, {
       title: formModels.value?.title,
       content_raw: formModels.value?.content,
@@ -1059,7 +1059,7 @@ const submitBlog = async () => {
 const getBlogsFromDb = async () => {
   try {
     isGettingBlogs.value = true;
-    const blogsCol = collection($firestore, "blogs");
+    const blogsCol = collection($db, "blogs");
     const blogsSnapshot = await getDocs(blogsCol);
 
     const blogsList = blogsSnapshot.docs.map((doc) => ({
@@ -1104,7 +1104,7 @@ const deleteThisGameFromDb = async (firestoreId: string) => {
   try {
     isDeletingBlogFromDb.value = true;
 
-    await deleteDoc(doc($firestore, "blogs", firestoreId));
+    await deleteDoc(doc($db, "blogs", firestoreId));
 
     blogToastModels.value.status = "deleted"
     blogToastModels.value.msg = `${activeBlog.value?.title} başlıklı blog başarıyla silindi!`;
@@ -1180,7 +1180,7 @@ const updateDocOnDb = async () => {
     );
 
     const blogDocRef = doc(
-      $firestore,
+      $db,
       "blogs",
       activeBlog.value.firestoreId
     );

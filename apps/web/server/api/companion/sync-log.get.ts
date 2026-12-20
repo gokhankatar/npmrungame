@@ -1,7 +1,8 @@
 import { CONNECTIONS, connectionId, listDevices } from "../../utils/modules/connector/companion";
-import { requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { toHttpError } from "../../utils/modules/connector/companionHttp";
 import { readSyncLog } from "../../utils/modules/connector/companionSyncLog";
-import { firestoreAdminConfigured, fsGet } from "../../utils/infra/firestoreAdmin";
+import { docGet } from "../../utils/infra/docStore";
 import type { Platform } from "../../../shared/platforms/types";
 
 const PLATFORMS: Platform[] = ["epic", "nintendo"];
@@ -14,14 +15,14 @@ export default defineEventHandler(async (event) => {
   const uid = await requireUser(event);
   const cfg = useRuntimeConfig(event) as any;
   setResponseHeader(event, "Cache-Control", "private, no-store");
-  if (!cfg.enableCompanionSync || !firestoreAdminConfigured()) {
+  if (!cfg.enableCompanionSync) {
     return { enabled: false, platforms: [] };
   }
   try {
     const platforms = await Promise.all(
       PLATFORMS.map(async (platform) => {
         const [conn, log, devices] = await Promise.all([
-          fsGet(`${CONNECTIONS}/${connectionId(uid, platform)}`),
+          docGet(`${CONNECTIONS}/${connectionId(uid, platform)}`),
           readSyncLog(uid, platform),
           listDevices(uid, platform),
         ]);

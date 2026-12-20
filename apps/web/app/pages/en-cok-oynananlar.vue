@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 import { addListGame, getListDocs } from "~/utils/games/listStore";
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 import {
@@ -7,7 +8,7 @@ import {
   buildPageUrl,
 } from "~/utils/site/siteSeo";
 import store from "~/store/store";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 
 definePageMeta({
   layout: false,
@@ -271,10 +272,10 @@ async function loadMine() {
     ).catch(() => null);
     ownedIds.value = new Set((res?.data?.games || []).map((g) => Number(g.appId)));
   }
-  const { $firestore } = useNuxtApp();
-  if (!$firestore) return;
+  const { $db } = useNuxtApp();
+  if (!$db) return;
   try {
-    const snap = await getListDocs($firestore as any, uid, "upcoming_games");
+    const snap = await getListDocs(uid, "upcoming_games");
     const ids = new Set<number>();
     snap.docs.forEach((d) => {
       const id = Number(d.data()?.steamAppId || 0);
@@ -289,12 +290,12 @@ watch(signedIn, (v) => v && void loadMine(), { immediate: true });
 
 async function addToRadar(g: TrendGame) {
   const uid = String(_store.user?.uid || "");
-  const { $firestore } = useNuxtApp();
-  if (!uid || !$firestore || radarBusy.value || radarIds.value.has(g.appId)) return;
+  const { $db } = useNuxtApp();
+  if (!uid || !$db || radarBusy.value || radarIds.value.has(g.appId)) return;
   radarBusy.value = g.appId;
   try {
     const header = trendImg(g.appId);
-    await addListGame($firestore as any, uid, "upcoming_games", {
+    await addListGame(uid, "upcoming_games", {
       id: `steam_${g.appId}`,
       name: g.name,
       steamAppId: g.appId,
@@ -406,8 +407,8 @@ useHead(() => ({
         <span>npmrungame</span>
       </NuxtLink>
       <nav class="mp__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <SubtitleNavLink chip />
         <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar" class="mp__active">
           {{ tt("En çok oynananlar") }}
         </NuxtLink>

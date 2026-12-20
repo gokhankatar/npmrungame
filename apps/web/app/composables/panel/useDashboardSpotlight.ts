@@ -1,6 +1,6 @@
 import { getListDocs } from "~/utils/games/listStore";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "~/data/docs";
 import { isAbortError } from "~/utils/common/isAbortError";
 
 export type SpotlightGame = {
@@ -37,13 +37,13 @@ export function formatSpotlightDate(releaseDate: string, locale = "tr-TR") {
 }
 
 export function useDashboardSpotlight() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
 
   async function fetchSpotlight(): Promise<SpotlightGame | null> {
-    if (!$firestore) return null;
+    if (!$db) return null;
 
     try {
-      const snap = await getDoc(doc($firestore, ...SETTINGS_DOC));
+      const snap = await getDoc(doc($db, ...SETTINGS_DOC));
       if (snap.exists()) {
         const data = snap.data() as SpotlightGame;
         if (data?.name && data?.releaseDate) {
@@ -62,7 +62,7 @@ export function useDashboardSpotlight() {
 
     // Fallback: kanal radarındaki en yakın çıkış
     try {
-      const col = await getListDocs($firestore, CHANNEL_OWNER_UID, "upcoming_games");
+      const col = await getListDocs(CHANNEL_OWNER_UID, "upcoming_games");
       const games = col.docs.map((d) => {
         const data = d.data();
         return {
@@ -95,9 +95,9 @@ export function useDashboardSpotlight() {
   }
 
   async function setSpotlight(game: SpotlightGame, uid?: string | null) {
-    if (!$firestore) throw new Error("Firestore yok");
+    if (!$db) throw new Error("Firestore yok");
     await setDoc(
-      doc($firestore, ...SETTINGS_DOC),
+      doc($db, ...SETTINGS_DOC),
       {
         firestoreId: game.firestoreId,
         name: game.name,
@@ -112,9 +112,9 @@ export function useDashboardSpotlight() {
   }
 
   async function getSpotlightId(): Promise<string | null> {
-    if (!$firestore) return null;
+    if (!$db) return null;
     try {
-      const snap = await getDoc(doc($firestore, ...SETTINGS_DOC));
+      const snap = await getDoc(doc($db, ...SETTINGS_DOC));
       if (!snap.exists()) return null;
       return (snap.data()?.firestoreId as string) || null;
     } catch {

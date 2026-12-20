@@ -4,6 +4,8 @@ import { RedisService } from "../../infra/redis/redis.service.js";
 export type LiveEvent = { type: string } & Record<string, unknown>;
 type Handler = (uids: string[], event: LiveEvent) => void;
 const CHANNEL = "live";
+/** Alıcı yerine: bağlı herkes */
+export const EVERYONE = "*";
 
 /**
  * Üyeye canlı haber yollar. Redis üzerinden: birden fazla api kopyası ya da worker da aynı yoldan gönderebilir.

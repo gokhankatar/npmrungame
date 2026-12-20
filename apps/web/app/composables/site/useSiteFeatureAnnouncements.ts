@@ -1,4 +1,4 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "~/data/docs";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { SITE_SETTINGS_COLLECTION } from "~/utils/admin/managerOps";
 import {
@@ -11,7 +11,7 @@ import {
 import store from "~/store/store";
 
 export function useSiteFeatureAnnouncements() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const _store = store();
 
   const loading = ref(true);
@@ -22,7 +22,7 @@ export function useSiteFeatureAnnouncements() {
   const isOwner = computed(() => isChannelOwner(_store.user?.uid));
 
   async function load() {
-    if (!$firestore) {
+    if (!$db) {
       errorMsg.value = "Firestore hazır değil";
       loading.value = false;
       return;
@@ -31,7 +31,7 @@ export function useSiteFeatureAnnouncements() {
     errorMsg.value = "";
     try {
       const snap = await getDoc(
-        doc($firestore, SITE_SETTINGS_COLLECTION, FEATURE_ANNOUNCE_DOC)
+        doc($db, SITE_SETTINGS_COLLECTION, FEATURE_ANNOUNCE_DOC)
       );
       items.value = snap.exists()
         ? parseSiteFeatureAnnouncements(
@@ -47,14 +47,14 @@ export function useSiteFeatureAnnouncements() {
   }
 
   async function persist(next: SiteFeatureAnnouncement[]) {
-    if (!$firestore || !isOwner.value) {
+    if (!$db || !isOwner.value) {
       throw new Error("Yalnız owner yayınlayabilir");
     }
     saving.value = true;
     errorMsg.value = "";
     try {
       await setDoc(
-        doc($firestore, SITE_SETTINGS_COLLECTION, FEATURE_ANNOUNCE_DOC),
+        doc($db, SITE_SETTINGS_COLLECTION, FEATURE_ANNOUNCE_DOC),
         {
           items: next,
           updatedAt: serverTimestamp(),

@@ -1,4 +1,4 @@
-import { arrayUnion, doc, getDoc, updateDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, updateDoc } from "~/data/docs";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { SITE_SETTINGS_COLLECTION } from "~/utils/admin/managerOps";
@@ -32,19 +32,19 @@ const READ_AFTER_MS = 4_000;
 let readTimer: ReturnType<typeof setTimeout> | undefined;
 
 export function useFeatureAnnouncements() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const { tx } = useAppLocale();
   const _store = store();
 
   async function loadRemote() {
-    if (!$firestore) {
+    if (!$db) {
       remoteItems.value = [];
       remoteLoaded.value = true;
       return;
     }
     try {
       const snap = await getDoc(
-        doc($firestore, SITE_SETTINGS_COLLECTION, FEATURE_ANNOUNCE_DOC)
+        doc($db, SITE_SETTINGS_COLLECTION, FEATURE_ANNOUNCE_DOC)
       );
       remoteItems.value = snap.exists()
         ? parseSiteFeatureAnnouncements(
@@ -61,10 +61,10 @@ export function useFeatureAnnouncements() {
   /** Başka cihazda okunmuş duyurular burada da okunmuş sayılsın */
   async function syncSeen(): Promise<boolean> {
     const uid = String(_store.user?.uid || "").trim();
-    if (!uid || !$firestore) return false;
+    if (!uid || !$db) return false;
     if (seenSyncedFor === uid) return true;
     try {
-      const snap = await getDoc(doc($firestore, "registered_users", uid));
+      const snap = await getDoc(doc($db, "registered_users", uid));
       const remote = (snap.data() as any)?.featureSeen;
       const remoteIds: string[] = Array.isArray(remote)
         ? remote.map(String).filter(Boolean)
@@ -74,7 +74,7 @@ export function useFeatureAnnouncements() {
       if (merged.length !== local.length) writeSeenFeatureIds(uid, merged);
       const missing = local.filter((id) => !remoteIds.includes(id));
       if (missing.length) {
-        void updateDoc(doc($firestore, "registered_users", uid), {
+        void updateDoc(doc($db, "registered_users", uid), {
           featureSeen: arrayUnion(...missing),
         }).catch(() => {});
       }
@@ -198,8 +198,8 @@ export function useFeatureAnnouncements() {
     if (!uid || !id) return;
     markFeatureSeen(uid, id);
     seenVersion.value++;
-    if ($firestore && !id.startsWith("demo-")) {
-      void updateDoc(doc($firestore, "registered_users", uid), {
+    if ($db && !id.startsWith("demo-")) {
+      void updateDoc(doc($db, "registered_users", uid), {
         featureSeen: arrayUnion(id),
       }).catch(() => {});
     }
@@ -273,8 +273,8 @@ export function useFeatureAnnouncements() {
     const uid = String(_store.user?.uid || "").trim();
     if (!uid || !import.meta.client) return;
     clearSeenFeatureIds(uid);
-    if ($firestore) {
-      void updateDoc(doc($firestore, "registered_users", uid), {
+    if ($db) {
+      void updateDoc(doc($db, "registered_users", uid), {
         featureSeen: [],
       }).catch(() => {});
     }

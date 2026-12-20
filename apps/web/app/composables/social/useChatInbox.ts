@@ -1,5 +1,5 @@
 import type { ChatConversation } from "~/utils/social/chat";
-import { chatOnApi, fetchConversations } from "~/utils/social/chatStore";
+import { fetchConversations } from "~/utils/social/chatStore";
 import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 
 /**
@@ -14,7 +14,7 @@ let loadedFor = "";
 export async function refreshChatConversations(uid: string) {
   const mine = ++turn;
   try {
-    const rows = await fetchConversations(uid);
+    const rows = await fetchConversations();
     // Daha yeni bir okuma başladıysa bu cevap eskidir
     if (mine !== turn) return;
     conversations.value = rows;
@@ -27,7 +27,7 @@ export async function refreshChatConversations(uid: string) {
 
 /** Aralıklı yoklama: canlı bağlantı listeyi zaten güncel tutuyorsa boşuna sorma */
 export async function pollChatConversations(uid: string) {
-  if (chatOnApi() && liveReady.value && loadedFor === uid) return;
+  if (liveReady.value && loadedFor === uid) return;
   await refreshChatConversations(uid);
 }
 
@@ -46,7 +46,6 @@ let timer: ReturnType<typeof setTimeout> | undefined;
 
 /** Bağlantıyı açar, haber geldikçe konuşma listesini yeniler (panelin çatısı, masaüstü uygulamasında her sayfa) */
 export function useChatLive(uid: () => string | null | undefined) {
-  if (!chatOnApi()) return;
   let offs: (() => void)[] = [];
   const soon = () => {
     clearTimeout(timer);

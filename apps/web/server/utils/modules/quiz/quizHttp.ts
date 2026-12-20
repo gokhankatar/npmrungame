@@ -1,6 +1,5 @@
 import type { H3Event } from "h3";
-import { requireUser } from "../connector/companionHttp";
-import { firestoreAdminConfigured } from "../../infra/firestoreAdmin";
+import { requireUser } from "../auth/session";
 import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
 
 /** Oturum + yapılandırma kontrolü; beklenmeyen hatayı ayrıntı sızdırmadan 502'ye çevirir */
@@ -9,9 +8,6 @@ export async function quizHandler<T>(
   fn: (uid: string) => Promise<T>,
   opts: { owner?: boolean } = {}
 ): Promise<T> {
-  if (!firestoreAdminConfigured()) {
-    throw createError({ statusCode: 503, statusMessage: "firestore_admin_not_configured" });
-  }
   const uid = await requireUser(event);
   if (opts.owner && uid !== SERVER_OWNER_UID) {
     throw createError({ statusCode: 403, statusMessage: "forbidden" });

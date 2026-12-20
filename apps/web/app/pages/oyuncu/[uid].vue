@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getListDocs } from "~/utils/games/listStore";
-import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, type Firestore } from "firebase/firestore";
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, type Db } from "~/data/docs";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
@@ -46,7 +46,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { waitForAuth } = useAuthReady();
 const _store = store();
 const { refresh: refreshInbox } = useFriendInbox();
@@ -135,7 +135,7 @@ const profile = ref<{
  * Aynı profile en fazla 6 saatte bir (cihaz başına).
  */
 const VIEW_NOTIFY_GAP_MS = 6 * 60 * 60 * 1000;
-async function notifyProfileView(fs: Firestore, uid: string) {
+async function notifyProfileView(fs: Db, uid: string) {
   const me = meUid.value;
   if (!me || me === uid || !import.meta.client) return;
   const key = `npmrungame.pview.${uid}`;
@@ -398,7 +398,7 @@ function wideImage(data: Record<string, any>) {
 }
 
 function mapGame(d: { id: string; data: () => Record<string, any> }): ProfileGame {
-  const data = { id: d.id, ...d.data() };
+  const data: Record<string, any> = { id: d.id, ...d.data() };
   const candidates = resolveGameCardImageCandidates(data);
   return {
     id: d.id,
@@ -443,24 +443,24 @@ async function loadPortraits(games: { appId?: number; igdbId?: number }[]) {
 }
 
 async function loadGames(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   listKey: "current_games" | "completed_games",
   max = 6
 ) {
   try {
-    // Bitirilenler: en son bitirilen başta. Firestore'da tarih alanı
+    // Bitirilenler: en son bitirilen başta. Veritabanında tarih alanı
     // eski/yeni kayıtlarda farklı (createdAt / added_at / completed_at),
     // bu yüzden hepsini alıp istemcide sıralıyoruz (liste küçük).
     if (listKey === "completed_games") {
-      const snap = await getListDocs(firestore, uid, listKey);
+      const snap = await getListDocs(uid, listKey);
       return snap.docs
         .map((d) => ({ d, ms: getFinishedMs(d.data()) }))
         .sort((a, b) => b.ms - a.ms)
         .slice(0, max)
         .map(({ d }) => mapGame(d));
     }
-    const snap = await getListDocs(firestore, uid, listKey, max);
+    const snap = await getListDocs(uid, listKey, max);
     return snap.docs.map((d) => mapGame(d));
   } catch {
     return [];
@@ -468,13 +468,13 @@ async function loadGames(
 }
 
 async function resolveFriendStatus(
-  firestore: Firestore,
+  db: Db,
   me: string,
   other: string
 ): Promise<FriendStatus> {
   try {
     const snap = await getDoc(
-      doc(firestore, "registered_users", me, "social", other)
+      doc(db, "registered_users", me, "social", other)
     );
     if (!snap.exists()) return "none";
     const data = snap.data() as { status?: string; initiatedBy?: string };
@@ -489,9 +489,9 @@ async function resolveFriendStatus(
 }
 
 async function loadProfile() {
-  const firestore = $firestore as Firestore | undefined;
+  const db = $db as Db | undefined;
   const uid = targetUid.value;
-  if (!firestore || !uid) {
+  if (!db || !uid) {
     errorMsg.value = tt("Oyuncu bulunamadı.");
     loading.value = false;
     return;
@@ -503,11 +503,11 @@ async function loadProfile() {
     meUid.value = await waitForAuth();
 
     let data: Record<string, any> | null = null;
-    const byId = await getDoc(doc(firestore, "registered_users", uid));
+    const byId = await getDoc(doc(db, "registered_users", uid));
     if (byId.exists()) {
       data = byId.data() as Record<string, any>;
     } else {
-      const all = await getDocs(collection(firestore, "registered_users"));
+      const all = await getDocs(collection(db, "registered_users"));
       for (const d of all.docs) {
         const row = d.data() as Record<string, any>;
         if (String(row.uid || d.id).trim() === uid) {
@@ -535,8 +535,8 @@ async function loadProfile() {
     const gradeRaw = String(data.playerCardGrade || "").trim();
 
     const [currentGames, completedGames] = await Promise.all([
-      loadGames(firestore, uid, "current_games", 6),
-      loadGames(firestore, uid, "completed_games", 8),
+      loadGames(db, uid, "current_games", 6),
+      loadGames(db, uid, "completed_games", 8),
     ]);
 
     const levelRaw = Number(data.psnTrophyLevel || 0);
@@ -676,7 +676,7 @@ async function loadProfile() {
       platformOrder: Array.isArray(data.profilePlatformOrder) ? data.profilePlatformOrder.map(String) : [],
     };
 
-    void notifyProfileView(firestore, uid);
+    void notifyProfileView(db, uid);
     openPlats.value = [];
     showPlatforms.value = resolveDiscoverPrivacy(data).showPlatforms;
     privatePlats.value = [];
@@ -696,7 +696,7 @@ async function loadProfile() {
 
     if (meUid.value && meUid.value !== uid) {
       friendStatus.value = await resolveFriendStatus(
-        firestore,
+        db,
         meUid.value,
         uid
       );
@@ -1012,7 +1012,7 @@ async function movePlatform(from: number, to: number) {
   ids.splice(to, 0, ...ids.splice(from, 1));
   p.platformOrder = ids;
   try {
-    await updateDoc(doc($firestore as Firestore, "registered_users", p.uid), { profilePlatformOrder: ids });
+    await updateDoc(doc($db as Db, "registered_users", p.uid), { profilePlatformOrder: ids });
   } catch {
     if (p.platformOrder === ids) p.platformOrder = before;
     showToast(tt("Sıralama kaydedilemedi"));
@@ -1179,14 +1179,14 @@ function formatPlayHours(min: number) {
 }
 
 async function onFriendAction(action: "add" | "accept" | "remove") {
-  const firestore = $firestore as Firestore | undefined;
+  const db = $db as Db | undefined;
   const other = targetUid.value;
   let uid = meUid.value;
   if (!uid) {
     await navigateTo("/basla");
     return;
   }
-  if (!firestore || !other || uid === other || busy.value) return;
+  if (!db || !other || uid === other || busy.value) return;
 
   busy.value = true;
   try {
@@ -1196,7 +1196,7 @@ async function onFriendAction(action: "add" | "accept" | "remove") {
       photo: friendProfilePhoto(me),
     };
     if (action === "add") {
-      await writeFriendRequest(firestore, uid, other, meProfile, {
+      await writeFriendRequest(db, uid, other, meProfile, {
         name: profile.value?.displayName || "Oyuncu",
         photo: profile.value?.photoURL || null,
       });
@@ -1204,7 +1204,7 @@ async function onFriendAction(action: "add" | "accept" | "remove") {
       await refreshInbox();
       showToast(tt("Arkadaşlık isteği gönderildi"));
     } else if (action === "accept") {
-      await writeFriendAccept(firestore, uid, other, meProfile);
+      await writeFriendAccept(db, uid, other, meProfile);
       friendStatus.value = "friends";
       await refreshInbox();
       showToast(tt("Artık arkadaşsınız"));
@@ -1212,7 +1212,7 @@ async function onFriendAction(action: "add" | "accept" | "remove") {
       if (!window.confirm(tt("Bu kişiyi arkadaşlıktan çıkarmak istiyor musun?"))) {
         return;
       }
-      await writeFriendRemove(firestore, uid, other);
+      await writeFriendRemove(db, uid, other);
       friendStatus.value = "none";
       await refreshInbox();
       showToast(tt("Arkadaşlıktan çıkarıldı"));

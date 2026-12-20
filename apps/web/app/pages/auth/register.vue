@@ -7,7 +7,7 @@ import { authNext, withAuthNext } from "~/utils/auth/authNext";
 import {
   isValidEmailFormat,
   normalizeEmail,
-} from "~/composables/auth/useFirebaseAuth";
+} from "~/composables/auth/useAuth";
 
 definePageMeta({
   layout: "auth",
@@ -33,12 +33,13 @@ let resendTimer: ReturnType<typeof setInterval> | null = null;
 
 const {
   register,
+  sendRegisterCode,
   loginWithGoogle,
   isEmailRegistered,
   pending,
   pendingGoogle,
   error,
-} = useFirebaseAuth();
+} = useAuth();
 
 /** idle | typing | checking | available | taken | invalid */
 type EmailStatus =
@@ -139,12 +140,6 @@ onBeforeUnmount(() => {
   if (resendTimer) clearInterval(resendTimer);
 });
 
-function apiErrMessage(e: any, fallback: string) {
-  return ttServer(
-    String(e?.data?.data?.message || e?.data?.message || e?.message || fallback)
-  );
-}
-
 async function sendCode() {
   error.value = "";
   otpHint.value = "";
@@ -153,17 +148,16 @@ async function sendCode() {
 
   sendingCode.value = true;
   try {
-    await $fetch("/api/auth/send-register-code", {
-      method: "POST",
-      body: { email: normalizeEmail(email.value) },
-    });
+    await sendRegisterCode(email.value);
     codeSent.value = true;
     otpHint.value = tx("auth.otp.sent");
     startResendCooldown(45);
   } catch (e: any) {
-    error.value = apiErrMessage(e, tt("Kod gönderilemedi."));
-    const retry = Number(e?.data?.data?.retryAfterSec || 0);
-    if (retry > 0) startResendCooldown(retry);
+    if (e?.code === "wait") {
+      // Az önce gönderilen kod hâlâ geçerli
+      codeSent.value = true;
+      startResendCooldown(45);
+    }
   } finally {
     sendingCode.value = false;
   }
@@ -195,25 +189,10 @@ async function onSubmit() {
 
   verifying.value = true;
   try {
-    const verified = await $fetch<{ ticket: string }>("/api/auth/verify-register-code", {
-      method: "POST",
-      body: {
-        email: normalizeEmail(email.value),
-        code: otpCode.value.trim(),
-      },
-    });
-
-    await register(
-      email.value,
-      password.value,
-      username.value,
-      verified.ticket
-    );
+    await register({ email: email.value, password: password.value, username: username.value, code: otpCode.value.trim() });
     await navigateTo(authNext(route.query.next));
-  } catch (e: any) {
-    if (!error.value) {
-      error.value = apiErrMessage(e, tt("Kayıt tamamlanamadı."));
-    }
+  } catch {
+    /* error already set */
   } finally {
     verifying.value = false;
   }
@@ -228,7 +207,7 @@ function changeEmail() {
 
 async function onGoogle() {
   try {
-    await loginWithGoogle();
+    await loginWithGoogle(authNext(route.query.next));
     await navigateTo(authNext(route.query.next));
   } catch {
     /* error already set */

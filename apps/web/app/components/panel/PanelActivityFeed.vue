@@ -7,7 +7,7 @@ import {
   type PanelActivity,
 } from "~/utils/panel/panelActivity";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { activityPublic } = useUserProfile();
@@ -46,13 +46,13 @@ function formatWhen(ms: number) {
 
 async function load() {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) {
+  if (!uid || !$db) {
     loading.value = false;
     items.value = [];
     return;
   }
   loading.value = true;
-  items.value = await fetchPanelActivity($firestore, uid, 10);
+  items.value = await fetchPanelActivity($db, uid, 10);
   loading.value = false;
 }
 

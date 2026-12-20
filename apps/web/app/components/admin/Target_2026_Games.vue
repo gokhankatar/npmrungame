@@ -511,14 +511,8 @@
 
 <script lang="ts" setup>
 import axios from "axios";
-import {
-  doc,
-  getDocs,
-  collection,
-  deleteDoc,
-  addDoc,
-  writeBatch,
-} from "firebase/firestore";
+import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
+import { addListGame, getListDocs, removeListGame } from "~/utils/games/listStore";
 import _ from "lodash";
 import { truncateText } from "~/composables/core/basicFunc";
 import {
@@ -529,7 +523,6 @@ import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import Game_Card from "../common/Game_Card.vue";
 import Animated_Text from "../common/Animated_Text.vue";
 
-const { $firestore } = useNuxtApp();
 
 const display = useDisplay();
 const smallScreen = computed(() => display.smAndDown.value);
@@ -580,8 +573,7 @@ const getTarget2026Games = async () => {
   try {
     isGettingTarget2026Games.value = true;
 
-    const gamesCol = collection($firestore, "target_2026_games");
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs(CHANNEL_OWNER_UID, "target_2026_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -622,7 +614,7 @@ const deleteThisGameFromDb = async (firestoreId: string) => {
   try {
     isDeletingGameFromDb.value = true;
 
-    await deleteDoc(doc($firestore, "target_2026_games", firestoreId));
+    await removeListGame(CHANNEL_OWNER_UID, "target_2026_games", firestoreId);
 
     console.log("The game deleted from DB :", firestoreId);
     sendNotification(`${activeGame.value?.name} adlı oyun veritabanından silindi!`);
@@ -671,7 +663,7 @@ const addGameToDb = async () => {
 
     // 🔥 Single
     if (games.length === 1) {
-      await addDoc(collection($firestore, "target_2026_games"), games[0]);
+      await addListGame(CHANNEL_OWNER_UID, "target_2026_games", games[0]);
       console.log("Tek oyun eklendi:", games[0].name);
       isAddedToDb.value = true;
 
@@ -682,14 +674,7 @@ const addGameToDb = async () => {
     }
 
     // 🔥 Multiple
-    const batch = writeBatch($firestore);
-
-    games.forEach((g) => {
-      const ref = doc(collection($firestore, "target_2026_games"));
-      batch.set(ref, g);
-    });
-
-    await batch.commit();
+    for (const g of games) await addListGame(CHANNEL_OWNER_UID, "target_2026_games", g);
 
     console.log(`${games.length} oyun toplu olarak eklendi`);
     isAddedToDb.value = true;

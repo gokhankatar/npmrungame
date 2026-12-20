@@ -4,7 +4,7 @@ import { Inject, Injectable, Logger, type BeforeApplicationShutdown, type OnAppl
 import { HttpAdapterHost } from "@nestjs/core";
 import { WebSocket, WebSocketServer } from "ws";
 import { AccessTokenService } from "../../common/auth/access-token.service.js";
-import { LiveService } from "./live.service.js";
+import { EVERYONE, LiveService } from "./live.service.js";
 
 export const LIVE_PATH = "/ws";
 const AUTH_MS = 10_000;
@@ -60,7 +60,8 @@ export class LiveGateway implements OnApplicationBootstrap, BeforeApplicationShu
         return;
       }
       const raw = JSON.stringify(event);
-      for (const uid of uids) for (const ws of this.users.get(uid) ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(raw);
+      const to = uids[0] === EVERYONE ? this.users.keys() : uids;
+      for (const uid of to) for (const ws of this.users.get(uid) ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(raw);
     });
     this.timer = setInterval(() => {
       for (const ws of this.wss.clients as Set<Client>) {

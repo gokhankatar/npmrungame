@@ -19,6 +19,7 @@ export const liveReady = ref(false);
 const listeners = new Map<string, Set<Listener>>();
 let url = "";
 let token: () => Promise<string | null> = async () => null;
+let onRejected = () => {};
 let ws: WebSocket | null = null;
 let users = 0;
 let tries = 0;
@@ -26,10 +27,11 @@ let opening = false;
 let retry: ReturnType<typeof setTimeout> | undefined;
 let hide: ReturnType<typeof setTimeout> | undefined;
 
-/** Uygulama açılırken bir kez (plugins/chat.client.ts). Adres boşsa hiç bağlanmaz */
-export function setupLive(o: { url: string; token: typeof token }) {
+/** Uygulama açılırken bir kez (plugins/1.session.client.ts). onRejected: sunucu oturumu geçersiz sayıp kapattı */
+export function setupLive(o: { url: string; token: typeof token; onRejected: () => void }) {
   url = o.url;
   token = o.token;
+  onRejected = o.onRejected;
 }
 
 /** Bir haber türünü dinler; "ready" her bağlanışta gelir. Dönen fonksiyon dinlemeyi bırakır */
@@ -83,6 +85,7 @@ async function open() {
     liveReady.value = false;
     // 1008: çok fazla sekme açık; bu sekmeye dönülene kadar beklenir (sekmeler birbirini kapatıp durmasın)
     if (e.code !== 1008) later();
+    if (e.code === 4003) onRejected();
   };
 }
 

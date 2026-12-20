@@ -1,22 +1,11 @@
 import type { H3Event } from "h3";
 import { CompanionError, isPlatform } from "./companion";
-import { firestoreAdminConfigured } from "../../infra/firestoreAdmin";
-import { uidFromIdToken } from "../../integrations/ga4/ga4";
 import type { Platform } from "../../../../shared/platforms/types";
 
-/** Özellik bayrağı + sunucu yapılandırması (yoksa 404/503, sahte başarı yok) */
+/** Özellik bayrağı (kapalıysa 404) */
 export function assertCompanionAvailable(event: H3Event) {
   const cfg = useRuntimeConfig(event) as any;
   if (!cfg.enableCompanionSync) throw createError({ statusCode: 404, statusMessage: "disabled" });
-  if (!firestoreAdminConfigured()) throw createError({ statusCode: 503, statusMessage: "firestore_admin_not_configured" });
-}
-
-export async function requireUser(event: H3Event): Promise<string> {
-  const auth = String(getHeader(event, "authorization") || "");
-  const token = auth.startsWith("Bearer ") ? auth.slice(7).trim() : "";
-  const uid = await uidFromIdToken(token);
-  if (!uid) throw createError({ statusCode: 401, statusMessage: "unauthorized" });
-  return uid;
 }
 
 export function platformParam(event: H3Event): Platform {

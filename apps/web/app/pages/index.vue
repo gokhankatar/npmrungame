@@ -1,9 +1,10 @@
 <script setup lang="ts">
+import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 /**
  * SEO landing — Google sitelink / zengin sonuç için crawlable anasayfa.
  * Girişli kullanıcı da burayı görebilir; panelden dönüş mümkün.
  */
-import { collection, getDocs, type Firestore } from "firebase/firestore";
+import { collection, getDocs, type Db } from "~/data/docs";
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 import PwaInstallButton from "~/components/pwa/PwaInstallButton.vue";
@@ -13,7 +14,7 @@ definePageMeta({
 });
 
 const { waitForAuth } = useAuthReady();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const route = useRoute();
 const isLoggedIn = ref(false);
 const navOpen = ref(false);
@@ -63,10 +64,10 @@ const brokenChannelThumbs = reactive<Record<string, boolean>>({});
 
 /** Sitede YouTube bağlı kullanıcı kanallarını topla (owner hariç). */
 async function loadCommunityChannelIds(): Promise<string[]> {
-  const firestore = $firestore as Firestore | undefined;
-  if (!firestore) return [];
+  const db = $db as Db | undefined;
+  if (!db) return [];
   try {
-    const snap = await getDocs(collection(firestore, "registered_users"));
+    const snap = await getDocs(collection(db, "registered_users"));
     const seen = new Set<string>();
     const ids: string[] = [];
     for (const d of snap.docs) {
@@ -181,8 +182,8 @@ onMounted(async () => {
       </button>
 
       <nav class="land__nav-links land__nav-links--desktop" :aria-label="tt('Ana menü')">
+        <SubtitleNavLink chip />
         <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink
           v-if="isLoggedIn"
@@ -232,7 +233,7 @@ onMounted(async () => {
                 </div>
       <nav class="land__nav-sheet__links" :aria-label="tt('Mobil menü')">
         <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/hakkimizda" @click="closeNav">{{ tt("Hakkımızda") }}</NuxtLink>
+        <SubtitleNavLink @click="closeNav" />
         <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink
           v-if="isLoggedIn"
@@ -458,8 +459,12 @@ onMounted(async () => {
           </NuxtLink>
           <p>
             {{ tt("Steam, PlayStation, Xbox, Epic ve Nintendo oyunların, başarımların ve oynama sürelerin tek yerde.") }}
-            </p>
-          </div>
+          </p>
+          <NuxtLink to="/indir" class="land__foot-app">
+            <v-icon icon="mdi-microsoft-windows" size="18" />
+            {{ tt("Masaüstü uygulamasını indir") }}
+          </NuxtLink>
+        </div>
 
         <div class="land__foot-cols">
           <div class="land__foot-col">
@@ -498,7 +503,6 @@ onMounted(async () => {
           <CommonAppPreferences variant="inline" />
         </div>
         <nav class="land__foot-legal" :aria-label="tt('Yasal linkler')">
-          <NuxtLink to="/indir">{{ tt("Windows uygulaması") }}</NuxtLink>
           <NuxtLink to="/gizlilik">{{ tt("Gizlilik") }}</NuxtLink>
           <NuxtLink to="/kullanim-kosullari">{{ tt("Koşullar") }}</NuxtLink>
           <NuxtLink to="/cerez-politikasi">{{ tt("Çerezler") }}</NuxtLink>
@@ -1313,6 +1317,23 @@ main,
   box-shadow: 0 8px 20px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
+.land__foot-app {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: 0.55rem;
+  padding: 0.6rem 0.95rem;
+  border-radius: 0.75rem;
+  border: 1px solid rgb(var(--ink) / 0.18);
+  background: rgb(var(--ink) / 0.05);
+  color: inherit;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.land__foot-app:hover {
+  background: rgb(var(--ink) / 0.1);
+}
 .land__foot-brand > p {
   margin: 0;
   color: var(--land-muted);

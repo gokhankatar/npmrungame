@@ -301,7 +301,7 @@ useHead({
   meta: [{ name: "robots", content: "noindex, nofollow" }],
 });
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 
 const searchQuery = ref("");
@@ -471,7 +471,7 @@ const loadExistingList = async () => {
   if (!currentUser.value?.uid) return;
   try {
     const existing = await fetchUserTop10List(
-      $firestore,
+      $db,
       currentUser.value.uid
     );
     if (!existing) return;
@@ -492,7 +492,7 @@ const handleSave = async () => {
     saveMessage.value = "";
     selectedGames.value = capGames(selectedGames.value);
 
-    const saved = await saveUserTop10List($firestore, currentUser.value.uid, {
+    const saved = await saveUserTop10List($db, currentUser.value.uid, {
       username: displayUsername.value,
       title: normalizeTitle(listTitle.value) || previewTitle.value,
       games: selectedGames.value,
@@ -507,7 +507,7 @@ const handleSave = async () => {
     saveMessage.value = canShare.value
       ? tt("Liste kaydedildi! Paylaşım linkini kopyalayabilirsin.")
       : tt(`Taslak kaydedildi. {0} oyun tamamlayınca paylaşım açılır.`, [TOP10_MAX_GAMES]);
-    await logPanelActivity($firestore, currentUser.value.uid, {
+    await logPanelActivity($db, currentUser.value.uid, {
       type: "top9_update",
       title: "Top 9 güncellendi",
       gameName: normalizeTitle(listTitle.value) || previewTitle.value,

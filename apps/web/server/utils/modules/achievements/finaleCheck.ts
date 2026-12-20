@@ -3,7 +3,7 @@ import { normName } from "~/utils/games/completion";
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { bootstrapPsnTokens, psnTokenPatch } from "../discover/discoverAchievementCron";
 import { type FinaleState, listFinale, NO_FINALE, psnEarned, steamFinale, xboxEarned } from "./finaleAchievement";
-import { fsGetUser } from "../users/privateFields";
+import { getUser } from "../users/privateFields";
 import { saveTokens } from "../play-fit/playFitLibrary";
 import { fetchPsnTitles, fetchPsnTitleTrophies, type PsnStoredTokens } from "../../integrations/psn/psnApi";
 import { fetchXboxAchievements, fetchXboxTitleHistory, xboxSessionFromMsa } from "../../integrations/xbox/xboxApi";
@@ -31,7 +31,7 @@ export async function finaleStates(uid: string, wants: FinaleWant[]): Promise<Re
   );
   if (!todo.length) return out;
 
-  const d = (await fsGetUser(uid)) || {};
+  const d = (await getUser(uid)) || {};
   const steamId = /^\d{17}$/.test(String(d.steamId || "").trim()) ? String(d.steamId).trim() : "";
   const patch: Record<string, unknown> = {};
   let asked = 0;

@@ -7,8 +7,8 @@ import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import type { FriendPlatform } from "~/utils/social/friendStatus";
 import { PRIVATE_PLATFORMS, type PlayerPlatform, type PlayerPlatformGame, type PlayerShowcaseGame } from "~/utils/platforms/playerPlatform";
 import { cached } from "../../infra/cache";
-import { fsBatchGet, fsGet } from "../../infra/firestoreAdmin";
-import { fsGetUser } from "../users/privateFields";
+import { docBatchGet, docGet } from "../../infra/docStore";
+import { getUser } from "../users/privateFields";
 import { connectorRows, type LibraryRow, psnRows, steamRows, xboxRows } from "../play-fit/playFitLibrary";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
 import { steamHeaderUrl } from "../../integrations/steam/steamApi";
@@ -23,7 +23,7 @@ const steamIdOf = (d: Record<string, any>) => (/^\d{17}$/.test(String(d.steamId 
 
 /** detail: oyun oyun listeyi görebilir mi */
 async function access(me: string, uid: string) {
-  const [d, social] = await Promise.all([fsGetUser(uid), me === uid ? null : fsGet(`registered_users/${me}/social/${uid}`)]);
+  const [d, social] = await Promise.all([getUser(uid), me === uid ? null : docGet(`registered_users/${me}/social/${uid}`)]);
   if (!d) throw fail(404, "player_not_found");
   if (me !== uid && !resolveDiscoverPrivacy(d).showPlatforms) throw fail(403, "platforms_hidden");
   return { d, detail: me === uid || social?.status === "accepted" };
@@ -33,7 +33,7 @@ async function access(me: string, uid: string) {
 export async function privatePlatforms(me: string, uid: string): Promise<FriendPlatform[]> {
   const { detail } = await access(me, uid);
   if (!detail) return [];
-  const conns = await fsBatchGet(PRIVATE_PLATFORMS.map((p) => `platform_connections/${uid}_${p}`));
+  const conns = await docBatchGet(PRIVATE_PLATFORMS.map((p) => `platform_connections/${uid}_${p}`));
   return PRIVATE_PLATFORMS.filter((p) => conns.has(`platform_connections/${uid}_${p}`));
 }
 
@@ -110,7 +110,7 @@ export async function finishedHours(me: string, uid: string): Promise<Record<str
   const { data } = await cached(`player:finished:v1:${uid}:${detail ? 1 : 0}`, 30 * 60, async () => {
     const platforms: FriendPlatform[] = ["steam", "psn", "xbox", ...(await privatePlatforms(me, uid))];
     const [docs, ...all] = await Promise.all([
-      readGameList(uid, "completed_games", ["name"]),
+      readGameList(uid, "completed_games"),
       ...platforms.map((p) => summary(uid, d, p).catch(() => null)),
     ]);
     const best = new Map<string, number>();

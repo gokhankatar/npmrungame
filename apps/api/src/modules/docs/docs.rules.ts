@@ -44,6 +44,8 @@ export function canRead({ uid, staff }: Who, { kind, path, data }: Read): boolea
       return kind === "get" || staff;
     case "lfg_posts":
       return !!uid;
+    case "app_ratings":
+      return !!uid && (staff || (kind === "get" && id === uid));
     default:
       return OPEN_READ.includes(coll!) || (STAFF_ONLY.includes(coll!) && staff);
   }
@@ -81,6 +83,9 @@ export function canWrite(who: Who, w: Write): boolean {
     }
     case "site_settings":
       return id === "feature_announcements" ? owner : staff;
+    case "app_ratings":
+      // Uygulama puanı: herkes yalnızca kendi 1–5 yıldızını yazar
+      return !!uid && id === uid && !!after && onlyKeys(after, ["uid", "stars", "updatedAt"]) && after["uid"] === uid && [1, 2, 3, 4, 5].includes(after["stars"] as number);
     case "banned_users":
     case "banned_emails":
     case "notifications":

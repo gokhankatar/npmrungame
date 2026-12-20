@@ -1,8 +1,8 @@
 // Firestore'a yalnızca OKUMA isteği atan küçük istemci.
 import { createSign } from "node:crypto";
-const { adminConfig } = await import("../../apps/web/server/utils/infra/firestoreAdmin.ts");
-const cfg = adminConfig();
-if (!cfg.clientEmail || !cfg.privateKey || cfg.emulatorHost) throw new Error("ayar yok");
+const env = (k: string) => String(process.env[k] || "").trim().replace(/^(["'])(.*)\1$/s, "$2").replace(/\\n/g, "\n").trim();
+const cfg = { projectId: env("FIREBASE_PROJECT_ID") || "npmrungame-cc969", clientEmail: env("FIREBASE_ADMIN_CLIENT_EMAIL"), privateKey: env("FIREBASE_ADMIN_PRIVATE_KEY") };
+if (!cfg.clientEmail || !cfg.privateKey) throw new Error("ayar yok");
 export const ROOT = `projects/${cfg.projectId}/databases/(default)/documents`;
 const BASE = `https://firestore.googleapis.com/v1/`;
 let tok = { t: "", exp: 0 };
@@ -10,7 +10,7 @@ async function token() {
   if (tok.exp > Date.now() + 60_000) return tok.t;
   const now = Math.floor(Date.now() / 1000), b = (o: unknown) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const u = `${b({ alg: "RS256", typ: "JWT" })}.${b({ iss: cfg.clientEmail, scope: "https://www.googleapis.com/auth/datastore", aud: "https://oauth2.googleapis.com/token", iat: now, exp: now + 3600 })}`;
-  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${u}.${createSign("RSA-SHA256").update(u).sign(cfg.privateKey!).toString("base64url")}` }) });
+  const r = await fetch("https://oauth2.googleapis.com/token", { method: "POST", body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${u}.${createSign("RSA-SHA256").update(u).sign(cfg.privateKey).toString("base64url")}` }) });
   if (!r.ok) throw new Error("token " + r.status);
   const j: any = await r.json(); tok = { t: j.access_token, exp: Date.now() + j.expires_in * 1000 }; return tok.t;
 }

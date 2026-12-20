@@ -3,7 +3,7 @@ import {
   getDoc,
   serverTimestamp,
   setDoc,
-} from "firebase/firestore";
+} from "~/data/docs";
 import {
   PRODUCT_ROADMAP,
   ROADMAP_ICONS,
@@ -49,7 +49,7 @@ function sanitizeCustom(raw: unknown): ProductRoadmapCustomItem | null {
 }
 
 export function useProductRoadmap() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const { tx } = useAppLocale();
   const _store = store();
 
@@ -90,14 +90,14 @@ export function useProductRoadmap() {
   );
 
   async function persist(nextCustom: ProductRoadmapCustomItem[], nextOverrides: Record<string, RoadmapStatus>) {
-    if (!$firestore || !isOwner.value) {
+    if (!$db || !isOwner.value) {
       throw new Error("Yalnız owner düzenleyebilir");
     }
     saving.value = true;
     errorMsg.value = "";
     try {
       await setDoc(
-        doc($firestore, SITE_SETTINGS_COLLECTION, DOC_ID),
+        doc($db, SITE_SETTINGS_COLLECTION, DOC_ID),
         {
           items: nextCustom,
           statusOverrides: nextOverrides,
@@ -120,9 +120,9 @@ export function useProductRoadmap() {
     loading.value = true;
     errorMsg.value = "";
     try {
-      if (!$firestore) return;
+      if (!$db) return;
       const snap = await getDoc(
-        doc($firestore, SITE_SETTINGS_COLLECTION, DOC_ID)
+        doc($db, SITE_SETTINGS_COLLECTION, DOC_ID)
       );
       if (!snap.exists()) {
         customItems.value = [];

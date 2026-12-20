@@ -1,4 +1,4 @@
-import { serverTimestamp, type Firestore } from "firebase/firestore";
+import { serverTimestamp, type Db } from "~/data/docs";
 import { CHANNEL_OWNER_UID, type UserGameListKey } from "~/utils/games/channelOwnerGames";
 import { addListGame, removeListGame } from "~/utils/games/listStore";
 
@@ -18,14 +18,14 @@ export function isCompletedInCurrentYear(): boolean {
 }
 
 export async function moveGameToCompletedCollections(
-  firestore: Firestore,
+  db: Db,
   source: UserGameListKey,
   firestoreId: string,
   game: Record<string, unknown>
 ) {
   const payload = buildCompletedGamePayload(game);
   // Silme en sonda: yarıda kalırsa oyun kaybolmaz
-  await addListGame(firestore, CHANNEL_OWNER_UID, "completed_games", payload);
-  if (isCompletedInCurrentYear()) await addListGame(firestore, CHANNEL_OWNER_UID, "target_2026_games", payload);
-  await removeListGame(firestore, CHANNEL_OWNER_UID, source, firestoreId);
+  await addListGame(CHANNEL_OWNER_UID, "completed_games", payload);
+  if (isCompletedInCurrentYear()) await addListGame(CHANNEL_OWNER_UID, "target_2026_games", payload);
+  await removeListGame(CHANNEL_OWNER_UID, source, firestoreId);
 }

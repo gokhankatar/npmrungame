@@ -24,15 +24,12 @@ import { cacheDel, cacheKeys } from "../../infra/cache";
 import { RANK_DIRTY_COLL } from "./rankDirty";
 import { bootstrapPsnTokens, errText, psnTokenPatch } from "../discover/discoverAchievementCron";
 import {
-  adminConfig,
-  type AdminConfig,
-  firestoreAdminConfigured,
-  fsCommit,
-  fsGet,
-  fsGetMeta,
-  fsList,
-} from "../../infra/firestoreAdmin";
-import { commitUser, fsGetUser, fsListUsers } from "../users/privateFields";
+  docCommit,
+  docGet,
+  docGetMeta,
+  docList,
+} from "../../infra/docStore";
+import { commitUser, getUser, listUsers } from "../users/privateFields";
 import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "../../integrations/psn/psnApi";
 import { steamGet } from "../../integrations/steam/steamApi";
 import { fetchXboxTitleHistory, xboxSessionFromMsa } from "../../integrations/xbox/xboxApi";
@@ -265,34 +262,32 @@ async function companionSlice(
   platform: "epic" | "nintendo",
   gen: number,
   prev: CompanionState | null,
-  cfg: AdminConfig
+  
 ): Promise<CompanionState> {
   if (prev && prev.gen === gen) return prev;
-  const docs = await fsList(
+  const docs = await docList(
     `user_platform_games/${uid}/${platform}`,
-    ["playtimeSeconds", "achievements.state", "achievements.total", "achievements.unlocked"],
-    cfg
+    ["playtimeSeconds", "achievements.state", "achievements.total", "achievements.unlocked"]
   );
   return { gen, slice: companionLifetime(docs.map((x) => x.data as any)) };
 }
 
 // ---------------------------------------------------------------- kilit
 
-async function acquireLock(cfg: AdminConfig, now: number) {
-  const meta = await fsGetMeta(CRON_STATE_PATH, cfg);
+async function acquireLock(now: number) {
+  const meta = await docGetMeta(CRON_STATE_PATH);
   if (meta && Number(meta.data.lockUntil || 0) > now) return false;
   try {
-    await fsCommit(
+    await docCommit(
       [
         {
           type: "set",
           path: CRON_STATE_PATH,
           data: { lockUntil: now + LOCK_MS },
-          updateMask: ["lockUntil"],
-          ...(meta ? { ifUpdateTime: meta.updateTime } : { mustNotExist: true }),
+          mask: ["lockUntil"],
+          ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
         },
-      ],
-      cfg
+      ]
     );
     return true;
   } catch {
@@ -362,7 +357,7 @@ type JobResult = {
 };
 
 /** Bir oyuncunun tüm zamanlar puanını hesaplar ve (tam veriyse) yazar */
-async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
+async function computeJob(j: Job, ): Promise<JobResult> {
   const now = Date.now();
   const errors: string[] = [];
   const st: RankScanState = { ...j.state, computedAt: now, errors: {} };
@@ -410,11 +405,11 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     const gen = plat === "epic" ? j.epicGen : j.nintendoGen;
     if (gen == null) continue;
     tasks.push([plat, async () => {
-      const r = await companionSlice(j.uid, plat, gen, j.state[plat], cfg);
+      const r = await companionSlice(j.uid, plat, gen, j.state[plat]);
       st[plat] = r;
       slices.push(r.slice);
       if (plat === "epic" && valueDue) {
-        const docs = await fsList(`user_platform_games/${j.uid}/epic`, ["title", "playtimeSeconds"], cfg);
+        const docs = await docList(`user_platform_games/${j.uid}/epic`, ["title", "playtimeSeconds"]);
         valueInput.epic = docs.map((x) => ({
           name: String((x.data as any)?.title || ""),
           weight: Number((x.data as any)?.playtimeSeconds) || 0,
@@ -424,7 +419,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   }
 
   // Quiz puanı okunamazsa tüm hesap durmasın, son bilinen değer kalsın
-  const quiz = quizPlayer(j.uid, cfg)
+  const quiz = quizPlayer(j.uid)
     .then((q) => Number(q?.points) || 0)
     .catch(() => Number(j.d.playerRankStats?.quiz) || 0);
   const settled = await Promise.allSettled(tasks.map(([, fn]) => fn()));
@@ -476,7 +471,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   }
 
   try {
-    await commitUser(j.uid, userPatch, { extra: [{ type: "set", path: `${SCAN_STATE_COLL}/${j.uid}`, data: st }], cfg });
+    await commitUser(j.uid, userPatch, { extra: [{ type: "set", path: `${SCAN_STATE_COLL}/${j.uid}`, data: st }] });
   } catch (e: any) {
     errors.push(`write:${j.uid}:${errText(e)}`);
     points = null;
@@ -503,12 +498,11 @@ export type SelfRankResult = {
  * sonuçları `rank_scan_state`te saklandığı için tekrar hesap ucuzdur.
  */
 export async function computeRankForUser(uid: string): Promise<SelfRankResult> {
-  const cfg = adminConfig();
   const [d, stateRaw, epic, nintendo] = await Promise.all([
-    fsGetUser(uid, cfg),
-    fsGet(`${SCAN_STATE_COLL}/${uid}`, cfg),
-    fsGet(`platform_connections/${uid}_epic`, cfg),
-    fsGet(`platform_connections/${uid}_nintendo`, cfg),
+    getUser(uid),
+    docGet(`${SCAN_STATE_COLL}/${uid}`),
+    docGet(`platform_connections/${uid}_epic`),
+    docGet(`platform_connections/${uid}_nintendo`),
   ]);
   const current = Number(d?.playerRankPoints) > 0 ? Number(d!.playerRankPoints) : null;
   if (!d) return { ok: true, skipped: "no_platforms", points: null, incomplete: false };
@@ -525,7 +519,7 @@ export async function computeRankForUser(uid: string): Promise<SelfRankResult> {
     return { ok: true, skipped: "recent", points: current, incomplete: false };
   }
 
-  const r = await computeJob(job, cfg);
+  const r = await computeJob(job);
   if (r.errors.length) {
     console.warn("[rank/me]", r.errors.slice(0, 3).join(" | ").slice(0, 300));
   }
@@ -558,22 +552,17 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
     return result;
   };
 
-  if (!firestoreAdminConfigured()) {
-    errors.push("firestore_admin_not_configured");
-    return finish();
-  }
-  const cfg = adminConfig();
-  if (!(await acquireLock(cfg, started))) {
+  if (!(await acquireLock(started))) {
     result.ok = true;
     result.skipped = "locked";
     return finish();
   }
 
   const [users, states, conns, dirty] = await Promise.all([
-    fsListUsers(USER_RANK_FIELDS, cfg),
-    fsList(SCAN_STATE_COLL, [], cfg),
-    fsList("platform_connections", ["uid", "platform", "generation", "count"], cfg),
-    fsList(RANK_DIRTY_COLL, ["atMs"], cfg).catch(() => []),
+    listUsers(USER_RANK_FIELDS),
+    docList(SCAN_STATE_COLL, []),
+    docList("platform_connections", ["uid", "platform", "generation", "count"]),
+    docList(RANK_DIRTY_COLL, ["atMs"]).catch(() => []),
   ]);
   const stateById = new Map(states.map((s) => [s.id, s.data]));
   /** uid → son "puan değişmiş olabilir" işareti (yeni başarım / connector verisi) */
@@ -630,7 +619,7 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
     Array.from({ length: Math.min(CONCURRENCY, due.length) }, async () => {
       while (next < due.length && Date.now() < deadline - STOP_MARGIN_MS) {
         const j = due[next++]!;
-        const r = await computeJob(j, cfg);
+        const r = await computeJob(j);
         errors.push(...r.errors);
         if (r.incomplete) result.incomplete += 1;
         if (r.points != null) {
@@ -652,7 +641,7 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
   // Rozetler: puanlar yazıldıktan sonra (aynı kilit altında, kalan süreyle)
   if (Date.now() < deadline - 3_000) {
     try {
-      const b = await runBadgePass(cfg, { deadline });
+      const b = await runBadgePass({ deadline });
       result.badges = { users: b.users, written: b.written, notifications: b.notifications, skipped: b.skipped };
       errors.push(...b.errors.slice(0, 3).map((e) => `badge:${e}`));
     } catch (e: any) {
@@ -661,7 +650,7 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
   }
   finish();
   try {
-    await fsCommit(
+    await docCommit(
       [
         {
           type: "set",
@@ -679,10 +668,9 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
             },
             lastErrors: result.errors.slice(0, 10),
           },
-          updateMask: ["lockUntil", "lastRunAt", "lastStats", "lastErrors"],
+          mask: ["lockUntil", "lastRunAt", "lastStats", "lastErrors"],
         },
-      ],
-      cfg
+      ]
     );
   } catch (e: any) {
     errors.push(`state:${errText(e)}`);

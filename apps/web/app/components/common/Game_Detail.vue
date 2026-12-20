@@ -442,7 +442,7 @@ import {
   getGameStatusTextByGameCollectionStatus,
   getUniquePlatformIcons,
 } from "~/composables/data/handleData";
-import { addDoc, collection, getDocs, query, where } from "firebase/firestore";
+import { addDoc, collection, getDocs, query, where } from "~/data/docs";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import warningImg from "~/assets/img/warning_anim.gif";
 import { useGameCollectionStatus } from "~/composables/data/useGameCollectionStatus";
@@ -461,7 +461,7 @@ const STORE_ICONS: Record<string, string> = {
   Official: "mdi-web",
 };
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const route = useRoute();
 const router = useRouter();
@@ -747,7 +747,7 @@ const getGamesById = async () => {
 const addToRecommendGame = async () => {
   try {
     isRecommendingGame.value = true;
-    const recommendedGamesCollection = collection($firestore, "recommended_games");
+    const recommendedGamesCollection = collection($db, "recommended_games");
     const q = query(recommendedGamesCollection, where("id", "==", game.value.id));
     const snapshot = await getDocs(q);
 
@@ -793,7 +793,7 @@ const {
   gameCollectionStatus,
   isGettingGameStatus,
   getGameCollectionStatus,
-} = useGameCollectionStatus($firestore);
+} = useGameCollectionStatus($db);
 
 const collectionPublicInfo = computed(() =>
   getGameCollectionPublicInfo(gameCollectionStatus.value)

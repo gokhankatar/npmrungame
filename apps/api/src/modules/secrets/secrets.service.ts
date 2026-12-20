@@ -2,8 +2,8 @@ import { ForbiddenException, Inject, Injectable, ServiceUnavailableException } f
 import { secretBox, type SecretBox } from "@npmrungame/db";
 import type { PrivateUserKey } from "@npmrungame/shared/privateFields";
 import { ENV, type Env } from "../../config/env.js";
-import { ensureUser } from "../../infra/prisma/ensure-user.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
+import { AuthService } from "../auth/auth.service.js";
 
 type Secrets = Partial<Record<PrivateUserKey, string | number>>;
 
@@ -14,7 +14,8 @@ export class SecretsService {
 
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(ENV) private readonly env: Env
+    @Inject(ENV) private readonly env: Env,
+    @Inject(AuthService) private readonly auth: Pick<AuthService, "signOutAll">
   ) {
     this.sealer = env.SECRETS_KEY ? secretBox(env.SECRETS_KEY) : null;
   }
@@ -47,18 +48,13 @@ export class SecretsService {
   }
 
   /** Alanlar birbirinden bağımsız yazılır: aynı anda yenilenen iki platformun oturumu birbirini ezmez */
-  async save(uid: string, patch: Record<string, string | number | null>, create: boolean): Promise<{ saved: boolean }> {
+  async save(uid: string, patch: Record<string, string | number | null>): Promise<{ saved: boolean }> {
     const box = this.box;
     return this.prisma.$transaction(async (tx) => {
-      if (create) await ensureUser(tx, uid);
       // Silinmiş üyenin devam eden taraması kaydı geri getirmesin
-      else if (!(await tx.user.count({ where: { id: uid } }))) return { saved: false };
+      if (!(await tx.user.count({ where: { id: uid } }))) return { saved: false };
       for (const [name, value] of Object.entries(patch)) {
-        if (name === "email") {
-          // Adres doğrulanmış oturumdan gelir: silinmiş eski hesapta kalmışsa yeni sahibine geçer
-          await tx.user.updateMany({ where: { email: String(value), id: { not: uid } }, data: { email: null } });
-          await tx.user.update({ where: { id: uid }, data: { email: String(value) } });
-        } else if (value === null) {
+        if (value === null) {
           await tx.userSecret.deleteMany({ where: { userId: uid, name } });
         } else {
           const sealed = box.seal(uid, name, value);
@@ -75,6 +71,7 @@ export class SecretsService {
 
   async removeUser(uid: string): Promise<void> {
     if (uid === this.env.OWNER_UID) throw new ForbiddenException("owner");
+    await this.auth.signOutAll(uid);
     await this.prisma.user.deleteMany({ where: { id: uid } });
   }
 }

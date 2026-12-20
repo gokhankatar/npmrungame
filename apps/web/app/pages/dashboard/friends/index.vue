@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { collection, getDocs, type Firestore } from "firebase/firestore";
+import { collection, getDocs, type Db } from "~/data/docs";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
@@ -50,7 +50,7 @@ type SearchHit = {
 };
 
 const { tx, locale } = useAppLocale();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { waitForAuth } = useAuthReady();
 const _store = store();
 const {
@@ -268,11 +268,11 @@ function statusFor(uid: string): SearchHit["status"] {
 
 async function ensureCatalog() {
   if (catalogLoaded.value) return;
-  const firestore = $firestore as Firestore | undefined;
-  if (!firestore) return;
+  const db = $db as Db | undefined;
+  if (!db) return;
   const me =
     String(_store.user?.uid || "").trim() || (await waitForAuth()) || "";
-  const snap = await getDocs(collection(firestore, "registered_users"));
+  const snap = await getDocs(collection(db, "registered_users"));
   const rows: typeof catalog.value = [];
   for (const d of snap.docs) {
     const data = d.data() as Record<string, any>;

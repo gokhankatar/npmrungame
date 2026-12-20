@@ -1,6 +1,5 @@
-import { onAuthStateChanged } from "firebase/auth";
 import store from "~/store/store";
-import type { Admin_User } from "~/composables/core/interfaces";
+import { adminInfo } from "~/data/session";
 
 export default defineNuxtPlugin(() => {
   if (!import.meta.client) return;
@@ -17,12 +16,12 @@ export default defineNuxtPlugin(() => {
     const _store = store();
     const { load } = useAdminRememberMe();
 
-    onAuthStateChanged($auth, (user) => {
+    $auth.onAuthStateChanged((user) => {
       const saved = load();
 
       if (user && saved?.enabled && user.email === saved.email) {
         _store.login();
-        _store.setAdminUserInfo(user.metadata as Admin_User);
+        _store.setAdminUserInfo(adminInfo(user));
         return;
       }
 

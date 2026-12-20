@@ -215,7 +215,7 @@ Model seçimi ve maliyet, prototipte gerçek oyun replikleriyle ölçülerek yap
 
 ## Karar bekleyenler
 
-- Kaç numaralı rozet seviyesi kullanabilecek?
+- ~~Kaç numaralı rozet seviyesi kullanabilecek?~~ En az **7** (Gökhan, 20 Aralık 2026). Kodda `SUBTITLE_MIN_LEVEL` (`apps/web/app/utils/badges/badges.ts`).
 - İlk test oyunları hangileri? (Farklı font tiplerinden 3 oyun önerilir.)
 - Ücretsiz mi, ileride ücretli/premium mu?
 - Telif için hukuki görüş.

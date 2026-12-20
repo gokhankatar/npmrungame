@@ -21,7 +21,7 @@ definePageMeta({
 });
 
 const { tx, locale } = useAppLocale();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { user, linked, authBody, persistRefreshed } = useXboxAuth();
 
 useSeoMeta({
@@ -164,8 +164,8 @@ async function loadTitles() {
     titles.value = res.titles || [];
     await persistRefreshed(res.refreshed || null);
     const uid = String(user.value?.uid || "").trim();
-    if ($firestore && uid && titles.value.length) {
-      void persistXboxPublicShowcase($firestore, uid, titles.value).catch(
+    if ($db && uid && titles.value.length) {
+      void persistXboxPublicShowcase($db, uid, titles.value).catch(
         () => undefined
       );
     }
@@ -464,8 +464,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       },
     });
     const uid = String(user.value?.uid || "").trim();
-    if (uid && $firestore) {
-      await persistPlayerCardScore($firestore as any, uid, {
+    if (uid && $db) {
+      await persistPlayerCardScore($db as any, uid, {
         score: yearScore.value.score,
         grade: yearScore.value.grade,
         year: cardYear.value,

@@ -34,7 +34,7 @@ definePageMeta({
 
 const { tx, locale } = useAppLocale();
 const { user } = useUserProfile();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 useSeoMeta({
   title: () => `${tx("panel.steam.title")} | npmrungame`,
   robots: "noindex, nofollow",
@@ -646,8 +646,8 @@ watch(
     ] as const,
   async ([linked, count, score]) => {
     const uid = String(user.value?.uid || "").trim();
-    if (!linked || !count || !uid || !$firestore || !(score > 0)) return;
-    await persistPlayerCardScore($firestore as any, uid, {
+    if (!linked || !count || !uid || !$db || !(score > 0)) return;
+    await persistPlayerCardScore($db as any, uid, {
       score: yearScore.value.score,
       grade: yearScore.value.grade,
       year: cardYear.value,
@@ -921,8 +921,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       },
     });
     const uid = String(user.value?.uid || "").trim();
-    if (uid && $firestore) {
-      await persistPlayerCardScore($firestore as any, uid, {
+    if (uid && $db) {
+      await persistPlayerCardScore($db as any, uid, {
         score: yearScore.value.score,
         grade: yearScore.value.grade,
         year: cardYear.value,

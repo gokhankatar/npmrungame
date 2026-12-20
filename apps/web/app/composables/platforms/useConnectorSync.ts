@@ -51,7 +51,7 @@ export function useConnectorSync() {
 
   async function load(force = false) {
     if (!import.meta.client) return;
-    // Sayfa ilk açılışta Firebase oturumu henüz yüklenmemiş olabilir
+    // Sayfa ilk açılışta oturum henüz yüklenmemiş olabilir
     await $auth?.authStateReady?.().catch(() => {});
     const token = await $auth?.currentUser?.getIdToken?.().catch(() => null);
     if (!token) return;

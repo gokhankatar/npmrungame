@@ -6,8 +6,8 @@ import {
   orderBy,
   query,
   serverTimestamp,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 
 export type PanelActivityType =
   | "completed"
@@ -26,7 +26,7 @@ export type PanelActivity = {
 };
 
 export async function logPanelActivity(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   entry: {
     type: PanelActivityType;
@@ -37,7 +37,7 @@ export async function logPanelActivity(
   }
 ) {
   try {
-    await addDoc(collection(firestore, "registered_users", uid, "activity"), {
+    await addDoc(collection(db, "registered_users", uid, "activity"), {
       type: entry.type,
       title: entry.title,
       gameName: entry.gameName || null,
@@ -52,13 +52,13 @@ export async function logPanelActivity(
 }
 
 export async function fetchPanelActivity(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   max = 12
 ): Promise<PanelActivity[]> {
   try {
     const q = query(
-      collection(firestore, "registered_users", uid, "activity"),
+      collection(db, "registered_users", uid, "activity"),
       orderBy("createdAtMs", "desc"),
       limit(max)
     );

@@ -85,7 +85,7 @@ import Home_Section_Header from "~/components/home/Home_Section_Header.vue";
 import type { UserTop10List } from "~/composables/core/top10";
 import { fetchRecentPublicTop10Lists } from "~/composables/games/useTop10";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const router = useRouter();
 
 const recentLists = ref<UserTop10List[]>([]);
@@ -100,7 +100,7 @@ const openList = (slug: string) => router.push(`/top-10/${slug}`);
 onMounted(async () => {
   try {
     isLoading.value = true;
-    recentLists.value = await fetchRecentPublicTop10Lists($firestore, 4);
+    recentLists.value = await fetchRecentPublicTop10Lists($db, 4);
   } catch (e) {
     console.error("Home top10:", e);
     recentLists.value = [];

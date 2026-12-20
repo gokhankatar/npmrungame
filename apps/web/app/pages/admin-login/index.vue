@@ -234,16 +234,9 @@
 <script lang="ts" setup>
 import { getListDocs } from "~/utils/games/listStore";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
-import {
-  browserLocalPersistence,
-  browserSessionPersistence,
-  onAuthStateChanged,
-  setPersistence,
-  signInWithEmailAndPassword,
-} from "firebase/auth";
 import { VForm } from "vuetify/components";
 import store from "~/store/store";
-import type { Admin_User } from "~/composables/core/interfaces";
+import { adminInfo } from "~/data/session";
 import {
   formatGameYearAndGenres,
   useMetacriticStyle,
@@ -263,7 +256,7 @@ const { save: saveRememberMe, load: loadRememberMe, clear: clearRememberMe } =
   useAdminRememberMe();
 const display = useDisplay();
 const isExtraLargeScreen = computed(() => display.lgAndUp.value);
-const { $auth, $firestore } = useNuxtApp();
+const { $auth } = useNuxtApp();
 
 const adminForm = ref<InstanceType<typeof VForm> | null>(null);
 const adminFormEmailRef = ref<InstanceType<typeof VForm> | null>(null);
@@ -332,7 +325,7 @@ const completedLabel = computed(() => {
 const fetchLatestCompleted = async () => {
   try {
     isLoadingGame.value = true;
-    const snapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "completed_games");
+    const snapshot = await getListDocs(CHANNEL_OWNER_UID, "completed_games");
     completedGames.value = snapshot.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),
@@ -358,21 +351,10 @@ const handleAdminAuth = async () => {
 
     const remember = adminModels.value.isSelectedRememberMe;
 
-    await setPersistence(
-      $auth,
-      remember ? browserLocalPersistence : browserSessionPersistence
-    );
+    const user = await $auth.login(adminModels.value.email.trim(), adminModels.value.password);
 
-    const userCredential = await signInWithEmailAndPassword(
-      $auth,
-      adminModels.value.email,
-      adminModels.value.password
-    );
-
-    const user = userCredential.user;
-
-    if (user && remember) {
-      saveRememberMe(adminModels.value.email, adminModels.value.password);
+    if (remember) {
+      saveRememberMe(user.email || adminModels.value.email.trim());
       _store.setAnySuccessfullLogin();
     } else {
       clearRememberMe();
@@ -388,7 +370,7 @@ const handleAdminAuth = async () => {
       router.push("/admin");
     }, 1500);
 
-    _store.setAdminUserInfo(user.metadata as Admin_User);
+    _store.setAdminUserInfo(adminInfo(user));
   } catch {
     isVisibleAlertAfterLogin.value = false;
 
@@ -430,15 +412,14 @@ const restoreRememberedLogin = () =>
     if (saved) {
       adminModels.value.isSelectedRememberMe = true;
       adminModels.value.email = saved.email;
-      adminModels.value.password = saved.password;
     }
 
-    const unsubscribe = onAuthStateChanged($auth, (user) => {
+    const unsubscribe = $auth.onAuthStateChanged((user) => {
       unsubscribe();
 
       if (user && saved?.enabled && user.email === saved.email) {
         _store.login();
-        _store.setAdminUserInfo(user.metadata as Admin_User);
+        _store.setAdminUserInfo(adminInfo(user));
       }
 
       resolve();

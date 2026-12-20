@@ -2,7 +2,7 @@
 import { getListDocs } from "~/utils/games/listStore";
 import { sharedFetch } from "~/utils/common/sharedFetch";
 import { usePlatformYearHours } from "~/composables/platforms/usePlatformYearHours";
-import { doc, getDoc } from "firebase/firestore";
+import { doc, getDoc } from "~/data/docs";
 import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
 import store from "~/store/store";
@@ -42,7 +42,7 @@ import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
-const { $firestore, $auth } = useNuxtApp();
+const { $db, $auth } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { displayName, yearlyGameGoal, avatarSrc } = useUserProfile();
@@ -480,16 +480,16 @@ function startOfPeriod(kind: "week" | "month") {
 
 async function load() {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) {
+  if (!uid || !$db) {
     loading.value = false;
     return;
   }
   loading.value = true;
   try {
     const [completed, yearList, radar] = await Promise.all([
-      getListDocs($firestore, uid, "completed_games"),
-      getListDocs($firestore, uid, "target_2026_games"),
-      getListDocs($firestore, uid, "upcoming_games"),
+      getListDocs(uid, "completed_games"),
+      getListDocs(uid, "target_2026_games"),
+      getListDocs(uid, "upcoming_games"),
     ]);
 
     const completedRows = completed.docs.map((d) => d.data());
@@ -1030,7 +1030,7 @@ let autoRankRunning = false;
 async function autoComputeRankOnce(force = false) {
   if (autoRankRunning || platformYearLoading.value || yearCardBuilding.value) return;
   const uid = String(_store.user?.uid || "").trim();
-  if (!uid || !$firestore) return;
+  if (!uid || !$db) return;
   if (
     !(
       steamLinked.value ||
@@ -1052,7 +1052,7 @@ async function autoComputeRankOnce(force = false) {
 
   autoRankRunning = true;
   try {
-    const snap = await getDoc(doc($firestore as any, "registered_users", uid));
+    const snap = await getDoc(doc($db as any, "registered_users", uid));
     const d = (snap.exists() ? snap.data() : {}) as Record<string, unknown>;
     const fresh =
       Number(d.playerRankVersion || 1) >= RANK_VERSION &&
@@ -1101,7 +1101,7 @@ async function autoComputeRankOnce(force = false) {
           psn.counts.platinum + steam.platinums + yearCardEpicAch.value.platinums,
       },
     });
-    await persistPlayerCardScore($firestore as any, uid, {
+    await persistPlayerCardScore($db as any, uid, {
       score: score.score,
       grade: score.grade,
       year,
@@ -1285,8 +1285,8 @@ async function buildYearCard(mode: YearCardShareMode = "download") {
     });
     finishYearCardProgress();
     const uid = String(_store.user?.uid || "").trim();
-    if (uid && $firestore) {
-      await persistPlayerCardScore($firestore as any, uid, {
+    if (uid && $db) {
+      await persistPlayerCardScore($db as any, uid, {
         score: yearCardScore.value.score,
         grade: yearCardScore.value.grade,
         year: yearCardYear.value,

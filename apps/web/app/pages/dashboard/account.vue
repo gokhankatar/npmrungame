@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { deleteField, doc, serverTimestamp, updateDoc } from "~/data/docs";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
+import AccountDevicesCard from "~/components/panel/AccountDevicesCard.vue";
 import PsnLinkWizard from "~/components/platforms/PsnLinkWizard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
@@ -11,7 +12,7 @@ import { savePrivateProfile } from "~/utils/auth/privateProfile";
 import { isStrongPassword } from "~/utils/auth/passwordPolicy";
 import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
 import { startSteamOpenIdLink } from "~/utils/platforms/steamOpenId";
-import { useFirebaseAuth } from "~/composables/auth/useFirebaseAuth";
+import { useAuth } from "~/composables/auth/useAuth";
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
@@ -21,7 +22,7 @@ definePageMeta({
   middleware: "auth",
 });
 
-const { $auth, $firestore } = useNuxtApp();
+const { $auth, $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { wide, setWide } = useWideLayout();
@@ -98,7 +99,7 @@ const {
   hasPasswordProvider,
   pending: pwPending,
   error: pwAuthError,
-} = useFirebaseAuth();
+} = useAuth();
 const canChangePassword = ref(false);
 const pwCurrent = ref("");
 const pwNew = ref("");
@@ -336,13 +337,13 @@ function connectSteam() {
 
 async function onSteamAutoAddChange(e: Event) {
   const uid = user.value?.uid;
-  if (!uid || !$firestore) return;
+  if (!uid || !$db) return;
   const checked = Boolean((e.target as HTMLInputElement)?.checked);
   steamBusy.value = true;
   localError.value = "";
   okMsg.value = "";
   try {
-    await updateDoc(doc($firestore, "registered_users", uid), {
+    await updateDoc(doc($db, "registered_users", uid), {
       steamAutoAddCompleted: checked,
       updatedAt: serverTimestamp(),
     });
@@ -374,7 +375,7 @@ function connectXbox() {
 
 async function disconnectXbox() {
   const uid = user.value?.uid;
-  if (!uid || !$firestore || !xboxLinked.value) return;
+  if (!uid || !$db || !xboxLinked.value) return;
 
   xboxBusy.value = true;
   localError.value = "";
@@ -385,7 +386,7 @@ async function disconnectXbox() {
       xboxRefreshToken: null,
       xboxTokenExpiresAt: null,
     });
-    await updateDoc(doc($firestore, "registered_users", uid), {
+    await updateDoc(doc($db, "registered_users", uid), {
       xboxXuid: deleteField(),
       xboxGamertag: deleteField(),
       xboxGamerpic: deleteField(),
@@ -421,7 +422,7 @@ async function disconnectXbox() {
 
 async function disconnectYoutube() {
   const uid = user.value?.uid;
-  if (!uid || !$firestore || !youtubeLinked.value) return;
+  if (!uid || !$db || !youtubeLinked.value) return;
 
   youtubeBusy.value = true;
   localError.value = "";
@@ -432,7 +433,7 @@ async function disconnectYoutube() {
       youtubeRefreshToken: null,
       youtubeTokenExpiresAt: null,
     });
-    await updateDoc(doc($firestore, "registered_users", uid), {
+    await updateDoc(doc($db, "registered_users", uid), {
       youtubeChannelId: deleteField(),
       youtubeTitle: deleteField(),
       youtubeCustomUrl: deleteField(),
@@ -470,13 +471,13 @@ async function disconnectYoutube() {
 
 async function disconnectSteam() {
   const uid = user.value?.uid;
-  if (!uid || !$firestore || !steamLinked.value) return;
+  if (!uid || !$db || !steamLinked.value) return;
 
   steamBusy.value = true;
   localError.value = "";
   okMsg.value = "";
   try {
-    await updateDoc(doc($firestore, "registered_users", uid), {
+    await updateDoc(doc($db, "registered_users", uid), {
       steamId: deleteField(),
       updatedAt: serverTimestamp(),
     });
@@ -499,7 +500,7 @@ function onPsnLinked(onlineId: string) {
 
 async function disconnectPsn() {
   const uid = user.value?.uid;
-  if (!uid || !$firestore || !psnLinked.value) return;
+  if (!uid || !$db || !psnLinked.value) return;
 
   psnBusy.value = true;
   localError.value = "";
@@ -511,7 +512,7 @@ async function disconnectPsn() {
       psnTokenExpiresAt: null,
       psnRefreshTokenExpiresAt: null,
     });
-    await updateDoc(doc($firestore, "registered_users", uid), {
+    await updateDoc(doc($db, "registered_users", uid), {
       psnOnlineId: deleteField(),
       psnAccountId: deleteField(),
       psnAvatarUrl: deleteField(),
@@ -940,6 +941,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         </div>
       </form>
     </section>
+    <AccountDevicesCard class="account-card" />
     </template>
 
     <template v-else-if="tab === 'settings'">

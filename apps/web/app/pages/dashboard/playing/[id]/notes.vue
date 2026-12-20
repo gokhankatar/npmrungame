@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { getListGame, patchListGame } from "~/utils/games/listStore";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import {
   createPlayNoteId,
   extractYoutubeVideoId,
@@ -23,7 +23,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const display = useDisplay();
 
@@ -122,7 +122,7 @@ const closeAddDialog = () => {
 };
 
 const loadGame = async () => {
-  if (!_store.user?.uid || !$firestore || !gameId.value) {
+  if (!_store.user?.uid || !$db || !gameId.value) {
     notFound.value = true;
     isLoading.value = false;
     return;
@@ -131,7 +131,7 @@ const loadGame = async () => {
   try {
     isLoading.value = true;
     notFound.value = false;
-    const found = await getListGame($firestore, _store.user.uid, "current_games", gameId.value);
+    const found = await getListGame(_store.user.uid, "current_games", gameId.value);
 
     if (!found) {
       game.value = null;
@@ -152,13 +152,13 @@ const loadGame = async () => {
   }
 };
 
-const saveNotes = async (okMsg = tt("Firestore’a kaydedildi.")) => {
-  if (!_store.user?.uid || !$firestore || !game.value?.firestoreId) return false;
+const saveNotes = async (okMsg = tt("Kaydedildi.")) => {
+  if (!_store.user?.uid || !$db || !game.value?.firestoreId) return false;
 
   try {
     isSaving.value = true;
     saveMsg.value = "";
-    await patchListGame($firestore, _store.user.uid, "current_games", game.value.firestoreId, {
+    await patchListGame(_store.user.uid, "current_games", game.value.firestoreId, {
         playNotes: sanitizePlayNotesForFirestore(localNotes.value),
         playNotesUpdatedAt: serverTimestamp(),
       }

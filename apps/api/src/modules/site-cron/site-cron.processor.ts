@@ -12,6 +12,7 @@ const TIMEOUT_MS = 90_000;
  * Taşınan görev kendi modülüne geçer ve bu listeden çıkar.
  */
 export const SITE_CRONS: Record<string, string> = {
+  "live-watch": "*/20 * * * * *",
   "discover-achievements": "*/5 * * * *",
   "rank-recompute": "*/15 * * * *",
   "quiz-generate": "0 */6 * * *",
@@ -38,7 +39,7 @@ export class SiteCronProcessor extends WorkerHost implements OnApplicationBootst
     if (on) {
       for (const [name, pattern] of Object.entries(SITE_CRONS)) {
         // Hatada tekrar denenmez: sıradaki tur zaten yakında
-        await this.queue.upsertJobScheduler(name, { pattern }, { name, opts: { attempts: 1 } });
+        await this.queue.upsertJobScheduler(name, { pattern }, { name, opts: { attempts: 1, removeOnComplete: 50, removeOnFail: 50 } });
       }
     }
     this.log.log(on ? `zamanlandı: ${Object.keys(SITE_CRONS).join(", ")}` : "kapalı");
@@ -58,7 +59,9 @@ export class SiteCronProcessor extends WorkerHost implements OnApplicationBootst
       this.log.error(line);
       throw new Error(line);
     }
-    this.log.log(line);
+    // Dakikada üç kez çalışan görev günlüğü doldurmasın
+    if (job.name === "live-watch") this.log.debug(line);
+    else this.log.log(line);
     return r.json();
   }
 }

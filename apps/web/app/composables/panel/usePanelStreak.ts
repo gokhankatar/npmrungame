@@ -1,4 +1,4 @@
-import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, serverTimestamp, updateDoc } from "~/data/docs";
 import store from "~/store/store";
 
 function dayKey(d = new Date()) {
@@ -19,7 +19,7 @@ function yesterdayKey() {
  * Aynı gün tekrar çağrı harmless.
  */
 export function usePanelStreak() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const _store = store();
   const touched = ref(false);
 
@@ -29,7 +29,7 @@ export function usePanelStreak() {
 
   async function touchPanelVisit() {
     const uid = _store.user?.uid;
-    if (!uid || !$firestore || touched.value) return;
+    if (!uid || !$db || touched.value) return;
     touched.value = true;
 
     const today = dayKey();
@@ -42,7 +42,7 @@ export function usePanelStreak() {
     }
 
     try {
-      await updateDoc(doc($firestore, "registered_users", uid), {
+      await updateDoc(doc($db, "registered_users", uid), {
         panelLastVisitDay: today,
         panelStreakDays: next,
         panelLastVisitAt: serverTimestamp(),

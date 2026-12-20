@@ -430,7 +430,7 @@ import { addListGame, getListDocs, removeListGame, removeListGames } from "~/uti
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 import axios from "axios";
 import _ from "lodash";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import { truncateText } from "~/composables/core/basicFunc";
 import {
   getUniquePlatformIcons,
@@ -446,7 +446,7 @@ import { useAdminCollectionList } from "~/composables/admin/useAdminCollectionLi
 import { useAdminCollectionPagination } from "~/composables/admin/useAdminCollectionPagination";
 import { useAdminBulkDelete } from "~/composables/admin/useAdminBulkDelete";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const display = useDisplay();
 const smallScreen = computed(() => display.smAndDown.value);
@@ -554,7 +554,7 @@ const getCompletedGames = async () => {
   try {
     isGettingCompletedGames.value = true;
 
-    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "completed_games");
+    const gamesSnapshot = await getListDocs(CHANNEL_OWNER_UID, "completed_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -595,7 +595,7 @@ const deleteThisGameFromDb = async (firestoreId: string) => {
   try {
     isDeletingGameFromDb.value = true;
 
-    await removeListGame($firestore, CHANNEL_OWNER_UID, COLLECTION_NAME, firestoreId);
+    await removeListGame(CHANNEL_OWNER_UID, COLLECTION_NAME, firestoreId);
     sendNotification(`${activeGame.value?.name} adlı oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Silme hatası:", error);
@@ -614,7 +614,7 @@ const deleteSelectedGamesFromDb = async () => {
   try {
     isDeletingGameFromDb.value = true;
     const ids = selected.map((g) => g.firestoreId);
-    await removeListGames($firestore, CHANNEL_OWNER_UID, COLLECTION_NAME, ids);
+    await removeListGames(CHANNEL_OWNER_UID, COLLECTION_NAME, ids);
     sendNotification(`${ids.length} oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Toplu silme hatası:", error);
@@ -673,11 +673,11 @@ const addGameToDb = async () => {
       };
 
       // Add to completed_games
-      await addListGame($firestore, CHANNEL_OWNER_UID, "completed_games", gameWithTimestamp);
+      await addListGame(CHANNEL_OWNER_UID, "completed_games", gameWithTimestamp);
       
       // If game is completed in 2026, also add to completed_games_2026
       if (isCompletedIn2026()) {
-        await addListGame($firestore, CHANNEL_OWNER_UID, "target_2026_games", gameWithTimestamp);
+        await addListGame(CHANNEL_OWNER_UID, "target_2026_games", gameWithTimestamp);
       }
       
       isAddedToDb.value = true;
@@ -700,11 +700,11 @@ const addGameToDb = async () => {
       };
 
       // Add to completed_games
-      await addListGame($firestore, CHANNEL_OWNER_UID, "completed_games", gameWithTimestamp);
+      await addListGame(CHANNEL_OWNER_UID, "completed_games", gameWithTimestamp);
       
       // If game is completed in 2026, also add to completed_games_2026
       if (is2026) {
-        await addListGame($firestore, CHANNEL_OWNER_UID, "target_2026_games", gameWithTimestamp);
+        await addListGame(CHANNEL_OWNER_UID, "target_2026_games", gameWithTimestamp);
       }
     }
 

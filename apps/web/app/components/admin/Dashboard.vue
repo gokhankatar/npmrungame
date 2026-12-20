@@ -499,7 +499,7 @@ import {
 } from "~/composables/data/handleData";
 import type { AdminListItemSlug, Youtube_Channel_Stats } from "~/composables/core/interfaces";
 import { truncateText } from "~/composables/core/basicFunc";
-import { collection, getDocs } from "firebase/firestore";
+import { collection, getDocs } from "~/data/docs";
 import axios from "axios";
 import store from "~/store/store";
 import _ from "lodash";
@@ -519,7 +519,7 @@ import {
   type UpcomingGame,
 } from "~/utils/games/upcomingGames";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { formatTR } = useTRFormat();
 const { formatDateTR } = useFirestoreDateFormatted();
 
@@ -620,7 +620,7 @@ const getCompletedGames = async () => {
   try {
     isGettingCompletedGames.value = true;
 
-    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "completed_games");
+    const gamesSnapshot = await getListDocs(CHANNEL_OWNER_UID, "completed_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -642,7 +642,7 @@ const getRadarGames = async () => {
   try {
     isGettingRadarGames.value = true;
 
-    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "upcoming_games");
+    const gamesSnapshot = await getListDocs(CHANNEL_OWNER_UID, "upcoming_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -664,7 +664,7 @@ const getCurrentGames = async () => {
   try {
     isGettingCurrentGame.value = true;
 
-    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "current_games");
+    const gamesSnapshot = await getListDocs(CHANNEL_OWNER_UID, "current_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -685,7 +685,7 @@ const getCurrentGames = async () => {
 const getBlogsFromDb = async () => {
   try {
     isGettingBlogs.value = true;
-    const blogsCol = collection($firestore, "blogs");
+    const blogsCol = collection($db, "blogs");
     const blogsSnapshot = await getDocs(blogsCol);
 
     const blogsList = blogsSnapshot.docs.map((doc) => {
@@ -718,7 +718,7 @@ const getBlogsFromDb = async () => {
 const getRegisteredUsers = async () => {
   try {
     isGettingRegisteredUsers.value = true;
-    const registeredUsersCol = collection($firestore, "registered_users");
+    const registeredUsersCol = collection($db, "registered_users");
     const registeredUsersSnapshot = await getDocs(registeredUsersCol);
 
     const registeredUsersList = registeredUsersSnapshot.docs.map((doc) => {
@@ -741,7 +741,7 @@ const getRegisteredUsers = async () => {
 const getRecommendedGames = async () => {
   try {
     isGettingRecommendedGames.value = true;
-    const recommendedGamesCol = collection($firestore, "recommended_games");
+    const recommendedGamesCol = collection($db, "recommended_games");
     const recommendedGamesSnapshot = await getDocs(recommendedGamesCol);
 
     const recommendedGamesList = recommendedGamesSnapshot.docs.map((doc) => {
@@ -764,7 +764,7 @@ const getRecommendedGames = async () => {
 const getMessages = async () => {
   try {
     isGettingMessages.value = true;
-    const messagesCol = collection($firestore, "messages");
+    const messagesCol = collection($db, "messages");
     const messagesSnapshot = await getDocs(messagesCol);
 
     const messagesList = messagesSnapshot.docs.map((doc) => {

@@ -1,7 +1,7 @@
 /**
  * Rozet sistemi — tanımlar + hesap (sunucu cron'u ve arayüz aynı dosyayı kullanır).
  *
- * Saklama (registered_users, yalnızca sunucu yazar — firestore.rules serverOnlyUserKeys):
+ * Saklama (registered_users, yalnızca sunucu yazar — docs.rules serverOnlyUserKeys):
  *   badges: { [badgeId]: { t: kademe 0..4, v: güncel değer, at?: ilk kazanma ms, tAt?: son kademe ms } }
  *   badgeXp, badgeLevel, badgesUpdatedAtMs
  *
@@ -60,6 +60,10 @@ export type BadgeMetrics = {
   fitRuns: number;
   psnLevel: number;
   gamerscore: number;
+  /** 1: uygulamaya yıldız verdi */
+  rated: number;
+  /** Yazdığı öneri + destek talebi */
+  feedback: number;
   /** 1: YouTube kanalı bağlı */
   youtube: number;
   /** 1: kişiye özel rozetlerin sahibi (bkz. onlyFor) */
@@ -473,6 +477,28 @@ export const BADGES: BadgeDef[] = [
     tiers: [1],
   },
   {
+    id: "star_giver",
+    category: "social",
+    icon: "mdi-star-face",
+    name: "Yıldız Veren",
+    nameEn: "Star Giver",
+    desc: "npmrungame'e yıldız ver",
+    descEn: "Rate npmrungame",
+    metric: "rated",
+    tiers: [1],
+  },
+  {
+    id: "voice",
+    category: "social",
+    icon: "mdi-bullhorn-outline",
+    name: "Söz Sahibi",
+    nameEn: "Voice Heard",
+    desc: "Bir öneri ya da destek mesajı gönder",
+    descEn: "Send a suggestion or a support message",
+    metric: "feedback",
+    tiers: [1],
+  },
+  {
     id: "badge_hunter",
     category: "social",
     icon: "mdi-hexagon-multiple",
@@ -583,7 +609,9 @@ export function badgeXpFor(d: BadgeDef, t: number) {
 }
 
 /** Seviye L için gereken toplam XP: 25·L·(L−1) → 0, 50, 150, 300, 500, 750… */
-const xpForLevel = (l: number) => 25 * l * (l - 1);
+/** Türkçe altyazıyı kullanmak için gereken en düşük rozet seviyesi (sunucu da bunu denetleyecek) */
+export const SUBTITLE_MIN_LEVEL = 7;
+export const xpForLevel = (l: number) => 25 * l * (l - 1);
 
 export function levelFromXp(xp: number) {
   let level = 1;

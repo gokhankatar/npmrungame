@@ -4,7 +4,7 @@
  * ops/signup_mail { sinceMs }: bu ana kadar kaydolanlar bildirildi. Gönderim başarısızsa ilerlemez,
  * sonraki turda yeniden denenir.
  */
-import { fsCommit, fsGet, type AdminConfig } from "../../infra/firestoreAdmin";
+import { docCommit, docGet, } from "../../infra/docStore";
 import { createAppMailer } from "../../infra/mailer";
 
 const STATE_PATH = "ops/signup_mail";
@@ -55,10 +55,10 @@ export function signupMail(u: UserRow, at: number, total: number) {
 }
 
 /** Gönderilen mail sayısı */
-export async function notifyNewMembers(users: UserRow[], cfg: AdminConfig): Promise<number> {
+export async function notifyNewMembers(users: UserRow[], ): Promise<number> {
   const save = (sinceMs: number) =>
-    fsCommit([{ type: "set", path: STATE_PATH, data: { sinceMs }, updateMask: ["sinceMs"] }], cfg);
-  const since = Number((await fsGet(STATE_PATH, cfg))?.sinceMs) || 0;
+    docCommit([{ type: "set", path: STATE_PATH, data: { sinceMs }, mask: ["sinceMs"] }]);
+  const since = Number((await docGet(STATE_PATH))?.sinceMs) || 0;
   // İlk çalışma: mevcut üyeler için mail yağdırma
   if (!since) {
     await save(Date.now());

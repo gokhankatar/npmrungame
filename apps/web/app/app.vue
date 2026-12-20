@@ -39,6 +39,7 @@ const isBareLayout = computed(
     route.path.startsWith("/cerez-politikasi") ||
     route.path.startsWith("/rehber") ||
     route.path === "/indir" ||
+    route.path === "/turkce-altyazi" ||
     route.path.startsWith("/basla") ||
     route.path.startsWith("/game-detail") ||
     route.path.startsWith("/oyuncu") ||

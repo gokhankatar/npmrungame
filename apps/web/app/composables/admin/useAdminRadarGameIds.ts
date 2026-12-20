@@ -1,10 +1,10 @@
 import { getListDocs } from "~/utils/games/listStore";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
-import { type Firestore } from "firebase/firestore";
+import { type Db } from "~/data/docs";
 
 /** Radarımdaki oyunlar (upcoming_games) — RAWG id seti */
-export async function fetchRadarRawgIds(firestore: Firestore): Promise<Set<number>> {
-  const snapshot = await getListDocs(firestore, CHANNEL_OWNER_UID, "upcoming_games");
+export async function fetchRadarRawgIds(db: Db): Promise<Set<number>> {
+  const snapshot = await getListDocs(CHANNEL_OWNER_UID, "upcoming_games");
   const ids = new Set<number>();
 
   for (const docSnap of snapshot.docs) {

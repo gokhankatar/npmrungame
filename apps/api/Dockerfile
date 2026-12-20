@@ -11,7 +11,7 @@ RUN --mount=type=cache,target=/root/.npm npm ci -w @npmrungame/api -w @npmrungam
 COPY packages/db packages/db
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN npm run build -w @npmrungame/db && npm run build -w @npmrungame/shared && npm run build -w @npmrungame/api \
+RUN npm run build -w @npmrungame/shared && npm run build -w @npmrungame/db && npm run build -w @npmrungame/api \
     && find apps/api/dist -name "*.spec.*" -delete
 
 # Veritabanı şemasını günceller, sonra kapanır (docker compose run --rm migrate)

@@ -1,5 +1,6 @@
 import { apiFetch } from "../../utils/integrations/api/apiClient";
-import { rateLimit, requireUser } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { rateLimit } from "../../utils/modules/connector/companionHttp";
 import { requireStaff } from "../../utils/modules/users/accountHttp";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 

@@ -12,7 +12,7 @@
  */
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import { parseLivePresence } from "~/utils/social/livePresence";
-import { type AdminConfig, fsCommit, fsGet, fsList, type WriteOp } from "../../infra/firestoreAdmin";
+import { docCommit, docGet, docList, type WriteOp } from "../../infra/docStore";
 import { searchSteamStoreAppId, steamHeaderUrl, steamHeadersFor } from "../../integrations/steam/steamApi";
 import { cacheSet } from "../../infra/cache";
 
@@ -72,10 +72,9 @@ function profileName(d: Record<string, any>) {
 export async function runLiveFriendNotify(
   users: Array<{ id: string; data: Record<string, any> }>,
   steamPlaying: Map<string, { appId: number; name: string }>,
-  cfg: AdminConfig,
   now = Date.now()
 ): Promise<LiveNotifyResult> {
-  const raw = (await fsGet(STATE_PATH, cfg)) as StateDoc | null;
+  const raw = (await docGet(STATE_PATH)) as StateDoc | null;
   /** Bildirimi kapatanlar (Ayarlar → Bildirim tercihleri) */
   const optedOut = new Set<string>();
   for (const u of users) {
@@ -183,7 +182,7 @@ export async function runLiveFriendNotify(
     notified[uid] = { game: c.game, atMs: now };
     let friends: string[] = [];
     try {
-      const social = await fsList(`registered_users/${uid}/social`, ["status"], cfg);
+      const social = await docList(`registered_users/${uid}/social`, ["status"]);
       friends = social
         .filter((s) => String(s.data?.status || "") === "accepted")
         .map((s) => s.id)
@@ -211,7 +210,7 @@ export async function runLiveFriendNotify(
       data: payload,
     }));
     try {
-      await fsCommit(ops, cfg);
+      await docCommit(ops);
       result.notifications += ops.length;
     } catch {
       /* bir sonraki oyuna girişte tekrar denenir */
@@ -223,9 +222,8 @@ export async function runLiveFriendNotify(
     if (now - Number(v?.atMs || 0) > 24 * 60 * 60 * 1000) delete notified[uid];
   }
 
-  await fsCommit(
-    [{ type: "set", path: STATE_PATH, data: { players, notified, updatedAtMs: now } }],
-    cfg
+  await docCommit(
+    [{ type: "set", path: STATE_PATH, data: { players, notified, updatedAtMs: now } }]
   );
   return result;
 }

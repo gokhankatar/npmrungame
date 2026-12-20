@@ -9,8 +9,8 @@ import {
   query,
   serverTimestamp,
   writeBatch,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 import store from "~/store/store";
 import {
   importDocId,
@@ -19,7 +19,7 @@ import {
 } from "~/utils/platforms/platformImport";
 import { isNintendoDemoTitle } from "~/utils/platforms/isNintendoDemoTitle";
 
-/** Firestore: user_platform_games/{uid}/{platform}/{docId} */
+/** Db: user_platform_games/{uid}/{platform}/{docId} */
 export const PLATFORM_GAMES_ROOT = "user_platform_games";
 
 export type PlatformSource = "manual_import" | "companion_sync";
@@ -89,7 +89,7 @@ function newBatchId() {
 }
 
 export function usePlatformImport(platform: ImportPlatform) {
-  const { $firestore, $auth } = useNuxtApp() as any;
+  const { $db, $auth } = useNuxtApp() as any;
   const _store = store();
 
   const allDocs = ref<StoredPlatformGame[]>([]);
@@ -101,7 +101,7 @@ export function usePlatformImport(platform: ImportPlatform) {
 
   const uid = computed(() => _store.user?.uid || "");
 
-  function colRef(fs: Firestore, id: string) {
+  function colRef(fs: Db, id: string) {
     return collection(fs, PLATFORM_GAMES_ROOT, id, platform);
   }
 
@@ -129,7 +129,7 @@ export function usePlatformImport(platform: ImportPlatform) {
   });
 
   async function load() {
-    const fs = $firestore as Firestore | undefined;
+    const fs = $db as Db | undefined;
     if (!fs || !uid.value) return;
     loading.value = true;
     error.value = "";
@@ -231,7 +231,7 @@ export function usePlatformImport(platform: ImportPlatform) {
 
   /** Doğrulanmış satırları kaydeder; aynı oyun+sistem varsa üzerine yazar. */
   async function commit(rows: ImportRow[]): Promise<{ batchId: string; count: number } | null> {
-    const fs = $firestore as Firestore | undefined;
+    const fs = $db as Db | undefined;
     if (!fs || !uid.value || !rows.length) return null;
     saving.value = true;
     error.value = "";
@@ -268,7 +268,7 @@ export function usePlatformImport(platform: ImportPlatform) {
   }
 
   async function deleteDocs(ids: string[]) {
-    const fs = $firestore as Firestore | undefined;
+    const fs = $db as Db | undefined;
     if (!fs || !uid.value || !ids.length) return;
     saving.value = true;
     error.value = "";
@@ -298,7 +298,7 @@ export function usePlatformImport(platform: ImportPlatform) {
   const clearAll = () => deleteDocs(manualDocs.value.map((g) => g.id));
 
   async function removeOne(id: string) {
-    const fs = $firestore as Firestore | undefined;
+    const fs = $db as Db | undefined;
     if (!fs || !uid.value) return;
     try {
       await deleteDoc(doc(colRef(fs, uid.value), id));

@@ -84,8 +84,10 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
           type="button"
           class="prefs-inline__btn"
           :class="{ 'prefs-inline__btn--on': locale === item.id }"
+          :aria-pressed="locale === item.id"
           @click="setLocale(item.id)"
         >
+          <CommonLocaleFlag :locale="item.id" class="prefs-flag" />
           {{ item.label }}
         </button>
       </div>
@@ -131,32 +133,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
           :title="tx('prefs.language')"
           @click="toggleMenu('lang')"
         >
-          <svg
-            v-if="locale === 'tr'"
-            class="prefs-flag"
-            viewBox="0 0 20 15"
-            aria-hidden="true"
-          >
-            <rect width="20" height="15" fill="#e30a17" />
-            <circle cx="7" cy="7.5" r="3.75" fill="#fff" />
-            <circle cx="7.9" cy="7.5" r="3" fill="#e30a17" />
-            <path
-              fill="#fff"
-              d="M13.6 7.5l-1.9-.55.75 1.85-1.55-1.25-1.55 1.25.75-1.85-1.9.55 1.9.55-.75 1.85 1.55-1.25 1.55 1.25-.75-1.85z"
-            />
-          </svg>
-          <svg
-            v-else
-            class="prefs-flag"
-            viewBox="0 0 20 15"
-            aria-hidden="true"
-          >
-            <rect width="20" height="15" fill="#012169" />
-            <path d="M0 0l20 15M20 0L0 15" stroke="#fff" stroke-width="3" />
-            <path d="M0 0l20 15M20 0L0 15" stroke="#c8102e" stroke-width="1.2" />
-            <path d="M10 0v15M0 7.5h20" stroke="#fff" stroke-width="5" />
-            <path d="M10 0v15M0 7.5h20" stroke="#c8102e" stroke-width="3" />
-          </svg>
+          <CommonLocaleFlag :locale="locale" class="prefs-flag" />
           <span>{{ currentLocaleLabel }}</span>
           <svg class="prefs-chevron" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
             <path
@@ -176,6 +153,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
             :class="{ 'prefs-dd__item--on': locale === item.id }"
             @click="pickLocale(item.id)"
           >
+            <CommonLocaleFlag :locale="item.id" class="prefs-flag" />
             <span>{{ item.label }}</span>
             <svg
               v-if="locale === item.id"
@@ -342,7 +320,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 
 .prefs-inline__seg {
   display: flex;
-  flex: 1 1 0;
+  flex: 1 1 auto;
   align-items: center;
   justify-content: space-evenly;
   min-width: 0;
@@ -386,8 +364,9 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 }
 
 .prefs-inline__btn {
+  gap: 0.3rem;
   height: 1.75rem;
-  padding: 0 0.5rem;
+  padding: 0 0.4rem;
 }
 
 .prefs-inline__icon {

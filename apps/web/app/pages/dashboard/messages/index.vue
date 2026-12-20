@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { addDoc, collection, doc, getDoc, serverTimestamp, type Firestore } from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, serverTimestamp, } from "~/data/docs";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
@@ -38,7 +38,7 @@ type ListRow = Person & {
 };
 
 const { tx, locale } = useAppLocale();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { waitForAuth } = useAuthReady();
 const _store = store();
 const route = useRoute();
@@ -89,7 +89,7 @@ async function toggleArchive(uid = activeUid.value) {
   if (!me || !c) return;
   const was = c.lastAtMs <= c.archivedAtMs;
   try {
-    await setChatState(me, uid, was ? "unarchive" : "archive", c.lastAtMs);
+    await setChatState(uid, was ? "unarchive" : "archive");
     flash(tx(was ? "panel.messages.unarchived" : "panel.messages.archived"));
     await refreshChatConversations(me);
     if (!was && activeUid.value === uid) closeChat();
@@ -105,7 +105,7 @@ async function clearChat(uid = activeUid.value) {
   if (!me || !c) return;
   if (!window.confirm(tx("panel.messages.clearConfirm"))) return;
   try {
-    await setChatState(me, uid, "clear", c.lastAtMs);
+    await setChatState(uid, "clear");
     flash(tx("panel.messages.cleared"));
     await refreshChatConversations(me);
     if (activeUid.value === uid) closeChat();
@@ -151,10 +151,6 @@ let lastSendAt = 0;
 const lastReadStamp: Record<string, number> = {};
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 
-function firestore() {
-  return $firestore as Firestore | undefined;
-}
-
 function flash(msg: string) {
   toast.value = msg;
   if (toastTimer) clearTimeout(toastTimer);
@@ -163,7 +159,7 @@ function flash(msg: string) {
 
 async function ensurePerson(uid: string) {
   if (!uid || extraPeople[uid]) return;
-  const fs = firestore();
+  const fs = $db;
   if (!fs) return;
   try {
     const snap = await getDoc(doc(fs, "registered_users", uid));
@@ -272,7 +268,7 @@ async function markRead() {
   lastReadStamp[other] = stamp;
   setChatConversationRead(other);
   try {
-    await setChatState(me, other, "read");
+    await setChatState(other, "read");
   } catch {
     delete lastReadStamp[other];
   }
@@ -586,7 +582,7 @@ async function deleteMine(m: ChatMessage) {
   if (!window.confirm(tx("panel.messages.deleteConfirm"))) return;
   const wasLast = messages.value[messages.value.length - 1]?.id === m.id;
   try {
-    await thread.remove(m, wasLast, tx("panel.messages.deletedPreview"));
+    await thread.remove(m);
     if (wasLast) void refreshChatConversations(me);
     flash(tx("panel.messages.deleted"));
   } catch {
@@ -595,7 +591,7 @@ async function deleteMine(m: ChatMessage) {
 }
 
 async function reportChat() {
-  const fs = firestore();
+  const fs = $db;
   const me = meUid.value;
   const other = activeUid.value;
   if (!fs || !me || !other) return;

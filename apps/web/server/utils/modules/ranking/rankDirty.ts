@@ -1,4 +1,4 @@
-import { adminConfig, fsCommit, type AdminConfig, type WriteOp } from "../../infra/firestoreAdmin";
+import { docCommit, type WriteOp } from "../../infra/docStore";
 
 /**
  * "Puanı yeniden hesaplanmalı" işareti — rank-recompute cron'u bu oyuncuyu
@@ -23,9 +23,9 @@ export function rankDirtyOp(uid: string, reason: RankDirtyReason, now = Date.now
 export async function markRankDirty(
   uid: string,
   reason: RankDirtyReason,
-  cfg: AdminConfig = adminConfig()
+  
 ) {
-  await fsCommit([rankDirtyOp(uid, reason)], cfg).catch((e) =>
+  await docCommit([rankDirtyOp(uid, reason)]).catch((e) =>
     console.warn("[rank] dirty mark failed", reason, String(e?.message || e).slice(0, 120))
   );
 }

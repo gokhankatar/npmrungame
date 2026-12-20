@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { addListGame, getListDocs } from "~/utils/games/listStore";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { resolveGameCardImage } from "~/composables/data/handleData";
@@ -32,7 +32,7 @@ const emit = defineEmits<{
   added: [];
 }>();
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
 const { friends, loading: friendsLoading, refresh: refreshFriends } =
@@ -166,14 +166,14 @@ function toPayload(g: Record<string, any>, friendUid: string) {
 }
 
 async function persistOne(item: FriendGame) {
-  if (!uid.value || !$firestore) return false;
+  if (!uid.value || !$db) return false;
   if (matchesMine(item.game) || dismissed.value.has(item.key)) {
     removeSuggestion(item.key);
     return true;
   }
-  await addListGame($firestore, uid.value, "upcoming_games", toPayload(item.game, item.friendUid)
+  await addListGame(uid.value, "upcoming_games", toPayload(item.game, item.friendUid)
   );
-  await logPanelActivity($firestore, uid.value, {
+  await logPanelActivity($db, uid.value, {
     type: "radar_add",
     title: "Radara eklendi",
     gameName: item.game.name,
@@ -238,9 +238,9 @@ function showPanel() {
 }
 
 async function loadFriendRadar(friendUid: string) {
-  if (!$firestore) return [] as Record<string, any>[];
+  if (!$db) return [] as Record<string, any>[];
   try {
-    const snap = await getListDocs($firestore, friendUid, "upcoming_games", 24);
+    const snap = await getListDocs(friendUid, "upcoming_games", 24);
     return snap.docs.map((d) => ({
       firestoreId: d.id,
       ...d.data(),
@@ -251,7 +251,7 @@ async function loadFriendRadar(friendUid: string) {
 }
 
 async function loadSuggestions() {
-  if (!uid.value || !$firestore || loading.value) return;
+  if (!uid.value || !$db || loading.value) return;
   loading.value = true;
   errorMsg.value = "";
   loadDismissed(uid.value);

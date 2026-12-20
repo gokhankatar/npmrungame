@@ -150,9 +150,22 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - [x] Geçiş yapıldı (20 Aralık 2026, 20:46, 42 sn, sürüm 7.9.0): 5 sohbet, 91 mesaj, 0 fark. Kurallar yapıştırıldıktan sonra yeni yedekle tekrar karşılaştırıldı, eski tarafta kalan mesaj yok. İzlenen yol: sürümü ve Caddyfile'ı yükle → `.env`'de `CHAT_BACKEND=closed` → yedek → `run.js chat <yedek> <anahtar> --yaz` → `api` → `firestore.rules`'ta `conversations` ve `chat_archive` yazması kapanır → açık kalmış eski sayfalardan yazılan kaldıysa yeni yedekle bir kez daha `--yaz`
    - [ ] Geçiş oturunca: `firestore.rules`'ta okuma da kapanır, `chatStore.ts` içindeki Firestore yolu silinir
 
-7. Bildirimler ve arkadaşlar (**sıradaki iş**)
-   - [ ] `social` ve `notifications` PostgreSQL'e; yazan yerler (tarayıcı, rozet ve oyuna girdi cron'ları) api üzerinden
-   - [ ] Yeni bildirim WebSocket ile anında düşer: zil ve masaüstü köprüsü (`useDesktopBridge.ts`, şimdilik dakikada bir Firestore'a soruyor)
+7. Firebase'den tam çıkış (**sıradaki iş: canlıya geçiş**)
+   - [x] Firestore'da kalan her şey (profiller, arkadaşlar, bildirimler, Top 9, rozetler, tarama durumları, destek, öneriler, ayarlar) tek tabloda: `docs` (`apps/api/src/modules/docs`). Kimin neyi okuyup yazacağı `docs.rules.ts`'te (eski `firestore.rules`)
+   - [x] Tarayıcı veritabanına değil siteye konuşur: `apps/web/app/data/docs.ts` → `/api/docs/*` → api. Sunucuda `server/utils/infra/docStore.ts`. `firebase` paketi ve `*_BACKEND` anahtarları kalktı
+   - [x] Giriş sistemi bizde (Aşama 4). Firebase'de açık kalan oturumlar ilk açılışta kendiliğinden bizimkine çevrilir (`app/data/legacySession.ts`)
+   - [x] "Şu an canlıda": worker 20 saniyede bir bakar (`live-watch`, 100 oyuncuya tek Steam isteği), değişince sayfalara WebSocket ile haber verir
+   - [x] Uygulama puanı (`app_ratings`) ve iki rozet; öneri ve destek sayfası bütün üyelere açık
+   - [x] Yerelde denendi: giriş, şifre yenileme, cihazlar, tüm cihazlardan çıkış, arkadaşlık, sohbet, rozet, izinsiz istekler, 5 sayfa mobil
+   - [ ] **Geçişten önce Gökhan:** (a) servis hesabına "Firebase Authentication Admin" rolü (şifre özetleri okunabilsin, kimse şifre yenilemesin), (b) Google giriş ayarına dönüş adresi `https://www.npmrungame.com/api/auth/google/callback`
+   - [ ] **Geçiş:** kısa kapanış → yedek → `run.js docs` + `run.js accounts` → 0 fark → yeni sürüm. `api.env`'e yeni `AUTH_SECRET`; `docker/compose.prod.yml` sunucuya. Geri dönüş: `npmrungame-web:onceki`
+   - [ ] **Geçişten sonra:** Firestore kuralları salt okunur; birkaç hafta sonra Firebase ve `legacySession.ts` kapanır
+
+   Aşağıdaki "geçiş oturunca" maddelerinin kod kısmı bu adımla bitti; geriye Firebase'deki eski kopyaların silinmesi kalıyor (Gökhan onayıyla).
+
+   Eski plan:
+   - [x] `social` ve `notifications` PostgreSQL'e; yazan yerler (tarayıcı, rozet ve oyuna girdi cron'ları) api üzerinden
+   - [x] Yeni bildirim WebSocket ile anında düşer: zil ve masaüstü köprüsü (`useDesktopBridge.ts`, şimdilik dakikada bir Firestore'a soruyor)
    - [ ] Mesajlardaki yöntemle geçiş: kapalı → yedek → aktar → 0 fark → api (onay alarak)
 
 8. Canlı oyun bilgisi
@@ -170,8 +183,8 @@ Tarama sıklığı (Steam kotası 100.000 istek/gün; 1.000 oyuncuyu 5 dakikada 
 
 ## Aşama 4 — Giriş sistemi ve kapanış
 
-- [ ] Argon2id, httpOnly çerez + yenilenen oturum, deneme sınırı, tüm cihazlardan çıkış; **hesap sayfasında "Giriş yapılan cihazlar"** (cihaz, tarayıcı, son görülme, bu cihaz; tek tek ya da hepsinden çıkış, anında geçerli); şifre kuralı (`passwordPolicy.ts`) sunucuda zorunlu
-- [ ] E-posta ve Google girişini taşı. Firebase parola özetleri dışa aktarılıp doğrulanabiliyor; kimse parola yenilemesin
+- [x] Argon2id, httpOnly çerez + yenilenen oturum, deneme sınırı, tüm cihazlardan çıkış; **hesap sayfasında "Giriş yapılan cihazlar"** (cihaz, tarayıcı, son görülme, bu cihaz; tek tek ya da hepsinden çıkış, anında geçerli); şifre kuralı (`passwordPolicy.ts`) sunucuda zorunlu
+- [x] E-posta ve Google girişini taşı (kod hazır, canlı geçiş 7. adımda). Firebase parola özetleri dışa aktarılıp doğrulanabiliyor; kimse parola yenilemesin
 - [ ] Firestore'u salt okunur yap, birkaç hafta sonra kapat
 - [ ] Yedek sunucuda 1.000 kullanıcılık yük testi → **reklam bundan sonra**
 
@@ -183,6 +196,6 @@ docker compose -f docker/compose.yml up -d --build
 
 http://localhost:4100 açılır. `docker compose -f docker/compose.yml down` durdurur.
 
-`.env` **canlı** Firestore'a bağlıdır: sayfada yaptığın değişiklik canlıya yazılır, `/api/cron/*` uçları çağrılmaz.
+Veri yerel PostgreSQL'dedir, canlıya yazılmaz. `.env` yalnızca dış hizmetlerin (Steam, IGDB, posta) anahtarlarını verir. Posta denemesinde `SMTP_URL` ver, yoksa gerçek adrese gider.
 
 `apps/web/nuxt.config.ts` → `runtimeConfig`'e yeni anahtar eklenirse `apps/web/start.mjs` listesine de eklenir.

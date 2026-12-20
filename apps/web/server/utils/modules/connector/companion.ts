@@ -1,16 +1,14 @@
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import {
-  adminConfig,
-  fsCommit,
-  fsCommitChunked,
-  fsGet,
-  fsGetMeta,
-  fsList,
-  fsQueryEq,
-  FirestoreError,
-  type AdminConfig,
+  docCommit,
+  docCommitChunked,
+  docGet,
+  docGetMeta,
+  docList,
+  docQueryEq,
+  DocError,
   type WriteOp,
-} from "../../infra/firestoreAdmin";
+} from "../../infra/docStore";
 import { buildSnapshotFromIngest } from "../../../../shared/platforms/ingest";
 import type { Platform, ProviderGame, Snapshot } from "../../../../shared/platforms/types";
 import { cacheDel, cacheKeys } from "../../infra/cache";
@@ -52,9 +50,9 @@ function newCode() {
   return Array.from(b, (x) => ALPHABET[x % ALPHABET.length]).join("");
 }
 
-export async function createPairCode(uid: string, platform: Platform, cfg: AdminConfig = adminConfig(), now = Date.now()) {
+export async function createPairCode(uid: string, platform: Platform, now = Date.now()) {
   const code = newCode();
-  await fsCommit(
+  await docCommit(
     [
       {
         type: "set",
@@ -62,8 +60,7 @@ export async function createPairCode(uid: string, platform: Platform, cfg: Admin
         mustNotExist: true,
         data: { uid, platform, createdAtMs: now, expiresAtMs: now + PAIR_TTL_MS },
       },
-    ],
-    cfg
+    ]
   );
   return { code, expiresAtMs: now + PAIR_TTL_MS };
 }
@@ -72,29 +69,28 @@ export async function createPairCode(uid: string, platform: Platform, cfg: Admin
 export async function redeemPairCode(
   code: string,
   deviceName: string,
-  cfg: AdminConfig = adminConfig(),
   now = Date.now()
 ) {
   const clean = String(code || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
   if (clean.length !== 8) throw new CompanionError(400, "bad_code");
   const pairPath = `${PAIRS}/${sha256(clean)}`;
-  const pair = await fsGet(pairPath, cfg);
+  const pair = await docGet(pairPath);
   if (!pair) throw new CompanionError(404, "pair_not_found");
   if (Number(pair.expiresAtMs) < now) {
-    await fsCommit([{ type: "delete", path: pairPath }], cfg).catch(() => {});
+    await docCommit([{ type: "delete", path: pairPath }]).catch(() => {});
     throw new CompanionError(410, "pair_expired");
   }
   try {
-    await fsCommit([{ type: "delete", path: pairPath, mustExist: true }], cfg);
+    await docCommit([{ type: "delete", path: pairPath, mustExist: true }]);
   } catch (e) {
-    if (e instanceof FirestoreError) throw new CompanionError(409, "pair_already_used");
+    if (e instanceof DocError) throw new CompanionError(409, "pair_already_used");
     throw e;
   }
   const uid = String(pair.uid);
   const platform = pair.platform as Platform;
   const deviceId = `${uid}_${randomBytes(6).toString("hex")}`;
   const secret = randomBytes(32).toString("base64url");
-  await fsCommit(
+  await docCommit(
     [
       {
         type: "set",
@@ -111,8 +107,7 @@ export async function redeemPairCode(
           lastSyncAtMs: 0,
         },
       },
-    ],
-    cfg
+    ]
   );
   return { deviceId, token: `${deviceId}.${secret}`, platform };
 }
@@ -125,14 +120,14 @@ export interface Device {
   lastSyncAtMs: number;
 }
 
-export async function authenticateDevice(authHeader: string, cfg: AdminConfig = adminConfig()): Promise<Device> {
+export async function authenticateDevice(authHeader: string, ): Promise<Device> {
   const token = authHeader.startsWith("Bearer ") ? authHeader.slice(7).trim() : "";
   const dot = token.lastIndexOf(".");
   if (dot < 1) throw new CompanionError(401, "bad_token");
   const id = token.slice(0, dot);
   const secret = token.slice(dot + 1);
   if (!/^[A-Za-z0-9]{6,40}_[0-9a-f]{12}$/.test(id)) throw new CompanionError(401, "bad_token");
-  const d = await fsGet(`${DEVICES}/${id}`, cfg);
+  const d = await docGet(`${DEVICES}/${id}`);
   if (!d || !d.tokenHash) throw new CompanionError(401, "revoked_or_unknown");
   const a = Buffer.from(String(d.tokenHash), "hex");
   const b = Buffer.from(sha256(secret), "hex");
@@ -140,14 +135,14 @@ export async function authenticateDevice(authHeader: string, cfg: AdminConfig = 
   return { id, uid: String(d.uid), platform: d.platform as Platform, name: String(d.name || ""), lastSyncAtMs: Number(d.lastSyncAtMs || 0) };
 }
 
-export async function revokeDevice(uid: string, deviceId: string, cfg: AdminConfig = adminConfig()) {
-  const d = await fsGet(`${DEVICES}/${deviceId}`, cfg);
+export async function revokeDevice(uid: string, deviceId: string, ) {
+  const d = await docGet(`${DEVICES}/${deviceId}`);
   if (!d || d.uid !== uid) throw new CompanionError(404, "device_not_found");
-  await fsCommit([{ type: "delete", path: `${DEVICES}/${deviceId}`, mustExist: true }], cfg);
+  await docCommit([{ type: "delete", path: `${DEVICES}/${deviceId}`, mustExist: true }]);
 }
 
-export async function listDevices(uid: string, platform: Platform, cfg: AdminConfig = adminConfig()) {
-  const rows = await fsQueryEq(DEVICES, "uid", uid, cfg);
+export async function listDevices(uid: string, platform: Platform, ) {
+  const rows = await docQueryEq(DEVICES, "uid", uid);
   return rows
     .filter((r) => r.data.platform === platform)
     .map((r) => ({
@@ -182,7 +177,6 @@ export async function publishSnapshot(
   device: Device,
   snapshot: Snapshot<ProviderGame>,
   syncId: string,
-  cfg: AdminConfig = adminConfig(),
   now = Date.now()
 ): Promise<PublishResult> {
   const { uid, platform } = device;
@@ -190,11 +184,11 @@ export async function publishSnapshot(
   if (!snapshot.complete) throw new CompanionError(422, "incomplete_snapshot");
 
   // Silinmiş hesap için yazılmaz
-  const user = await fsGet(`registered_users/${uid}`, cfg);
+  const user = await docGet(`registered_users/${uid}`);
   if (!user) throw new CompanionError(403, "account_missing");
 
   const connPath = `${CONNECTIONS}/${connectionId(uid, platform)}`;
-  const conn = await fsGetMeta(connPath, cfg);
+  const conn = await docGetMeta(connPath);
   if (conn?.data.publishedSyncId === syncId) {
     return { idempotent: true, count: Number(conn.data.count || 0), syncId };
   }
@@ -241,22 +235,22 @@ export async function publishSnapshot(
     },
   }));
   // başarım listeleri belge boyutunu artırır: küçük gruplar
-  await fsCommitChunked(ops, 60, cfg);
+  await docCommitChunked(ops, 60);
 
   // Cihaz hâlâ geçerli mi? (senkron sırasında bağlantı kesilirse yayımlama)
-  const stillThere = await fsGet(`${DEVICES}/${device.id}`, cfg);
+  const stillThere = await docGet(`${DEVICES}/${device.id}`);
   if (!stillThere) {
-    await cleanup(uid, platform, null, syncId, cfg);
+    await cleanup(uid, platform, null, syncId);
     throw new CompanionError(401, "revoked_during_sync");
   }
 
   try {
-    await fsCommit(
+    await docCommit(
       [
         {
           type: "set",
           path: connPath,
-          ...(conn ? { ifUpdateTime: conn.updateTime } : { mustNotExist: true }),
+          ...(conn ? { ifRev: conn.rev } : { mustNotExist: true }),
           data: {
             uid,
             platform,
@@ -275,26 +269,24 @@ export async function publishSnapshot(
             generation: Number(conn?.data.generation || 0) + 1,
           },
         },
-      ],
-      cfg
+      ]
     );
   } catch (e) {
     // eşzamanlı başka bir yayın kazandı: kendi yarım yazımımızı temizle, yayımlama
-    await cleanup(uid, platform, null, syncId, cfg);
-    if (e instanceof FirestoreError) throw new CompanionError(409, "concurrent_sync");
+    await cleanup(uid, platform, null, syncId);
+    if (e instanceof DocError) throw new CompanionError(409, "concurrent_sync");
     throw e;
   }
 
-  await fsCommit(
-    [{ type: "set", path: `${DEVICES}/${device.id}`, data: { ...(stillThere as any), lastSeenAtMs: now, lastSyncAtMs: now } }],
-    cfg
+  await docCommit(
+    [{ type: "set", path: `${DEVICES}/${device.id}`, data: { ...(stillThere as any), lastSeenAtMs: now, lastSyncAtMs: now } }]
   ).catch(() => {});
-  await cleanup(uid, platform, syncId, null, cfg).catch(() => {});
+  await cleanup(uid, platform, syncId, null).catch(() => {});
   // Oynama süresi / başarım değişmiş olabilir → sıralama puanı kısa sürede yenilensin
-  await markRankDirty(uid, "companion_sync", cfg);
+  await markRankDirty(uid, "companion_sync");
   if (platform === "epic") {
     // Akış yazımı senkronu bozmamalı: hata olursa yalnız loglanır
-    await publishEpicFeed(uid, snapshot.records, cfg, now).catch((e) =>
+    await publishEpicFeed(uid, snapshot.records, now).catch((e) =>
       console.warn("[companion] epic feed publish failed", uid, e?.message || e)
     );
   }
@@ -339,7 +331,6 @@ export function epicFeedRows(records: ProviderGame[], now = Date.now()): AchRow[
 async function publishEpicFeed(
   uid: string,
   records: ProviderGame[],
-  cfg: AdminConfig,
   now: number
 ) {
   const rows = epicFeedRows(records, now);
@@ -347,12 +338,12 @@ async function publishEpicFeed(
   const path = `registered_users/${uid}`;
   // Cron aynı anda yazabilir: iyimser kilit, çakışmada bir kez yeniden dene
   for (let attempt = 0; attempt < 2; attempt++) {
-    const meta = await fsGetMeta(path, cfg);
+    const meta = await docGetMeta(path);
     if (!meta) return;
     const merged = mergeAchievements(existingAchievements(meta.data), rows, now);
     if (!merged.changed) return;
     try {
-      await fsCommit(
+      await docCommit(
         [
           {
             type: "set",
@@ -361,16 +352,15 @@ async function publishEpicFeed(
               recentAchievements: merged.list,
               lastAchievement: merged.list[0] ?? null,
             },
-            updateMask: ["recentAchievements", "lastAchievement"],
-            ifUpdateTime: meta.updateTime,
+            mask: ["recentAchievements", "lastAchievement"],
+            ifRev: meta.rev,
           },
-        ],
-        cfg
+        ]
       );
       if (merged.added > 0) await cacheDel(cacheKeys.discoverHome()).catch(() => {});
       return;
     } catch (e) {
-      if (!(e instanceof FirestoreError) || attempt === 1) throw e;
+      if (!(e instanceof DocError) || attempt === 1) throw e;
     }
   }
 }
@@ -379,38 +369,35 @@ async function publishEpicFeed(
  * keep=syncId → o syncId DIŞINDAKİ companion belgelerini sil
  * only=syncId → yalnızca o syncId'li belgeleri sil
  */
-async function cleanup(uid: string, platform: Platform, keep: string | null, only: string | null, cfg: AdminConfig) {
-  const docs = await fsList(`${GAMES_ROOT}/${uid}/${platform}`, ["syncId", "source"], cfg);
+async function cleanup(uid: string, platform: Platform, keep: string | null, only: string | null, ) {
+  const docs = await docList(`${GAMES_ROOT}/${uid}/${platform}`, ["syncId", "source"]);
   const ids = docs
     .filter((d) => d.data.source === "companion_sync")
     .filter((d) => (keep ? d.data.syncId !== keep : only ? d.data.syncId === only : false))
     .map((d) => d.id);
-  await fsCommitChunked(
+  await docCommitChunked(
     ids.map((id) => ({ type: "delete", path: `${GAMES_ROOT}/${uid}/${platform}/${id}` }) as WriteOp),
-    400,
-    cfg
+    400
   );
 }
 
 /** Bağlantı kesilirken: o platformun companion verisini ve bağlantıyı temizle */
-export async function disconnectPlatform(uid: string, platform: Platform, cfg: AdminConfig = adminConfig()) {
-  const devices = await listDevices(uid, platform, cfg);
-  await fsCommitChunked(devices.map((d) => ({ type: "delete", path: `${DEVICES}/${d.id}` }) as WriteOp), 400, cfg);
-  const docs = await fsList(`${GAMES_ROOT}/${uid}/${platform}`, ["source"], cfg);
-  await fsCommitChunked(
+export async function disconnectPlatform(uid: string, platform: Platform, ) {
+  const devices = await listDevices(uid, platform);
+  await docCommitChunked(devices.map((d) => ({ type: "delete", path: `${DEVICES}/${d.id}` }) as WriteOp), 400);
+  const docs = await docList(`${GAMES_ROOT}/${uid}/${platform}`, ["source"]);
+  await docCommitChunked(
     docs
       .filter((d) => d.data.source === "companion_sync")
       .map((d) => ({ type: "delete", path: `${GAMES_ROOT}/${uid}/${platform}/${d.id}` }) as WriteOp),
-    400,
-    cfg
+    400
   );
-  await fsCommit(
+  await docCommit(
     [
       { type: "delete", path: `${CONNECTIONS}/${connectionId(uid, platform)}` },
       // Senkron günlüğü (companionSyncLog.SYNC_LOGS) — bağlantıyla birlikte gider
       { type: "delete", path: `companion_sync_logs/${connectionId(uid, platform)}` },
-    ],
-    cfg
+    ]
   );
 }
 
@@ -419,11 +406,10 @@ export async function ingest(
   device: Device,
   body: unknown,
   syncId: string,
-  cfg: AdminConfig = adminConfig(),
   now = Date.now()
 ) {
   if (!/^[A-Za-z0-9_-]{8,80}$/.test(syncId)) throw new CompanionError(400, "bad_idempotency_key");
   const r = buildSnapshotFromIngest(device.platform, body, new Date(now).toISOString());
   if (!r.ok) throw new CompanionError(422, r.error);
-  return publishSnapshot(device, r.snapshot, syncId, cfg, now);
+  return publishSnapshot(device, r.snapshot, syncId, now);
 }

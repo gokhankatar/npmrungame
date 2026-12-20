@@ -1,4 +1,4 @@
-import { writeBatch, doc, type Firestore } from "firebase/firestore";
+import { writeBatch, doc, type Db } from "~/data/docs";
 
 export function useAdminBulkDelete(
   getItemId: (item: any) => string = (item) => item.firestoreId
@@ -68,7 +68,7 @@ export function useAdminBulkDelete(
 }
 
 export async function batchDeleteFromFirestore(
-  firestore: Firestore,
+  db: Db,
   collectionName: string,
   ids: string[]
 ) {
@@ -77,9 +77,9 @@ export async function batchDeleteFromFirestore(
 
   const chunkSize = 500;
   for (let i = 0; i < uniqueIds.length; i += chunkSize) {
-    const batch = writeBatch(firestore);
+    const batch = writeBatch(db);
     uniqueIds.slice(i, i + chunkSize).forEach((id) => {
-      batch.delete(doc(firestore, collectionName, id));
+      batch.delete(doc(db, collectionName, id));
     });
     await batch.commit();
   }

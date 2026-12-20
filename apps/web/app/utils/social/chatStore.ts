@@ -1,44 +1,14 @@
-/**
- * Mesajların tek giriş noktası. NUXT_PUBLIC_CHAT_BACKEND seçer: "firestore" eski sistem,
- * "api" yeni sistem (PostgreSQL + WebSocket), "closed" veri kopyalanırken kısa bakım (okunur, yazılmaz).
- * Geçiş oturunca Firestore yolu silinir.
- */
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  where,
-  type Firestore,
-} from "firebase/firestore";
+/** Mesajların tek giriş noktası: yazma /api/chat, anlık haber WebSocket */
 import { liveReady, onLive, sendLive } from "~/utils/live/liveSocket";
-import { CHAT_THREAD_LIMIT, chatConversationId, type ChatConversation, type ChatMessage } from "~/utils/social/chat";
+import type { ChatConversation, ChatMessage } from "~/utils/social/chat";
 
 /** Canlı bağlantı yokken açık sohbet bu aralıkla yoklanır */
 const POLL_MS = 5_000;
 
-let mode = "firestore";
 let token: () => Promise<string | null> = async () => null;
-let fs: () => Firestore = () => {
-  throw new Error("chatStore kurulmadı");
-};
-/** Uygulama açılırken bir kez (plugins/chat.client.ts) */
-export function setupChatStore(o: { mode: string; token: typeof token; firestore: typeof fs }) {
-  mode = o.mode;
+/** Uygulama açılırken bir kez (plugins/1.session.client.ts) */
+export function setupChatStore(o: { token: typeof token }) {
   token = o.token;
-  fs = o.firestore;
-}
-export const chatOnApi = () => mode === "api";
-function assertOpen() {
-  if (mode === "closed") throw new Error("Mesajlar birkaç dakikalığına bakımda.");
 }
 
 async function api<T>(path: string, method: "GET" | "POST" | "DELETE" = "GET", body?: Record<string, unknown>): Promise<T> {
@@ -53,59 +23,11 @@ async function api<T>(path: string, method: "GET" | "POST" | "DELETE" = "GET", b
 }
 const at = (other: string) => `/${encodeURIComponent(other)}`;
 
-// ---- sohbet listesi
-type Archive = { archivedAtMs: number; clearedAtMs: number };
-/** Eski sistemde arşiv bilgisi ayrı durur; sayfa başına bir kez okunur, sonra burada güncellenir */
-let archive: { me: string; rows: Map<string, Archive> } | null = null;
-async function archiveOf(me: string) {
-  if (archive?.me === me) return archive.rows;
-  const snap = await getDocs(collection(fs(), "registered_users", me, "chat_archive"));
-  const rows = new Map(
-    snap.docs.map((d) => [d.id, { archivedAtMs: Number(d.data().archivedAtMs || 0), clearedAtMs: Number(d.data().clearedAtMs || 0) }])
-  );
-  archive = { me, rows };
-  return rows;
-}
-
-export async function fetchConversations(me: string): Promise<ChatConversation[]> {
-  if (chatOnApi()) return api<ChatConversation[]>("");
-  const [snap, arch] = await Promise.all([
-    getDocs(query(collection(fs(), "conversations"), where("participants", "array-contains", me))),
-    archiveOf(me).catch(() => new Map<string, Archive>()),
-  ]);
-  const rows = snap.docs.flatMap((d): ChatConversation[] => {
-    const data = d.data();
-    const otherUid = (Array.isArray(data.participants) ? (data.participants as string[]) : []).find((p) => p !== me);
-    if (!otherUid) return [];
-    const lastAtMs = Number(data.lastAtMs || 0);
-    const lastFrom = String(data.lastFrom || "");
-    return [
-      {
-        id: d.id,
-        otherUid,
-        lastText: String(data.lastText || ""),
-        lastFrom,
-        lastAtMs,
-        unread: !!lastFrom && lastFrom !== me && lastAtMs > Number(data.readAt?.[me] || 0),
-        ...(arch.get(otherUid) ?? { archivedAtMs: 0, clearedAtMs: 0 }),
-      },
-    ];
-  });
-  return rows.sort((a, b) => b.lastAtMs - a.lastAtMs);
-}
+export const fetchConversations = () => api<ChatConversation[]>("");
 
 /** read: okundu · archive/unarchive: yalnızca bende · clear: geçmiş yalnızca bende gizlenir */
-export async function setChatState(me: string, other: string, action: "read" | "archive" | "unarchive" | "clear", lastAtMs = 0): Promise<void> {
-  if (chatOnApi()) return void (await api(`${at(other)}/state`, "POST", { action }));
-  assertOpen();
-  if (action === "read") {
-    return updateDoc(doc(fs(), "conversations", chatConversationId(me, other)), { [`readAt.${me}`]: Date.now() });
-  }
-  const now = Math.max(Date.now(), lastAtMs);
-  const patch = action === "clear" ? { clearedAtMs: now, archivedAtMs: 0 } : { archivedAtMs: action === "archive" ? now : 0 };
-  await setDoc(doc(fs(), "registered_users", me, "chat_archive", other), patch, { merge: true });
-  const rows = await archiveOf(me);
-  rows.set(other, { ...(rows.get(other) ?? { archivedAtMs: 0, clearedAtMs: 0 }), ...patch });
+export async function setChatState(other: string, action: "read" | "archive" | "unarchive" | "clear"): Promise<void> {
+  await api(`${at(other)}/state`, "POST", { action });
 }
 
 // ---- açık sohbet
@@ -119,15 +41,12 @@ type ThreadEvents = {
 };
 export type ChatThread = {
   send: (text: string) => Promise<void>;
-  remove: (m: ChatMessage, wasLast: boolean, deletedPreview: string) => Promise<void>;
+  remove: (m: ChatMessage) => Promise<void>;
   typing: () => void;
   stop: () => void;
 };
 
-export const openThread = (me: string, other: string, on: ThreadEvents): ChatThread =>
-  chatOnApi() ? apiThread(me, other, on) : firestoreThread(me, other, on);
-
-function apiThread(me: string, other: string, on: ThreadEvents): ChatThread {
+export function openThread(me: string, other: string, on: ThreadEvents): ChatThread {
   let saved: ChatMessage[] = [];
   let pending: ChatMessage[] = [];
   let loaded = false;
@@ -226,91 +145,6 @@ function apiThread(me: string, other: string, on: ThreadEvents): ChatThread {
       stopped = true;
       clearInterval(timer);
       offs.forEach((off) => off());
-    },
-  };
-}
-
-function firestoreThread(me: string, other: string, on: ThreadEvents): ChatThread {
-  const conv = doc(fs(), "conversations", chatConversationId(me, other));
-  let stopped = false;
-  let failed = false;
-  let count = 0;
-  let offMessages = () => {};
-  let offConv: (() => void) | null = null;
-  let retry: ReturnType<typeof setTimeout> | undefined;
-
-  /** Konuşma belgesi ilk mesajdan sonra oluşur; yoksa kural reddeder → kısa aralıkla yeniden dene */
-  function watchConv() {
-    if (offConv || stopped) return;
-    offConv = onSnapshot(
-      conv,
-      (snap) => on.onPeerRead(Number(snap.data()?.readAt?.[other] || 0) || 0),
-      () => {
-        offConv?.();
-        offConv = null;
-        clearTimeout(retry);
-        retry = setTimeout(() => count && watchConv(), 2500);
-      }
-    );
-  }
-  function watchMessages() {
-    failed = false;
-    offMessages = onSnapshot(
-      query(collection(conv, "messages"), orderBy("createdAtMs", "desc"), limit(CHAT_THREAD_LIMIT)),
-      (snap) => {
-        const list = snap.docs.map((d): ChatMessage => {
-          const data = d.data({ serverTimestamps: "estimate" });
-          return {
-            id: d.id,
-            from: String(data.from || ""),
-            text: String(data.text || ""),
-            createdAtMs: Number(data.createdAtMs || 0),
-            pending: d.metadata.hasPendingWrites,
-          };
-        });
-        count = list.length;
-        on.onMessages(list.reverse());
-        if (count) watchConv();
-      },
-      (e) => {
-        failed = true;
-        on.onError(e);
-      }
-    );
-  }
-  watchMessages();
-
-  return {
-    async send(text) {
-      assertOpen();
-      const now = Date.now();
-      await setDoc(
-        conv,
-        {
-          participants: [me, other].sort(),
-          lastText: text.slice(0, 140),
-          lastFrom: me,
-          lastAtMs: now,
-          updatedAt: serverTimestamp(),
-          readAt: { [me]: now },
-        },
-        { merge: true }
-      );
-      await addDoc(collection(conv, "messages"), { from: me, text, createdAt: serverTimestamp(), createdAtMs: now });
-      if (failed && !stopped) watchMessages();
-    },
-    async remove(m, wasLast, deletedPreview) {
-      assertOpen();
-      await deleteDoc(doc(conv, "messages", m.id));
-      // Silinen son mesajsa listedeki önizleme de güncellensin (son mesaj zaten benim)
-      if (wasLast) await updateDoc(conv, { lastText: deletedPreview, lastFrom: me }).catch(() => {});
-    },
-    typing() {},
-    stop() {
-      stopped = true;
-      clearTimeout(retry);
-      offConv?.();
-      offMessages();
     },
   };
 }

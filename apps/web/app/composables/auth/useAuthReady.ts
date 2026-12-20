@@ -1,5 +1,5 @@
 /**
- * Firebase onAuthStateChanged ilk kez tetiklenene kadar bekler.
+ * Oturum belli olana ve profil okunana kadar bekler.
  * Middleware / entry gate için.
  */
 export function useAuthReady() {

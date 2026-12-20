@@ -1,12 +1,10 @@
 import type { Platform } from "../../../../shared/platforms/types";
 import { connectionId } from "./companion";
 import {
-  adminConfig,
-  FirestoreError,
-  fsCommit,
-  fsGetMeta,
-  type AdminConfig,
-} from "../../infra/firestoreAdmin";
+  DocError,
+  docCommit,
+  docGetMeta,
+  } from "../../infra/docStore";
 
 /**
  * Connector senkron günlüğü — kullanıcı "Senkronizasyonlar" sayfasında görür.
@@ -75,16 +73,15 @@ export function freshLogEntries(entries: unknown, now = Date.now()): SyncLogEntr
 }
 
 /** Günlüğü okur; süresi dolmuş olay varsa belgeden de siler (araya yeni yazım girerse dokunmaz) */
-export async function readSyncLog(uid: string, platform: Platform, cfg: AdminConfig = adminConfig()) {
+export async function readSyncLog(uid: string, platform: Platform, ) {
   const path = syncLogPath(uid, platform);
-  const meta = await fsGetMeta(path, cfg);
+  const meta = await docGetMeta(path);
   if (!meta) return null;
   const doc = meta.data as Partial<SyncLogDoc>;
   const entries = freshLogEntries(doc.entries);
   if (entries.length < (doc.entries?.length || 0)) {
-    await fsCommit(
-      [{ type: "set", path, data: { entries }, updateMask: ["entries"], ifUpdateTime: meta.updateTime }],
-      cfg
+    await docCommit(
+      [{ type: "set", path, data: { entries }, mask: ["entries"], ifRev: meta.rev }]
     ).catch(() => {});
   }
   return { ...doc, entries };
@@ -94,7 +91,7 @@ export async function appendSyncLog(
   uid: string,
   platform: Platform,
   entry: Omit<SyncLogEntry, "atMs"> & { atMs?: number },
-  cfg: AdminConfig = adminConfig()
+  
 ) {
   const path = syncLogPath(uid, platform);
   const row: SyncLogEntry = {
@@ -107,7 +104,7 @@ export async function appendSyncLog(
   };
   // Aynı anda iki yazım olabilir (gönderim + kontrol): iyimser kilit, bir kez yeniden dene
   for (let attempt = 0; attempt < 2; attempt++) {
-    const meta = await fsGetMeta(path, cfg);
+    const meta = await docGetMeta(path);
     const prev = (meta?.data?.entries as SyncLogEntry[] | undefined) || [];
     const entries = freshLogEntries([row, ...prev]);
     const doc: SyncLogDoc = {
@@ -119,20 +116,19 @@ export async function appendSyncLog(
       entries,
     };
     try {
-      await fsCommit(
+      await docCommit(
         [
           {
             type: "set",
             path,
             data: doc,
-            ...(meta ? { ifUpdateTime: meta.updateTime } : { mustNotExist: true }),
+            ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
           },
-        ],
-        cfg
+        ]
       );
       return;
     } catch (e) {
-      if (!(e instanceof FirestoreError) || attempt === 1) throw e;
+      if (!(e instanceof DocError) || attempt === 1) throw e;
     }
   }
 }
@@ -142,9 +138,9 @@ export function appendSyncLogSafe(
   uid: string,
   platform: Platform,
   entry: Omit<SyncLogEntry, "atMs"> & { atMs?: number },
-  cfg?: AdminConfig
+  
 ) {
-  return appendSyncLog(uid, platform, entry, cfg).catch((e) =>
+  return appendSyncLog(uid, platform, entry).catch((e) =>
     console.warn("[companion] sync log write failed", platform, String(e?.message || e).slice(0, 120))
   );
 }

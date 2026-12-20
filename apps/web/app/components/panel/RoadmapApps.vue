@@ -1,12 +1,12 @@
 <script setup lang="ts">
-/** Uygulama hedefleri: kayıtlı oyuncu sayısına göre dolan barlar. Sayı ve hedef bilerek ekrana yazılmaz. */
-import { collection, getCountFromServer } from "firebase/firestore";
+/** Uygulama hedefleri: kayıtlı oyuncu sayısına göre dolan çubuk. Sayı ve hedef bilerek ekrana yazılmaz. */
+import { collection, getCountFromServer } from "~/data/docs";
 import { APP_GOALS } from "~/utils/site/productRoadmap";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 const REFRESH_MS = 30_000;
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { tx } = useAppLocale();
 const players = ref<number | null>(null);
 const failed = ref(false);
@@ -14,11 +14,10 @@ const failed = ref(false);
 const ready = ref(false);
 let timer: ReturnType<typeof setInterval> | undefined;
 
-// Sayım sorgusu tüm kayıtlar için tek okuma ücretlenir; bu yüzden 30 sn'de bir yenilemek ucuz
 async function refresh() {
-  if (document.hidden || !$firestore) return;
+  if (document.hidden || !$db) return;
   try {
-    const snap = await getCountFromServer(collection($firestore as any, "registered_users"));
+    const snap = await getCountFromServer(collection($db as any, "registered_users"));
     players.value = snap.data().count;
     failed.value = false;
     requestAnimationFrame(() => (ready.value = true));
@@ -74,7 +73,7 @@ const goals = computed(() =>
 .ra { display: grid; gap: 0.75rem; }
 .ra h2 { margin: 0; font-size: 0.92rem; font-weight: 850; color: var(--panel-text, #e8eef7); }
 .ra__fail { margin: 0; color: var(--panel-muted, #94a3b8); font-size: 0.88rem; }
-.ra ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0.9rem; margin: 0; padding: 0; list-style: none; }
+.ra ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 0.9rem; margin: 0; padding: 0; list-style: none; }
 .ra li { --c: 14 165 233; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.1rem 1rem; padding: 1.35rem; border: 1px solid rgb(var(--c) / 0.35); border-radius: 1.25rem; background: radial-gradient(24rem 12rem at 0% 0%, rgb(var(--c) / 0.16), transparent 70%), var(--panel-card, #0c1220); }
 .ra li.ra--mobile { --c: 168 85 247; }
 .ra li[data-stage="done"] { --c: 16 185 129; }

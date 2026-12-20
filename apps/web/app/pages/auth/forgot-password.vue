@@ -7,7 +7,7 @@ definePageMeta({
 });
 
 const { tx } = useAppLocale();
-const { sendPasswordReset, pending, error } = useFirebaseAuth();
+const { sendPasswordReset, pending, error } = useAuth();
 
 const email = ref("");
 const sent = ref(false);

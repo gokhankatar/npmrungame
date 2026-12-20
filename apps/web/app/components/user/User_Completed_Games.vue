@@ -149,7 +149,7 @@ import { getFinishedMs, getGameTimestampMs, shouldMirrorToThisYearList } from "~
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { logPanelActivity } from "~/utils/panel/panelActivity";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 
@@ -228,11 +228,11 @@ watch(listSearch, () => {
 });
 
 const getGames = async () => {
-  if (!_store.user?.uid || !$firestore) return;
+  if (!_store.user?.uid || !$db) return;
 
   try {
     isLoading.value = true;
-    const gamesSnapshot = await getListDocs($firestore, _store.user.uid, "completed_games");
+    const gamesSnapshot = await getListDocs(_store.user.uid, "completed_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -255,10 +255,10 @@ const handleRowClick = (item: any) => {
 };
 
 const handleDeleteGame = async (game: any) => {
-  if (!_store.user?.uid || !$firestore || !game.firestoreId) return;
+  if (!_store.user?.uid || !$db || !game.firestoreId) return;
 
   try {
-    await removeListGame($firestore, _store.user.uid, "completed_games", game.firestoreId);
+    await removeListGame(_store.user.uid, "completed_games", game.firestoreId);
     await getGames();
   } catch (error) {
     console.error("Error deleting game:", error);
@@ -266,12 +266,12 @@ const handleDeleteGame = async (game: any) => {
 };
 
 const confirmBulkDelete = async () => {
-  if (!_store.user?.uid || !$firestore || !selectedIds.value.length) return;
+  if (!_store.user?.uid || !$db || !selectedIds.value.length) return;
 
   try {
     isBulkDeleting.value = true;
     await batchDeleteUserListGames(
-      $firestore,
+      $db,
       _store.user.uid,
       "completed_games",
       selectedIds.value

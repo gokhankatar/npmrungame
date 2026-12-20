@@ -1,4 +1,4 @@
-import { doc, getDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, updateDoc } from "~/data/docs";
 import store from "~/store/store";
 import { panelNavItems, type PanelNavItem } from "~/utils/panel/panelNav";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
@@ -61,12 +61,12 @@ function writeLocal(uid: string, v: Visits) {
 
 /**
  * En çok ziyaret edilen panel sayfaları → "Hızlı erişim".
- * Sayaç yerelde (anlık) tutulur ve hesaba (Firestore) yedeklenir; böylece
+ * Sayaç yerelde (anlık) tutulur ve hesaba (Db) yedeklenir; böylece
  * telefon / PWA / başka tarayıcıda da aynı sıra gelir.
  * Alan: registered_users/{uid}.quickAccess = { "dashboard~radar": 12, … }
  */
 export function useQuickAccess() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const _store = store();
 
   const uid = computed(() => _store.user?.uid || "");
@@ -83,7 +83,7 @@ export function useQuickAccess() {
       const visit = (item: PanelNavItem, parent?: PanelNavItem) => {
         if (item.ownerOnly && !owner) return;
         if (item.seniorAccess && !senior) return;
-        if (item.managerOnly && !manager) return;
+        if (item.memberOnly && owner) return;
         if (item.adminAccess && !admin) return;
         // Bağlantıya bağlı sayfa: hızlı erişimde gösterme (menüde koşullu)
         if (item.connectorOnly) return;
@@ -110,10 +110,10 @@ export function useQuickAccess() {
       visits.value = readLocal(id);
       loadedFor.value = id;
     }
-    if (remotePulled === id || !$firestore) return;
+    if (remotePulled === id || !$db) return;
     remotePulled = id;
     try {
-      const snap = await getDoc(doc($firestore, "registered_users", id));
+      const snap = await getDoc(doc($db, "registered_users", id));
       const remote = (snap.data() as any)?.quickAccess;
       if (remote && typeof remote === "object") {
         const merged: Visits = { ...visits.value };
@@ -136,11 +136,11 @@ export function useQuickAccess() {
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(async () => {
       const id = uid.value;
-      if (!id || !$firestore) return;
+      if (!id || !$db) return;
       const payload: Record<string, number> = {};
       for (const [p, n] of Object.entries(visits.value)) payload[enc(p)] = n;
       try {
-        await updateDoc(doc($firestore, "registered_users", id), {
+        await updateDoc(doc($db, "registered_users", id), {
           quickAccess: payload,
         });
       } catch {

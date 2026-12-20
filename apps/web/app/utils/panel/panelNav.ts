@@ -12,8 +12,8 @@ export type PanelNavItem = {
   ownerOnly?: boolean;
   /** Owner veya yönetici (manager) görür */
   adminAccess?: boolean;
-  /** Yalnızca yönetici (owner değil) */
-  managerOnly?: boolean;
+  /** Kanal sahibi dışındaki herkes */
+  memberOnly?: boolean;
   /** Owner veya üst yönetici görür */
   seniorAccess?: boolean;
   /** Yalnızca Epic / Nintendo connector bağlı kullanıcı görür */
@@ -174,6 +174,28 @@ export const panelNavItems: PanelNavItem[] = [
     ],
   },
   {
+    title: "Öneri ve destek",
+    titleKey: "panel.nav.feedback",
+    icon: "mdi-lightbulb-on-outline",
+    noQuickAccess: true,
+    children: [
+      {
+        title: "Geliştirme önerisi",
+        titleKey: "panel.nav.devSuggest",
+        to: "/dashboard/suggestions",
+        icon: "mdi-lightbulb-on-outline",
+        memberOnly: true,
+      },
+      {
+        title: "Destek talebi",
+        titleKey: "panel.nav.support",
+        to: "/dashboard/support",
+        icon: "mdi-lifebuoy",
+        memberOnly: true,
+      },
+    ],
+  },
+  {
     title: "Yönetim",
     titleKey: "panel.nav.admin",
     icon: "mdi-shield-account",
@@ -188,25 +210,11 @@ export const panelNavItems: PanelNavItem[] = [
         ownerOnly: true,
       },
       {
-        title: "Geliştirme önerisi",
-        titleKey: "panel.nav.devSuggest",
-        to: "/dashboard/suggestions",
-        icon: "mdi-lightbulb-on-outline",
-        managerOnly: true,
-      },
-      {
         title: "Geliştirme önerileri",
         titleKey: "panel.nav.devSuggestInbox",
         to: "/dashboard/suggestions",
         icon: "mdi-message-text-outline",
         ownerOnly: true,
-      },
-      {
-        title: "Destek talebi",
-        titleKey: "panel.nav.support",
-        to: "/dashboard/support",
-        icon: "mdi-lifebuoy",
-        managerOnly: true,
       },
       {
         title: "Destek kuyruğu",

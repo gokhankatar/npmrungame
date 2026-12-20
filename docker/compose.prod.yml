@@ -4,7 +4,7 @@
 #   docker compose up -d
 #   data.env (gizli; root, 0600): POSTGRES_PASSWORD ve DATABASE_URL. Sunucuda üretildi, başka yerde yok.
 #   internal.env (gizli; root, 0600): INTERNAL_API_KEY, site ile api arasındaki ortak anahtar. Sunucuda üretildi
-#   api.env (gizli; root, 0600): GEMINI_API_KEY, STEAM_WEB_API_KEY
+#   api.env (gizli; root, 0600): GEMINI_API_KEY, STEAM_WEB_API_KEY, SECRETS_KEY, AUTH_SECRET (değişirse herkesin kısa ömürlü jetonu yenilenir)
 #   Şema güncelleme: docker compose run --rm migrate   (api imajından ÖNCE)
 # Dışarıya yalnızca Caddy açık (80/443); diğerlerinin portu yok. Caddy api'nin yalnızca /ws adresini dışarıya verir.
 name: npmrungame
@@ -16,12 +16,6 @@ services:
     environment:
       REDIS_URL: redis://redis:6379
       API_URL: http://api:3001
-      # firestore (eski) | closed (veri kopyalanırken kısa bakım) | api (yeni). Sunucudaki .env'den gelir
-      QUIZ_BACKEND: ${QUIZ_BACKEND:-firestore}
-      NUXT_PUBLIC_LISTS_BACKEND: ${LISTS_BACKEND:-firestore}
-      NUXT_PUBLIC_CHAT_BACKEND: ${CHAT_BACKEND:-firestore}
-      # Telefon ve platform oturumları: firestore | both (ikisine yaz, eskiden oku) | api
-      SECRETS_BACKEND: ${SECRETS_BACKEND:-firestore}
     env_file: [./internal.env]
     secrets:
       - app_env
@@ -65,7 +59,6 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
-  # ---- Yeni altyapı. Site yalnızca QUIZ_BACKEND=api iken quiz için kullanır.
   postgres:
     image: postgres:17-alpine
     environment:

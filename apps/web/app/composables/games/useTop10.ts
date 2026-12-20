@@ -10,8 +10,8 @@ import {
   where,
   orderBy,
   limit,
-} from "firebase/firestore";
-import type { Firestore } from "firebase/firestore";
+} from "~/data/docs";
+import type { Db } from "~/data/docs";
 import { slugify } from "~/composables/core/basicFunc";
 import {
   TOP10_COLLECTION,
@@ -27,26 +27,26 @@ const buildBaseSlug = (username: string, uid: string) => {
 };
 
 export const ensureUniqueTop10Slug = async (
-  firestore: Firestore,
+  db: Db,
   slug: string,
   uid: string
 ) => {
-  const q = query(collection(firestore, TOP10_COLLECTION), where("slug", "==", slug));
+  const q = query(collection(db, TOP10_COLLECTION), where("slug", "==", slug));
   const snap = await getDocs(q);
   const conflict = snap.docs.find((d) => d.id !== uid);
   if (!conflict) return slug;
   return `${slug}-${uid.slice(0, 6)}`;
 };
 
-export const fetchUserTop10List = async (firestore: Firestore, uid: string) => {
-  const ref = doc(firestore, TOP10_COLLECTION, uid);
+export const fetchUserTop10List = async (db: Db, uid: string) => {
+  const ref = doc(db, TOP10_COLLECTION, uid);
   const snap = await getDoc(ref);
   if (!snap.exists()) return null;
   return { id: snap.id, ...snap.data() } as UserTop10List & { id: string };
 };
 
-export const fetchTop10BySlug = async (firestore: Firestore, slug: string) => {
-  const q = query(collection(firestore, TOP10_COLLECTION), where("slug", "==", slug));
+export const fetchTop10BySlug = async (db: Db, slug: string) => {
+  const q = query(collection(db, TOP10_COLLECTION), where("slug", "==", slug));
   const snap = await getDocs(q);
   if (snap.empty) return null;
   const docSnap = snap.docs[0];
@@ -54,12 +54,12 @@ export const fetchTop10BySlug = async (firestore: Firestore, slug: string) => {
 };
 
 export const fetchRecentPublicTop10Lists = async (
-  firestore: Firestore,
+  db: Db,
   max = 4
 ): Promise<UserTop10List[]> => {
   try {
     const q = query(
-      collection(firestore, TOP10_COLLECTION),
+      collection(db, TOP10_COLLECTION),
       where("isPublic", "==", true),
       orderBy("updatedAt", "desc"),
       limit(max)
@@ -67,7 +67,7 @@ export const fetchRecentPublicTop10Lists = async (
     const snap = await getDocs(q);
     return snap.docs.map((d) => ({ ...d.data() }) as UserTop10List);
   } catch {
-    const snap = await getDocs(collection(firestore, TOP10_COLLECTION));
+    const snap = await getDocs(collection(db, TOP10_COLLECTION));
     return snap.docs
       .map((d) => d.data() as UserTop10List)
       .filter((l) => l.isPublic && l.gameCount >= TOP10_MIN_SHARE)
@@ -81,7 +81,7 @@ export const fetchRecentPublicTop10Lists = async (
 };
 
 export const saveUserTop10List = async (
-  firestore: Firestore,
+  db: Db,
   uid: string,
   payload: {
     username: string;
@@ -92,12 +92,12 @@ export const saveUserTop10List = async (
     existingSlug?: string | null;
   }
 ) => {
-  const ref = doc(firestore, TOP10_COLLECTION, uid);
+  const ref = doc(db, TOP10_COLLECTION, uid);
   const existing = await getDoc(ref);
 
   let slug = payload.existingSlug ?? buildBaseSlug(payload.username, uid);
   if (!payload.existingSlug || !existing.exists()) {
-    slug = await ensureUniqueTop10Slug(firestore, slug, uid);
+    slug = await ensureUniqueTop10Slug(db, slug, uid);
   }
 
   const data: UserTop10List = {
@@ -121,8 +121,8 @@ export const saveUserTop10List = async (
   return data;
 };
 
-export const incrementTop10ViewCount = async (firestore: Firestore, uid: string) => {
-  const ref = doc(firestore, TOP10_COLLECTION, uid);
+export const incrementTop10ViewCount = async (db: Db, uid: string) => {
+  const ref = doc(db, TOP10_COLLECTION, uid);
   const snap = await getDoc(ref);
   if (!snap.exists()) return;
   const current = snap.data()?.viewCount ?? 0;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** PlayStation bağlama: hesap ayarlarında ve PlayStation sayfasında aynı adımlar */
-import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, serverTimestamp, updateDoc } from "~/data/docs";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import store from "~/store/store";
 import { savePrivateProfile } from "~/utils/auth/privateProfile";
@@ -9,7 +9,7 @@ import { desktopApp } from "~/utils/desktop/desktopApp";
 withDefaults(defineProps<{ connectText?: string; center?: boolean }>(), { connectText: "", center: false });
 const emit = defineEmits<{ linked: [onlineId: string] }>();
 
-const { $auth, $firestore } = useNuxtApp();
+const { $auth, $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const user = computed(() => _store.user);
@@ -76,7 +76,7 @@ function cancel() {
 async function connect() {
   const uid = user.value?.uid;
   const npsso = normalizeCode(code.value);
-  if (!uid || !$firestore || !npsso) return;
+  if (!uid || !$db || !npsso) return;
 
   busy.value = true;
   error.value = "";
@@ -117,7 +117,7 @@ async function connect() {
       throw new Error(tx("panel.account.psn.linkFail"));
     }
 
-    await updateDoc(doc($firestore, "registered_users", uid), {
+    await updateDoc(doc($db, "registered_users", uid), {
       psnOnlineId: d.onlineId,
       psnAccountId: d.accountId || null,
       psnAvatarUrl: d.avatarUrl

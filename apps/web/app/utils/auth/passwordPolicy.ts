@@ -1,1 +1,1 @@
-export * from "@npmrungame/shared/passwordPolicy";
+export * from "../../../../../packages/shared/src/passwordPolicy";

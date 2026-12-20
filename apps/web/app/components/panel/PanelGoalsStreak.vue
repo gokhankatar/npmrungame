@@ -12,7 +12,7 @@ import {
   resolveMonthlyGameGoal,
 } from "~/utils/games/monthlyGoal";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { yearlyGameGoal, patchProfile, saving } = useUserProfile();
@@ -48,15 +48,15 @@ function monthStartMs() {
 
 async function load() {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) {
+  if (!uid || !$db) {
     loading.value = false;
     return;
   }
   loading.value = true;
   try {
     const [completed, yearList] = await Promise.all([
-      getListDocs($firestore, uid, "completed_games"),
-      getListDocs($firestore, uid, "target_2026_games"),
+      getListDocs(uid, "completed_games"),
+      getListDocs(uid, "target_2026_games"),
     ]);
     const start = monthStartMs();
     monthDone.value = completed.docs.filter((d) => {

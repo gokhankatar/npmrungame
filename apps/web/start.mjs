@@ -32,7 +32,6 @@ const SAME = [
 const RENAMED = {
   NUXT_RAWG_API_KEY: "API_KEY",
   NUXT_ADMIN_PASSW: "ADMIN_PASSWORD_KEY",
-  NUXT_PUBLIC_FIREBASE_API_KEY: "FIREBASE_API_KEY",
   NUXT_PUBLIC_SUPABASE_URL: "SUPABASE_URL",
   NUXT_PUBLIC_SUPABASE_KEY: "SUPABASE_KEY",
   NUXT_PUBLIC_GA_MEASUREMENT_ID: "NUXT_PUBLIC_GA_ID",
@@ -52,9 +51,8 @@ for (const [target, source] of pairs) {
 }
 
 const missing = [
-  "FIREBASE_API_KEY",
-  "FIREBASE_ADMIN_CLIENT_EMAIL",
-  "FIREBASE_ADMIN_PRIVATE_KEY",
+  "API_URL",
+  "INTERNAL_API_KEY",
   "CRON_SECRET",
 ].filter((k) => !env[k]);
 if (missing.length) console.warn("[start] eksik ortam değişkeni:", missing.join(", "));

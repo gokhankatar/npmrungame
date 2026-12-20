@@ -7,7 +7,7 @@ import { getFinishedMs, getGameTimestampMs } from "~/utils/games/gameYear";
 
 type GameRow = Record<string, any> & { firestoreId: string };
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 
@@ -36,9 +36,9 @@ function formatDoneDate(game: any) {
 
 async function loadList(key: "current_games" | "completed_games" | "target_2026_games") {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) return [] as GameRow[];
+  if (!uid || !$db) return [] as GameRow[];
   try {
-    const snap = await getListDocs($firestore, uid, key);
+    const snap = await getListDocs(uid, key);
     return snap.docs.map((d) => ({ firestoreId: d.id, ...d.data() })) as GameRow[];
   } catch {
     return [] as GameRow[];
@@ -47,7 +47,7 @@ async function loadList(key: "current_games" | "completed_games" | "target_2026_
 
 async function load() {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) {
+  if (!uid || !$db) {
     loading.value = false;
     return;
   }

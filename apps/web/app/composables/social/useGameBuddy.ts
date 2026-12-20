@@ -7,8 +7,8 @@ import {
   limit,
   query,
   setDoc,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 import store from "~/store/store";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
 import { type UserGameListKey } from "~/utils/games/channelOwnerGames";
@@ -70,10 +70,10 @@ function toLibraryGame(
 
 /**
  * Oyun arkadaşı bul + "Ne oynasam?" — veri katmanı.
- * Firestore: `lfg_posts/{uid}` (kişi başı tek aktif ilan, 48 saat).
+ * Db: `lfg_posts/{uid}` (kişi başı tek aktif ilan, 48 saat).
  */
 export function useGameBuddy() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const { waitForAuth } = useAuthReady();
   const _store = store();
 
@@ -134,8 +134,8 @@ export function useGameBuddy() {
   );
 
   async function loadPosts() {
-    const firestore = $firestore as Firestore | undefined;
-    if (!firestore) {
+    const db = $db as Db | undefined;
+    if (!db) {
       postsLoading.value = false;
       postsError.value = "unavailable";
       return;
@@ -143,7 +143,7 @@ export function useGameBuddy() {
     postsLoading.value = true;
     postsError.value = "";
     try {
-      const snap = await getDocs(query(collection(firestore, "lfg_posts"), limit(80)));
+      const snap = await getDocs(query(collection(db, "lfg_posts"), limit(80)));
       const out: LfgPost[] = [];
       for (const d of snap.docs) {
         const post = sanitizeLfgPost(d.data() as Record<string, any>, d.id);
@@ -158,12 +158,12 @@ export function useGameBuddy() {
     }
   }
 
-  async function loadMyLibrary(firestore: Firestore, uid: string) {
+  async function loadMyLibrary(db: Db, uid: string) {
     const out: LibraryGame[] = [];
     await Promise.all(
       LISTS.map(async (l) => {
         try {
-          const snap = await getListDocs(firestore, uid, l.key, l.max);
+          const snap = await getListDocs(uid, l.key, l.max);
           for (const d of snap.docs) {
             const g = toLibraryGame(d.id, d.data() as Record<string, any>, l.kind);
             if (g) out.push(g);
@@ -176,7 +176,7 @@ export function useGameBuddy() {
     myGames.value = out;
   }
 
-  async function loadPlayerPool(firestore: Firestore, uid: string) {
+  async function loadPlayerPool(db: Db, uid: string) {
     if (import.meta.client) {
       try {
         const raw = JSON.parse(sessionStorage.getItem(POOL_CACHE_KEY) || "null");
@@ -195,8 +195,8 @@ export function useGameBuddy() {
     }
 
     const [usersSnap, mod] = await Promise.all([
-      getDocs(collection(firestore, "registered_users")),
-      fetchDiscoverModSettings(firestore).catch(() => null),
+      getDocs(collection(db, "registered_users")),
+      fetchDiscoverModSettings(db).catch(() => null),
     ]);
     const hidden = new Set(mod?.hiddenUids || []);
 
@@ -237,7 +237,7 @@ export function useGameBuddy() {
           const games: LibraryGame[] = [];
           for (const l of LISTS.filter((x) => x.kind !== "toPlay")) {
             try {
-              const snap = await getListDocs(firestore, c.uid, l.key, l.kind === "completed" ? 14 : 8);
+              const snap = await getListDocs(c.uid, l.key, l.kind === "completed" ? 14 : 8);
               for (const gd of snap.docs) {
                 const g = toLibraryGame(
                   gd.id,
@@ -274,10 +274,10 @@ export function useGameBuddy() {
     }
   }
 
-  async function loadFriendMap(firestore: Firestore, uid: string) {
+  async function loadFriendMap(db: Db, uid: string) {
     try {
       const snap = await getDocs(
-        collection(firestore, "registered_users", uid, "social")
+        collection(db, "registered_users", uid, "social")
       );
       const map: Record<string, FriendState> = {};
       for (const d of snap.docs) {
@@ -293,16 +293,16 @@ export function useGameBuddy() {
 
   /** Giriş yapmış kullanıcı için kütüphane + havuz + arkadaş durumu */
   async function loadForMember() {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = (await waitForAuth()) || "";
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
     libraryLoading.value = true;
     try {
       await Promise.all([
-        loadMyLibrary(firestore, uid),
-        loadFriendMap(firestore, uid),
+        loadMyLibrary(db, uid),
+        loadFriendMap(db, uid),
       ]);
-      await loadPlayerPool(firestore, uid).catch(() => {
+      await loadPlayerPool(db, uid).catch(() => {
         pool.value = [];
       });
     } finally {
@@ -317,13 +317,13 @@ export function useGameBuddy() {
   }
 
   async function addFriend(post: LfgPost) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = meUid.value;
-    if (!firestore || !uid || post.uid === uid) return;
+    if (!db || !uid || post.uid === uid) return;
     busyFriend.value = post.uid;
     try {
       await writeFriendRequest(
-        firestore,
+        db,
         uid,
         post.uid,
         {
@@ -345,9 +345,9 @@ export function useGameBuddy() {
     note: string;
   }): Promise<boolean> {
     formError.value = "";
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = meUid.value;
-    if (!firestore || !uid) return false;
+    if (!db || !uid) return false;
 
     const game = input.game.trim().slice(0, LFG_GAME_MAX);
     if (game.length < 2) {
@@ -371,13 +371,13 @@ export function useGameBuddy() {
     };
     saving.value = true;
     try {
-      await setDoc(doc(firestore, "lfg_posts", uid), post);
+      await setDoc(doc(db, "lfg_posts", uid), post);
       await loadPosts();
       return true;
     } catch (e: any) {
       formError.value =
         e?.code === "permission-denied"
-          ? tt("İlan kaydedilemedi: Firestore kurallarında lfg_posts izni yok.")
+          ? tt("İlan kaydedilemedi: Db kurallarında lfg_posts izni yok.")
           : e?.message || tt("İlan kaydedilemedi.");
       return false;
     } finally {
@@ -386,12 +386,12 @@ export function useGameBuddy() {
   }
 
   async function removeMine() {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = meUid.value;
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
     saving.value = true;
     try {
-      await deleteDoc(doc(firestore, "lfg_posts", uid));
+      await deleteDoc(doc(db, "lfg_posts", uid));
       posts.value = posts.value.filter((p) => p.uid !== uid);
     } catch {
       /* sessiz */

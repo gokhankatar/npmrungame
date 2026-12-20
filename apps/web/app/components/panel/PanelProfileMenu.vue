@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { signOut } from "firebase/auth";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
@@ -41,7 +40,7 @@ async function logout() {
   loggingOut.value = true;
   open.value = false;
   try {
-    await signOut($auth);
+    await $auth.signOut();
     _store.clearUser();
     await navigateTo("/");
   } finally {

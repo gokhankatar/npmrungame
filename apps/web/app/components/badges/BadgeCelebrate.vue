@@ -5,7 +5,7 @@
  * - Görülen kademeler localStorage'da (cihaz başına); yeni kademe varsa bir kez gösterilir.
  * - İlk kez: o ana kadar kazanılanların özeti.
  */
-import { doc, getDoc, type Firestore } from "firebase/firestore";
+import { doc, getDoc, type Db } from "~/data/docs";
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import {
   BADGE_BY_ID,
@@ -21,7 +21,7 @@ import store from "~/store/store";
 const STALE_MS = 30 * 60 * 1000;
 const seenKey = (uid: string) => `npmrungame.badges.seen.${uid}`;
 
-const { $firestore, $auth } = useNuxtApp() as any;
+const { $db, $auth } = useNuxtApp() as any;
 const { waitForAuth } = useAuthReady();
 const { locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
@@ -91,7 +91,7 @@ async function refreshFromServer(uid: string) {
   if (!token) return null;
   try {
     await $fetch("/api/badges/me", { method: "POST", headers: { Authorization: `Bearer ${token}` } });
-    const fs = $firestore as Firestore | undefined;
+    const fs = $db as Db | undefined;
     if (!fs) return null;
     const snap = await getDoc(doc(fs, "registered_users", uid));
     const d = (snap.data() || {}) as Record<string, any>;

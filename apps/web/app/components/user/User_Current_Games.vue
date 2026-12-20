@@ -238,7 +238,7 @@
 <script lang="ts" setup>
 import { getListDocs, patchListGame, removeListGame } from "~/utils/games/listStore";
 import _ from "lodash";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import SteamNowPlaying from "~/components/panel/SteamNowPlaying.vue";
@@ -260,7 +260,7 @@ import { progressKey } from "~/composables/games/useGameProgress";
 import { IDLE_DAYS, idleDays } from "~/utils/games/completion";
 import { getGameTimestampMs } from "~/utils/games/gameYear";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const router = useRouter();
@@ -307,11 +307,11 @@ const goCompleted = () => {
 };
 
 const getGames = async () => {
-  if (!_store.user?.uid || !$firestore) return;
+  if (!_store.user?.uid || !$db) return;
 
   try {
     isLoading.value = true;
-    const gamesSnapshot = await getListDocs($firestore, _store.user.uid, "current_games");
+    const gamesSnapshot = await getListDocs(_store.user.uid, "current_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -323,7 +323,7 @@ const getGames = async () => {
     void Promise.all([
       friendHours.load(gamesList),
       progress.load(gamesList, { finale: Boolean((_store.user as any)?.completionUseAchievements) }),
-      loadList($firestore, uid, "completed_games")
+      loadList($db, uid, "completed_games")
         .then((list) => (completedList.value = list))
         .catch(() => {}),
     ]).then(() => autoComplete(gamesList));
@@ -358,11 +358,11 @@ const openNotesDialog = (game: any) => {
 
 const confirmRemoveGame = async () => {
   const game = activeGame.value;
-  if (!_store.user?.uid || !$firestore || !game?.firestoreId) return;
+  if (!_store.user?.uid || !$db || !game?.firestoreId) return;
 
   try {
     isRemoving.value = true;
-    await removeListGame($firestore, _store.user.uid, "current_games", game.firestoreId);
+    await removeListGame(_store.user.uid, "current_games", game.firestoreId);
     removeDialog.value = false;
     activeGame.value = null;
     await getGames();
@@ -400,7 +400,7 @@ const AUTO_MIN_SAMPLES = 2;
 let autoRunning = false;
 async function autoComplete(list: any[]) {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore || autoRunning) return;
+  if (!uid || !$db || autoRunning) return;
   const useAch = Boolean((_store.user as any)?.completionUseAchievements);
   const candidates = list.filter((item) => {
     const p = progress.byId.value[progressKey(item)];
@@ -418,8 +418,8 @@ async function autoComplete(list: any[]) {
   try {
     const mirror = shouldMirrorToThisYearList();
     const [done, year] = await Promise.all([
-      loadList($firestore, uid, "completed_games"),
-      mirror ? loadList($firestore, uid, "target_2026_games") : Promise.resolve(null),
+      loadList($db, uid, "completed_games"),
+      mirror ? loadList($db, uid, "target_2026_games") : Promise.resolve(null),
     ]);
     const isPublic = Boolean(_store.user?.activityPublic);
     let added = 0;
@@ -438,14 +438,14 @@ async function autoComplete(list: any[]) {
         completionSource: p.result.allAchievements ? "all_achievements" : p.finale?.done ? "finale" : "time",
         autoCompleted: true,
       };
-      const wrote = await addListOnce($firestore, uid, "completed_games", item, payload);
+      const wrote = await addListOnce($db, uid, "completed_games", item, payload);
       done.push(payload);
       if (!wrote) continue; // sunucu (cron) az önce ekledi
       if (year && new Date(at).getFullYear() === new Date().getFullYear() && !listHasGame(year, item)) {
-        await addListOnce($firestore, uid, "target_2026_games", item, payload);
+        await addListOnce($db, uid, "target_2026_games", item, payload);
         year.push(payload);
       }
-      await logPanelActivity($firestore, uid, {
+      await logPanelActivity($db, uid, {
         type: "completed",
         title: "Oyun bitirildi",
         gameName: item.name,
@@ -467,10 +467,10 @@ const completedList = ref<any[]>([]);
 
 /** "Hâlâ oynuyorum": 30 günlük süre bugünden yeniden başlar */
 const keepPlaying = async (item: any) => {
-  if (!_store.user?.uid || !$firestore || !item?.firestoreId) return;
+  if (!_store.user?.uid || !$db || !item?.firestoreId) return;
   const keepPlayingAt = new Date().toISOString();
   try {
-    await patchListGame($firestore, _store.user.uid, "current_games", item.firestoreId, { keepPlayingAt }
+    await patchListGame(_store.user.uid, "current_games", item.firestoreId, { keepPlayingAt }
     );
     games.value = games.value.map((g: any) =>
       g.firestoreId === item.firestoreId ? { ...g, keepPlayingAt } : g
@@ -482,7 +482,7 @@ const keepPlaying = async (item: any) => {
 
 const confirmCompleteGame = async () => {
   const game = activeGame.value;
-  if (!_store.user?.uid || !$firestore || !game?.firestoreId) return;
+  if (!_store.user?.uid || !$db || !game?.firestoreId) return;
 
   try {
     isCompleting.value = true;
@@ -495,19 +495,19 @@ const confirmCompleteGame = async () => {
     };
 
     const [completedList, yearList] = await Promise.all([
-      loadList($firestore, uid, "completed_games"),
+      loadList($db, uid, "completed_games"),
       shouldMirrorToThisYearList()
-        ? loadList($firestore, uid, "target_2026_games")
+        ? loadList($db, uid, "target_2026_games")
         : Promise.resolve(null),
     ]);
     if (!listHasGame(completedList, game)) {
-      await addListOnce($firestore, uid, "completed_games", game, payload);
+      await addListOnce($db, uid, "completed_games", game, payload);
     }
     if (yearList && !listHasGame(yearList, game)) {
-      await addListOnce($firestore, uid, "target_2026_games", game, payload);
+      await addListOnce($db, uid, "target_2026_games", game, payload);
     }
-    await removeListGame($firestore, uid, "current_games", firestoreId);
-    await logPanelActivity($firestore, uid, {
+    await removeListGame(uid, "current_games", firestoreId);
+    await logPanelActivity($db, uid, {
       type: "completed",
       title: "Oyun bitirildi",
       gameName: game.name,

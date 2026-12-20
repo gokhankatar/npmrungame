@@ -134,25 +134,3 @@ export async function ga4BatchReports(
     }));
   });
 }
-
-/** Firebase ID token → uid (firebase-admin olmadan, Identity Toolkit) */
-export async function uidFromIdToken(idToken: string): Promise<string | null> {
-  return (await accountFromIdToken(idToken))?.uid ?? null;
-}
-
-/** Firebase oturumunun hesabı; e-posta küçük harfe çevrilir */
-export async function accountFromIdToken(idToken: string): Promise<{ uid: string; email: string | null } | null> {
-  const c = useRuntimeConfig();
-  const key = String(c.public.firebaseApiKey || "");
-  if (!idToken || !key) return null;
-  try {
-    const res = await $fetch<{ users?: Array<{ localId?: string; email?: string }> }>(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${key}`,
-      { method: "POST", body: { idToken } }
-    );
-    const u = res.users?.[0];
-    return u?.localId ? { uid: u.localId, email: String(u.email || "").trim().toLowerCase() || null } : null;
-  } catch {
-    return null;
-  }
-}

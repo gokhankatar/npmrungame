@@ -428,7 +428,7 @@ import {
   deleteDoc,
   addDoc,
   writeBatch,
-} from "firebase/firestore";
+} from "~/data/docs";
 import { truncateText } from "~/composables/core/basicFunc";
 import {
   getUniquePlatformIcons,
@@ -447,7 +447,7 @@ import {
 import { useAdminCollectionList } from "~/composables/admin/useAdminCollectionList";
 import { useAdminCollectionPagination } from "~/composables/admin/useAdminCollectionPagination";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const display = useDisplay();
 const smallScreen = computed(() => display.smAndDown.value);
@@ -554,7 +554,7 @@ const getRecommendedGames = async () => {
   try {
     isGettingRecommendedGames.value = true;
 
-    const gamesCol = collection($firestore, RECOMMENDED_COLLECTION);
+    const gamesCol = collection($db, RECOMMENDED_COLLECTION);
     const gamesSnapshot = await getDocs(gamesCol);
 
     const gamesList = gamesSnapshot.docs.map((docSnap) => ({
@@ -596,7 +596,7 @@ const deleteThisGameFromDb = async (firestoreId: string) => {
   try {
     isDeletingGameFromDb.value = true;
 
-    await deleteDoc(doc($firestore, RECOMMENDED_COLLECTION, firestoreId));
+    await deleteDoc(doc($db, RECOMMENDED_COLLECTION, firestoreId));
     sendNotification(`${activeGame.value?.name} adlı oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Silme hatası:", error);
@@ -615,7 +615,7 @@ const deleteSelectedGamesFromDb = async () => {
   try {
     isDeletingGameFromDb.value = true;
     const ids = selected.map((g) => g.firestoreId);
-    await batchDeleteFromFirestore($firestore, RECOMMENDED_COLLECTION, ids);
+    await batchDeleteFromFirestore($db, RECOMMENDED_COLLECTION, ids);
     sendNotification(`${ids.length} oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Toplu silme hatası:", error);
@@ -660,17 +660,17 @@ const addGameToDb = async () => {
     addedGameToDbCount.value = games.length;
 
     if (games.length === 1) {
-      await addDoc(collection($firestore, RECOMMENDED_COLLECTION), games[0]);
+      await addDoc(collection($db, RECOMMENDED_COLLECTION), games[0]);
       isAddedToDb.value = true;
 
       setTimeout(() => {
         isAddedToDb.value = false;
       }, 2500);
     } else {
-      const batch = writeBatch($firestore);
+      const batch = writeBatch($db);
 
       games.forEach((g) => {
-        const ref = doc(collection($firestore, RECOMMENDED_COLLECTION));
+        const ref = doc(collection($db, RECOMMENDED_COLLECTION));
         batch.set(ref, g);
       });
 

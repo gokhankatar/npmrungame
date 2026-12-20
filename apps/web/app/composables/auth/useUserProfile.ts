@@ -1,4 +1,4 @@
-import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { deleteField, doc, serverTimestamp, updateDoc } from "~/data/docs";
 import store from "~/store/store";
 import { savePrivateProfile } from "~/utils/auth/privateProfile";
 import {
@@ -38,7 +38,7 @@ const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export function useUserProfile() {
-  const { $auth, $firestore, $supabase } = useNuxtApp();
+  const { $auth, $db, $supabase } = useNuxtApp();
   const _store = store();
 
   const saving = ref(false);
@@ -77,7 +77,7 @@ export function useUserProfile() {
 
   async function patchProfile(patch: UserProfilePatch) {
     const uid = user.value?.uid;
-    if (!uid || !$firestore) throw new Error(tt("Oturum bulunamadı"));
+    if (!uid || !$db) throw new Error(tt("Oturum bulunamadı"));
 
     error.value = "";
     saving.value = true;
@@ -122,7 +122,7 @@ export function useUserProfile() {
       if (patch.avatarUrl === null) payload.avatarUrl = deleteField();
       else if (patch.avatarUrl !== undefined) payload.avatarUrl = patch.avatarUrl;
 
-      await updateDoc(doc($firestore, "registered_users", uid), payload);
+      await updateDoc(doc($db, "registered_users", uid), payload);
 
       const nextUser = { ...user.value, updatedAt: new Date().toISOString() } as Record<
         string,

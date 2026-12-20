@@ -1,5 +1,6 @@
+import { onLive, useLiveConnection } from "~/utils/live/liveSocket";
 import { getListDocs } from "~/utils/games/listStore";
-import { collection, getDocs, query, type Firestore } from "firebase/firestore";
+import { collection, getDocs, query, type Db } from "~/data/docs";
 import { type DiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import {
   friendProfileLabel,
@@ -230,7 +231,7 @@ type SocialDoc = {
 };
 
 function mapGame(d: { id: string; data: () => Record<string, any> }): DiscoverGame {
-  const data = { id: d.id, ...d.data() };
+  const data: Record<string, any> = { id: d.id, ...d.data() };
   const coverCandidates = resolveGameCardImageCandidates(data);
   return {
     id: d.id,
@@ -248,13 +249,13 @@ function mapGame(d: { id: string; data: () => Record<string, any> }): DiscoverGa
 }
 
 async function loadSampleGames(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   listKey: "current_games" | "completed_games" | "upcoming_games",
   max = 3
 ): Promise<DiscoverGame[]> {
   try {
-    const snap = await getListDocs(firestore, uid, listKey, max);
+    const snap = await getListDocs(uid, listKey, max);
     return snap.docs.map((d) => mapGame(d));
   } catch {
     return [];
@@ -275,7 +276,7 @@ async function mapChunk<T, R>(
 }
 
 export function useDiscoverSocial() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const { waitForAuth } = useAuthReady();
   const _store = store();
 
@@ -361,13 +362,13 @@ export function useDiscoverSocial() {
   );
 
   async function loadMySocialMap(
-    firestore: Firestore,
+    db: Db,
     uid: string
   ): Promise<Map<string, SocialDoc>> {
     const map = new Map<string, SocialDoc>();
     try {
       const snap = await getDocs(
-        collection(firestore, "registered_users", uid, "social")
+        collection(db, "registered_users", uid, "social")
       );
       for (const d of snap.docs) {
         map.set(d.id, d.data() as SocialDoc);
@@ -390,6 +391,30 @@ export function useDiscoverSocial() {
     return "none";
   }
 
+  /** Kim ne oynuyor: hepsi tek istekte. Liste değişince WebSocket haber verir ("live.now") */
+  async function loadLive() {
+    const res = await $fetch<{ live?: Pick<DiscoverPlayer, "uid" | "playingNow" | "playingAppId" | "playingPlatform" | "playingIcon">[] }>("/api/live/now").catch(() => null);
+    if (!res?.live) return;
+    const now = new Map(res.live.map((p) => [p.uid, p]));
+    const patch = (p: DiscoverPlayer): DiscoverPlayer => {
+      const l = now.get(p.uid);
+      return {
+        ...p,
+        playingNow: l?.playingNow ?? null,
+        playingAppId: l?.playingAppId ?? null,
+        playingPlatform: l?.playingPlatform ?? null,
+        playingIcon: l?.playingPlatform === "steam" ? null : (l?.playingIcon ?? null),
+      };
+    };
+    players.value = players.value.map(patch);
+    const self = selfPlayer ? [patch(selfPlayer)] : [];
+    liveNow.value = [...self, ...players.value.filter((p) => p.uid !== selfPlayer?.uid).sort((a, b) => a.displayName.localeCompare(b.displayName, "tr"))]
+      .filter((p) => !!p.playingNow && !!p.privacy.showLive)
+      .slice(0, 12);
+  }
+
+  let selfPlayer: DiscoverPlayer | null = null;
+  let offLive: (() => void)[] = [];
   let loadInFlight = false;
   let lastFetchAt = 0;
   let softTimer: ReturnType<typeof setTimeout> | null = null;
@@ -425,9 +450,9 @@ export function useDiscoverSocial() {
   }
 
   async function loadDiscover(opts?: { silent?: boolean }) {
-    const firestore = $firestore as Firestore | undefined;
-    if (!firestore) {
-      errorMsg.value = tt("Firestore hazır değil.");
+    const db = $db as Db | undefined;
+    if (!db) {
+      errorMsg.value = tt("Sayfa hazır değil. Yenileyip tekrar dene.");
       loading.value = false;
       return;
     }
@@ -452,7 +477,7 @@ export function useDiscoverSocial() {
           feed?: DiscoverFeedItem[];
         }>("/api/discover/home"),
         uid
-          ? loadMySocialMap(firestore, uid)
+          ? loadMySocialMap(db, uid)
           : Promise.resolve(new Map<string, SocialDoc>()),
       ]);
 
@@ -524,6 +549,7 @@ export function useDiscoverSocial() {
       lastFetchAt = Date.now();
       if (!silent) loading.value = false;
 
+      selfPlayer = applyFriends(home.players || []).find((p) => p.uid === uid) ?? null;
       const hydrateTargets = applyFriends([...(home.players || [])]).filter(
         (p) => p.privacy?.showLists || p.uid === uid
       );
@@ -532,7 +558,7 @@ export function useDiscoverSocial() {
         const completedGames =
           row.privacy?.showLists || row.uid === uid
             ? await loadSampleGames(
-                firestore,
+                db,
                 row.uid,
                 "completed_games",
                 6
@@ -603,91 +629,7 @@ export function useDiscoverSocial() {
       liveNow.value = nextLive;
       feed.value = nextFeed;
 
-      if (!silent) {
-        const steamLive = new Map<
-          string,
-          {
-            gameName: string | null;
-            gameId: string | null;
-            avatar: string | null;
-          }
-        >();
-        await mapChunk(
-          withGames.filter((r) => r.steamId && r.privacy?.showLive),
-          3,
-          async (row) => {
-            try {
-              const res = await $fetch<{
-                data?: {
-                  gameextrainfo?: string;
-                  gameid?: string;
-                  avatarfull?: string;
-                  avatarmedium?: string;
-                } | null;
-              }>("/api/steam/player-summary", {
-                query: { steamId: row.steamId! },
-              });
-              const rawName = String(res?.data?.gameextrainfo || "").trim();
-              const rawId = String(res?.data?.gameid || "").trim();
-              const inGame = !!rawName && /^[0-9]+$/.test(rawId);
-              steamLive.set(row.uid, {
-                gameName: inGame ? rawName : null,
-                gameId: inGame ? rawId : null,
-                avatar:
-                  res?.data?.avatarfull ||
-                  res?.data?.avatarmedium ||
-                  null,
-              });
-            } catch {
-              steamLive.set(row.uid, {
-                gameName: null,
-                gameId: null,
-                avatar: null,
-              });
-            }
-          }
-        );
-        if (steamLive.size) {
-          const patch = (p: DiscoverPlayer): DiscoverPlayer => {
-            const live = steamLive.get(p.uid);
-            if (!live) return p;
-            const steamLiveName = live.gameName || null;
-            return {
-              ...p,
-              // Sunucu avatarı (profil → Steam → PSN) kalır; yalnızca hiç yoksa Steam'den doldur
-              photoURL: p.photoURL || live.avatar,
-              steamAvatar: live.avatar || p.steamAvatar,
-              playingNow: steamLiveName || p.playingNow,
-              playingAppId: steamLiveName ? live.gameId : p.playingAppId,
-              playingPlatform: steamLiveName ? "steam" : p.playingPlatform,
-              playingIcon: steamLiveName ? null : p.playingIcon,
-            };
-          };
-          const patchedPlayers = players.value.map(patch);
-          const selfPatched = withGames.find((p) => p.uid === uid);
-          players.value = patchedPlayers;
-          liveNow.value = [
-            ...patchedPlayers.filter(
-              (p) => !!p.playingNow && !!p.privacy.showLive
-            ),
-            ...(selfPatched
-              ? [patch(selfPatched)].filter(
-                  (p) => !!p.playingNow && !!p.privacy.showLive
-                )
-              : []),
-          ]
-            .filter(
-              (p, i, arr) => arr.findIndex((x) => x.uid === p.uid) === i
-            )
-            .sort((a, b) => {
-              const selfA = a.uid === uid ? 1 : 0;
-              const selfB = b.uid === uid ? 1 : 0;
-              if (selfA !== selfB) return selfB - selfA;
-              return a.displayName.localeCompare(b.displayName, "tr");
-            })
-            .slice(0, 12);
-        }
-      }
+      await loadLive();
       lastFetchAt = Date.now();
     } catch (e: any) {
       if (!silent) {
@@ -710,23 +652,25 @@ export function useDiscoverSocial() {
     if (!import.meta.client) return;
     void loadDiscover().finally(() => scheduleSoftRefresh());
     document.addEventListener("visibilitychange", onDiscoverVisibility);
+    offLive = [onLive("live.now", () => void loadLive()), useLiveConnection()];
   });
 
   onUnmounted(() => {
     clearSoftTimer();
+    offLive.forEach((off) => off());
     if (import.meta.client) {
       document.removeEventListener("visibilitychange", onDiscoverVisibility);
     }
   });
 
   async function sendFriendRequest(otherUid: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = meUid.value || (await waitForAuth());
-    if (!firestore || !uid || uid === otherUid) return;
+    if (!db || !uid || uid === otherUid) return;
     meUid.value = uid;
 
     const me = _store.user as Record<string, any> | null;
-    await writeFriendRequest(firestore, uid, otherUid, {
+    await writeFriendRequest(db, uid, otherUid, {
       name: friendProfileLabel(me, "Oyuncu"),
       photo: friendProfilePhoto(me),
     });
@@ -736,12 +680,12 @@ export function useDiscoverSocial() {
   }
 
   async function acceptFriend(otherUid: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = meUid.value || (await waitForAuth());
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
 
     const me = _store.user as Record<string, any> | null;
-    await writeFriendAccept(firestore, uid, otherUid, {
+    await writeFriendAccept(db, uid, otherUid, {
       name: friendProfileLabel(me, "Oyuncu"),
       photo: friendProfilePhoto(me),
     });
@@ -751,11 +695,11 @@ export function useDiscoverSocial() {
   }
 
   async function removeFriend(otherUid: string) {
-    const firestore = $firestore as Firestore | undefined;
+    const db = $db as Db | undefined;
     const uid = meUid.value || (await waitForAuth());
-    if (!firestore || !uid) return;
+    if (!db || !uid) return;
 
-    await writeFriendRemove(firestore, uid, otherUid);
+    await writeFriendRemove(db, uid, otherUid);
 
     const row = players.value.find((p) => p.uid === otherUid);
     if (row) row.friendStatus = "none";

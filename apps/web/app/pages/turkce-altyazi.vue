@@ -1,0 +1,470 @@
+<script setup lang="ts">
+import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import store from "~/store/store";
+import { levelFromXp, SUBTITLE_MIN_LEVEL, xpForLevel } from "~/utils/badges/badges";
+
+definePageMeta({ layout: false });
+/* Title/description: useSiteSeo + STATIC_ROUTE_SEO */
+
+const STEPS = [
+  { icon: "mdi-text-recognition", title: tt("Altyazıyı okur"), text: tt("Oyunun ekranındaki İngilizce altyazıyı sen oynarken okur.") },
+  { icon: "mdi-translate", title: tt("Türkçeye çevirir"), text: tt("Önceki repliklere ve karaktere bakar; kelime kelime değil, konuşma diliyle çevirir.") },
+  { icon: "mdi-subtitles-outline", title: tt("Yerine yazar"), text: tt("Türkçesi oyunun üstünde, altyazının durduğu yerde çıkar.") },
+] as const;
+const NOTES = [
+  { icon: "mdi-shield-check-outline", title: tt("Oyun dosyalarına dokunmaz"), text: tt("Yama ya da mod değil: oyunun üstünde duran ayrı bir pencere.") },
+  { icon: "mdi-account-group-outline", title: tt("Bir kez çevrilen herkese hazır"), text: tt("Bir oyuncunun gördüğü replik saklanır, sonraki oyuncuya beklemeden gelir.") },
+  { icon: "mdi-microsoft-windows", title: tt("Windows uygulamamızın içinde"), text: tt("Ayrı bir program kurmayacaksın; uygulamamızın güncellemesiyle gelecek.") },
+] as const;
+
+const _store = store();
+const loggedIn = computed(() => !!_store.user?.uid);
+const xp = computed(() => Number((_store.user as Record<string, unknown> | null)?.badgeXp) || 0);
+const level = computed(() => levelFromXp(xp.value).level);
+const need = xpForLevel(SUBTITLE_MIN_LEVEL);
+const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
+</script>
+
+<template>
+  <div class="sub">
+    <div class="sub__bg" aria-hidden="true">
+      <CommonDailyBackdrop class="sub__bg-img" />
+      <div class="sub__veil" />
+    </div>
+
+    <header class="sub__nav">
+      <NuxtLink to="/" class="sub__brand" :aria-label="tt('npmrungame anasayfa')">
+        <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
+        <span>npmrungame</span>
+      </NuxtLink>
+      <nav class="sub__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
+        <NuxtLink to="/indir">{{ tt("Windows uygulaması") }}</NuxtLink>
+      </nav>
+      <PublicNavMenu />
+    </header>
+
+    <main class="sub__main">
+      <section class="sub__hero">
+        <p class="sub__soon"><span class="sub__dot" aria-hidden="true" />{{ tt("Yakında") }}</p>
+        <h1>{{ tt("Türkçesi olmayan oyunlara Türkçe altyazı") }}</h1>
+        <p class="sub__lead">
+          {{ tt("Oyunun İngilizce altyazısını anında Türkçeye çeviren bir özellik hazırlıyoruz. Yama beklemeden, sevdiğin hikâyeyi kendi dilinde oynayacaksın.") }}
+        </p>
+      </section>
+
+      <figure class="sub__demo">
+        <div class="sub__screen" role="img" :aria-label="tt('Örnek: İngilizce altyazının yerine Türkçesi geliyor')">
+          <CommonDailyBackdrop class="sub__shot" />
+          <div class="sub__lines" aria-hidden="true">
+            <p class="sub__line sub__line--en" lang="en">We don't have much time. Take the horse and ride north.</p>
+            <p class="sub__line sub__line--tr" lang="tr">Fazla vaktimiz yok. Atı al, kuzeye sür.</p>
+          </div>
+        </div>
+        <figcaption>{{ tt("Temsili görüntü") }}</figcaption>
+      </figure>
+
+      <section aria-labelledby="sub-how">
+        <h2 id="sub-how">{{ tt("Nasıl çalışacak?") }}</h2>
+        <ol class="sub__grid">
+          <li v-for="s in STEPS" :key="s.title" class="sub__card">
+            <v-icon :icon="s.icon" size="26" />
+            <h3>{{ s.title }}</h3>
+            <p>{{ s.text }}</p>
+          </li>
+        </ol>
+      </section>
+
+      <section class="sub__gate" aria-labelledby="sub-gate">
+        <span class="sub__lvl" aria-hidden="true"><small>{{ tt("Seviye") }}</small>{{ SUBTITLE_MIN_LEVEL }}</span>
+        <div class="sub__gate-body">
+          <h2 id="sub-gate">{{ tt("Kimler kullanabilecek?") }}</h2>
+          <p>{{ tt("Türkçe altyazı, rozet seviyesi en az {0} olan üyelere açılacak. Rozet kazandıkça seviyen yükselir.", [SUBTITLE_MIN_LEVEL]) }}</p>
+          <ClientOnly>
+            <template v-if="loggedIn">
+              <p class="sub__mine">
+                {{ unlocked ? tt("Şu an {0}. seviyedesin, hazırsın!", [level]) : tt("Şu an {0}. seviyedesin, {1} puan kaldı.", [level, need - xp]) }}
+              </p>
+              <div class="sub__bar" aria-hidden="true"><i :style="{ width: `${Math.min(100, (xp / need) * 100)}%` }" /></div>
+            </template>
+          </ClientOnly>
+        </div>
+        <NuxtLink :to="loggedIn ? '/dashboard/rozetler' : '/auth/register'" class="sub__btn">
+          {{ loggedIn ? tt("Rozetlerime git") : tt("Ücretsiz üye ol") }}
+        </NuxtLink>
+      </section>
+
+      <section aria-labelledby="sub-notes">
+        <h2 id="sub-notes">{{ tt("Bilmen gerekenler") }}</h2>
+        <ul class="sub__notes">
+          <li v-for="n in NOTES" :key="n.title">
+            <v-icon :icon="n.icon" size="22" />
+            <div>
+              <strong>{{ n.title }}</strong>
+              <span>{{ n.text }}</span>
+            </div>
+          </li>
+        </ul>
+      </section>
+
+      <section class="sub__end">
+        <p>{{ tt("Uygulamamızı şimdiden kurarsan özellik hazır olduğunda güncellemeyle sana da gelir.") }}</p>
+        <NuxtLink to="/indir" class="sub__btn">
+          <v-icon icon="mdi-microsoft-windows" size="18" />
+          {{ tt("Windows uygulaması") }}
+        </NuxtLink>
+      </section>
+    </main>
+  </div>
+</template>
+
+<style scoped>
+.sub {
+  --text: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --muted: color-mix(in oklab, #a8b5c8 var(--tk), #334155);
+  --accent: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
+  position: relative;
+  min-height: 100vh;
+  overflow-x: hidden;
+  color: var(--text);
+  font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
+}
+.sub__bg {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.sub__bg-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sub__veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, rgb(7 11 20 / 0.84) var(--dk), rgb(245 247 250 / 0.9)),
+    color-mix(in srgb, rgb(7 11 20 / 0.97) var(--dk), rgb(245 247 250 / 1)) 55%
+  );
+}
+.sub__nav,
+.sub__main {
+  position: relative;
+  max-width: max(980px * var(--wide-k, 1), var(--wide-min, 0px));
+  margin: 0 auto;
+  padding: 1.1rem 1.25rem;
+}
+.sub__nav {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+.sub__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 800;
+}
+.sub__brand img {
+  border-radius: 50%;
+}
+.sub__nav-links {
+  display: flex;
+  gap: 1rem;
+}
+.sub__nav-links a {
+  color: var(--text);
+  text-decoration: none;
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+.sub__nav-links a:hover {
+  color: var(--accent);
+}
+.sub__main {
+  display: grid;
+  gap: 3rem;
+  padding-bottom: 4rem;
+}
+.sub__hero {
+  padding-top: 1.75rem;
+  text-align: center;
+}
+.sub__soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.35rem 0.85rem;
+  border-radius: 999px;
+  background: linear-gradient(100deg, #ea580c, #dc2626);
+  color: #fff;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+.sub__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  background: #fff;
+  animation: sub-dot 1.6s ease-out infinite;
+}
+.sub h1 {
+  margin: 1rem auto 0;
+  max-width: 20ch;
+  font-size: clamp(1.9rem, 5.2vw, 3.2rem);
+  font-weight: 900;
+  line-height: 1.12;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.sub__lead {
+  margin: 1rem auto 0;
+  max-width: 38rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+  line-height: 1.6;
+  text-wrap: pretty;
+}
+.sub__demo {
+  margin: 0;
+}
+.sub__screen {
+  position: relative;
+  aspect-ratio: 16 / 8;
+  overflow: hidden;
+  border-radius: 1.1rem;
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: #070b14;
+}
+.sub__shot {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sub__lines {
+  position: absolute;
+  inset: auto 0 0;
+  display: grid;
+  padding: 3.5rem 1rem 1.6rem;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.85));
+  text-align: center;
+}
+/* İki satır üst üste durur: Türkçesi İngilizcenin yerine gelir */
+.sub__line {
+  grid-area: 1 / 1;
+  align-self: end;
+  margin: 0;
+  color: #fff;
+  font-size: clamp(0.9rem, 2.5vw, 1.4rem);
+  font-weight: 650;
+  line-height: 1.35;
+  text-shadow: 0 2px 4px rgb(0 0 0 / 0.9);
+  animation: sub-en 6s infinite;
+}
+.sub__line--tr {
+  color: #fde68a;
+  animation-name: sub-tr;
+}
+.sub__demo figcaption {
+  margin-top: 0.5rem;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+.sub h2 {
+  margin: 0 0 1rem;
+  font-size: 1.45rem;
+  font-weight: 850;
+  letter-spacing: -0.02em;
+}
+.sub__grid,
+.sub__notes {
+  display: grid;
+  gap: 0.9rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sub__grid {
+  grid-template-columns: repeat(3, 1fr);
+}
+.sub__card {
+  padding: 1.15rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.05);
+}
+.sub__card :deep(.v-icon),
+.sub__notes :deep(.v-icon) {
+  color: var(--accent);
+}
+.sub__card h3 {
+  margin: 0.7rem 0 0.3rem;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+.sub__card p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.sub__notes li {
+  display: flex;
+  gap: 0.85rem;
+  align-items: flex-start;
+  padding-bottom: 0.9rem;
+  border-bottom: 1px solid rgb(var(--ink) / 0.1);
+}
+.sub__notes li:last-child {
+  border-bottom: 0;
+}
+.sub__notes strong,
+.sub__notes span {
+  display: block;
+}
+.sub__notes span {
+  margin-top: 0.2rem;
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.5;
+}
+.sub__gate {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1.1rem 1.4rem;
+  padding: 1.35rem;
+  border-radius: 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+}
+.sub__lvl {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 5rem;
+  height: 5rem;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  color: var(--accent);
+  font-size: 1.9rem;
+  font-weight: 900;
+  line-height: 1;
+}
+.sub__lvl small {
+  font-size: 0.68rem;
+  font-weight: 750;
+  margin-bottom: 0.15rem;
+}
+.sub__gate-body {
+  flex: 1 1 18rem;
+}
+.sub__gate h2 {
+  margin: 0 0 0.3rem;
+}
+.sub__gate p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+.sub__gate .sub__mine {
+  margin-top: 0.6rem;
+  color: var(--text);
+  font-weight: 700;
+}
+.sub__bar {
+  height: 0.5rem;
+  margin-top: 0.45rem;
+  overflow: hidden;
+  border-radius: 1rem;
+  background: rgb(var(--ink) / 0.14);
+}
+.sub__bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.sub__end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.sub__end p {
+  flex: 1 1 20rem;
+  margin: 0;
+  line-height: 1.55;
+}
+.sub__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.25rem;
+  border-radius: 0.85rem;
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
+  color: color-mix(in srgb, #04150e var(--gk), #fff);
+  font-weight: 800;
+  text-decoration: none;
+}
+@keyframes sub-dot {
+  0% {
+    box-shadow: 0 0 0 0 rgb(255 255 255 / 0.7);
+  }
+  100% {
+    box-shadow: 0 0 0 0.5rem rgb(255 255 255 / 0);
+  }
+}
+@keyframes sub-en {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  36%,
+  94% {
+    opacity: 0;
+  }
+}
+@keyframes sub-tr {
+  0%,
+  34% {
+    opacity: 0;
+  }
+  40%,
+  92% {
+    opacity: 1;
+  }
+  98%,
+  100% {
+    opacity: 0;
+  }
+}
+@media (max-width: 720px) {
+  .sub__main {
+    gap: 2.25rem;
+  }
+  .sub__grid {
+    grid-template-columns: 1fr;
+  }
+  .sub__screen {
+    aspect-ratio: 4 / 3;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sub__dot,
+  .sub__line {
+    animation: none;
+  }
+  .sub__line--en {
+    display: none;
+  }
+}
+</style>

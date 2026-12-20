@@ -10,11 +10,12 @@ import {
   updateDoc,
   setDoc,
   doc,
-} from "firebase/firestore";
+} from "~/data/docs";
+import AppRatingCard from "~/components/panel/AppRatingCard.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
-import { canAccessAdminArea, isAppManager } from "~/utils/admin/userRoles";
+import { refreshMyBadges } from "~/utils/badges/refreshBadges";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import {
@@ -35,13 +36,9 @@ definePageMeta({
 const { tx } = useAppLocale();
 const { displayName } = useUserProfile();
 const _store = store();
-const { $firestore } = useNuxtApp();
-const router = useRouter();
+const { $db } = useNuxtApp();
 
 const isOwner = computed(() => isChannelOwner(_store.user?.uid));
-const isManager = computed(() =>
-  isAppManager(_store.user?.uid, _store.user?.role)
-);
 
 useSeoMeta({
   title: () =>
@@ -83,16 +80,16 @@ const customOpen = reactive<Record<string, boolean>>({});
 async function sendReply(row: SuggestionRow, key: string, text: string) {
   const me = _store.user?.uid;
   const body = text.trim().slice(0, 300);
-  if (!$firestore || !me || !row.uid || !body || replyBusy.value) return;
+  if (!$db || !me || !row.uid || !body || replyBusy.value) return;
   replyBusy.value = row.id;
   try {
-    await updateDoc(doc($firestore, "dev_suggestions", row.id), {
+    await updateDoc(doc($db, "dev_suggestions", row.id), {
       status: "read",
       reply: key,
       replyText: body,
       repliedAt: serverTimestamp(),
     });
-    await setDoc(doc($firestore, "registered_users", row.uid, "notifications", `sugg_${row.id}`), {
+    await setDoc(doc($db, "registered_users", row.uid, "notifications", `sugg_${row.id}`), {
       type: "suggestion_reply",
       fromUid: me,
       fromName: "npmrungame",
@@ -142,23 +139,14 @@ const filteredItems = computed(() => {
   return items.value.filter((r) => r.kind === filterKind.value);
 });
 
-async function guard() {
-  const uid = _store.user?.uid;
-  if (!uid || !canAccessAdminArea(uid, _store.user?.role)) {
-    await router.replace("/dashboard");
-    return false;
-  }
-  return true;
-}
-
 async function loadInbox() {
-  if (!$firestore || !isOwner.value) return;
+  if (!$db || !isOwner.value) return;
   loading.value = true;
   errorMsg.value = "";
   try {
     const snap = await getDocs(
       query(
-        collection($firestore, "dev_suggestions"),
+        collection($db, "dev_suggestions"),
         orderBy("createdAt", "desc"),
         limit(100)
       )
@@ -187,7 +175,7 @@ async function loadInbox() {
   } catch (e: any) {
     errorMsg.value =
       e?.message ||
-      "Öneriler alınamadı. Firestore’da dev_suggestions koleksiyonu / index gerekebilir.";
+      tt("Öneriler alınamadı.");
     items.value = [];
   } finally {
     loading.value = false;
@@ -196,7 +184,7 @@ async function loadInbox() {
 
 async function submitSuggestion() {
   const text = draft.value.trim();
-  if (!text || !$firestore || !_store.user?.uid) return;
+  if (!text || !$db || !_store.user?.uid) return;
   if (text.length < 8) {
     errorMsg.value = tx("panel.suggestions.tooShort");
     return;
@@ -205,7 +193,7 @@ async function submitSuggestion() {
   errorMsg.value = "";
   okMsg.value = "";
   try {
-    await addDoc(collection($firestore, "dev_suggestions"), {
+    await addDoc(collection($db, "dev_suggestions"), {
       uid: _store.user.uid,
       displayName: displayName.value,
       email: String(_store.user.email || ""),
@@ -219,6 +207,7 @@ async function submitSuggestion() {
     draftKind.value = "idea";
     draftPriority.value = "medium";
     okMsg.value = tx("panel.suggestions.sent");
+    void refreshMyBadges();
   } catch (e: any) {
     errorMsg.value = e?.message || tt("Öneri gönderilemedi.");
   } finally {
@@ -227,9 +216,9 @@ async function submitSuggestion() {
 }
 
 async function markRead(row: SuggestionRow) {
-  if (!$firestore || row.status === "read") return;
+  if (!$db || row.status === "read") return;
   try {
-    await updateDoc(doc($firestore, "dev_suggestions", row.id), {
+    await updateDoc(doc($db, "dev_suggestions", row.id), {
       status: "read",
       readAt: serverTimestamp(),
     });
@@ -254,7 +243,6 @@ watch(
   () => _store.user?.uid,
   async (uid) => {
     if (!uid) return;
-    if (!(await guard())) return;
     if (isOwner.value) await loadInbox();
     else loading.value = false;
   },
@@ -296,8 +284,10 @@ watch(
     <p v-if="errorMsg" class="sug__err">{{ errorMsg }}</p>
     <p v-if="okMsg" class="sug__ok">{{ okMsg }}</p>
 
-    <!-- Yönetici formu -->
-    <section v-if="isManager" class="sug__form-card">
+    <AppRatingCard />
+
+    <!-- Üye formu -->
+    <section v-if="!isOwner" class="sug__form-card">
       <div class="sug__tags">
         <div class="sug__tag-block">
           <span class="sug__label">{{ tx("panel.suggestions.kindLabel") }}</span>
@@ -603,6 +593,9 @@ watch(
 
 <style scoped>
 .sug {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
   width: 100%;
   max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;

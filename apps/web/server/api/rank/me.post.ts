@@ -1,5 +1,4 @@
-import { requireUser } from "../../utils/modules/connector/companionHttp";
-import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
+import { requireUser } from "../../utils/modules/auth/session";
 import { computeRankForUser } from "../../utils/modules/ranking/rankRecomputeCron";
 
 /**
@@ -8,9 +7,6 @@ import { computeRankForUser } from "../../utils/modules/ranking/rankRecomputeCro
  * istekle yapıyordu. Aynı oyuncu için 10 dk'da en fazla bir hesap.
  */
 export default defineEventHandler(async (event) => {
-  if (!firestoreAdminConfigured()) {
-    throw createError({ statusCode: 503, statusMessage: "firestore_admin_not_configured" });
-  }
   const uid = await requireUser(event);
   try {
     return await computeRankForUser(uid);

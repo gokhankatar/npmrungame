@@ -3,10 +3,9 @@ import { cacheDel, cached, cacheSet, wantsFresh } from "../../utils/infra/cache"
 /** appId → sitede o oyunu (≥1 sa) oynamış görünür oyuncu sayısı; /api/trending okur */
 const SITE_PLAYER_COUNTS_KEY = "most-played:site-counts:v2";
 import {
-  firestoreAdminConfigured,
-  fsGet,
-  fsList,
-} from "../../utils/infra/firestoreAdmin";
+  docGet,
+  docList,
+} from "../../utils/infra/docStore";
 import {
   fetchSteamStoreHeader,
   steamHeaderUrl,
@@ -98,15 +97,9 @@ async function mapPool<T, R>(
 }
 
 async function build(): Promise<MostPlayedPayload> {
-  if (!firestoreAdminConfigured()) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: "firestore_admin_not_configured",
-    });
-  }
 
   const [users, discover] = await Promise.all([
-    fsList("registered_users", [
+    docList("registered_users", [
       "uid",
       "steamId",
       "firstName",
@@ -118,7 +111,7 @@ async function build(): Promise<MostPlayedPayload> {
       "discoverVisible",
       "discoverShowPlatforms",
     ]),
-    fsGet("site_settings/discover").catch(() => null),
+    docGet("site_settings/discover").catch(() => null),
   ]);
 
   const hidden = new Set<string>(

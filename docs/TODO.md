@@ -13,7 +13,8 @@ Oyunun İngilizce altyazısını ekrandan okuyup oyunun üstünde Türkçe göst
 - [ ] **Aşama 2 — hafıza:** sunucu çeviri hafızası, oyun paketleri, yerel SQLite, yakın eşleşme, ön yükleme
 - [ ] **Aşama 3 — erişim:** rozet seviyesi kontrolü, kota, "kötü çeviri" bildirimi, oyun .exe tanıma
 - [ ] **Aşama 4 — kalite:** iyileştirme geçişi, sözlük, topluluk düzeltmeleri + "Çevirmen" rozeti, "Türkçesi hazır oyunlar" sayfası
-- [ ] Karar: rozet seviyesi eşiği, ilk test oyunları, ücretsiz/premium, telif için hukuki görüş
+- Karar (20 Aralık 2026): en az **7. rozet seviyesi** kullanabilecek (`SUBTITLE_MIN_LEVEL`); tanıtım sayfası `/turkce-altyazi`
+- [ ] Karar: ilk test oyunları, ücretsiz/premium, telif için hukuki görüş
 
 ## 2. Otomatik oyun takibi — devamı
 
@@ -28,7 +29,7 @@ Nasıl çalıştığı: [`docs/otomatik-oyun-takibi.md`](./otomatik-oyun-takibi.
 
 - [x] E-posta, telefon ve platform oturumları herkese açık `registered_users`'tan `user_private`'a taşındı (yalnızca sunucu erişir); açıkta kalan yok
 - [ ] Sonrasında PSN / Xbox / YouTube oturumlarını yenile (bağlı üyeler bir kez yeniden bağlar)
-- [ ] Engel kontrolünü (`banned_users`, `banned_emails`) sunucuya al
+- [x] Engel kontrolü (`banned_users`, `banned_emails`) sunucuda, girişte ve oturum yenilenirken
 
 ## 4. Connector — sürüm / kurulum kontrolü
 
@@ -42,6 +43,7 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 ## 5. Quiz ve rozetler — 2. aşama
 
 - [ ] Quiz ve rozet sisteminin 2. aşaması ([`docs/quiz.md`](./quiz.md))
+- [ ] Çok sonra (100'lerce üye olunca): rozet seviyesini anında artıran, ödemeyle satılan jetonlar
 
 ## 6. Küçük işler
 
@@ -51,7 +53,7 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
-- [ ] 100 kayıtlı oyuncuda masaüstü, 250 oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
+- [ ] 250 kayıtlı oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
 ## 7. Kod düzeni (bir ara)
 

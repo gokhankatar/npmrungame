@@ -1,5 +1,5 @@
 /**
- * Girişten sonra profil okuma akışı (2.auth.client). Firestore okuması anlık takılınca
+ * Girişten sonra profil okuma akışı (2.auth.client). Okuma anlık takılınca
  * dolu profilin yerine yalnızca e-posta yazılmasın: eldeki profil korunur, arkada yeniden denenir.
  */
 export type ProfileUser = Record<string, unknown> & { uid: string };
@@ -12,27 +12,22 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 export async function loadProfile(o: {
   basic: ProfileUser;
-  /** Profili okur; hesap kapatılmışsa "banned" döner, okunamazsa hata fırlatır */
-  read: () => Promise<ProfileUser | "banned">;
+  /** Profili okur; okunamazsa hata fırlatır */
+  read: () => Promise<ProfileUser>;
   /** Şu an ekranda olan (yerelde saklanan) kullanıcı */
   current: () => Record<string, unknown> | null | undefined;
   /** Bu arada çıkış yapıldı ya da hesap değişti mi */
   stillSignedIn: () => boolean;
   apply: (user: ProfileUser) => void;
-  onBanned: () => Promise<void> | void;
   onError?: (e: unknown) => void;
   wait?: (ms: number) => Promise<void>;
-}): Promise<{ status: "ok" | "banned" | "fallback" | "stale"; background?: Promise<boolean> }> {
+}): Promise<{ status: "ok" | "fallback" | "stale"; background?: Promise<boolean> }> {
   const wait = o.wait ?? sleep;
 
   /** true: sonuçlandı */
   const attempt = async () => {
     const r = await o.read();
     if (!o.stillSignedIn()) return "stale" as const;
-    if (r === "banned") {
-      await o.onBanned();
-      return "banned" as const;
-    }
     o.apply(r);
     return "ok" as const;
   };

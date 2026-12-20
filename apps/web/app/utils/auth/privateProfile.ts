@@ -1,11 +1,11 @@
-import type { User } from "firebase/auth";
+import type { AuthUser } from "~/data/session";
 import type { PrivateProfile, PrivateProfilePatch } from "~~/shared/privateUserFields";
 
 /**
- * Üyenin gizli alanları (e-posta, telefon, platform oturumları) Firestore'dan doğrudan okunmaz;
+ * Üyenin gizli alanları (e-posta, telefon, platform oturumları) belge deposunda değildir;
  * yalnızca kendi oturumuyla sunucudan alınır ve oraya yazılır.
  */
-type Session = Pick<User, "getIdToken"> | null | undefined;
+type Session = Pick<AuthUser, "getIdToken"> | null | undefined;
 
 async function call<T>(user: Session, url: string, opts: Record<string, unknown> = {}): Promise<T> {
   if (!user) throw new Error(tt("Oturum bulunamadı"));

@@ -87,6 +87,5 @@ export const PRODUCT_ROADMAP: RoadmapItem[] = [
 
 /** Kayıtlı oyuncu sayısı eşiğe gelince yapılacak uygulamalar (eşik arayüzde gösterilmez) */
 export const APP_GOALS = [
-  { id: "desktop", players: 100, icon: "mdi-monitor" },
   { id: "mobile", players: 250, icon: "mdi-cellphone" },
 ] as const;

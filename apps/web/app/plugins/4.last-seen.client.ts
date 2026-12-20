@@ -1,5 +1,4 @@
-import { onAuthStateChanged } from "firebase/auth";
-import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, serverTimestamp, updateDoc } from "~/data/docs";
 
 /**
  * "Son görülme": giriş yapmış kullanıcı siteyi açtığında / sekmeye döndüğünde
@@ -12,8 +11,8 @@ const KEY = "npmrungame.lastSeenWrite.";
 
 export default defineNuxtPlugin(() => {
   if (!import.meta.client) return;
-  const { $auth, $firestore } = useNuxtApp() as any;
-  if (!$auth || !$firestore) return;
+  const { $auth, $db } = useNuxtApp() as any;
+  if (!$auth || !$db) return;
 
   let uid: string | null = null;
 
@@ -24,7 +23,7 @@ export default defineNuxtPlugin(() => {
     if (Date.now() - last < EVERY_MS) return;
     localStorage.setItem(k, String(Date.now()));
     try {
-      await updateDoc(doc($firestore, "registered_users", uid), {
+      await updateDoc(doc($db, "registered_users", uid), {
         lastSeenAt: serverTimestamp(),
       });
     } catch {
@@ -33,7 +32,7 @@ export default defineNuxtPlugin(() => {
     }
   };
 
-  onAuthStateChanged($auth, (user: { uid: string } | null) => {
+  $auth.onAuthStateChanged((user: { uid: string } | null) => {
     uid = user?.uid || null;
     void touch();
   });

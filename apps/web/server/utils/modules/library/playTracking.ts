@@ -24,7 +24,7 @@ import { listHasGame } from "~/utils/games/sameGame";
 import { extractSteamAppId } from "~/utils/platforms/steamMatch";
 import type { FinaleState } from "../achievements/finaleAchievement";
 import { mergeFinale } from "../achievements/finaleCheck";
-import { type AdminConfig, fsQueryGte, type WriteOp } from "../../infra/firestoreAdmin";
+import { docQueryGte, type WriteOp } from "../../infra/docStore";
 import { gameFacts, igdbCardGames, nameToIgdb, steamToIgdb } from "./timeToBeat";
 
 export const TRACK_STATE_COLL = "play_track_state";
@@ -121,11 +121,11 @@ export function titlesForItem(
 // ---------------------------------------------------------------- Epic / Nintendo
 
 /** Masaüstü senkronu / içe aktarma: son IMPORT_DAYS günde oynananlar (yalnızca bunlar okunur) */
-export async function importTitles(uid: string, cfg: AdminConfig, now: number): Promise<PlayedTitle[]> {
+export async function importTitles(uid: string, now: number): Promise<PlayedTitle[]> {
   const since = new Date(now - IMPORT_DAYS * 86_400_000).toISOString().slice(0, 10);
   const out: PlayedTitle[] = [];
   for (const platform of ["epic", "nintendo"] as const) {
-    const rows = await fsQueryGte(`user_platform_games/${uid}/${platform}`, "lastPlayedDate", since, 40, cfg).catch(() => []);
+    const rows = await docQueryGte(`user_platform_games/${uid}/${platform}`, "lastPlayedDate", since, 40).catch(() => []);
     for (const r of rows) {
       const d = r.data || {};
       const name = String(d.title || "").trim();
@@ -176,10 +176,9 @@ export async function trackUserPlay(opts: {
   titles: PlayedTitle[];
   prev: TrackState | null;
   steamNowAppId?: number | null;
-  cfg: AdminConfig;
   now: number;
 }): Promise<TrackResult> {
-  const { uid, user, titles, prev, cfg, now } = opts;
+  const { uid, user, titles, prev, now } = opts;
   const result: TrackResult = { ran: true, active: 0, added: [], completed: [], errors: [], state: null };
   const snap = snapshotOf(titles);
   const nextState: TrackState = { v: 1, at: now, snap: { ...(prev?.snap || {}), ...snap } };
@@ -196,7 +195,7 @@ export async function trackUserPlay(opts: {
   }
 
   const isPublic = Boolean(user.activityPublic);
-  const current = await readGameList(uid, "current_games", [], cfg).catch(() => null);
+  const current = await readGameList(uid, "current_games").catch(() => null);
   if (!current) {
     result.errors.push("current_read");
     return result;
@@ -225,7 +224,7 @@ export async function trackUserPlay(opts: {
   const useAch = Boolean(user.completionUseAchievements);
   let doneItems: Record<string, any>[] | null = null;
   const loadDone = async () =>
-    (doneItems ??= (await readGameList(uid, "completed_games", ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => null))?.map((d) => d.data) ?? null);
+    (doneItems ??= (await readGameList(uid, "completed_games").catch(() => null))?.map((d) => d.data) ?? null);
   for (const item of currentItems) {
     const f = facts.get(igdbOfItem(item)) || null;
     const matched = titlesForItem(item, titles, steamMap, f?.name);
@@ -263,7 +262,7 @@ export async function trackUserPlay(opts: {
 
   // Bitirdiklerim'e ekle (+ bu yıl)
   if (toComplete.length) {
-    const year = await readGameList(uid, "target_2026_games", ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => []);
+    const year = await readGameList(uid, "target_2026_games").catch(() => []);
     const yearItems = year.map((d) => d.data);
     for (const { item, source, at } of toComplete) {
       if (listHasGame(doneList, item)) continue;
@@ -277,14 +276,14 @@ export async function trackUserPlay(opts: {
         completionSource: source,
         autoCompleted: true,
       };
-      const wrote = await createListItem(uid, "completed_games", docId, payload, cfg, [
+      const wrote = await createListItem(uid, "completed_games", docId, payload, [
         activityOp(uid, { type: "completed", title: "Oyun bitirildi", gameName: String(item.name || ""), cover: coverOf(item), isPublic }, now),
       ]);
       doneList.push(payload);
       if (!wrote) continue;
       result.completed.push(String(item.name || docId));
       if (new Date(at).getFullYear() === new Date(now).getFullYear() && !listHasGame(yearItems, item)) {
-        await createListItem(uid, "target_2026_games", docId, payload, cfg);
+        await createListItem(uid, "target_2026_games", docId, payload);
         yearItems.push(payload);
       }
     }
@@ -313,7 +312,7 @@ export async function trackUserPlay(opts: {
       // Steam oyununda kimlik, sayfadaki "Şu an oynadıklarıma ekle" ile aynı (auto_steam_<appId>)
       const docId = autoDocId(title.platform === "steam" && title.appId ? `steam_${title.appId}` : String(igdbId));
       const payload = { ...item, source: "auto_track", autoAdded: true, trackedPlatform: title.platform, createdAt: new Date(now) };
-      const wrote = await createListItem(uid, "current_games", docId, payload, cfg, [
+      const wrote = await createListItem(uid, "current_games", docId, payload, [
         activityOp(uid, { type: "playing_add", title: "Şu an oynadıklarıma eklendi", gameName: String(item.name || ""), cover: coverOf(item), isPublic }, now),
       ]);
       currentItems.push(payload);

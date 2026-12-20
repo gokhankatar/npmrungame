@@ -28,7 +28,7 @@ definePageMeta({
 });
 
 const { tx, locale } = useAppLocale();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const {
   user,
   linked,
@@ -878,8 +878,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       },
     });
     const uid = String(user.value?.uid || "").trim();
-    if (uid && $firestore) {
-      await persistPlayerCardScore($firestore as any, uid, {
+    if (uid && $db) {
+      await persistPlayerCardScore($db as any, uid, {
         score: yearScore.value.score,
         grade: yearScore.value.grade,
         year: cardYear.value,

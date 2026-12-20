@@ -50,7 +50,7 @@ useSeoMeta({
     <h2>{{ tt("3. Neleri yapamayız / yapmayız?") }}</h2>
     <ul>
       <li>
-        {{ tt("Şifreni düz metin olarak saklamayız; Firebase Authentication kimlik doğrular — biz şifreni okuyamayız veya sıfırlayamayız (sen e-posta ile sıfırlarsın).") }}
+        {{ tt("Şifreni saklamayız; yalnızca geri çevrilemeyen bir özetini tutarız. Biz de okuyamayız, unutursan e-posta ile yenilersin.") }}
       </li>
       <li>
         {{ tt("Bağladığın platform hesaplarına “yönetici” olarak girmez; senin verdiğin bağlantı ile yalnızca senin paneline veri çekeriz.") }}
@@ -65,12 +65,10 @@ useSeoMeta({
 
     <h2>{{ tt("4. Veri nerede tutulur?") }}</h2>
     <p>
-      {{ tt("Site, Türkiye’de kiraladığımız kendi sunucumuzda çalışır. Şu hizmetlerden de yararlanırız; bunların sunucuları yurt dışında olabilir:") }}
+      {{ tt("Site, hesabın ve panel verilerin Türkiye’de kiraladığımız kendi sunucumuzdadır. Şu hizmetlerden de yararlanırız; bunların sunucuları yurt dışında olabilir:") }}
     </p>
     <ul>
-      <li>
-        <strong>{{ tt("Google Firebase:") }}</strong> {{ tt("giriş işlemleri ile hesap ve panel verilerinin saklanması.") }}
-      </li>
+      <li><strong>{{ tt("Google:") }}</strong> {{ tt("yalnızca Google ile giriş yaptığında kimliğini doğrulamak için.") }}</li>
       <li><strong>{{ tt("Supabase:") }}</strong> {{ tt("yüklediğin profil görselleri.") }}</li>
       <li>
         <strong>{{ tt("Gmail (Google):") }}</strong> {{ tt("doğrulama, şifre ve iletişim e-postalarının gönderimi.") }}

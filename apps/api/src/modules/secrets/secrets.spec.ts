@@ -14,11 +14,13 @@ const KEY = "ab".repeat(32);
 
 let prisma: PrismaService;
 let secrets: SecretsService;
+const closed: string[] = [];
+const user = (id: string, email?: string) => prisma.user.create({ data: { id, email } });
 before(() => {
   if (!on) return;
   const env = { DATABASE_URL: url, SECRETS_KEY: KEY, OWNER_UID: "sahip" } as Env;
   prisma = new PrismaService(env);
-  secrets = new SecretsService(prisma, env);
+  secrets = new SecretsService(prisma, env, { signOutAll: async (uid: string) => void closed.push(uid) });
 });
 after(() => prisma?.$disconnect());
 beforeEach(async () => {
@@ -41,40 +43,43 @@ test("şifreleme: geri açılır; başka üyede, başka alanda, başka anahtarla
   assert.throws(() => secretBox("kısa"));
 });
 
-test("gelen veri: bilinmeyen alan, e-posta silme ve boş değer geçmez", () => {
+test("gelen veri: bilinmeyen alan, e-posta ve boş değer geçmez", () => {
   assert.ok(saveBody.safeParse({ patch: { phone: "1", psnTokenExpiresAt: 5, xboxAccessToken: null } }).success);
-  for (const patch of [{ role: "admin" }, { email: null }, { phone: "" }, { phone: { a: 1 } }]) assert.ok(!saveBody.safeParse({ patch }).success);
+  for (const patch of [{ role: "admin" }, { email: "a@b.co" }, { phone: "" }, { phone: { a: 1 } }]) assert.ok(!saveBody.safeParse({ patch }).success);
 });
 
 dbTest("yazılan okunur, veritabanında düz metin durmaz, null siler", async () => {
-  await secrets.save("u", { email: "a@b.co", phone: "0555", psnAccessToken: "jeton", psnTokenExpiresAt: 123 }, true);
+  await user("u", "a@b.co");
+  await secrets.save("u", { phone: "0555", psnAccessToken: "jeton", psnTokenExpiresAt: 123 });
   assert.deepEqual(await secrets.read("u"), { email: "a@b.co", phone: "0555", psnAccessToken: "jeton", psnTokenExpiresAt: 123 });
   const raw = await prisma.$queryRaw<{ t: string }[]>`SELECT encode(value, 'escape') t FROM user_secrets`;
   assert.ok(raw.length === 3 && raw.every((r) => !/jeton|0555/.test(r.t)));
-  await secrets.save("u", { phone: null, psnAccessToken: "yeni" }, false);
+  await secrets.save("u", { phone: null, psnAccessToken: "yeni" });
   assert.deepEqual(await secrets.read("u"), { email: "a@b.co", psnAccessToken: "yeni", psnTokenExpiresAt: 123 });
 });
 
 dbTest("aynı anda yenilenen platformlar birbirini ezmez", async () => {
-  await secrets.save("u", {}, true);
-  await Promise.all([secrets.save("u", { psnAccessToken: "p" }, false), secrets.save("u", { xboxAccessToken: "x" }, false), secrets.save("u", { youtubeAccessToken: "y" }, false)]);
+  await user("u");
+  await Promise.all([secrets.save("u", { psnAccessToken: "p" }), secrets.save("u", { xboxAccessToken: "x" }), secrets.save("u", { youtubeAccessToken: "y" })]);
   assert.deepEqual(await secrets.read("u"), { psnAccessToken: "p", xboxAccessToken: "x", youtubeAccessToken: "y" });
 });
 
 dbTest("toplu okuma yalnızca istenen alanları verir", async () => {
-  await secrets.save("a", { email: "a@b.co", phone: "1", psnAccessToken: "p" }, true);
-  await secrets.save("b", { xboxAccessToken: "x" }, true);
+  await Promise.all([user("a", "a@b.co"), user("b")]);
+  await secrets.save("a", { phone: "1", psnAccessToken: "p" });
+  await secrets.save("b", { xboxAccessToken: "x" });
   assert.deepEqual(await secrets.readAll(["psnAccessToken", "xboxAccessToken"]), { a: { psnAccessToken: "p" }, b: { xboxAccessToken: "x" } });
   assert.deepEqual(await secrets.readAll(["email"]), { a: { email: "a@b.co" } });
 });
 
-dbTest("silinen üye geri gelmez; e-posta yeni hesaba geçer; site sahibi silinemez", async () => {
-  await secrets.save("eski", { email: "a@b.co", psnAccessToken: "p" }, true);
-  await secrets.save("yeni", { email: "a@b.co" }, true);
-  assert.deepEqual([await secrets.read("eski"), await secrets.read("yeni")], [{ psnAccessToken: "p" }, { email: "a@b.co" }]);
+dbTest("silinen üyenin oturumları kapanır ve kaydı geri gelmez; site sahibi silinemez", async () => {
+  await user("eski", "a@b.co");
+  await secrets.save("eski", { psnAccessToken: "p" });
   assert.equal(await secrets.emailTaken("A@B.co"), true);
   await secrets.removeUser("eski");
-  assert.deepEqual(await secrets.save("eski", { psnAccessToken: "p2" }, false), { saved: false });
+  assert.deepEqual(closed, ["eski"]);
+  assert.deepEqual(await secrets.save("eski", { psnAccessToken: "p2" }), { saved: false });
   assert.equal(await prisma.userSecret.count(), 0);
+  assert.equal(await secrets.emailTaken("a@b.co"), false);
   await assert.rejects(secrets.removeUser("sahip"));
 });

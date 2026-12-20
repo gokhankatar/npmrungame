@@ -3,15 +3,14 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
   getDocs,
   query,
   setDoc,
   serverTimestamp,
   where,
   writeBatch,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 import { TOP10_COLLECTION } from "~/composables/core/top10";
 import {
   CHANNEL_OWNER_UID,
@@ -25,29 +24,29 @@ function normalizeEmail(email: string) {
 }
 
 async function batchDeleteRefs(
-  firestore: Firestore,
+  db: Db,
   refs: ReturnType<typeof doc>[]
 ) {
   const chunkSize = 400;
   for (let i = 0; i < refs.length; i += chunkSize) {
-    const batch = writeBatch(firestore);
+    const batch = writeBatch(db);
     refs.slice(i, i + chunkSize).forEach((ref) => batch.delete(ref));
     await batch.commit();
   }
 }
 
 /** Oyuncunun tüm oyun listelerini sil */
-async function deleteUserGameLists(firestore: Firestore, uid: string) {
-  await clearLists(firestore, uid, PLAYER_LIST_KEYS);
+async function deleteUserGameLists(db: Db, uid: string) {
+  await clearLists(uid);
   // Epic / Nintendo (manuel + companion) verileri ve bağlantı durumu
   for (const platform of ["epic", "nintendo"]) {
-    await deleteDoc(doc(firestore, "platform_connections", `${uid}_${platform}`)).catch(() => {});
+    await deleteDoc(doc(db, "platform_connections", `${uid}_${platform}`)).catch(() => {});
     const snap = await getDocs(
-      collection(firestore, "user_platform_games", uid, platform)
+      collection(db, "user_platform_games", uid, platform)
     );
     if (!snap.empty) {
       await batchDeleteRefs(
-        firestore,
+        db,
         snap.docs.map((d) => d.ref)
       );
     }
@@ -56,7 +55,7 @@ async function deleteUserGameLists(firestore: Firestore, uid: string) {
 
 /** registered_users içinde uid veya email ile eşleşen tüm dokümanlar */
 async function deleteRegisteredUserDocs(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   email?: string
 ) {
@@ -66,14 +65,14 @@ async function deleteRegisteredUserDocs(
   const push = (id: string) => {
     if (seen.has(id)) return;
     seen.add(id);
-    refs.push(doc(firestore, "registered_users", id));
+    refs.push(doc(db, "registered_users", id));
   };
 
   push(uid);
 
   try {
     const byUid = await getDocs(
-      query(collection(firestore, "registered_users"), where("uid", "==", uid))
+      query(collection(db, "registered_users"), where("uid", "==", uid))
     );
     byUid.docs.forEach((d) => push(d.id));
   } catch {
@@ -88,7 +87,7 @@ async function deleteRegisteredUserDocs(
   }
 
   // Eski auto-id için güvenli tarama
-  const all = await getDocs(collection(firestore, "registered_users"));
+  const all = await getDocs(collection(db, "registered_users"));
   for (const d of all.docs) {
     const data = d.data() as Record<string, any>;
     const docUid = (data.uid as string) || d.id;
@@ -97,14 +96,14 @@ async function deleteRegisteredUserDocs(
 
   // Gizli kayıt önce: yarıda kalırsa tekrar silinebilsin
   for (const id of seen) await deleteUserPrivate(session, id);
-  if (refs.length) await batchDeleteRefs(firestore, refs);
+  if (refs.length) await batchDeleteRefs(db, refs);
 }
 
 /**
  * Kanal sahibi: oyuncuyu platformdan kaldırır.
  * - Oyun listeleri + Top9 + registered_users
  * - alsoBan !== false ise banned_users / banned_emails (tekrar giriş engeli)
- * Not: Firebase Auth hesabı Admin SDK olmadan silinemez; ban ile giriş kapatılır.
+ * Giriş hesabı gizli kayıtla birlikte silinir ve açık oturumları kapanır; ban aynı email ile yeniden kaydı engeller.
  */
 export type BannedPlayerRow = {
   id: string;
@@ -127,7 +126,7 @@ function bannedAtMs(data: Record<string, any>): number | null {
 
 /** Banlı / silinen oyuncu kayıtları (banned_users + banned_emails) */
 export async function fetchBannedPlayers(
-  firestore: Firestore
+  db: Db
 ): Promise<BannedPlayerRow[]> {
   const byKey = new Map<string, BannedPlayerRow>();
 
@@ -155,7 +154,7 @@ export async function fetchBannedPlayers(
   };
 
   try {
-    const usersSnap = await getDocs(collection(firestore, "banned_users"));
+    const usersSnap = await getDocs(collection(db, "banned_users"));
     for (const d of usersSnap.docs) {
       const data = d.data() as Record<string, any>;
       upsert({
@@ -174,7 +173,7 @@ export async function fetchBannedPlayers(
   }
 
   try {
-    const emailsSnap = await getDocs(collection(firestore, "banned_emails"));
+    const emailsSnap = await getDocs(collection(db, "banned_emails"));
     for (const d of emailsSnap.docs) {
       const data = d.data() as Record<string, any>;
       const email = normalizeEmail(String(data.email || d.id));
@@ -199,7 +198,7 @@ export async function fetchBannedPlayers(
 }
 
 export async function purgePlayerAccount(
-  firestore: Firestore,
+  db: Db,
   opts: {
     uid: string;
     email?: string;
@@ -220,15 +219,15 @@ export async function purgePlayerAccount(
   const displayName = opts.displayName?.trim() || null;
   const alsoBan = opts.alsoBan !== false;
 
-  await deleteUserGameLists(firestore, uid);
+  await deleteUserGameLists(db, uid);
 
   try {
-    await deleteDoc(doc(firestore, TOP10_COLLECTION, uid));
+    await deleteDoc(doc(db, TOP10_COLLECTION, uid));
   } catch {
     /* yoksa sorun değil */
   }
 
-  await deleteRegisteredUserDocs(firestore, uid, email || undefined);
+  await deleteRegisteredUserDocs(db, uid, email || undefined);
 
   if (!alsoBan) return;
 
@@ -241,11 +240,11 @@ export async function purgePlayerAccount(
     bannedAt: serverTimestamp(),
   };
 
-  await setDoc(doc(firestore, "banned_users", uid), banPayload, { merge: true });
+  await setDoc(doc(db, "banned_users", uid), banPayload, { merge: true });
 
   if (email) {
     await setDoc(
-      doc(firestore, "banned_emails", email),
+      doc(db, "banned_emails", email),
       banPayload,
       { merge: true }
     );
@@ -254,39 +253,16 @@ export async function purgePlayerAccount(
 
 /** Ban kaydını kaldır (yeniden girişe izin verir) */
 export async function removeBannedPlayer(
-  firestore: Firestore,
+  db: Db,
   row: Pick<BannedPlayerRow, "uid" | "email">
 ) {
   const uid = row.uid?.trim();
   const email = row.email ? normalizeEmail(row.email) : "";
 
   const refs: ReturnType<typeof doc>[] = [];
-  if (uid) refs.push(doc(firestore, "banned_users", uid));
-  if (email) refs.push(doc(firestore, "banned_emails", email));
+  if (uid) refs.push(doc(db, "banned_users", uid));
+  if (email) refs.push(doc(db, "banned_emails", email));
 
   if (!refs.length) throw new Error("Silinecek ban kaydı yok.");
-  await batchDeleteRefs(firestore, refs);
-}
-
-export async function isPlayerBanned(
-  firestore: Firestore,
-  uid: string,
-  email?: string | null
-): Promise<boolean> {
-  try {
-    const byUid = await getDoc(doc(firestore, "banned_users", uid));
-    if (byUid.exists()) return true;
-  } catch {
-    /* ignore */
-  }
-
-  const emailNorm = email ? normalizeEmail(email) : "";
-  if (!emailNorm) return false;
-
-  try {
-    const byEmail = await getDoc(doc(firestore, "banned_emails", emailNorm));
-    return byEmail.exists();
-  } catch {
-    return false;
-  }
+  await batchDeleteRefs(db, refs);
 }

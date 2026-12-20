@@ -210,14 +210,14 @@
 </template>
 
 <script setup lang="ts">
-import { addDoc, collection, serverTimestamp } from "firebase/firestore";
+import { addDoc, collection, serverTimestamp } from "~/data/docs";
 import { VForm } from "vuetify/components";
 import { type FeedbackMessageOnContact } from "~/composables/core/interfaces";
 import { footer_social_links } from "~/utils/site/Footer_Links";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import warningImg from "~/assets/img/warning_anim.gif";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const display = useDisplay();
 
@@ -274,7 +274,7 @@ const showFeedbackMessage = (
 
 const sendToDb = async () => {
   try {
-    const messagesCollection = collection($firestore, "messages");
+    const messagesCollection = collection($db, "messages");
 
     await addDoc(messagesCollection, {
       name: formModels.value?.name,

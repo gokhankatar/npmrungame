@@ -3,8 +3,8 @@ import {
   getDoc,
   serverTimestamp,
   updateDoc,
-  type Firestore,
-} from "firebase/firestore";
+  type Db,
+} from "~/data/docs";
 import { normalizePlayerCardGrade } from "~/utils/platforms/psnYearScore";
 
 export type PlayerCardScoreSource = "combined" | "steam" | "psn" | "xbox";
@@ -21,12 +21,12 @@ export type PlayerCardScorePayload = {
  * Aynı yıl için daha yüksek skor varsa üzerine yazma.
  */
 export async function persistPlayerCardScore(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   payload: PlayerCardScorePayload
 ) {
   const id = String(uid || "").trim();
-  if (!id || !firestore) return;
+  if (!id || !db) return;
 
   const score = Math.max(
     0,
@@ -35,7 +35,7 @@ export async function persistPlayerCardScore(
   const year = Math.round(Number(payload.year) || 0);
   if (!year) return;
 
-  const ref = doc(firestore, "registered_users", id);
+  const ref = doc(db, "registered_users", id);
   try {
     const snap = await getDoc(ref);
     if (!snap.exists()) return;

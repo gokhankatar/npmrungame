@@ -121,7 +121,7 @@ definePageMeta({
 });
 
 const route = useRoute();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const display = useDisplay();
 const { setPageSeo } = useSiteSeo();
 
@@ -194,7 +194,7 @@ const loadList = async () => {
 
   try {
     isLoading.value = true;
-    const data = await fetchTop10BySlug($firestore, slug.value);
+    const data = await fetchTop10BySlug($db, slug.value);
 
     if (!data || !data.isPublic || data.gameCount < 1) {
       list.value = null;
@@ -205,7 +205,7 @@ const loadList = async () => {
 
     if (!viewCounted.value && data.uid) {
       viewCounted.value = true;
-      incrementTop10ViewCount($firestore, data.uid).catch(() => {});
+      incrementTop10ViewCount($db, data.uid).catch(() => {});
     }
   } catch (e) {
     console.error("Top10 public load:", e);

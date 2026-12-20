@@ -1,5 +1,6 @@
 /** GET /api/friends/status → { friends: { [uid]: FriendStatus } } — arkadaşların anlık durumu (45 sn önbellek) */
-import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
 import { friendStatuses } from "../../utils/modules/friends/friends";
 
 export default defineEventHandler(async (event) => {

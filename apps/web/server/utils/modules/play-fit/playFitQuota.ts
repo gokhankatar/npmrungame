@@ -13,7 +13,7 @@
 import { parseBadgeMap } from "~/utils/badges/badges";
 import { fitAllowance, fitNextTier, fitRights, type FitAdminRow, type FitListItem, type FitMe, type FitResult } from "~/utils/play-fit/playFit";
 import { parseTaste, type Taste } from "~/utils/play-fit/playFitTaste";
-import { fsCommit, fsGet, fsGetMeta, fsList, type WriteOp } from "../../infra/firestoreAdmin";
+import { docCommit, docGet, docGetMeta, docList, type WriteOp } from "../../infra/docStore";
 import { ownPlatforms } from "./playFitSuggest";
 
 const userPath = (uid: string) => `play_fit/${uid}`;
@@ -28,7 +28,7 @@ const countBadges = (raw: unknown) => Object.values(parseBadgeMap(raw)).filter((
 const bonusOf = (d: Record<string, any> | null | undefined) => Math.max(0, Math.floor(Number(d?.bonus) || 0));
 type Who = { badges: number; linked: boolean };
 async function whoIs(uid: string): Promise<Who> {
-  const user = (await fsGet(`registered_users/${uid}`)) || {};
+  const user = (await docGet(`registered_users/${uid}`)) || {};
   return { badges: countBadges(user.badges), linked: (await ownPlatforms(uid, user)).size > 0 };
 }
 const baseOf = (badges: number, d: Record<string, any> | null | undefined) => Math.max(fitAllowance(badges), d?.starter === true ? 1 : 0);
@@ -53,7 +53,7 @@ function toMe({ badges, linked }: Who, d: Record<string, any> | null | undefined
 }
 
 export async function fitMe(uid: string): Promise<FitMe> {
-  const [who, d] = await Promise.all([whoIs(uid), fsGet(userPath(uid))]);
+  const [who, d] = await Promise.all([whoIs(uid), docGet(userPath(uid))]);
   return toMe(who, d);
 }
 
@@ -61,8 +61,8 @@ export async function fitMe(uid: string): Promise<FitMe> {
 export async function saveTaste(uid: string, taste: Taste): Promise<FitMe> {
   const who = await whoIs(uid);
   const patch = { taste, tasteAtMs: Date.now(), ...(who.linked ? {} : { starter: true }) };
-  await fsCommit([{ type: "set", path: userPath(uid), data: patch, updateMask: Object.keys(patch) }]);
-  return toMe(who, await fsGet(userPath(uid)));
+  await docCommit([{ type: "set", path: userPath(uid), data: patch, mask: Object.keys(patch) }]);
+  return toMe(who, await docGet(userPath(uid)));
 }
 
 /* ---- yönetim ---- */
@@ -75,32 +75,32 @@ function toAdminRow(badges: number, d: Record<string, any> | null | undefined): 
 /** uid verilirse yalnızca o oyuncu, yoksa tüm kayıtlı oyuncular */
 export async function fitAdminRows(uid?: string): Promise<Record<string, FitAdminRow>> {
   if (uid) {
-    const [user, d] = await Promise.all([fsGet(`registered_users/${uid}`), fsGet(userPath(uid))]);
+    const [user, d] = await Promise.all([docGet(`registered_users/${uid}`), docGet(userPath(uid))]);
     return user ? { [uid]: toAdminRow(countBadges(user.badges), d) } : {};
   }
-  const [users, fits] = await Promise.all([fsList("registered_users", ["badges"]), fsList("play_fit", ["games", "bonus"])]);
+  const [users, fits] = await Promise.all([docList("registered_users", ["badges"]), docList("play_fit", ["games", "bonus"])]);
   const byUid = new Map(fits.map((f) => [f.id, f.data]));
   return Object.fromEntries(users.map((u) => [u.id, toAdminRow(countBadges(u.data.badges), byUid.get(u.id))]));
 }
 
 /** Ek hakkı `was` değerinden `bonus` değerine çeker; o sırada yapılan analiz kaydı korunur */
 export async function setFitBonus(uid: string, bonus: number, was: number): Promise<FitAdminRow> {
-  const user = await fsGet(`registered_users/${uid}`);
+  const user = await docGet(`registered_users/${uid}`);
   if (!user) throw createError({ statusCode: 404, statusMessage: "player_not_found" });
   const badges = countBadges(user.badges);
   for (let attempt = 1; ; attempt++) {
-    const meta = await fsGetMeta(userPath(uid));
+    const meta = await docGetMeta(userPath(uid));
     // İlk denemede yazılmış ama cevabı kaybolmuş commit de buraya düşer
     if (bonusOf(meta?.data) === bonus) return toAdminRow(badges, meta?.data);
     if (bonusOf(meta?.data) !== was) throw createError({ statusCode: 409, statusMessage: "bonus_changed" });
     try {
-      await fsCommit([
+      await docCommit([
         {
           type: "set",
           path: userPath(uid),
           data: { bonus, bonusAtMs: Date.now() },
-          updateMask: ["bonus", "bonusAtMs"],
-          ...(meta ? { ifUpdateTime: meta.updateTime } : { mustNotExist: true }),
+          mask: ["bonus", "bonusAtMs"],
+          ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
         },
       ]);
       return toAdminRow(badges, { ...meta?.data, bonus });
@@ -113,20 +113,20 @@ export async function setFitBonus(uid: string, bonus: number, was: number): Prom
 
 /** Daha önce yapılmış analiz (hak harcamaz) */
 export async function savedFit(uid: string, igdbId: number): Promise<FitResult | null> {
-  return (await fsGet(resultPath(uid, igdbId)))?.result ?? null;
+  return (await docGet(resultPath(uid, igdbId)))?.result ?? null;
 }
 
 /** Kayıtlı analizin sonucunu değiştirir (haklara dokunmaz) */
 export async function updateFitTime(uid: string, result: FitResult) {
   const id = result.game.id;
-  const ops: WriteOp[] = [{ type: "set", path: resultPath(uid, id), data: { result }, updateMask: ["result"], mustExist: true }];
-  const meta = await fsGetMeta(userPath(uid));
+  const ops: WriteOp[] = [{ type: "set", path: resultPath(uid, id), data: { result }, mask: ["result"], mustExist: true }];
+  const meta = await docGetMeta(userPath(uid));
   const games = gamesOf(meta?.data);
   // Puan değiştiyse listedeki de birlikte değişir; araya analiz girerse commit reddedilir, sonraki açılışta yinelenir
   if (meta && games[id] && games[id].score !== result.score) {
-    ops.push({ type: "set", path: userPath(uid), data: { games: { ...games, [id]: { ...games[id], score: result.score } } }, updateMask: ["games"], ifUpdateTime: meta.updateTime });
+    ops.push({ type: "set", path: userPath(uid), data: { games: { ...games, [id]: { ...games[id], score: result.score } } }, mask: ["games"], ifRev: meta.rev });
   }
-  await fsCommit(ops);
+  await docCommit(ops);
 }
 
 /** Analizi kaydeder ve bir hak düşer. Aynı oyun zaten varsa kayıtlı sonuç döner, hak düşmez. */
@@ -134,7 +134,7 @@ export async function spendFit(uid: string, result: FitResult): Promise<{ result
   const id = result.game.id;
   const who = await whoIs(uid);
   for (let attempt = 1; ; attempt++) {
-    const meta = await fsGetMeta(userPath(uid));
+    const meta = await docGetMeta(userPath(uid));
     const games = gamesOf(meta?.data);
     // Aynı oyun için paralel istek ya da cevabı kaybolmuş commit
     if (games[id]) return { result: (await savedFit(uid, id)) ?? result, me: toMe(who, meta!.data) };
@@ -146,13 +146,13 @@ export async function spendFit(uid: string, result: FitResult): Promise<{ result
       [id]: { name: result.game.name, cover: result.game.cover, score: result.score, at: result.at, ...(rights.baseLeft ? {} : { b: true }) },
     };
     try {
-      await fsCommit([
+      await docCommit([
         {
           type: "set",
           path: userPath(uid),
           data: { games: next, updatedAtMs: Date.now() },
-          updateMask: ["games", "updatedAtMs"], // bonus korunur
-          ...(meta ? { ifUpdateTime: meta.updateTime } : { mustNotExist: true }),
+          mask: ["games", "updatedAtMs"], // bonus korunur
+          ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
         },
         { type: "set", path: resultPath(uid, id), data: { uid, result }, mustNotExist: true },
       ]);

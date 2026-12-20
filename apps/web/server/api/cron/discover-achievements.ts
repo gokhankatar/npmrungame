@@ -11,15 +11,8 @@
  */
 import { assertCronRequest } from "../../utils/infra/cronAuth";
 import { runDiscoverAchievementCron } from "../../utils/modules/discover/discoverAchievementCron";
-import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
 
 export default defineEventHandler(async (event) => {
   assertCronRequest(event);
-  if (!firestoreAdminConfigured()) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: "Firestore admin yapılandırılmamış",
-    });
-  }
   return runDiscoverAchievementCron();
 });

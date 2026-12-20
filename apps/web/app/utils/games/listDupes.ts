@@ -1,5 +1,5 @@
 import { addListGame, createListGame, getListDocs } from "~/utils/games/listStore";
-import type { Firestore } from "firebase/firestore";
+import type { Db } from "~/data/docs";
 import { autoDocId, listItemKey } from "~/utils/games/autoListId";
 import type { UserGameListKey } from "~/utils/games/channelOwnerGames";
 
@@ -7,13 +7,13 @@ type AnyGame = Record<string, any>;
 
 export { listHasGame, sameGame } from "~/utils/games/sameGame";
 
-/** Listeyi Firestore'dan okur (listeler küçük). */
+/** Listeyi veritabanından okur (listeler küçük). */
 export async function loadList(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   key: "current_games" | "completed_games" | "target_2026_games"
 ): Promise<AnyGame[]> {
-  const snap = await getListDocs(firestore, uid, key);
+  const snap = await getListDocs(uid, key);
   return snap.docs.map((d) => d.data());
 }
 
@@ -23,7 +23,7 @@ export async function loadList(
  * Anahtarı olmayan (kimliksiz) oyunda normal ekleme yapılır. Dönüş: yazıldı mı.
  */
 export async function addListOnce(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   key: UserGameListKey,
   item: AnyGame,
@@ -31,8 +31,8 @@ export async function addListOnce(
 ): Promise<boolean> {
   const id = autoDocId(listItemKey(item));
   if (!id) {
-    await addListGame(firestore, uid, key, payload);
+    await addListGame(uid, key, payload);
     return true;
   }
-  return createListGame(firestore, uid, key, id, payload);
+  return createListGame(uid, key, id, payload);
 }

@@ -8,7 +8,7 @@ import {
   query,
   setDoc,
   Timestamp,
-} from "firebase/firestore";
+} from "~/data/docs";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 
@@ -20,7 +20,7 @@ definePageMeta({
 
 const { tx } = useAppLocale();
 const _store = store();
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 useSeoMeta({
   title: () => `${tx("panel.youtube.title")} | npmrungame`,
@@ -308,13 +308,13 @@ function todayKey() {
 
 async function loadSnapshots() {
   const uid = String(user.value?.uid || "").trim();
-  if (!uid || !$firestore) {
+  if (!uid || !$db) {
     snapshots.value = [];
     return;
   }
   try {
     const col = collection(
-      $firestore,
+      $db,
       "registered_users",
       uid,
       "youtube_stats_snapshots"
@@ -344,11 +344,11 @@ async function saveTodaySnapshot(payload: {
   videoCount: number;
 }) {
   const uid = String(user.value?.uid || "").trim();
-  if (!uid || !$firestore) return;
+  if (!uid || !$db) return;
   const date = todayKey();
   try {
     await setDoc(
-      doc($firestore, "registered_users", uid, "youtube_stats_snapshots", date),
+      doc($db, "registered_users", uid, "youtube_stats_snapshots", date),
       {
         date,
         channelId: channelId.value,

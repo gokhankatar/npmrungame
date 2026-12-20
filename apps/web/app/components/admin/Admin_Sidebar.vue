@@ -257,7 +257,6 @@
 </template>
 
 <script lang="ts" setup>
-import { signOut } from "firebase/auth";
 import store from "~/store/store";
 import type { AdminListItemSlug } from "~/composables/core/interfaces";
 import { useNotificationsStore } from "~/store/notifications";
@@ -292,7 +291,7 @@ const handleLogout = async () => {
   _store.logOut();
 
   try {
-    await signOut($auth);
+    await $auth.signOut();
   } catch {
     // Oturum zaten kapalı olabilir
   }
@@ -302,10 +301,10 @@ const handleLogout = async () => {
   }, 150);
 };
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 onMounted(() => {
-  notificationStore.fetchNotifications($firestore);
+  notificationStore.fetchNotifications($db);
 });
 </script>
 

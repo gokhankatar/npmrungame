@@ -106,7 +106,7 @@
 import { addListGame, getListDocs, removeListGame } from "~/utils/games/listStore";
 import axios from "axios";
 import _ from "lodash";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import Admin_Add_Game_Dialog from "~/components/admin/Admin_Add_Game_Dialog.vue";
 import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue";
 import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
@@ -135,7 +135,7 @@ import {
   shouldPruneFromRadar,
 } from "~/utils/games/upcomingGames";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 
@@ -190,14 +190,14 @@ function sortRadarGames(list: any[]) {
 }
 
 const pruneExpiredRadarGames = async (list: any[]) => {
-  if (!_store.user?.uid || !$firestore) return list;
+  if (!_store.user?.uid || !$db) return list;
 
   const expired = list.filter((g) => shouldPruneFromRadar(g));
   if (!expired.length) return list;
 
   await Promise.all(
     expired.map((g) =>
-      removeListGame($firestore, _store.user!.uid, "upcoming_games", g.firestoreId).catch((err) => {
+      removeListGame(_store.user!.uid, "upcoming_games", g.firestoreId).catch((err) => {
         console.error("Radar prune delete failed:", g?.name, err);
       })
     )
@@ -208,11 +208,11 @@ const pruneExpiredRadarGames = async (list: any[]) => {
 };
 
 const getGames = async () => {
-  if (!_store.user?.uid || !$firestore) return;
+  if (!_store.user?.uid || !$db) return;
 
   try {
     isLoading.value = true;
-    const gamesSnapshot = await getListDocs($firestore, _store.user.uid, "upcoming_games");
+    const gamesSnapshot = await getListDocs(_store.user.uid, "upcoming_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -267,18 +267,18 @@ const selectGameAfterSearch = (item: any) => {
 };
 
 const addGameToDb = async () => {
-  if (!_store.user?.uid || !$firestore || selectedGamesAfterResearch.value.length === 0) return;
+  if (!_store.user?.uid || !$db || selectedGamesAfterResearch.value.length === 0) return;
 
   try {
     isAddingToDb.value = true;
     
     const isPublic = Boolean(_store.user?.activityPublic);
     for (const game of selectedGamesAfterResearch.value) {
-      await addListGame($firestore, _store.user.uid, "upcoming_games", {
+      await addListGame(_store.user.uid, "upcoming_games", {
         ...game,
         createdAt: serverTimestamp(),
       });
-      await logPanelActivity($firestore, _store.user.uid, {
+      await logPanelActivity($db, _store.user.uid, {
         type: "radar_add",
         title: "Radara eklendi",
         gameName: game.name,
@@ -300,11 +300,11 @@ const addGameToDb = async () => {
 };
 
 const handleDeleteGame = async (game: any) => {
-  if (!_store.user?.uid || !$firestore || !game.firestoreId) return;
+  if (!_store.user?.uid || !$db || !game.firestoreId) return;
   if (!confirm(tt(`“{0}” radardan kaldırılsın mı?`, [game.name]))) return;
 
   try {
-    await removeListGame($firestore, _store.user.uid, "upcoming_games", game.firestoreId);
+    await removeListGame(_store.user.uid, "upcoming_games", game.firestoreId);
     await getGames();
   } catch (error) {
     console.error("Error deleting game:", error);
@@ -312,12 +312,12 @@ const handleDeleteGame = async (game: any) => {
 };
 
 const confirmBulkDelete = async () => {
-  if (!_store.user?.uid || !$firestore || !selectedIds.value.length) return;
+  if (!_store.user?.uid || !$db || !selectedIds.value.length) return;
 
   try {
     isBulkDeleting.value = true;
     await batchDeleteUserListGames(
-      $firestore,
+      $db,
       _store.user.uid,
       "upcoming_games",
       selectedIds.value

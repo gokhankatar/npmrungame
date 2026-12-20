@@ -33,10 +33,9 @@ import {
   type LivePresencePlatform,
 } from "~/utils/social/livePresence";
 import {
-  firestoreAdminConfigured,
-  fsGet,
-  fsList,
-} from "../../infra/firestoreAdmin";
+  docGet,
+  docList,
+} from "../../infra/docStore";
 import { parseBadgeMap, topBadges } from "~/utils/badges/badges";
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { steamGet } from "../../integrations/steam/steamApi";
@@ -208,16 +207,10 @@ function psnTrophyTotalFrom(raw: unknown): number | null {
 }
 
 export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
-  if (!firestoreAdminConfigured()) {
-    throw createError({
-      statusCode: 503,
-      statusMessage: "firestore_admin_not_configured",
-    });
-  }
 
   const [users, discoverRaw] = await Promise.all([
-    fsList("registered_users", USER_FIELDS),
-    fsGet("site_settings/discover").catch(() => null),
+    docList("registered_users", USER_FIELDS),
+    docGet("site_settings/discover").catch(() => null),
   ]);
 
   const modSettings = parseDiscoverModSettings(

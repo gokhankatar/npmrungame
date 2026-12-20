@@ -1,5 +1,5 @@
-import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
-import type { Firestore } from "firebase/firestore";
+import { doc, getDoc, serverTimestamp, setDoc } from "~/data/docs";
+import type { Db } from "~/data/docs";
 import {
   DISCOVER_SETTINGS_DOC,
   emptyDiscoverModSettings,
@@ -9,15 +9,15 @@ import {
   type DiscoverReport,
 } from "~/utils/admin/managerOps";
 
-function settingsRef(firestore: Firestore) {
-  return doc(firestore, SITE_SETTINGS_COLLECTION, DISCOVER_SETTINGS_DOC);
+function settingsRef(db: Db) {
+  return doc(db, SITE_SETTINGS_COLLECTION, DISCOVER_SETTINGS_DOC);
 }
 
 export async function fetchDiscoverModSettings(
-  firestore: Firestore
+  db: Db
 ): Promise<DiscoverModSettings> {
   try {
-    const snap = await getDoc(settingsRef(firestore));
+    const snap = await getDoc(settingsRef(db));
     if (!snap.exists()) return emptyDiscoverModSettings();
     return parseDiscoverModSettings(snap.data() as Record<string, unknown>);
   } catch {
@@ -26,11 +26,11 @@ export async function fetchDiscoverModSettings(
 }
 
 async function writeDiscoverModSettings(
-  firestore: Firestore,
+  db: Db,
   next: DiscoverModSettings
 ) {
   await setDoc(
-    settingsRef(firestore),
+    settingsRef(db),
     {
       hiddenUids: next.hiddenUids,
       reports: next.reports,
@@ -43,24 +43,24 @@ async function writeDiscoverModSettings(
 }
 
 export function useDiscoverModeration() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const mod = ref<DiscoverModSettings>(emptyDiscoverModSettings());
   const busy = ref(false);
 
   async function reload() {
-    if (!$firestore) return;
-    mod.value = await fetchDiscoverModSettings($firestore as Firestore);
+    if (!$db) return;
+    mod.value = await fetchDiscoverModSettings($db as Db);
   }
 
   async function withFresh(
     mutator: (cur: DiscoverModSettings) => DiscoverModSettings
   ) {
-    if (!$firestore || busy.value) return;
+    if (!$db || busy.value) return;
     busy.value = true;
     try {
-      const cur = await fetchDiscoverModSettings($firestore as Firestore);
+      const cur = await fetchDiscoverModSettings($db as Db);
       const next = mutator(cur);
-      await writeDiscoverModSettings($firestore as Firestore, next);
+      await writeDiscoverModSettings($db as Db, next);
       mod.value = next;
     } finally {
       busy.value = false;

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { googleErrorMessage } from "~/composables/auth/useAuth";
 import { authNext, withAuthNext } from "~/utils/auth/authNext";
 
 definePageMeta({
@@ -16,7 +17,8 @@ const email = ref("");
 const password = ref("");
 const showPassword = ref(false);
 const { login, loginWithGoogle, pending, pendingGoogle, error } =
-  useFirebaseAuth();
+  useAuth();
+error.value = googleErrorMessage(route.query.google);
 
 async function onSubmit() {
   try {
@@ -29,7 +31,7 @@ async function onSubmit() {
 
 async function onGoogle() {
   try {
-    await loginWithGoogle();
+    await loginWithGoogle(authNext(route.query.next));
     await navigateTo(authNext(route.query.next));
   } catch {
     /* error already set */

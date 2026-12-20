@@ -35,8 +35,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
-} from "firebase/firestore";
-import { onAuthStateChanged } from "firebase/auth";
+} from "~/data/docs";
 import store from "~/store/store";
 import { extractSteamIdFromClaimedId } from "~/utils/platforms/steamOpenId";
 
@@ -49,13 +48,13 @@ const route = useRoute();
 const router = useRouter();
 /** Bağlama hangi sayfada başladıysa oraya dönülür */
 const backTo = route.query.from === "hub" ? "/dashboard/platforms/steam" : "/dashboard/account?tab=platforms";
-const { $firestore, $auth } = useNuxtApp();
+const { $db, $auth } = useNuxtApp();
 const _store = store();
 
 const isProcessing = ref(true);
 const error = ref("");
 
-function waitForAuthUser(timeoutMs = 8000): Promise<import("firebase/auth").User | null> {
+function waitForAuthUser(timeoutMs = 8000): Promise<import("~/data/session").AuthUser | null> {
   return new Promise((resolve) => {
     if ($auth?.currentUser) {
       resolve($auth.currentUser);
@@ -69,7 +68,7 @@ function waitForAuthUser(timeoutMs = 8000): Promise<import("firebase/auth").User
       unsub();
       resolve($auth.currentUser);
     }, timeoutMs);
-    const unsub = onAuthStateChanged($auth, (user) => {
+    const unsub = $auth.onAuthStateChanged((user) => {
       clearTimeout(timer);
       unsub();
       resolve(user);
@@ -78,9 +77,9 @@ function waitForAuthUser(timeoutMs = 8000): Promise<import("firebase/auth").User
 }
 
 async function saveSteamIdToUser(steamId: string, uid: string) {
-  if (!$firestore) throw new Error("Firestore yok");
+  if (!$db) throw new Error("Firestore yok");
 
-  const userDocRef = doc($firestore, "registered_users", uid);
+  const userDocRef = doc($db, "registered_users", uid);
   const userDoc = await getDoc(userDocRef);
 
   if (userDoc.exists()) {

@@ -22,7 +22,7 @@ export type SiteSeoOptions = {
 
 export type RouteSeoEntry = SiteSeoOptions & { path: string };
 
-const DEFAULT_HOME: SiteSeoOptions = {
+const DEFAULT_HOME: RouteSeoEntry = {
   title: "Oyun Takip Uygulaması | npmrungame",
   description:
     "Oyun takip uygulaması: Steam, PlayStation ve Xbox oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et. Oyuncu kartı, Top 9 ve oyuncu kıyaslama. Ücretsiz — npmrungame.",
@@ -43,6 +43,12 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
     title: "Windows uygulamasını indir | npmrungame",
     description:
       "npmrungame Windows uygulaması: panelin kendi penceresinde, PlayStation tek girişle bağlanır, Epic ve Nintendo kendiliğinden güncellenir. Ücretsiz.",
+  },
+  {
+    path: "/turkce-altyazi",
+    title: "Oyunlara Türkçe altyazı (yakında) | npmrungame",
+    description:
+      "Türkçesi olmayan oyunların İngilizce altyazısını oynarken Türkçeye çeviren özellik npmrungame Windows uygulamasına geliyor. Yama yok, oyun dosyalarına dokunmaz.",
   },
   {
     path: "/iletisim",

@@ -1,6 +1,6 @@
 /**
- * Quiz uçlarının yeni sistemdeki hali: kurallar ve veri apps/api'de. Burada yalnızca henüz taşınmamış
- * parçalar eklenir: Steam saatleri, kapak görselleri, rozetler, sıralama işareti, oyuncu adları.
+ * Quiz uçları: kurallar ve veri apps/api'de. Burada sitenin bildiği parçalar eklenir:
+ * Steam saatleri, kapak görselleri, rozetler, sıralama işareti, oyuncu adları.
  */
 import type { H3Event } from "h3";
 import {
@@ -13,17 +13,22 @@ import {
   weekNo,
 } from "~/utils/quiz/quiz";
 import { apiFetch } from "../../integrations/api/apiClient";
-import { cacheDel, cacheGet, cacheSet } from "../../infra/cache";
-import { adminConfig, fsCommit, fsGet } from "../../infra/firestoreAdmin";
+import { cacheDel, cacheDelPrefix, cacheGet, cacheSet } from "../../infra/cache";
+import { docCommit, docGet } from "../../infra/docStore";
 import { computeBadgesForUser, quizInvitePath } from "../badges/badgeCron";
 import { rankDirtyOp } from "../ranking/rankDirty";
-import { type BankQuestion, type QuizIndexRow, steamArt } from "./quizBank";
-import type { QuizGenerateResult, QuizTarget } from "./quizGenerate";
+import { type BankQuestion, type QuizIndexRow, steamArt } from "./quizCards";
+import type { QuizTarget } from "./quizTargets";
 import { ownedGames, playOf, sortCards } from "./quizLibrary";
 
 const ME_TTL = 5 * 60;
-/** clearQuizLists aynı öneki siler */
-const meKey = (uid: string) => `quiz:me:v3:api:${weekNo()}:${uid}`;
+const ME_PREFIX = "quiz:me:v3:";
+/** Hafta anahtarda: pazartesi 00:00'da eski liste gösterilmesin */
+const meKey = (uid: string) => `${ME_PREFIX}${weekNo()}:${uid}`;
+/** Quiz listesi değişti (onay, gizleme, silme): herkes yeni listeyi görsün */
+export const clearQuizLists = () => cacheDelPrefix(ME_PREFIX);
+
+type QuizGenerateResult = { ok: boolean; skipped?: string; game?: string; asked?: number; added?: number; error?: string };
 
 async function withArt<T extends { appId: number; header: string }>(rows: T[]): Promise<(T & { poster: string })[]> {
   const art = await steamArt(rows.map((r) => r.appId));
@@ -35,7 +40,7 @@ export async function apiQuizMe(event: H3Event, uid: string): Promise<QuizMe> {
   if (hit) return hit;
   const [me, user] = await Promise.all([
     apiFetch<QuizMe>("/quiz/me", { event }),
-    fsGet(`registered_users/${uid}`, adminConfig()).catch(() => null),
+    docGet(`registered_users/${uid}`).catch(() => null),
   ]);
   const [cards, owned] = await Promise.all([withArt(me.games), ownedGames(String(user?.steamId || "").trim())]);
   const full: QuizMe = { ...me, games: sortCards(cards.map((g) => ({ ...g, ...playOf(owned.get(g.appId)) }))) };
@@ -66,13 +71,12 @@ export async function apiAnswer(
 
 /** Puan api'de yazıldı. Buradaki adımlar başarısız olsa da kaybolmaz: rozet ve sıralama kendi turunda yeniden hesaplanır */
 async function afterFinish(uid: string) {
-  const cfg = adminConfig();
   await cacheDel(meKey(uid));
   // Sıralama puanı bir sonraki turda (en geç 15 dk); "hiç quiz çözdün mü?" daveti kalkar
-  await fsCommit([rankDirtyOp(uid, "quiz"), { type: "delete", path: quizInvitePath(uid) }], cfg).catch((e) =>
+  await docCommit([rankDirtyOp(uid, "quiz"), { type: "delete", path: quizInvitePath(uid) }]).catch((e) =>
     console.error("[quiz] after finish failed:", String(e?.message || e).slice(0, 120))
   );
-  const badges = await computeBadgesForUser(uid, cfg, { force: true }).catch(() => null);
+  const badges = await computeBadgesForUser(uid, { force: true }).catch(() => null);
   return (badges?.gained || []).filter((g) => g.id.startsWith("quiz_"));
 }
 
@@ -107,12 +111,11 @@ export const apiGenerate = (event: H3Event, t: QuizTarget) =>
 export const apiGenerateRound = (targets: QuizTarget[]) =>
   apiFetch<{ ok: boolean; queued: boolean }>("/internal/quiz/generate", { method: "POST", body: { targets } });
 
-/** Ad ve fotoğraf profilden gelir (profil henüz taşınmadı) */
+/** Ad ve fotoğraf profilden gelir */
 export async function apiResults(event: H3Event): Promise<QuizScoreRow[]> {
-  const cfg = adminConfig();
   const rows = await apiFetch<QuizScoreRow[]>("/admin/quiz/results", { event });
   const uids = [...new Set(rows.map((r) => r.uid))];
-  const users = new Map(await Promise.all(uids.map(async (uid) => [uid, await fsGet(`registered_users/${uid}`, cfg).catch(() => null)] as const)));
+  const users = new Map(await Promise.all(uids.map(async (uid) => [uid, await docGet(`registered_users/${uid}`).catch(() => null)] as const)));
   return rows.map((r) => {
     const u = users.get(r.uid);
     const full = [u?.firstName, u?.lastName].filter(Boolean).join(" ").trim();

@@ -1,4 +1,4 @@
-import { doc, serverTimestamp, updateDoc, type Firestore } from "firebase/firestore";
+import { doc, serverTimestamp, updateDoc, type Db } from "~/data/docs";
 
 export type XboxShowcaseTitle = {
   titleId: string;
@@ -72,14 +72,14 @@ export function buildXboxShowcase(
 }
 
 export async function persistXboxPublicShowcase(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   titles: TitleLike[]
 ) {
   const id = String(uid || "").trim();
-  if (!id || !firestore) return;
+  if (!id || !db) return;
   const showcase = buildXboxShowcase(titles, 8);
-  await updateDoc(doc(firestore, "registered_users", id), {
+  await updateDoc(doc(db, "registered_users", id), {
     xboxShowcase: showcase,
     xboxShowcaseAt: serverTimestamp(),
     updatedAt: serverTimestamp(),

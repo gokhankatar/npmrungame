@@ -204,7 +204,7 @@
   </v-row>
 </template>
 <script lang="ts" setup>
-import { collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDocs, serverTimestamp, updateDoc } from "~/data/docs";
 import { useFirestoreDateFormatted } from "~/composables/data/handleData";
 import {
   header_messages,
@@ -213,7 +213,7 @@ import {
 import { fetchUserEmails } from "~/utils/auth/privateProfile";
 import Animated_Text from "../common/Animated_Text.vue";
 
-const { $auth, $firestore } = useNuxtApp();
+const { $auth, $db } = useNuxtApp();
 const { formatDateTR } = useFirestoreDateFormatted();
 
 const display = useDisplay();
@@ -245,7 +245,7 @@ const getRegisteredUsers = async () => {
   try {
     isGettingRegisteredUsers.value = true;
 
-    const registeredUserCol = collection($firestore, "registered_users");
+    const registeredUserCol = collection($db, "registered_users");
     const [registeredUserSnapshot, emails] = await Promise.all([
       getDocs(registeredUserCol),
       fetchUserEmails($auth?.currentUser),
@@ -269,7 +269,7 @@ const getMessages = async () => {
   try {
     isGettingMessages.value = true;
 
-    const messagesCol = collection($firestore, "messages");
+    const messagesCol = collection($db, "messages");
     const messagesSnapshot = await getDocs(messagesCol);
 
     const messagesList = messagesSnapshot.docs.map((doc) => ({
@@ -303,7 +303,7 @@ const saveSteamId = async () => {
   try {
     isSavingSteamId.value = true;
 
-    const userDocRef = doc($firestore, "registered_users", activeUser.value.firestoreId);
+    const userDocRef = doc($db, "registered_users", activeUser.value.firestoreId);
     await updateDoc(userDocRef, {
       steamId: steamIdInput.value,
       updatedAt: serverTimestamp(),

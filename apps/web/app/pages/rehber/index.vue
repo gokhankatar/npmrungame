@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 import GuideContactCta from "~/components/layout/GuideContactCta.vue";
 definePageMeta({
@@ -40,7 +41,7 @@ const guides = [
         <span>npmrungame</span>
       </NuxtLink>
       <nav class="guides__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
-        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
+        <SubtitleNavLink chip />
         <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink to="/basla" class="guides__cta">{{ tt("Başla") }}</NuxtLink>
       </nav>

@@ -1,5 +1,6 @@
 /** GET /api/players/showcase?uid=… → { games: PlayerShowcaseGame[] } — profil bannerı: en çok oynadığı oyunlar */
-import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { requireUser } from "../../utils/modules/auth/session";
+import { rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
 import { showcase } from "../../utils/modules/library/playerPlatform";
 
 export default defineEventHandler(async (event) => {

@@ -1,4 +1,4 @@
-import { deleteField, doc, updateDoc } from "firebase/firestore";
+import { deleteField, doc, updateDoc } from "~/data/docs";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
@@ -8,12 +8,12 @@ import {
 } from "~/utils/social/livePresence";
 
 /**
- * Siteye girili iken PSN / Xbox'ta oynanan oyunu yoklar, Firestore'a yazar.
+ * Siteye girili iken PSN / Xbox'ta oynanan oyunu yoklar, veritabanına yazar.
  * Keşfet "Şu an canlıda" bunu okur. Sekme kapanınca kayıt süresi dolup düşer.
  * Steam burada yok — Steam herkese açık API'den zaten okunuyor.
  */
 export function useLivePresenceReporter() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const psn = usePsnAuth();
   const xbox = useXboxAuth();
 
@@ -70,7 +70,7 @@ export function useLivePresenceReporter() {
   }
 
   async function tick() {
-    if (busy || !$firestore) return;
+    if (busy || !$db) return;
     if (typeof document !== "undefined" && document.visibilityState === "hidden") {
       return;
     }
@@ -83,7 +83,7 @@ export function useLivePresenceReporter() {
       if (wroteBefore) {
         wroteBefore = false;
         try {
-          await updateDoc(doc($firestore, "registered_users", uid), {
+          await updateDoc(doc($db, "registered_users", uid), {
             livePresence: deleteField(),
           });
         } catch {
@@ -96,7 +96,7 @@ export function useLivePresenceReporter() {
     busy = true;
     try {
       const found = (await readPsn()) || (await readXbox());
-      const ref = doc($firestore, "registered_users", uid);
+      const ref = doc($db, "registered_users", uid);
       if (found) {
         await updateDoc(ref, {
           livePresence: { ...found, atMs: Date.now() },

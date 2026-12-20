@@ -7,7 +7,7 @@
  */
 import { cacheGet, cacheSet } from "../../infra/cache";
 import type { fetchPsnTitleTrophies } from "../../integrations/psn/psnApi";
-import { askModel, geminiKey, MODELS } from "../quiz/quizGenerate";
+import { askModel, geminiKey, MODELS } from "../../integrations/gemini/gemini";
 import { requireSteamApiKey, steamGet } from "../../integrations/steam/steamApi";
 import type { fetchXboxAchievements } from "../../integrations/xbox/xboxApi";
 

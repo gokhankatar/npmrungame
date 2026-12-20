@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { addListGame, getListDocs } from "~/utils/games/listStore";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/platforms/steamMatch";
@@ -46,7 +46,7 @@ const emit = defineEmits<{
   added: [];
 }>();
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
 const { linked: psnLinked, authBody, persistRefreshed } = usePsnAuth();
@@ -61,7 +61,7 @@ const dismissed = ref<Set<string>>(new Set());
 const panelHidden = ref(false);
 const scanned = ref(0);
 const autoRan = ref(false);
-/** Firestore’daki bitirdiklerim + bu yıl (çift öneri / çift yazma engeli) */
+/** Veritabanındaki bitirdiklerim + bu yıl (çift öneri / çift yazma engeli) */
 const remoteCompleted = ref<any[]>([]);
 const remoteYear = ref<any[]>([]);
 
@@ -245,15 +245,15 @@ function excludeNames() {
 }
 
 async function loadLinkedLists(uid: string) {
-  if (!$firestore) {
+  if (!$db) {
     remoteCompleted.value = [];
     remoteYear.value = [];
     return;
   }
   try {
     const [completedSnap, yearSnap] = await Promise.all([
-      getListDocs($firestore, uid, "completed_games"),
-      getListDocs($firestore, uid, "target_2026_games"),
+      getListDocs(uid, "completed_games"),
+      getListDocs(uid, "target_2026_games"),
     ]);
     remoteCompleted.value = completedSnap.docs.map((d) => d.data());
     remoteYear.value = yearSnap.docs.map((d) => d.data());
@@ -343,7 +343,7 @@ function toPayload(s: Suggestion) {
 
 async function persistSuggestion(s: Suggestion) {
   const uid = _store.user?.uid;
-  if (!uid || !$firestore) return false;
+  if (!uid || !$db) return false;
   if (alreadyCompleted(s)) {
     removeSuggestion(s.key);
     return true;
@@ -354,12 +354,12 @@ async function persistSuggestion(s: Suggestion) {
   const hasYear = inList(remoteYear.value, s);
 
   if (!hasCompleted) {
-    await addListGame($firestore, uid, "completed_games", payload
+    await addListGame(uid, "completed_games", payload
     );
     remoteCompleted.value = [...remoteCompleted.value, payload];
   }
   if (finishedThisYear(s) && !hasYear) {
-    await addListGame($firestore, uid, "target_2026_games", payload
+    await addListGame(uid, "target_2026_games", payload
     );
     remoteYear.value = [...remoteYear.value, payload];
   }

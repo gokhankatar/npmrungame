@@ -10,11 +10,12 @@ import {
   query,
   serverTimestamp,
   updateDoc,
-} from "firebase/firestore";
+} from "~/data/docs";
+import AppRatingCard from "~/components/panel/AppRatingCard.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
-import { canAccessAdminArea, isAppManager } from "~/utils/admin/userRoles";
+import { refreshMyBadges } from "~/utils/badges/refreshBadges";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import {
@@ -34,13 +35,9 @@ definePageMeta({
 const { tx } = useAppLocale();
 const { displayName } = useUserProfile();
 const _store = store();
-const { $firestore } = useNuxtApp();
-const router = useRouter();
+const { $db } = useNuxtApp();
 
 const isOwner = computed(() => isChannelOwner(_store.user?.uid));
-const isManager = computed(() =>
-  isAppManager(_store.user?.uid, _store.user?.role)
-);
 
 useSeoMeta({
   title: () =>
@@ -87,23 +84,14 @@ const filteredItems = computed(() => {
   return items.value.filter((r) => r.status === filterStatus.value);
 });
 
-async function guard() {
-  const uid = _store.user?.uid;
-  if (!uid || !canAccessAdminArea(uid, _store.user?.role)) {
-    await router.replace("/dashboard");
-    return false;
-  }
-  return true;
-}
-
 async function loadInbox() {
-  if (!$firestore || !isOwner.value) return;
+  if (!$db || !isOwner.value) return;
   loading.value = true;
   errorMsg.value = "";
   try {
     const snap = await getDocs(
       query(
-        collection($firestore, "support_tickets"),
+        collection($db, "support_tickets"),
         orderBy("createdAt", "desc"),
         limit(100)
       )
@@ -130,7 +118,7 @@ async function loadInbox() {
   } catch (e: any) {
     errorMsg.value =
       e?.message ||
-      "Ticket’lar alınamadı. Firestore’da support_tickets koleksiyonu / index gerekebilir.";
+      tt("Destek talepleri alınamadı.");
     items.value = [];
   } finally {
     loading.value = false;
@@ -139,7 +127,7 @@ async function loadInbox() {
 
 async function submitTicket() {
   const text = draft.value.trim();
-  if (!text || !$firestore || !_store.user?.uid) return;
+  if (!text || !$db || !_store.user?.uid) return;
   if (text.length < 12) {
     errorMsg.value = tx("panel.support.tooShort");
     return;
@@ -148,7 +136,7 @@ async function submitTicket() {
   errorMsg.value = "";
   okMsg.value = "";
   try {
-    await addDoc(collection($firestore, "support_tickets"), {
+    await addDoc(collection($db, "support_tickets"), {
       uid: _store.user.uid,
       displayName: displayName.value,
       email: String(_store.user.email || ""),
@@ -161,17 +149,18 @@ async function submitTicket() {
     draft.value = "";
     draftCategory.value = "steam";
     okMsg.value = tx("panel.support.sent");
+    void refreshMyBadges();
   } catch (e: any) {
-    errorMsg.value = e?.message || tt("Ticket gönderilemedi.");
+    errorMsg.value = e?.message || tt("Destek talebi gönderilemedi.");
   } finally {
     saving.value = false;
   }
 }
 
 async function setStatus(row: TicketRow, status: SupportStatus) {
-  if (!$firestore || !isOwner.value) return;
+  if (!$db || !isOwner.value) return;
   try {
-    await updateDoc(doc($firestore, "support_tickets", row.id), {
+    await updateDoc(doc($db, "support_tickets", row.id), {
       status,
       updatedAt: serverTimestamp(),
     });
@@ -182,9 +171,9 @@ async function setStatus(row: TicketRow, status: SupportStatus) {
 }
 
 async function saveNote(row: TicketRow) {
-  if (!$firestore || !isOwner.value) return;
+  if (!$db || !isOwner.value) return;
   try {
-    await updateDoc(doc($firestore, "support_tickets", row.id), {
+    await updateDoc(doc($db, "support_tickets", row.id), {
       ownerNote: row.ownerNote.trim().slice(0, 2000),
       updatedAt: serverTimestamp(),
     });
@@ -194,13 +183,13 @@ async function saveNote(row: TicketRow) {
 }
 
 async function removeTicket(row: TicketRow) {
-  if (!$firestore || !isOwner.value) return;
+  if (!$db || !isOwner.value) return;
   if (!window.confirm(tx("panel.support.deleteConfirm"))) return;
   try {
-    await deleteDoc(doc($firestore, "support_tickets", row.id));
+    await deleteDoc(doc($db, "support_tickets", row.id));
     items.value = items.value.filter((r) => r.id !== row.id);
   } catch (e: any) {
-    errorMsg.value = e?.message || "Ticket silinemedi.";
+    errorMsg.value = e?.message || tt("Destek talebi silinemedi.");
   }
 }
 
@@ -219,7 +208,6 @@ watch(
   () => _store.user?.uid,
   async (uid) => {
     if (!uid) return;
-    if (!(await guard())) return;
     if (isOwner.value) await loadInbox();
     else loading.value = false;
   },
@@ -261,7 +249,9 @@ watch(
     <p v-if="errorMsg" class="sup__err">{{ errorMsg }}</p>
     <p v-if="okMsg" class="sup__ok">{{ okMsg }}</p>
 
-    <section v-if="isManager" class="sup__form-card">
+    <AppRatingCard />
+
+    <section v-if="!isOwner" class="sup__form-card">
       <div class="sup__tag-block">
         <span class="sup__label">{{ tx("panel.support.categoryLabel") }}</span>
         <div class="sup__seg">

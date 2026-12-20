@@ -39,7 +39,7 @@
                 </v-menu>
                 <v-btn icon="mdi-refresh" class="rounded text-caption text-lg-subtitle-2" :ripple="false" variant="text"
                     rounded="xl" :color="notificationStore.isLoading ? 'green-accent-2' : 'grey-lighten-1'"
-                    @click="notificationStore.fetchNotifications($firestore)"
+                    @click="notificationStore.fetchNotifications($db)"
                     :size="display.smAndDown.value ? 'x-small' : 'small'" :loading="notificationStore.isLoading" />
             </div>
         </v-col>
@@ -164,7 +164,7 @@
             <template v-else-if="notificationStore.notifications?.length > 0">
                 <v-row class="d-flex justify-center justify-sm-end align-center" :dense="display.smAndDown.value">
                     <v-col cols="12" sm="6" lg="4" xl="3">
-                        <v-btn @click="notificationStore.markAllAsRead($firestore)" prepend-icon="mdi-check-all"
+                        <v-btn @click="notificationStore.markAllAsRead($db)" prepend-icon="mdi-check-all"
                             text="Tümünü Okundu İşaretle" class="text-caption text-xl-subtitle-2 default-title-letter"
                             :size="display.xs.value ? 'small' : 'default'" :ripple="false" color="primary"
                             variant="tonal" block />
@@ -217,7 +217,7 @@ import { useNotificationsStore } from '~/store/notifications';
 import deleteAnim from "~/assets/img/deleted_anim.gif"
 import { getNotificationColorByStatus, getNotificationStatusByStatus } from '~/composables/data/handleData';
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const display = useDisplay()
 const notificationStore = useNotificationsStore()
@@ -229,7 +229,7 @@ const notifications = computed(
 )
 
 const handleExpand = (item: any) => {
-    notificationStore.markAsRead($firestore, item.id)
+    notificationStore.markAsRead($db, item.id)
 }
 
 const sortBy = (mode: 'new' | 'old') => {
@@ -243,12 +243,12 @@ const sortBy = (mode: 'new' | 'old') => {
 }
 
 const handleDelete = () => {
-    notificationStore.deleteAll($firestore);
+    notificationStore.deleteAll($db);
     isOpenConfirmationDialog.value = false
 }
 
 onMounted(() => {
-    notificationStore.fetchNotifications($firestore)
+    notificationStore.fetchNotifications($db)
 })
 </script>
 

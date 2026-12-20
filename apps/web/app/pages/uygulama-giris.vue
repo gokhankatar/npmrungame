@@ -2,12 +2,12 @@
 import { useAuthReady } from "~/composables/auth/useAuthReady";
 import store from "~/store/store";
 
-/** Masaüstü uygulamasının girişi: oturum bu tarayıcıdan uygulamaya aktarılır (server/utils/modules/auth/desktopLogin.ts) */
+/** Masaüstü uygulamasının girişi: oturum bu tarayıcıdan uygulamaya aktarılır (server/api/auth: desktop/start) */
 definePageMeta({ layout: "auth", ssr: false });
 useSeoMeta({ title: () => tt("Uygulamada giriş yap") + " | npmrungame", robots: "noindex, nofollow", referrer: "no-referrer" });
 
 const route = useRoute();
-const { $auth } = useNuxtApp() as any;
+const { $auth } = useNuxtApp();
 const { waitForAuth } = useAuthReady();
 const _store = store();
 const challenge = computed(() => String(route.query.c || ""));
@@ -30,12 +30,7 @@ async function approve() {
   busy.value = true;
   error.value = "";
   try {
-    const t = await $auth.currentUser.getIdToken();
-    const { code } = await $fetch<{ code: string }>("/api/auth/desktop/start", {
-      method: "POST",
-      body: { challenge: challenge.value },
-      headers: { Authorization: `Bearer ${t}` },
-    });
+    const { code } = await $auth.authed<{ code: string }>("POST", "desktop/start", { challenge: challenge.value });
     link.value = `npmrungame://login?code=${code}`;
     window.location.href = link.value;
   } catch {

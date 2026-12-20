@@ -15,7 +15,7 @@ import { persistXboxPublicShowcase } from "~/utils/platforms/xboxPublicShowcase"
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { tx, locale } = useAppLocale();
 const { user } = useUserProfile();
 const psn = usePsnAuth();
@@ -706,9 +706,9 @@ async function loadXboxLib() {
     xboxRecent.value = String(titles[0]?.name || "").trim() || null;
     await xbox.persistRefreshed(res.refreshed || null);
     const uid = String(user.value?.uid || "").trim();
-    if ($firestore && uid && titles.length) {
+    if ($db && uid && titles.length) {
       void persistXboxPublicShowcase(
-        $firestore,
+        $db,
         uid,
         titles.map((t) => ({
           titleId: String(t.titleId || ""),

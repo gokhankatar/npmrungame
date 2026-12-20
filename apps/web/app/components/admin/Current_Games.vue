@@ -397,7 +397,7 @@ import { useAdminCollectionList } from "~/composables/admin/useAdminCollectionLi
 import { useAdminCollectionPagination } from "~/composables/admin/useAdminCollectionPagination";
 import { moveGameToCompletedCollections } from "~/composables/admin/useAdminMoveToCompleted";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const display = useDisplay();
 const smallScreen = computed(() => display.smAndDown.value);
@@ -506,7 +506,7 @@ const getCurrentGames = async () => {
   try {
     isGettingCurrentGames.value = true;
 
-    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "current_games");
+    const gamesSnapshot = await getListDocs(CHANNEL_OWNER_UID, "current_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -557,7 +557,7 @@ const deleteThisGameFromDb = async (firestoreId: string) => {
   try {
     isDeletingGameFromDb.value = true;
 
-    await removeListGame($firestore, CHANNEL_OWNER_UID, COLLECTION_NAME, firestoreId);
+    await removeListGame(CHANNEL_OWNER_UID, COLLECTION_NAME, firestoreId);
     sendNotification(`${activeGame.value?.name} adlı oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Silme hatası:", error);
@@ -576,7 +576,7 @@ const completeThisGameFromDb = async (firestoreId: string | undefined) => {
     isCompletingGame.value = true;
 
     await moveGameToCompletedCollections(
-      $firestore,
+      $db,
       COLLECTION_NAME,
       firestoreId,
       activeGame.value
@@ -601,7 +601,7 @@ const deleteSelectedGamesFromDb = async () => {
   try {
     isDeletingGameFromDb.value = true;
     const ids = selected.map((g) => g.firestoreId);
-    await removeListGames($firestore, CHANNEL_OWNER_UID, COLLECTION_NAME, ids);
+    await removeListGames(CHANNEL_OWNER_UID, COLLECTION_NAME, ids);
     sendNotification(`${ids.length} oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Toplu silme hatası:", error);
@@ -647,7 +647,7 @@ const addGameToDb = async () => {
 
     // 🔥 Single
     if (games.length === 1) {
-      await addListGame($firestore, CHANNEL_OWNER_UID, "current_games", games[0]);
+      await addListGame(CHANNEL_OWNER_UID, "current_games", games[0]);
       isAddedToDb.value = true;
 
       setTimeout(() => {
@@ -657,7 +657,7 @@ const addGameToDb = async () => {
     }
 
     // 🔥 Multiple
-    for (const g of games) await addListGame($firestore, CHANNEL_OWNER_UID, "current_games", g);
+    for (const g of games) await addListGame(CHANNEL_OWNER_UID, "current_games", g);
     isAddedToDb.value = true;
 
     setTimeout(() => {

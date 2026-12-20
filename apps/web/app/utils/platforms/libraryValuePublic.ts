@@ -1,4 +1,4 @@
-import { doc, updateDoc, type Firestore } from "firebase/firestore";
+import { doc, updateDoc, type Db } from "~/data/docs";
 
 /** Keşfet "En Zengin Kütüphane" için profilde saklanan tahmini değer (TRY kuruş) */
 export type LibraryValueParts = {
@@ -24,19 +24,19 @@ function clean(parts: LibraryValueParts): LibraryValueParts {
  * profile yazar. Aynı değer bu oturumda tekrar yazılmaz.
  */
 export async function persistLibraryValue(
-  firestore: Firestore,
+  db: Db,
   uid: string,
   parts: LibraryValueParts
 ) {
   const id = String(uid || "").trim();
-  if (!id || !firestore) return;
+  if (!id || !db) return;
   const p = clean(parts);
   const total = Object.values(p).reduce((a, b) => a + (b || 0), 0);
   if (total <= 0) return;
   const key = JSON.stringify(p);
   if (lastWritten.get(id) === key) return;
   try {
-    await updateDoc(doc(firestore, "registered_users", id), {
+    await updateDoc(doc(db, "registered_users", id), {
       libraryValueTryCents: total,
       libraryValueParts: p,
       libraryValueUpdatedAtMs: Date.now(),

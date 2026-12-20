@@ -163,18 +163,13 @@ export default defineNuxtConfig({
     /** Keşfet başarım worker — POST /api/cron/discover-achievements */
     cronSecret: process.env.CRON_SECRET,
     public: {
-      firebaseApiKey: process.env.FIREBASE_API_KEY,
       supabaseUrl: process.env.SUPABASE_URL,
       supabaseKey: process.env.SUPABASE_KEY,
       siteUrl: "https://www.npmrungame.com",
       sentryDsn: process.env.NUXT_PUBLIC_SENTRY_DSN || "",
-      /** GA4 ölçüm kimliği (G-XXXXXXX). Varsayılan: Firebase projesine bağlı web akışı */
+      /** GA4 ölçüm kimliği (G-XXXXXXX). Varsayılan: sitenin web akışı */
       gaMeasurementId: process.env.NUXT_PUBLIC_GA_ID || "G-QGB9W2XWD9",
       appVersion: pkgVersion,
-      /** firestore | closed | api (app/utils/games/listStore.ts); çalışırken NUXT_PUBLIC_LISTS_BACKEND ile değişir */
-      listsBackend: "firestore",
-      /** firestore | closed | api (app/utils/social/chatStore.ts); NUXT_PUBLIC_CHAT_BACKEND */
-      chatBackend: "firestore",
       /** Canlı bağlantı adresi (NUXT_PUBLIC_WS_URL); boşsa sitenin kendi adresi + /ws */
       wsUrl: "",
     },

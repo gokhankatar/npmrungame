@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { addListGame, getListDocs } from "~/utils/games/listStore";
-import { serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "~/data/docs";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { CHANNEL_OWNER_UID, isChannelOwner } from "~/utils/games/channelOwnerGames";
@@ -34,7 +34,7 @@ const emit = defineEmits<{
   added: [];
 }>();
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 const { tx } = useAppLocale();
 const _store = store();
 
@@ -102,11 +102,11 @@ function toPayload(g: any) {
 }
 
 async function loadOwnerRadar() {
-  if (!$firestore || !show.value) return;
+  if (!$db || !show.value) return;
   loading.value = true;
   errorMsg.value = "";
   try {
-    const snap = await getListDocs($firestore, CHANNEL_OWNER_UID, "upcoming_games");
+    const snap = await getListDocs(CHANNEL_OWNER_UID, "upcoming_games");
     const list = snap.docs.map((d) => ({
       firestoreId: d.id,
       ...d.data(),
@@ -131,14 +131,14 @@ async function loadOwnerRadar() {
 }
 
 async function addOne(g: any) {
-  if (!uid.value || !$firestore || addingId.value || addingAll.value) return;
+  if (!uid.value || !$db || addingId.value || addingAll.value) return;
   const key = String(g.firestoreId || g.id || g.name);
   addingId.value = key;
   errorMsg.value = "";
   try {
-    await addListGame($firestore, uid.value, "upcoming_games", toPayload(g)
+    await addListGame(uid.value, "upcoming_games", toPayload(g)
     );
-    await logPanelActivity($firestore, uid.value, {
+    await logPanelActivity($db, uid.value, {
       type: "radar_add",
       title: "Radara eklendi",
       gameName: g.name,
@@ -157,16 +157,16 @@ async function addOne(g: any) {
 }
 
 async function addAll() {
-  if (!uid.value || !$firestore || addingAll.value || !suggestions.value.length)
+  if (!uid.value || !$db || addingAll.value || !suggestions.value.length)
     return;
   addingAll.value = true;
   errorMsg.value = "";
   try {
     const isPublic = Boolean(_store.user?.activityPublic);
     for (const g of [...suggestions.value]) {
-      await addListGame($firestore, uid.value, "upcoming_games", toPayload(g)
+      await addListGame(uid.value, "upcoming_games", toPayload(g)
       );
-      await logPanelActivity($firestore, uid.value, {
+      await logPanelActivity($db, uid.value, {
         type: "radar_add",
         title: "Radara eklendi",
         gameName: g.name,

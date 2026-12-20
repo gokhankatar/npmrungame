@@ -453,7 +453,7 @@ import {
   isRawgGameOnRadar,
 } from "~/composables/admin/useAdminRadarGameIds";
 
-const { $firestore } = useNuxtApp();
+const { $db } = useNuxtApp();
 
 const display = useDisplay();
 const smallScreen = computed(() => display.smAndDown.value);
@@ -530,7 +530,7 @@ const searchResults = ref<any[]>([]);
 const radarRawgIds = ref<Set<number>>(new Set());
 
 const loadRadarIds = async () => {
-  radarRawgIds.value = await fetchRadarRawgIds($firestore);
+  radarRawgIds.value = await fetchRadarRawgIds($db);
 };
 
 const displayedDescription = computed(() => {
@@ -572,7 +572,7 @@ const getToPlayGames = async () => {
   try {
     isGettingToPlayGames.value = true;
 
-    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "to_play_games");
+    const gamesSnapshot = await getListDocs(CHANNEL_OWNER_UID, "to_play_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -621,7 +621,7 @@ const deleteThisGameFromDb = async (
   try {
     isDeletingGameFromDb.value = true;
 
-    await removeListGame($firestore, CHANNEL_OWNER_UID, collectionName, firestoreId);
+    await removeListGame(CHANNEL_OWNER_UID, collectionName, firestoreId);
 
     console.log("The game deleted from DB :", firestoreId);
     sendNotification(`${activeGame.value?.name} adlı oyun veritabanından silindi!`);
@@ -642,7 +642,7 @@ const deleteSelectedGamesFromDb = async () => {
   try {
     isDeletingGameFromDb.value = true;
     const ids = selected.map((g) => g.firestoreId);
-    await removeListGames($firestore, CHANNEL_OWNER_UID, TO_PLAY_COLLECTION, ids);
+    await removeListGames(CHANNEL_OWNER_UID, TO_PLAY_COLLECTION, ids);
     sendNotification(`${ids.length} oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Toplu silme hatası:", error);
@@ -706,7 +706,7 @@ const addGameToDb = async (collectionName: UserGameListKey = "to_play_games") =>
 
     // 🔥 Single
     if (toAdd.length === 1) {
-      await addListGame($firestore, CHANNEL_OWNER_UID, collectionName, toAdd[0]);
+      await addListGame(CHANNEL_OWNER_UID, collectionName, toAdd[0]);
       console.log("Tek oyun eklendi:", toAdd[0].name);
       isAddedToDb.value = true;
 
@@ -715,7 +715,7 @@ const addGameToDb = async (collectionName: UserGameListKey = "to_play_games") =>
       }, 2500);
     } else {
       // 🔥 Multiple
-      for (const g of toAdd) await addListGame($firestore, CHANNEL_OWNER_UID, collectionName, g);
+      for (const g of toAdd) await addListGame(CHANNEL_OWNER_UID, collectionName, g);
 
       console.log(`${toAdd.length} oyun toplu olarak eklendi`);
       isAddedToDb.value = true;

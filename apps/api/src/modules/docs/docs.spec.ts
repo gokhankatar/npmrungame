@@ -99,6 +99,8 @@ test("Top 10: başkası yalnızca sayacı bir artırır", () => {
 
 test("iletişim formu, destek, öneri, ayar ve ban", () => {
   assert.ok(ok(guest, "messages/1", null, { name: "a", message: "m" }) && !ok(guest, "messages/1", null, { message: "m", x: 1 }) && !ok(guest, "messages/1", null, { message: "a".repeat(5001) }) && !ok(ali, "messages/1", { message: "m" }, null));
+  const stars = (n: unknown, uid = "ali") => ({ uid, stars: n });
+  assert.ok(ok(ali, "app_ratings/ali", null, stars(5)) && !ok(ali, "app_ratings/veli", null, stars(5, "veli")) && !ok(ali, "app_ratings/ali", null, stars(6)) && !ok(ali, "app_ratings/ali", null, stars("5")) && !ok(guest, "app_ratings/ali", null, stars(5)));
   assert.ok(ok(ali, "support_tickets/1", null, { uid: "ali" }) && !ok(ali, "support_tickets/1", null, { uid: "veli" }) && !ok(ali, "support_tickets/1", { uid: "ali" }, null) && ok(staff, "support_tickets/1", { uid: "ali" }, null));
   assert.ok(ok(staff, "site_settings/discover", null, {}) && !ok(staff, "site_settings/feature_announcements", null, {}) && ok(owner, "site_settings/feature_announcements", null, {}) && !ok(ali, "site_settings/discover", null, {}));
   assert.ok(ok(staff, "banned_users/x", null, {}) && !ok(ali, "banned_users/ali", {}, null));

@@ -1,24 +1,24 @@
-import { arrayUnion, doc, getDoc, updateDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, updateDoc } from "~/data/docs";
 import store from "~/store/store";
 
 export type DismissalKind = "psn" | "steam" | "friend" | "completed";
 
 /**
- * Radar önerilerinde “Kaldır”lanan öğeleri hesaba (Firestore) kaydeder.
+ * Radar önerilerinde “Kaldır”lanan öğeleri hesaba (Db) kaydeder.
  * Yalnızca localStorage kullanılınca telefon / PWA / başka tarayıcıda
  * aynı öneriler tekrar çıkıyordu.
  *
  * Alan: registered_users/{uid}.suggestionDismissed.{kind} = string[]
  */
 export function useSuggestionDismissals() {
-  const { $firestore } = useNuxtApp();
+  const { $db } = useNuxtApp();
   const _store = store();
 
   async function pull(kind: DismissalKind): Promise<string[]> {
     const uid = _store.user?.uid;
-    if (!uid || !$firestore) return [];
+    if (!uid || !$db) return [];
     try {
-      const snap = await getDoc(doc($firestore, "registered_users", uid));
+      const snap = await getDoc(doc($db, "registered_users", uid));
       const arr = (snap.data() as any)?.suggestionDismissed?.[kind];
       return Array.isArray(arr) ? arr.map(String).filter(Boolean) : [];
     } catch {
@@ -29,9 +29,9 @@ export function useSuggestionDismissals() {
   async function push(kind: DismissalKind, ids: Array<string | number>) {
     const uid = _store.user?.uid;
     const list = [...new Set(ids.map(String).filter(Boolean))];
-    if (!uid || !$firestore || !list.length) return;
+    if (!uid || !$db || !list.length) return;
     try {
-      await updateDoc(doc($firestore, "registered_users", uid), {
+      await updateDoc(doc($db, "registered_users", uid), {
         [`suggestionDismissed.${kind}`]: arrayUnion(...list),
       });
     } catch {
