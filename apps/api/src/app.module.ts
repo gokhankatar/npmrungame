@@ -12,6 +12,7 @@ import { QueueModule } from "./infra/queue/queue.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { ListsModule } from "./modules/lists/lists.module.js";
 import { QuizModule } from "./modules/quiz/quiz.module.js";
+import { SecretsModule } from "./modules/secrets/secrets.module.js";
 import { UsersModule } from "./modules/users/users.module.js";
 
 @Module({
@@ -32,6 +33,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     UsersModule,
     QuizModule,
     ListsModule,
+    SecretsModule,
   ],
   providers: [
     FirebaseTokenService,

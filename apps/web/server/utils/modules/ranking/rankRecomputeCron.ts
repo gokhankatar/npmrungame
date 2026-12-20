@@ -31,9 +31,8 @@ import {
   fsGet,
   fsGetMeta,
   fsList,
-  type WriteOp,
 } from "../../infra/firestoreAdmin";
-import { fsGetUser, fsListUsers, userWriteOps } from "../users/privateFields";
+import { commitUser, fsGetUser, fsListUsers } from "../users/privateFields";
 import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "../../integrations/psn/psnApi";
 import { steamGet } from "../../integrations/steam/steamApi";
 import { fetchXboxTitleHistory, xboxSessionFromMsa } from "../../integrations/xbox/xboxApi";
@@ -476,10 +475,8 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     }
   }
 
-  const ops: WriteOp[] = userWriteOps(j.uid, userPatch);
-  ops.push({ type: "set", path: `${SCAN_STATE_COLL}/${j.uid}`, data: st });
   try {
-    await fsCommit(ops, cfg);
+    await commitUser(j.uid, userPatch, { extra: [{ type: "set", path: `${SCAN_STATE_COLL}/${j.uid}`, data: st }], cfg });
   } catch (e: any) {
     errors.push(`write:${j.uid}:${errText(e)}`);
     points = null;

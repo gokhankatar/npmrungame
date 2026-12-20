@@ -15,6 +15,10 @@
     "./quizMediaPages": {
       "types": "./dist/quizMediaPages.d.ts",
       "default": "./dist/quizMediaPages.js"
+    },
+    "./privateFields": {
+      "types": "./dist/privateFields.d.ts",
+      "default": "./dist/privateFields.js"
     }
   },
   "scripts": {

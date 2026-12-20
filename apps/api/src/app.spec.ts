@@ -132,6 +132,15 @@ test("listeler: değiştirmek giriş ister; bozuk liste adı 400", async () => {
   assert.equal((await fetch(`${url}/v1/internal/lists/x`)).status, 403);
 });
 
+test("gizli alanlar yalnızca sitenin anahtarıyla; anahtar ayarlanmamışsa 503", async () => {
+  const hit = (path: string, init: RequestInit = {}) => fetch(`${url}/v1/internal/users/${path}`, init).then((r) => r.status);
+  const headers = { "content-type": "application/json", "x-internal-key": INTERNAL };
+  for (const path of ["u/secrets", "secrets", "by-email"]) assert.ok([403, 404].includes(await hit(path, { method: path === "u/secrets" ? "GET" : "POST" })));
+  assert.equal(await hit("u", { method: "DELETE" }), 403);
+  assert.equal(await hit("u/secrets", { headers }), 503);
+  assert.equal(await hit("secrets", { method: "POST", headers, body: JSON.stringify({ names: ["role"] }) }), 400);
+});
+
 test("iç uçlar yalnızca sitenin anahtarıyla açılır, kullanıcı jetonu yetmez", async () => {
   const call = async (headers: Record<string, string>) =>
     (await fetch(`${url}/v1/internal/quiz/generate`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" })).status;

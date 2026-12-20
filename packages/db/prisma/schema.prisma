@@ -24,6 +24,7 @@ model User {
   quizProgress QuizProgress[]
   quizSeen     QuizSeen[]
   listItems    ListItem[]
+  secrets      UserSecret[]
 
   @@map("users")
 }
@@ -171,4 +172,20 @@ model ListItem {
 
   @@id([userId, list, id])
   @@map("list_items")
+}
+
+// ---------------------------------------------------------------- gizli alanlar
+
+/// Telefon ve platform oturumları (PSN, Xbox, YouTube). Değer şifreli; anahtar veritabanında değil, api'nin SECRETS_KEY ayarında
+model UserSecret {
+  userId    String   @map("user_id") @db.VarChar(128)
+  /// Alan adı (packages/shared/src/privateFields.ts)
+  name      String   @db.VarChar(40)
+  value     Bytes
+  updatedAt DateTime @default(now()) @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, name])
+  @@map("user_secrets")
 }

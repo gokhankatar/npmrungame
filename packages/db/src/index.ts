@@ -11,3 +11,4 @@ export function prismaOptions(databaseUrl: string) {
 export function createPrisma(databaseUrl: string) {
   return new PrismaClient(prismaOptions(databaseUrl));
 }
+export { secretBox, type SecretBox } from "./secret-box.js";

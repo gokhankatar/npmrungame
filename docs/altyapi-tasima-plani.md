@@ -129,7 +129,12 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - [x] Canlıda açıldı (20 Aralık 2026, sürüm 7.7.0): sunucudaki `.env` → `SCHEDULER=on`; keşfet ve sıralama ilk turlarında 200. Kapatmak için `off` + `docker compose up -d worker`
    - [x] QStash'teki 3 zamanlama durduruldu (20 Aralık 2026)
    - [ ] İşlerin kendisi verisiyle birlikte taşınır (aşağıdaki tarama sıklığıyla); kuyrukları gösteren yönetim ekranı
-3. *(Gökhan'ın onayıyla başlanır: token'lar)* Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
+3. Platform bağlantıları ve oyun verisi
+   - [x] E-posta, telefon ve platform oturumları (PSN, Xbox, YouTube) için api (`apps/api/src/modules/secrets`): e-posta `users` tablosunda, ötekiler `user_secrets`'ta AES-256-GCM ile şifreli. Anahtar (`SECRETS_KEY`) veritabanında değil. Site tarafı tek dosya: `server/utils/modules/users/privateFields.ts`. Canlı veriyle karşılaştırıldı: 10 üye, 35 alan, 0 fark
+   - [ ] Geçiş (bakım yok): `SECRETS_KEY` üret → `~/.npmrungame/secrets.key` ve sunucuda `api.env` → sürümü yükle (migration dahil) → `.env`'de `SECRETS_BACKEND=both` → yedek → `run.js secrets <yedek> <anahtar> --yaz` → ikinci yedekle yalnızca karşılaştır (`--yaz`'sız) → `api`
+   - [ ] Geçiş oturunca Firestore'daki `user_private` silinir (Gökhan onayıyla) ve `privateFields.ts`'in eski yolu kalkar
+   - [ ] Epic / Nintendo / Connector verisi (`platform_connections`, `user_platform_games`, `companion_*`)
+   - [ ] Sıralama ve keşfet tarama durumu, kütüphane değeri, rozetler
 4. Profil, listeler, arkadaşlar, Keşfet, bildirimler
    - [x] Oyun listeleri (Oynuyorum, Bitirdiklerim, Bu yıl, Radar, Bir ara) api'de: `apps/api/src/modules/lists`, tablo `list_items`; gerçek yedekten 371 kayıt 0 farkla aktarıldı (`packages/db/src/import/run.js lists`). Canlıda kullanılmıyor
    - [x] Site listeleri tek kapıdan okuyup yazıyor: `apps/web/app/utils/games/listStore.ts` (sunucuda `server/utils/modules/library/gameLists.ts`). Sunucudaki `.env` → `LISTS_BACKEND` = `firestore` (varsayılan) | `closed` | `api`. Eski ve yeni yol aynı sayfalarda karşılaştırıldı, listeler aynı

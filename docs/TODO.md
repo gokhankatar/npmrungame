@@ -26,7 +26,7 @@ Nasıl çalıştığı: [`docs/otomatik-oyun-takibi.md`](./otomatik-oyun-takibi.
 
 ## 3. Güvenlik (başlamadan Gökhan'a sor)
 
-- [ ] E-posta, telefon ve platform oturumları herkese açık `registered_users`'tan `user_private`'a (yalnızca sunucu erişir). Kod, kurallar ve testler hazır; canlıda sıra: site yükle → `apps/web/scripts/gizli-alanlari-tasi.ts --yaz` → `firestore.rules`'u konsola yapıştır → misafir okumasıyla doğrula
+- [x] E-posta, telefon ve platform oturumları herkese açık `registered_users`'tan `user_private`'a taşındı (yalnızca sunucu erişir); açıkta kalan yok
 - [ ] Sonrasında PSN / Xbox / YouTube oturumlarını yenile (bağlı üyeler bir kez yeniden bağlar)
 - [ ] Engel kontrolünü (`banned_users`, `banned_emails`) sunucuya al
 

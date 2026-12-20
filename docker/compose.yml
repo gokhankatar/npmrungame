@@ -22,6 +22,8 @@ services:
       # firestore (eski) | closed (kısa bakım) | api (yeni)
       QUIZ_BACKEND: ${QUIZ_BACKEND:-firestore}
       NUXT_PUBLIC_LISTS_BACKEND: ${LISTS_BACKEND:-firestore}
+      # Telefon ve platform oturumları: firestore | both (ikisine yaz, eskiden oku) | api
+      SECRETS_BACKEND: ${SECRETS_BACKEND:-firestore}
     secrets:
       - app_env
     ports:
@@ -71,6 +73,7 @@ services:
       FIREBASE_PROJECT_ID: npmrungame-cc969
       OWNER_UID: SKbks0jF2lfrh6GHBka5bi7j48f1
       INTERNAL_API_KEY: *internal_key
+      SECRETS_KEY: "0000000000000000000000000000000000000000000000000000000000000001"   # yalnızca bu bilgisayarda; canlıda api.env
     depends_on:
       postgres: { condition: service_healthy }
 

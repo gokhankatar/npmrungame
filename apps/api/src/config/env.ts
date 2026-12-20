@@ -10,6 +10,8 @@ const schema = z.object({
   OWNER_UID: z.string().default(""),
   /** Site ile api arasındaki ortak anahtar; boşsa iç uçlar kapalı */
   INTERNAL_API_KEY: z.union([z.literal(""), z.string().min(32, "en az 32 karakter")]).default(""),
+  /** Telefon ve platform oturumlarını şifreleyen anahtar (64 hex). Boşsa gizli alan uçları 503 verir */
+  SECRETS_KEY: z.union([z.literal(""), z.string().regex(/^[0-9a-f]{64}$/i, "64 hex karakter")]).default(""),
   /** "on": zamanlanmış görevleri worker başlatır. Yalnızca canlıda açılır */
   SCHEDULER: z.enum(["on", "off"]).default("off"),
   /** Sitenin iç ağdaki adresi (ör. http://web:3000) */

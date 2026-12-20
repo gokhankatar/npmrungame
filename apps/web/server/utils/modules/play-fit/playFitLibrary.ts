@@ -7,8 +7,8 @@ import { isNintendoDemoTitle } from "~/utils/platforms/isNintendoDemoTitle";
 import { FIT_KEYWORDS, type FitController, type FitGame, type FitPlay } from "~/utils/play-fit/playFit";
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { bootstrapPsnTokens, errText, psnTokenPatch } from "../discover/discoverAchievementCron";
-import { fsCommit, fsGet, fsList } from "../../infra/firestoreAdmin";
-import { fsGetUser, userWriteOps } from "../users/privateFields";
+import { fsGet, fsList } from "../../infra/firestoreAdmin";
+import { commitUser, fsGetUser } from "../users/privateFields";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
 import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "../../integrations/psn/psnApi";
 import { steamGet } from "../../integrations/steam/steamApi";
@@ -49,7 +49,7 @@ function isoMinutes(raw: unknown) {
 
 /** Yenilenen oturum anahtarı hemen kaydedilir: yenileme eskisini geçersiz kılabiliyor */
 export async function saveTokens(uid: string, patch: Record<string, unknown>) {
-  await fsCommit(userWriteOps(uid, patch));
+  await commitUser(uid, patch);
 }
 
 export async function steamRows(uid: string, steamId: string): Promise<Raw[]> {

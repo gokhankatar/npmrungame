@@ -35,7 +35,7 @@ import {
   fsList,
   type WriteOp,
 } from "../../infra/firestoreAdmin";
-import { fsListUsers, userWriteOps } from "../users/privateFields";
+import { commitUser, fsListUsers } from "../users/privateFields";
 import { exchangeRefreshTokenForAuthTokens } from "psn-api";
 import { normName } from "~/utils/games/completion";
 import {
@@ -833,14 +833,13 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         userPatch.lastAchievement = merged.list[0] ?? null;
       }
 
-      const ops: WriteOp[] = userWriteOps(u.uid, userPatch);
-      const userChanged = ops.length > 0;
-      ops.push({ type: "set", path: `${SCAN_STATE_COLL}/${u.uid}`, data: next });
+      const userChanged = Object.keys(userPatch).length > 0;
+      const extra: WriteOp[] = [{ type: "set", path: `${SCAN_STATE_COLL}/${u.uid}`, data: next }];
       // Yeni başarım → sıralama puanı 2 saat beklemeden bir sonraki turda hesaplansın
-      if (merged.added > 0) ops.push(rankDirtyOp(u.uid, "achievement", now));
+      if (merged.added > 0) extra.push(rankDirtyOp(u.uid, "achievement", now));
 
       try {
-        await fsCommit(ops, cfg);
+        await commitUser(u.uid, userPatch, { extra, cfg });
         result.probed += 1;
         if (userChanged) result.usersUpdated += 1;
         if (merged.changed) invalidateHome = true;
