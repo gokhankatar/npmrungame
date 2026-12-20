@@ -3,13 +3,13 @@ import {
   cacheKeys,
   psnCacheSubject,
   wantsFresh,
-} from "../../utils/cache";
+} from "../../utils/infra/cache";
 import {
   fetchPsnPresence,
   mapPsnUpstreamFailure,
   psnError,
   readPsnTokensFromBody,
-} from "../../utils/psnApi";
+} from "../../utils/integrations/psn/psnApi";
 
 /** Presence — Redis/TTL; kısa tutma PSN’i döver (429 / Sentry spam) */
 const TTL_SEC = 180;

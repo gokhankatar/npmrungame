@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Bu oyunu oynayan arkadaşlar: kartta tıklanınca açılan chip, oyun detayında (list) hep açık liste. Kimse yoksa çizilmez. */
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
-import { FRIEND_PLATFORMS, type FriendHoursRow } from "~/utils/friendStatus";
+import { FRIEND_PLATFORMS, type FriendHoursRow } from "~/utils/social/friendStatus";
 
 const props = defineProps<{ rows: FriendHoursRow[]; list?: boolean }>();
 const { locale } = useAppLocale();

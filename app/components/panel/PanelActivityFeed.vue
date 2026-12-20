@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import store from "~/store/store";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
 import {
   fetchPanelActivity,
   type PanelActivity,
-} from "~/utils/panelActivity";
+} from "~/utils/panel/panelActivity";
 
 const { $firestore } = useNuxtApp();
 const _store = store();

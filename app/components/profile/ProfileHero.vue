@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** Profil bannerı: platformların en çok oynanan oyunları çapraz panellerde, soldan sağa süreye göre. Sırası gelen panel genişler ve renklenir. */
-import { hoursLong } from "~/utils/completion";
-import { FRIEND_PLATFORMS } from "~/utils/friendStatus";
-import type { PlayerShowcaseGame } from "~/utils/playerPlatform";
+import { hoursLong } from "~/utils/games/completion";
+import { FRIEND_PLATFORMS } from "~/utils/social/friendStatus";
+import type { PlayerShowcaseGame } from "~/utils/platforms/playerPlatform";
 
 const props = defineProps<{ games: PlayerShowcaseGame[]; pending: boolean; fallback: string }>();
 

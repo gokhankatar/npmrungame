@@ -4,10 +4,10 @@
  * Firestore'a okuma yapmaz; arkadaşlar öne alınır. Dakikada bir tazelenir.
  * Yüklenirken hiçbir şey çizilmez: canlıda kimse yoksa başlık da görünmez.
  */
-import { sharedFetch } from "~/utils/sharedFetch";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { useFriendInbox } from "~/composables/useFriendInbox";
+import { sharedFetch } from "~/utils/common/sharedFetch";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
 
 type LivePlayer = {
   uid: string;

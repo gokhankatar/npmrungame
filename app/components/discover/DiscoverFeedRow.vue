@@ -2,13 +2,13 @@
 import type {
   DiscoverFeedItem,
   DiscoverFeedPlatform,
-} from "~/composables/useDiscoverSocial";
-import { formatDiscoverFeedRelative } from "~/utils/discoverFeed";
+} from "~/composables/social/useDiscoverSocial";
+import { formatDiscoverFeedRelative } from "~/utils/social/discoverFeed";
 import {
   trophyTypeColor,
   type PsnTrophyType,
-} from "~/utils/lastAchievement";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+} from "~/utils/games/lastAchievement";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 const props = defineProps<{
   item: DiscoverFeedItem;

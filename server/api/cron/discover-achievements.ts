@@ -9,9 +9,9 @@
  * Env: CRON_SECRET, FIREBASE_ADMIN_* (veya emulator), STEAM_WEB_API_KEY,
  *      opsiyonel DISCOVER_CRON_BUDGET_MS (varsayılan 40000)
  */
-import { assertCronRequest } from "../../utils/cronAuth";
-import { runDiscoverAchievementCron } from "../../utils/discoverAchievementCron";
-import { firestoreAdminConfigured } from "../../utils/firestoreAdmin";
+import { assertCronRequest } from "../../utils/infra/cronAuth";
+import { runDiscoverAchievementCron } from "../../utils/modules/discover/discoverAchievementCron";
+import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
 
 export default defineEventHandler(async (event) => {
   assertCronRequest(event);

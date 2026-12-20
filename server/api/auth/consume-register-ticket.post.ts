@@ -1,4 +1,4 @@
-import { consumeRegisterTicket } from "../../utils/registerOtp";
+import { consumeRegisterTicket } from "../../utils/modules/auth/registerOtp";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

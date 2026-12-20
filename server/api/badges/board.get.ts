@@ -1,6 +1,6 @@
-import type { BadgeBoard } from "~/utils/badges";
-import { cacheGet } from "../../utils/cache";
-import { BADGE_BOARD_KEY } from "../../utils/badgeCron";
+import type { BadgeBoard } from "~/utils/badges/badges";
+import { cacheGet } from "../../utils/infra/cache";
+import { BADGE_BOARD_KEY } from "../../utils/modules/badges/badgeCron";
 
 /**
  * GET /api/badges/board — rozet tablosu (kim hangi kademede, nadirlik).

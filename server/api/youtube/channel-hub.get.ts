@@ -1,7 +1,7 @@
 import {
   fetchChannelHub,
   throwYoutubeUpstreamError,
-} from "../../utils/youtubeApi";
+} from "../../utils/integrations/youtube/youtubeApi";
 
 /** Tek istek: kanal + insights + popüler/son videolar (search.list yok ≈ 3 kota). */
 export default defineEventHandler(async (event) => {

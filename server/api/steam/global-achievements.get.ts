@@ -1,4 +1,4 @@
-import { steamGet } from "../../utils/steamApi";
+import { steamGet } from "../../utils/integrations/steam/steamApi";
 
 type GlobalRow = { name: string; percent: number };
 

@@ -265,7 +265,7 @@ import {
   adminListItems,
   adminNavFooterItems,
   adminNavSections,
-} from "~/utils/Admin";
+} from "~/utils/admin/Admin";
 import adminLogoImg from "~/assets/img/oyuntakip-logo.png";
 
 const _store = store();

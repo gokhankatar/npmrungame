@@ -1,19 +1,19 @@
 <script setup lang="ts">
-import { sharedFetch } from "~/utils/sharedFetch";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { usePsnAuth } from "~/composables/usePsnAuth";
-import { useXboxAuth } from "~/composables/useXboxAuth";
-import { useSteamHub } from "~/composables/useSteamHub";
-import { useSteamInsights } from "~/composables/useSteamInsights";
-import { useDisplayCurrency } from "~/composables/useDisplayCurrency";
+import { sharedFetch } from "~/utils/common/sharedFetch";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
+import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
+import { useSteamHub } from "~/composables/platforms/useSteamHub";
+import { useSteamInsights } from "~/composables/platforms/useSteamInsights";
+import { useDisplayCurrency } from "~/composables/ui/useDisplayCurrency";
 import {
   formatSteamMoney,
   moneyCurrencyGlyph,
-} from "~/utils/steamMatch";
-import { persistXboxPublicShowcase } from "~/utils/xboxPublicShowcase";
-import { usePlatformImport } from "~/composables/usePlatformImport";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+} from "~/utils/platforms/steamMatch";
+import { persistXboxPublicShowcase } from "~/utils/platforms/xboxPublicShowcase";
+import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 const { $firestore } = useNuxtApp();
 const { tx, locale } = useAppLocale();

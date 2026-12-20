@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { usePwaInstall } from "~/composables/usePwaInstall";
+import { usePwaInstall } from "~/composables/ui/usePwaInstall";
 
 /** Anasayfada kalıcı "Uygulamayı yükle" butonu — yüklenebiliyorsa doğrudan pencere, değilse adım adım anlatım */
 const {

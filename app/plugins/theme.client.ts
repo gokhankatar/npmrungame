@@ -1,6 +1,6 @@
 import store from "~/store/store";
-import { useAppTheme } from "~/composables/useAppTheme";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppTheme } from "~/composables/ui/useAppTheme";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 type VuetifyThemeApi = {
   theme?: {

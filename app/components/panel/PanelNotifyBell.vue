@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useFriendInbox } from "~/composables/useFriendInbox";
-import { useFeatureAnnouncements } from "~/composables/useFeatureAnnouncements";
-import { formatNotifFull, formatNotifTime } from "~/utils/notifTime";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
+import { useFeatureAnnouncements } from "~/composables/site/useFeatureAnnouncements";
+import { formatNotifFull, formatNotifTime } from "~/utils/social/notifTime";
 
 withDefaults(
   defineProps<{

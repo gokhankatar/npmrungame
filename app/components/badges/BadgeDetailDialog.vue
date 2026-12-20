@@ -13,7 +13,7 @@ import {
   TIER_NAMES,
   TIER_NAMES_EN,
   type BadgeEntry,
-} from "~/utils/badges";
+} from "~/utils/badges/badges";
 
 const props = defineProps<{ id: string | null; entry?: BadgeEntry | null; ownerName?: string | null }>();
 const emit = defineEmits<{ close: [] }>();

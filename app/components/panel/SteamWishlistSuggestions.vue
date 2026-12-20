@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { addDoc, serverTimestamp } from "firebase/firestore";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
-import { gamesCollection } from "~/utils/channelOwnerGames";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { extractSteamAppId, namesLikelyMatch } from "~/utils/platforms/steamMatch";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
-import { useSuggestionDismissals } from "~/composables/useSuggestionDismissals";
+import { useSuggestionDismissals } from "~/composables/panel/useSuggestionDismissals";
 
 type WishItem = {
   appId: number;

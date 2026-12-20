@@ -4,10 +4,10 @@ import {
   SITE_NAME,
   SITE_URL,
   buildPageUrl,
-} from "~/utils/siteSeo";
+} from "~/utils/site/siteSeo";
 import store from "~/store/store";
 import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
-import { gamesCollection } from "~/utils/channelOwnerGames";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
 
 definePageMeta({
   layout: false,

@@ -2,7 +2,7 @@ import {
   throwYoutubeUpstreamError,
   ytCacheGet,
   ytCacheSet,
-} from "../../utils/youtubeApi";
+} from "../../utils/integrations/youtube/youtubeApi";
 
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();

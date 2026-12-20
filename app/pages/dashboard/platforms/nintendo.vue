@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import PlatformImportPanel from "~/components/panel/PlatformImportPanel.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 definePageMeta({
   layout: "panel",

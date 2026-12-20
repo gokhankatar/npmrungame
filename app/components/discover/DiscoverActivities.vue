@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** Keşfet: yan yana iki kart (Bana oyun bul + Aktivitelere katıl). Misafir kayda gider, kayıttan sonra aynı sayfaya döner. */
-import { withAuthNext } from "~/utils/authNext";
-import { newestFirst, type QuizFeatured, type QuizGameCard } from "~/utils/quiz";
-import { QUIZ_KINDS, quizBigPoster, quizKind, quizMediaById, quizName } from "~/utils/quizMedia";
+import { withAuthNext } from "~/utils/auth/authNext";
+import { newestFirst, type QuizFeatured, type QuizGameCard } from "~/utils/quiz/quiz";
+import { QUIZ_KINDS, quizBigPoster, quizKind, quizMediaById, quizName } from "~/utils/quiz/quizMedia";
 
 /** Önce çözebileceği quizler, sonra bitirdikleri */
 const ORDER = { resume: 0, ready: 0, done: 1, soon: 2 } as const;

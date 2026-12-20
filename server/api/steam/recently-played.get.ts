@@ -1,11 +1,11 @@
-import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
+import { cached, cacheKeys, wantsFresh } from "../../utils/infra/cache";
 import {
   fetchSteamStoreHeader,
   requireSteamId,
   steamCoverCandidates,
   steamGet,
   steamIconUrl,
-} from "../../utils/steamApi";
+} from "../../utils/integrations/steam/steamApi";
 
 type RecentResponse = {
   response?: {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { sharedFetch } from "~/utils/sharedFetch";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePsnAuth } from "~/composables/usePsnAuth";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { steamHeaderCdnUrl } from "~/utils/steamCover";
+import { sharedFetch } from "~/utils/common/sharedFetch";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { steamHeaderCdnUrl } from "~/utils/platforms/steamCover";
 
 const { tx } = useAppLocale();
 const { user } = useUserProfile();

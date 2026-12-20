@@ -1,5 +1,5 @@
 import type { Existed_Game_Collection } from "../core/interfaces";
-import { game_genres } from "~/utils/Game_Genres";
+import { game_genres } from "~/utils/games/Game_Genres";
 
 const GENRE_LABEL_BY_SLUG = Object.fromEntries(
   game_genres.map((genre) => [genre.slug, genre.name])

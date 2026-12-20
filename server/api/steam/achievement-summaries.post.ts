@@ -1,6 +1,6 @@
-import { cacheGet, cacheSet } from "../../utils/cache";
-import { rateLimit } from "../../utils/companionHttp";
-import { requireSteamId, steamGet } from "../../utils/steamApi";
+import { cacheGet, cacheSet } from "../../utils/infra/cache";
+import { rateLimit } from "../../utils/modules/connector/companionHttp";
+import { requireSteamId, steamGet } from "../../utils/integrations/steam/steamApi";
 
 /**
  * POST /api/steam/achievement-summaries

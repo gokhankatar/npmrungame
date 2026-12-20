@@ -4,21 +4,21 @@ import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePsnAuth } from "~/composables/usePsnAuth";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import {
   clearPortraitCoverFit,
   syncPortraitCoverFit,
-} from "~/utils/portraitCoverFit";
+} from "~/utils/games/portraitCoverFit";
 import {
   calendarYearBounds,
   psnYearTouch,
-} from "~/utils/platformYearTouch";
+} from "~/utils/platforms/platformYearTouch";
 import {
   scorePsnYear,
   type YearTrophyCounts,
-} from "~/utils/psnYearScore";
-import { persistPlayerCardScore } from "~/utils/playerCardScore";
+} from "~/utils/platforms/psnYearScore";
+import { persistPlayerCardScore } from "~/utils/ranking/playerCardScore";
 
 definePageMeta({
   layout: "panel",

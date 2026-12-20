@@ -2,7 +2,7 @@
 import Playing_Wide_Card from "~/components/common/Playing_Wide_Card.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import FitRightsCard from "~/components/play-fit/FitRightsCard.vue";
-import { progressKey, useGameProgress } from "~/composables/useGameProgress";
+import { progressKey, useGameProgress } from "~/composables/games/useGameProgress";
 import {
   fetchPlayerLists,
   fetchPlayerProfile,
@@ -14,22 +14,22 @@ import {
 import type {
   PlayerListCounts,
   PlayerVisibleListKey,
-} from "~/composables/useOwnerPlayerStats";
+} from "~/composables/games/useOwnerPlayerStats";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import {
   APP_ROLE_OPTIONS,
   roleIcon,
   type AppUserRole,
-} from "~/utils/userRoles";
+} from "~/utils/admin/userRoles";
 import {
   friendProfileLabel,
   friendProfilePhoto,
   writeRoleChangeNotification,
-} from "~/utils/friendSocial";
+} from "~/utils/social/friendSocial";
 import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
-import { formatDay, formatSeen, isRecentlySeen } from "~/utils/formatSeen";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
+import { formatDay, formatSeen, isRecentlySeen } from "~/utils/social/formatSeen";
 
 definePageMeta({
   layout: "panel",

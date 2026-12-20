@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { Locale } from "~/utils/i18nMessages";
-import type { ThemePreference } from "~/composables/useAppTheme";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useAppTheme } from "~/composables/useAppTheme";
+import type { Locale } from "~/utils/site/i18nMessages";
+import type { ThemePreference } from "~/composables/ui/useAppTheme";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useAppTheme } from "~/composables/ui/useAppTheme";
 
 withDefaults(
   defineProps<{

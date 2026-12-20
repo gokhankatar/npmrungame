@@ -38,7 +38,7 @@ import {
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import store from "~/store/store";
-import { extractSteamIdFromClaimedId } from "~/utils/steamOpenId";
+import { extractSteamIdFromClaimedId } from "~/utils/platforms/steamOpenId";
 
 definePageMeta({
   layout: "auth",

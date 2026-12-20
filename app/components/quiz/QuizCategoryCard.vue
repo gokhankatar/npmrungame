@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Film / dizi kategorisi: üst üste üç afiş, simge ve kaç quizin hazır olduğu. */
-import type { QuizCategory } from "~/utils/quizMedia";
+import type { QuizCategory } from "~/utils/quiz/quizMedia";
 
 defineProps<{ category: QuizCategory; posters: string[]; total: number; ready: number; to: object }>();
 const { locale } = useAppLocale();

@@ -1,4 +1,4 @@
-import { consumeXboxLinkTicket } from "../../../utils/xboxOAuth";
+import { consumeXboxLinkTicket } from "../../../utils/integrations/xbox/xboxOAuth";
 
 export default defineEventHandler((event) => {
   const ticket = String(getQuery(event).ticket || "").trim();

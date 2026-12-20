@@ -4,8 +4,8 @@
  * Girişli kullanıcı da burayı görebilir; panelden dönüş mümkün.
  */
 import { collection, getDocs, type Firestore } from "firebase/firestore";
-import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
-import { CHANNEL_OWNER_UID } from "~/utils/channelOwnerGames";
+import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
+import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 import PwaInstallButton from "~/components/pwa/PwaInstallButton.vue";
 
 definePageMeta({

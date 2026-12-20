@@ -3,10 +3,10 @@
  *  - Zevk anketini saklar → { me }
  *  - demo (yalnızca site sahibi): hiçbir şey saklamadan, hak düşmeden örnek öneri → { result }
  */
-import { parseTaste } from "~/utils/playFitTaste";
-import { fitHandler, fitOwnerOnly } from "../../utils/playFitHttp";
-import { saveTaste } from "../../utils/playFitQuota";
-import { runTaste } from "../../utils/playFitRun";
+import { parseTaste } from "~/utils/play-fit/playFitTaste";
+import { fitHandler, fitOwnerOnly } from "../../utils/modules/play-fit/playFitHttp";
+import { saveTaste } from "../../utils/modules/play-fit/playFitQuota";
+import { runTaste } from "../../utils/modules/play-fit/playFitRun";
 
 export default defineEventHandler((event) =>
   fitHandler(event, async (uid) => {

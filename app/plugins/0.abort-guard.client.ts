@@ -1,4 +1,4 @@
-import { isAbortError } from "~/utils/isAbortError";
+import { isAbortError } from "~/utils/common/isAbortError";
 
 /**
  * Firestore WebChannel getDoc sonrası stream abort'u bazen unhandledrejection

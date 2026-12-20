@@ -4,9 +4,9 @@ import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import QuizApproveAll from "~/components/quiz/QuizApproveAll.vue";
-import { useQuizApproveAll } from "~/composables/useQuizApproveAll";
-import { usePanelListPagination } from "~/composables/usePanelListPagination";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { useQuizApproveAll } from "~/composables/quiz/useQuizApproveAll";
+import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import {
   openLevels,
   QUIZ_LENGTH,
@@ -15,8 +15,8 @@ import {
   type QuizLevel,
   type QuizScoreRow,
   type QuizSource,
-} from "~/utils/quiz";
-import { QUIZ_CATEGORIES, QUIZ_MEDIA, quizKind, type QuizKind } from "~/utils/quizMedia";
+} from "~/utils/quiz/quiz";
+import { QUIZ_CATEGORIES, QUIZ_MEDIA, quizKind, type QuizKind } from "~/utils/quiz/quizMedia";
 import store from "~/store/store";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });

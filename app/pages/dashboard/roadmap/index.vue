@@ -2,16 +2,16 @@
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import RoadmapApps from "~/components/panel/RoadmapApps.vue";
 import store from "~/store/store";
-import { canAccessAdminArea } from "~/utils/userRoles";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useProductRoadmap } from "~/composables/useProductRoadmap";
+import { canAccessAdminArea } from "~/utils/admin/userRoles";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useProductRoadmap } from "~/composables/site/useProductRoadmap";
 import {
   ROADMAP_ICONS,
   ROADMAP_STATUS_COLORS,
   ROADMAP_STATUS_ICONS,
   ROADMAP_STATUSES,
   type RoadmapStatus,
-} from "~/utils/productRoadmap";
+} from "~/utils/site/productRoadmap";
 
 definePageMeta({
   layout: "panel",

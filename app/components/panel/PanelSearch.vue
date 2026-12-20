@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { PanelNavItem } from "~/utils/panelNav";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useAppTheme } from "~/composables/useAppTheme";
-import { useQuickAccess } from "~/composables/useQuickAccess";
-import { useFriendInbox } from "~/composables/useFriendInbox";
-import { openGameDetail, resolveGameDetailId } from "~/utils/openGameDetail";
+import type { PanelNavItem } from "~/utils/panel/panelNav";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useAppTheme } from "~/composables/ui/useAppTheme";
+import { useQuickAccess } from "~/composables/panel/useQuickAccess";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
+import { openGameDetail, resolveGameDetailId } from "~/utils/games/openGameDetail";
 import store from "~/store/store";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 

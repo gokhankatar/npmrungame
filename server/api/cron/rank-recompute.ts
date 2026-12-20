@@ -6,9 +6,9 @@
  *   curl -X POST "http://localhost:4000/api/cron/rank-recompute" \
  *     -H "Authorization: Bearer $CRON_SECRET"
  */
-import { assertCronRequest } from "../../utils/cronAuth";
-import { firestoreAdminConfigured } from "../../utils/firestoreAdmin";
-import { runRankRecomputeCron } from "../../utils/rankRecomputeCron";
+import { assertCronRequest } from "../../utils/infra/cronAuth";
+import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
+import { runRankRecomputeCron } from "../../utils/modules/ranking/rankRecomputeCron";
 
 export default defineEventHandler(async (event) => {
   assertCronRequest(event);

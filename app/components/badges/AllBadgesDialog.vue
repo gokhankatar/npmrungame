@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Bir oyuncunun tüm rozetleri: kategori kategori, kazanılanlar renkli, diğerleri kilitli. */
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
-import { BADGE_CATEGORIES, badgeDesc, badgesFor, isSingle, TIER_NAMES, type BadgeDef, type BadgeMap } from "~/utils/badges";
+import { BADGE_CATEGORIES, badgeDesc, badgesFor, isSingle, TIER_NAMES, type BadgeDef, type BadgeMap } from "~/utils/badges/badges";
 
 const props = defineProps<{ uid: string; map: BadgeMap; name: string; level: number }>();
 const emit = defineEmits<{ pick: [id: string] }>();

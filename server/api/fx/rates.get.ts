@@ -1,4 +1,4 @@
-import { cached, wantsFresh } from "../../utils/cache";
+import { cached, wantsFresh } from "../../utils/infra/cache";
 
 /**
  * Ücretsiz kur: Frankfurter (ECB) — API key yok.

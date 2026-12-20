@@ -1,4 +1,4 @@
-import { fetchSteamArt, fetchSteamStoreHeader } from "../../utils/steamApi";
+import { fetchSteamArt, fetchSteamStoreHeader } from "../../utils/integrations/steam/steamApi";
 
 /**
  * Steam store appdetails üzerinden hash’li kapak URL’leri.

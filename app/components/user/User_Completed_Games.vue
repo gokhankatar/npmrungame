@@ -135,20 +135,20 @@ import PanelListSort, {
 } from "~/components/panel/PanelListSort.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import SteamCompletedSuggestions from "~/components/panel/SteamCompletedSuggestions.vue";
-import { openGameDetail } from "~/utils/openGameDetail";
-import { normalizeGameName } from "~/utils/steamMatch";
+import { openGameDetail } from "~/utils/games/openGameDetail";
+import { normalizeGameName } from "~/utils/platforms/steamMatch";
 import store from "~/store/store";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import {
   batchDeleteUserListGames,
   usePanelBulkEdit,
-} from "~/composables/usePanelBulkEdit";
-import { usePanelListPagination } from "~/composables/usePanelListPagination";
-import { isAbortError } from "~/utils/isAbortError";
-import { getFinishedMs, getGameTimestampMs, shouldMirrorToThisYearList } from "~/utils/gameYear";
-import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
+} from "~/composables/panel/usePanelBulkEdit";
+import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
+import { isAbortError } from "~/utils/common/isAbortError";
+import { getFinishedMs, getGameTimestampMs, shouldMirrorToThisYearList } from "~/utils/games/gameYear";
+import { gameDoc, gamesCollection } from "~/utils/games/channelOwnerGames";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { logPanelActivity } from "~/utils/panelActivity";
+import { logPanelActivity } from "~/utils/panel/panelActivity";
 
 const { $firestore } = useNuxtApp();
 const _store = store();

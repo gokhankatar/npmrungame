@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import { panelNavItems } from "~/utils/panelNav";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useAppTheme } from "~/composables/useAppTheme";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { usePanelStreak } from "~/composables/usePanelStreak";
-import { useQuickAccess } from "~/composables/useQuickAccess";
+import { panelNavItems } from "~/utils/panel/panelNav";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useAppTheme } from "~/composables/ui/useAppTheme";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { usePanelStreak } from "~/composables/panel/usePanelStreak";
+import { useQuickAccess } from "~/composables/panel/useQuickAccess";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import PanelSearch from "~/components/panel/PanelSearch.vue";
 import PanelCurrencyTab from "~/components/panel/PanelCurrencyTab.vue";
-import { useChatInbox } from "~/composables/useChatInbox";
-import { useConnectorSync } from "~/composables/useConnectorSync";
+import { useChatInbox } from "~/composables/social/useChatInbox";
+import { useConnectorSync } from "~/composables/platforms/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import BadgeCelebrate from "~/components/badges/BadgeCelebrate.vue";
 import store from "~/store/store";
-import { formatAppVersionLabel } from "~/utils/appVersion";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { canViewSiteTraffic, isAppManager } from "~/utils/userRoles";
+import { formatAppVersionLabel } from "~/utils/site/appVersion";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { canViewSiteTraffic, isAppManager } from "~/utils/admin/userRoles";
 
 const runtimeConfig = useRuntimeConfig();
 const appVersionLabel = computed(() =>

@@ -1,6 +1,6 @@
-import { cached, cacheGet, cacheKeys } from "../../utils/cache";
-import { LIVE_ROSTER_KEY, type LiveRoster } from "../../utils/liveFriendNotify";
-import { steamGet, steamHeaderUrl } from "../../utils/steamApi";
+import { cached, cacheGet, cacheKeys } from "../../utils/infra/cache";
+import { LIVE_ROSTER_KEY, type LiveRoster } from "../../utils/modules/friends/liveFriendNotify";
+import { steamGet, steamHeaderUrl } from "../../utils/integrations/steam/steamApi";
 
 /**
  * Panel "Şu an canlıda".

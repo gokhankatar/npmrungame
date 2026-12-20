@@ -1,6 +1,6 @@
 /** GET /api/players/showcase?uid=… → { games: PlayerShowcaseGame[] } — profil bannerı: en çok oynadığı oyunlar */
-import { rateLimit, requireUser, toHttpError } from "../../utils/companionHttp";
-import { showcase } from "../../utils/playerPlatform";
+import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { showcase } from "../../utils/modules/library/playerPlatform";
 
 export default defineEventHandler(async (event) => {
   const me = await requireUser(event);

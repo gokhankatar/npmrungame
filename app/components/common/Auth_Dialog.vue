@@ -440,7 +440,7 @@ const signInWithSteam = async () => {
 
   try {
     isLoadingSteam.value = true;
-    const { startSteamOpenIdLink } = await import("~/utils/steamOpenId");
+    const { startSteamOpenIdLink } = await import("~/utils/platforms/steamOpenId");
     startSteamOpenIdLink("/auth/steam/callback");
   } catch (error: any) {
     console.error("Steam sign in error:", error);

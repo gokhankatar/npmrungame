@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
-import { estimateSteamPricesByNames } from "../../utils/steamApi";
+import { cached, cacheKeys, wantsFresh } from "../../utils/infra/cache";
+import { estimateSteamPricesByNames } from "../../utils/integrations/steam/steamApi";
 
 /**
  * Oyun adlarından Steam mağaza fiyat tahmini (PSN kütüphane değeri vb.).

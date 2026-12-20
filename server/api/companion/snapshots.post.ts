@@ -1,6 +1,6 @@
-import { authenticateDevice, ingest, type Device } from "../../utils/companion";
-import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/companionHttp";
-import { appendSyncLogSafe, triggerHeader } from "../../utils/companionSyncLog";
+import { authenticateDevice, ingest, type Device } from "../../utils/modules/connector/companion";
+import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { appendSyncLogSafe, triggerHeader } from "../../utils/modules/connector/companionSyncLog";
 import { INGEST_LIMITS } from "../../../shared/platforms/ingest";
 
 /** Sunucu hata kodu → kullanıcının anlayacağı kısa açıklama (Senkronizasyonlar günlüğü) */

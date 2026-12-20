@@ -40,7 +40,7 @@
 </template>
 
 <script lang="ts" setup>
-import { PANEL_PAGE_SIZE_OPTIONS } from "~/composables/usePanelListPagination";
+import { PANEL_PAGE_SIZE_OPTIONS } from "~/composables/panel/usePanelListPagination";
 
 const props = withDefaults(
   defineProps<{

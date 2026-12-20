@@ -2,8 +2,8 @@
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelChart from "~/components/panel/PanelChart.vue";
 import store from "~/store/store";
-import { canViewSiteTraffic } from "~/utils/userRoles";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { canViewSiteTraffic } from "~/utils/admin/userRoles";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 definePageMeta({
   layout: "panel",

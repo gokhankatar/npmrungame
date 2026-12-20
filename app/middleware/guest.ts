@@ -1,4 +1,4 @@
-import { authNext } from "~/utils/authNext";
+import { authNext } from "~/utils/auth/authNext";
 
 /**
  * Auth sayfaları — zaten girişliyse panele (veya ?next= sayfasına) at.

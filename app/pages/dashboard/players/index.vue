@@ -16,14 +16,14 @@ import {
   fetchOwnerPlayerOverview,
   summarizePlayerRows,
   type PlayerOverviewRow,
-} from "~/composables/useOwnerPlayerStats";
+} from "~/composables/games/useOwnerPlayerStats";
 import { useFitRights } from "~/composables/admin/fitRights";
-import { usePanelListPagination } from "~/composables/usePanelListPagination";
+import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { formatDay, formatSeen, isRecentlySeen } from "~/utils/formatSeen";
-import type { FitAdminRow } from "~/utils/playFit";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { formatDay, formatSeen, isRecentlySeen } from "~/utils/social/formatSeen";
+import type { FitAdminRow } from "~/utils/play-fit/playFit";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 definePageMeta({
   layout: "panel",

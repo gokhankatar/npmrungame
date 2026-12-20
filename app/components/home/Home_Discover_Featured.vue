@@ -147,7 +147,7 @@ import {
   getMetacriticBadge,
 } from "~/composables/data/handleData";
 import store from "~/store/store";
-import { game_genres } from "~/utils/Game_Genres";
+import { game_genres } from "~/utils/games/Game_Genres";
 import { useDiscoverStore } from "~/store/queryStore";
 
 const props = defineProps<{

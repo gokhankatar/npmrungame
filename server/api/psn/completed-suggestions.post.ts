@@ -3,19 +3,19 @@ import {
   cacheKeys,
   psnCacheSubject,
   wantsFresh,
-} from "../../utils/cache";
-import { listFinale, psnEarned } from "../../utils/finaleAchievement";
+} from "../../utils/infra/cache";
+import { listFinale, psnEarned } from "../../utils/modules/achievements/finaleAchievement";
 import {
   fetchPsnTitles,
   fetchPsnTitleTrophies,
   mapPsnUpstreamFailure,
   psnError,
   readPsnTokensFromBody,
-} from "../../utils/psnApi";
+} from "../../utils/integrations/psn/psnApi";
 import {
   scoreCompletedCandidate,
   type CompletedSignalReason,
-} from "../../utils/steamCompletedSignals";
+} from "../../utils/integrations/steam/steamCompletedSignals";
 
 type TrophyBag = {
   bronze?: number;

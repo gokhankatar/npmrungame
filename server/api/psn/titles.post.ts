@@ -3,13 +3,13 @@ import {
   cacheKeys,
   psnCacheSubject,
   wantsFresh,
-} from "../../utils/cache";
+} from "../../utils/infra/cache";
 import {
   fetchPsnTitles,
   mapPsnUpstreamFailure,
   psnError,
   readPsnTokensFromBody,
-} from "../../utils/psnApi";
+} from "../../utils/integrations/psn/psnApi";
 
 const TTL_SEC = 600; // 10 dk
 

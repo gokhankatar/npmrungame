@@ -113,8 +113,8 @@ import {
   fetchTop10BySlug,
   getTop10ShareUrl,
   incrementTop10ViewCount,
-} from "~/composables/useTop10";
-import { buildPageUrl, DEFAULT_OG_IMAGE } from "~/utils/siteSeo";
+} from "~/composables/games/useTop10";
+import { buildPageUrl, DEFAULT_OG_IMAGE } from "~/utils/site/siteSeo";
 
 definePageMeta({
   layout: "bare",

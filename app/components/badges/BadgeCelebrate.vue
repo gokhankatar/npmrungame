@@ -15,7 +15,7 @@ import {
   TIER_NAMES,
   TIER_NAMES_EN,
   type BadgeMap,
-} from "~/utils/badges";
+} from "~/utils/badges/badges";
 import store from "~/store/store";
 
 const STALE_MS = 30 * 60 * 1000;

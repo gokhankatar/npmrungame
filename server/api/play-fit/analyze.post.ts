@@ -3,8 +3,8 @@
  * suggest: oyunu oyuncu değil algoritma seçer.
  * partial: bağlı bir platform okunamadığında oyuncu "yine de analiz et" dedi.
  */
-import { fitHandler } from "../../utils/playFitHttp";
-import { runFit } from "../../utils/playFitRun";
+import { fitHandler } from "../../utils/modules/play-fit/playFitHttp";
+import { runFit } from "../../utils/modules/play-fit/playFitRun";
 
 export default defineEventHandler((event) =>
   fitHandler(event, async (uid) => {

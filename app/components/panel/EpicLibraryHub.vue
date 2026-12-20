@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
-import type { StoredPlatformGame } from "~/composables/usePlatformImport";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import type { StoredPlatformGame } from "~/composables/platforms/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 /** Epic / Nintendo kütüphanesi: Xbox/PlayStation sayfalarıyla aynı düzen (özet + kapaklı ızgara). */
 const props = withDefaults(

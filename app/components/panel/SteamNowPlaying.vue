@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { sharedFetch } from "~/utils/sharedFetch";
+import { sharedFetch } from "~/utils/common/sharedFetch";
 import { getDocs, serverTimestamp } from "firebase/firestore";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/channelOwnerGames";
-import { addListOnce, listHasGame, loadList } from "~/utils/listDupes";
-import { getGameTimestampMs } from "~/utils/gameYear";
-import { logPanelActivity } from "~/utils/panelActivity";
-import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
-import { enrichSteamCoversFromStore } from "~/utils/steamCover";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
+import { addListOnce, listHasGame, loadList } from "~/utils/games/listDupes";
+import { getGameTimestampMs } from "~/utils/games/gameYear";
+import { logPanelActivity } from "~/utils/panel/panelActivity";
+import { extractSteamAppId, namesLikelyMatch } from "~/utils/platforms/steamMatch";
+import { enrichSteamCoversFromStore } from "~/utils/platforms/steamCover";
 import store from "~/store/store";
 
 type RecentGame = {

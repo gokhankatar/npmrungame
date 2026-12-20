@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Yeni sürüm notu ekler → app/utils/releaseNotes.ts (en üste).
+ * Yeni sürüm notu ekler → app/utils/site/releaseNotes.ts (en üste).
  * Commit + push edince kullanıcılar panele girdiğinde tek seferlik popup görür.
  *
  *   npm run announce -- --title "Yeni güncelleme" --to /kesfet --cta "Keşfet'e bak" "Madde 1" "Madde 2"
@@ -22,7 +22,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const target = resolve(root, "app/utils/releaseNotes.ts");
+const target = resolve(root, "app/utils/site/releaseNotes.ts");
 
 const argv = process.argv.slice(2);
 const flags = {};

@@ -1,18 +1,18 @@
 <script setup lang="ts">
-import { sharedFetch } from "~/utils/sharedFetch";
-import { usePlatformYearHours } from "~/composables/usePlatformYearHours";
+import { sharedFetch } from "~/utils/common/sharedFetch";
+import { usePlatformYearHours } from "~/composables/platforms/usePlatformYearHours";
 import { doc, getDoc, getDocs } from "firebase/firestore";
 import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
 import store from "~/store/store";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePsnAuth } from "~/composables/usePsnAuth";
-import { useSteamHub } from "~/composables/useSteamHub";
-import { useUserProfile } from "~/composables/useUserProfile";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
+import { useSteamHub } from "~/composables/platforms/useSteamHub";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/channelOwnerGames";
-import { getGameTimestampMs } from "~/utils/gameYear";
-import { resolveMonthlyGameGoal } from "~/utils/monthlyGoal";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
+import { getGameTimestampMs } from "~/utils/games/gameYear";
+import { resolveMonthlyGameGoal } from "~/utils/games/monthlyGoal";
 import {
   calendarYearBounds,
   epicYearAchievements,
@@ -25,22 +25,22 @@ import {
   xboxYearTouch,
   type PlatformYearLeader,
   type PlatformYearSlice,
-} from "~/utils/platformYearTouch";
+} from "~/utils/platforms/platformYearTouch";
 import {
   emptyYearTrophies,
   scoreCombinedYear,
   type YearTrophyCounts,
-} from "~/utils/psnYearScore";
-import { persistPlayerCardScore } from "~/utils/playerCardScore";
-import { RANK_VERSION } from "~/utils/rankScore";
+} from "~/utils/platforms/psnYearScore";
+import { persistPlayerCardScore } from "~/utils/ranking/playerCardScore";
+import { RANK_VERSION } from "~/utils/ranking/rankScore";
 import {
   parseReleaseDate,
   resolveGameReleaseIso,
-} from "~/utils/upcomingGames";
+} from "~/utils/games/upcomingGames";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
-import { useXboxAuth } from "~/composables/useXboxAuth";
-import { usePlatformImport } from "~/composables/usePlatformImport";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
+import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 const { $firestore, $auth } = useNuxtApp();
 const _store = store();

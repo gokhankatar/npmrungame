@@ -2,9 +2,9 @@
 import EpicLibraryHub from "~/components/panel/EpicLibraryHub.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlatformManage from "~/components/panel/PlatformManage.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePlatformImport } from "~/composables/usePlatformImport";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 import {
   exportRowsCsv,
   importTemplateCsv,
@@ -13,8 +13,8 @@ import {
   IMPORT_LIMITS,
   type ImportParseResult,
   type ImportPlatform,
-} from "~/utils/platformImport";
-import { requestConnectorLocalSync } from "~/utils/connectorLocal";
+} from "~/utils/platforms/platformImport";
+import { requestConnectorLocalSync } from "~/utils/platforms/connectorLocal";
 
 const props = defineProps<{
   platform: ImportPlatform;

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Yönetim > oyuncu detayı: kalan analiz hakkı ve ek hak verme (yalnızca kanal sahibi) */
 import { useFitRights } from "~/composables/admin/fitRights";
-import type { FitAdminRow } from "~/utils/playFit";
+import type { FitAdminRow } from "~/utils/play-fit/playFit";
 
 const props = defineProps<{ uid: string }>();
 const { load, setBonus } = useFitRights();

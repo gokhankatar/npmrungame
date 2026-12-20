@@ -3,7 +3,7 @@ import {
   encodeXboxOAuthState,
   getXboxOAuthConfig,
   xboxOAuthRedirectUri,
-} from "../../../utils/xboxOAuth";
+} from "../../../utils/integrations/xbox/xboxOAuth";
 
 export default defineEventHandler((event) => {
   const { clientId, clientSecret } = getXboxOAuthConfig();

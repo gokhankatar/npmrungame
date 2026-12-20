@@ -4,14 +4,14 @@
  */
 import Friend_Hours from "~/components/common/Friend_Hours.vue";
 import Game_Progress from "~/components/common/Game_Progress.vue";
-import type { FriendHoursRow } from "~/utils/friendStatus";
-import { lacksPoster, type GameProgress } from "~/composables/useGameProgress";
+import type { FriendHoursRow } from "~/utils/social/friendStatus";
+import { lacksPoster, type GameProgress } from "~/composables/games/useGameProgress";
 import {
   formatGameYearAndGenres,
   resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
 import { playNotesCount } from "~/composables/core/playNotes";
-import { progressPhase } from "~/utils/completion";
+import { progressPhase } from "~/utils/games/completion";
 
 const props = defineProps<{
   item: any;

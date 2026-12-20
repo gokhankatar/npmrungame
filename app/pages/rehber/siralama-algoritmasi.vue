@@ -5,7 +5,7 @@ import {
   RANK_WEIGHTS as W,
   computeRankBreakdown,
   type RankStats,
-} from "~/utils/rankScore";
+} from "~/utils/ranking/rankScore";
 
 definePageMeta({
   layout: false,

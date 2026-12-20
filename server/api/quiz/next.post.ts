@@ -1,5 +1,5 @@
-import { quizHandler } from "../../utils/quizHttp";
-import { nextQuestion } from "../../utils/quizPlay";
+import { quizHandler } from "../../utils/modules/quiz/quizHttp";
+import { nextQuestion } from "../../utils/modules/quiz/quizPlay";
 
 /** POST /api/quiz/next { attemptId } — sıradaki soru (doğru cevap gönderilmez) */
 export default defineEventHandler((event) =>

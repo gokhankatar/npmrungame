@@ -118,22 +118,22 @@ import PsnWishlistSuggestions from "~/components/panel/PsnWishlistSuggestions.vu
 import FriendRadarSuggest from "~/components/panel/FriendRadarSuggest.vue";
 import OwnerRadarSuggest from "~/components/panel/OwnerRadarSuggest.vue";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { logPanelActivity } from "~/utils/panelActivity";
+import { logPanelActivity } from "~/utils/panel/panelActivity";
 import store from "~/store/store";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useRadarPrices } from "~/composables/useRadarPrices";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useRadarPrices } from "~/composables/games/useRadarPrices";
 import {
   batchDeleteUserListGames,
   usePanelBulkEdit,
-} from "~/composables/usePanelBulkEdit";
-import { usePanelListPagination } from "~/composables/usePanelListPagination";
-import { isAbortError } from "~/utils/isAbortError";
-import { gameDoc, gamesCollection } from "~/utils/channelOwnerGames";
+} from "~/composables/panel/usePanelBulkEdit";
+import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
+import { isAbortError } from "~/utils/common/isAbortError";
+import { gameDoc, gamesCollection } from "~/utils/games/channelOwnerGames";
 import {
   parseReleaseDate,
   resolveGameReleaseIso,
   shouldPruneFromRadar,
-} from "~/utils/upcomingGames";
+} from "~/utils/games/upcomingGames";
 
 const { $firestore } = useNuxtApp();
 const _store = store();

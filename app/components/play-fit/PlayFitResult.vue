@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** "Ne oynasam" analiz sonucu. Koyu yüzey iki temada da aynıdır. compact: anasayfadaki kısa örnek. */
 import PlayFitStores from "~/components/play-fit/PlayFitStores.vue";
-import { hoursText } from "~/utils/completion";
-import type { FitResult } from "~/utils/playFit";
+import { hoursText } from "~/utils/games/completion";
+import type { FitResult } from "~/utils/play-fit/playFit";
 import {
   confidenceText,
   fitTone,
@@ -13,7 +13,7 @@ import {
   traitIcon, traitLabel,
   traitList,
   verdict,
-} from "~/utils/playFitText";
+} from "~/utils/play-fit/playFitText";
 
 const props = defineProps<{ r: FitResult; compact?: boolean }>();
 const { locale } = useAppLocale();

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePsnAuth } from "~/composables/usePsnAuth";
-import { extractSteamAppId, namesLikelyMatch } from "~/utils/steamMatch";
-import { gamesCollection } from "~/utils/channelOwnerGames";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
+import { extractSteamAppId, namesLikelyMatch } from "~/utils/platforms/steamMatch";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
 
 type Suggestion = {

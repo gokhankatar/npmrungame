@@ -288,9 +288,9 @@ import {
   fetchUserTop10List,
   getTop10ShareUrl,
   saveUserTop10List,
-} from "~/composables/useTop10";
+} from "~/composables/games/useTop10";
 import store from "~/store/store";
-import { logPanelActivity } from "~/utils/panelActivity";
+import { logPanelActivity } from "~/utils/panel/panelActivity";
 
 definePageMeta({
   layout: "panel",

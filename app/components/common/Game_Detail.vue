@@ -449,7 +449,7 @@ import { useGameCollectionStatus } from "~/composables/data/useGameCollectionSta
 import {
   clearGameDetailSeed,
   readGameDetailSeed,
-} from "~/utils/openGameDetail";
+} from "~/utils/games/openGameDetail";
 import Animated_Text from "./Animated_Text.vue";
 import Friend_Hours from "./Friend_Hours.vue";
 

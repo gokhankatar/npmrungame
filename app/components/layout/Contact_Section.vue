@@ -215,7 +215,7 @@
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { VForm } from "vuetify/components";
 import { type FeedbackMessageOnContact } from "~/composables/core/interfaces";
-import { footer_social_links } from "~/utils/Footer_Links";
+import { footer_social_links } from "~/utils/site/Footer_Links";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import warningImg from "~/assets/img/warning_anim.gif";
 

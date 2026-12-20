@@ -1,6 +1,6 @@
-import { requireUser } from "../../utils/companionHttp";
-import { firestoreAdminConfigured } from "../../utils/firestoreAdmin";
-import { computeRankForUser } from "../../utils/rankRecomputeCron";
+import { requireUser } from "../../utils/modules/connector/companionHttp";
+import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
+import { computeRankForUser } from "../../utils/modules/ranking/rankRecomputeCron";
 
 /**
  * POST /api/rank/me — oturumdaki oyuncunun Keşfet sıralama puanını (v4,

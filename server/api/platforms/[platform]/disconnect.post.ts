@@ -1,5 +1,5 @@
-import { disconnectPlatform } from "../../../utils/companion";
-import { assertCompanionAvailable, platformParam, requireUser, toHttpError } from "../../../utils/companionHttp";
+import { disconnectPlatform } from "../../../utils/modules/connector/companion";
+import { assertCompanionAvailable, platformParam, requireUser, toHttpError } from "../../../utils/modules/connector/companionHttp";
 
 /** Cihazları iptal eder, companion verisini ve bağlantı durumunu siler (manuel içe aktarılanlar kalır). */
 export default defineEventHandler(async (event) => {

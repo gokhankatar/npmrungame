@@ -17,11 +17,11 @@ import {
   type PlayerDetailLists,
   type PlayerDetailProfile,
 } from "~/composables/admin/fetchPlayerDetail";
-import { progressKey, useGameProgress } from "~/composables/useGameProgress";
+import { progressKey, useGameProgress } from "~/composables/games/useGameProgress";
 import store from "~/store/store";
-import { badgesFor, parseBadgeMap, type BadgeMap } from "~/utils/badges";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { listHasGame } from "~/utils/listDupes";
+import { badgesFor, parseBadgeMap, type BadgeMap } from "~/utils/badges/badges";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { listHasGame } from "~/utils/games/listDupes";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 useSeoMeta({ title: "Kullanıcı gözünden | npmrungame", robots: "noindex, nofollow" });

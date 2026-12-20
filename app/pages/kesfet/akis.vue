@@ -3,13 +3,13 @@ import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import Discover_Pagination from "~/components/common/Discover_Pagination.vue";
-import { useDiscoverSocial } from "~/composables/useDiscoverSocial";
+import { useDiscoverSocial } from "~/composables/social/useDiscoverSocial";
 import {
   DISCOVER_FEED_FILTERS,
   DISCOVER_FEED_PAGE_SIZE,
   filterDiscoverFeed,
   type DiscoverFeedFilter,
-} from "~/utils/discoverFeed";
+} from "~/utils/social/discoverFeed";
 
 definePageMeta({
   layout: false,

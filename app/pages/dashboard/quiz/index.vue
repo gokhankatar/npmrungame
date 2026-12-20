@@ -7,8 +7,8 @@ import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import QuizCard from "~/components/quiz/QuizCard.vue";
 import QuizCategoryCard from "~/components/quiz/QuizCategoryCard.vue";
 import store from "~/store/store";
-import { BADGE_BY_ID } from "~/utils/badges";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { BADGE_BY_ID } from "~/utils/badges/badges";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import {
   QUIZ_LENGTH,
   QUIZ_LEVELS,
@@ -19,8 +19,8 @@ import {
   newestFirst,
   quizMax,
   type QuizGameCard,
-} from "~/utils/quiz";
-import { mediaCards, QUIZ_CATEGORIES, quizKind, type QuizKind } from "~/utils/quizMedia";
+} from "~/utils/quiz/quiz";
+import { mediaCards, QUIZ_CATEGORIES, quizKind, type QuizKind } from "~/utils/quiz/quizMedia";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 

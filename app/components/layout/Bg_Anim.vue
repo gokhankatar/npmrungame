@@ -165,7 +165,7 @@ import {
   formatReleaseDate,
   getCountdownHeadline,
   type UpcomingGame,
-} from "~/utils/upcomingGames";
+} from "~/utils/games/upcomingGames";
 import store from "~/store/store";
 
 const _store = store();

@@ -1,5 +1,5 @@
-import { cached, cacheGet, cacheKeys, cacheSet, wantsFresh } from "../../utils/cache";
-import { buildDiscoverHome } from "../../utils/discoverHome";
+import { cached, cacheGet, cacheKeys, cacheSet, wantsFresh } from "../../utils/infra/cache";
+import { buildDiscoverHome } from "../../utils/modules/discover/discoverHome";
 
 /**
  * Keşfet home — Redis 3 dk (cron değişince siler); client registered_users full-scan yok.

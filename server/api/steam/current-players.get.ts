@@ -2,7 +2,7 @@ import {
   normalizeSteamSearchName,
   searchSteamStoreAppId,
   steamGet,
-} from "../../utils/steamApi";
+} from "../../utils/integrations/steam/steamApi";
 
 /**
  * Steam'de bir (veya birkaç) oyunu şu an oynayan kişi sayısı.

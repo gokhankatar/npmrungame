@@ -2,9 +2,9 @@
  * GET /api/players/platform?uid=…            → { platforms } ziyaretçiye ayrıca açık olan platformlar (Epic, Nintendo)
  * GET /api/players/platform?uid=…&platform=… → PlayerPlatform özeti
  */
-import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/friendStatus";
-import { rateLimit, requireUser, toHttpError } from "../../utils/companionHttp";
-import { playerPlatform, privatePlatforms } from "../../utils/playerPlatform";
+import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/social/friendStatus";
+import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { playerPlatform, privatePlatforms } from "../../utils/modules/library/playerPlatform";
 
 export default defineEventHandler(async (event) => {
   const me = await requireUser(event);

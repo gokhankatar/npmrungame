@@ -1,4 +1,4 @@
-import { verifyRegisterOtp } from "../../utils/registerOtp";
+import { verifyRegisterOtp } from "../../utils/modules/auth/registerOtp";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

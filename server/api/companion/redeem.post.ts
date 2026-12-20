@@ -1,5 +1,5 @@
-import { redeemPairCode } from "../../utils/companion";
-import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/companionHttp";
+import { redeemPairCode } from "../../utils/modules/connector/companion";
+import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
 
 /** Companion: eşleştirme kodunu cihaz belirtecine çevirir (belirteç yalnızca burada bir kez gösterilir). */
 export default defineEventHandler(async (event) => {

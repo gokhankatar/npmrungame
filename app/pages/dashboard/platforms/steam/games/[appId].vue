@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import Friend_Hours from "~/components/common/Friend_Hours.vue";
 import PanelBreadcrumb from "~/components/panel/PanelBreadcrumb.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import {
   steamHeaderUrl,
   steamHours,
   useSteamHub,
   type SteamAchievementRow,
-} from "~/composables/useSteamHub";
-import { enrichSteamCoversFromStore, steamCoverSrc } from "~/utils/steamCover";
+} from "~/composables/platforms/useSteamHub";
+import { enrichSteamCoversFromStore, steamCoverSrc } from "~/utils/platforms/steamCover";
 
 definePageMeta({
   layout: "panel",

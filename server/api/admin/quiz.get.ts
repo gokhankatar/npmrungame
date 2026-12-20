@@ -1,7 +1,7 @@
-import { parseAppId, readBank, readIndex, steamArt } from "../../utils/quizBank";
-import { geminiKey, quizTargets } from "../../utils/quizGenerate";
-import { quizHandler } from "../../utils/quizHttp";
-import { searchSteamGames } from "../../utils/steamApi";
+import { parseAppId, readBank, readIndex, steamArt } from "../../utils/modules/quiz/quizBank";
+import { geminiKey, quizTargets } from "../../utils/modules/quiz/quizGenerate";
+import { quizHandler } from "../../utils/modules/quiz/quizHttp";
+import { searchSteamGames } from "../../utils/integrations/steam/steamApi";
 
 const SUGGESTED = 12;
 

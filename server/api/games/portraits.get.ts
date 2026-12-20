@@ -1,7 +1,7 @@
 /** GET /api/games/portraits?steam=1,2&igdb=3 → { steam: { [appId]: url }, igdb: { [id]: url } } — oyunların dikey kapakları */
-import { rateLimit, requireUser } from "../../utils/companionHttp";
-import { fitGames } from "../../utils/playFitLibrary";
-import { steamToIgdb } from "../../utils/timeToBeat";
+import { rateLimit, requireUser } from "../../utils/modules/connector/companionHttp";
+import { fitGames } from "../../utils/modules/play-fit/playFitLibrary";
+import { steamToIgdb } from "../../utils/modules/library/timeToBeat";
 
 const MAX = 40;
 const ids = (v: unknown) =>

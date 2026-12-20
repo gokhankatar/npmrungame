@@ -1,6 +1,6 @@
-import { requireUser } from "../../utils/companionHttp";
-import { firestoreAdminConfigured } from "../../utils/firestoreAdmin";
-import { computeBadgesForUser } from "../../utils/badgeCron";
+import { requireUser } from "../../utils/modules/connector/companionHttp";
+import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
+import { computeBadgesForUser } from "../../utils/modules/badges/badgeCron";
 
 /**
  * POST /api/badges/me — oturumdaki oyuncunun rozetlerini sunucuda hesaplar

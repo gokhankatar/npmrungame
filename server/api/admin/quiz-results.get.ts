@@ -1,8 +1,8 @@
-import { cached } from "../../utils/cache";
-import { adminConfig, fsGet, fsList } from "../../utils/firestoreAdmin";
-import { readIndex } from "../../utils/quizBank";
-import { quizHandler } from "../../utils/quizHttp";
-import { asLevel, type QuizScoreRow } from "~/utils/quiz";
+import { cached } from "../../utils/infra/cache";
+import { adminConfig, fsGet, fsList } from "../../utils/infra/firestoreAdmin";
+import { readIndex } from "../../utils/modules/quiz/quizBank";
+import { quizHandler } from "../../utils/modules/quiz/quizHttp";
+import { asLevel, type QuizScoreRow } from "~/utils/quiz/quiz";
 
 const LIMIT = 200;
 

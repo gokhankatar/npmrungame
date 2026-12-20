@@ -3,8 +3,8 @@
  * bonus: rozetlerden gelen hakka eklenecek toplam ek hak. was: ekranda görünen eski değer;
  * arada değişmişse 409 döner, böylece çift tıklama ya da tekrar denenen istek hakkı iki kez eklemez.
  */
-import { fitOwnerOnly, fitHandler } from "../../utils/playFitHttp";
-import { FIT_MAX_BONUS, setFitBonus } from "../../utils/playFitQuota";
+import { fitOwnerOnly, fitHandler } from "../../utils/modules/play-fit/playFitHttp";
+import { FIT_MAX_BONUS, setFitBonus } from "../../utils/modules/play-fit/playFitQuota";
 
 export default defineEventHandler((event) =>
   fitHandler(event, async (me) => {

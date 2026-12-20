@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 definePageMeta({
   layout: "auth",

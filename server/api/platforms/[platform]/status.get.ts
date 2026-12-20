@@ -1,6 +1,6 @@
-import { CONNECTIONS, connectionId, listDevices } from "../../../utils/companion";
-import { fsGet, firestoreAdminConfigured } from "../../../utils/firestoreAdmin";
-import { platformParam, requireUser, toHttpError } from "../../../utils/companionHttp";
+import { CONNECTIONS, connectionId, listDevices } from "../../../utils/modules/connector/companion";
+import { fsGet, firestoreAdminConfigured } from "../../../utils/infra/firestoreAdmin";
+import { platformParam, requireUser, toHttpError } from "../../../utils/modules/connector/companionHttp";
 
 /**
  * Platform bağlantı durumu + bayraklar. Doğrudan sağlayıcı erişimi her zaman

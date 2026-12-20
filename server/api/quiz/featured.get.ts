@@ -1,7 +1,7 @@
-import { firestoreAdminConfigured } from "../../utils/firestoreAdmin";
-import { isPlayable, readIndex } from "../../utils/quizBank";
-import { QUIZ_KINDS, quizKind } from "~/utils/quizMedia";
-import { openLevels, type QuizFeatured } from "~/utils/quiz";
+import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
+import { isPlayable, readIndex } from "../../utils/modules/quiz/quizBank";
+import { QUIZ_KINDS, quizKind } from "~/utils/quiz/quizMedia";
+import { openLevels, type QuizFeatured } from "~/utils/quiz/quiz";
 
 /** GET /api/quiz/featured — Keşfet'te ziyaretçiye gösterilen en yeni birer oyun, film ve dizi quizi (herkese açık; soru içermez) */
 export default defineEventHandler(async (event): Promise<QuizFeatured> => {

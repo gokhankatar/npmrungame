@@ -31,10 +31,10 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 ## Proje
 
 - **Site:** Nuxt 4 + Vue 3 + Vuetify + Tailwind 4. Kendi sunucumuzda Docker ile: Caddy + 3 web kopyası + Redis (`docker/compose.prod.yml`, sunucuda `/opt/npmrungame`). Canlı: https://www.npmrungame.com. DNS ve yedek kopya hâlâ Vercel'de, silme.
-- **Veri:** Firestore. Sunucuda REST yardımcıları: `server/utils/firestoreAdmin.ts` (`fsGet`, `fsList`, `fsCommit`, `fsBatchGet`, `fsQueryGte`). Önbellek: Upstash Redis (`server/utils/cache.ts`).
+- **Veri:** Firestore. Sunucuda REST yardımcıları: `server/utils/infra/firestoreAdmin.ts` (`fsGet`, `fsList`, `fsCommit`, `fsBatchGet`, `fsQueryGte`). Önbellek: Upstash Redis (`server/utils/infra/cache.ts`).
 - **Cron:** Upstash QStash ~5 dk → `server/api/cron/discover-achievements.ts` (Keşfet başarımları + otomatik oyun takibi).
-- **Auth (sunucu):** `requireUser(event)`, `rateLimit` → `server/utils/companionHttp.ts`.
-- **IGDB:** `server/utils/igdb.ts`, bitirme süreleri ve eşleştirme `server/utils/timeToBeat.ts`.
+- **Auth (sunucu):** `requireUser(event)`, `rateLimit` → `server/utils/modules/connector/companionHttp.ts`.
+- **IGDB:** `server/utils/integrations/igdb/igdb.ts`, bitirme süreleri ve eşleştirme `server/utils/modules/library/timeToBeat.ts`.
 - **Connector:** `connector/` — Windows masaüstü uygulaması (Electron). Epic + Nintendo verisini kullanıcının PC'sinden okur. Türkçe altyazı bu uygulamaya modül olarak eklenecek. Ayrıntı: `connector/README.md`.
 - **İkonlar:** MDI 5.x (yeni ikon kullanmadan önce adın bu sürümde olduğunu kontrol et).
 

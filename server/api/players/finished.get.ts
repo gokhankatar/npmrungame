@@ -1,6 +1,6 @@
 /** GET /api/players/finished?uid=… → { hours: { [kayıt kimliği]: dakika } } — "Bitirdiklerim"deki oyunlarda geçirdiği süre */
-import { rateLimit, requireUser, toHttpError } from "../../utils/companionHttp";
-import { finishedHours } from "../../utils/playerPlatform";
+import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { finishedHours } from "../../utils/modules/library/playerPlatform";
 
 export default defineEventHandler(async (event) => {
   const me = await requireUser(event);

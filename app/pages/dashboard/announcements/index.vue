@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import store from "~/store/store";
-import { canAccessAdminArea } from "~/utils/userRoles";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useSiteFeatureAnnouncements } from "~/composables/useSiteFeatureAnnouncements";
+import { canAccessAdminArea } from "~/utils/admin/userRoles";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useSiteFeatureAnnouncements } from "~/composables/site/useSiteFeatureAnnouncements";
 import {
   FEATURE_ANNOUNCE_ACCENTS,
   FEATURE_ANNOUNCE_ICONS,
-} from "~/utils/featureAnnouncements";
+} from "~/utils/site/featureAnnouncements";
 
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
-import { useFeatureAnnouncements } from "~/composables/useFeatureAnnouncements";
-import { RELEASE_NOTES, releaseNoteBody } from "~/utils/releaseNotes";
+import { useFeatureAnnouncements } from "~/composables/site/useFeatureAnnouncements";
+import { RELEASE_NOTES, releaseNoteBody } from "~/utils/site/releaseNotes";
 
 const releaseNotes = RELEASE_NOTES;
 

@@ -204,11 +204,11 @@ import {
   getUniquePlatformIcons,
   resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
-import { useSharedCountdownClock } from "~/composables/useLiveReleaseCountdown";
+import { useSharedCountdownClock } from "~/composables/games/useLiveReleaseCountdown";
 import {
   radarGameKey,
   type RadarStorePrice,
-} from "~/composables/useRadarPrices";
+} from "~/composables/games/useRadarPrices";
 import {
   formatReleaseDate,
   getCountdownHeadline,
@@ -217,7 +217,7 @@ import {
   pad2,
   resolveGameReleaseIso,
   shouldShowLiveReleaseCountdown,
-} from "~/utils/upcomingGames";
+} from "~/utils/games/upcomingGames";
 
 const props = withDefaults(
   defineProps<{

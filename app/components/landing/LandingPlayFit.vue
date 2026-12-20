@@ -2,7 +2,7 @@
 /** Anasayfa tanıtımı: "Ne oynasam" örnek analizi. Süreler gerçek (IGDB), oyuncu örnektir. */
 import PlayFitOrbit from "~/components/play-fit/PlayFitOrbit.vue";
 import PlayFitResult from "~/components/play-fit/PlayFitResult.vue";
-import { FIT_RENEW_DAYS, FIT_TIERS, type FitResult } from "~/utils/playFit";
+import { FIT_RENEW_DAYS, FIT_TIERS, type FitResult } from "~/utils/play-fit/playFit";
 
 defineProps<{ loggedIn: boolean }>();
 const { locale } = useAppLocale();

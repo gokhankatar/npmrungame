@@ -1,6 +1,6 @@
 /** POST /api/friends/hours { items: [{ key, id?, appId?, name }] } → { rows: { [key]: FriendHoursRow[] } } — oyunu oynayan arkadaşlar ve süreleri */
-import { rateLimit, requireUser, toHttpError } from "../../utils/companionHttp";
-import { friendHours, type HoursItem } from "../../utils/friends";
+import { rateLimit, requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { friendHours, type HoursItem } from "../../utils/modules/friends/friends";
 
 const int = (v: unknown) => (Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : 0);
 

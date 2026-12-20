@@ -3,7 +3,7 @@ import {
   encodeOAuthState,
   getYoutubeOAuthConfig,
   youtubeOAuthRedirectUri,
-} from "../../../utils/youtubeOAuth";
+} from "../../../utils/integrations/youtube/youtubeOAuth";
 
 export default defineEventHandler((event) => {
   const { clientId, clientSecret } = getYoutubeOAuthConfig();

@@ -1,7 +1,7 @@
 import {
   getYoutubeOAuthConfig,
   refreshYoutubeAccessToken,
-} from "../../utils/youtubeOAuth";
+} from "../../utils/integrations/youtube/youtubeOAuth";
 
 type SubItem = {
   snippet?: {

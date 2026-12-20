@@ -3,9 +3,9 @@ import {
   ga4Configured,
   SERVER_OWNER_UID,
   uidFromIdToken,
-} from "../../utils/ga4";
-import { cached, wantsFresh } from "../../utils/cache";
-import { isSeniorUid } from "../../utils/roles";
+} from "../../utils/integrations/ga4/ga4";
+import { cached, wantsFresh } from "../../utils/infra/cache";
+import { isSeniorUid } from "../../utils/modules/auth/roles";
 
 /**
  * Owner'a özel site trafiği (GA4 Data API).

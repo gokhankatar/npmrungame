@@ -1,5 +1,5 @@
-import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
-import { requireSteamId, steamGet } from "../../utils/steamApi";
+import { cached, cacheKeys, wantsFresh } from "../../utils/infra/cache";
+import { requireSteamId, steamGet } from "../../utils/integrations/steam/steamApi";
 
 type FriendSummary = {
   steamId: string;

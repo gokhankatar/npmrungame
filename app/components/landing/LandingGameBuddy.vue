@@ -4,16 +4,16 @@
  *  - Ziyaretçi: canlı sayaç + bulanık örnek kartlar + kayıt çağrısı
  *  - Üye: "Eş bul" (ilan panosu, uyum puanlı) + "Ne oynasam?" (öneri)
  */
-import { useAuthReady } from "~/composables/useAuthReady";
-import { useGameBuddy } from "~/composables/useGameBuddy";
+import { useAuthReady } from "~/composables/auth/useAuthReady";
+import { useGameBuddy } from "~/composables/social/useGameBuddy";
 import {
   LFG_GAME_MAX,
   LFG_NOTE_MAX,
   LFG_PLATFORMS,
   lfgPlatformMeta,
   type LfgPlatform,
-} from "~/utils/gameBuddy";
-import { formatNotifTime } from "~/utils/notifTime";
+} from "~/utils/social/gameBuddy";
+import { formatNotifTime } from "~/utils/social/notifTime";
 
 const { waitForAuth } = useAuthReady();
 const buddy = useGameBuddy();

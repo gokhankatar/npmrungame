@@ -5,7 +5,7 @@ import {
   fetchMineYoutubeChannel,
   getYoutubeOAuthConfig,
   youtubeOAuthRedirectUri,
-} from "../../../utils/youtubeOAuth";
+} from "../../../utils/integrations/youtube/youtubeOAuth";
 
 export default defineEventHandler(async (event) => {
   const q = getQuery(event);

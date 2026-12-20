@@ -234,7 +234,7 @@ import { playNotesCount } from "~/composables/core/playNotes";
 import {
   clearPortraitCoverFit,
   syncPortraitCoverFit,
-} from "~/utils/portraitCoverFit";
+} from "~/utils/games/portraitCoverFit";
 
 /** Yatay kapak → dikey kartta blur zemin + ortada poster */
 const gameCardCoverFit = {

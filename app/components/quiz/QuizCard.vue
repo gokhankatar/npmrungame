@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Dikey quiz kartı: Quizler sayfası ve Keşfet kullanır. */
 import { NuxtLink } from "#components";
-import { quizKind, quizName } from "~/utils/quizMedia";
+import { quizKind, quizName } from "~/utils/quiz/quizMedia";
 import {
   QUIZ_COUNTDOWN_MS,
   QUIZ_LENGTH,
@@ -10,7 +10,7 @@ import {
   quizMax,
   type QuizGameCard,
   type QuizState,
-} from "~/utils/quiz";
+} from "~/utils/quiz/quiz";
 
 const props = defineProps<{
   game: QuizGameCard;

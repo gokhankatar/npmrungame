@@ -6,7 +6,7 @@ import {
   sanitizeCsvCell,
   exportRowsCsv,
   IMPORT_LIMITS,
-} from "../../app/utils/platformImport.ts";
+} from "../../app/utils/platforms/platformImport.ts";
 
 describe("platformImport", () => {
   it("örnek şablonları geçerli parse eder", () => {

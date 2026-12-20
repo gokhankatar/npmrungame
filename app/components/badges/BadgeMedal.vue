@@ -3,7 +3,7 @@
  * Küçük rozet madalyası (Keşfet satırı, profil rafı, bildirim, kademe merdiveni).
  * Malzeme kademeye göre: bronz / gümüş / altın / platin; tek seferlik zümrüt; özel holografik.
  */
-import { BADGE_BY_ID, badgeMaterial, isSingle, TIER_NAMES, TIER_NAMES_EN } from "~/utils/badges";
+import { BADGE_BY_ID, badgeMaterial, isSingle, TIER_NAMES, TIER_NAMES_EN } from "~/utils/badges/badges";
 
 const props = withDefaults(
   defineProps<{ id: string; t: number; size?: number; title?: boolean; locked?: boolean }>(),

@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { sharedFetch } from "~/utils/sharedFetch";
+import { sharedFetch } from "~/utils/common/sharedFetch";
 import { doc, updateDoc } from "firebase/firestore";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePlatformImport } from "~/composables/usePlatformImport";
-import { usePsnAuth } from "~/composables/usePsnAuth";
-import { useSteamHub } from "~/composables/useSteamHub";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { useXboxAuth } from "~/composables/useXboxAuth";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
+import { useSteamHub } from "~/composables/platforms/useSteamHub";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
 import {
   isAchievementFresh,
   lastAchievementHref,
@@ -16,10 +16,10 @@ import {
   RECENT_ACH_STORE_MAX,
   type LastAchievement,
 
-} from "~/utils/lastAchievement";
-import { steamHeaderCdnUrl } from "~/utils/steamCover";
+} from "~/utils/games/lastAchievement";
+import { steamHeaderCdnUrl } from "~/utils/platforms/steamCover";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
-import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
+import { lastAchievementToFeedItem } from "~/utils/games/lastAchievement";
 
 const emit = defineEmits<{
   synced: [count: number];

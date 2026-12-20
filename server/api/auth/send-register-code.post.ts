@@ -1,9 +1,9 @@
-import { createAppMailer } from "../../utils/mailer";
+import { createAppMailer } from "../../utils/infra/mailer";
 import {
   canSendRegisterOtp,
   generateOtpCode,
   saveRegisterOtp,
-} from "../../utils/registerOtp";
+} from "../../utils/modules/auth/registerOtp";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

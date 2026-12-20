@@ -1,4 +1,4 @@
-import { consumeYoutubeLinkTicket } from "../../../utils/youtubeOAuth";
+import { consumeYoutubeLinkTicket } from "../../../utils/integrations/youtube/youtubeOAuth";
 
 export default defineEventHandler((event) => {
   const ticket = String(getQuery(event).ticket || "").trim();

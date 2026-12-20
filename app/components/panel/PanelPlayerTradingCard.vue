@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
-import { playerCardTitleKey } from "~/utils/playerCardTitle";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { playerCardTitleKey } from "~/utils/ranking/playerCardTitle";
 
 export type TradingStat = {
   code: string;

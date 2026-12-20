@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { useAppTheme } from "~/composables/useAppTheme";
+import { useAppTheme } from "~/composables/ui/useAppTheme";
 
-/** Navbar/Footer yok — Top 9 payla??m, oyun detay? vb. */
+/** Navbar/Footer yok ï¿½ Top 9 payla??m, oyun detay? vb. */
 const { theme } = useAppTheme();
 </script>
 

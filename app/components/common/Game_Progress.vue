@@ -3,8 +3,8 @@
  * Ortalama süreye göre oynama oranı (ana hikâye / yan içerik / eksiksiz) + tamamlanma durumu.
  * Oran gerçek hikâye ilerlemesi değildir; IGDB oyuncu ortalamalarına göre oynanan sürenin oranıdır.
  */
-import { COMPLETION_LABELS, displayRatios, hoursText, progressPhase, ttbUsable } from "~/utils/completion";
-import type { GameProgress } from "~/composables/useGameProgress";
+import { COMPLETION_LABELS, displayRatios, hoursText, progressPhase, ttbUsable } from "~/utils/games/completion";
+import type { GameProgress } from "~/composables/games/useGameProgress";
 
 const props = defineProps<{
   progress?: GameProgress | null;

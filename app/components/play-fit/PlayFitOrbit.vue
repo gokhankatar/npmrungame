@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Algoritma animasyonu: platform yörüngesi, 0/1'lerden oyun kapağına dönüşen orta daire ve özellik etiketleri */
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 const { locale } = useAppLocale();
 const L = (tr: string, e: string) => (locale.value === "en" ? e : tr);

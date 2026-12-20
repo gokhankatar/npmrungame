@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import {
   steamHours,
   steamHeaderUrl,
   type SteamAchProgress,
   type SteamGame,
-} from "~/composables/useSteamHub";
-import { useSteamInsights } from "~/composables/useSteamInsights";
+} from "~/composables/platforms/useSteamHub";
+import { useSteamInsights } from "~/composables/platforms/useSteamInsights";
 
 const props = defineProps<{
   games: SteamGame[];

@@ -2,7 +2,7 @@
 import PwaShellBars from "~/components/pwa/PwaShellBars.vue";
 import CookieConsent from "~/components/common/CookieConsent.vue";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
-import { useAppTheme } from "~/composables/useAppTheme";
+import { useAppTheme } from "~/composables/ui/useAppTheme";
 
 const { theme } = useAppTheme();
 // Site geneli JSON-LD (<head>) — bileşen değil: boş şablon hydration kaydırıyordu

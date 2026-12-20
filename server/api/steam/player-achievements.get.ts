@@ -1,5 +1,5 @@
-import { requireSteamApiKey, requireSteamId, steamGet } from "../../utils/steamApi";
-import { resolveSteamAchievementIcon } from "../../utils/steamAchievementIcon";
+import { requireSteamApiKey, requireSteamId, steamGet } from "../../utils/integrations/steam/steamApi";
+import { resolveSteamAchievementIcon } from "../../utils/integrations/steam/steamAchievementIcon";
 
 type AchievementsResponse = {
   playerstats?: {

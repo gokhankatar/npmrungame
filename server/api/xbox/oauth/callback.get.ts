@@ -1,14 +1,14 @@
 import {
   authenticateXboxLive,
   fetchXboxProfile,
-} from "../../../utils/xboxApi";
+} from "../../../utils/integrations/xbox/xboxApi";
 import {
   createXboxLinkTicket,
   decodeXboxOAuthState,
   exchangeXboxCode,
   getXboxOAuthConfig,
   xboxOAuthRedirectUri,
-} from "../../../utils/xboxOAuth";
+} from "../../../utils/integrations/xbox/xboxOAuth";
 
 export default defineEventHandler(async (event) => {
   const q = getQuery(event);

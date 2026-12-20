@@ -24,7 +24,7 @@ Quiz yönetimi: Steam'de arayıp en fazla 5 oyun seçerek üretme (sırayla, oyu
 
 ### Film ve dizi
 
-Aynı motor; numara ayırır: film `1.000.000.000 + Wikipedia sayfa no`, dizi `1.500.000.000 + …` (`quizKind`). Liste, kategoriler ve afişler kodda sabittir (`app/utils/quizMediaList.ts`, `quizMedia.ts`), kaynak sayfalar `server/utils/quizMediaPages.ts`: sayfa açılırken dış servise gidilmez. Üçlemeler tek quizdir, her filmin sayfası ayrı kaynaktır. Cron bir oyun, bir film/dizi sırasıyla çalışır; 36 sorusu olan film/dizi bir daha üretilmez. Yeni eser eklemek için iki dosyaya birer satır yeter.
+Aynı motor; numara ayırır: film `1.000.000.000 + Wikipedia sayfa no`, dizi `1.500.000.000 + …` (`quizKind`). Liste, kategoriler ve afişler kodda sabittir (`app/utils/quiz/quizMediaList.ts`, `quizMedia.ts`), kaynak sayfalar `server/utils/modules/quiz/quizMediaPages.ts`: sayfa açılırken dış servise gidilmez. Üçlemeler tek quizdir, her filmin sayfası ayrı kaynaktır. Cron bir oyun, bir film/dizi sırasıyla çalışır; 36 sorusu olan film/dizi bir daha üretilmez. Yeni eser eklemek için iki dosyaya birer satır yeter.
 
 ## Veri
 
@@ -45,4 +45,4 @@ Koleksiyonlara istemci erişemez; `firestore.rules` değişikliği gerekmez (tan
    - **Cron:** `0 */6 * * *` (6 saatte bir) · **Method:** `POST` · **Timeout:** 60s · **Retries:** 0
    - **Headers:** `Upstash-Forward-Authorization: Bearer <CRON_SECRET>`
 
-Kod: `server/utils/quizGenerate.ts`, `quizBank.ts`, `quizPlay.ts`, ortak kurallar `app/utils/quiz.ts`.
+Kod: `server/utils/modules/quiz/quizGenerate.ts`, `quizBank.ts`, `quizPlay.ts`, ortak kurallar `app/utils/quiz/quiz.ts`.

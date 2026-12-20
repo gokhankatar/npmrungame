@@ -77,7 +77,7 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 
 - [x] `Dockerfile`, `.dockerignore`, `docker/start.mjs` (anahtarlar çalışırken verilir), `docker/compose.yml`
 - [x] `/api/health`, Redis kopunca 30 sn'de bir yeniden bağlanma
-- [x] Girişte profil okuması takılınca dolu profil silinmiyor, arkada yeniden deneniyor (`app/utils/profileLoader.ts`)
+- [x] Girişte profil okuması takılınca dolu profil silinmiyor, arkada yeniden deneniyor (`app/utils/auth/profileLoader.ts`)
 - [x] Yerelde Docker ile çalıştır ve gez → http://localhost:4100 (20 Aralık: 28 adres, mobil + masaüstü, girişli)
 - [x] Sunucu **Türkiye'de** (4 vCPU, 8 GB, Ubuntu 24.04), aylık ödeme. Önce deneme, sonra karar (aşağıda)
 - [ ] Alınan sunucuda ölçüm: işlemci, `steal`, disk fsync, Steam/PSN/Xbox/Firestore gecikmesi, siteyle yük testi. 7 günlük iade süresi dolmadan karar

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Anasayfa "Panelde neler var?": her özellik kendi küçük görseliyle */
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 const props = defineProps<{ loggedIn: boolean }>();
 const { locale } = useAppLocale();

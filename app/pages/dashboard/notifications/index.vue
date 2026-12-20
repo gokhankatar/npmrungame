@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useFriendInbox } from "~/composables/useFriendInbox";
-import { formatNotifFull, formatNotifTime } from "~/utils/notifTime";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
+import { formatNotifFull, formatNotifTime } from "~/utils/social/notifTime";
 
 definePageMeta({
   layout: "panel",

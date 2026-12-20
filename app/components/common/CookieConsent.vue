@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useCookieConsent } from "~/composables/useCookieConsent";
+import { useCookieConsent } from "~/composables/ui/useCookieConsent";
 
 const consent = useCookieConsent();
 onMounted(() => consent.load());

@@ -1,10 +1,10 @@
-import { cached, cacheDel, cacheKeys, wantsFresh } from "../../utils/cache";
+import { cached, cacheDel, cacheKeys, wantsFresh } from "../../utils/infra/cache";
 import {
   requireSteamId,
   steamCoverCandidates,
   steamGet,
   steamIconUrl,
-} from "../../utils/steamApi";
+} from "../../utils/integrations/steam/steamApi";
 
 type OwnedGamesResponse = {
   response?: {

@@ -1,4 +1,4 @@
-import type { FitAdminRow } from "~/utils/playFit";
+import type { FitAdminRow } from "~/utils/play-fit/playFit";
 
 /** Yönetim: oyuncuların "Ne oynasam" analiz hakları (sunucu yalnızca kanal sahibine izin verir) */
 export function useFitRights() {

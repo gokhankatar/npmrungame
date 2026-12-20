@@ -6,13 +6,13 @@ import PlayFitResult from "~/components/play-fit/PlayFitResult.vue";
 import PanelSkeleton from "~/components/panel/PanelSkeleton.vue";
 import TasteSurvey from "~/components/play-fit/TasteSurvey.vue";
 import PlayedCheck from "~/components/play-fit/PlayedCheck.vue";
-import type { GameHit } from "~/composables/useGameSearch";
-import { addPlayedBefore } from "~/utils/playedBefore";
-import { FIT_RENEW_DAYS, FIT_TIERS, type FitMe, type FitPickItem, type FitResult } from "~/utils/playFit";
-import { fitTone } from "~/utils/playFitText";
-import type { Taste } from "~/utils/playFitTaste";
+import type { GameHit } from "~/composables/games/useGameSearch";
+import { addPlayedBefore } from "~/utils/games/playedBefore";
+import { FIT_RENEW_DAYS, FIT_TIERS, type FitMe, type FitPickItem, type FitResult } from "~/utils/play-fit/playFit";
+import { fitTone } from "~/utils/play-fit/playFitText";
+import type { Taste } from "~/utils/play-fit/playFitTaste";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 

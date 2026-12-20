@@ -15,10 +15,10 @@
  *          süreleri istemciden değil, o oyuncunun sunucudaki kayıtlarından gelir.
  * Değerlendirme (evaluateCompletion) istemcide yapılır: Steam başarımları orada eklenir.
  */
-import { requireUser, rateLimit } from "../../utils/companionHttp";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { fsGet, fsList } from "../../utils/firestoreAdmin";
-import { gameFacts, igdbCardGames, normName, steamToIgdb, type GameFacts } from "../../utils/timeToBeat";
+import { requireUser, rateLimit } from "../../utils/modules/connector/companionHttp";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { fsGet, fsList } from "../../utils/infra/firestoreAdmin";
+import { gameFacts, igdbCardGames, normName, steamToIgdb, type GameFacts } from "../../utils/modules/library/timeToBeat";
 
 type Item = { key: string; id: number; appId: number; name: string; bare: boolean };
 type SteamRow = { appId: number; min: number; last: number | null };

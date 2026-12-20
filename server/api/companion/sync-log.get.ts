@@ -1,7 +1,7 @@
-import { CONNECTIONS, connectionId, listDevices } from "../../utils/companion";
-import { requireUser, toHttpError } from "../../utils/companionHttp";
-import { readSyncLog } from "../../utils/companionSyncLog";
-import { firestoreAdminConfigured, fsGet } from "../../utils/firestoreAdmin";
+import { CONNECTIONS, connectionId, listDevices } from "../../utils/modules/connector/companion";
+import { requireUser, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { readSyncLog } from "../../utils/modules/connector/companionSyncLog";
+import { firestoreAdminConfigured, fsGet } from "../../utils/infra/firestoreAdmin";
 import type { Platform } from "../../../shared/platforms/types";
 
 const PLATFORMS: Platform[] = ["epic", "nintendo"];

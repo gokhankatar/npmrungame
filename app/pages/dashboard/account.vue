@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
 import store from "~/store/store";
-import { startSteamOpenIdLink } from "~/utils/steamOpenId";
-import { useFirebaseAuth } from "~/composables/useFirebaseAuth";
-import { usePlatformImport } from "~/composables/usePlatformImport";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { startSteamOpenIdLink } from "~/utils/platforms/steamOpenId";
+import { useFirebaseAuth } from "~/composables/auth/useFirebaseAuth";
+import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 definePageMeta({
   layout: "panel",

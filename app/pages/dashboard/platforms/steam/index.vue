@@ -6,24 +6,24 @@ import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import SteamGameSkeleton from "~/components/panel/SteamGameSkeleton.vue";
 import SteamInsightsPanel from "~/components/panel/SteamInsightsPanel.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { useSteamHub } from "~/composables/useSteamHub";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { useSteamHub } from "~/composables/platforms/useSteamHub";
 import {
   clearPortraitCoverFit,
   syncPortraitCoverFit,
-} from "~/utils/portraitCoverFit";
+} from "~/utils/games/portraitCoverFit";
 import {
   advanceSteamPortraitCover,
   enrichSteamCoversFromStore,
   steamPortraitSrc,
-} from "~/utils/steamCover";
+} from "~/utils/platforms/steamCover";
 import {
   calendarYearBounds,
   steamYearTouch,
-} from "~/utils/platformYearTouch";
-import { scorePsnYear } from "~/utils/psnYearScore";
-import { persistPlayerCardScore } from "~/utils/playerCardScore";
+} from "~/utils/platforms/platformYearTouch";
+import { scorePsnYear } from "~/utils/platforms/psnYearScore";
+import { persistPlayerCardScore } from "~/utils/ranking/playerCardScore";
 
 definePageMeta({
   layout: "panel",

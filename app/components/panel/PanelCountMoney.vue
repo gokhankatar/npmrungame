@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { formatSteamMoney } from "~/utils/steamMatch";
+import { formatSteamMoney } from "~/utils/platforms/steamMatch";
 
 const props = withDefaults(
   defineProps<{

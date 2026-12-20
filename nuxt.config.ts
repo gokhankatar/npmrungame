@@ -17,6 +17,8 @@ const pkgVersion = (() => {
 
 export default defineNuxtConfig({
   compatibilityDate: "2025-07-15",
+  // Alt klasörlerdeki yardımcılar da otomatik içe aktarılsın (Nuxt varsayılanı yalnızca en üst klasör)
+  imports: { dirs: ["composables/**", "utils/**"] },
   modules: [
     "@pinia/nuxt",
     "pinia-plugin-persistedstate/nuxt",

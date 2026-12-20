@@ -2,9 +2,9 @@
 import { getDocs } from "firebase/firestore";
 import store from "~/store/store";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { gamesCollection } from "~/utils/channelOwnerGames";
-import { getFinishedMs, getGameTimestampMs } from "~/utils/gameYear";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
+import { getFinishedMs, getGameTimestampMs } from "~/utils/games/gameYear";
 
 type GameRow = Record<string, any> & { firestoreId: string };
 

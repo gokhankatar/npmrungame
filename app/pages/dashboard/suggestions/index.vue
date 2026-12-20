@@ -13,10 +13,10 @@ import {
 } from "firebase/firestore";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { canAccessAdminArea, isAppManager } from "~/utils/userRoles";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { canAccessAdminArea, isAppManager } from "~/utils/admin/userRoles";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
 import {
   normalizeSuggestionKind,
   normalizeSuggestionPriority,
@@ -24,7 +24,7 @@ import {
   SUGGESTION_PRIORITIES,
   type SuggestionKind,
   type SuggestionPriority,
-} from "~/utils/managerOps";
+} from "~/utils/admin/managerOps";
 
 definePageMeta({
   layout: "panel",

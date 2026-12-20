@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import PanelExportMenu from "~/components/panel/PanelExportMenu.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import {
   exportGamesExcel,
   exportGamesPdf,
   type GameExportRow,
-} from "~/utils/exportGames";
+} from "~/utils/games/exportGames";
 
 const props = withDefaults(
   defineProps<{

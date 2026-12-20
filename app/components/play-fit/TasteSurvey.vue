@@ -10,8 +10,8 @@ import {
   TASTE_WORLDS,
   type Taste,
   type TasteCard,
-} from "~/utils/playFitTaste";
-import { artUrl, GENDER_ART, TASTE_FACES, tasteArt, type TasteGender } from "~/utils/playFitTasteFaces";
+} from "~/utils/play-fit/playFitTaste";
+import { artUrl, GENDER_ART, TASTE_FACES, tasteArt, type TasteGender } from "~/utils/play-fit/playFitTasteFaces";
 
 const props = defineProps<{ initial?: Taste | null; demo?: boolean }>();
 const emit = defineEmits<{ done: [Taste]; close: [] }>();

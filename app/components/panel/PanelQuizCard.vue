@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Özet: "bu oyunda kendine güveniyor musun?" daveti. Oynanabilir quiz yoksa hiçbir şey çizilmez. */
-import { quizKind, quizName } from "~/utils/quizMedia";
-import { QUIZ_LENGTH, quizMax } from "~/utils/quiz";
+import { quizKind, quizName } from "~/utils/quiz/quizMedia";
+import { QUIZ_LENGTH, quizMax } from "~/utils/quiz/quiz";
 
 const { locale } = useAppLocale();
 const en = computed(() => locale.value === "en");

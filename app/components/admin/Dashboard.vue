@@ -515,7 +515,7 @@ import {
   getCountdownHeadline,
   getDateParts,
   type UpcomingGame,
-} from "~/utils/upcomingGames";
+} from "~/utils/games/upcomingGames";
 
 const { $firestore } = useNuxtApp();
 const { formatTR } = useTRFormat();

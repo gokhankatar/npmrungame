@@ -1,6 +1,6 @@
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { useCookieConsent } from "~/composables/useCookieConsent";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { useCookieConsent } from "~/composables/ui/useCookieConsent";
 
 /**
  * GA4 izleme (sadece production, sadece kullanıcı izin verdiyse).

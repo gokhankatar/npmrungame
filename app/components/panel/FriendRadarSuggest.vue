@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { addDoc, getDocs, limit, query, serverTimestamp } from "firebase/firestore";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useFriendInbox } from "~/composables/useFriendInbox";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/channelOwnerGames";
-import { extractSteamAppId, namesLikelyMatch, normalizeGameName } from "~/utils/steamMatch";
-import { logPanelActivity } from "~/utils/panelActivity";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
+import { extractSteamAppId, namesLikelyMatch, normalizeGameName } from "~/utils/platforms/steamMatch";
+import { logPanelActivity } from "~/utils/panel/panelActivity";
 import store from "~/store/store";
-import { useSuggestionDismissals } from "~/composables/useSuggestionDismissals";
+import { useSuggestionDismissals } from "~/composables/panel/useSuggestionDismissals";
 
 type FriendGame = {
   key: string;

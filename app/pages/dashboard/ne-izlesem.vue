@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** Ne izlesem: film ve dizi önerisi hazırlanıyor (çok yakında tanıtımı, veri okumaz) */
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { QUIZ_MEDIA, quizKind } from "~/utils/quizMedia";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { QUIZ_MEDIA, quizKind } from "~/utils/quiz/quizMedia";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 

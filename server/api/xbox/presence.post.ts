@@ -1,5 +1,5 @@
-import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
-import { fetchXboxPresence, xboxSessionFromMsa } from "../../utils/xboxApi";
+import { cached, cacheKeys, wantsFresh } from "../../utils/infra/cache";
+import { fetchXboxPresence, xboxSessionFromMsa } from "../../utils/integrations/xbox/xboxApi";
 
 /** Presence — Redis TTL; Xbox Live 502 spam olmasın */
 const TTL_SEC = 180;

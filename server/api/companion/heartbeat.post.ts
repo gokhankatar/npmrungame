@@ -1,6 +1,6 @@
-import { authenticateDevice } from "../../utils/companion";
-import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/companionHttp";
-import { appendSyncLog, triggerHeader } from "../../utils/companionSyncLog";
+import { authenticateDevice } from "../../utils/modules/connector/companion";
+import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { appendSyncLog, triggerHeader } from "../../utils/modules/connector/companionSyncLog";
 
 /**
  * Connector → "çalıştım" bildirimi (veri göndermediği durumlar için).

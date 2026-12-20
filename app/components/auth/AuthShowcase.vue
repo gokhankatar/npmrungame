@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Giriş / kayıt ekranı tanıtımı: uygulama ne yapıyor, hesabım güvende mi, önce göz atabilir miyim? */
 import AuthPanelScene from "~/components/auth/AuthPanelScene.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 const { tx } = useAppLocale();
 

@@ -4,8 +4,8 @@ import {
   cacheDel,
   cacheKeys,
   wantsFresh,
-} from "../../utils/cache";
-import { fetchSteamStorePrices } from "../../utils/steamApi";
+} from "../../utils/infra/cache";
+import { fetchSteamStorePrices } from "../../utils/integrations/steam/steamApi";
 
 /**
  * Steam store fiyat / indirim.

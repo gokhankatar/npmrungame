@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Zorluk seçici: Kolay / Orta / Zor ve hatasız bitince alınacak puan. */
-import { QUIZ_LEVEL_NAMES, QUIZ_LEVEL_NAMES_EN, QUIZ_LEVELS, quizMax, type QuizLevel } from "~/utils/quiz";
+import { QUIZ_LEVEL_NAMES, QUIZ_LEVEL_NAMES_EN, QUIZ_LEVELS, quizMax, type QuizLevel } from "~/utils/quiz/quiz";
 
 defineProps<{
   modelValue: QuizLevel;

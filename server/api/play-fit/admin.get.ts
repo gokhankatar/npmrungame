@@ -1,6 +1,6 @@
 /** GET /api/play-fit/admin?uid=… → { rows: { [uid]: FitAdminRow } } — oyuncuların analiz hakları (yalnızca kanal sahibi) */
-import { fitOwnerOnly, fitHandler } from "../../utils/playFitHttp";
-import { fitAdminRows } from "../../utils/playFitQuota";
+import { fitOwnerOnly, fitHandler } from "../../utils/modules/play-fit/playFitHttp";
+import { fitAdminRows } from "../../utils/modules/play-fit/playFitQuota";
 
 export default defineEventHandler((event) =>
   fitHandler(event, async (me) => {

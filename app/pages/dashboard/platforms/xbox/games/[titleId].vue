@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useXboxAuth } from "~/composables/useXboxAuth";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
 
 definePageMeta({
   layout: "panel",

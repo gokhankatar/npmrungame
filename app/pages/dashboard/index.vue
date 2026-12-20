@@ -1,14 +1,14 @@
 <script setup lang="ts">
-import { sharedFetch } from "~/utils/sharedFetch";
+import { sharedFetch } from "~/utils/common/sharedFetch";
 import { getCountFromServer } from "firebase/firestore";
 import store from "~/store/store";
-import { useQuickAccess } from "~/composables/useQuickAccess";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
+import { useQuickAccess } from "~/composables/panel/useQuickAccess";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
 import {
   gamesCollection,
   type UserGameListKey,
-} from "~/utils/channelOwnerGames";
+} from "~/utils/games/channelOwnerGames";
 
 definePageMeta({
   layout: "panel",

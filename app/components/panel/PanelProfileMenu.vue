@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { signOut } from "firebase/auth";
 import store from "~/store/store";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { useChatInbox } from "~/composables/useChatInbox";
-import { useFriendInbox } from "~/composables/useFriendInbox";
-import { levelFromXp } from "~/utils/badges";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { useChatInbox } from "~/composables/social/useChatInbox";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
+import { levelFromXp } from "~/utils/badges/badges";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 
 const { tx, locale } = useAppLocale();

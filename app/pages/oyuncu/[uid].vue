@@ -10,45 +10,45 @@ import {
   updateDoc,
   type Firestore,
 } from "firebase/firestore";
-import { useAuthReady } from "~/composables/useAuthReady";
-import { useFriendInbox } from "~/composables/useFriendInbox";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { playerCardTitleKey } from "~/utils/playerCardTitle";
+import { useAuthReady } from "~/composables/auth/useAuthReady";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { playerCardTitleKey } from "~/utils/ranking/playerCardTitle";
 import store from "~/store/store";
 import {
   resolveGameCardImage,
   resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/channelOwnerGames";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import {
   friendProfileLabel,
   friendProfilePhoto,
   writeFriendAccept,
   writeFriendRemove,
   writeFriendRequest,
-} from "~/utils/friendSocial";
-import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
-import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
+} from "~/utils/social/friendSocial";
+import { parseXboxShowcase } from "~/utils/platforms/xboxPublicShowcase";
+import type { DiscoverFeedItem } from "~/composables/social/useDiscoverSocial";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import AllBadgesDialog from "~/components/badges/AllBadgesDialog.vue";
 import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
-import { BADGES, badgesFor, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges";
+import { BADGES, badgesFor, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges/badges";
 import ProfileHero from "~/components/profile/ProfileHero.vue";
-import type { PlayerShowcaseGame } from "~/utils/playerPlatform";
+import type { PlayerShowcaseGame } from "~/utils/platforms/playerPlatform";
 import GameCover from "~/components/profile/GameCover.vue";
 import PlatformPanel from "~/components/profile/PlatformPanel.vue";
-import { listItemKey } from "~/utils/autoListId";
-import { hoursLong } from "~/utils/completion";
-import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
+import { listItemKey } from "~/utils/games/autoListId";
+import { hoursLong } from "~/utils/games/completion";
+import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import PlatformBanner from "~/components/profile/PlatformBanner.vue";
-import { FRIEND_PLATFORMS, type FriendPlatform, type FriendStatus as LiveStatus } from "~/utils/friendStatus";
-import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
-import { getFinishedMs } from "~/utils/gameYear";
+import { FRIEND_PLATFORMS, type FriendPlatform, type FriendStatus as LiveStatus } from "~/utils/social/friendStatus";
+import { lastAchievementToFeedItem } from "~/utils/games/lastAchievement";
+import { getFinishedMs } from "~/utils/games/gameYear";
 import {
   parseLastAchievement,
   type LastAchievement,
-} from "~/utils/lastAchievement";
+} from "~/utils/games/lastAchievement";
 
 definePageMeta({
   layout: false,

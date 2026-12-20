@@ -12,7 +12,7 @@ import {
   TIER_NAMES_EN,
   type BadgeDef,
   type BadgeEntry,
-} from "~/utils/badges";
+} from "~/utils/badges/badges";
 
 const props = withDefaults(
   defineProps<{

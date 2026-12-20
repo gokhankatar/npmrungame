@@ -1,20 +1,20 @@
 <script setup lang="ts">
 import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import {
   CHANNEL_OWNER_UID,
   gamesCollection,
   isChannelOwner,
-} from "~/utils/channelOwnerGames";
+} from "~/utils/games/channelOwnerGames";
 import {
   formatReleaseDate,
   getCountdownHeadline,
   parseReleaseDate,
   resolveGameReleaseIso,
-} from "~/utils/upcomingGames";
+} from "~/utils/games/upcomingGames";
 import store from "~/store/store";
-import { logPanelActivity } from "~/utils/panelActivity";
+import { logPanelActivity } from "~/utils/panel/panelActivity";
 
 function sortByRelease(list: any[]) {
   return [...list].sort((a, b) => {

@@ -4,15 +4,15 @@ import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useXboxAuth } from "~/composables/useXboxAuth";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
 import {
   calendarYearBounds,
   xboxYearTouch,
-} from "~/utils/platformYearTouch";
-import { persistPlayerCardScore } from "~/utils/playerCardScore";
-import { scorePsnYear } from "~/utils/psnYearScore";
-import { persistXboxPublicShowcase } from "~/utils/xboxPublicShowcase";
+} from "~/utils/platforms/platformYearTouch";
+import { persistPlayerCardScore } from "~/utils/ranking/playerCardScore";
+import { scorePsnYear } from "~/utils/platforms/psnYearScore";
+import { persistXboxPublicShowcase } from "~/utils/platforms/xboxPublicShowcase";
 
 definePageMeta({
   layout: "panel",

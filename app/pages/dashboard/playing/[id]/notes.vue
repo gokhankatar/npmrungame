@@ -13,7 +13,7 @@ import {
   type PlayNoteItem,
 } from "~/composables/core/playNotes";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gameDoc } from "~/utils/channelOwnerGames";
+import { gameDoc } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
 
 definePageMeta({

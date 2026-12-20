@@ -5,8 +5,8 @@
  * Sayılar temsilîdir. Hareket azaltma açıksa dolu hâli sabit durur.
  */
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 const { tx, locale } = useAppLocale();
 

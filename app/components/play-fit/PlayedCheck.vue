@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Öneriden önceki soru: listelerinde görünmeyen ama daha önce oynadığı oyun var mı? İşaretledikleri hiçbir listeye yazılmaz, yalnızca önerilmez. */
-import type { FitPickItem } from "~/utils/playFit";
+import type { FitPickItem } from "~/utils/play-fit/playFit";
 
 type Item = Pick<FitPickItem, "id" | "name" | "cover">;
 const props = defineProps<{ games: FitPickItem[]; loading: boolean; saving: boolean }>();

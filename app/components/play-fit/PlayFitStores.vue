@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Analiz sonucunun sonu: oyun hangi cihazlarda var, mağazalarda kaça satılıyor. */
-import { useRadarPrices } from "~/composables/useRadarPrices";
-import type { FitResult } from "~/utils/playFit";
+import { useRadarPrices } from "~/composables/games/useRadarPrices";
+import type { FitResult } from "~/utils/play-fit/playFit";
 
 const props = defineProps<{ game: FitResult["game"] }>();
 const { locale } = useAppLocale();

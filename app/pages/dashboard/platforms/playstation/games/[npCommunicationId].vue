@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePsnAuth } from "~/composables/usePsnAuth";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 
 definePageMeta({
   layout: "panel",

@@ -3,7 +3,7 @@
  * Keşfet: "Haftanın yükseleni" — dünyada geçen haftaya göre en çok sıra atlayan oyun.
  * Veri /api/trending (1 sa Redis); Firestore'a gitmez. Tıklayınca En çok oynananlar → Dünyada bu hafta.
  */
-import { sharedFetch } from "~/utils/sharedFetch";
+import { sharedFetch } from "~/utils/common/sharedFetch";
 
 /** Yükselen yoksa varsayılan slot (sayfanın kendi hero banner'ı) gösterilir. */
 defineProps<{ pageTitle?: string }>();

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import AuthOtpInput from "~/components/auth/AuthOtpInput.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { authNext, withAuthNext } from "~/utils/authNext";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { authNext, withAuthNext } from "~/utils/auth/authNext";
 import {
   isValidEmailFormat,
   normalizeEmail,
-} from "~/composables/useFirebaseAuth";
+} from "~/composables/auth/useFirebaseAuth";
 
 definePageMeta({
   layout: "auth",

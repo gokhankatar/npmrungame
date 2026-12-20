@@ -3,7 +3,7 @@
  * "Oyuncu kartım" (Hesap ve ayarlar): tıklayınca görseli indirir. Kartı PanelPeriodSummary üretir; o bileşen
  * çok veri çektiği için yalnızca ilk tıklamada, ekran dışında yüklenir.
  */
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 const PanelPeriodSummary = defineAsyncComponent(
   () => import("~/components/panel/PanelPeriodSummary.vue")

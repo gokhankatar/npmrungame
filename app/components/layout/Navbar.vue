@@ -199,7 +199,7 @@
 
 <script lang="ts" setup>
 import logo from "@/assets/img/oyuntakip-logo.png";
-import { navbarListItems } from "~/utils/Navbar_List";
+import { navbarListItems } from "~/utils/site/Navbar_List";
 import store from "~/store/store";
 import Auth_Dialog from "../common/Auth_Dialog.vue";
 import { signOut } from "firebase/auth";

@@ -1,7 +1,7 @@
 import {
   fetchXboxTitleHistory,
   xboxSessionFromMsa,
-} from "../../utils/xboxApi";
+} from "../../utils/integrations/xbox/xboxApi";
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{

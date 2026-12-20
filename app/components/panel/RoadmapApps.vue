@@ -1,8 +1,8 @@
 <script setup lang="ts">
 /** Uygulama hedefleri: kayıtlı oyuncu sayısına göre dolan barlar. Sayı ve hedef bilerek ekrana yazılmaz. */
 import { collection, getCountFromServer } from "firebase/firestore";
-import { APP_GOALS } from "~/utils/productRoadmap";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { APP_GOALS } from "~/utils/site/productRoadmap";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 const REFRESH_MS = 30_000;
 

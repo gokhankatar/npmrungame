@@ -2,8 +2,8 @@ import { onAuthStateChanged, signOut } from "firebase/auth";
 import { doc, getDoc } from "firebase/firestore";
 import { isPlayerBanned } from "~/composables/admin/purgePlayerAccount";
 import store from "~/store/store";
-import { isAbortError } from "~/utils/isAbortError";
-import { loadProfile } from "~/utils/profileLoader";
+import { isAbortError } from "~/utils/common/isAbortError";
+import { loadProfile } from "~/utils/auth/profileLoader";
 
 export default defineNuxtPlugin(() => {
   if (!import.meta.client) return;

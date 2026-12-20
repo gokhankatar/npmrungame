@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useFriendInbox } from "~/composables/useFriendInbox";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
 
 const { tx } = useAppLocale();
 const { friends, incomingRequests, loading, refresh } = useFriendInbox();

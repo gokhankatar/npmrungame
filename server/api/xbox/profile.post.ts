@@ -1,4 +1,4 @@
-import { fetchXboxProfile, xboxSessionFromMsa } from "../../utils/xboxApi";
+import { fetchXboxProfile, xboxSessionFromMsa } from "../../utils/integrations/xbox/xboxApi";
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{

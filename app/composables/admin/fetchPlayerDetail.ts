@@ -11,21 +11,21 @@ import {
   CHANNEL_OWNER_UID,
   gamesCollection,
   isChannelOwner,
-} from "~/utils/channelOwnerGames";
+} from "~/utils/games/channelOwnerGames";
 import {
   lastActiveAtMs,
   PLAYER_LIST_LABELS,
   PLAYER_VISIBLE_LIST_KEYS,
   type PlayerListCounts,
   type PlayerVisibleListKey,
-} from "~/composables/useOwnerPlayerStats";
+} from "~/composables/games/useOwnerPlayerStats";
 import { resolveGameCardImageCandidates } from "~/composables/data/handleData";
 import {
   normalizeAppRole,
   type AppUserRole,
-} from "~/utils/userRoles";
-import { getFinishedMs, getGameTimestampMs } from "~/utils/gameYear";
-import { resolveYearlyGameGoal } from "~/utils/yearlyGoal";
+} from "~/utils/admin/userRoles";
+import { getFinishedMs, getGameTimestampMs } from "~/utils/games/gameYear";
+import { resolveYearlyGameGoal } from "~/utils/games/yearlyGoal";
 
 export type PlayerDetailProfile = {
   uid: string;

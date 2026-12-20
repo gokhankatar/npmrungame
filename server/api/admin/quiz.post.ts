@@ -1,9 +1,9 @@
-import { quizMediaById } from "~/utils/quizMedia";
-import { assertKnownMedia, parseAppId, readIndex, updateBank } from "../../utils/quizBank";
-import { cleanName, runQuizGenerate } from "../../utils/quizGenerate";
-import { quizHandler } from "../../utils/quizHttp";
-import { clearQuizLists } from "../../utils/quizPlay";
-import { steamHeaderUrl } from "../../utils/steamApi";
+import { quizMediaById } from "~/utils/quiz/quizMedia";
+import { assertKnownMedia, parseAppId, readIndex, updateBank } from "../../utils/modules/quiz/quizBank";
+import { cleanName, runQuizGenerate } from "../../utils/modules/quiz/quizGenerate";
+import { quizHandler } from "../../utils/modules/quiz/quizHttp";
+import { clearQuizLists } from "../../utils/modules/quiz/quizPlay";
+import { steamHeaderUrl } from "../../utils/integrations/steam/steamApi";
 
 /**
  * POST /api/admin/quiz (yalnızca site sahibi)

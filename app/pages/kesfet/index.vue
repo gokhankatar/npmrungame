@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
-import { useDiscoverSocial } from "~/composables/useDiscoverSocial";
-import { useDiscoverModeration } from "~/composables/useDiscoverModeration";
-import { useFriendInbox } from "~/composables/useFriendInbox";
+import { useDiscoverSocial } from "~/composables/social/useDiscoverSocial";
+import { useDiscoverModeration } from "~/composables/social/useDiscoverModeration";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/channelOwnerGames";
-import { isAppManager } from "~/utils/userRoles";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { isAppManager } from "~/utils/admin/userRoles";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
 import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
@@ -18,9 +18,9 @@ import {
   DISCOVER_FEED_PREVIEW,
   discoverFeedHasMore,
   pickDiscoverFeedPreview,
-} from "~/utils/discoverFeed";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
-import { playerCardTitleKey } from "~/utils/playerCardTitle";
+} from "~/utils/social/discoverFeed";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
+import { playerCardTitleKey } from "~/utils/ranking/playerCardTitle";
 
 definePageMeta({
   layout: false,

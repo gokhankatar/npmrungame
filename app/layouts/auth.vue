@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import AuthShowcase from "~/components/auth/AuthShowcase.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useAppTheme } from "~/composables/useAppTheme";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useAppTheme } from "~/composables/ui/useAppTheme";
 
 const { tx } = useAppLocale();
 const { theme } = useAppTheme();

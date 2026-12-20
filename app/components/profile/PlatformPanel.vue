@@ -1,9 +1,9 @@
 <script setup lang="ts">
 /** Oyuncunun bir platformdaki özeti; açılınca oyunları listeler (tüm liste yalnızca kendisine ve arkadaşlarına gelir). */
 import PlatformBanner from "~/components/profile/PlatformBanner.vue";
-import { hoursLong } from "~/utils/completion";
-import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/friendStatus";
-import type { PlayerPlatform, PlayerPlatformGame } from "~/utils/playerPlatform";
+import { hoursLong } from "~/utils/games/completion";
+import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/social/friendStatus";
+import type { PlayerPlatform, PlayerPlatformGame } from "~/utils/platforms/playerPlatform";
 
 const props = defineProps<{ uid: string; platform: FriendPlatform; name: string; note?: string | null; open: boolean }>();
 const emit = defineEmits<{ toggle: [] }>();

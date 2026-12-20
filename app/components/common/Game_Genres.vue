@@ -38,7 +38,7 @@
 
 <script lang="ts" setup>
 import type { Game_Genre } from "~/composables/core/interfaces";
-import { game_genres } from "~/utils/Game_Genres";
+import { game_genres } from "~/utils/games/Game_Genres";
 import store from "~/store/store";
 
 const _store = store();

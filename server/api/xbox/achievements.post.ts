@@ -1,9 +1,9 @@
-import { cached, cacheGet, cacheKeys, wantsFresh } from "../../utils/cache";
+import { cached, cacheGet, cacheKeys, wantsFresh } from "../../utils/infra/cache";
 import {
   fetchXboxAchievements,
   xboxSessionFromMsa,
   type XboxAchievementRow,
-} from "../../utils/xboxApi";
+} from "../../utils/integrations/xbox/xboxApi";
 
 const TTL_SEC = 600; // 10 dk — Xbox Live sık 502 / timeout
 

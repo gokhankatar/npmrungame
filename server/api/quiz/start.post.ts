@@ -1,7 +1,7 @@
-import { parseAppId } from "../../utils/quizBank";
-import { quizHandler } from "../../utils/quizHttp";
-import { asLevel } from "~/utils/quiz";
-import { startQuiz } from "../../utils/quizPlay";
+import { parseAppId } from "../../utils/modules/quiz/quizBank";
+import { quizHandler } from "../../utils/modules/quiz/quizHttp";
+import { asLevel } from "~/utils/quiz/quiz";
+import { startQuiz } from "../../utils/modules/quiz/quizPlay";
 
 /** POST /api/quiz/start { appId, level } — haftalık denemeyi seçilen zorlukta başlatır ya da kaldığı yerden sürdürür */
 export default defineEventHandler((event) =>

@@ -1,17 +1,17 @@
 <script setup lang="ts">
 import { getDocs } from "firebase/firestore";
 import store from "~/store/store";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePlatformYearHours } from "~/composables/usePlatformYearHours";
-import { useUserProfile } from "~/composables/useUserProfile";
-import { gamesCollection } from "~/utils/channelOwnerGames";
-import { getGameTimestampMs } from "~/utils/gameYear";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePlatformYearHours } from "~/composables/platforms/usePlatformYearHours";
+import { useUserProfile } from "~/composables/auth/useUserProfile";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
+import { getGameTimestampMs } from "~/utils/games/gameYear";
 import {
   DEFAULT_MONTHLY_GAME_GOAL,
   MAX_MONTHLY_GAME_GOAL,
   MIN_MONTHLY_GAME_GOAL,
   resolveMonthlyGameGoal,
-} from "~/utils/monthlyGoal";
+} from "~/utils/games/monthlyGoal";
 
 const { $firestore } = useNuxtApp();
 const _store = store();

@@ -4,10 +4,10 @@ import {
   getDaysUntilRelease,
   useDashboardSpotlight,
   type SpotlightGame,
-} from "~/composables/useDashboardSpotlight";
-import { useLiveReleaseCountdown } from "~/composables/useLiveReleaseCountdown";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { pad2 } from "~/utils/upcomingGames";
+} from "~/composables/panel/useDashboardSpotlight";
+import { useLiveReleaseCountdown } from "~/composables/games/useLiveReleaseCountdown";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { pad2 } from "~/utils/games/upcomingGames";
 import store from "~/store/store";
 
 const { tx, locale } = useAppLocale();

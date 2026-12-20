@@ -1,18 +1,18 @@
-import { evaluateCompletion } from "~/utils/completion";
-import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
-import { steamFinale } from "../../utils/finaleAchievement";
-import { gameFacts, steamToIgdb } from "../../utils/timeToBeat";
+import { evaluateCompletion } from "~/utils/games/completion";
+import { cached, cacheKeys, wantsFresh } from "../../utils/infra/cache";
+import { steamFinale } from "../../utils/modules/achievements/finaleAchievement";
+import { gameFacts, steamToIgdb } from "../../utils/modules/library/timeToBeat";
 import {
   fetchSteamStoreHeader,
   requireSteamId,
   steamCoverCandidates,
   steamGet,
   steamHeaderUrl,
-} from "../../utils/steamApi";
+} from "../../utils/integrations/steam/steamApi";
 import {
   scoreCompletedCandidate,
   type CompletedSignalReason,
-} from "../../utils/steamCompletedSignals";
+} from "../../utils/integrations/steam/steamCompletedSignals";
 
 type OwnedGamesResponse = {
   response?: {

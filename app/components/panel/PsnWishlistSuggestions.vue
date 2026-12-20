@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { addDoc, serverTimestamp } from "firebase/firestore";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { usePsnAuth } from "~/composables/usePsnAuth";
-import { namesLikelyMatch, normalizeGameName } from "~/utils/steamMatch";
-import { useSuggestionDismissals } from "~/composables/useSuggestionDismissals";
-import { gamesCollection } from "~/utils/channelOwnerGames";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
+import { namesLikelyMatch, normalizeGameName } from "~/utils/platforms/steamMatch";
+import { useSuggestionDismissals } from "~/composables/panel/useSuggestionDismissals";
+import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
 
 type WishItem = {

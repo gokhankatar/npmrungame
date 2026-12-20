@@ -5,8 +5,8 @@
  */
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import QuizLevelPicker from "~/components/quiz/QuizLevelPicker.vue";
-import { BADGE_BY_ID } from "~/utils/badges";
-import { quizKind, quizMediaById, quizName } from "~/utils/quizMedia";
+import { BADGE_BY_ID } from "~/utils/badges/badges";
+import { quizKind, quizMediaById, quizName } from "~/utils/quiz/quizMedia";
 import {
   QUIZ_LENGTH,
   QUIZ_LEVEL_NAMES,
@@ -18,7 +18,7 @@ import {
   type QuizAnswerReply,
   type QuizProgress,
   type QuizQuestionView,
-} from "~/utils/quiz";
+} from "~/utils/quiz/quiz";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 

@@ -16,8 +16,8 @@ import {
   CHANNEL_OWNER_UID,
   gamesCollection,
   isChannelOwner,
-} from "~/utils/channelOwnerGames";
-import { PLAYER_LIST_KEYS } from "~/composables/useOwnerPlayerStats";
+} from "~/utils/games/channelOwnerGames";
+import { PLAYER_LIST_KEYS } from "~/composables/games/useOwnerPlayerStats";
 
 function normalizeEmail(email: string) {
   return email.trim().toLowerCase();

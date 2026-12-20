@@ -1,4 +1,4 @@
-import { cached, cacheKeys, wantsFresh } from "../../utils/cache";
+import { cached, cacheKeys, wantsFresh } from "../../utils/infra/cache";
 import {
   fetchSteamStoreHeader,
   fetchSteamStorePrices,
@@ -6,7 +6,7 @@ import {
   steamCoverCandidates,
   steamGet,
   steamHeaderUrl,
-} from "../../utils/steamApi";
+} from "../../utils/integrations/steam/steamApi";
 
 type WishlistRow = {
   appId: number;

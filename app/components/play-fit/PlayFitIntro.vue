@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** "Ne oynasam" boş ekranı: analizin neye baktığı ve sonunda ne çıkardığı */
 import PlayFitOrbit from "~/components/play-fit/PlayFitOrbit.vue";
-import { TRAIT_COUNT } from "~/utils/playFitText";
+import { TRAIT_COUNT } from "~/utils/play-fit/playFitText";
 
 const { locale } = useAppLocale();
 const en = computed(() => locale.value === "en");

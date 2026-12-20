@@ -6,7 +6,7 @@ import {
   sortByReleaseDate,
   UPCOMING_GAMES_COLLECTION,
   type UpcomingGame,
-} from "~/utils/upcomingGames";
+} from "~/utils/games/upcomingGames";
 
 export const useUpcomingGames = () => {
   const { $firestore } = useNuxtApp();

@@ -10,7 +10,7 @@ import {
   Timestamp,
 } from "firebase/firestore";
 import store from "~/store/store";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 definePageMeta({
   layout: "panel",

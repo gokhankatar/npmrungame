@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import {
   CONNECTOR_SYNC_EVERY_MS,
   useConnectorSync,
   type ConnectorSyncInfo,
   type ConnectorSyncLogEntry,
   type ConnectorSyncPlatform,
-} from "~/composables/useConnectorSync";
+} from "~/composables/platforms/useConnectorSync";
 import {
   compareVersions,
   forgetConnectorLocalState,
@@ -16,8 +16,8 @@ import {
   requestConnectorLocalSync,
   requestConnectorLocalUpdate,
   type ConnectorLocalHealth,
-} from "~/utils/connectorLocal";
-import { EPIC_GAMES_ICON } from "~/utils/panelNav";
+} from "~/utils/platforms/connectorLocal";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
 definePageMeta({
   layout: "panel",

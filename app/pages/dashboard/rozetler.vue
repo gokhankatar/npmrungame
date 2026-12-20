@@ -16,7 +16,7 @@ import {
   parseBadgeMap,
   rarityPct,
   type BadgeMap,
-} from "~/utils/badges";
+} from "~/utils/badges/badges";
 import store from "~/store/store";
 
 definePageMeta({

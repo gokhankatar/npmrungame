@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Quiz yönetimi: onay bekleyen her şeyi tek düğmeyle, sırayla yayına alır ve ilerlemeyi gösterir. */
-import { type ApproveItem, useQuizApproveAll } from "~/composables/useQuizApproveAll";
+import { type ApproveItem, useQuizApproveAll } from "~/composables/quiz/useQuizApproveAll";
 
 const props = defineProps<{ items: ApproveItem[] }>();
 const { state, leftSec, start, stop, clear } = useQuizApproveAll();

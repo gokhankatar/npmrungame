@@ -17,14 +17,14 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useAuthReady } from "~/composables/useAuthReady";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useAuthReady } from "~/composables/auth/useAuthReady";
 import {
   refreshChatConversations,
   setChatConversationRead,
   useChatInbox,
-} from "~/composables/useChatInbox";
-import { useFriendInbox } from "~/composables/useFriendInbox";
+} from "~/composables/social/useChatInbox";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import {
   CHAT_MAX_LEN,
   CHAT_SEND_COOLDOWN_MS,
@@ -32,9 +32,9 @@ import {
   chatConversationId,
   normalizeChatText,
   type ChatMessage,
-} from "~/utils/chat";
-import { friendProfileLabel, friendProfilePhoto } from "~/utils/friendSocial";
-import { messageLinks, messageParts } from "~/utils/messageLinks";
+} from "~/utils/social/chat";
+import { friendProfileLabel, friendProfilePhoto } from "~/utils/social/friendSocial";
+import { messageLinks, messageParts } from "~/utils/social/messageLinks";
 import store from "~/store/store";
 
 definePageMeta({

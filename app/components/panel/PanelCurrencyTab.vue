@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import {
   DISPLAY_CURRENCIES,
   useDisplayCurrency,
   type DisplayCurrency,
-} from "~/composables/useDisplayCurrency";
+} from "~/composables/ui/useDisplayCurrency";
 
 const { tx } = useAppLocale();
 const { currency, rates, setCurrency } = useDisplayCurrency();

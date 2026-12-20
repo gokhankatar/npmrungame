@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
-import { authNext, withAuthNext } from "~/utils/authNext";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { authNext, withAuthNext } from "~/utils/auth/authNext";
 
 definePageMeta({
   layout: "auth",

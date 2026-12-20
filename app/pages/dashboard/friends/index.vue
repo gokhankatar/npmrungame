@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { collection, getDocs, type Firestore } from "firebase/firestore";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useAuthReady } from "~/composables/useAuthReady";
-import { useFriendInbox } from "~/composables/useFriendInbox";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useAuthReady } from "~/composables/auth/useAuthReady";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import {
   friendProfileLabel,
   friendProfilePhoto,
-} from "~/utils/friendSocial";
-import { FRIEND_PLATFORMS, type FriendStatus } from "~/utils/friendStatus";
-import { formatNotifTime } from "~/utils/notifTime";
+} from "~/utils/social/friendSocial";
+import { FRIEND_PLATFORMS, type FriendStatus } from "~/utils/social/friendStatus";
+import { formatNotifTime } from "~/utils/social/notifTime";
 import store from "~/store/store";
 
 /* ---- arkadaşların durumu: oyunda / çevrimiçi / en son ne zaman ---- */

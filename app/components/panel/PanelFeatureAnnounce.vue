@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { useAppLocale } from "~/composables/useAppLocale";
-import { useFeatureAnnouncements } from "~/composables/useFeatureAnnouncements";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useFeatureAnnouncements } from "~/composables/site/useFeatureAnnouncements";
 import store from "~/store/store";
 
 const { tx } = useAppLocale();

@@ -83,7 +83,7 @@
 <script lang="ts" setup>
 import Home_Section_Header from "~/components/home/Home_Section_Header.vue";
 import type { UserTop10List } from "~/composables/core/top10";
-import { fetchRecentPublicTop10Lists } from "~/composables/useTop10";
+import { fetchRecentPublicTop10Lists } from "~/composables/games/useTop10";
 
 const { $firestore } = useNuxtApp();
 const router = useRouter();

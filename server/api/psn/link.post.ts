@@ -1,4 +1,4 @@
-import { exchangeNpsso, fetchPsnLinkProfile, psnError } from "../../utils/psnApi";
+import { exchangeNpsso, fetchPsnLinkProfile, psnError } from "../../utils/integrations/psn/psnApi";
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{ npsso?: string }>(event);

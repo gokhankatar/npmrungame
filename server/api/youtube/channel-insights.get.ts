@@ -1,7 +1,7 @@
 import {
   fetchChannelHub,
   throwYoutubeUpstreamError,
-} from "../../utils/youtubeApi";
+} from "../../utils/integrations/youtube/youtubeApi";
 
 /** search.list yok — channel-hub ile aynı düşük kota yolu. */
 export default defineEventHandler(async (event) => {
