@@ -26,7 +26,9 @@ Nasıl çalıştığı: [`docs/otomatik-oyun-takibi.md`](./otomatik-oyun-takibi.
 
 ## 3. Güvenlik (başlamadan Gökhan'a sor)
 
-- [ ] `registered_users` içindeki PSN / Xbox / YouTube token'larını `registered_users/{uid}/private/...` alt koleksiyonuna taşı; sonra `firestore.rules` içinde `registered_users` okumasını `signedIn()` yap (landing'deki misafir okumasını `site_settings` veya herkese açık bir özet dokümanına çevir).
+- [ ] E-posta, telefon ve platform oturumları herkese açık `registered_users`'tan `user_private`'a (yalnızca sunucu erişir). Kod, kurallar ve testler hazır; canlıda sıra: site yükle → `apps/web/scripts/gizli-alanlari-tasi.ts --yaz` → `firestore.rules`'u konsola yapıştır → misafir okumasıyla doğrula
+- [ ] Sonrasında PSN / Xbox / YouTube oturumlarını yenile (bağlı üyeler bir kez yeniden bağlar)
+- [ ] Engel kontrolünü (`banned_users`, `banned_emails`) sunucuya al
 
 ## 4. Connector — sürüm / kurulum kontrolü
 

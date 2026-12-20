@@ -210,9 +210,10 @@ import {
   header_messages,
   header_registered_users,
 } from "~/composables/data/headerTables";
+import { fetchUserEmails } from "~/utils/auth/privateProfile";
 import Animated_Text from "../common/Animated_Text.vue";
 
-const { $firestore } = useNuxtApp();
+const { $auth, $firestore } = useNuxtApp();
 const { formatDateTR } = useFirestoreDateFormatted();
 
 const display = useDisplay();
@@ -245,11 +246,15 @@ const getRegisteredUsers = async () => {
     isGettingRegisteredUsers.value = true;
 
     const registeredUserCol = collection($firestore, "registered_users");
-    const registeredUserSnapshot = await getDocs(registeredUserCol);
+    const [registeredUserSnapshot, emails] = await Promise.all([
+      getDocs(registeredUserCol),
+      fetchUserEmails($auth?.currentUser),
+    ]);
 
     const registeredUsersList = registeredUserSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
       ...doc.data(),
+      email: emails[doc.id] || "",
     }));
 
     registeredUsers.value = registeredUsersList;

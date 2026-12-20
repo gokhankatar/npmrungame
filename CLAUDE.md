@@ -35,6 +35,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 - **API:** `apps/api` — NestJS 12, Prisma 7 (8 deneme sürümü, yükseltme), BullMQ. Her uç varsayılan olarak giriş ister, herkese açık olan `@Public()` ile işaretlenir. Henüz canlıda değil.
 - **Veri:** Firestore. Sunucuda REST yardımcıları: `apps/web/server/utils/infra/firestoreAdmin.ts` (`fsGet`, `fsList`, `fsCommit`, `fsBatchGet`, `fsQueryGte`). Önbellek: Upstash Redis (`apps/web/server/utils/infra/cache.ts`).
 - **Cron:** Upstash QStash ~5 dk → `apps/web/server/api/cron/discover-achievements.ts` (Keşfet başarımları + otomatik oyun takibi).
+- **Gizli üye alanları:** e-posta, telefon ve platform token'ları `user_private/{uid}`'de; `registered_users` herkese açık, oraya yazılmaz. Sunucuda `fsGetUser` / `fsListUsers` / `userWriteOps` (`apps/web/server/utils/modules/users/privateFields.ts`), istemcide `~/utils/auth/privateProfile`.
 - **Auth (sunucu):** `requireUser(event)`, `rateLimit` → `apps/web/server/utils/modules/connector/companionHttp.ts`.
 - **IGDB:** `apps/web/server/utils/integrations/igdb/igdb.ts`, bitirme süreleri ve eşleştirme `apps/web/server/utils/modules/library/timeToBeat.ts`.
 - **Connector:** `apps/connector/` — Windows masaüstü uygulaması (Electron). Epic + Nintendo verisini kullanıcının PC'sinden okur. Türkçe altyazı bu uygulamaya modül olarak eklenecek. Ayrıntı: `apps/connector/README.md`.

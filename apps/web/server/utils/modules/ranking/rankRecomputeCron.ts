@@ -32,6 +32,7 @@ import {
   fsList,
   type WriteOp,
 } from "../../infra/firestoreAdmin";
+import { fsGetUser, fsListUsers, userWriteOps } from "../users/privateFields";
 import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "../../integrations/psn/psnApi";
 import { steamGet } from "../../integrations/steam/steamApi";
 import { fetchXboxTitleHistory, xboxSessionFromMsa } from "../../integrations/xbox/xboxApi";
@@ -474,17 +475,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
     }
   }
 
-  const ops: WriteOp[] = [];
-  const mask = Object.keys(userPatch);
-  if (mask.length) {
-    ops.push({
-      type: "set",
-      path: `registered_users/${j.uid}`,
-      data: userPatch,
-      updateMask: mask,
-      mustExist: true,
-    });
-  }
+  const ops: WriteOp[] = userWriteOps(j.uid, userPatch);
   ops.push({ type: "set", path: `${SCAN_STATE_COLL}/${j.uid}`, data: st });
   try {
     await fsCommit(ops, cfg);
@@ -516,7 +507,7 @@ export type SelfRankResult = {
 export async function computeRankForUser(uid: string): Promise<SelfRankResult> {
   const cfg = adminConfig();
   const [d, stateRaw, epic, nintendo] = await Promise.all([
-    fsGet(`registered_users/${uid}`, cfg),
+    fsGetUser(uid, cfg),
     fsGet(`${SCAN_STATE_COLL}/${uid}`, cfg),
     fsGet(`platform_connections/${uid}_epic`, cfg),
     fsGet(`platform_connections/${uid}_nintendo`, cfg),
@@ -581,7 +572,7 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
   }
 
   const [users, states, conns, dirty] = await Promise.all([
-    fsList("registered_users", USER_RANK_FIELDS, cfg),
+    fsListUsers(USER_RANK_FIELDS, cfg),
     fsList(SCAN_STATE_COLL, [], cfg),
     fsList("platform_connections", ["uid", "platform", "generation", "count"], cfg),
     fsList(RANK_DIRTY_COLL, ["atMs"], cfg).catch(() => []),

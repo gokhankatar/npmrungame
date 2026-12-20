@@ -9,9 +9,9 @@ rules_version = '2';
 //  - role alanini sadece owner degistirebilir (kendini yonetici yapamaz).
 //  - Listede olmayan her sey kapali (default deny).
 //
-// NOT (bilinen acik): registered_users dokumani herkese okunabilir (landing + kesfet buna bagimli)
-// ve icinde PSN/Xbox/YouTube token'lari var. Bunlari ayri bir "private" alt koleksiyona
-// tasimadan bu okuma kapatilamaz. Asagida TODO ile isaretli.
+// NOT: registered_users herkese okunabilir (landing + kesfet buna bagimli). Bu yuzden e-posta,
+// telefon ve PSN/Xbox/YouTube oturumlari orada DURMAZ: user_private/{uid} icindedir ve oraya
+// yalnizca sunucu erisir. Istemci bu alanlari registered_users'a geri yazamaz.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -50,22 +50,41 @@ service cloud.firestore {
               "badges", "badgeXp", "badgeLevel", "badgesUpdatedAtMs"];
     }
 
+    // Herkese acik belgede durmamasi gereken alanlar (apps/web/shared/privateUserFields.ts ile ayni)
+    function privateUserKeys() {
+      return ["email", "phone",
+              "psnAccessToken", "psnRefreshToken", "psnTokenExpiresAt", "psnRefreshTokenExpiresAt",
+              "xboxAccessToken", "xboxRefreshToken", "xboxTokenExpiresAt",
+              "youtubeAccessToken", "youtubeRefreshToken", "youtubeTokenExpiresAt"];
+    }
+
+    // Gizli alan eklenemez/degistirilemez; silinebilir
+    function noPrivateWrite() {
+      let d = request.resource.data.diff(resource.data);
+      return !d.addedKeys().hasAny(privateUserKeys()) && !d.changedKeys().hasAny(privateUserKeys());
+    }
+
+    // ---------- uyenin gizli alanlari: yalnizca sunucu (admin kimligi) ----------
+    match /user_private/{userId} {
+      allow read, write: if false;
+    }
+
     // ---------- kullanicilar ----------
     match /registered_users/{userId} {
-      // TODO: token'lar private alt koleksiyona tasinince `if signedIn()` yap
       allow read: if true;
 
       // kendi dokumani; yeni hesap role=manager olamaz
       allow create: if signedIn()
         && (userId == me() || isOwner())
+        && !request.resource.data.keys().hasAny(privateUserKeys())
         && (isOwner() || request.resource.data.get('role', 'user') in ['user', ''])
         && (isOwner() || !request.resource.data.keys().hasAny(serverOnlyUserKeys().removeAll(['role'])));
 
       // owner her seyi; kullanici/yonetici role'u ve sunucu alanlarini (puan, kutuphane degeri) DEGISTIREMEZ
-      allow update: if isOwner()
+      allow update: if noPrivateWrite() && (isOwner()
         || (signedIn()
             && (userId == me() || resource.data.get('uid', '') == me() || isManager())
-            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOnlyUserKeys()));
+            && !request.resource.data.diff(resource.data).affectedKeys().hasAny(serverOnlyUserKeys())));
 
       allow delete: if isStaff() || (signedIn() && userId == me());
 
@@ -223,8 +242,9 @@ service cloud.firestore {
     // ---------- kanal sahibi listeleri + yonetim icerigi (herkes okur, yonetim yazar) ----------
     match /{coll}/{docId} {
       allow read: if coll in ['completed_games', 'completed_games_2026', 'current_games',
-                              'upcoming_games', 'to_play_games', 'target_2026_games',
-                              'recommended_games', 'blogs'];
+                              'upcoming_games', 'to_play_games', 'target_2026_games', 'blogs']
+        // onerenin e-postasi var: yalnizca yonetim
+        || (coll == 'recommended_games' && isStaff());
       allow write: if isStaff()
         && coll in ['completed_games', 'completed_games_2026', 'current_games',
                     'upcoming_games', 'to_play_games', 'target_2026_games',

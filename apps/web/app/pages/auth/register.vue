@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import AuthOtpInput from "~/components/auth/AuthOtpInput.vue";
+import { isStrongPassword } from "~/utils/auth/passwordPolicy";
+import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { authNext, withAuthNext } from "~/utils/auth/authNext";
 import {
@@ -54,7 +56,7 @@ let emailReq = 0;
 const formReady = computed(
   () =>
     username.value.trim().length >= 3 &&
-    password.value.length >= 6 &&
+    isStrongPassword(password.value) &&
     emailStatus.value === "available"
 );
 
@@ -327,7 +329,7 @@ async function onGoogle() {
               name="password"
               autocomplete="new-password"
               required
-              minlength="6"
+              minlength="8"
               :disabled="pending || pendingGoogle"
               :placeholder="tx('auth.password.placeholder')"
             />
@@ -377,6 +379,7 @@ async function onGoogle() {
               </svg>
             </button>
           </div>
+          <AuthPasswordRules :password="password" />
         </div>
       </template>
 

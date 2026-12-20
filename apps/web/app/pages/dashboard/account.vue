@@ -4,6 +4,9 @@ import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import store from "~/store/store";
+import { savePrivateProfile } from "~/utils/auth/privateProfile";
+import { isStrongPassword } from "~/utils/auth/passwordPolicy";
+import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
 import { startSteamOpenIdLink } from "~/utils/platforms/steamOpenId";
 import { useFirebaseAuth } from "~/composables/auth/useFirebaseAuth";
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
@@ -15,7 +18,7 @@ definePageMeta({
   middleware: "auth",
 });
 
-const { $firestore } = useNuxtApp();
+const { $auth, $firestore } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
 const { wide, setWide } = useWideLayout();
@@ -124,7 +127,7 @@ async function onChangePassword() {
     pwErr.value = tx("panel.account.password.required");
     return;
   }
-  if (pwNew.value.length < 6) {
+  if (!isStrongPassword(pwNew.value)) {
     pwErr.value = tx("panel.account.password.tooShort");
     return;
   }
@@ -399,14 +402,16 @@ async function disconnectXbox() {
   localError.value = "";
   okMsg.value = "";
   try {
+    await savePrivateProfile($auth?.currentUser, {
+      xboxAccessToken: null,
+      xboxRefreshToken: null,
+      xboxTokenExpiresAt: null,
+    });
     await updateDoc(doc($firestore, "registered_users", uid), {
       xboxXuid: deleteField(),
       xboxGamertag: deleteField(),
       xboxGamerpic: deleteField(),
       xboxGamerscore: deleteField(),
-      xboxAccessToken: deleteField(),
-      xboxRefreshToken: deleteField(),
-      xboxTokenExpiresAt: deleteField(),
       xboxLinkedAt: deleteField(),
       xboxShowcase: deleteField(),
       xboxShowcaseAt: deleteField(),
@@ -444,6 +449,11 @@ async function disconnectYoutube() {
   localError.value = "";
   okMsg.value = "";
   try {
+    await savePrivateProfile($auth?.currentUser, {
+      youtubeAccessToken: null,
+      youtubeRefreshToken: null,
+      youtubeTokenExpiresAt: null,
+    });
     await updateDoc(doc($firestore, "registered_users", uid), {
       youtubeChannelId: deleteField(),
       youtubeTitle: deleteField(),
@@ -452,9 +462,6 @@ async function disconnectYoutube() {
       youtubeSubscriberCount: deleteField(),
       youtubeViewCount: deleteField(),
       youtubeVideoCount: deleteField(),
-      youtubeAccessToken: deleteField(),
-      youtubeRefreshToken: deleteField(),
-      youtubeTokenExpiresAt: deleteField(),
       youtubeLinkedAt: deleteField(),
       updatedAt: serverTimestamp(),
     });
@@ -562,12 +569,14 @@ async function connectPsn() {
       psnTrophyLevel: Number(d.trophySummary?.level || 0),
       psnTrophyProgress: Number(d.trophySummary?.progress || 0),
       psnEarnedTrophies: d.trophySummary?.earnedTrophies || null,
+      psnLinkedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    const priv = await savePrivateProfile($auth?.currentUser, {
       psnAccessToken: d.accessToken,
       psnRefreshToken: d.refreshToken || null,
       psnTokenExpiresAt: d.expiresAt || null,
       psnRefreshTokenExpiresAt: d.refreshTokenExpiresAt || null,
-      psnLinkedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
     });
 
     _store.setUser({
@@ -581,10 +590,7 @@ async function connectPsn() {
       psnTrophyLevel: Number(d.trophySummary?.level || 0),
       psnTrophyProgress: Number(d.trophySummary?.progress || 0),
       psnEarnedTrophies: d.trophySummary?.earnedTrophies || null,
-      psnAccessToken: d.accessToken,
-      psnRefreshToken: d.refreshToken || null,
-      psnTokenExpiresAt: d.expiresAt || null,
-      psnRefreshTokenExpiresAt: d.refreshTokenExpiresAt || null,
+      ...priv,
     });
 
     psnLinkCode.value = "";
@@ -609,6 +615,12 @@ async function disconnectPsn() {
   localError.value = "";
   okMsg.value = "";
   try {
+    await savePrivateProfile($auth?.currentUser, {
+      psnAccessToken: null,
+      psnRefreshToken: null,
+      psnTokenExpiresAt: null,
+      psnRefreshTokenExpiresAt: null,
+    });
     await updateDoc(doc($firestore, "registered_users", uid), {
       psnOnlineId: deleteField(),
       psnAccountId: deleteField(),
@@ -617,10 +629,6 @@ async function disconnectPsn() {
       psnTrophyLevel: deleteField(),
       psnTrophyProgress: deleteField(),
       psnEarnedTrophies: deleteField(),
-      psnAccessToken: deleteField(),
-      psnRefreshToken: deleteField(),
-      psnTokenExpiresAt: deleteField(),
-      psnRefreshTokenExpiresAt: deleteField(),
       psnLinkedAt: deleteField(),
       updatedAt: serverTimestamp(),
     });
@@ -989,7 +997,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
               v-model="pwNew"
               :type="pwShow ? 'text' : 'password'"
               autocomplete="new-password"
-              minlength="6"
+              minlength="8"
             />
           </label>
           <label class="account-field">
@@ -998,10 +1006,12 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
               v-model="pwConfirm"
               :type="pwShow ? 'text' : 'password'"
               autocomplete="new-password"
-              minlength="6"
+              minlength="8"
             />
           </label>
         </div>
+
+        <AuthPasswordRules v-if="pwNew" :password="pwNew" />
 
         <label class="account-pw-show">
           <input v-model="pwShow" type="checkbox" />

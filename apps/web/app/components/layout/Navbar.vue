@@ -193,15 +193,12 @@
       </v-row>
     </div>
   </transition>
-
-  <Auth_Dialog v-model="isAuthDialogOpen" @success="handleAuthSuccess" />
 </template>
 
 <script lang="ts" setup>
 import logo from "@/assets/img/oyuntakip-logo.png";
 import { navbarListItems } from "~/utils/site/Navbar_List";
 import store from "~/store/store";
-import Auth_Dialog from "../common/Auth_Dialog.vue";
 import { signOut } from "firebase/auth";
 
 const router = useRouter();
@@ -213,7 +210,6 @@ const { $auth } = useNuxtApp();
 const isSmallScreen = computed(() => display.smAndDown.value);
 const isScrolledToBottom = ref(false);
 const isOpenResponsiveBar = ref(false);
-const isAuthDialogOpen = ref(false);
 const loadingItem = ref<string | null>(null);
 
 const isRadarPath = (path: string) => path.includes("radarimdaki-oyunlar");
@@ -275,10 +271,6 @@ const handleRouteForResponsive = async (path: string) => {
   loadingItem.value = path;
   await router.push(path);
   loadingItem.value = null;
-  isOpenResponsiveBar.value = false;
-};
-
-const handleAuthSuccess = () => {
   isOpenResponsiveBar.value = false;
 };
 

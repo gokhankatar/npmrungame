@@ -101,7 +101,7 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 ## Aşama 2 — Monorepo + NestJS + Prisma iskeleti
 
 - [x] Klasörler taşındı (`apps/web`, `apps/connector`), build, sürüm ve Connector yayın akışı düzeltildi
-- [ ] Vercel yedeği için proje ayarında Root Directory = `apps/web`
+- [x] Vercel yedeği için proje ayarında Root Directory = `apps/web`
 - [x] NestJS: sağlık ucu, ortam değişkeni doğrulama, hata yakalama, istek sınırlama; BullMQ işçisi ayrı süreç
 - [x] Firebase giriş token'ını doğrulayan guard (kullanıcılar yeniden giriş yapmaz)
 - [x] Postgres + Prisma, ilk migration (yerelde)
@@ -114,7 +114,7 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
 
 1. Quiz ve rozetler
 2. Cron'lar → BullMQ (aşağıdaki tarama sıklığıyla)
-3. Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda
+3. Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
 4. Profil, listeler, arkadaşlar, Keşfet, bildirimler
 5. Destek, yönetim, ayarlar, engel listeleri
 6. Mesajlar (bugün canlı dinleme kullanan tek yer) → WebSocket
@@ -129,6 +129,7 @@ Tarama sıklığı (Steam kotası 100.000 istek/gün; 1.000 oyuncuyu 5 dakikada 
 
 ## Aşama 4 — Giriş sistemi ve kapanış
 
+- [ ] Argon2id, httpOnly çerez + yenilenen oturum, deneme sınırı, tüm cihazlardan çıkış; şifre kuralı (`passwordPolicy.ts`) sunucuda zorunlu
 - [ ] E-posta ve Google girişini taşı. Firebase parola özetleri dışa aktarılıp doğrulanabiliyor; kimse parola yenilemesin
 - [ ] Firestore'u salt okunur yap, birkaç hafta sonra kapat
 - [ ] Yedek sunucuda 1.000 kullanıcılık yük testi → **reklam bundan sonra**

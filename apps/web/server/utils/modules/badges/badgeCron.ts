@@ -34,6 +34,7 @@ import {
   fsList,
   type WriteOp,
 } from "../../infra/firestoreAdmin";
+import { fsGetUser, fsListUsers } from "../users/privateFields";
 
 export const BADGE_BOARD_KEY = "badges:board:v1";
 const BOARD_TTL_SEC = 7 * 24 * 60 * 60;
@@ -335,7 +336,7 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
   }
 
   const [usersRaw, conns, top10s, quizzes, rankScans, playScans, fits] = await Promise.all([
-    fsList("registered_users", USER_FIELDS, cfg),
+    fsListUsers(USER_FIELDS, cfg),
     fsList("platform_connections", ["uid", "platform", "count"], cfg),
     fsList("user_top10_lists", ["games"], cfg).catch(() => []),
     fsList("quiz_players", ["points", "played", "perfect", "last"], cfg).catch(() => null),
@@ -433,7 +434,7 @@ export async function computeBadgesForUser(
   cfg = adminConfig(),
   opts: { force?: boolean } = {}
 ): Promise<SelfBadgeResult> {
-  const d = await fsGet(`registered_users/${uid}`, cfg);
+  const d = await fsGetUser(uid, cfg);
   if (!d) return { ok: false, badges: {}, xp: 0, level: 1, gained: [] };
   const now = Date.now();
   if (!opts.force && now - Number(d.badgesUpdatedAtMs || 0) < SELF_MIN_GAP_MS) {

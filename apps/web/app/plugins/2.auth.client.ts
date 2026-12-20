@@ -4,6 +4,7 @@ import { isPlayerBanned } from "~/composables/admin/purgePlayerAccount";
 import store from "~/store/store";
 import { isAbortError } from "~/utils/common/isAbortError";
 import { loadProfile } from "~/utils/auth/profileLoader";
+import { loadPrivateProfile } from "~/utils/auth/privateProfile";
 
 export default defineNuxtPlugin(() => {
   if (!import.meta.client) return;
@@ -47,8 +48,11 @@ export default defineNuxtPlugin(() => {
           basic,
           read: async () => {
             if (await isPlayerBanned($firestore, user.uid, user.email)) return "banned";
-            const snap = await getDoc(doc($firestore, "registered_users", user.uid));
-            return snap.exists() ? { ...basic, ...snap.data() } : basic;
+            const [snap, priv] = await Promise.all([
+              getDoc(doc($firestore, "registered_users", user.uid)),
+              loadPrivateProfile(user),
+            ]);
+            return snap.exists() ? { ...basic, ...snap.data(), ...priv } : basic;
           },
           current: () => _store.user as Record<string, unknown> | null,
           stillSignedIn: () => $auth.currentUser?.uid === user.uid,

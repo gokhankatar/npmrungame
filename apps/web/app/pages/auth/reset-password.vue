@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { isStrongPassword } from "~/utils/auth/passwordPolicy";
+import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 definePageMeta({
@@ -55,8 +57,8 @@ async function onSubmit() {
     localError.value = tx("auth.reset.mismatch");
     return;
   }
-  if (newPassword.value.length < 6) {
-    localError.value = tx("auth.password.placeholder");
+  if (!isStrongPassword(newPassword.value)) {
+    localError.value = tx("auth.password.weak");
     return;
   }
   try {
@@ -112,7 +114,7 @@ async function onSubmit() {
             name="new-password"
             autocomplete="new-password"
             required
-            minlength="6"
+            minlength="8"
             :disabled="pending"
             :placeholder="tx('auth.password.placeholder')"
           />
@@ -147,6 +149,7 @@ async function onSubmit() {
             </svg>
           </button>
         </div>
+        <AuthPasswordRules :password="newPassword" />
       </div>
 
       <div class="auth-form__field">
@@ -160,7 +163,7 @@ async function onSubmit() {
           name="confirm-password"
           autocomplete="new-password"
           required
-          minlength="6"
+          minlength="8"
           :disabled="pending"
         />
       </div>

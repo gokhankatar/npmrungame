@@ -11,19 +11,11 @@ import {
   reauthenticateWithCredential,
   updatePassword,
 } from "firebase/auth";
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  setDoc,
-  serverTimestamp,
-  where,
-} from "firebase/firestore";
+import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { isPlayerBanned } from "~/composables/admin/purgePlayerAccount";
 import store from "~/store/store";
+import { loadPrivateProfile, savePrivateProfile } from "~/utils/auth/privateProfile";
+import { isStrongPassword } from "~/utils/auth/passwordPolicy";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -40,7 +32,7 @@ const firebaseErrorMessage = (code?: string, fallback = "Bir hata oluştu") => {
     case "auth/email-already-in-use":
       return "Bu email zaten kullanılıyor";
     case "auth/weak-password":
-      return "Şifre çok zayıf";
+      return "Şifre çok zayıf: en az 8 karakter, 1 büyük harf ve 1 özel karakter kullan";
     case "auth/invalid-email":
       return "Geçersiz email adresi";
     case "auth/user-not-found":
@@ -83,39 +75,31 @@ export function useFirebaseAuth() {
   const error = ref("");
 
   /**
-   * Soft pre-check: Firestore `registered_users` email alanı.
+   * Soft pre-check: e-posta kullanımda mı (sunucudan).
    * Kaynak gerçekliği yine Auth `createUser` — bu sadece UX.
    */
   async function isEmailRegistered(email: string): Promise<boolean> {
     const normalized = normalizeEmail(email);
-    if (!isValidEmailFormat(normalized) || !$firestore) return false;
+    if (!isValidEmailFormat(normalized)) return false;
     try {
-      const snap = await getDocs(
-        query(
-          collection($firestore, "registered_users"),
-          where("email", "==", normalized),
-          limit(1)
-        )
-      );
-      if (!snap.empty) return true;
-
-      // Eski kayıtlarda email normalize edilmemiş olabilir
-      const raw = email.trim();
-      if (raw !== normalized) {
-        const snapRaw = await getDocs(
-          query(
-            collection($firestore, "registered_users"),
-            where("email", "==", raw),
-            limit(1)
-          )
-        );
-        return !snapRaw.empty;
-      }
-      return false;
+      const r = await $fetch<{ taken: boolean }>("/api/auth/email-check", {
+        method: "POST",
+        body: { email: normalized },
+      });
+      return r.taken;
     } catch (e) {
       console.warn("[auth] email check failed", e);
       return false;
     }
+  }
+
+  /** Gizli alanlar anlık okunamazsa giriş durmasın; 2.auth.client arkada yeniden dener */
+  const privateOf = (user: Parameters<typeof loadPrivateProfile>[0]) =>
+    loadPrivateProfile(user).catch(() => ({}));
+
+  function assertStrongPassword(password: string) {
+    if (isStrongPassword(password)) return;
+    throw Object.assign(new Error("Şifre kuralları karşılamıyor"), { code: "auth/weak-password" });
   }
 
   async function assertNotBanned(uid: string, email?: string | null) {
@@ -143,14 +127,14 @@ export function useFirebaseAuth() {
       await assertNotBanned(user.uid, user.email || normalized);
 
       const userDocRef = doc($firestore, "registered_users", user.uid);
-      const userDoc = await getDoc(userDocRef);
+      const [userDoc, priv] = await Promise.all([getDoc(userDocRef), privateOf(user)]);
 
       let userData: Record<string, any> = {
         uid: user.uid,
         email: user.email,
         emailVerified: user.emailVerified,
       };
-      if (userDoc.exists()) userData = { ...userData, ...userDoc.data() };
+      if (userDoc.exists()) userData = { ...userData, ...userDoc.data(), ...priv };
 
       try {
         await setDoc(
@@ -190,6 +174,7 @@ export function useFirebaseAuth() {
     pending.value = true;
     try {
       const normalized = normalizeEmail(email);
+      assertStrongPassword(password);
 
       if (!registerTicket?.trim()) {
         const err = new Error(
@@ -245,14 +230,15 @@ export function useFirebaseAuth() {
       const userData = {
         uid: user.uid,
         username: finalUsername,
-        email: normalized,
         role: "user",
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       };
 
       await setDoc(doc($firestore, "registered_users", user.uid), userData);
-      const payload = { ...userData, emailVerified: user.emailVerified };
+      // E-postayı sunucu oturumdan alıp gizli kayda yazar; olmazsa bir sonraki açılışta eşitlenir
+      await savePrivateProfile(user, {}).catch(() => {});
+      const payload = { ...userData, email: normalized, emailVerified: user.emailVerified };
       _store.setUser(payload);
       return payload;
     } catch (e: any) {
@@ -281,7 +267,7 @@ export function useFirebaseAuth() {
       await assertNotBanned(user.uid, email);
 
       const userDocRef = doc($firestore, "registered_users", user.uid);
-      const userDoc = await getDoc(userDocRef);
+      const [userDoc, priv] = await Promise.all([getDoc(userDocRef), privateOf(user)]);
 
       let userData: Record<string, any> = {
         uid: user.uid,
@@ -296,7 +282,6 @@ export function useFirebaseAuth() {
           uid: user.uid,
           username:
             user.displayName || extractNameFromEmail(email || user.email || ""),
-          email,
           displayName: user.displayName,
           photoURL: user.photoURL,
           createdAt: serverTimestamp(),
@@ -304,17 +289,14 @@ export function useFirebaseAuth() {
           lastLoginAt: serverTimestamp(),
         };
         await setDoc(userDocRef, newUserData);
+        await savePrivateProfile(user, {}).catch(() => {});
         userData = { ...userData, ...newUserData };
       } else {
-        userData = { ...userData, ...userDoc.data(), email: email || userDoc.data()?.email };
+        userData = { ...userData, ...userDoc.data(), ...priv, email: email || null };
         const loginPatch: Record<string, unknown> = {
           lastLoginAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
         };
-        // Eski kayıtlarda email normalize edilmemiş olabilir
-        if (email && userDoc.data()?.email !== email) {
-          loginPatch.email = email;
-        }
         await setDoc(userDocRef, loginPatch, { merge: true });
         userData = {
           ...userData,
@@ -386,6 +368,7 @@ export function useFirebaseAuth() {
     error.value = "";
     pending.value = true;
     try {
+      assertStrongPassword(newPassword);
       await confirmPasswordReset($auth, oobCode, newPassword);
     } catch (e: any) {
       error.value = firebaseErrorMessage(
@@ -412,6 +395,7 @@ export function useFirebaseAuth() {
     error.value = "";
     pending.value = true;
     try {
+      assertStrongPassword(newPassword);
       const u = $auth?.currentUser;
       if (!u || !u.email) {
         const err = new Error("Oturum bulunamadı. Tekrar giriş yap.");

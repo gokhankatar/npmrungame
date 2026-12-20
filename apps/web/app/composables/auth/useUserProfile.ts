@@ -1,5 +1,6 @@
 import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import store from "~/store/store";
+import { savePrivateProfile } from "~/utils/auth/privateProfile";
 import {
   clampMonthlyGameGoal,
   resolveMonthlyGameGoal,
@@ -37,7 +38,7 @@ const MAX_AVATAR_BYTES = 3 * 1024 * 1024;
 const ALLOWED_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export function useUserProfile() {
-  const { $firestore, $supabase } = useNuxtApp();
+  const { $auth, $firestore, $supabase } = useNuxtApp();
   const _store = store();
 
   const saving = ref(false);
@@ -87,7 +88,9 @@ export function useUserProfile() {
 
       if (patch.firstName !== undefined) payload.firstName = patch.firstName.trim();
       if (patch.lastName !== undefined) payload.lastName = patch.lastName.trim();
-      if (patch.phone !== undefined) payload.phone = patch.phone.trim();
+      if (patch.phone !== undefined) {
+        await savePrivateProfile($auth?.currentUser, { phone: patch.phone.trim() || null });
+      }
       if (patch.username !== undefined) payload.username = patch.username.trim();
       if (patch.yearlyGameGoal !== undefined) {
         payload.yearlyGameGoal = clampYearlyGameGoal(patch.yearlyGameGoal);
@@ -127,7 +130,7 @@ export function useUserProfile() {
       >;
       if (patch.firstName !== undefined) nextUser.firstName = payload.firstName;
       if (patch.lastName !== undefined) nextUser.lastName = payload.lastName;
-      if (patch.phone !== undefined) nextUser.phone = payload.phone;
+      if (patch.phone !== undefined) nextUser.phone = patch.phone.trim();
       if (patch.username !== undefined) nextUser.username = payload.username;
       if (patch.yearlyGameGoal !== undefined) {
         nextUser.yearlyGameGoal = payload.yearlyGameGoal;

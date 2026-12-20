@@ -15,6 +15,7 @@ import {
   type AppUserRole,
 } from "~/utils/admin/userRoles";
 import { resolveYearlyGameGoal } from "~/utils/games/yearlyGoal";
+import { fetchUserEmails } from "~/utils/auth/privateProfile";
 
 /** Panelde hâlâ var olan listeler (backlog kaldırıldı) */
 export type PlayerVisibleListKey = Exclude<UserGameListKey, "to_play_games">;
@@ -229,12 +230,15 @@ async function loadCountsForUid(
 export async function fetchOwnerPlayerOverview(
   firestore: Firestore
 ): Promise<PlayerOverviewRow[]> {
-  const usersSnap = await getDocs(collection(firestore, "registered_users"));
+  const [usersSnap, emails] = await Promise.all([
+    getDocs(collection(firestore, "registered_users")),
+    fetchUserEmails(useNuxtApp().$auth?.currentUser),
+  ]);
 
   const mapped: PlayerBaseRow[] = usersSnap.docs.map((d) => {
     const data = d.data() as Record<string, any>;
     const uid = (data.uid as string) || d.id;
-    const email = normalizePlayerEmail((data.email as string) || "");
+    const email = normalizePlayerEmail(emails[d.id] || "");
     const username =
       (data.username as string) ||
       (data.displayName as string) ||

@@ -280,16 +280,15 @@ async function ensureCatalog() {
     if (!uid || (me && uid === me)) continue;
     const username = String(data.username || "").trim();
     const name = friendProfileLabel(data, username || "Oyuncu");
-    const email = String(data.email || "").trim();
     const hay = norm(
-      [name, username, data.firstName, data.lastName, data.displayName, email]
+      [name, username, data.firstName, data.lastName, data.displayName]
         .filter(Boolean)
         .join(" ")
     );
     rows.push({
       uid,
       name,
-      username: username || email.split("@")[0] || "",
+      username: username,
       photo: friendProfilePhoto(data),
       hay,
     });

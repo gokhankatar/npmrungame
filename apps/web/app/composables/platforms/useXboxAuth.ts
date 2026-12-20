@@ -1,5 +1,6 @@
-import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import store from "~/store/store";
+import { savePrivateProfile } from "~/utils/auth/privateProfile";
+import type { PrivateProfilePatch } from "~~/shared/privateUserFields";
 
 export type XboxRefreshedToken = {
   accessToken: string;
@@ -8,11 +9,11 @@ export type XboxRefreshedToken = {
 };
 
 /**
- * Xbox MSA token’larını client store + Firestore’da tut (YouTube ile aynı model).
+ * Xbox MSA token’larını client store + gizli üye kaydında (sunucu) tut (YouTube ile aynı model).
  * XSTS her istekte sunucuda üretilir.
  */
 export function useXboxAuth() {
-  const { $firestore } = useNuxtApp();
+  const { $auth } = useNuxtApp();
   const _store = store();
 
   const user = computed(() => _store.user);
@@ -44,17 +45,15 @@ export function useXboxAuth() {
   async function persistRefreshed(
     refreshed: XboxRefreshedToken | null | undefined
   ) {
-    if (!refreshed?.accessToken || !_store.user?.uid || !$firestore) return;
-    const uid = _store.user.uid;
-    const patch: Record<string, unknown> = {
+    if (!refreshed?.accessToken || !_store.user?.uid) return;
+    const patch: PrivateProfilePatch = {
       xboxAccessToken: refreshed.accessToken,
       xboxTokenExpiresAt: refreshed.expiresAt,
-      updatedAt: serverTimestamp(),
     };
     if (refreshed.refreshToken) {
       patch.xboxRefreshToken = refreshed.refreshToken;
     }
-    await updateDoc(doc($firestore, "registered_users", uid), patch);
+    await savePrivateProfile($auth?.currentUser, patch);
     _store.setUser({
       ..._store.user,
       xboxAccessToken: refreshed.accessToken,

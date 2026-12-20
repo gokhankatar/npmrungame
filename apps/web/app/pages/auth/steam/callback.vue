@@ -95,7 +95,6 @@ async function saveSteamIdToUser(steamId: string, uid: string) {
         authUser?.displayName ||
         authUser?.email?.split("@")[0] ||
         "Oyuncu",
-      email: authUser?.email || "",
       steamId,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),

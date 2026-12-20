@@ -38,6 +38,7 @@ import {
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import store from "~/store/store";
+import { savePrivateProfile } from "~/utils/auth/privateProfile";
 
 definePageMeta({
   layout: "auth",
@@ -126,14 +127,16 @@ onMounted(async () => {
 
     if (!$firestore) throw new Error("Firestore yok");
 
+    const tokens = {
+      xboxAccessToken: data.accessToken,
+      xboxRefreshToken: data.refreshToken,
+      xboxTokenExpiresAt: data.expiresAt,
+    };
     const payload = {
       xboxXuid: data.xuid,
       xboxGamertag: data.gamertag,
       xboxGamerpic: data.gamerpic,
       xboxGamerscore: data.gamerscore,
-      xboxAccessToken: data.accessToken,
-      xboxRefreshToken: data.refreshToken,
-      xboxTokenExpiresAt: data.expiresAt,
       xboxLinkedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -142,16 +145,11 @@ onMounted(async () => {
     const snap = await getDoc(userDocRef);
     if (snap.exists()) {
       await updateDoc(userDocRef, payload);
-      _store.setUser({
-        ..._store.user,
-        ...snap.data(),
-        ...payload,
-        uid: authUser.uid,
-      });
+      const priv = await savePrivateProfile(authUser, tokens);
+      _store.setUser({ ..._store.user, ...snap.data(), ...payload, ...priv, uid: authUser.uid });
     } else {
       const userData = {
         uid: authUser.uid,
-        email: authUser.email || "",
         username:
           authUser.displayName ||
           authUser.email?.split("@")[0] ||
@@ -160,7 +158,8 @@ onMounted(async () => {
         ...payload,
       };
       await setDoc(userDocRef, userData);
-      _store.setUser({ ..._store.user, ...userData });
+      const priv = await savePrivateProfile(authUser, tokens);
+      _store.setUser({ ..._store.user, ...userData, ...priv });
     }
 
     isProcessing.value = false;

@@ -8,6 +8,7 @@ import type { FriendPlatform } from "~/utils/social/friendStatus";
 import { PRIVATE_PLATFORMS, type PlayerPlatform, type PlayerPlatformGame, type PlayerShowcaseGame } from "~/utils/platforms/playerPlatform";
 import { cached } from "../../infra/cache";
 import { fsBatchGet, fsGet, fsList } from "../../infra/firestoreAdmin";
+import { fsGetUser } from "../users/privateFields";
 import { connectorRows, type LibraryRow, psnRows, steamRows, xboxRows } from "../play-fit/playFitLibrary";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
 import { steamHeaderUrl } from "../../integrations/steam/steamApi";
@@ -22,7 +23,7 @@ const steamIdOf = (d: Record<string, any>) => (/^\d{17}$/.test(String(d.steamId 
 
 /** detail: oyun oyun listeyi görebilir mi */
 async function access(me: string, uid: string) {
-  const [d, social] = await Promise.all([fsGet(`registered_users/${uid}`), me === uid ? null : fsGet(`registered_users/${me}/social/${uid}`)]);
+  const [d, social] = await Promise.all([fsGetUser(uid), me === uid ? null : fsGet(`registered_users/${me}/social/${uid}`)]);
   if (!d) throw fail(404, "player_not_found");
   if (me !== uid && !resolveDiscoverPrivacy(d).showPlatforms) throw fail(403, "platforms_hidden");
   return { d, detail: me === uid || social?.status === "accepted" };

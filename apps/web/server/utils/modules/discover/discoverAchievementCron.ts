@@ -35,6 +35,7 @@ import {
   fsList,
   type WriteOp,
 } from "../../infra/firestoreAdmin";
+import { fsListUsers, userWriteOps } from "../users/privateFields";
 import { exchangeRefreshTokenForAuthTokens } from "psn-api";
 import { normName } from "~/utils/games/completion";
 import {
@@ -689,8 +690,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
   }
 
   const [users, states] = await Promise.all([
-    fsList(
-      "registered_users",
+    fsListUsers(
       [
         "uid",
         "steamId",
@@ -833,17 +833,8 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         userPatch.lastAchievement = merged.list[0] ?? null;
       }
 
-      const ops: WriteOp[] = [];
-      const mask = Object.keys(userPatch);
-      if (mask.length) {
-        ops.push({
-          type: "set",
-          path: `registered_users/${u.uid}`,
-          data: userPatch,
-          updateMask: mask,
-          mustExist: true,
-        });
-      }
+      const ops: WriteOp[] = userWriteOps(u.uid, userPatch);
+      const userChanged = ops.length > 0;
       ops.push({ type: "set", path: `${SCAN_STATE_COLL}/${u.uid}`, data: next });
       // Yeni başarım → sıralama puanı 2 saat beklemeden bir sonraki turda hesaplansın
       if (merged.added > 0) ops.push(rankDirtyOp(u.uid, "achievement", now));
@@ -851,7 +842,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
       try {
         await fsCommit(ops, cfg);
         result.probed += 1;
-        if (mask.length) result.usersUpdated += 1;
+        if (userChanged) result.usersUpdated += 1;
         if (merged.changed) invalidateHome = true;
         result.newAchievements += merged.added;
       } catch (e: any) {

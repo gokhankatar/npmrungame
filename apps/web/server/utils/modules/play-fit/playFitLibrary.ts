@@ -8,6 +8,7 @@ import { FIT_KEYWORDS, type FitController, type FitGame, type FitPlay } from "~/
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { bootstrapPsnTokens, errText, psnTokenPatch } from "../discover/discoverAchievementCron";
 import { fsCommit, fsGet, fsList } from "../../infra/firestoreAdmin";
+import { fsGetUser, userWriteOps } from "../users/privateFields";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
 import { fetchPsnPlayed, fetchPsnTitles, type PsnStoredTokens } from "../../integrations/psn/psnApi";
 import { steamGet } from "../../integrations/steam/steamApi";
@@ -48,9 +49,7 @@ function isoMinutes(raw: unknown) {
 
 /** Yenilenen oturum anahtarı hemen kaydedilir: yenileme eskisini geçersiz kılabiliyor */
 export async function saveTokens(uid: string, patch: Record<string, unknown>) {
-  const mask = Object.keys(patch);
-  if (!mask.length) return;
-  await fsCommit([{ type: "set", path: `registered_users/${uid}`, data: patch, updateMask: mask, mustExist: true }]);
+  await fsCommit(userWriteOps(uid, patch));
 }
 
 export async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
@@ -317,7 +316,7 @@ export async function fitLibrary(uid: string): Promise<FitLibrary> {
   const hit = await cacheGet<FitLibrary>(cacheKey).catch(() => null);
   if (hit) return hit;
 
-  const d = (await fsGet(`registered_users/${uid}`)) || {};
+  const d = (await fsGetUser(uid)) || {};
   const steamId = String(d.steamId || "").trim();
   const missing: string[] = [];
   const read = async (name: string, on: boolean, fn: () => Promise<Raw[]>): Promise<Raw[]> => {

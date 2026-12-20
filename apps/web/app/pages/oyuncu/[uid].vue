@@ -537,8 +537,6 @@ async function loadProfile() {
 
     const username =
       String(data.username || "").trim() ||
-      String(data.email || "")
-        .split("@")[0] ||
       "oyuncu";
     const displayName = friendProfileLabel(data, username);
     const scoreRaw = Number(data.playerCardScore);

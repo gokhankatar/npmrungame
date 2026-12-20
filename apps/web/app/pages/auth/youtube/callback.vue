@@ -38,6 +38,7 @@ import {
 } from "firebase/firestore";
 import { onAuthStateChanged } from "firebase/auth";
 import store from "~/store/store";
+import { savePrivateProfile } from "~/utils/auth/privateProfile";
 
 definePageMeta({
   layout: "auth",
@@ -129,6 +130,11 @@ onMounted(async () => {
 
     if (!$firestore) throw new Error("Firestore yok");
 
+    const tokens = {
+      youtubeAccessToken: data.accessToken,
+      youtubeRefreshToken: data.refreshToken,
+      youtubeTokenExpiresAt: data.expiresAt,
+    };
     const payload = {
       youtubeChannelId: data.channelId,
       youtubeTitle: data.title,
@@ -137,9 +143,6 @@ onMounted(async () => {
       youtubeSubscriberCount: data.subscriberCount,
       youtubeViewCount: data.viewCount,
       youtubeVideoCount: data.videoCount,
-      youtubeAccessToken: data.accessToken,
-      youtubeRefreshToken: data.refreshToken,
-      youtubeTokenExpiresAt: data.expiresAt,
       youtubeLinkedAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     };
@@ -148,11 +151,11 @@ onMounted(async () => {
     const snap = await getDoc(userDocRef);
     if (snap.exists()) {
       await updateDoc(userDocRef, payload);
-      _store.setUser({ ..._store.user, ...snap.data(), ...payload, uid: authUser.uid });
+      const priv = await savePrivateProfile(authUser, tokens);
+      _store.setUser({ ..._store.user, ...snap.data(), ...payload, ...priv, uid: authUser.uid });
     } else {
       const userData = {
         uid: authUser.uid,
-        email: authUser.email || "",
         username:
           authUser.displayName ||
           authUser.email?.split("@")[0] ||
@@ -161,7 +164,8 @@ onMounted(async () => {
         ...payload,
       };
       await setDoc(userDocRef, userData);
-      _store.setUser({ ..._store.user, ...userData });
+      const priv = await savePrivateProfile(authUser, tokens);
+      _store.setUser({ ..._store.user, ...userData, ...priv });
     }
 
     isProcessing.value = false;

@@ -17,6 +17,7 @@ import {
   gamesCollection,
   isChannelOwner,
 } from "~/utils/games/channelOwnerGames";
+import { deleteUserPrivate, fetchUserEmails } from "~/utils/auth/privateProfile";
 import { PLAYER_LIST_KEYS } from "~/composables/games/useOwnerPlayerStats";
 
 function normalizeEmail(email: string) {
@@ -87,31 +88,23 @@ async function deleteRegisteredUserDocs(
     /* index yoksa tüm koleksiyon taranır */
   }
 
+  const session = useNuxtApp().$auth?.currentUser;
   const emailNorm = email ? normalizeEmail(email) : "";
   if (emailNorm) {
-    try {
-      const byEmail = await getDocs(
-        query(
-          collection(firestore, "registered_users"),
-          where("email", "==", emailNorm)
-        )
-      );
-      byEmail.docs.forEach((d) => push(d.id));
-    } catch {
-      /* ignore */
-    }
+    const emails = await fetchUserEmails(session);
+    for (const [id, e] of Object.entries(emails)) if (e === emailNorm) push(id);
   }
 
-  // Eski auto-id / farklı email yazımı için güvenli tarama
+  // Eski auto-id için güvenli tarama
   const all = await getDocs(collection(firestore, "registered_users"));
   for (const d of all.docs) {
     const data = d.data() as Record<string, any>;
     const docUid = (data.uid as string) || d.id;
-    const docEmail = normalizeEmail((data.email as string) || "");
     if (docUid === uid || d.id === uid) push(d.id);
-    if (emailNorm && docEmail === emailNorm) push(d.id);
   }
 
+  // Gizli kayıt önce: yarıda kalırsa tekrar silinebilsin
+  for (const id of seen) await deleteUserPrivate(session, id);
   if (refs.length) await batchDeleteRefs(firestore, refs);
 }
 

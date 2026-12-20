@@ -8,6 +8,7 @@ import { analyzeFit, FIT_KEYWORDS, likeScores, type FitGame, type FitPlay, type 
 import { analyzeTaste, TASTE_STYLES, TASTE_WORLDS, tastePlatformIds, type Taste } from "~/utils/play-fit/playFitTaste";
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { fsBatchGet, fsGet, fsList } from "../../infra/firestoreAdmin";
+import { fsGetUser } from "../users/privateFields";
 import { fitGames } from "./playFitLibrary";
 import { igdbQueued, normName, steamToIgdb } from "../library/timeToBeat";
 
@@ -24,7 +25,7 @@ const BASE = "game_type = (0,4,8,9) & version_parent = null";
 /** IGDB platformları: PC 6 · PS4 48, PS5 167 · Xbox One 49, Series 169 · Switch 130, Switch 2 508 */
 export async function ownPlatforms(uid: string, user?: Record<string, any> | null): Promise<Set<number>> {
   const companions = [`platform_connections/${uid}_epic`, `platform_connections/${uid}_nintendo`];
-  const [u, c] = await Promise.all([user ?? fsGet(`registered_users/${uid}`), fsBatchGet(companions).catch(() => new Map())]);
+  const [u, c] = await Promise.all([user ?? fsGetUser(uid), fsBatchGet(companions).catch(() => new Map())]);
   const out = new Set<number>();
   const add = (on: unknown, ids: number[]) => on && ids.forEach((i) => out.add(i));
   add(u?.steamId || c.has(companions[0]!), [6]);

@@ -164,7 +164,6 @@ export type DiscoverHomePayload = {
 
 const USER_FIELDS = [
   "uid",
-  "email",
   "username",
   "displayName",
   "photoURL",
@@ -304,11 +303,8 @@ export async function buildDiscoverHome(): Promise<DiscoverHomePayload> {
     const playerCardYear =
       Number.isFinite(yearRaw) && yearRaw > 2000 ? yearRaw : null;
 
-    const email = String(data.email || "").trim().toLowerCase();
     const username =
-      String(data.username || data.displayName || "").trim() ||
-      email.split("@")[0] ||
-      "Oyuncu";
+      String(data.username || data.displayName || "").trim() || "Oyuncu";
     const displayName = String(data.displayName || username);
     const photoURL =
       (data.photoURL as string) || (data.avatarUrl as string) || null;

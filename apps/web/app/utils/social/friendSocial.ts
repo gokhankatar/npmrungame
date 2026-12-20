@@ -30,7 +30,7 @@ export function friendProfileLabel(
   const full = [data.firstName, data.lastName].filter(Boolean).join(" ").trim();
   return (
     full ||
-    String(data.displayName || data.username || data.email || "").trim() ||
+    String(data.displayName || data.username || "").trim() ||
     fallback
   );
 }

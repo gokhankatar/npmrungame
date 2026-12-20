@@ -6,7 +6,7 @@ import {
   assertFails,
 } from "@firebase/rules-unit-testing";
 import {
-  doc, getDoc, setDoc, updateDoc, deleteDoc, addDoc, collection, getDocs, query, where, serverTimestamp,
+  doc, getDoc, setDoc, updateDoc, deleteDoc, deleteField, addDoc, collection, getDocs, query, where, serverTimestamp,
 } from "firebase/firestore";
 
 const OWNER = "SKbks0jF2lfrh6GHBka5bi7j48f1";
@@ -33,11 +33,13 @@ beforeEach(async () => {
   await env.clearFirestore();
   await env.withSecurityRulesDisabled(async (ctx) => {
     const db = ctx.firestore();
-    await setDoc(doc(db, "registered_users", A), { uid: A, email: "a@x.com", role: "user" });
-    await setDoc(doc(db, "registered_users", B), { uid: B, email: "b@x.com" });
+    await setDoc(doc(db, "registered_users", A), { uid: A, role: "user" });
+    await setDoc(doc(db, "registered_users", B), { uid: B, phone: "eski" });
     await setDoc(doc(db, "registered_users", MGR), { uid: MGR, role: "manager" });
     await setDoc(doc(db, "registered_users", OWNER), { uid: OWNER });
     await setDoc(doc(db, "registered_users", SENIOR), { uid: SENIOR, role: "senior" });
+    await setDoc(doc(db, "user_private", A), { email: "a@x.com", psnRefreshToken: "gizli" });
+    await setDoc(doc(db, "recommended_games", "r1"), { name: "Game", recommender_email: "r@x.com" });
     await setDoc(doc(db, "completed_games", "g1"), { name: "Game" });
     await setDoc(doc(db, "blogs", "b1"), { title: "t" });
     await setDoc(doc(db, "user_games", A, "current_games", "x1"), { name: "G" });
@@ -85,6 +87,34 @@ describe("misafir", () => {
   });
 });
 
+describe("gizli alanlar", () => {
+  it("user_private'a hicbir istemci erisemez (sahibi ve kanal sahibi dahil)", async () => {
+    for (const db of [guest(), as(A), as(B), as(MGR), as(OWNER)]) {
+      await assertFails(getDoc(doc(db, "user_private", A)));
+      await assertFails(getDocs(collection(db, "user_private")));
+      await assertFails(setDoc(doc(db, "user_private", A), { email: "x" }));
+      await assertFails(deleteDoc(doc(db, "user_private", A)));
+    }
+  });
+  it("gizli alan herkese acik belgeye yazilamaz, silinebilir", async () => {
+    for (const f of ["email", "phone", "psnAccessToken", "psnRefreshToken", "xboxRefreshToken", "youtubeRefreshToken"]) {
+      await assertFails(updateDoc(doc(as(A), "registered_users", A), { [f]: "x" }));
+      await assertFails(updateDoc(doc(as(OWNER), "registered_users", A), { [f]: "x" }));
+      await assertFails(setDoc(doc(as("newbie"), "registered_users", "newbie"), { uid: "newbie", [f]: "x" }));
+    }
+    await assertFails(updateDoc(doc(as(B), "registered_users", B), { phone: "yeni" }));
+    await assertSucceeds(updateDoc(doc(as(B), "registered_users", B), { steamId: "1" }));
+    await assertSucceeds(updateDoc(doc(as(B), "registered_users", B), { phone: deleteField() }));
+  });
+  it("onerilen oyunlari (onerenin e-postasi) yalnizca yonetim okur", async () => {
+    for (const db of [guest(), as(A)]) {
+      await assertFails(getDoc(doc(db, "recommended_games", "r1")));
+      await assertFails(getDocs(collection(db, "recommended_games")));
+    }
+    await assertSucceeds(getDocs(collection(as(MGR), "recommended_games")));
+  });
+});
+
 describe("normal kullanici (A)", () => {
   it("kendi dokumanini gunceller, baskasininkini degil", async () => {
     await assertSucceeds(updateDoc(doc(as(A), "registered_users", A), { steamId: "1" }));
@@ -93,7 +123,7 @@ describe("normal kullanici (A)", () => {
   it("kendini yonetici yapamaz", async () => {
     await assertFails(updateDoc(doc(as(A), "registered_users", A), { role: "manager" }));
     await assertFails(setDoc(doc(as("newbie"), "registered_users", "newbie"), { uid: "newbie", role: "manager" }));
-    await assertSucceeds(setDoc(doc(as("newbie"), "registered_users", "newbie"), { uid: "newbie", email: "n@x.com" }));
+    await assertSucceeds(setDoc(doc(as("newbie"), "registered_users", "newbie"), { uid: "newbie", username: "n" }));
   });
   it("kendi oyun listesine yazar, baskasininkine yazamaz", async () => {
     await assertSucceeds(setDoc(doc(as(A), "user_games", A, "current_games", "n"), { name: "x" }));
@@ -111,8 +141,8 @@ describe("normal kullanici (A)", () => {
     await assertSucceeds(deleteDoc(doc(as(A), "lfg_posts", A)));
   });
   it("arkadaslik: karsi tarafin social + bildirimine kendi adina yazar", async () => {
-    await assertSucceeds(setDoc(doc(as(A), "registered_users", A, "social", B), { status: "pending" }, { merge: true }));
-    await assertSucceeds(setDoc(doc(as(A), "registered_users", B, "social", A), { status: "pending" }, { merge: true }));
+    await assertSucceeds(setDoc(doc(as(A), "registered_users", A, "social", B), { status: "pending", initiatedBy: A }, { merge: true }));
+    await assertSucceeds(setDoc(doc(as(A), "registered_users", B, "social", A), { status: "pending", initiatedBy: A }, { merge: true }));
     await assertFails(setDoc(doc(as(A), "registered_users", B, "social", "other"), { status: "x" }));
     await assertSucceeds(setDoc(doc(as(A), "registered_users", B, "notifications", "friend_request_" + A),
       { type: "friend_request", fromUid: A, read: false }, { merge: true }));

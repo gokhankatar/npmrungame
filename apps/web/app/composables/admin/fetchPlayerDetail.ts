@@ -26,6 +26,7 @@ import {
 } from "~/utils/admin/userRoles";
 import { getFinishedMs, getGameTimestampMs } from "~/utils/games/gameYear";
 import { resolveYearlyGameGoal } from "~/utils/games/yearlyGoal";
+import { fetchUserEmails } from "~/utils/auth/privateProfile";
 
 export type PlayerDetailProfile = {
   uid: string;
@@ -145,7 +146,8 @@ export async function fetchPlayerProfile(
 
   if (!data && uid !== CHANNEL_OWNER_UID) return null;
 
-  const email = String(data?.email || "").trim().toLowerCase();
+  const emails = await fetchUserEmails(useNuxtApp().$auth?.currentUser).catch(() => ({}) as Record<string, string>);
+  const email = emails[firestoreId] || String(data?.email || "").trim().toLowerCase();
   const username =
     String(data?.username || data?.displayName || "").trim() ||
     email.split("@")[0] ||
