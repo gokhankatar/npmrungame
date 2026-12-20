@@ -90,9 +90,12 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 - [x] Sunucu güvenliği: yalnız SSH anahtarıyla giriş, güvenlik duvarı (22/80/443), otomatik güvenlik güncellemesi. Not: panelden SSH anahtarı eklemek sunucuyu yeniden başlatıp kimliğini (host key) yeniliyor
 - [x] Üretim compose dosyası: Caddy + web + redis
 - [ ] İmaj GitHub Actions'ta derlensin (şimdilik bilgisayarda derlenip sunucuya gönderiliyor)
-- [ ] Geçici adreste (ör. `yeni.npmrungame.com`) dene: giriş (Firebase ve Steam/Xbox/YouTube dönüş adresleri), platform senkronu, Connector
-- [ ] Cron: QStash hedefleri yeni adrese. **İki sunucuda aynı anda cron çalışmasın**
-- [ ] DNS'i çevir. Geri dönüş: DNS'i Vercel'e geri al (Vercel projesi bir süre durur)
+- [x] Geçici adreste denendi (`yeni.npmrungame.com`): giriş, 44 sayfa mobil + masaüstü, Steam/PSN/Xbox yenileme
+- [ ] www'de dene: Xbox ve YouTube bağlama, Connector. Sonra `yeni` kaydını, Caddy bloğunu ve Firebase'deki izinli adresi sil
+- [x] Cron: QStash zaten www adresine gidiyor, DNS ile birlikte sunucuya geçti (ilk çağrı 200, 6,3 sn)
+- [x] **DNS çevrildi (20 Aralık 2026, 12:08).** Vercel DNS'te `www` ve kök için A kaydı. Geri dönüş: bu iki kaydı sil
+  - Sertifika ilk denemede gelmedi (Let's Encrypt 404 döndü, Caddy denemeyi bıraktı); `docker compose restart caddy` ile 6 sn'de geldi
+- [ ] Birkaç gün sonra: DNS'i Vercel'den başka yere taşı, sonra Vercel projesini sil
 - [ ] Sentry site kontrolünü `/api/health` yerine ana sayfada bırak (gerçek sayfayı ölçsün)
 
 ## Aşama 2 — Monorepo + NestJS + Prisma iskeleti

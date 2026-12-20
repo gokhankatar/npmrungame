@@ -4,6 +4,10 @@
 (site) {
 	encode zstd gzip
 
+	# Kaynak haritaları imajda yok ama Nitro listesinde duruyor; sormasın (yoksa 500 + Sentry maili)
+	@map path *.map
+	respond @map 404
+
 	# web'in bütün kopyalarına dağıtır; biri kapanırsa diğerini dener
 	reverse_proxy {
 		dynamic a web 3000 {
@@ -17,6 +21,10 @@
 
 www.npmrungame.com {
 	header Strict-Transport-Security "max-age=63072000"
+	# Yalnızca cron istekleri kayda geçer (ziyaretçi IP'si tutulmaz)
+	log
+	@notcron not path /api/cron/*
+	log_skip @notcron
 	import site
 }
 

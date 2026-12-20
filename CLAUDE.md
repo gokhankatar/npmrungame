@@ -20,7 +20,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 
 ## Kesin kurallar
 
-- **Push'tan önce mutlaka sor.** `main`'e push = canlıya çıkış (Vercel). Sıra: build → commit → `git pull --rebase` → push → Vercel durumunu kontrol et.
+- **Push'tan ve sunucuya yüklemeden önce mutlaka sor.** Canlı site 20 Aralık 2026'dan beri **kendi sunucumuzda**; `main`'e push onu güncellemez, yalnızca Vercel'deki yedek kopyayı günceller. Sıra: build → commit → `git pull --rebase` → push → imajı sunucuya yükle (aşağıda) → `/api/health` sürümünü kontrol et.
 - Commit'e `package-lock.json` alma (yerelde değişik); iCloud kopyalarını (`* 2.*` dosyaları) alma.
 - **Lokal `.env` CANLI veritabanına bağlı.** Cron'ları lokalde çalıştırma; Firestore'a yazan/silen bir şeyi sormadan deneme. Salt okuma yapılabilir.
 - `.env` içeriğini ve gizli anahtarları ekrana yazdırma.
@@ -30,7 +30,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 
 ## Proje
 
-- **Site:** Nuxt 4 + Vue 3 + Vuetify + Tailwind 4, Vercel'de (fonksiyon sınırı 60 sn). Canlı: https://www.npmrungame.com
+- **Site:** Nuxt 4 + Vue 3 + Vuetify + Tailwind 4. Kendi sunucumuzda Docker ile: Caddy + 3 web kopyası + Redis (`docker/compose.prod.yml`, sunucuda `/opt/npmrungame`). Canlı: https://www.npmrungame.com. DNS ve yedek kopya hâlâ Vercel'de, silme.
 - **Veri:** Firestore. Sunucuda REST yardımcıları: `server/utils/firestoreAdmin.ts` (`fsGet`, `fsList`, `fsCommit`, `fsBatchGet`, `fsQueryGte`). Önbellek: Upstash Redis (`server/utils/cache.ts`).
 - **Cron:** Upstash QStash ~5 dk → `server/api/cron/discover-achievements.ts` (Keşfet başarımları + otomatik oyun takibi).
 - **Auth (sunucu):** `requireUser(event)`, `rateLimit` → `server/utils/companionHttp.ts`.
@@ -47,6 +47,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.server.json` (sunucuda eski 45 hata var; sadece dokunduğun dosyalara bak)
 - Connector: `cd connector && npm install && npm start`
 - Docker: `docker compose -f docker/compose.yml up -d --build` → http://localhost:4100 (canlı Firestore'a bağlı)
+- Canlıya yükleme: `docker compose -f docker/compose.yml build web` → sunucuda eski imajı `npmrungame-web:onceki` diye etiketle → `docker save npmrungame-web:latest | gzip -1 | ssh … 'gunzip | docker load'` → sunucuda `docker compose up -d --wait`. Sunucu adresi ve SSH anahtarı Gökhan'ın Windows bilgisayarında (`~/.ssh`), repoya yazma.
 
 ## Dokümanlar
 
