@@ -2,6 +2,13 @@
 
 Mesajlar'dan arkadaşla sesli ya da görüntülü konuşmak ve ekran paylaşmak. Hem sitede hem masaüstü uygulamasında çalışır. Durum: **plan**, kod yok.
 
+## Kararlar (Gökhan, 21 Aralık 2026)
+
+- İlk sürümde **sesli + görüntülü + ekran paylaşımı** birlikte gelir
+- Kullanmak için rozet seviyesi **en az 10** (kodda `CALL_MIN_LEVEL`, `apps/web/app/utils/badges/badges.ts`'te `SUBTITLE_MIN_LEVEL`'in yanına)
+- **Oturum:** bir görüşme = bir oturum; içinde ses, kamera ve ekran paylaşımı serbestçe açılıp kapanır. Seviye 10'da **ayda 3 oturum**
+- İleride jetonla ek oturum alınabilir (ücretli jetonlar işiyle birlikte, şimdi değil)
+
 ## Kısa cevap
 
 - **Evet, WebRTC.** Ses, görüntü ve ekran doğrudan iki bilgisayar arasında akar, şifrelidir (DTLS-SRTP), tarayıcılarda ve Electron'da hazır gelir.
@@ -20,6 +27,7 @@ Mesajlar'dan arkadaşla sesli ya da görüntülü konuşmak ve ekran paylaşmak.
 ## Aşamalar
 
 - [ ] **Aşama 0 — karar ve ölçüm:** sunucunun aylık trafik kotasını CloudBT'den öğren; TURN'ü kendi sunucumuza mı (coturn) Cloudflare'e mi koyacağımıza karar ver; KVKK metnine "görüşme içeriği kaydedilmez, sunucudan yalnız aktarılır" eklenmeli
+- [ ] **Aşama 1a — hak ve oturum:** `CALL_MIN_LEVEL = 10`, aylık 3 oturum, kalan hak sohbet başlığında ("Bu ay 2 görüşme hakkın kaldı"); seviyesi yetmeyene kilitli düğme + "Seviye 10'da açılır" ipucu (Türkçe altyazı sayfasındaki gibi)
 - [ ] **Aşama 1 — birebir sesli arama:** Mesajlar'daki sohbet başlığına "Ara" düğmesi; gelen arama zil sesi + bildirim (site, masaüstü bildirimi); kabul / reddet / meşgul / cevapsız; mikrofon aç-kapat; bağlantı kopunca yeniden dene. Yalnız arkadaşlar arası
 - [ ] **Aşama 2 — görüntü ve ekran paylaşımı:** kamera aç-kapat, ekran / pencere paylaşımı; masaüstünde kendi pencere seçicimiz ve oyun sesini de paylaşma; kalite otomatik düşsün (zayıf internette önce görüntü düşer, ses kalır)
 - [ ] **Aşama 3 — rahatlık:** görüşme sırasında sohbette küçük pencere (sayfa değişince kapanmasın), cihaz seçimi (mikrofon, kamera, hoparlör), "görüşme X dakika sürdü" mesajı sohbete düşer
@@ -32,6 +40,13 @@ Mesajlar'dan arkadaşla sesli ya da görüntülü konuşmak ve ekran paylaşmak.
 - Arama durumu Redis'te kısa ömürlü (çalıyor: 45 sn, sonra cevapsız). Bitmiş arama sohbete bir satır olarak yazılır (`chat` tablosu), içerik kaydedilmez
 - Sınırlar: kişi başı dakikada en fazla birkaç arama başlatma; engellenmiş kişi arayamaz; aynı anda tek görüşme
 - Sunucular arası: web 3 kopya ama WebSocket api'de; api tek kopyayken yeterli, çoğalırsa Redis pub/sub (live modülündeki gibi)
+
+### Oturum hakkı
+- Tablo `call_sessions` (id, arayan, aranan, başlangıç, bitiş, kamera/ekran kullanıldı mı). Hem sayaç hem geçmiş buradan
+- Hak, **arama kabul edildiğinde** düşer; cevapsız, reddedilen ya da 30 saniyeden kısa kopan görüşme sayılmaz
+- Ay, Türkiye saatiyle ayın 1'inde sıfırlanır. Kalan hak = 3 + jetonla alınan − bu ay kullanılan. Jeton için ileride `call_credits` (kullanıcı, adet, kaynak)
+- Kontrol sunucuda yapılır (`call:invite` geldiğinde seviye ve hak); düğmenin kilitli görünmesi yalnız kolaylık
+- Seviye sonradan düşerse (rozet geri alınırsa) yeni arama başlatamaz, süren görüşme kesilmez
 
 ### TURN
 - Kimlik bilgisi kısa ömürlü üretilir (TURN REST yöntemi: `INTERNAL` bir anahtarla HMAC, 1 saat geçerli); tarayıcıya giriş yapmış kullanıcıya `/api/calls/ice` ile verilir. Kalıcı şifre sayfaya yazılmaz
@@ -66,8 +81,9 @@ Mesajlar'dan arkadaşla sesli ya da görüntülü konuşmak ve ekran paylaşmak.
 - IP adresi: P2P'de iki taraf birbirinin IP'sini görebilir. İsteyene "her zaman aktarma sunucusundan geç" ayarı (`iceTransportPolicy: "relay"`) — gizlilik sayfasına yazılmalı
 
 ## Açık sorular (Gökhan)
-- İlk sürüm sadece sesli mi, sesli + görüntülü mü?
-- Ekran paylaşımı herkese mi, belirli bir seviyeden sonra mı (Türkçe altyazıdaki gibi rozet seviyesi)?
+- Aranan kişinin de seviye 10 olması şart mı? (Öneri: hayır, yalnız arayan; hak da arayandan düşer. Yoksa arayacak kimse bulunamaz)
+- Bir oturumun süre sınırı olsun mu? (Öneri: 2 saat, sonra "devam etmek yeni oturum harcar")
+- Seviye 10'un üstünde daha fazla hak olsun mu? (Ör. 15'te ayda 5)
 - Grup görüşmesi gerçekten lazım mı, yoksa birebir yeterli mi?
 
 ## Kaynaklar
