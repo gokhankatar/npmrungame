@@ -34,6 +34,7 @@ import {
   fsList,
   type WriteOp,
 } from "../../infra/firestoreAdmin";
+import { quizPlayer, quizPlayers } from "../quiz/quizTotals";
 import { fsGetUser, fsListUsers } from "../users/privateFields";
 
 export const BADGE_BOARD_KEY = "badges:board:v1";
@@ -339,7 +340,7 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
     fsListUsers(USER_FIELDS, cfg),
     fsList("platform_connections", ["uid", "platform", "count"], cfg),
     fsList("user_top10_lists", ["games"], cfg).catch(() => []),
-    fsList("quiz_players", ["points", "played", "perfect", "last"], cfg).catch(() => null),
+    quizPlayers(cfg).catch(() => null),
     fsList("rank_scan_state", ["steam"], cfg).catch(() => []),
     fsList("discover_scan_state", ["track"], cfg).catch(() => []),
     fsList("play_fit", ["games"], cfg).catch(() => []),
@@ -446,7 +447,7 @@ export async function computeBadgesForUser(
     fsGet(`platform_connections/${uid}_epic`, cfg).catch(() => null),
     fsGet(`platform_connections/${uid}_nintendo`, cfg).catch(() => null),
     fsGet(`user_top10_lists/${uid}`, cfg).catch(() => null),
-    fsGet(`quiz_players/${uid}`, cfg).catch(() => null),
+    quizPlayer(uid, cfg).catch(() => null),
     fsGet(`rank_scan_state/${uid}`, cfg).catch(() => null),
     fsGet(`discover_scan_state/${uid}`, cfg).catch(() => null),
     fsGet(`play_fit/${uid}`, cfg).catch(() => null),

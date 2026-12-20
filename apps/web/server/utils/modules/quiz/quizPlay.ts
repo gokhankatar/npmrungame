@@ -15,7 +15,6 @@ import {
   QUIZ_SECONDS,
   type QuizAnswerReply,
   quizMix,
-  newestFirst,
   type QuizGameCard,
   type QuizLevel,
   type QuizMe,
@@ -25,11 +24,11 @@ import {
   type QuizState,
   weekNo,
 } from "~/utils/quiz/quiz";
-import { quizKind } from "~/utils/quiz/quizMedia";
 import { computeBadgesForUser, quizInvitePath } from "../badges/badgeCron";
 import { cacheDel, cacheDelPrefix, cacheGet, cacheSet, cacheSetNx } from "../../infra/cache";
 import { adminConfig, fsCommit, fsGet, fsGetMeta, type WriteOp } from "../../infra/firestoreAdmin";
 import { type BankQuestion, isConflict, isPlayable, readBank, readIndex } from "./quizBank";
+import { ownedGames, playOf, sortCards } from "./quizLibrary";
 import { rankDirtyOp } from "../ranking/rankDirty";
 
 /** Ağ gecikmesi payı */
@@ -37,7 +36,6 @@ const GRACE_MS = 3_000;
 /** Deneme haftası bitene kadar yaşamalı (yarım kalan quiz aynı yerden sürer) */
 const SESSION_TTL = 8 * 24 * 60 * 60;
 const ME_TTL = 5 * 60;
-const MIN_HOURS = 1;
 
 const attemptsPath = (id: string) => `quiz_attempts/${id}`;
 const playerPath = (uid: string) => `quiz_players/${uid}`;
@@ -361,16 +359,6 @@ async function finish(s: Session) {
 
 // ---------------------------------------------------------------- oyuncunun listesi
 
-type Owned = { appId: number; playtimeForeverMin: number; playtime2WeeksMin: number };
-
-async function ownedGames(steamId: string): Promise<Map<number, Owned>> {
-  if (!/^\d{17}$/.test(steamId)) return new Map();
-  const r = await $fetch<{ data?: { games?: Owned[] } }>("/api/steam/owned-games", {
-    query: { steamId },
-  }).catch(() => null);
-  return new Map((r?.data?.games || []).map((g) => [Number(g.appId), g]));
-}
-
 /** Son oynadığı ve en çok oynadığı oyunların quizi önce gelir */
 export async function quizMe(uid: string): Promise<QuizMe> {
   const key = meKey(uid);
@@ -403,15 +391,12 @@ export async function quizMe(uid: string): Promise<QuizMe> {
           if (!open.length) state = "done";
         } else if (!open.length) state = "soon";
       }
-      const o = owned.get(g.appId);
-      const hours = Math.round((o?.playtimeForeverMin || 0) / 60);
       return {
         appId: g.appId,
         name: g.name,
         header: g.header,
         poster: g.poster,
-        hours: hours >= MIN_HOURS ? hours : 0,
-        recent: (o?.playtime2WeeksMin || 0) > 0,
+        ...playOf(owned.get(g.appId)),
         at: g.generatedAtMs,
         state,
         open,
@@ -422,9 +407,7 @@ export async function quizMe(uid: string): Promise<QuizMe> {
       };
     })
   );
-  // Önce oyunlar; özetteki davet ilk sıradakini gösterir. Quizler sayfası kendi içinde en yeniye göre dizer
-  const media = (g: QuizGameCard) => Number(quizKind(g.appId) !== "game");
-  games.sort((a, b) => media(a) - media(b) || Number(b.recent) - Number(a.recent) || b.hours - a.hours || newestFirst(a, b));
+  sortCards(games);
   const me: QuizMe = { points: player.points, played: player.played, perfect: player.perfect, games };
   await cacheSet(key, me, ME_TTL);
   return me;

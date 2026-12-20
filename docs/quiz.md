@@ -24,9 +24,11 @@ Quiz yönetimi: Steam'de arayıp en fazla 5 oyun seçerek üretme (sırayla, oyu
 
 ### Film ve dizi
 
-Aynı motor; numara ayırır: film `1.000.000.000 + Wikipedia sayfa no`, dizi `1.500.000.000 + …` (`quizKind`). Liste, kategoriler ve afişler kodda sabittir (`apps/web/app/utils/quiz/quizMediaList.ts`, `quizMedia.ts`), kaynak sayfalar `apps/web/server/utils/modules/quiz/quizMediaPages.ts`: sayfa açılırken dış servise gidilmez. Üçlemeler tek quizdir, her filmin sayfası ayrı kaynaktır. Cron bir oyun, bir film/dizi sırasıyla çalışır; 36 sorusu olan film/dizi bir daha üretilmez. Yeni eser eklemek için iki dosyaya birer satır yeter.
+Aynı motor; numara ayırır: film `1.000.000.000 + Wikipedia sayfa no`, dizi `1.500.000.000 + …` (`quizKind`). Liste, kategoriler ve afişler kodda sabittir (`packages/shared/src/quizMediaList.ts`, `quizMedia.ts`), kaynak sayfalar `packages/shared/src/quizMediaPages.ts`: sayfa açılırken dış servise gidilmez. Üçlemeler tek quizdir, her filmin sayfası ayrı kaynaktır. Cron bir oyun, bir film/dizi sırasıyla çalışır; 36 sorusu olan film/dizi bir daha üretilmez. Yeni eser eklemek için iki dosyaya birer satır yeter.
 
 ## Veri
+
+İki sistem yan yana duruyor, hangisinin çalıştığını `QUIZ_BACKEND` seçer (docs/altyapi-tasima-plani.md → Aşama 3). Aşağıdaki tablo eski sistem (`firestore`); yenisi PostgreSQL tabloları `quiz_*`, kod `apps/api/src/modules/quiz`.
 
 | Yer | İçerik |
 | --- | --- |

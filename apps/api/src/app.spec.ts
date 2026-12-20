@@ -10,6 +10,7 @@ import { loadEnv } from "./config/env.js";
 import { setupApp } from "./setup-app.js";
 
 const PROJECT = "demo-npmrun";
+const INTERNAL = "x".repeat(40);
 let app: NestExpressApplication;
 let url = "";
 let key: CryptoKey;
@@ -40,6 +41,7 @@ before(async () => {
   process.env.REDIS_URL = "redis://127.0.0.1:1";
   process.env.FIREBASE_PROJECT_ID = PROJECT;
   process.env.OWNER_UID = "sahip";
+  process.env.INTERNAL_API_KEY = INTERNAL;
   const a = await generateKeyPair("RS256");
   key = a.privateKey;
   otherKey = (await generateKeyPair("RS256")).privateKey;
@@ -104,7 +106,7 @@ test("quiz: oyun uçları giriş, yönetim uçları site sahibi ister; bozuk ist
     });
   assert.equal((await call("GET", "/quiz/me")).status, 401);
   assert.equal((await call("POST", "/quiz/start", undefined, { appId: 1, level: 1 })).status, 401);
-  for (const [m, p] of [["GET", "games"], ["GET", "results"], ["GET", "games/1/questions"], ["PATCH", "games/1"], ["PATCH", "games/1/questions"], ["DELETE", "games/1"]] as const) {
+  for (const [m, p] of [["GET", "games"], ["GET", "results"], ["GET", "games/1/questions"], ["PATCH", "games/1"], ["PATCH", "games/1/questions"], ["DELETE", "games/1"], ["POST", "games/1/generate"]] as const) {
     assert.equal((await call(m, `/admin/quiz/${p}`)).status, 401, p);
     assert.equal((await call(m, `/admin/quiz/${p}`, "uid_1")).status, 403, p);
   }
@@ -121,7 +123,17 @@ test("bilinmeyen adres tek hata biçiminde döner", async () => {
   assert.equal(((await r.json()) as { statusCode: number }).statusCode, 404);
 });
 
-test("istek sınırı aşılınca 429", async () => {
+test("iç uçlar yalnızca sitenin anahtarıyla açılır, kullanıcı jetonu yetmez", async () => {
+  const call = async (headers: Record<string, string>) =>
+    (await fetch(`${url}/v1/internal/quiz/generate`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" })).status;
+  assert.equal(await call({}), 403);
+  assert.equal(await call({ "x-internal-key": "y".repeat(40) }), 403);
+  assert.equal(await call({ authorization: `Bearer ${await sign({ sub: "sahip" })}` }), 403);
+  assert.equal(await call({ "x-internal-key": INTERNAL }), 400);
+});
+
+test("istek sınırı aşılınca 429; sitenin sunucusu sınırlanmaz ama giriş yine ister", async () => {
+  for (let i = 0; i < 130; i++) assert.equal((await fetch(`${url}/v1/users/me`, { headers: { "x-internal-key": INTERNAL } })).status, 401);
   let last = 0;
   for (let i = 0; i < 130 && last !== 429; i++) last = (await me()).status;
   assert.equal(last, 429);

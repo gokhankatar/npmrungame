@@ -313,7 +313,10 @@ export default defineNuxtConfig({
       },
     },
   },
+  // packages/shared dosyaları birbirini .ts uzantısıyla çağırır (api tarafı derlenince .js olur)
+  typescript: { tsConfig: { compilerOptions: { allowImportingTsExtensions: true } } },
   nitro: {
+    typescript: { tsConfig: { compilerOptions: { allowImportingTsExtensions: true } } },
     // Vercel Hobby üst sınırı 60 sn — Keşfet cron'u 40 sn bütçeyle çalışır
     vercel: { functions: { maxDuration: 60 } },
   },

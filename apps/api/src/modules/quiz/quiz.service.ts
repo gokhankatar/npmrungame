@@ -26,6 +26,13 @@ import { pickQuestions, toSession, type SessionQuestion } from "./quiz.pick.js";
 /** Ağ gecikmesi payı */
 const GRACE_MS = 3_000;
 
+export type QuizTotals = {
+  uid: string;
+  points: number;
+  played: number;
+  perfect: number;
+  last: Record<string, { w: number; l: QuizLevel; done: boolean; p: number; c: number }>;
+};
 type Tx = Prisma.TransactionClient;
 /** servedAt: geçerli soru ne zaman gösterildi (0: henüz gösterilmedi). Sıra = marks uzunluğu */
 type Session = { questions: SessionQuestion[]; servedAt: number };
@@ -225,6 +232,21 @@ export class QuizService {
       perfect: player?.perfect ?? 0,
       games: cards.sort(newestFirst),
     };
+  }
+
+  /** Puan toplamları ve oyun başına son deneme (rozet ve sıralama hesabı için). uid yoksa herkes */
+  async totals(uid?: string): Promise<QuizTotals[]> {
+    const rows = await this.prisma.quizPlayer.findMany({
+      where: uid === undefined ? {} : { userId: uid },
+      include: { user: { select: { quizProgress: true } } },
+    });
+    return rows.map((p) => ({
+      uid: p.userId,
+      points: p.points,
+      played: p.played,
+      perfect: p.perfect,
+      last: Object.fromEntries(p.user.quizProgress.map((l) => [l.appId, { w: l.week, l: asLevel(l.level), done: l.done, p: l.points, c: l.correct }])),
+    }));
   }
 
   /** Ziyaretçiye açık liste (soru içermez), en yeni önce */

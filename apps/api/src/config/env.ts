@@ -8,6 +8,13 @@ const schema = z.object({
   FIREBASE_PROJECT_ID: z.string().min(1),
   /** Yönetim uçlarını kullanabilen tek hesap; boşsa o uçlar herkese kapalı */
   OWNER_UID: z.string().default(""),
+  /** Site ile api arasındaki ortak anahtar; boşsa iç uçlar kapalı */
+  INTERNAL_API_KEY: z.union([z.literal(""), z.string().min(32, "en az 32 karakter")]).default(""),
+  /** Boşsa quiz sorusu üretilmez */
+  GEMINI_API_KEY: z.string().trim().default(""),
+  GEMINI_MODEL: z.string().trim().default(""),
+  /** Boşsa quizlerde Steam başarımları kaynak olarak kullanılmaz */
+  STEAM_WEB_API_KEY: z.string().trim().default(""),
 });
 
 export type Env = z.infer<typeof schema>;

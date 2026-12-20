@@ -9,7 +9,7 @@
     "dev:build": "tsc -p tsconfig.json --watch --preserveWatchOutput",
     "start": "node dist/main.js",
     "start:worker": "node dist/worker.js",
-    "test": "tsc -p tsconfig.json && node --test \"dist/**/*.spec.js\""
+    "test": "tsc -p tsconfig.json && node --test --test-concurrency=1 \"dist/**/*.spec.js\""
   },
   "dependencies": {
     "@nestjs/bullmq": "^12.0.2",

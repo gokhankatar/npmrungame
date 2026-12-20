@@ -3,7 +3,24 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "exports": { "./quiz": { "types": "./dist/quiz.d.ts", "default": "./dist/quiz.js" } },
-  "scripts": { "build": "tsc -p tsconfig.json" },
-  "devDependencies": { "typescript": "~6.0.2" }
+  "exports": {
+    "./quiz": {
+      "types": "./dist/quiz.d.ts",
+      "default": "./dist/quiz.js"
+    },
+    "./quizMedia": {
+      "types": "./dist/quizMedia.d.ts",
+      "default": "./dist/quizMedia.js"
+    },
+    "./quizMediaPages": {
+      "types": "./dist/quizMediaPages.d.ts",
+      "default": "./dist/quizMediaPages.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.2"
+  }
 }

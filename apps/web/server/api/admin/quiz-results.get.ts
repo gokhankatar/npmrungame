@@ -1,5 +1,7 @@
 import { cached } from "../../utils/infra/cache";
 import { adminConfig, fsGet, fsList } from "../../utils/infra/firestoreAdmin";
+import { apiResults } from "../../utils/modules/quiz/quizApi";
+import { quizOnApi } from "../../utils/modules/quiz/quizMode";
 import { readIndex } from "../../utils/modules/quiz/quizBank";
 import { quizHandler } from "../../utils/modules/quiz/quizHttp";
 import { asLevel, type QuizScoreRow } from "~/utils/quiz/quiz";
@@ -44,5 +46,5 @@ async function build(): Promise<QuizScoreRow[]> {
 
 /** GET /api/admin/quiz-results — kim hangi quizden kaç puan aldı, en yeni üstte (yalnızca site sahibi) */
 export default defineEventHandler((event) =>
-  quizHandler(event, async () => ({ rows: (await cached("quiz:results:v2", 60, build)).data }), { owner: true })
+  quizHandler(event, async () => ({ rows: quizOnApi() ? await apiResults(event) : (await cached("quiz:results:v2", 60, build)).data }), { owner: true })
 );

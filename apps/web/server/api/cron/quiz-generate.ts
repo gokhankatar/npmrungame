@@ -4,6 +4,8 @@
  */
 import { assertCronRequest } from "../../utils/infra/cronAuth";
 import { firestoreAdminConfigured } from "../../utils/infra/firestoreAdmin";
+import { apiGenerateRound } from "../../utils/modules/quiz/quizApi";
+import { assertQuizOpen, quizOnApi } from "../../utils/modules/quiz/quizMode";
 import { quizTargets, runQuizGenerate } from "../../utils/modules/quiz/quizGenerate";
 
 export default defineEventHandler(async (event) => {
@@ -11,5 +13,7 @@ export default defineEventHandler(async (event) => {
   if (!firestoreAdminConfigured()) {
     throw createError({ statusCode: 503, statusMessage: "firestore_admin_not_configured" });
   }
-  return runQuizGenerate(await quizTargets());
+  assertQuizOpen();
+  const targets = await quizTargets();
+  return quizOnApi() ? apiGenerateRound(targets) : runQuizGenerate(targets);
 });

@@ -8,7 +8,7 @@ import { QUIZ_MEDIA, quizKind, quizMediaById } from "~/utils/quiz/quizMedia";
 import { cacheDel, cacheGet, cacheSet, cacheSetNx } from "../../infra/cache";
 import { adminConfig, type AdminConfig, fsList } from "../../infra/firestoreAdmin";
 import { type BankQuestion, type QuizBank, readBank, readIndex, updateBank } from "./quizBank";
-import { QUIZ_MEDIA_PAGES } from "./quizMediaPages";
+import { QUIZ_MEDIA_PAGES } from "../../../../../../packages/shared/src/quizMediaPages";
 import { steamGet, steamHeaderUrl } from "../../integrations/steam/steamApi";
 
 /** Kendiliğinden quiz hazırlanan oyun sayısı; site sahibinin ekledikleri bunun üstüne gelir */

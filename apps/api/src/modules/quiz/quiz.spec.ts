@@ -171,3 +171,11 @@ dbTest("yönetim: onay bekleyenler onaylanınca quiz açılır", async () => {
   await admin.review(APP, { status: "approved", ids: "pending" });
   assert.deepEqual((await quiz.playable())[0]!.open, [1, 2, 3]);
 });
+
+dbTest("toplamlar: rozet ve sıralamanın beklediği biçim; bilinmeyen oyuncu boş", async () => {
+  await play(3, 6);
+  const want = { uid: U, points: 120, played: 1, perfect: 0, last: { [APP]: { w: weekNo(), l: 3, done: true, p: 120, c: 6 } } };
+  assert.deepEqual(await quiz.totals(), [want]);
+  assert.deepEqual(await quiz.totals(U), [want]);
+  assert.deepEqual(await quiz.totals("yok"), []);
+});

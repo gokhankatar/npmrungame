@@ -1,9 +1,21 @@
 import { Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { asLevel, QUIZ_LEVELS, type QuizScoreRow } from "@npmrungame/shared/quiz";
+import { asLevel, QUIZ_LEVELS, type QuizScoreRow, type QuizSource } from "@npmrungame/shared/quiz";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { ReviewBody } from "./quiz.dto.js";
 
 const RESULT_LIMIT = 200;
+
+export type AdminQuestion = {
+  id: string;
+  text: string;
+  options: string[];
+  answer: number;
+  level: number;
+  source: QuizSource;
+  quote: string;
+  status: "pending" | "approved" | "rejected";
+  atMs: number;
+};
 
 /** Site sahibinin quiz yönetimi */
 @Injectable()
@@ -28,8 +40,19 @@ export class QuizAdminService {
     }));
   }
 
-  questions(appId: number) {
-    return this.prisma.quizQuestion.findMany({ where: { appId }, orderBy: { position: "asc" } });
+  async questions(appId: number): Promise<AdminQuestion[]> {
+    const rows = await this.prisma.quizQuestion.findMany({ where: { appId }, orderBy: { position: "asc" } });
+    return rows.map((q) => ({
+      id: q.id,
+      text: q.text,
+      options: q.options,
+      answer: q.answer,
+      level: q.level,
+      source: { title: q.sourceTitle, url: q.sourceUrl },
+      quote: q.quote,
+      status: q.status,
+      atMs: q.createdAt.getTime(),
+    }));
   }
 
   async review(appId: number, { status, ids }: ReviewBody) {

@@ -1,16 +1,21 @@
-import { Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Delete, Get, HttpCode, Inject, Param, Patch, Post, UseGuards } from "@nestjs/common";
+import { quizKind, quizMediaById } from "@npmrungame/shared/quizMedia";
 import type { z } from "zod";
 import { OwnerGuard } from "../../common/auth/owner.guard.js";
 import { ZodPipe } from "../../common/pipes/zod.pipe.js";
 import { QuizAdminService } from "./quiz-admin.service.js";
-import { appIdParam, reviewBody, visibilityBody, type ReviewBody } from "./quiz.dto.js";
+import { QuizGenerateProducer } from "./generate/quiz-generate.producer.js";
+import { appIdParam, generateBody, reviewBody, visibilityBody, type ReviewBody } from "./quiz.dto.js";
 
 const AppId = () => Param("appId", new ZodPipe(appIdParam));
 
 @Controller("admin/quiz")
 @UseGuards(OwnerGuard)
 export class QuizAdminController {
-  constructor(@Inject(QuizAdminService) private readonly quiz: QuizAdminService) {}
+  constructor(
+    @Inject(QuizAdminService) private readonly quiz: QuizAdminService,
+    @Inject(QuizGenerateProducer) private readonly producer: QuizGenerateProducer
+  ) {}
 
   @Get("games")
   games() {
@@ -30,6 +35,14 @@ export class QuizAdminController {
   @Patch("games/:appId/questions")
   review(@AppId() appId: number, @Body(new ZodPipe(reviewBody)) body: ReviewBody) {
     return this.quiz.review(appId, body);
+  }
+
+  /** Listede olmayan oyun da olabilir; film ve dizi yalnızca bilinen listeden */
+  @Post("games/:appId/generate")
+  @HttpCode(200)
+  generate(@AppId() appId: number, @Body(new ZodPipe(generateBody)) body: z.infer<typeof generateBody>) {
+    if (quizKind(appId) !== "game" && !quizMediaById(appId)) throw new BadRequestException("bad_app_id");
+    return this.producer.generateNow({ appId, ...body });
   }
 
   @Patch("games/:appId")

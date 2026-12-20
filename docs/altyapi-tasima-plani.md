@@ -107,7 +107,9 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 - [x] Postgres + Prisma, ilk migration (yerelde)
 - [x] Canlı sunucuda Postgres + api + worker (20 Aralık 2026). Dışarıya kapalı, Caddy'ye bağlı değil; veritabanı boş
 - [x] Firestore'un tam yedeği alınabiliyor (`scripts/yedek/yedekle.mts`, şifreli, Gökhan'ın bilgisayarına) ve quiz tabloları yedekten eksiksiz geri kuruldu
-- [ ] Gece yedeği otomatik: şimdilik Gökhan'ın bilgisayarına (ücretsiz). İlk veri PostgreSQL'e geçmeden onun yedeği de eklenir. Reklamdan önce bilgisayardan bağımsız ikinci bir yer
+- [x] Firebase'in gece yedeği otomatik: Gökhan'ın Windows bilgisayarında zamanlanmış görev "npmrungame gece yedegi" (03:00, bilgisayar kapalıysa açılınca), günlük `~/npmrungame-yedek/yedek.log`
+- [ ] PostgreSQL yedeği (`scripts/yedek/postgres.mts`, geri yükleme denendi) aynı göreve eklenir; ilk veri geçmeden şart
+- [ ] Reklamdan önce: bilgisayardan bağımsız ikinci yedek yeri
 
 ## Aşama 3 — Veriyi ve API'leri parça parça taşı
 
@@ -115,10 +117,13 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
 
 1. Quiz ve rozetler
    - [x] Quiz oynatma ve soru yönetimi api'de (`apps/api/src/modules/quiz`), ortak kurallar `packages/shared`; gerçek PostgreSQL ile testli. Canlıda kullanılmıyor
-   - [ ] Soru üretimi (Gemini), film ve dizi listesi
-   - [ ] Rozetler
-   - [ ] Site ↔ api köprüsü: `/api/quiz/*` adresleri aynı kalır, arkada api'ye gider; Steam saatleri, rozet ve sıralama quiz puanını api'den okur
-   - [ ] Geçiş: yedek al → kopyala → karşılaştır → canlı
+   - [x] Soru üretimi (Gemini) worker'da, BullMQ kuyruğuyla (`modules/quiz/generate`); film ve dizi listesi `packages/shared`. Aday oyun listesi sıralama verisinden geldiği için o taşınana kadar siteden gelir
+   - [x] Site ↔ api köprüsü (`apps/web/server/utils/modules/quiz/quizApi.ts`): adresler aynı, arkada api. Rozet ve sıralama quiz puanını `quizTotals.ts` üzerinden okur. Seçim `QUIZ_BACKEND` ile: `firestore` | `closed` (kısa bakım) | `api`. Eski ve yeni cevaplar girişli hesapla birebir karşılaştırıldı (221 kart, 222 oyun, 85 sonuç: 0 fark)
+   - [ ] Geçiş: yeni sürümü `firestore` ile yükle → sunucuda `internal.env` ve `api.env` oluştur, migration → `closed` → yedek → kopyala (`packages/db/src/import`) → karşılaştır → `api`. Sunucudaki `.env` dosyasında `QUIZ_BACKEND` değişir, `docker compose up -d --wait web`
+     - Geri dönüş: `firestore`. **Dikkat:** geçişten sonra çözülen quizler yalnızca PostgreSQL'de olur; geri dönülürse önce oradan alınmalı
+     - Geçiş anında yarım kalan quiz aynı sorularla baştan başlar
+   - [ ] Geçiş oturunca eski yolu sil: `quizMode.ts`, `quizPlay.ts`, `quizGenerate.ts` (`askModel` hâlâ `finaleAchievement.ts`'te kullanılıyor), `quizBank.ts`'in Firestore kısmı
+   - Rozet hesabı 3. ve 4. adımla birlikte taşınır: girdileri (saat, başarım, kütüphane, arkadaş) henüz Firestore'da
 2. Cron'lar → BullMQ (aşağıdaki tarama sıklığıyla)
 3. Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
 4. Profil, listeler, arkadaşlar, Keşfet, bildirimler

@@ -17,6 +17,10 @@ services:
     image: npmrungame-web
     environment:
       REDIS_URL: redis://redis:6379
+      API_URL: http://api:3001
+      INTERNAL_API_KEY: &internal_key yalnizca-bu-bilgisayarda-kullanilan-ic-anahtar
+      # firestore (eski) | closed (kısa bakım) | api (yeni)
+      QUIZ_BACKEND: ${QUIZ_BACKEND:-firestore}
     secrets:
       - app_env
     ports:
@@ -39,7 +43,7 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # ---- Yeni altyapı (Aşama 2). Site henüz bunlara bağlı değil; yerel ve boş veritabanı kullanır.
+  # ---- Yeni altyapı (Aşama 2). Yerel veritabanı kullanır; site yalnızca QUIZ_BACKEND=api ile bağlanır.
   postgres:
     image: postgres:17-alpine
     environment:
@@ -64,6 +68,8 @@ services:
       DATABASE_URL: postgresql://npmrungame:yerel@postgres:5432/npmrungame
       REDIS_URL: redis://redis:6379
       FIREBASE_PROJECT_ID: npmrungame-cc969
+      OWNER_UID: SKbks0jF2lfrh6GHBka5bi7j48f1
+      INTERNAL_API_KEY: *internal_key
     depends_on:
       postgres: { condition: service_healthy }
 

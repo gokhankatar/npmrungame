@@ -10,6 +10,7 @@
  *    bağlantısının `generation` sayacı değişince yeniden okunur.
  *  - Eksik veri (bir platforma ulaşılamadı) → puan yazılmaz, eskisi kalır.
  */
+import { quizPlayer } from "../quiz/quizTotals";
 import {
   combineRankSlices,
   companionLifetime,
@@ -424,7 +425,7 @@ async function computeJob(j: Job, cfg: AdminConfig): Promise<JobResult> {
   }
 
   // Quiz puanı okunamazsa tüm hesap durmasın, son bilinen değer kalsın
-  const quiz = fsGet(`quiz_players/${j.uid}`, cfg)
+  const quiz = quizPlayer(j.uid, cfg)
     .then((q) => Number(q?.points) || 0)
     .catch(() => Number(j.d.playerRankStats?.quiz) || 0);
   const settled = await Promise.allSettled(tasks.map(([, fn]) => fn()));

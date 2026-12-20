@@ -27,5 +27,11 @@ export const reviewBody = z.object(
 );
 export const visibilityBody = z.object({ hidden: z.boolean("bad_action") }, "bad_request");
 
+const name = z.string("bad_name").trim().min(1, "bad_name").max(120, "bad_name");
+const header = z.string("bad_header").max(500, "bad_header").default("");
+export const generateBody = z.object({ name, header }, "bad_request");
+export const roundBody = z.object({ targets: z.array(z.object({ appId, name, header }), "bad_targets").max(100, "bad_targets") }, "bad_request");
+
+export type RoundBody = z.infer<typeof roundBody>;
 export type AnswerBody = z.infer<typeof answerBody>;
 export type ReviewBody = z.infer<typeof reviewBody>;
