@@ -1,13 +1,13 @@
 <script setup lang="ts">
 /** Windows uygulamasının indirme sayfası. Dosya: /api/connector/download (GitHub'daki son sürüm) */
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import { useAppDownload } from "~/composables/ui/useAppDownload";
 import { desktopApp } from "~/utils/desktop/desktopApp";
 
 definePageMeta({ layout: false });
 
-const { data: latest } = await useFetch<{ version: string | null }>("/api/connector/latest", { key: "app-latest" });
-/** 1.0'dan önceki sürümler yalnızca eşitleme aracıydı, bu sayfadan verilmez */
-const released = computed(() => Number(latest.value?.version?.split(".")[0] || 0) >= 1);
+const { latest, released, started, load, start } = useAppDownload();
+await load();
 
 const FEATURES = [
   { icon: "mdi-sony-playstation", title: tt("PlayStation bir girişle bağlanır"), text: tt("Sony'nin sayfasından giriş yaparsın, kod kopyalamak gerekmez.") },
@@ -27,6 +27,7 @@ onMounted(() => {
   onPhone.value = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   inApp.value = !!desktopApp();
 });
+onBeforeUnmount(() => (started.value = false));
 </script>
 
 <template>
@@ -55,11 +56,12 @@ onMounted(() => {
           <p v-if="inApp" class="dl__state"><v-icon icon="mdi-check-circle" size="20" /> {{ tt("Uygulama zaten açık, hazırsın.") }}</p>
           <p v-else-if="!released" class="dl__state"><v-icon icon="mdi-clock-outline" size="20" /> {{ tt("Çok yakında burada.") }}</p>
           <template v-else>
-            <a class="dl__btn" href="/api/connector/download" data-track="app_download">
+            <a class="dl__btn" href="/api/connector/download" data-track="app_download" @click.prevent="start">
               <v-icon icon="mdi-microsoft-windows" size="24" />
-              {{ tt("Windows için indir") }}
+              {{ started ? tt("Yeniden indir") : tt("Windows için indir") }}
             </a>
-            <p class="dl__meta">{{ tt("Ücretsiz · Windows 10 ve 11 · Sürüm") }} {{ latest?.version }}</p>
+            <p v-if="started" class="dl__meta" role="status">{{ tt("İndirme başladı. Bitince inen dosyayı aç.") }}</p>
+            <p v-else class="dl__meta">{{ tt("Ücretsiz · Windows 10 ve 11 · Sürüm") }} {{ latest }}</p>
           </template>
           <p v-if="onPhone" class="dl__phone">{{ tt("Telefondasın: bu uygulama bilgisayar için. Telefonda siteyi tarayıcı menüsünden ana ekranına ekleyebilirsin.") }}</p>
         </div>
@@ -92,6 +94,8 @@ onMounted(() => {
           <li v-for="s in STEPS" :key="s">{{ s }}</li>
         </ol>
         <p>{{ tt("Mavi ekran, uygulamanın yayıncı imzası henüz olmadığı için çıkar. Dosyayı yalnızca bu sayfadan indir.") }}</p>
+        <h2 class="dl__old">{{ tt("Masaüstünde eski simge varsa") }}</h2>
+        <p>{{ tt("Siteyi daha önce tarayıcıdan masaüstüne eklediysen iki simge görürsün. Eskisini açıp sağ üstteki ⋮ menüsünden kaldır. Hesabın ve verilerin silinmez.") }}</p>
       </section>
     </main>
   </div>
@@ -304,6 +308,10 @@ onMounted(() => {
   font-size: 1.4rem;
   font-weight: 850;
   letter-spacing: -0.02em;
+}
+.dl__steps .dl__old {
+  margin-top: 1.8rem;
+  font-size: 1.1rem;
 }
 .dl__steps ol {
   margin: 0 0 1rem;

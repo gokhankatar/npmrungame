@@ -9,23 +9,14 @@ const CARDS = [
   { key: "rank", icon: "mdi-podium-gold" },
   { key: "friend", icon: "mdi-account-group-outline" },
 ] as const;
-const STEP_MS = 4200;
 
+/** Süreyi aktif çizginin dolma animasyonu tutar: dolunca sıradaki karta geçilir. Hareket azaltma açıksa elle gezilir */
 const at = ref(0);
-const paused = ref(false);
-let timer: ReturnType<typeof setInterval> | undefined;
-
-onMounted(() => {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  timer = setInterval(() => {
-    if (!paused.value && !document.hidden) at.value = (at.value + 1) % CARDS.length;
-  }, STEP_MS);
-});
-onBeforeUnmount(() => clearInterval(timer));
+const next = () => (at.value = (at.value + 1) % CARDS.length);
 </script>
 
 <template>
-  <div class="afc" @pointerenter="paused = true" @pointerleave="paused = false">
+  <div class="afc">
     <div class="afc__stage">
       <div v-for="(c, i) in CARDS" :key="c.key" class="afc__card" :class="{ 'afc__card--on': i === at }" :aria-hidden="i !== at">
         <span class="afc__ico" aria-hidden="true"><v-icon :icon="c.icon" size="26" /></span>
@@ -45,7 +36,9 @@ onBeforeUnmount(() => clearInterval(timer));
         :aria-label="tx(`auth.card.${c.key}.label`)"
         :aria-current="i === at"
         @click="at = i"
-      />
+      >
+        <span><i v-if="i === at" @animationend="next" /></span>
+      </button>
     </div>
   </div>
 </template>
@@ -110,26 +103,46 @@ onBeforeUnmount(() => clearInterval(timer));
 }
 .afc__dots {
   display: flex;
-  margin: 0.45rem 0 0 -0.4rem;
+  margin: 0.45rem 0 0 -0.25rem;
 }
-/* Nokta küçük, basma alanı büyük */
+/* Çizgi ince, basma alanı büyük */
 .afc__dots button {
   padding: 0.6rem 0.25rem;
   border: 0;
   background: none;
   cursor: pointer;
 }
-.afc__dots button::before {
-  content: "";
+.afc__dots span {
   display: block;
-  width: 0.5rem;
+  width: 0.6rem;
   height: 0.28rem;
+  overflow: hidden;
   border-radius: 99px;
   background: rgb(var(--ink) / 0.28);
-  transition: width 0.3s ease, background-color 0.3s ease;
+  transition: width 0.3s ease;
 }
-.afc__dots button.on::before {
-  width: 1.5rem;
+.afc__dots .on span {
+  width: 3rem;
+}
+.afc__dots i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
   background: color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  transform-origin: left;
+  animation: afc-fill 4.5s linear both;
+}
+.afc:hover .afc__dots i {
+  animation-play-state: paused;
+}
+@keyframes afc-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .afc__dots i {
+    animation: none;
+  }
 }
 </style>

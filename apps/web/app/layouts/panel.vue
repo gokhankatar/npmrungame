@@ -13,7 +13,7 @@ import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useConnectorSync } from "~/composables/platforms/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import BadgeCelebrate from "~/components/badges/BadgeCelebrate.vue";
-import { desktopApp } from "~/utils/desktop/desktopApp";
+import { isWindowsBrowser } from "~/composables/ui/useAppDownload";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/site/appVersion";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
@@ -56,7 +56,7 @@ const searchHint = ref("");
 const rail = ref(false);
 /** Windows'ta tarayıcıdan bakana uygulamayı öner; mount sonrası bilinir */
 const offerApp = ref(false);
-onMounted(() => (offerApp.value = /Windows NT/.test(navigator.userAgent) && !desktopApp()));
+onMounted(() => (offerApp.value = isWindowsBrowser()));
 /** Epic / Nintendo connector bağlıysa "Senkronizasyonlar" menüde görünür */
 const connectorSync = useConnectorSync();
 watch(

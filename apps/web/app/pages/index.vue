@@ -457,7 +457,7 @@ onMounted(async () => {
             <span>npmrungame</span>
           </NuxtLink>
           <p>
-            {{ tt("Oyun takip uygulaması — oyunlar, başarımlar, oynama süreleri ve Steam tek yerde.") }}
+            {{ tt("Steam, PlayStation, Xbox, Epic ve Nintendo oyunların, başarımların ve oynama sürelerin tek yerde.") }}
             </p>
           </div>
 

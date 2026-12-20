@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isWindowsBrowser } from "~/composables/ui/useAppDownload";
 import { desktopApp } from "~/utils/desktop/desktopApp";
 
 const { $pwa } = useNuxtApp();
@@ -8,13 +9,13 @@ const dismissedInstall = useState("pwa-install-dismissed", () => false);
 const showInstall = computed(
   () =>
     !desktopApp() &&
+    !isWindowsBrowser() &&
     !!$pwa?.showInstallPrompt &&
     !$pwa?.isPWAInstalled &&
     !dismissedInstall.value
 );
 
 const showUpdate = computed(() => !!$pwa?.needRefresh);
-const showOfflineReady = computed(() => !desktopApp() && !!$pwa?.offlineReady);
 
 function dismissInstall() {
   dismissedInstall.value = true;
@@ -27,10 +28,6 @@ async function installApp() {
 
 async function reloadApp() {
   await $pwa?.updateServiceWorker?.(true);
-}
-
-async function closeOfflineReady() {
-  await $pwa?.cancelPrompt?.();
 }
 </script>
 
@@ -85,20 +82,6 @@ async function closeOfflineReady() {
             {{ tt("Yükle") }}
           </button>
         </div>
-      </div>
-
-      <div
-        v-else-if="showOfflineReady"
-        class="pwa-bar pwa-bar--ready"
-        role="status"
-      >
-        <div class="pwa-bar__copy">
-          <strong>{{ tt("Çevrimdışı hazır") }}</strong>
-          <span>{{ tt("Temel arayüz önbelleğe alındı.") }}</span>
-        </div>
-        <button type="button" class="pwa-bar__btn" @click="closeOfflineReady">
-          {{ tt("Tamam") }}
-        </button>
       </div>
     </div>
   </ClientOnly>

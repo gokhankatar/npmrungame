@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePwaInstall } from "~/composables/ui/usePwaInstall";
+import { isWindowsBrowser, useAppDownload } from "~/composables/ui/useAppDownload";
 import { desktopApp } from "~/utils/desktop/desktopApp";
 
 /** Anasayfada kalıcı "Uygulamayı yükle" butonu — yüklenebiliyorsa doğrudan pencere, değilse adım adım anlatım */
@@ -13,32 +14,41 @@ const {
   install,
 } = usePwaInstall();
 
+/** Windows'ta kendi uygulamamız var, tarayıcı kısayolu yerine o önerilir */
+const isWindows = isWindowsBrowser();
+const { released, load, start } = useAppDownload();
 const mounted = ref(false);
 const helpOpen = ref(false);
 const busy = ref(false);
 
-onMounted(() => {
+onMounted(async () => {
+  if (isWindows) await load();
   mounted.value = true;
 });
 
-const visible = computed(() => mounted.value && !installed.value && !desktopApp());
+/** Windows'ta eski kısayoldan bakan da uygulamayı görsün */
+const visible = computed(() => mounted.value && !desktopApp() && (isWindows || !installed.value));
 
 const isMobile = computed(() => isIos || isAndroid);
-/** Windows'ta kendi uygulamamız var, tarayıcı kısayolu yerine ona yönlendir */
-const isWindows = import.meta.client && /Windows NT/.test(navigator.userAgent);
 
 /** Telefonda "Ana ekrana ekle", bilgisayarda "Masaüstüne yükle" */
 const title = computed(() =>
-  isWindows ? tt("Windows uygulamasını indir") : isMobile.value ? tt("Ana ekrana ekle") : tt("Masaüstüne yükle")
+  isWindows ? (released.value ? tt("Masaüstü uygulamamızı indir") : tt("Masaüstü uygulamamız geliyor")) : isMobile.value ? tt("Ana ekrana ekle") : tt("Masaüstüne yükle")
 );
 const hint = computed(() => {
+  if (isWindows) return released.value ? tt("Ücretsiz · Windows için") : tt("Windows için hazırlanıyor");
   if (isIos) return tt("Paylaş menüsünden · uygulama gibi açılır");
   if (isAndroid) return tt("Ücretsiz · uygulama gibi açılır");
   return tt("Ücretsiz · ayrı pencerede açılır");
 });
 
 async function onClick() {
-  if (isWindows) return void navigateTo("/indir");
+  if (isWindows) {
+    // Önce kurulum adımları açılsın, indirme onun üstünde başlasın
+    await navigateTo("/indir");
+    if (released.value) start();
+    return;
+  }
   if (busy.value) return;
   if (canPrompt.value) {
     busy.value = true;
@@ -105,6 +115,7 @@ const steps = computed<Step[]>(() => {
         <strong>{{ title }}</strong>
         <small>{{ hint }}</small>
       </span>
+      <span v-if="isWindows" class="pib__new">{{ released ? tt("Yeni") : tt("Yakında") }}</span>
     </button>
 
     <v-dialog v-model="helpOpen" max-width="440">
@@ -193,6 +204,49 @@ const steps = computed<Step[]>(() => {
   background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)), color-mix(in srgb, #059669 var(--gk), var(--gb)));
   color: color-mix(in srgb, #04150e var(--gk), #fff);
   flex-shrink: 0;
+}
+
+.pib__new {
+  position: relative;
+  overflow: hidden;
+  margin-left: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  background: color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  color: color-mix(in srgb, #04150e var(--gk), #fff);
+  font-size: 0.74rem;
+  font-weight: 850;
+  white-space: nowrap;
+  animation: pib-pulse 2.4s ease-out infinite;
+}
+
+/* Üstünden geçen ışık */
+.pib__new::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.65) 50%, transparent 65%);
+  animation: pib-shine 2.4s ease-in-out infinite;
+}
+
+@keyframes pib-pulse {
+  from {
+    box-shadow: 0 0 0 0 color-mix(in srgb, rgb(52 211 153 / 0.55) var(--gk), rgb(37 99 235 / 0.5));
+  }
+  60%,
+  to {
+    box-shadow: 0 0 0 0.6rem transparent;
+  }
+}
+
+@keyframes pib-shine {
+  from {
+    transform: translateX(-100%);
+  }
+  55%,
+  to {
+    transform: translateX(100%);
+  }
 }
 
 .pib__copy {
@@ -299,8 +353,13 @@ const steps = computed<Step[]>(() => {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .pib {
+  .pib,
+  .pib__new,
+  .pib__new::after {
     animation: none;
+  }
+  .pib__new::after {
+    display: none;
   }
 }
 </style>
