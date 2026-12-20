@@ -12,7 +12,7 @@ const START_PATH = "/dashboard";
 const SPLASH_MIN_MS = 1600;
 const SPLASH_MAX_MS = 15_000;
 
-function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair, onOpenSync, onUnread, onShow }) {
+function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair, onOpenSync, onUnread, onShow, onEpicConnect }) {
   let win = null;
   let splash = null;
   /** Güncelleme sürerken sayfa yüklenmesi ekranı kapatmasın */
@@ -150,6 +150,15 @@ function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair,
   });
   ipcMain.on("site:unread", (e, n) => fromSite(e) && onUnread(Math.max(0, Math.min(999, n | 0))));
   ipcMain.on("site:open-sync", (e) => fromSite(e) && onOpenSync());
+  /** Epic'i siteden tek adımda bağlama: her adım "epic-step" ile sayfaya yazılır */
+  ipcMain.handle("site:epic-connect", async (e, req) => {
+    if (!fromSite(e) || !onEpicConnect) return false;
+    const wc = e.sender;
+    void onEpicConnect({ code: String((req && req.code) || "") }, (s) => {
+      if (!wc.isDestroyed()) wc.send("epic-step", s);
+    });
+    return true;
+  });
 
   return {
     create,

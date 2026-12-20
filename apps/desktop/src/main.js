@@ -197,6 +197,7 @@ function initCore() {
     store,
     onProgress: (p) => {
       view.progress = p;
+      if (progressTap) progressTap(p);
       push();
     },
   });
@@ -457,63 +458,128 @@ async function confirmPair() {
   if (!view.error && isActiveLoggedIn()) await runSync(pairedPlatform);
 }
 
-async function epicLogin() {
+/**
+ * Epic giriş penceresi: yönlendirmedeki kodu döner; pencere kapatılırsa null.
+ * Her girişte ayrı, sonra silinen bir oturum kullanılır (çerez kalmaz).
+ */
+function openEpicLogin() {
   if (loginWin && !loginWin.isDestroyed()) {
     loginWin.focus();
-    return;
+    return Promise.resolve(undefined);
   }
-  view.error = "";
   const partition = `epic-login-${Date.now()}`;
   const ses = session.fromPartition(partition);
+  const parent = (site && site.window()) || win;
   loginWin = new BrowserWindow({
     width: 520,
     height: 760,
-    parent: win && !win.isDestroyed() ? win : undefined,
+    parent: parent && !parent.isDestroyed() ? parent : undefined,
     modal: false,
     title: "Epic Games girişi",
     autoHideMenuBar: true,
     webPreferences: { partition, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
-  loginWin.removeMenu();
-  loginWin.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https:\/\//.test(url)) loginWin.loadURL(url);
+  const lw = loginWin;
+  lw.removeMenu();
+  lw.webContents.setWindowOpenHandler(({ url }) => {
+    if (/^https:\/\//.test(url)) lw.loadURL(url);
     return { action: "deny" };
   });
-
-  let handled = false;
-  const check = async (url) => {
-    if (handled || !/^https:\/\/www\.epicgames\.com\/id\/api\/redirect/.test(url)) return;
-    handled = true;
-    try {
-      const text = await loginWin.webContents.executeJavaScript("document.body && document.body.innerText");
-      const code = extractAuthCode(text);
-      loginWin.close();
-      if (!code) throw new Error("Epic kodu alınamadı. Tekrar dene.");
-      view.busy = true;
-      view.message = "Epic girişi doğrulanıyor…";
-      await push();
-      await core.loginWithCode(code);
-      await core.setActive("epic").catch(() => {});
-      view.epicLoggedIn = true;
-      view.message = "Epic girişi tamam. İlk senkron başlıyor…";
-      view.busy = false;
-      await push();
-      await runSync("epic");
-    } catch (e) {
-      view.error = String((e && e.message) || e);
-      view.busy = false;
-      await push();
-    }
-  };
-  loginWin.webContents.on("did-navigate", (_e, url) => void check(url));
-  loginWin.webContents.on("did-redirect-navigation", (_e, url) => void check(url));
-  loginWin.webContents.on("did-finish-load", () => void check(loginWin.webContents.getURL()));
-  loginWin.on("closed", async () => {
-    loginWin = null;
-    await ses.clearStorageData().catch(() => {});
-    await ses.clearCache().catch(() => {});
+  return new Promise((resolve, reject) => {
+    let handled = false;
+    const check = async (url) => {
+      if (handled || !/^https:\/\/www\.epicgames\.com\/id\/api\/redirect/.test(url)) return;
+      handled = true;
+      try {
+        const text = await lw.webContents.executeJavaScript("document.body && document.body.innerText");
+        const code = extractAuthCode(text);
+        lw.close();
+        if (!code) reject(new Error("Epic kodu alınamadı. Tekrar dene."));
+        else resolve(code);
+      } catch (e) {
+        reject(e);
+      }
+    };
+    lw.webContents.on("did-navigate", (_e, url) => void check(url));
+    lw.webContents.on("did-redirect-navigation", (_e, url) => void check(url));
+    lw.webContents.on("did-finish-load", () => void check(lw.webContents.getURL()));
+    lw.on("closed", async () => {
+      loginWin = null;
+      if (!handled) resolve(null);
+      await ses.clearStorageData().catch(() => {});
+      await ses.clearCache().catch(() => {});
+    });
+    lw.loadURL(EPIC_LOGIN_URL).catch(() => {});
   });
-  await loginWin.loadURL(EPIC_LOGIN_URL);
+}
+
+async function epicLogin() {
+  view.error = "";
+  try {
+    const code = await openEpicLogin();
+    if (!code) return;
+    view.busy = true;
+    view.message = "Epic girişi doğrulanıyor…";
+    await push();
+    await core.loginWithCode(code);
+    await core.setActive("epic").catch(() => {});
+    view.epicLoggedIn = true;
+    view.message = "Epic girişi tamam. İlk senkron başlıyor…";
+    view.busy = false;
+    await push();
+    await runSync("epic");
+  } catch (e) {
+    view.error = String((e && e.message) || e);
+    view.busy = false;
+    await push();
+  }
+}
+
+/** Senkron sırasındaki ilerleme siteye de akar (Epic'i siteden bağlarken) */
+let progressTap = null;
+
+/**
+ * Siteden tek adımda Epic bağlama: eşleştir → (gerekirse) Epic girişi → doğrula → oyunları oku → gönder.
+ * Her adım emit ile sitedeki listeye yazılır; hata hangi adımda olduysa orada gösterilir.
+ */
+async function epicConnect({ code }, emit) {
+  let at = "pair";
+  const step = (name, extra = {}) => {
+    if (name !== "error" && name !== "done") at = name;
+    try {
+      emit({ step: name, ...extra });
+    } catch {}
+  };
+  if (view.busy) return step("error", { at, error: "Uygulama şu an başka bir senkron yapıyor, birazdan tekrar dene." });
+  try {
+    step("pair");
+    if (!/^[\w-]{6,80}$/.test(String(code || ""))) throw new Error("Eşleştirme kodu geçersiz.");
+    await core.pair(SITE_ORIGIN, String(code), require("node:os").hostname());
+    pendingPair = null;
+    applyAutoStart(true);
+    await refreshLogin();
+    if (view.hasLegendary === false) throw new Error("Epic bileşeni bulunamadı. Uygulamayı yeniden kur.");
+    if (!(await core.isEpicLoggedIn())) {
+      step("login");
+      const authCode = await openEpicLogin();
+      if (authCode === undefined) throw new Error("Epic giriş penceresi zaten açık.");
+      if (!authCode) throw new Error("Giriş penceresi kapatıldı.");
+      step("verify");
+      await core.loginWithCode(authCode);
+    }
+    await core.setActive("epic").catch(() => {});
+    view.epicLoggedIn = true;
+    step("sync", { progress: { phase: "library" } });
+    progressTap = (p) => step("sync", { progress: p });
+    const r = await runSync("epic");
+    if (!r || !r.ok) throw new Error((r && (r.error || r.reason)) || "Senkron başarısız.");
+    step("done", { count: r.count || 0 });
+  } catch (e) {
+    step("error", { at, error: String((e && e.message) || e).slice(0, 300) });
+  } finally {
+    progressTap = null;
+    await push();
+  }
 }
 
 /** Nintendo Account PKCE — redirect npf…://auth#… yakalanır */
@@ -700,6 +766,7 @@ if (!app.requestSingleInstanceLock()) {
       boundsFile: path.join(app.getPath("userData"), "window.json"),
       isQuitting: () => quitting,
       onPair: (link) => void pairFromSite(link),
+      onEpicConnect: (req, emit) => epicConnect(req, emit),
       onOpenSync: showWindow,
       onUnread: showUnread,
       onShow: () => showUnread(unread),

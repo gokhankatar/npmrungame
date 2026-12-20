@@ -24,5 +24,12 @@ if (location.origin === arg("site-origin")) {
     },
     setUnread: (n) => ipcRenderer.send("site:unread", Number(n) || 0),
     openSync: () => ipcRenderer.send("site:open-sync"),
+    /** Epic'i tek adımda bağla (1.0.2+): adımlar onEpicStep ile gelir */
+    epicConnect: (code) => ipcRenderer.invoke("site:epic-connect", { code: String(code) }),
+    onEpicStep: (cb) => {
+      const fn = (_e, s) => cb(s);
+      ipcRenderer.on("epic-step", fn);
+      return () => ipcRenderer.off("epic-step", fn);
+    },
   });
 }
