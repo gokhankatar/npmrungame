@@ -4,6 +4,7 @@
  */
 import { readGameList } from "./gameLists";
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
+import type { FinishProgress } from "~/utils/social/finishProgress";
 import type { FriendPlatform } from "~/utils/social/friendStatus";
 import { PRIVATE_PLATFORMS, type PlayerPlatform, type PlayerPlatformGame, type PlayerShowcaseGame } from "~/utils/platforms/playerPlatform";
 import { cached } from "../../infra/cache";
@@ -136,18 +137,39 @@ export async function finishedHours(me: string, uid: string): Promise<Record<str
   return data;
 }
 
-type Artwork = { image_id?: string; width?: number; height?: number; artwork_type?: number; alpha_channel?: boolean };
-type ArtGame = { id: number; cover?: { image_id?: string }; artworks?: Artwork[]; parent_game?: { artworks?: Artwork[] }; version_parent?: { artworks?: Artwork[] } };
+/** Oyun adına göre alınan / toplam başarım (Steam, PlayStation, Xbox). Birden çok platformda varsa en yüksek oran */
+export async function gameAchievements(uid: string): Promise<(name: string) => FinishProgress | null> {
+  const d = await getUser(uid);
+  if (!d || !resolveDiscoverPrivacy(d).showPlatforms) return () => null;
+  const all = await Promise.all((["steam", "psn", "xbox"] as const).map((p) => summary(uid, d, p).then((r) => ({ p, list: r.list || [] })).catch(() => null)));
+  const best = new Map<string, FinishProgress>();
+  for (const s of all) {
+    for (const g of s?.list || []) {
+      if (!g.total || g.got <= 0) continue;
+      const row = { got: Math.min(g.got, g.total), total: g.total, platform: s!.p };
+      for (const n of new Set([normName(g.name), `~${looseName(g.name)}`])) {
+        const cur = best.get(n);
+        if (n.length > 2 && (!cur || row.got / row.total > cur.got / cur.total)) best.set(n, row);
+      }
+    }
+  }
+  return (name) => best.get(normName(name)) || best.get(`~${looseName(name)}`) || null;
+}
 
-/** Panel görseli: yazısız geniş arka plan; yoksa diğer geniş görseller, o da yoksa kapak */
-function pickArt(g: ArtGame) {
+type Artwork = { image_id?: string; width?: number; height?: number; artwork_type?: number; alpha_channel?: boolean };
+export type ArtGame = { id: number; cover?: { image_id?: string }; artworks?: Artwork[]; parent_game?: { artworks?: Artwork[] }; version_parent?: { artworks?: Artwork[] } };
+
+/** Yazısız geniş arka plan; yoksa diğer geniş görseller */
+export function wideArtwork(g: ArtGame): string | undefined {
   const wide = (list: Artwork[] | undefined) =>
     (list || [])
       // 1: konsept çizimi (çoğu düz beyaz zemin)
       .filter((r) => r.image_id && r.artwork_type !== 1 && !r.alpha_channel && (r.width || 0) >= 1000 && (r.width || 0) / (r.height || 1) >= 1.4)
       .sort((a, b) => Number(b.artwork_type === 2) - Number(a.artwork_type === 2) || (b.width || 0) - (a.width || 0))[0]?.image_id;
-  return igdbImageUrl(wide(g.artworks) || wide(g.parent_game?.artworks) || wide(g.version_parent?.artworks) || g.cover?.image_id, "1080p");
+  return wide(g.artworks) || wide(g.parent_game?.artworks) || wide(g.version_parent?.artworks);
 }
+/** Panel görseli: geniş görsel yoksa kapak */
+const pickArt = (g: ArtGame) => igdbImageUrl(wideArtwork(g) || g.cover?.image_id, "1080p");
 
 const SHOWCASE = 5;
 /** Profil bannerı: her platformdan en çok oynadığı hikâyeli oyun, kalan yerlere süreye göre sıradakiler. Online / süresiz oyunlar (CS2, Dota 2, FIFA…) girmez. */

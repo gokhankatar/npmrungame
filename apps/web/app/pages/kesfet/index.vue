@@ -14,6 +14,7 @@ import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton
 import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
 import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
 import DiscoverActivities from "~/components/discover/DiscoverActivities.vue";
+import DiscoverFinishes from "~/components/discover/DiscoverFinishes.vue";
 import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";
 import {
   DISCOVER_FEED_PREVIEW,
@@ -43,7 +44,7 @@ const {
   feed,
   liveNow,
   friendRequestsIn,
-  achievements,
+  finishes,
   canModerate,
   loadDiscover,
   sendFriendRequest,
@@ -990,70 +991,11 @@ async function onModAction(
           <div class="disc__section-head">
             <h2 id="disc-ach" class="disc__h2">
               <v-icon icon="mdi-flag-checkered" size="22" />
-              {{ tt("Son bitirilen oyunlar") }}
+              {{ tt("Jeneriği görenler") }}
             </h2>
+            <p class="disc__section-lead">{{ tt("Son bitirilen oyunlar, en çok başarım toplayan önde. Kartın üstünde biraz bekle, oyun canlansın.") }}</p>
           </div>
-          <div v-if="achievements.length" class="disc__ach-grid">
-            <article
-              v-for="(a, i) in achievements"
-              :key="a.id"
-              class="disc__ach-card"
-              :data-kind="a.kind"
-              :style="{ '--i': i }"
-            >
-              <div class="disc__ach-banner k-dark">
-                <img
-                  v-if="
-                    !coverExhausted(`ach:${a.id}`, a) &&
-                    coverSrc(`ach:${a.id}`, a)
-                  "
-                  class="disc__banner-img"
-                  :src="coverSrc(`ach:${a.id}`, a)"
-                  alt=""
-                  loading="lazy"
-                  @error="onCoverError(`ach:${a.id}`, a)"
-                />
-                <div
-                  v-else-if="a.kind === 'psn_level'"
-                  class="disc__ach-fallback"
-                  aria-hidden="true"
-                >
-                  <v-icon icon="mdi-sony-playstation" class="disc__ach-fallback-ico" />
-                </div>
-                <div class="disc__ach-veil" />
-                <span class="disc__ach-badge">
-                  <v-icon
-                    :icon="
-                      a.kind === 'psn_level'
-                        ? 'mdi-sony-playstation'
-                        : 'mdi-trophy'
-                    "
-                    size="14"
-                  />
-                  {{ a.kind === "psn_level" ? tt("Başarım") : tt("Bitirme") }}
-                </span>
-                <div class="disc__ach-body">
-                  <div class="disc__feed-who">
-                    <DiscoverAvatar :src="a.photoURL" :name="a.displayName" class="disc__av disc__av--sm" />
-                    <strong>{{ a.displayName }}</strong>
-                  </div>
-                  <p class="disc__ach-social">
-                    <template v-if="a.kind === 'psn_level'">
-                      {{ tt("Bu oyuncu") }}
-                      <em>{{ a.title }}</em>
-                    </template>
-                    <template v-else>
-                      {{ tt("Bu oyuncu") }} <em>{{ a.subtitle.toLowerCase() }}</em>
-                    </template>
-                  </p>
-                  <h3 v-if="a.kind === 'completed'">{{ a.title }}</h3>
-                  <p v-if="a.kind === 'psn_level'" class="disc__ach-sub">
-                    {{ a.subtitle }}
-                  </p>
-                </div>
-              </div>
-            </article>
-          </div>
+          <DiscoverFinishes v-if="finishes.length" :items="finishes" />
           <div v-else class="disc__empty-card">
             <v-icon icon="mdi-trophy-outline" size="36" />
             <strong>{{ tt("Başarım henüz yok") }}</strong>
@@ -2469,159 +2411,6 @@ async function onModAction(
   border-color: rgba(251, 191, 36, 0.45);
   color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   background: rgba(251, 191, 36, 0.14);
-}
-
-.disc__ach-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.9rem;
-}
-
-@media (max-width: 980px) {
-  .disc__ach-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-
-@media (max-width: 560px) {
-  .disc__ach-grid {
-    grid-template-columns: 1fr;
-  }
-}
-
-.disc__ach-card {
-  border-radius: 1.2rem;
-  overflow: hidden;
-  border: 1px solid rgba(251, 191, 36, 0.22);
-  background: color-mix(in srgb, #0a1018 var(--dk), #fff);
-  transition:
-    transform 0.15s ease,
-    border-color 0.15s ease;
-  animation: disc-rise 0.45s ease both;
-  animation-delay: calc(var(--i, 0) * 0.04s);
-}
-
-.disc__ach-card:hover {
-  transform: translateY(-2px);
-  border-color: rgba(251, 191, 36, 0.45);
-}
-
-.disc__ach-card[data-kind="psn_level"] {
-  border-color: rgba(96, 165, 250, 0.28);
-}
-
-/* Kupa oyunu görseli yoksa: PlayStation temalı arka plan */
-.disc__ach-fallback {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background:
-    radial-gradient(120% 90% at 85% 10%, rgba(37, 99, 235, 0.55), transparent 60%),
-    radial-gradient(80% 70% at 0% 100%, rgba(14, 165, 233, 0.25), transparent 65%),
-    linear-gradient(135deg, color-mix(in srgb, #0b1a3a var(--dk), #fff) 0%, color-mix(in srgb, #0a1226 var(--dk), #fff) 55%, color-mix(in srgb, #070c18 var(--dk), #fff) 100%);
-}
-.disc__ach-fallback-ico {
-  position: absolute;
-  right: -0.6rem;
-  top: 50%;
-  transform: translateY(-58%) rotate(-12deg);
-  font-size: 8.5rem !important;
-  color: color-mix(in oklab, rgba(147, 197, 253, 0.14) var(--tk), rgb(11 18 32 / 0.34));
-}
-
-.disc__ach-banner {
-  position: relative;
-  min-height: 11rem;
-  padding: 0.95rem 1rem 1.05rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  overflow: hidden;
-  background:
-    radial-gradient(70% 70% at 90% 0%, rgba(251, 191, 36, 0.2), transparent 55%),
-    linear-gradient(160deg, color-mix(in srgb, #1a1520 var(--dk), #fff), color-mix(in srgb, #0a1018 var(--dk), #fff));
-}
-
-.disc__ach-veil {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgba(4, 7, 13, 0.2) 0%,
-    rgba(4, 7, 13, 0.78) 55%,
-    #04070d 100%
-  );
-  pointer-events: none;
-}
-
-.disc__ach-badge {
-  position: absolute;
-  top: 0.75rem;
-  right: 0.75rem;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 999px;
-  font-size: 0.65rem;
-  font-weight: 850;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
-  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
-  border: 1px solid rgba(251, 191, 36, 0.4);
-  background: color-mix(in srgb, rgba(4, 7, 13, 0.55) var(--dk), rgb(255 255 255 / 0.55));
-}
-
-.disc__ach-card[data-kind="psn_level"] .disc__ach-badge {
-  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
-  border-color: rgba(96, 165, 250, 0.4);
-}
-
-.disc__ach-body {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  gap: 0.3rem;
-}
-
-.disc__ach-social {
-  margin: 0;
-  font-size: 0.86rem;
-  font-weight: 650;
-  line-height: 1.35;
-  color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98));
-}
-
-.disc__ach-social em {
-  font-style: normal;
-  font-weight: 850;
-  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
-}
-
-.disc__ach-card[data-kind="psn_level"] .disc__ach-social em {
-  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
-}
-
-.disc__ach-body h3 {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.2;
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.disc__ach-sub,
-.disc__ach-body > p:not(.disc__ach-social) {
-  margin: 0;
-  font-size: 0.8rem;
-  font-weight: 700;
-  color: color-mix(in oklab, rgba(232, 238, 247, 0.62) var(--tn), rgb(11 18 32 / 0.82));
 }
 
 .disc__grid {

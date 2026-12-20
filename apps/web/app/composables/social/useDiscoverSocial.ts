@@ -18,6 +18,7 @@ import {
 } from "~/composables/data/handleData";
 import { canAccessAdminArea } from "~/utils/admin/userRoles";
 import type { DiscoverModSettings } from "~/utils/admin/managerOps";
+import type { FinishCard } from "~/utils/social/finishProgress";
 import { type LivePresencePlatform } from "~/utils/social/livePresence";
 import { type LibraryValueParts } from "~/utils/platforms/libraryValuePublic";
 import {
@@ -199,32 +200,6 @@ function feedTypeRank(type: DiscoverFeedItem["type"]) {
   return 9;
 }
 
-/** Keşfet başarımlar panosu — bitirme + PSN kupa seviyesi */
-export type DiscoverAchievement = {
-  id: string;
-  kind: "completed" | "psn_level";
-  uid: string;
-  displayName: string;
-  photoURL: string | null;
-  title: string;
-  subtitle: string;
-  cover: string | null;
-  coverCandidates: string[];
-  level: number | null;
-  total: number | null;
-};
-
-function psnTrophyTotalFrom(raw: unknown): number | null {
-  if (!raw || typeof raw !== "object") return null;
-  const t = raw as Record<string, unknown>;
-  const sum =
-    Number(t.bronze || 0) +
-    Number(t.silver || 0) +
-    Number(t.gold || 0) +
-    Number(t.platinum || 0);
-  return Number.isFinite(sum) && sum > 0 ? sum : null;
-}
-
 type SocialDoc = {
   status?: string;
   initiatedBy?: string;
@@ -297,65 +272,13 @@ export function useDiscoverSocial() {
     players.value.filter((p) => p.friendStatus === "pending_in")
   );
 
-  const achievements = computed(() => {
-    const out: DiscoverAchievement[] = [];
-    for (const p of players.value) {
-      if (p.psnTrophyLevel || p.psnTrophyTotal) {
-        const total = p.psnTrophyTotal;
-        const g0 = p.completedGames[0];
-        // Arka plan: PlayStation'da alınan son kupanın oyunu; yoksa son bitirilen oyun
-        const lastPsn = [p.lastAchievement, ...(p.recentAchievements || [])].find(
-          (a) => a?.platform === "psn" && !!a.gameIcon
-        );
-        const psnCover = lastPsn?.gameIcon || p.psnLastGame?.icon || null;
-        out.push({
-          id: `psn-${p.uid}`,
-          kind: "psn_level",
-          uid: p.uid,
-          displayName: p.displayName,
-          photoURL: p.photoURL,
-          title: total
-            ? tt(`{0} kez başarım aldı`, [total])
-            : tt(`PSN seviye {0}`, [p.psnTrophyLevel]),
-          subtitle: [
-            p.psnTrophyLevel ? tt(`PlayStation · seviye {0}`, [p.psnTrophyLevel]) : p.psnOnlineId || tt("PlayStation kupaları"),
-            (lastPsn?.gameName || p.psnLastGame?.name)
-              ? tt(`Son kupa: {0}`, [lastPsn?.gameName || p.psnLastGame?.name])
-              : "",
-          ]
-            .filter(Boolean)
-            .join(" · "),
-          cover: psnCover || g0?.cover || null,
-          coverCandidates: psnCover
-            ? [psnCover, ...(g0?.coverCandidates || [])]
-            : g0?.coverCandidates || [],
-          level: p.psnTrophyLevel,
-          total,
-        });
-      }
-      for (const g of p.completedGames.slice(0, 2)) {
-        out.push({
-          id: `ach-${p.uid}-${g.id}`,
-          kind: "completed",
-          uid: p.uid,
-          displayName: p.displayName,
-          photoURL: p.photoURL,
-          title: g.name,
-          subtitle: tt("Bu oyunu bitirdi"),
-          cover: g.cover,
-          coverCandidates: g.coverCandidates || [],
-          level: null,
-          total: null,
-        });
-      }
-    }
-    return out
-      .sort((a, b) => {
-        if (a.kind !== b.kind) return a.kind === "psn_level" ? -1 : 1;
-        return (b.total || b.level || 0) - (a.total || a.level || 0);
-      })
-      .slice(0, 12);
-  });
+  /** "Jeneriği görenler": sunucuda hazırlanır, herkese aynı */
+  const finishes = ref<FinishCard[]>([]);
+  async function loadFinishes() {
+    const r = await $fetch<{ cards: FinishCard[] }>("/api/discover/finishes").catch(() => null);
+    /* Önbellekte eski sürümün cevabı kalmış olabilir */
+    if (Array.isArray(r?.cards)) finishes.value = r.cards;
+  }
 
   const completedCount = computed(
     () => feed.value.filter((f) => f.type === "completed").length
@@ -468,6 +391,7 @@ export function useDiscoverSocial() {
       const uid = await waitForAuth();
       meUid.value = uid;
 
+      void loadFinishes();
       const [home, socialMap] = await Promise.all([
         $fetch<{
           success?: boolean;
@@ -714,7 +638,7 @@ export function useDiscoverSocial() {
     feed,
     liveNow,
     friendRequestsIn,
-    achievements,
+    finishes,
     completedCount,
     modSettings,
     canModerate,

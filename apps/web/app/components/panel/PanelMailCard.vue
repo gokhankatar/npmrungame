@@ -1,4 +1,6 @@
 <script setup lang="ts">
+const WARM = "color-mix(in oklab, #fdba74 var(--ck), #b45309)";
+const RED = "color-mix(in oklab, #fca5a5 var(--ck), #b42318)";
 /** Masaüstü uygulaması duyurusu: kendine deneme ya da bütün üyelere. Gönderimi sunucu yapar, sayfa kapansa da sürer. */
 type Status = {
   status: "idle" | "running" | "paused" | "done";
@@ -79,9 +81,9 @@ onBeforeUnmount(() => clearInterval(timer));
       <p v-if="note" class="amail__note" :class="{ 'amail__note--bad': !note.ok }" role="status">{{ note.text }}</p>
     </div>
     <div class="amail__btns">
-      <v-btn variant="tonal" color="#6ee7b7" :loading="busy === 'test'" :disabled="!!busy" @click="act('test')">Kendime deneme gönder</v-btn>
-      <v-btn v-if="running" variant="tonal" color="#fca5a5" :loading="busy === 'stop'" :disabled="!!busy" @click="act('stop')">Durdur</v-btn>
-      <v-btn v-else variant="tonal" color="#fdba74" :loading="busy === 'start'" :disabled="!!busy || !s?.released || !people" @click="ask = true">
+      <v-btn variant="tonal" color="var(--panel-accent)" :loading="busy === 'test'" :disabled="!!busy" @click="act('test')">Kendime deneme gönder</v-btn>
+      <v-btn v-if="running" variant="tonal" :color="RED" :loading="busy === 'stop'" :disabled="!!busy" @click="act('stop')">Durdur</v-btn>
+      <v-btn v-else variant="tonal" :color="WARM" :loading="busy === 'start'" :disabled="!!busy || !s?.released || !people" @click="ask = true">
         {{ s?.sent && people ? "Kalanlara gönder" : "Tüm üyelere gönder" }}
       </v-btn>
     </div>
@@ -92,7 +94,7 @@ onBeforeUnmount(() => clearInterval(timer));
         <p>Giden posta geri alınamaz. Önce kendine deneme gönderip baktığından emin ol.<template v-if="people > (s?.daily || 0)"> Günde {{ s?.daily }} kişiye gider, kalanı ertesi gün kendiliğinden sürer.</template></p>
         <div>
           <v-btn variant="text" @click="ask = false">Vazgeç</v-btn>
-          <v-btn variant="tonal" color="#fdba74" @click="act('start')">{{ people }} üyeye gönder</v-btn>
+          <v-btn variant="tonal" :color="WARM" @click="act('start')">{{ people }} üyeye gönder</v-btn>
         </div>
       </div>
     </v-dialog>
@@ -100,20 +102,20 @@ onBeforeUnmount(() => clearInterval(timer));
 </template>
 
 <style scoped>
-.amail { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem 1.15rem; border: 1px solid rgb(110 231 183 / 0.28); border-radius: 16px; background: rgb(0 0 0 / 0.35); color: #e8eef7; }
-.amail__icon { display: grid; flex: none; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 0.85rem; background: rgb(110 231 183 / 0.14); color: #6ee7b7; }
+.amail { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem; padding: 1rem 1.15rem; border: 1px solid var(--panel-card-border); border-radius: 16px; background: var(--panel-card); color: var(--panel-text); box-shadow: var(--panel-card-shadow); }
+.amail__icon { display: grid; flex: none; place-items: center; width: 2.9rem; height: 2.9rem; border-radius: 0.85rem; background: var(--panel-icon-bg); color: var(--panel-accent); }
 .amail__text { flex: 1 1 16rem; min-width: 0; }
 .amail h2 { margin: 0 0 0.15rem; font-size: 1.02rem; font-weight: 800; }
-.amail p { margin: 0; color: #b6c2d3; font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere; }
+.amail p { margin: 0; color: var(--panel-muted); font-size: 0.88rem; line-height: 1.5; overflow-wrap: anywhere; }
 .amail__bar { display: block; overflow: hidden; height: 6px; margin: 0.5rem 0 0; border-radius: 9px; background: rgb(148 163 184 / 0.22); }
-.amail__bar u { display: block; height: 100%; border-radius: inherit; background: #6ee7b7; transition: width 0.4s ease; }
-.amail .amail__note { margin-top: 0.35rem; color: #6ee7b7; font-weight: 600; }
-.amail .amail__note--bad { color: #fca5a5; }
+.amail__bar u { display: block; height: 100%; border-radius: inherit; background: var(--panel-accent); transition: width 0.4s ease; }
+.amail .amail__note { margin-top: 0.35rem; color: var(--panel-accent); font-weight: 600; }
+.amail .amail__note--bad { color: color-mix(in oklab, #fca5a5 var(--ck), #b42318); }
 .amail__btns { display: flex; flex-wrap: wrap; gap: 0.6rem; }
 .amail__btns .v-btn, .amail__ask .v-btn { min-height: 2.75rem; border-radius: 0.8rem; font-weight: 700; letter-spacing: 0; text-transform: none; }
-.amail__ask { padding: 1.4rem; border: 1px solid rgb(148 163 184 / 0.25); border-radius: 18px; background: #101726; color: #e8eef7; }
+.amail__ask { padding: 1.4rem; border: 1px solid rgb(148 163 184 / 0.25); border-radius: 18px; background: var(--panel-card); color: var(--panel-text); }
 .amail__ask h3 { margin: 0 0 0.5rem; font-size: 1.15rem; font-weight: 800; }
-.amail__ask p { margin: 0 0 1.2rem; color: #b6c2d3; font-size: 0.92rem; line-height: 1.55; }
+.amail__ask p { margin: 0 0 1.2rem; color: var(--panel-muted); font-size: 0.92rem; line-height: 1.55; }
 .amail__ask > div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; }
 @media (max-width: 600px) { .amail__btns, .amail__btns .v-btn { width: 100%; } }
 </style>

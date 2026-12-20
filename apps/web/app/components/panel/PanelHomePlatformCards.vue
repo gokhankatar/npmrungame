@@ -796,6 +796,35 @@ async function loadXboxLib() {
 
 /* ── Epic Games (companion senkronu) ── */
 const epicImp = usePlatformImport("epic");
+const nintendoImp = usePlatformImport("nintendo");
+/** Epic / Nintendo bağlı mı, veri gelene kadar bilinsin ki kartı iskelet olarak baştan dursun: önce bu tarayıcıda hatırlanan, sonra bağlantı kaydı */
+type LocalPlat = "epic" | "nintendo";
+const localPlats = ref<LocalPlat[]>([]);
+const epicBooted = ref(false);
+const nintendoBooted = ref(false);
+const localKey = (uid: string) => `npmrungame.home.localPlats.${uid}`;
+async function guessLocalPlats(uid: string) {
+  epicBooted.value = nintendoBooted.value = false;
+  let saved: string | null = null;
+  try {
+    saved = localStorage.getItem(localKey(uid));
+  } catch {
+    /* depolama kapalı */
+  }
+  localPlats.value = (["epic", "nintendo"] as const).filter((p) => saved?.split(",").includes(p));
+  if (saved !== null) return;
+  const r = await $fetch<{ platforms: LocalPlat[] }>("/api/players/platform", { query: { uid } }).catch(() => null);
+  if (r && uid === epicImp.uid.value) localPlats.value = r.platforms;
+}
+function rememberLocalPlats(uid: string) {
+  if (!epicBooted.value || !nintendoBooted.value || epicImp.error.value || nintendoImp.error.value || uid !== epicImp.uid.value) return;
+  const on = [epicImp.games.value.length && "epic", nintendoImp.games.value.length && "nintendo"].filter(Boolean);
+  try {
+    localStorage.setItem(localKey(uid), on.join(","));
+  } catch {
+    /* depolama kapalı */
+  }
+}
 const epicLoading = ref(false);
 const epicHours = ref(0);
 const epicValue = ref<{
@@ -812,7 +841,7 @@ const epicValue = ref<{
   usdTryRate: null,
 });
 
-const showEpicCard = computed(() => epicImp.games.value.length > 0);
+const showEpicCard = computed(() => epicImp.games.value.length > 0 || (!epicBooted.value && localPlats.value.includes("epic")));
 const epicGames = computed(() => {
   const s = new Set<string>();
   for (const g of epicImp.games.value) s.add(g.externalGameId || g.title);
@@ -822,7 +851,7 @@ const epicGames = computed(() => {
 const epicAchievements = computed(() =>
   epicImp.games.value.reduce((s, g) => s + (g.achievements?.unlocked || 0), 0)
 );
-const epicBusy = computed(() => showEpicCard.value && epicLoading.value);
+const epicBusy = computed(() => showEpicCard.value && (!epicBooted.value || epicLoading.value));
 
 function epicDisplayCents(tryCents: number | null) {
   return convertTry(tryCents);
@@ -904,15 +933,15 @@ async function loadEpicLib() {
     console.warn("[epic] home card load failed", err);
   } finally {
     epicLoading.value = false;
+    epicBooted.value = true;
   }
 }
 
 /* Epic hydrate: staggered home queue içinde (aşağıda) */
 
 /* ── Nintendo (companion ZNEJ) ── */
-const nintendoImp = usePlatformImport("nintendo");
 const nintendoLoading = ref(false);
-const showNintendoCard = computed(() => nintendoImp.games.value.length > 0);
+const showNintendoCard = computed(() => nintendoImp.games.value.length > 0 || (!nintendoBooted.value && localPlats.value.includes("nintendo")));
 const nintendoGames = computed(() => {
   const s = new Set<string>();
   for (const g of nintendoImp.games.value) s.add(g.externalGameId || g.title);
@@ -999,7 +1028,7 @@ const nintendoRecent = computed(() => {
     .filter((g) => g.title);
 });
 const nintendoBusy = computed(
-  () => showNintendoCard.value && nintendoLoading.value
+  () => showNintendoCard.value && (!nintendoBooted.value || nintendoLoading.value)
 );
 async function loadNintendoLib() {
   nintendoLoading.value = true;
@@ -1009,6 +1038,7 @@ async function loadNintendoLib() {
     console.warn("[nintendo] home card load failed", err);
   } finally {
     nintendoLoading.value = false;
+    nintendoBooted.value = true;
   }
 }
 /* Nintendo hydrate: staggered home queue içinde */
@@ -1331,6 +1361,10 @@ async function hydrateHomePlatformCards() {
   const gen = ++homeHydrateGen;
   const gap = () => sleep(HOME_CARD_GAP_MS);
 
+  // Kendi veritabanımızdan gelir, dış platformların sırasını beklemez
+  const uid = epicImp.uid.value;
+  if (uid) void Promise.allSettled([loadEpicLib(), loadNintendoLib()]).then(() => rememberLocalPlats(uid));
+
   if (steamLinked.value) {
     steamBooted.value = false;
     await Promise.allSettled([loadSteamProfile(), loadSteamValue()]);
@@ -1359,18 +1393,6 @@ async function hydrateHomePlatformCards() {
     xboxRecent.value = null;
     resetXboxValue();
     xboxBooted.value = false;
-  }
-  if (gen !== homeHydrateGen) return;
-  await gap();
-
-  if (epicImp.uid.value) {
-    await loadEpicLib().catch(() => null);
-  }
-  if (gen !== homeHydrateGen) return;
-  await gap();
-
-  if (nintendoImp.uid.value) {
-    await loadNintendoLib().catch(() => null);
   }
   if (gen !== homeHydrateGen) return;
   await gap();
@@ -1406,6 +1428,8 @@ watch(
   },
   { immediate: true }
 );
+
+watch(() => epicImp.uid.value, (uid) => uid && import.meta.client && void guessLocalPlats(uid), { immediate: true });
 
 onBeforeUnmount(() => {
   if (homeHydrateTimer) clearTimeout(homeHydrateTimer);
@@ -1530,7 +1554,6 @@ onBeforeUnmount(() => {
           aria-busy="true"
           aria-label="Loading"
         >
-          <span class="phpc-skel__shine" />
           <i class="phpc-skel__big" />
           <div class="phpc-skel__pills"><i /><i /><i /></div>
           <div class="phpc-skel__chips"><i /><i /></div>
@@ -1664,7 +1687,6 @@ onBeforeUnmount(() => {
           aria-busy="true"
           aria-label="Loading"
         >
-          <span class="phpc-skel__shine" />
           <i class="phpc-skel__big" />
           <i class="phpc-skel__line" />
           <div class="phpc-skel__pills"><i /><i /><i /><i /></div>
@@ -1756,7 +1778,6 @@ onBeforeUnmount(() => {
           aria-busy="true"
           aria-label="Loading"
         >
-          <span class="phpc-skel__shine" />
           <i class="phpc-skel__big" />
           <i class="phpc-skel__line" />
           <div class="phpc-skel__pills"><i /><i /><i /><i /></div>
@@ -1831,7 +1852,6 @@ onBeforeUnmount(() => {
           aria-busy="true"
           aria-label="Loading"
         >
-          <span class="phpc-skel__shine" />
           <i class="phpc-skel__big" />
           <div class="phpc-skel__pills"><i /><i /><i /></div>
           <div class="phpc-skel__chips"><i /><i /></div>
@@ -1895,7 +1915,6 @@ onBeforeUnmount(() => {
           aria-busy="true"
           aria-label="Loading"
         >
-          <span class="phpc-skel__shine" />
           <i class="phpc-skel__big" />
           <div class="phpc-skel__pills"><i /><i /></div>
         </div>
@@ -2030,7 +2049,6 @@ onBeforeUnmount(() => {
           aria-busy="true"
           aria-label="Loading"
         >
-          <span class="phpc-skel__shine" />
           <i class="phpc-skel__big" />
           <i class="phpc-skel__line" />
           <div class="phpc-skel__pills"><i /><i /><i /></div>
@@ -2132,7 +2150,6 @@ onBeforeUnmount(() => {
       </header>
 
       <div v-if="compareBusy" class="phpc-skel" aria-busy="true">
-        <span class="phpc-skel__shine" />
         <i class="phpc-skel__line" />
         <i class="phpc-skel__big" style="height: 0.85rem; width: 100%" />
         <i class="phpc-skel__line" />
@@ -2419,24 +2436,12 @@ onBeforeUnmount(() => {
   min-height: 7.5rem;
 }
 
-.phpc-skel__shine {
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    color-mix(in srgb, var(--panel-accent, #69f0ae) 12%, transparent) 48%,
-    transparent 72%
-  );
-  background-size: 220% 100%;
-  animation: phpc-skel-shine 1.35s ease-in-out infinite;
-  pointer-events: none;
-}
-
 .phpc-skel i {
   display: block;
   border-radius: 0.55rem;
-  background: color-mix(in srgb, var(--panel-soft, #1a2333) 80%, #334155);
+  /* Parıltı yalnızca çubukların üstünde: arkada kart içinde kart gibi bir kutu görünmesin */
+  background: linear-gradient(100deg, transparent 35%, rgb(var(--ink) / 0.12) 50%, transparent 65%) 120% 0 / 250% 100% no-repeat, rgb(var(--ink) / 0.1);
+  animation: phpc-skel-shine 1.5s ease-in-out infinite;
 }
 
 .phpc-skel__big {
@@ -2476,13 +2481,10 @@ onBeforeUnmount(() => {
 }
 
 @keyframes phpc-skel-shine {
-  0% {
-    background-position: 120% 0;
-  }
-  100% {
-    background-position: -120% 0;
-  }
+  from { background-position: 120% 0, 0 0; }
+  to { background-position: -60% 0, 0 0; }
 }
+@media (prefers-reduced-motion: reduce) { .phpc-skel i { animation: none; } }
 
 .phpc__grid {
   display: grid;
