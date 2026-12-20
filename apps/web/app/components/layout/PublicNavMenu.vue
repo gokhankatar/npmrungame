@@ -16,6 +16,7 @@ const LINKS = [
   { to: "/kesfet", label: tt("Keşfet") },
   { to: "/en-cok-oynananlar", label: tt("En çok oynananlar") },
   { to: "/rehber", label: tt("Rehberler") },
+  { to: "/indir", label: tt("Windows uygulaması") },
   { to: "/hakkimizda", label: tt("Hakkımızda") },
   { to: "/iletisim", label: tt("İletişim") },
 ] as const;

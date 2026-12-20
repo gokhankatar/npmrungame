@@ -498,6 +498,7 @@ onMounted(async () => {
           <CommonAppPreferences variant="inline" />
         </div>
         <nav class="land__foot-legal" :aria-label="tt('Yasal linkler')">
+          <NuxtLink to="/indir">{{ tt("Windows uygulaması") }}</NuxtLink>
           <NuxtLink to="/gizlilik">{{ tt("Gizlilik") }}</NuxtLink>
           <NuxtLink to="/kullanim-kosullari">{{ tt("Koşullar") }}</NuxtLink>
           <NuxtLink to="/cerez-politikasi">{{ tt("Çerezler") }}</NuxtLink>

@@ -13,6 +13,7 @@ import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useConnectorSync } from "~/composables/platforms/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import BadgeCelebrate from "~/components/badges/BadgeCelebrate.vue";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/site/appVersion";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
@@ -53,6 +54,9 @@ const searchOpen = ref(false);
 /** Kısayol ipucu tarayıcıya göre; sunucuda bilinmediği için mount sonrası yazılır */
 const searchHint = ref("");
 const rail = ref(false);
+/** Windows'ta tarayıcıdan bakana uygulamayı öner; mount sonrası bilinir */
+const offerApp = ref(false);
+onMounted(() => (offerApp.value = /Windows NT/.test(navigator.userAgent) && !desktopApp()));
 /** Epic / Nintendo connector bağlıysa "Senkronizasyonlar" menüde görünür */
 const connectorSync = useConnectorSync();
 watch(
@@ -237,6 +241,9 @@ watch(rail, (isRail) => {
           :title="tx('panel.profile.home')"
         >
           <v-icon icon="mdi-home-outline" size="20" />
+        </NuxtLink>
+        <NuxtLink v-if="offerApp" to="/indir" class="panel-icon-btn" :aria-label="tt('Windows uygulamasını indir')" :title="tt('Windows uygulamasını indir')">
+          <v-icon icon="mdi-download" size="20" />
         </NuxtLink>
         <PanelNotifyBell />
         <PanelProfileMenu />

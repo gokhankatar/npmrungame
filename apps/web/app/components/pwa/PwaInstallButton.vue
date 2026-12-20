@@ -24,10 +24,12 @@ onMounted(() => {
 const visible = computed(() => mounted.value && !installed.value && !desktopApp());
 
 const isMobile = computed(() => isIos || isAndroid);
+/** Windows'ta kendi uygulamamız var, tarayıcı kısayolu yerine ona yönlendir */
+const isWindows = import.meta.client && /Windows NT/.test(navigator.userAgent);
 
 /** Telefonda "Ana ekrana ekle", bilgisayarda "Masaüstüne yükle" */
 const title = computed(() =>
-  isMobile.value ? tt("Ana ekrana ekle") : tt("Masaüstüne yükle")
+  isWindows ? tt("Windows uygulamasını indir") : isMobile.value ? tt("Ana ekrana ekle") : tt("Masaüstüne yükle")
 );
 const hint = computed(() => {
   if (isIos) return tt("Paylaş menüsünden · uygulama gibi açılır");
@@ -36,6 +38,7 @@ const hint = computed(() => {
 });
 
 async function onClick() {
+  if (isWindows) return void navigateTo("/indir");
   if (busy.value) return;
   if (canPrompt.value) {
     busy.value = true;
@@ -89,12 +92,12 @@ const steps = computed<Step[]>(() => {
       type="button"
       class="pib__btn"
       :disabled="busy"
-      aria-haspopup="dialog"
+      :aria-haspopup="isWindows ? undefined : 'dialog'"
       @click="onClick"
     >
       <span class="pib__icon" aria-hidden="true">
         <v-icon
-          :icon="isMobile ? 'mdi-cellphone-arrow-down' : 'mdi-download'"
+          :icon="isWindows ? 'mdi-microsoft-windows' : isMobile ? 'mdi-cellphone-arrow-down' : 'mdi-download'"
           size="20"
         />
       </span>

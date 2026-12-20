@@ -16,6 +16,7 @@ bilgisayarından** okuyup hesabına gönderir. Eski adı npmrungame Connector.
 |---|---|
 | `src/main.js` | Başlangıç, tepsi, derin bağlantılar, eşitleme zamanlaması |
 | `src/site.js`, `src/sitePreload.js` | Site penceresi ve siteye açılan köprü (`window.npmrungameDesktop`) |
+| `src/splash.js`, `src/ui/splash.*` | Açılış ve güncelleme ekranı (görseller IGDB'den gelir, dosyaya gömülmez) |
 | `src/psn.js` | PlayStation giriş penceresi |
 | `src/epicWatch.js` | Epic oyunu kapandı mı |
 | `src/core.js`, `src/nintendo.js`, `src/localAgent.js` | Epic / Nintendo eşitleme |
@@ -40,6 +41,8 @@ npm run dist              # dist/npmrungame-Setup.exe
 Yalnız geliştirmede: `NPMRUNGAME_URL` (ör. `http://localhost:4100`) ve `NPMRUNGAME_DATA_DIR` (ayrı veri klasörü).
 
 ## Yayın
+İndirme sayfası: `/indir`. 1.0.0 yayımlanana kadar "Çok yakında" gösterir.
+
 `v1.0.0` gibi bir etiket push edilince `.github/workflows/desktop-release.yml` kurulum dosyasını GitHub Releases'a yükler,
 kurulu uygulamalar kendini günceller. `package.json` ve `package-lock.json` sürümü etiketle aynı olmalı.
 

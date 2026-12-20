@@ -40,7 +40,7 @@ let pendingNintendoAuth = null; // { verifier, state }
 
 /* ── Güncelleme (electron-updater, GitHub releases) ──
  * Panel "Güncelle" der → indir → bitince sessiz kur + yeniden başlat.
- * Yeniden açılışta post-update işareti varsa gizli başlar ve hemen senkronlar. */
+ * Yeniden açılışta hemen senkronlar; pencere güncellemeden önce açıksa yine açılır. */
 const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
 const update = { state: "idle", version: "", error: "", installWhenReady: false };
 let updater = null;
@@ -48,16 +48,21 @@ let updater = null;
 function postUpdateMarker() {
   return path.join(app.getPath("userData"), "post-update.json");
 }
-/** Önceki sürüm "güncelle ve senkronla" dediyse true döner ve işareti siler */
+/** Güncelleme sonrası ilk açılışsa { visible } döner (pencere açık mıydı) ve işareti siler */
 function consumePostUpdateMarker() {
   try {
     const p = postUpdateMarker();
-    if (!fs.existsSync(p)) return false;
+    if (!fs.existsSync(p)) return null;
+    const m = JSON.parse(fs.readFileSync(p, "utf8"));
     fs.unlinkSync(p);
-    return true;
+    return { visible: !!m.visible };
   } catch {
-    return false;
+    return null;
   }
+}
+/** Kullanıcı güncellemeyi kendisi istediyse ekranda ilerlemeyi göster; arka plandaki indirme sessiz */
+function showUpdate(mode, percent) {
+  if (update.installWhenReady) site.updateScreen({ mode, percent, version: update.version });
 }
 
 function getUpdater() {
@@ -76,19 +81,24 @@ function getUpdater() {
   updater.on("update-available", (info) => {
     update.state = "downloading";
     update.version = (info && info.version) || "";
+    showUpdate("downloading", 0);
   });
+  updater.on("download-progress", (p) => showUpdate("downloading", p.percent));
   updater.on("update-not-available", () => {
     update.state = "latest";
     update.installWhenReady = false;
+    site.updateScreen(null);
   });
   updater.on("error", (e) => {
     update.state = "error";
     update.error = String((e && e.message) || e).slice(0, 160);
     update.installWhenReady = false;
+    site.updateScreen(null);
   });
   updater.on("update-downloaded", (info) => {
     update.state = "downloaded";
     update.version = (info && info.version) || update.version;
+    void trayMenu();
     if (update.installWhenReady) void installDownloadedUpdate();
   });
   return updater;
@@ -97,17 +107,19 @@ function getUpdater() {
 async function installDownloadedUpdate() {
   const u = getUpdater();
   if (!u) return;
+  showUpdate("installing");
   // Süren bir senkronu yarıda kesme
   for (let i = 0; i < 120 && view.busy; i++) {
     await new Promise((r) => setTimeout(r, 1000));
   }
   try {
-    fs.writeFileSync(postUpdateMarker(), JSON.stringify({ at: Date.now() }));
+    fs.writeFileSync(postUpdateMarker(), JSON.stringify({ at: Date.now(), visible: site.window().isVisible() }));
   } catch {}
   update.state = "installing";
   quitting = true;
   // isSilent: kurulum penceresi yok · isForceRunAfter: kurulunca yeniden aç
-  setTimeout(() => u.quitAndInstall(true, true), 300);
+  // Pencere açıksa "kapanıp yeniden açılacak" yazısı okunabilsin
+  setTimeout(() => u.quitAndInstall(true, true), site.window().isVisible() ? 2500 : 300);
 }
 
 /** Panelden gelen "Güncelle" isteği */
@@ -116,6 +128,7 @@ function requestUpdate() {
   if (!u) return { ok: false, state: "unsupported" };
   if (update.state === "installing") return { ok: true, state: "installing" };
   update.installWhenReady = true;
+  if (update.state === "downloading") showUpdate("downloading");
   if (update.state === "downloaded") {
     void installDownloadedUpdate();
     return { ok: true, state: "installing" };
@@ -265,6 +278,7 @@ async function trayMenu() {
   tray.setContextMenu(
     Menu.buildFromTemplate([
       { label: "npmrungame'i aç", click: () => site.show() },
+      ...(update.state === "downloaded" ? [{ label: `Yeni sürümü kur (${update.version})`, click: () => requestUpdate() }] : []),
       { label: "Epic ve Nintendo eşitleme", click: showWindow },
       { label: "Şimdi eşitle", click: () => void syncPlatforms({ force: true, manual: true }) },
       { type: "separator" },
@@ -614,10 +628,11 @@ if (!app.requestSingleInstanceLock()) {
 
     const bootLink = findDeepLinkArg(process.argv, { allowLocal: ALLOW_LOCAL });
     // sync deep link ile ilk açılışta da gizli başla (pencere zıplamasın)
-    // Güncellemeden sonra yeniden açılış: pencere açma, hemen senkronla
-    let forceSyncAll = consumePostUpdateMarker();
+    // Güncellemeden sonra hemen senkronla; pencere yalnızca güncellemeden önce açıksa açılsın
+    const updated = consumePostUpdateMarker();
+    let forceSyncAll = !!updated;
     const hidden =
-      forceSyncAll ||
+      (updated && !updated.visible) ||
       process.argv.includes("--hidden") ||
       bootLink?.action === "sync";
     site = createSite({

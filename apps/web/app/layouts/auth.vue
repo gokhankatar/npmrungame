@@ -1,10 +1,17 @@
 <script setup lang="ts">
+import AuthPlatformDrift from "~/components/auth/AuthPlatformDrift.vue";
 import AuthShowcase from "~/components/auth/AuthShowcase.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useAppTheme } from "~/composables/ui/useAppTheme";
 
 const { tx } = useAppLocale();
 const { theme } = useAppTheme();
+
+const TRUST = [
+  { key: "password", icon: "mdi-shield-lock-outline" },
+  { key: "privacy", icon: "mdi-eye-settings-outline" },
+  { key: "free", icon: "mdi-gift-outline" },
+] as const;
 </script>
 
 <template>
@@ -13,6 +20,7 @@ const { theme } = useAppTheme();
       <CommonDailyBackdrop class="auth-bg__img" />
       <div class="auth-bg__grad auth-bg__grad--t" />
       <div class="auth-bg__grad auth-bg__grad--r" />
+      <AuthPlatformDrift />
     </div>
 
     <div class="auth-shell">
@@ -30,6 +38,13 @@ const { theme } = useAppTheme();
         </div>
         <AuthShowcase class="auth-show" />
       </div>
+
+      <ul class="auth-trust">
+        <li v-for="t in TRUST" :key="t.key">
+          <v-icon :icon="t.icon" size="17" aria-hidden="true" />
+          {{ tx(`auth.trust.${t.key}`) }}
+        </li>
+      </ul>
     </div>
   </div>
 </template>
@@ -56,6 +71,7 @@ const { theme } = useAppTheme();
   width: 100%;
   height: 100%;
   object-fit: cover;
+  opacity: 0.45;
 }
 
 .auth-bg__grad {
@@ -142,6 +158,29 @@ const { theme } = useAppTheme();
   padding: 1.5rem 1rem;
 }
 
+.auth-trust {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.4rem 1.75rem;
+  margin: 0;
+  padding: 0 1rem 1.25rem;
+  list-style: none;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: color-mix(in oklab, rgb(203 213 225) var(--tn), #0b1220);
+}
+
+.auth-trust li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.auth-trust :deep(.v-icon) {
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
+}
+
 /* Tanıtım yalnızca iki sütuna yer olan ekranda; mobil/tablette sadece form */
 .auth-show {
   display: none;
@@ -183,13 +222,13 @@ const { theme } = useAppTheme();
   }
 
   .auth-card {
-    padding: 2.25rem;
+    padding: 1.75rem 2rem;
   }
 }
 
 @media (min-width: 1024px) {
   .auth-prefs {
-    padding: 2rem 2.5rem 0;
+    padding: 1.25rem 2.5rem 0;
   }
 
   .auth-main {
@@ -200,7 +239,7 @@ const { theme } = useAppTheme();
     width: 100%;
     max-width: 88rem;
     margin: 0 auto;
-    padding: 2rem 2.5rem;
+    padding: 1.25rem 2.5rem;
   }
 
   /* Form önce okunur (DOM), geniş ekranda sağda durur */

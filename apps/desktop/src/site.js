@@ -4,12 +4,19 @@ const path = require("node:path");
 const fs = require("node:fs");
 const { BrowserWindow, Notification, ipcMain, shell, screen } = require("electron");
 const { psnLogin } = require("./psn.js");
+const { createSplash } = require("./splash.js");
 const { navigationFor } = require("./pure.js");
 
 const START_PATH = "/dashboard";
+/** Açılış ekranı: çok kısa görünüp titremesin, site takılırsa da sonsuza dek kalmasın */
+const SPLASH_MIN_MS = 1600;
+const SPLASH_MAX_MS = 15_000;
 
 function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair, onOpenSync, onUnread }) {
   let win = null;
+  let splash = null;
+  /** Güncelleme sürerken sayfa yüklenmesi ekranı kapatmasın */
+  let updating = false;
 
   const loadBounds = () => {
     try {
@@ -52,12 +59,19 @@ function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair,
       },
     });
     win.removeMenu();
-    if (!hidden)
-      win.once("ready-to-show", () => {
+    const wc = win.webContents;
+    const own = (splash = createSplash(win));
+    if (!hidden) {
+      const from = Date.now();
+      const leave = () => !updating && own.hide();
+      void own.show({ mode: "boot" }).then(() => {
+        if (win.isDestroyed()) return;
         if (b && b.max) win.maximize();
         win.show();
       });
-    const wc = win.webContents;
+      wc.once("did-finish-load", () => setTimeout(leave, Math.max(400, SPLASH_MIN_MS - (Date.now() - from))));
+      setTimeout(leave, SPLASH_MAX_MS);
+    }
 
     /** true: pencere gitsin. Diğerleri burada karşılanır */
     const decide = (url) => {
@@ -137,6 +151,13 @@ function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair,
     create,
     show,
     window: () => win,
+    /** null: güncelleme bitti ya da olmadı, siteye dön */
+    updateScreen(state) {
+      if (!win || win.isDestroyed()) return;
+      if (state) void splash.show(state);
+      else if (updating) splash.hide();
+      updating = !!state;
+    },
     loginCode(code) {
       show();
       win.webContents.send("login-code", code);

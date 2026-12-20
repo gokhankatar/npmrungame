@@ -39,6 +39,12 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
       "npmrungame hakkında: tüm platformlardaki oyunlarını, başarımlarını ve oynama sürelerini takip eden oyun takip uygulaması. Oyuncu kartı, Top 9 ve oyuncu kıyaslama.",
   },
   {
+    path: "/indir",
+    title: "Windows uygulamasını indir | npmrungame",
+    description:
+      "npmrungame Windows uygulaması: panelin kendi penceresinde, PlayStation tek girişle bağlanır, Epic ve Nintendo kendiliğinden güncellenir. Ücretsiz.",
+  },
+  {
     path: "/iletisim",
     title: "İletişim | npmrungame",
     description:

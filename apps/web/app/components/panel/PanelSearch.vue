@@ -133,6 +133,7 @@ const siteSection = computed<Section>(() => {
       p("/rehber", e ? "Guide" : tt("Rehber"), "mdi-book-open-outline", "yardım help"),
       p("/rehber/siralama-algoritmasi", e ? "How ranking works" : tt("Sıralama nasıl hesaplanıyor?"), "mdi-help-circle-outline", "puan algoritma score"),
       p("/rehber/steam-gizlilik", e ? "Steam privacy settings" : tt("Steam gizlilik ayarı"), "mdi-steam", "rehber guide"),
+      p("/indir", e ? "Windows app" : tt("Windows uygulaması"), "mdi-microsoft-windows", "indir masaüstü download desktop"),
       p("/iletisim", e ? "Contact" : tt("İletişim"), "mdi-email-outline"),
       p("/hakkimizda", e ? "About" : tt("Hakkımızda"), "mdi-information-outline"),
       p("/gizlilik", e ? "Privacy policy" : tt("Gizlilik politikası"), "mdi-lock-outline", "kvkk"),

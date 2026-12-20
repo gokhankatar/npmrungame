@@ -180,9 +180,6 @@ async function onGoogle() {
       {{ tx("auth.noAccount") }}
       <NuxtLink :to="withAuthNext('/auth/register', route.query.next)">{{ tx("auth.goRegister") }}</NuxtLink>
     </p>
-    <p class="auth-form__footer auth-form__footer--home">
-      <NuxtLink to="/">← {{ tx("auth.goHome") }}</NuxtLink>
-    </p>
   </div>
 </template>
 

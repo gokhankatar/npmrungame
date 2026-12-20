@@ -26,6 +26,11 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
     description: "npmrungame oyun takip uygulaması ve özellikleri hakkında.",
   },
   {
+    name: "Windows uygulaması",
+    path: "/indir",
+    description: "npmrungame masaüstü uygulamasını indir.",
+  },
+  {
     name: "İletişim",
     path: "/iletisim",
     description: "Öneri, işbirliği veya soru için iletişim formu.",
