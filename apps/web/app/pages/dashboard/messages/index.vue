@@ -1,25 +1,10 @@
 <script setup lang="ts">
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  onSnapshot,
-  orderBy,
-  query,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-  type Firestore,
-  type Unsubscribe,
-} from "firebase/firestore";
+import { addDoc, collection, doc, getDoc, serverTimestamp, type Firestore } from "firebase/firestore";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
 import {
+  pollChatConversations,
   refreshChatConversations,
   setChatConversationRead,
   useChatInbox,
@@ -28,11 +13,11 @@ import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import {
   CHAT_MAX_LEN,
   CHAT_SEND_COOLDOWN_MS,
-  CHAT_THREAD_LIMIT,
   chatConversationId,
   normalizeChatText,
   type ChatMessage,
 } from "~/utils/social/chat";
+import { openThread, setChatState, type ChatThread } from "~/utils/social/chatStore";
 import { friendProfileLabel, friendProfilePhoto } from "~/utils/social/friendSocial";
 import { messageLinks, messageParts } from "~/utils/social/messageLinks";
 import store from "~/store/store";
@@ -81,76 +66,33 @@ const inputEl = ref<HTMLTextAreaElement | null>(null);
 const extraPeople = reactive<Record<string, Person>>({});
 
 /**
- * Arşiv / sil (bana özel): registered_users/{ben}/chat_archive/{karşıUid} = { archivedAtMs, clearedAtMs }.
- * Arşiv: o ana kadarki sohbet "Arşiv"e gider. Sil: o ana kadarki mesajlar bende gizlenir, sohbet listeden kalkar.
- * İkisinde de sonradan yeni mesaj gelirse sohbet listeye kendiliğinden döner.
+ * Arşiv / sil yalnızca bende geçerlidir. Arşiv: o ana kadarki sohbet "Arşiv"e gider. Sil: o ana kadarki mesajlar
+ * bende gizlenir, sohbet listeden kalkar. İkisinde de sonradan yeni mesaj gelirse sohbet listeye kendiliğinden döner.
  */
-const archived = reactive<Record<string, number>>({});
-const cleared = reactive<Record<string, number>>({});
 const archiveOpen = ref(false);
+const convOf = (uid: string) => conversations.value.find((c) => c.otherUid === uid);
+const isArchived = (r: { uid: string; lastAtMs: number }) => r.lastAtMs <= (convOf(r.uid)?.archivedAtMs || 0);
+const activeArchived = computed(() => {
+  const c = convOf(activeUid.value);
+  return !!c && c.lastAtMs <= c.archivedAtMs;
+});
 
-async function loadArchive() {
-  const fs = firestore();
-  const me = meUid.value;
-  if (!fs || !me) return;
-  try {
-    const snap = await getDocs(collection(fs, "registered_users", me, "chat_archive"));
-    for (const d of snap.docs) {
-      const data = d.data() as Record<string, any>;
-      const v = Number(data.archivedAtMs || 0);
-      if (v > 0) archived[d.id] = v;
-      const c = Number(data.clearedAtMs || 0);
-      if (c > 0) cleared[d.id] = c;
-    }
-  } catch {
-    /* sessiz */
-  }
-}
-
-function isCleared(uid: string, lastAtMs: number) {
-  const at = cleared[uid];
-  return !!at && lastAtMs <= at;
-}
-
-/** Bende silinen (clearedAtMs öncesi) mesajlar gösterilmez */
+/** Bende silinen mesajlar gösterilmez */
 const shownMessages = computed(() => {
-  const at = cleared[activeUid.value] || 0;
+  const at = convOf(activeUid.value)?.clearedAtMs || 0;
   return at ? messages.value.filter((m) => m.pending || m.createdAtMs > at) : messages.value;
 });
 
-function isArchived(r: { uid: string; lastAtMs: number }) {
-  const at = archived[r.uid];
-  return !!at && r.lastAtMs <= at;
-}
-
-const activeArchived = computed(() => {
-  const c = conversations.value.find((x) => x.otherUid === activeUid.value);
-  return !!c && isArchived({ uid: c.otherUid, lastAtMs: c.lastAtMs });
-});
-
-function convLastAt(uid: string) {
-  return conversations.value.find((c) => c.otherUid === uid)?.lastAtMs || 0;
-}
-
 async function toggleArchive(uid = activeUid.value) {
-  const fs = firestore();
   const me = meUid.value;
-  const other = uid;
-  if (!fs || !me || !other) return;
-  const ref = doc(fs, "registered_users", me, "chat_archive", other);
-  const wasArchived = isArchived({ uid: other, lastAtMs: convLastAt(other) });
+  const c = convOf(uid);
+  if (!me || !c) return;
+  const was = c.lastAtMs <= c.archivedAtMs;
   try {
-    if (wasArchived) {
-      delete archived[other];
-      await setDoc(ref, { archivedAtMs: 0 }, { merge: true });
-      flash(tx("panel.messages.unarchived"));
-    } else {
-      const at = Date.now();
-      archived[other] = at;
-      await setDoc(ref, { archivedAtMs: at }, { merge: true });
-      flash(tx("panel.messages.archived"));
-      if (activeUid.value === other) closeChat();
-    }
+    await setChatState(me, uid, was ? "unarchive" : "archive", c.lastAtMs);
+    flash(tx(was ? "panel.messages.unarchived" : "panel.messages.archived"));
+    await refreshChatConversations(me);
+    if (!was && activeUid.value === uid) closeChat();
   } catch {
     flash(tx("panel.messages.sendFail"));
   }
@@ -158,23 +100,16 @@ async function toggleArchive(uid = activeUid.value) {
 
 /** Sohbeti bende sil: geçmiş gizlenir, sohbet listeden kalkar (karşı tarafta durur) */
 async function clearChat(uid = activeUid.value) {
-  const fs = firestore();
   const me = meUid.value;
-  if (!fs || !me || !uid) return;
+  const c = convOf(uid);
+  if (!me || !c) return;
   if (!window.confirm(tx("panel.messages.clearConfirm"))) return;
-  const at = Math.max(Date.now(), convLastAt(uid));
-  cleared[uid] = at;
-  delete archived[uid];
   try {
-    await setDoc(
-      doc(fs, "registered_users", me, "chat_archive", uid),
-      { clearedAtMs: at, archivedAtMs: 0 },
-      { merge: true }
-    );
+    await setChatState(me, uid, "clear", c.lastAtMs);
     flash(tx("panel.messages.cleared"));
+    await refreshChatConversations(me);
     if (activeUid.value === uid) closeChat();
   } catch {
-    delete cleared[uid];
     flash(tx("panel.messages.sendFail"));
   }
 }
@@ -210,7 +145,7 @@ function rowClear() {
   rowCtx.value = null;
   if (uid) void clearChat(uid);
 }
-let unsub: Unsubscribe | null = null;
+let thread: ChatThread | null = null;
 let listTimer: ReturnType<typeof setInterval> | null = null;
 let lastSendAt = 0;
 const lastReadStamp: Record<string, number> = {};
@@ -256,11 +191,11 @@ const rows = computed<ListRow[]>(() => {
   const out: ListRow[] = [];
   const seen = new Set<string>();
   for (const c of conversations.value) {
-    if (isCleared(c.otherUid, c.lastAtMs)) continue;
+    if (c.lastAtMs <= c.clearedAtMs) continue;
     seen.add(c.otherUid);
     out.push({
       ...personOf(c.otherUid),
-      lastText: c.lastText,
+      lastText: c.lastText || tx("panel.messages.deletedPreview"),
       lastAtMs: c.lastAtMs,
       unread: c.unread,
       fromMe: c.lastFrom === meUid.value,
@@ -324,71 +259,34 @@ function scrollBottom(smooth = false) {
 }
 
 async function markRead() {
-  const fs = firestore();
   const me = meUid.value;
   const other = activeUid.value;
-  if (!fs || !me || !other) return;
-  const conv = conversations.value.find((c) => c.otherUid === other);
+  // Sekme görünmüyorsa okunmuş sayılmaz; geri dönünce işaretlenir
+  if (!me || !other || document.hidden) return;
+  const conv = convOf(other);
   const last = messages.value[messages.value.length - 1];
-  // Okunmamış bir şey yoksa yazma (gereksiz Firestore yazımı olmasın)
-  const hasIncoming = !!last && last.from !== me;
-  if (!(conv?.unread || hasIncoming)) return;
+  // Okunmamış bir şey yoksa yazma
+  if (!(conv?.unread || (last && last.from !== me))) return;
   const stamp = last?.createdAtMs || conv?.lastAtMs || 0;
   if (stamp && stamp <= (lastReadStamp[other] || 0)) return;
   lastReadStamp[other] = stamp;
   setChatConversationRead(other);
   try {
-    await updateDoc(doc(fs, "conversations", chatConversationId(me, other)), {
-      [`readAt.${me}`]: Date.now(),
-    });
+    await setChatState(me, other, "read");
   } catch {
-    /* sessiz */
+    delete lastReadStamp[other];
   }
 }
 
 /** Karşı tarafın "okundu" zamanı (ms) — gönderdiklerimin okunup okunmadığını gösterir */
 const peerReadAt = ref(0);
-let unsubConv: Unsubscribe | null = null;
-let convRetry: ReturnType<typeof setTimeout> | null = null;
+const peerTyping = ref(false);
+let typingTimer: ReturnType<typeof setTimeout> | null = null;
 
-function stopConvWatch() {
-  if (unsubConv) {
-    unsubConv();
-    unsubConv = null;
-  }
-  if (convRetry) {
-    clearTimeout(convRetry);
-    convRetry = null;
-  }
-}
-
-/** Konuşma belgesi ilk mesajdan sonra oluşur; yoksa kural reddeder → kısa aralıkla yeniden dene */
-function startConvWatch() {
-  if (unsubConv) return;
-  const fs = firestore();
-  const me = meUid.value;
-  const other = activeUid.value;
-  if (!fs || !me || !other) return;
-  const cid = chatConversationId(me, other);
-  unsubConv = onSnapshot(
-    doc(fs, "conversations", cid),
-    (snap) => {
-      const ra = (snap.data() as Record<string, any> | undefined)?.readAt;
-      const v = Number(ra?.[other] || 0);
-      peerReadAt.value = Number.isFinite(v) ? v : 0;
-    },
-    () => {
-      if (unsubConv) {
-        unsubConv();
-        unsubConv = null;
-      }
-      if (convRetry) clearTimeout(convRetry);
-      convRetry = setTimeout(() => {
-        convRetry = null;
-        if (activeUid.value === other && messages.value.length) startConvWatch();
-      }, 2500);
-    }
-  );
+function setTyping(on: boolean) {
+  peerTyping.value = on;
+  if (typingTimer) clearTimeout(typingTimer);
+  if (on) typingTimer = setTimeout(() => (peerTyping.value = false), 4000);
 }
 
 function isSeen(m: ChatMessage) {
@@ -396,58 +294,44 @@ function isSeen(m: ChatMessage) {
 }
 
 function stopThread() {
-  stopConvWatch();
+  thread?.stop();
+  thread = null;
   peerReadAt.value = 0;
-  if (unsub) {
-    unsub();
-    unsub = null;
-  }
+  setTyping(false);
 }
 
 function startThread() {
   stopThread();
   messages.value = [];
   threadError.value = "";
-  const fs = firestore();
   const me = meUid.value;
   const other = activeUid.value;
-  if (!fs || !me || !other) return;
+  if (!me || !other) return;
   threadLoading.value = true;
-  const cid = chatConversationId(me, other);
-  const q = query(
-    collection(fs, "conversations", cid, "messages"),
-    orderBy("createdAtMs", "desc"),
-    limit(CHAT_THREAD_LIMIT)
-  );
-  unsub = onSnapshot(
-    q,
-    (snap) => {
-      const list: ChatMessage[] = snap.docs.map((d) => {
-        const data = d.data({ serverTimestamps: "estimate" }) as Record<string, any>;
-        return {
-          id: d.id,
-          from: String(data.from || ""),
-          text: String(data.text || ""),
-          createdAtMs: Number(data.createdAtMs || 0),
-          pending: d.metadata.hasPendingWrites,
-        };
-      });
-      list.reverse();
+  thread = openThread(me, other, {
+    onMessages(list) {
+      const before = messages.value[messages.value.length - 1]?.id;
+      const first = threadLoading.value;
       const grew = list.length > messages.value.length;
+      const last = list[list.length - 1];
       messages.value = list;
       threadLoading.value = false;
-      if (grew) scrollBottom(messages.value.length > 1);
-      if (list.length) startConvWatch();
-      const last = list[list.length - 1];
-      if (last && last.from !== me) void markRead();
+      threadError.value = "";
+      // Silinince kaydırma; pencere doluyken (son 150) yeni mesajda sayı değişmez, kimlik değişir
+      if (last && (grew || (last.id !== before && list.some((m) => m.id === before)))) scrollBottom(!first);
+      if (last && last.from !== me) {
+        if (last.id !== before) setTyping(false);
+        void markRead();
+      }
     },
-    (err) => {
+    onPeerRead: (ms) => (peerReadAt.value = Math.max(peerReadAt.value, ms)),
+    onTyping: () => setTyping(true),
+    onError(err: any) {
       threadLoading.value = false;
       threadError.value = tx("panel.messages.loadFail");
-      // permission-denied → Firestore kuralları (conversations) henüz yayınlanmamış olabilir
-      console.warn("[messages] thread listen failed:", (err as any)?.code, err?.message);
-    }
-  );
+      console.warn("[messages] thread failed:", err?.code, err?.message);
+    },
+  });
 }
 
 function openChat(uid: string) {
@@ -486,10 +370,9 @@ watch(
 );
 
 async function send() {
-  const fs = firestore();
   const me = meUid.value;
-  const other = activeUid.value;
-  if (!fs || !me || !other || sending.value) return;
+  const current = thread;
+  if (!me || !current || sending.value) return;
   const text = normalizeChatText(draft.value);
   if (!text) return;
   if (text.length > CHAT_MAX_LEN) {
@@ -506,38 +389,27 @@ async function send() {
 
   sending.value = true;
   sendError.value = "";
-  const cid = chatConversationId(me, other);
-  const wasEmpty = messages.value.length === 0;
+  // Mesaj hemen "gönderiliyor" olarak görünür; gitmezse yazı kutuya geri döner
+  draft.value = "";
+  autoGrow();
   try {
-    await setDoc(
-      doc(fs, "conversations", cid),
-      {
-        participants: [me, other].sort(),
-        lastText: text.slice(0, 140),
-        lastFrom: me,
-        lastAtMs: now,
-        updatedAt: serverTimestamp(),
-        readAt: { [me]: now },
-      },
-      { merge: true }
-    );
-    await addDoc(collection(fs, "conversations", cid, "messages"), {
-      from: me,
-      text,
-      createdAt: serverTimestamp(),
-      createdAtMs: now,
-    });
-    draft.value = "";
-    autoGrow();
-    void refreshChatConversations(fs, me);
-    if (wasEmpty && threadError.value) startThread();
-    scrollBottom(true);
+    await current.send(text);
+    void refreshChatConversations(me);
   } catch {
-    sendError.value = tx("panel.messages.sendFail");
+    if (thread === current) {
+      if (!draft.value) draft.value = text;
+      autoGrow();
+      sendError.value = tx("panel.messages.sendFail");
+    }
   } finally {
     sending.value = false;
     nextTick(() => inputEl.value?.focus());
   }
+}
+
+function onInput() {
+  autoGrow();
+  if (draft.value.trim()) thread?.typing();
 }
 
 /* ── Emoji seçici (bağımlılık yok) ── */
@@ -709,22 +581,13 @@ function autoGrow() {
 }
 
 async function deleteMine(m: ChatMessage) {
-  const fs = firestore();
   const me = meUid.value;
-  if (!fs || !me || m.from !== me) return;
+  if (!thread || !me || m.from !== me) return;
   if (!window.confirm(tx("panel.messages.deleteConfirm"))) return;
-  const cid = chatConversationId(me, activeUid.value);
   const wasLast = messages.value[messages.value.length - 1]?.id === m.id;
   try {
-    await deleteDoc(doc(fs, "conversations", cid, "messages", m.id));
-    // Silinen son mesajsa listedeki önizleme de güncellensin (son mesaj zaten benim)
-    if (wasLast) {
-      await updateDoc(doc(fs, "conversations", cid), {
-        lastText: tx("panel.messages.deletedPreview"),
-        lastFrom: me,
-      }).catch(() => {});
-      void refreshChatConversations(fs, me);
-    }
+    await thread.remove(m, wasLast, tx("panel.messages.deletedPreview"));
+    if (wasLast) void refreshChatConversations(me);
     flash(tx("panel.messages.deleted"));
   } catch {
     flash(tx("panel.messages.sendFail"));
@@ -766,29 +629,34 @@ async function reportChat() {
 }
 
 async function pollList() {
-  const fs = firestore();
   const me = meUid.value;
-  if (!fs || !me || document.hidden) return;
-  await refreshChatConversations(fs, me);
-  for (const c of conversations.value) void ensurePerson(c.otherUid);
+  if (!me || document.hidden) return;
+  await pollChatConversations(me);
+}
+watch(conversations, (list) => list.forEach((c) => void ensurePerson(c.otherUid)), { immediate: true });
+
+function onVisible() {
+  if (!document.hidden) void markRead();
 }
 
 onMounted(async () => {
   meUid.value =
     String(_store.user?.uid || "").trim() || (await waitForAuth()) || "";
   await refreshFriends();
-  await Promise.all([pollList(), loadArchive()]);
+  await pollList();
   const w = String(route.query.with || "").trim();
   if (w && w !== meUid.value) activeUid.value = w;
   listTimer = setInterval(() => void pollList(), 7000);
   loadEmojiRecent();
   document.addEventListener("click", onDocClick);
   document.addEventListener("keydown", onDocKey);
+  document.addEventListener("visibilitychange", onVisible);
 });
 
 onUnmounted(() => {
   document.removeEventListener("click", onDocClick);
   document.removeEventListener("keydown", onDocKey);
+  document.removeEventListener("visibilitychange", onVisible);
   stopThread();
   if (listTimer) clearInterval(listTimer);
   if (toastTimer) clearTimeout(toastTimer);
@@ -952,7 +820,10 @@ onUnmounted(() => {
             <NuxtLink :to="`/oyuncu/${active.uid}`" class="msg__who">
               <img v-if="active.photo" :src="active.photo" alt="" class="msg__av" />
               <span v-else class="msg__av msg__av--fb">{{ active.name.slice(0, 1) }}</span>
-              <strong>{{ active.name }}</strong>
+              <span class="msg__who-text">
+                <strong>{{ active.name }}</strong>
+                <small v-if="peerTyping" class="msg__typing" role="status">{{ tx("panel.messages.typing") }}</small>
+              </span>
             </NuxtLink>
             <div class="msg__head-actions">
               <NuxtLink
@@ -1165,7 +1036,7 @@ onUnmounted(() => {
               :placeholder="tx('panel.messages.placeholder')"
               :maxlength="CHAT_MAX_LEN"
               @keydown="onKeydown"
-              @input="autoGrow"
+              @input="onInput"
             />
             <button
               type="submit"
@@ -1416,6 +1287,18 @@ onUnmounted(() => {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 850;
+}
+
+.msg__who-text {
+  display: grid;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.msg__typing {
+  color: var(--panel-accent, #69f0ae);
+  font-size: 0.74rem;
+  font-weight: 700;
 }
 
 .msg__head-actions {
@@ -1985,6 +1868,7 @@ onUnmounted(() => {
   padding: 0.3rem 0.95rem 0.65rem;
   font-size: 0.72rem;
   color: var(--panel-muted, #94a3b8);
+  text-align: center;
 }
 
 .msg__send-err {

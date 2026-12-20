@@ -173,6 +173,10 @@ export default defineNuxtConfig({
       appVersion: pkgVersion,
       /** firestore | closed | api (app/utils/games/listStore.ts); çalışırken NUXT_PUBLIC_LISTS_BACKEND ile değişir */
       listsBackend: "firestore",
+      /** firestore | closed | api (app/utils/social/chatStore.ts); NUXT_PUBLIC_CHAT_BACKEND */
+      chatBackend: "firestore",
+      /** Canlı bağlantı adresi (NUXT_PUBLIC_WS_URL); boşsa sitenin kendi adresi + /ws */
+      wsUrl: "",
     },
   },
   app: {

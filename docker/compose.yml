@@ -22,6 +22,8 @@ services:
       # firestore (eski) | closed (kısa bakım) | api (yeni)
       QUIZ_BACKEND: ${QUIZ_BACKEND:-firestore}
       NUXT_PUBLIC_LISTS_BACKEND: ${LISTS_BACKEND:-firestore}
+      NUXT_PUBLIC_CHAT_BACKEND: ${CHAT_BACKEND:-firestore}
+      NUXT_PUBLIC_WS_URL: ws://localhost:4101/ws
       # Telefon ve platform oturumları: firestore | both (ikisine yaz, eskiden oku) | api
       SECRETS_BACKEND: ${SECRETS_BACKEND:-firestore}
     secrets:

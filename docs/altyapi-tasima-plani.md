@@ -131,7 +131,7 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - [ ] İşlerin kendisi verisiyle birlikte taşınır (aşağıdaki tarama sıklığıyla); kuyrukları gösteren yönetim ekranı
 3. Platform bağlantıları ve oyun verisi
    - [x] E-posta, telefon ve platform oturumları (PSN, Xbox, YouTube) için api (`apps/api/src/modules/secrets`): e-posta `users` tablosunda, ötekiler `user_secrets`'ta AES-256-GCM ile şifreli. Anahtar (`SECRETS_KEY`) veritabanında değil. Site tarafı tek dosya: `server/utils/modules/users/privateFields.ts`. Canlı veriyle karşılaştırıldı: 10 üye, 35 alan, 0 fark
-   - [ ] Geçiş (bakım yok): `SECRETS_KEY` üret → `~/.npmrungame/secrets.key` ve sunucuda `api.env` → sürümü yükle (migration dahil) → `.env`'de `SECRETS_BACKEND=both` → yedek → `run.js secrets <yedek> <anahtar> --yaz` → ikinci yedekle yalnızca karşılaştır (`--yaz`'sız) → `api`
+   - [x] Geçiş yapıldı (20 Aralık 2026, 20:11, sürüm 7.8.0): 25 gizli alan, 0 fark. İzlenen yol: `SECRETS_KEY` üret → `~/.npmrungame/secrets.key` ve sunucuda `api.env` → sürümü yükle (migration dahil) → `.env`'de `SECRETS_BACKEND=both` → yedek → `run.js secrets <yedek> <anahtar> --yaz` → ikinci yedekle yalnızca karşılaştır (`--yaz`'sız) → `api`
    - [ ] Geçiş oturunca Firestore'daki `user_private` silinir (Gökhan onayıyla) ve `privateFields.ts`'in eski yolu kalkar
    - [ ] Epic / Nintendo / Connector verisi (`platform_connections`, `user_platform_games`, `companion_*`)
    - [ ] Sıralama ve keşfet tarama durumu, kütüphane değeri, rozetler
@@ -145,6 +145,10 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - Firestore'da oyun notları (`playNotes`) giriş yapmadan da okunabiliyor; api yalnızca sahibine verir
 5. Destek, yönetim, ayarlar, engel listeleri
 6. Mesajlar (bugün canlı dinleme kullanan tek yer) → WebSocket
+   - [x] api: `apps/api/src/modules/chat` (tablolar `conversations`, `chat_messages`, `chat_states`) ve `apps/api/src/modules/live` (WebSocket `/ws`, Redis üzerinden haber; ilk mesaj oturum jetonu, 55 dakikada bir tazelenir). Aktarma: `run.js chat` (yalnızca eksikleri ekler, yeniden çalıştırılabilir)
+   - [x] Site: `app/utils/social/chatStore.ts` + `app/utils/live/liveSocket.ts` + `server/api/chat`. Arkadaşlık denetimi sitenin sunucusunda (Firestore). Canlı bağlantı yoksa yoklamaya döner
+   - [ ] Geçiş: sürümü ve Caddyfile'ı yükle → `.env`'de `CHAT_BACKEND=closed` → yedek → `run.js chat <yedek> <anahtar> --yaz` → `api` → `firestore.rules`'ta `conversations` ve `chat_archive` yazması kapanır → açık kalmış eski sayfalardan yazılan kaldıysa yeni yedekle bir kez daha `--yaz`
+   - [ ] Geçiş oturunca: `firestore.rules`'ta okuma da kapanır, `chatStore.ts` içindeki Firestore yolu silinir
 
 Tarama sıklığı (Steam kotası 100.000 istek/gün; 1.000 oyuncuyu 5 dakikada bir yoklamak tek başına 288.000 eder):
 

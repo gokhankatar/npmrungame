@@ -189,3 +189,54 @@ model UserSecret {
   @@id([userId, name])
   @@map("user_secrets")
 }
+
+// ---------------------------------------------------------------- mesajlar
+
+/// İki arkadaşın sohbeti. Üyelere bilerek bağlı değil: hesabını silen üyenin sohbeti karşı tarafta durur (eski sistemdeki gibi)
+model Conversation {
+  /// "küçükUid_büyükUid"
+  id       String   @id @db.VarChar(257)
+  userA    String   @map("user_a") @db.VarChar(128)
+  userB    String   @map("user_b") @db.VarChar(128)
+  /// Listedeki önizleme; son mesaj silindiyse boş
+  lastText String   @map("last_text") @db.VarChar(140)
+  lastFrom String   @map("last_from") @db.VarChar(128)
+  lastAt   DateTime @map("last_at") @db.Timestamptz(3)
+
+  messages ChatMessage[]
+  states   ChatState[]
+
+  @@index([userA])
+  @@index([userB])
+  @@map("conversations")
+}
+
+model ChatMessage {
+  conversationId String   @map("conversation_id") @db.VarChar(257)
+  id             String   @db.VarChar(64)
+  from           String   @map("from_user") @db.VarChar(128)
+  text           String   @db.VarChar(1000)
+  createdAt      DateTime @map("created_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, id])
+  @@index([conversationId, createdAt(sort: Desc)])
+  @@map("chat_messages")
+}
+
+/// Üyenin o sohbetteki kendi durumu
+model ChatState {
+  conversationId String    @map("conversation_id") @db.VarChar(257)
+  userId         String    @map("user_id") @db.VarChar(128)
+  readAt         DateTime? @map("read_at") @db.Timestamptz(3)
+  /// O ana kadarki sohbet arşivde; yeni mesaj gelince listeye döner
+  archivedAt     DateTime? @map("archived_at") @db.Timestamptz(3)
+  /// O ana kadarki mesajlar bu üyede gizli
+  clearedAt      DateTime? @map("cleared_at") @db.Timestamptz(3)
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@map("chat_states")
+}

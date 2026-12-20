@@ -1,55 +1,34 @@
-import {
-  collection,
-  getDocs,
-  query,
-  where,
-  type Firestore,
-} from "firebase/firestore";
 import type { ChatConversation } from "~/utils/social/chat";
+import { chatOnApi, fetchConversations } from "~/utils/social/chatStore";
+import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 
 /**
  * Konuşma listesi + okunmamış sayısı (modül düzeyinde paylaşılır).
- * Yoklamayı `useFriendInbox` yapar (aynı zil aralığı) — burada sadece durum + yükleme.
+ * Canlı bağlantı varken haber geldikçe yenilenir; yokken `useFriendInbox` zil aralığıyla yoklar.
  */
 const conversations = ref<ChatConversation[]>([]);
 const loaded = ref(false);
+let turn = 0;
+let loadedFor = "";
 
-export async function refreshChatConversations(
-  firestore: Firestore,
-  uid: string
-) {
+export async function refreshChatConversations(uid: string) {
+  const mine = ++turn;
   try {
-    const snap = await getDocs(
-      query(
-        collection(firestore, "conversations"),
-        where("participants", "array-contains", uid)
-      )
-    );
-    const rows: ChatConversation[] = [];
-    for (const d of snap.docs) {
-      const data = d.data() as Record<string, any>;
-      const parts = Array.isArray(data.participants)
-        ? (data.participants as string[])
-        : [];
-      const otherUid = parts.find((p) => p !== uid) || "";
-      if (!otherUid) continue;
-      const lastAtMs = Number(data.lastAtMs || 0);
-      const lastFrom = String(data.lastFrom || "");
-      const readAt = Number(data.readAt?.[uid] || 0);
-      rows.push({
-        id: d.id,
-        otherUid,
-        lastText: String(data.lastText || ""),
-        lastFrom,
-        lastAtMs,
-        unread: !!lastFrom && lastFrom !== uid && lastAtMs > readAt,
-      });
-    }
-    conversations.value = rows.sort((a, b) => b.lastAtMs - a.lastAtMs);
+    const rows = await fetchConversations(uid);
+    // Daha yeni bir okuma başladıysa bu cevap eskidir
+    if (mine !== turn) return;
+    conversations.value = rows;
     loaded.value = true;
+    loadedFor = uid;
   } catch {
-    /* kurallar henüz yayında değilse sessiz geç */
+    /* sıradaki yoklamada yeniden denenir */
   }
+}
+
+/** Aralıklı yoklama: canlı bağlantı listeyi zaten güncel tutuyorsa boşuna sorma */
+export async function pollChatConversations(uid: string) {
+  if (chatOnApi() && liveReady.value && loadedFor === uid) return;
+  await refreshChatConversations(uid);
 }
 
 export function setChatConversationRead(otherUid: string) {
@@ -58,8 +37,31 @@ export function setChatConversationRead(otherUid: string) {
 }
 
 export function useChatInbox() {
-  const unreadCount = computed(
-    () => conversations.value.filter((c) => c.unread).length
-  );
+  const unreadCount = computed(() => conversations.value.filter((c) => c.unread).length);
   return { conversations, loaded, unreadCount };
+}
+
+/** Panelin çatısı bir kez çağırır: bağlantıyı açar, haber geldikçe listeyi yeniler */
+export function useChatLive(uid: () => string | null | undefined) {
+  if (!chatOnApi()) return;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let offs: (() => void)[] = [];
+  const soon = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      const u = uid();
+      if (u) void refreshChatConversations(u);
+    }, 120);
+  };
+  onMounted(() => {
+    offs = [
+      ...["ready", "chat.message", "chat.deleted", "chat.list"].map((t) => onLive(t, soon)),
+      onLive("chat.read", (m) => m.mine && soon()),
+      useLiveConnection(),
+    ];
+  });
+  onUnmounted(() => {
+    clearTimeout(timer);
+    offs.forEach((off) => off());
+  });
 }

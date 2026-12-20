@@ -1,8 +1,9 @@
-// node dist/import/run.js <quiz|lists|secrets> <yedek dosyası> <anahtar dosyası> [--yaz] [--uzerine]
+// node dist/import/run.js <quiz|lists|secrets|chat> <yedek dosyası> <anahtar dosyası> [--yaz] [--uzerine]
 // DATABASE_URL'deki PostgreSQL'e yazar; Firebase'e hiç bağlanmaz. --yaz yoksa yalnızca denetler.
 // Hedefte veri varsa durur: canlıya geçmiş bir parçanın üstüne eski yedek yazılmasın (--uzerine yalnızca deneme veritabanı için).
 import { createPrisma } from "../index.js";
 import { openBackup, type Backup } from "./backup.js";
+import { chatRows, compareChat, importChat } from "./chat.js";
 import { importLists, listRows } from "./lists.js";
 import { secretBox } from "../secret-box.js";
 import { importQuiz, quizRows } from "./quiz.js";
@@ -11,6 +12,14 @@ import { compareSecrets, importSecrets, secretRows } from "./secrets.js";
 type Prisma = ReturnType<typeof createPrisma>;
 type Part = { count: (p: Prisma) => Promise<number>; load: (b: Backup) => { lines: string[]; write: (p: Prisma) => Promise<void>; compare?: (p: Prisma) => Promise<void> } };
 const sizes = (rows: Record<string, unknown[]>) => Object.entries(rows).map(([t, r]) => `${t}: ${r.length}`);
+function merging(lines: string[], add: (p: Prisma) => Promise<void>, diff: (p: Prisma) => Promise<{ diffs: string[]; newer: number }>) {
+  const compare = async (p: Prisma) => {
+    const { diffs, newer } = await diff(p);
+    if (diffs.length) throw new Error(`karşılaştırma tutmadı (${diffs.length}): ${diffs.slice(0, 10).join(", ")}`);
+    console.log(`yedekten sonra yenilenen: ${newer}`);
+  };
+  return { lines, compare, write: async (p: Prisma) => { await add(p); await compare(p); } };
+}
 
 const parts: Record<string, Part> = {
   quiz: {
@@ -40,24 +49,19 @@ const parts: Record<string, Part> = {
       return { lines: sizes({ ...rows, ...Object.fromEntries(per) }), write: (p) => importLists(p, rows) };
     },
   },
-  // secrets: SECRETS_KEY ister. Dolu hedefte de çalışır, yalnızca eksikleri ekler; --yaz'sız da karşılaştırır
+  // secrets ve chat dolu hedefte de çalışır, yalnızca eksikleri ekler; --yaz'sız da karşılaştırır. secrets SECRETS_KEY ister
   secrets: {
     count: async () => 0,
     load(b) {
       const rows = secretRows(b), box = secretBox(process.env.SECRETS_KEY ?? "");
-      const compare = async (p: Prisma) => {
-        const { diffs, newer } = await compareSecrets(p, rows, box, b.readTime);
-        if (diffs.length) throw new Error(`karşılaştırma tutmadı (${diffs.length}): ${diffs.slice(0, 10).join(", ")}`);
-        console.log(`yedekten sonra yenilenen: ${newer}`);
-      };
-      return {
-        lines: sizes(rows),
-        compare,
-        write: async (p) => {
-          await importSecrets(p, rows, box);
-          await compare(p);
-        },
-      };
+      return merging(sizes(rows), (p) => importSecrets(p, rows, box), (p) => compareSecrets(p, rows, box, b.readTime));
+    },
+  },
+  chat: {
+    count: async () => 0,
+    load(b) {
+      const rows = chatRows(b);
+      return merging(sizes(rows), (p) => importChat(p, rows), (p) => compareChat(p, rows, b.readTime));
     },
   },
 };

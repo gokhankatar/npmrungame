@@ -2,13 +2,14 @@ import { Module } from "@nestjs/common";
 import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { AuthGuard } from "./common/auth/auth.guard.js";
-import { FIREBASE_KEYS, firebaseKeys, FirebaseTokenService } from "./common/auth/firebase-token.service.js";
+import { AuthModule } from "./common/auth/auth.module.js";
 import { fromSite } from "./common/auth/internal.guard.js";
 import { AllExceptionsFilter } from "./common/filters/all-exceptions.filter.js";
 import { ConfigModule } from "./config/config.module.js";
 import { ENV, type Env } from "./config/env.js";
 import { InfraModule } from "./infra/infra.module.js";
 import { QueueModule } from "./infra/queue/queue.module.js";
+import { ChatModule } from "./modules/chat/chat.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { ListsModule } from "./modules/lists/lists.module.js";
 import { QuizModule } from "./modules/quiz/quiz.module.js";
@@ -19,6 +20,7 @@ import { UsersModule } from "./modules/users/users.module.js";
   imports: [
     ConfigModule,
     InfraModule,
+    AuthModule,
     QueueModule,
     // Sayaç bellekte: birden fazla api kopyası açılırsa Redis'e taşınmalı
     ThrottlerModule.forRootAsync({
@@ -34,10 +36,9 @@ import { UsersModule } from "./modules/users/users.module.js";
     QuizModule,
     ListsModule,
     SecretsModule,
+    ChatModule,
   ],
   providers: [
-    FirebaseTokenService,
-    { provide: FIREBASE_KEYS, useFactory: firebaseKeys },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
     // Sıra önemli: önce istek sınırı, sonra giriş kontrolü
     { provide: APP_GUARD, useClass: ThrottlerGuard },

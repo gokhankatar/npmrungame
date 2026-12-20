@@ -6,8 +6,7 @@
 #   internal.env (gizli; root, 0600): INTERNAL_API_KEY, site ile api arasındaki ortak anahtar. Sunucuda üretildi
 #   api.env (gizli; root, 0600): GEMINI_API_KEY, STEAM_WEB_API_KEY
 #   Şema güncelleme: docker compose run --rm migrate   (api imajından ÖNCE)
-# Dışarıya yalnızca Caddy açık (80/443); diğerlerinin portu yok. api Caddy'ye bağlı değil; site ona iç ağdan ulaşır.
-# api bir gün Caddy'ye bağlanırsa /v1/internal/* dışarıya kapatılmalı.
+# Dışarıya yalnızca Caddy açık (80/443); diğerlerinin portu yok. Caddy api'nin yalnızca /ws adresini dışarıya verir.
 name: npmrungame
 
 services:
@@ -20,6 +19,7 @@ services:
       # firestore (eski) | closed (veri kopyalanırken kısa bakım) | api (yeni). Sunucudaki .env'den gelir
       QUIZ_BACKEND: ${QUIZ_BACKEND:-firestore}
       NUXT_PUBLIC_LISTS_BACKEND: ${LISTS_BACKEND:-firestore}
+      NUXT_PUBLIC_CHAT_BACKEND: ${CHAT_BACKEND:-firestore}
       # Telefon ve platform oturumları: firestore | both (ikisine yaz, eskiden oku) | api
       SECRETS_BACKEND: ${SECRETS_BACKEND:-firestore}
     env_file: [./internal.env]

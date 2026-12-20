@@ -3316,7 +3316,7 @@ onBeforeUnmount(() => {
 }
 
 .phpc-total--compact .phpc-total__big {
-  font-size: clamp(1.5rem, 4vw, 2rem);
+  font-size: clamp(2.4rem, 11vw, 2.8rem);
 }
 
 .phpc-total__skel {
@@ -3350,6 +3350,36 @@ onBeforeUnmount(() => {
 
 .phpc-total--compact .phpc-total__part strong {
   font-size: 0.82rem;
+}
+
+/* Geniş ekranda toplam, kartın sağında bütün yüksekliği kullanır */
+@media (min-width: 760px) {
+  .phpc-total--compact {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: 1.5rem;
+  }
+
+  .phpc-total--compact .phpc-total__row {
+    display: contents;
+  }
+
+  .phpc-total--compact .phpc-total__title {
+    position: relative;
+    z-index: 1;
+  }
+
+  .phpc-total--compact .phpc-total__end {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+  }
+
+  .phpc-total--compact .phpc-total__big {
+    font-size: clamp(2.8rem, 4.6vw, 4.2rem);
+    line-height: 1;
+  }
 }
 
 @media (max-width: 599px) {

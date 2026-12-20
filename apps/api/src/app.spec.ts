@@ -141,6 +141,15 @@ test("gizli alanlar yalnızca sitenin anahtarıyla; anahtar ayarlanmamışsa 503
   assert.equal(await hit("secrets", { method: "POST", headers, body: JSON.stringify({ names: ["role"] }) }), 400);
 });
 
+test("mesajlar yalnızca sitenin anahtarıyla; bozuk istek 400", async () => {
+  const hit = async (path: string, method = "GET", body?: unknown, ok = true) =>
+    (await fetch(`${url}/v1/internal/chat/${path}`, { method, headers: { "content-type": "application/json", ...(ok ? { "x-internal-key": INTERNAL } : { authorization: `Bearer ${await sign({ sub: "ali" })}` }) }, ...(body ? { body: JSON.stringify(body) } : {}) })).status;
+  for (const [p, m] of [["ali", "GET"], ["ali/veli", "GET"], ["ali/veli/messages", "POST"], ["ali/veli/messages/abcdefgh", "DELETE"], ["ali/veli/state", "POST"]] as const) assert.equal(await hit(p, m, undefined, false), 403, p);
+  assert.equal(await hit("ali/veli/messages", "POST", { id: "abcdefgh", text: " " }), 400);
+  assert.equal(await hit("ali/veli/state", "POST", { action: "sil" }), 400);
+  assert.equal(await hit("a%2Fb"), 400);
+});
+
 test("iç uçlar yalnızca sitenin anahtarıyla açılır, kullanıcı jetonu yetmez", async () => {
   const call = async (headers: Record<string, string>) =>
     (await fetch(`${url}/v1/internal/quiz/generate`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" })).status;
