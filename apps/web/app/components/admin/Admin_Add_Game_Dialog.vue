@@ -40,6 +40,7 @@
 
       <section class="admin-add-game-dialog__search">
         <v-text-field
+          theme="dark"
           :model-value="search"
           prepend-inner-icon="mdi-magnify"
           variant="solo-filled"

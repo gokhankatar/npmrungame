@@ -211,7 +211,8 @@ service cloud.firestore {
     match /user_games/{uid}/{listKey}/{gameId} {
       // profil/kesfet sayfalari bunu okuyor (gizlilik istemci tarafinda)
       allow read: if true;
-      allow write: if signedIn() && (uid == me() || isStaff());
+      // listeler PostgreSQL'de; buradaki eski kopya degismez
+      allow write: if false;
     }
 
     // ---------- Epic / Nintendo manuel icerik aktarimi (varsayilan: ozel) ----------
@@ -246,9 +247,7 @@ service cloud.firestore {
         // onerenin e-postasi var: yalnizca yonetim
         || (coll == 'recommended_games' && isStaff());
       allow write: if isStaff()
-        && coll in ['completed_games', 'completed_games_2026', 'current_games',
-                    'upcoming_games', 'to_play_games', 'target_2026_games',
-                    'recommended_games', 'blogs'];
+        && coll in ['target_2026_games', 'recommended_games', 'blogs'];
     }
 
     // ---------- Oyun arkadasi ilanlari ----------
