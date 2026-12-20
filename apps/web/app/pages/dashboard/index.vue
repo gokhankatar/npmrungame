@@ -5,7 +5,7 @@ import store from "~/store/store";
 import { useQuickAccess } from "~/composables/panel/useQuickAccess";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
-import { isChannelOwner, type UserGameListKey } from "~/utils/games/channelOwnerGames";
+import { type UserGameListKey } from "~/utils/games/channelOwnerGames";
 
 definePageMeta({
   layout: "panel",
@@ -241,8 +241,6 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 <template>
   <div class="dash-home">
     <h1 class="sr-only">{{ tx("panel.nav.home") }}</h1>
-
-    <PanelMailCard v-if="isChannelOwner(_store.user?.uid)" />
 
     <PanelLiveNow />
 

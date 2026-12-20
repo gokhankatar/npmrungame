@@ -16,7 +16,6 @@ export const SITE_CRONS: Record<string, string> = {
   "discover-achievements": "*/5 * * * *",
   "rank-recompute": "*/15 * * * *",
   "quiz-generate": "0 */6 * * *",
-  "mail-campaign": "* * * * *",
 };
 
 @Processor(SITE_CRON, { concurrency: Object.keys(SITE_CRONS).length, lockDuration: TIMEOUT_MS + 30_000 })
@@ -61,7 +60,7 @@ export class SiteCronProcessor extends WorkerHost implements OnApplicationBootst
       throw new Error(line);
     }
     // Sık çalışan görevler günlüğü doldurmasın
-    if (job.name === "live-watch" || job.name === "mail-campaign") this.log.debug(line);
+    if (job.name === "live-watch") this.log.debug(line);
     else this.log.log(line);
     return r.json();
   }

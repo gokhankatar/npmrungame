@@ -60,7 +60,7 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
-- [ ] Duyuru postası (masaüstü 1.0.0 yayında, 21 Aralık 2026; önce kendine deneme gönder): panel ana sayfasının başındaki (yalnız sahibine görünür) "Windows uygulaması duyurusu" kartı (`server/utils/modules/mail/campaign.ts`; gönderimi `mail-campaign` cron'u yapar)
+- [x] Masaüstü 1.0.0 duyuru postası 10 üyeye gitti (21 Aralık 2026). Kart ve dakikalık cron kaldırıldı; gönderim kodu (`server/utils/modules/mail/campaign.ts`, `server/api/admin/mail.*`, `server/api/cron/mail-campaign.ts`) ve postalardaki çıkış bağlantısı (`server/api/mail/unsubscribe.ts`) duruyor. Yeni duyuru gerekirse kart git geçmişinden geri gelir (`PanelMailCard.vue`) ve worker'a `mail-campaign` cron'u eklenir
 - [ ] 250 kayıtlı oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
 ## 7. Kod düzeni (bir ara)
