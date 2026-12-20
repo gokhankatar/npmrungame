@@ -1,6 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import type { Prisma, PrismaClient } from "../generated/client.js";
 import type { Backup } from "./backup.js";
+import { userRows } from "./users.js";
 
 const LEVELS = [1, 2, 3];
 /** Zorluk seçimi gelmeden önceki denemeler orta sayılır (site de böyle okuyor) */
@@ -14,17 +15,7 @@ export function quizRows(b: Backup) {
     if (extra.length) throw new Error(`${where}: taşınmayan alan ${extra.join(", ")}`);
   };
 
-  // E-posta artık user_private'ta; eski yedeklerde registered_users'ta
-  const emails = new Map(b.in("user_private").map(({ id, data: d }) => [id, d.email]));
-  const users = b.in("registered_users").map(({ id, data: d }) => ({
-    id,
-    email: String(emails.get(id) || d.email || "") || null,
-    displayName: d.displayName ? String(d.displayName) : null,
-    createdAt: d.createdAt as Date,
-    updatedAt: d.updatedAt as Date,
-    lastSeenAt: (d.lastSeenAt as Date | undefined) ?? null,
-  }));
-
+  const users = userRows(b);
   const games = b.in("quiz_games").map(({ id, data: d }) => {
     known(`quiz_games/${id}`, d, ["questions", "hidden", "header", "generatedAtMs", "name", "pending", "deleted", "approved", "lastError"]);
     return { appId: Number(id), name: d.name, header: d.header, generatedAt: at(d.generatedAtMs), lastError: d.lastError, hidden: d.hidden === true, deleted: d.deleted === true };

@@ -128,8 +128,11 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - [x] Zamanlama worker'da (`apps/api/src/modules/site-cron`); iş, verisi taşınana kadar sitedeki `/api/cron/*` ucunda çalışır
    - [ ] Canlıda aç: yeni sürümü yükle → sunucudaki `.env`'e `SCHEDULER=on` → `docker compose up -d worker` → çalıştığını gör → Gökhan QStash'teki 3 zamanlamayı durdurur (ikisi birlikte çalışırsa kilit çift işi önler)
    - [ ] İşlerin kendisi verisiyle birlikte taşınır (aşağıdaki tarama sıklığıyla); kuyrukları gösteren yönetim ekranı
-3. Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
+3. *(Gökhan'ın onayıyla başlanır: token'lar)* Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
 4. Profil, listeler, arkadaşlar, Keşfet, bildirimler
+   - [x] Oyun listeleri (Oynuyorum, Bitirdiklerim, Bu yıl, Radar, Bir ara) api'de: `apps/api/src/modules/lists`, tablo `list_items`; gerçek yedekten 371 kayıt 0 farkla aktarıldı (`packages/db/src/import/run.js lists`). Canlıda kullanılmıyor
+   - [ ] Site: listeleri `gamesCollection` / `gameDoc` / `addListOnce` ile okuyup yazan sayfalar (~25 dosya) ve sunucudaki 5 dosya (rozet, arkadaş, oyun takibi, "Ne oynasam") api'ye bağlanır; sonra quizdeki gibi geçiş
+   - Firestore'da oyun notları (`playNotes`) giriş yapmadan da okunabiliyor; api yalnızca sahibine verir
 5. Destek, yönetim, ayarlar, engel listeleri
 6. Mesajlar (bugün canlı dinleme kullanan tek yer) → WebSocket
 

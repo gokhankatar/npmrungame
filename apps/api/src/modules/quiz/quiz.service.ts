@@ -19,6 +19,7 @@ import {
   type QuizSource,
   type QuizState,
 } from "@npmrungame/shared/quiz";
+import { ensureUser } from "../../infra/prisma/ensure-user.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { AnswerBody } from "./quiz.dto.js";
 import { pickQuestions, toSession, type SessionQuestion } from "./quiz.pick.js";
@@ -110,7 +111,7 @@ export class QuizService {
       if (!questions) throw new ConflictException("no_new_questions");
 
       const now = new Date();
-      await tx.user.upsert({ where: { id: uid }, create: { id: uid }, update: {} });
+      await ensureUser(tx, uid);
       await tx.quizPlayer.upsert({ where: { userId: uid }, create: { userId: uid, updatedAt: now }, update: { updatedAt: now } });
       const session: Session = { questions, servedAt: 0 };
       const created = await tx.quizAttempt.create({

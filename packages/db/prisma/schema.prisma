@@ -23,6 +23,7 @@ model User {
   quizAttempts QuizAttempt[]
   quizProgress QuizProgress[]
   quizSeen     QuizSeen[]
+  listItems    ListItem[]
 
   @@map("users")
 }
@@ -142,4 +143,32 @@ model QuizSeen {
 
   @@id([userId, appId, questionId])
   @@map("quiz_seen")
+}
+
+// ---------------------------------------------------------------- oyun listeleri
+
+/// Adlar sitedeki liste anahtarlarıyla aynı. target_2026_games: "Bu yıl bitirdiklerim", to_play_games: "Bir ara oynayacaklarım", upcoming_games: "Radar"
+enum GameList {
+  current_games
+  completed_games
+  target_2026_games
+  upcoming_games
+  to_play_games
+
+  @@map("game_list")
+}
+
+model ListItem {
+  userId    String   @map("user_id") @db.VarChar(128)
+  list      GameList
+  /// Oyundan türeyen sabit kimlik (auto_…) aynı oyunun iki kez eklenmesini önler
+  id        String   @db.VarChar(200)
+  /// Kartta gösterilen oyun bilgisi; kaynağa göre (RAWG, IGDB, Steam, PSN) alanları değişir
+  game      Json
+  createdAt DateTime? @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, list, id])
+  @@map("list_items")
 }

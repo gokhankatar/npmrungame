@@ -179,3 +179,11 @@ dbTest("toplamlar: rozet ve sıralamanın beklediği biçim; bilinmeyen oyuncu b
   assert.deepEqual(await quiz.totals(U), [want]);
   assert.deepEqual(await quiz.totals("yok"), []);
 });
+
+dbTest("yeni oyuncu aynı anda farklı quizler açabilir", async () => {
+  const apps = [1, 2, 3, 4, 5, 6];
+  await prisma.quizGame.createMany({ data: apps.map((appId) => ({ appId, name: `Oyun ${appId}`, header: "" })) });
+  await prisma.quizQuestion.createMany({ data: apps.flatMap((appId) => Array.from({ length: 8 }, (_, i) => ({ ...question(`q${i}`, 1), appId }))) });
+  const all = await Promise.all(apps.map((appId) => quiz.start(U, appId, 1)));
+  assert.equal(new Set(all.map((a) => a.attemptId)).size, apps.length);
+});

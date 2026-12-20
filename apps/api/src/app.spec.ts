@@ -123,6 +123,14 @@ test("bilinmeyen adres tek hata biçiminde döner", async () => {
   assert.equal(((await r.json()) as { statusCode: number }).statusCode, 404);
 });
 
+test("listeler: değiştirmek giriş ister; bozuk liste adı 400", async () => {
+  const post = { method: "POST", headers: { "content-type": "application/json" }, body: "{}" };
+  assert.equal((await fetch(`${url}/v1/me/lists`)).status, 401);
+  assert.equal((await fetch(`${url}/v1/me/lists/move`, post)).status, 401);
+  assert.equal((await fetch(`${url}/v1/me/lists/current_games`, post)).status, 401);
+  assert.equal((await fetch(`${url}/v1/users/x/lists?lists=users`)).status, 400);
+});
+
 test("iç uçlar yalnızca sitenin anahtarıyla açılır, kullanıcı jetonu yetmez", async () => {
   const call = async (headers: Record<string, string>) =>
     (await fetch(`${url}/v1/internal/quiz/generate`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: "{}" })).status;

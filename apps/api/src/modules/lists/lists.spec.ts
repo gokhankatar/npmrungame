@@ -1,0 +1,73 @@
+import "reflect-metadata";
+import assert from "node:assert/strict";
+import { after, before, beforeEach, test } from "node:test";
+import { GameList } from "@npmrungame/db";
+import type { Env } from "../../config/env.js";
+import { PrismaService } from "../../infra/prisma/prisma.service.js";
+import { addBody, listsQuery, patchBody } from "./lists.dto.js";
+import { ListsService } from "./lists.service.js";
+
+const url = process.env.TEST_DATABASE_URL ?? "";
+const on = /\/[a-z]+_test$/.test(url);
+const dbTest = (name: string, fn: () => Promise<void>) => test(name, { skip: on ? false : "TEST_DATABASE_URL yok" }, fn);
+const ALL = Object.values(GameList);
+const code = (c: string) => (e: Error) => e.message === c;
+
+let prisma: PrismaService;
+let lists: ListsService;
+before(() => {
+  if (!on) return;
+  prisma = new PrismaService({ DATABASE_URL: url } as Env);
+  lists = new ListsService(prisma);
+});
+after(() => prisma?.$disconnect());
+beforeEach(async () => {
+  if (on) await prisma.$executeRaw`TRUNCATE users CASCADE`;
+});
+
+test("gelen veri: bilinmeyen liste ve adsız oyun geçmez, istemcinin tarihi atılır", () => {
+  assert.deepEqual(listsQuery.parse(undefined), ALL);
+  assert.deepEqual(listsQuery.parse("current_games"), ["current_games"]);
+  assert.ok(!listsQuery.safeParse("current_games,users").success);
+  assert.ok(!addBody.safeParse({ game: { name: " " } }).success);
+  assert.ok(!addBody.safeParse({ itemId: "a/b", game: { name: "x" } }).success);
+  assert.deepEqual(addBody.parse({ game: { name: "x", createdAt: 1 } }), { game: { name: "x" } });
+  assert.ok(!patchBody.safeParse({ name: "" }).success);
+});
+
+dbTest("aynı oyun aynı anda eklense de listede bir kez olur; başka listede olabilir", async () => {
+  const entry = { list: "current_games" as const, itemId: "auto_s_1", game: { name: "Elden Ring" } };
+  const all = await Promise.all(Array.from({ length: 6 }, () => lists.add("u", entry)));
+  assert.equal(all.filter((r) => r.added).length, 1);
+  assert.equal((await lists.add("u", { ...entry, list: "upcoming_games" })).added, true);
+  const r = await lists.read("u", ALL, true);
+  assert.deepEqual([r.current_games!.length, r.upcoming_games!.length, r.completed_games!.length], [1, 1, 0]);
+});
+
+dbTest("notları yalnızca sahibi görür; düzenleme öteki alanlara dokunmaz", async () => {
+  const { itemId } = await lists.add("u", { list: "current_games", game: { name: "Hades", id: 5, playNotes: [{ text: "gizli" }] } });
+  await lists.patch("u", "current_games", itemId, { cover_image: "c.jpg", metacritic: null });
+  const mine = (await lists.read("u", ["current_games"], true)).current_games![0]!;
+  assert.deepEqual(mine.game, { name: "Hades", id: 5, playNotes: [{ text: "gizli" }], cover_image: "c.jpg", metacritic: null });
+  const other = (await lists.read("u", ["current_games"], false)).current_games![0]!;
+  assert.ok(!("playNotes" in other.game) && other.game["id"] === 5);
+});
+
+dbTest("bitirme: oyun taşınır; kaynakta yoksa hiçbir şey eklenmez", async () => {
+  await lists.add("u", { list: "current_games", itemId: "a", game: { name: "Hades" } });
+  await lists.add("u", { list: "completed_games", itemId: "a", game: { name: "Hades", eski: true } });
+  const body = { from: { list: "current_games" as const, itemId: "a" }, to: (["completed_games", "target_2026_games"] as const).map((list) => ({ list, itemId: "a", game: { name: "Hades" } })) };
+  assert.deepEqual((await lists.move("u", body)).map((r) => r.added), [false, true]);
+  const r = await lists.read("u", ALL, true);
+  assert.deepEqual([r.current_games!.length, r.completed_games![0]!.game["eski"], r.target_2026_games!.length], [0, true, 1]);
+  await assert.rejects(lists.move("baska", body), code("no_item"));
+  assert.equal(await prisma.listItem.count({ where: { userId: "baska" } }), 0);
+});
+
+dbTest("başkasının kaydı silinemez ve değiştirilemez", async () => {
+  await lists.add("u", { list: "upcoming_games", itemId: "a", game: { name: "GTA VI" } });
+  await assert.rejects(lists.remove("baska", "upcoming_games", "a"), code("no_item"));
+  await assert.rejects(lists.patch("baska", "upcoming_games", "a", { name: "x" }), code("no_item"));
+  await lists.remove("u", "upcoming_games", "a");
+  assert.equal(await prisma.listItem.count(), 0);
+});

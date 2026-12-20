@@ -10,6 +10,7 @@ import { ENV, type Env } from "./config/env.js";
 import { InfraModule } from "./infra/infra.module.js";
 import { QueueModule } from "./infra/queue/queue.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
+import { ListsModule } from "./modules/lists/lists.module.js";
 import { QuizModule } from "./modules/quiz/quiz.module.js";
 import { UsersModule } from "./modules/users/users.module.js";
 
@@ -30,6 +31,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     HealthModule,
     UsersModule,
     QuizModule,
+    ListsModule,
   ],
   providers: [
     FirebaseTokenService,
