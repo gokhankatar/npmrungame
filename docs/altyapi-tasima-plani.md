@@ -126,7 +126,8 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - Rozet hesabı 3. ve 4. adımla birlikte taşınır: girdileri (saat, başarım, kütüphane, arkadaş) henüz Firestore'da
 2. Cron'lar → BullMQ
    - [x] Zamanlama worker'da (`apps/api/src/modules/site-cron`); iş, verisi taşınana kadar sitedeki `/api/cron/*` ucunda çalışır
-   - [ ] Canlıda aç: yeni sürümü yükle → sunucudaki `.env`'e `SCHEDULER=on` → `docker compose up -d worker` → çalıştığını gör → Gökhan QStash'teki 3 zamanlamayı durdurur (ikisi birlikte çalışırsa kilit çift işi önler)
+   - [x] Canlıda açıldı (20 Aralık 2026, sürüm 7.7.0): sunucudaki `.env` → `SCHEDULER=on`; keşfet ve sıralama ilk turlarında 200. Kapatmak için `off` + `docker compose up -d worker`
+   - [ ] Gökhan QStash'teki 3 zamanlamayı durdurur (o zamana kadar ikisi birlikte çalışır, kilit çift işi önler)
    - [ ] İşlerin kendisi verisiyle birlikte taşınır (aşağıdaki tarama sıklığıyla); kuyrukları gösteren yönetim ekranı
 3. *(Gökhan'ın onayıyla başlanır: token'lar)* Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
 4. Profil, listeler, arkadaşlar, Keşfet, bildirimler
