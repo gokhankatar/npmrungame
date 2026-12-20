@@ -1,6 +1,7 @@
-import { addDoc, getDocs, runTransaction, type Firestore } from "firebase/firestore";
+import { addListGame, createListGame, getListDocs } from "~/utils/games/listStore";
+import type { Firestore } from "firebase/firestore";
 import { autoDocId, listItemKey } from "~/utils/games/autoListId";
-import { gameDoc, gamesCollection, type UserGameListKey } from "~/utils/games/channelOwnerGames";
+import type { UserGameListKey } from "~/utils/games/channelOwnerGames";
 
 type AnyGame = Record<string, any>;
 
@@ -12,7 +13,7 @@ export async function loadList(
   uid: string,
   key: "current_games" | "completed_games" | "target_2026_games"
 ): Promise<AnyGame[]> {
-  const snap = await getDocs(gamesCollection(firestore, uid, key));
+  const snap = await getListDocs(firestore, uid, key);
   return snap.docs.map((d) => d.data());
 }
 
@@ -30,14 +31,8 @@ export async function addListOnce(
 ): Promise<boolean> {
   const id = autoDocId(listItemKey(item));
   if (!id) {
-    await addDoc(gamesCollection(firestore, uid, key), payload);
+    await addListGame(firestore, uid, key, payload);
     return true;
   }
-  const ref = gameDoc(firestore, uid, key, id);
-  return runTransaction(firestore, async (t) => {
-    const snap = await t.get(ref);
-    if (snap.exists()) return false;
-    t.set(ref, payload);
-    return true;
-  });
+  return createListGame(firestore, uid, key, id, payload);
 }

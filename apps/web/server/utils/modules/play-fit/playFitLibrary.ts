@@ -2,7 +2,7 @@
  * "Ne oynasam" için oyuncunun tüm kütüphanesi (Steam, PlayStation, Xbox, Epic, Nintendo + Bitirdiklerim)
  * ve IGDB özellikleri. Hepsi sunucuda okunur; istemciden oynama verisi kabul edilmez.
  */
-import { userGamesPath } from "~/utils/games/channelOwnerGames";
+import { readGameList } from "../library/gameLists";
 import { isNintendoDemoTitle } from "~/utils/platforms/isNintendoDemoTitle";
 import { FIT_KEYWORDS, type FitController, type FitGame, type FitPlay } from "~/utils/play-fit/playFit";
 import { cacheGet, cacheSet } from "../../infra/cache";
@@ -330,7 +330,7 @@ export async function fitLibrary(uid: string): Promise<FitLibrary> {
     }
   };
   const [lists, ...rows] = await Promise.all([
-    fsList(userGamesPath(uid, "completed_games").join("/"), ["id", "name"]).catch(() => []),
+    readGameList(uid, "completed_games", ["id", "name"]).catch(() => []),
     read("steam", /^\d{17}$/.test(steamId), () => steamRows(uid, steamId)),
     read("psn", !!(d.psnAccessToken || d.psnRefreshToken), () => psnRows(uid, d)),
     read("xbox", !!(d.xboxAccessToken || d.xboxRefreshToken), () => xboxRows(uid, d)),

@@ -131,6 +131,9 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
 3. *(Gökhan'ın onayıyla başlanır: token'lar)* Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
 4. Profil, listeler, arkadaşlar, Keşfet, bildirimler
    - [x] Oyun listeleri (Oynuyorum, Bitirdiklerim, Bu yıl, Radar, Bir ara) api'de: `apps/api/src/modules/lists`, tablo `list_items`; gerçek yedekten 371 kayıt 0 farkla aktarıldı (`packages/db/src/import/run.js lists`). Canlıda kullanılmıyor
+   - [x] Site listeleri tek kapıdan okuyup yazıyor: `apps/web/app/utils/games/listStore.ts` (sunucuda `server/utils/modules/library/gameLists.ts`). Sunucudaki `.env` → `LISTS_BACKEND` = `firestore` (varsayılan) | `closed` | `api`. Eski ve yeni yol aynı sayfalarda karşılaştırıldı, listeler aynı
+   - [ ] Liste geçişi: `closed` → yedek → `run.js lists` → karşılaştır → `api`. Tarayıcı listelere doğrudan Firestore'a yazdığı için açık kalmış eski sekmeler de durmalı: `closed` ile birlikte `firestore.rules` içinde `user_games` yazması ve kök liste koleksiyonlarının (`completed_games`, `completed_games_2026`, `current_games`, `upcoming_games`, `to_play_games`) yazması kapatılır (kuralı Gökhan yapıştırır)
+   - [ ] Hesap silme PostgreSQL'deki `users` satırını ve quiz verisini de silmeli (şimdilik yalnızca listeler siliniyor)
    - [ ] Site: listeleri `gamesCollection` / `gameDoc` / `addListOnce` ile okuyup yazan sayfalar (~25 dosya) ve sunucudaki 5 dosya (rozet, arkadaş, oyun takibi, "Ne oynasam") api'ye bağlanır; sonra quizdeki gibi geçiş
    - Firestore'da oyun notları (`playNotes`) giriş yapmadan da okunabiliyor; api yalnızca sahibine verir
 5. Destek, yönetim, ayarlar, engel listeleri

@@ -22,6 +22,12 @@ export class ListsController {
     return this.lists.read(uid, lists, false);
   }
 
+  @Public()
+  @Get("users/:uid/lists/counts")
+  counts(@Param("uid") uid: string) {
+    return this.lists.counts(uid);
+  }
+
   @Get("me/lists")
   @Header("Cache-Control", "private, no-store")
   mine(@CurrentUser() user: AuthUser, @Lists() lists: GameList[]) {

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
+import { addListGame, getListDocs } from "~/utils/games/listStore";
+import { serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/platforms/steamMatch";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
 
 type Suggestion = {
@@ -252,8 +252,8 @@ async function loadLinkedLists(uid: string) {
   }
   try {
     const [completedSnap, yearSnap] = await Promise.all([
-      getDocs(gamesCollection($firestore, uid, "completed_games")),
-      getDocs(gamesCollection($firestore, uid, "target_2026_games")),
+      getListDocs($firestore, uid, "completed_games"),
+      getListDocs($firestore, uid, "target_2026_games"),
     ]);
     remoteCompleted.value = completedSnap.docs.map((d) => d.data());
     remoteYear.value = yearSnap.docs.map((d) => d.data());
@@ -354,16 +354,12 @@ async function persistSuggestion(s: Suggestion) {
   const hasYear = inList(remoteYear.value, s);
 
   if (!hasCompleted) {
-    await addDoc(
-      gamesCollection($firestore, uid, "completed_games"),
-      payload
+    await addListGame($firestore, uid, "completed_games", payload
     );
     remoteCompleted.value = [...remoteCompleted.value, payload];
   }
   if (finishedThisYear(s) && !hasYear) {
-    await addDoc(
-      gamesCollection($firestore, uid, "target_2026_games"),
-      payload
+    await addListGame($firestore, uid, "target_2026_games", payload
     );
     remoteYear.value = [...remoteYear.value, payload];
   }

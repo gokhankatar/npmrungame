@@ -103,9 +103,10 @@
 </template>
 
 <script lang="ts" setup>
+import { addListGame, getListDocs, removeListGame } from "~/utils/games/listStore";
 import axios from "axios";
 import _ from "lodash";
-import { getDocs, deleteDoc, addDoc, serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "firebase/firestore";
 import Admin_Add_Game_Dialog from "~/components/admin/Admin_Add_Game_Dialog.vue";
 import Admin_Bulk_Delete_Bar from "~/components/common/Admin_Bulk_Delete_Bar.vue";
 import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vue";
@@ -128,7 +129,6 @@ import {
 } from "~/composables/panel/usePanelBulkEdit";
 import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
 import { isAbortError } from "~/utils/common/isAbortError";
-import { gameDoc, gamesCollection } from "~/utils/games/channelOwnerGames";
 import {
   parseReleaseDate,
   resolveGameReleaseIso,
@@ -197,9 +197,7 @@ const pruneExpiredRadarGames = async (list: any[]) => {
 
   await Promise.all(
     expired.map((g) =>
-      deleteDoc(
-        gameDoc($firestore, _store.user!.uid, "upcoming_games", g.firestoreId)
-      ).catch((err) => {
+      removeListGame($firestore, _store.user!.uid, "upcoming_games", g.firestoreId).catch((err) => {
         console.error("Radar prune delete failed:", g?.name, err);
       })
     )
@@ -214,12 +212,7 @@ const getGames = async () => {
 
   try {
     isLoading.value = true;
-    const gamesCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "upcoming_games"
-    );
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs($firestore, _store.user.uid, "upcoming_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -278,15 +271,10 @@ const addGameToDb = async () => {
 
   try {
     isAddingToDb.value = true;
-    const gamesCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "upcoming_games"
-    );
-
+    
     const isPublic = Boolean(_store.user?.activityPublic);
     for (const game of selectedGamesAfterResearch.value) {
-      await addDoc(gamesCol, {
+      await addListGame($firestore, _store.user.uid, "upcoming_games", {
         ...game,
         createdAt: serverTimestamp(),
       });
@@ -316,9 +304,7 @@ const handleDeleteGame = async (game: any) => {
   if (!confirm(tt(`“{0}” radardan kaldırılsın mı?`, [game.name]))) return;
 
   try {
-    await deleteDoc(
-      gameDoc($firestore, _store.user.uid, "upcoming_games", game.firestoreId)
-    );
+    await removeListGame($firestore, _store.user.uid, "upcoming_games", game.firestoreId);
     await getGames();
   } catch (error) {
     console.error("Error deleting game:", error);

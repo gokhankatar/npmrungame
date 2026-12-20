@@ -1,10 +1,6 @@
-import {
-  collection,
-  doc,
-  serverTimestamp,
-  writeBatch,
-  type Firestore,
-} from "firebase/firestore";
+import { serverTimestamp, type Firestore } from "firebase/firestore";
+import { CHANNEL_OWNER_UID, type UserGameListKey } from "~/utils/games/channelOwnerGames";
+import { addListGame, removeListGame } from "~/utils/games/listStore";
 
 /** Şuan oynananlardan bitirilenlere taşırken completed_games ile aynı alanları yazar. */
 export function buildCompletedGamePayload(game: Record<string, unknown>) {
@@ -23,20 +19,13 @@ export function isCompletedInCurrentYear(): boolean {
 
 export async function moveGameToCompletedCollections(
   firestore: Firestore,
-  sourceCollection: string,
+  source: UserGameListKey,
   firestoreId: string,
   game: Record<string, unknown>
 ) {
   const payload = buildCompletedGamePayload(game);
-  const batch = writeBatch(firestore);
-
-  batch.set(doc(collection(firestore, "completed_games")), payload);
-
-  if (isCompletedInCurrentYear()) {
-    batch.set(doc(collection(firestore, "completed_games_2026")), payload);
-  }
-
-  batch.delete(doc(firestore, sourceCollection, firestoreId));
-
-  await batch.commit();
+  // Silme en sonda: yarıda kalırsa oyun kaybolmaz
+  await addListGame(firestore, CHANNEL_OWNER_UID, "completed_games", payload);
+  if (isCompletedInCurrentYear()) await addListGame(firestore, CHANNEL_OWNER_UID, "target_2026_games", payload);
+  await removeListGame(firestore, CHANNEL_OWNER_UID, source, firestoreId);
 }

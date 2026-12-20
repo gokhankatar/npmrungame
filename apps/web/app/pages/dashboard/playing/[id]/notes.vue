@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { getDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { getListGame, patchListGame } from "~/utils/games/listStore";
+import { serverTimestamp } from "firebase/firestore";
 import {
   createPlayNoteId,
   extractYoutubeVideoId,
@@ -13,7 +14,6 @@ import {
   type PlayNoteItem,
 } from "~/composables/core/playNotes";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gameDoc } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
 
 definePageMeta({
@@ -131,17 +131,15 @@ const loadGame = async () => {
   try {
     isLoading.value = true;
     notFound.value = false;
-    const snap = await getDoc(
-      gameDoc($firestore, _store.user.uid, "current_games", gameId.value)
-    );
+    const found = await getListGame($firestore, _store.user.uid, "current_games", gameId.value);
 
-    if (!snap.exists()) {
+    if (!found) {
       game.value = null;
       notFound.value = true;
       return;
     }
 
-    const data = { firestoreId: snap.id, ...snap.data() };
+    const data = { firestoreId: found.id, ...found.data() } as Record<string, any>;
     game.value = data;
     localNotes.value = Array.isArray(data.playNotes)
       ? data.playNotes.map((n: PlayNoteItem) => ({ ...n }))
@@ -160,14 +158,7 @@ const saveNotes = async (okMsg = tt("Firestore’a kaydedildi.")) => {
   try {
     isSaving.value = true;
     saveMsg.value = "";
-    await updateDoc(
-      gameDoc(
-        $firestore,
-        _store.user.uid,
-        "current_games",
-        game.value.firestoreId
-      ),
-      {
+    await patchListGame($firestore, _store.user.uid, "current_games", game.value.firestoreId, {
         playNotes: sanitizePlayNotesForFirestore(localNotes.value),
         playNotesUpdatedAt: serverTimestamp(),
       }

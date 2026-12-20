@@ -236,8 +236,9 @@
 </template>
 
 <script lang="ts" setup>
+import { getListDocs, patchListGame, removeListGame } from "~/utils/games/listStore";
 import _ from "lodash";
-import { getDocs, deleteDoc, updateDoc, serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "firebase/firestore";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import SteamNowPlaying from "~/components/panel/SteamNowPlaying.vue";
@@ -253,7 +254,6 @@ import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { logPanelActivity } from "~/utils/panel/panelActivity";
 import { isAbortError } from "~/utils/common/isAbortError";
 import { shouldMirrorToThisYearList } from "~/utils/games/gameYear";
-import { gameDoc, gamesCollection } from "~/utils/games/channelOwnerGames";
 import { openGameDetail } from "~/utils/games/openGameDetail";
 import { addListOnce, listHasGame, loadList } from "~/utils/games/listDupes";
 import { progressKey } from "~/composables/games/useGameProgress";
@@ -311,12 +311,7 @@ const getGames = async () => {
 
   try {
     isLoading.value = true;
-    const gamesCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "current_games"
-    );
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs($firestore, _store.user.uid, "current_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -367,9 +362,7 @@ const confirmRemoveGame = async () => {
 
   try {
     isRemoving.value = true;
-    await deleteDoc(
-      gameDoc($firestore, _store.user.uid, "current_games", game.firestoreId)
-    );
+    await removeListGame($firestore, _store.user.uid, "current_games", game.firestoreId);
     removeDialog.value = false;
     activeGame.value = null;
     await getGames();
@@ -477,9 +470,7 @@ const keepPlaying = async (item: any) => {
   if (!_store.user?.uid || !$firestore || !item?.firestoreId) return;
   const keepPlayingAt = new Date().toISOString();
   try {
-    await updateDoc(
-      gameDoc($firestore, _store.user.uid, "current_games", item.firestoreId),
-      { keepPlayingAt }
+    await patchListGame($firestore, _store.user.uid, "current_games", item.firestoreId, { keepPlayingAt }
     );
     games.value = games.value.map((g: any) =>
       g.firestoreId === item.firestoreId ? { ...g, keepPlayingAt } : g
@@ -515,7 +506,7 @@ const confirmCompleteGame = async () => {
     if (yearList && !listHasGame(yearList, game)) {
       await addListOnce($firestore, uid, "target_2026_games", game, payload);
     }
-    await deleteDoc(gameDoc($firestore, uid, "current_games", firestoreId));
+    await removeListGame($firestore, uid, "current_games", firestoreId);
     await logPanelActivity($firestore, uid, {
       type: "completed",
       title: "Oyun bitirildi",

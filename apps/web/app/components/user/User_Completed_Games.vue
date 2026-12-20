@@ -120,8 +120,8 @@
 </template>
 
 <script lang="ts" setup>
+import { getListDocs, removeListGame } from "~/utils/games/listStore";
 import _ from "lodash";
-import { getDocs, deleteDoc, addDoc, serverTimestamp } from "firebase/firestore";
 import Admin_Game_Table from "../common/Admin_Game_Table.vue";
 import Admin_Game_List from "../common/Admin_Game_List.vue";
 import Game_Card from "../common/Game_Card.vue";
@@ -146,7 +146,6 @@ import {
 import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
 import { isAbortError } from "~/utils/common/isAbortError";
 import { getFinishedMs, getGameTimestampMs, shouldMirrorToThisYearList } from "~/utils/games/gameYear";
-import { gameDoc, gamesCollection } from "~/utils/games/channelOwnerGames";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { logPanelActivity } from "~/utils/panel/panelActivity";
 
@@ -233,12 +232,7 @@ const getGames = async () => {
 
   try {
     isLoading.value = true;
-    const gamesCol = gamesCollection(
-      $firestore,
-      _store.user.uid,
-      "completed_games"
-    );
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs($firestore, _store.user.uid, "completed_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -264,9 +258,7 @@ const handleDeleteGame = async (game: any) => {
   if (!_store.user?.uid || !$firestore || !game.firestoreId) return;
 
   try {
-    await deleteDoc(
-      gameDoc($firestore, _store.user.uid, "completed_games", game.firestoreId)
-    );
+    await removeListGame($firestore, _store.user.uid, "completed_games", game.firestoreId);
     await getGames();
   } catch (error) {
     console.error("Error deleting game:", error);

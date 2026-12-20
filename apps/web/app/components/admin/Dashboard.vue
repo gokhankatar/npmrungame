@@ -490,6 +490,8 @@
 </template>
 
 <script lang="ts" setup>
+import { getListDocs } from "~/utils/games/listStore";
+import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 import {
   normalizeText,
   useFirestoreDateFormatted,
@@ -618,8 +620,7 @@ const getCompletedGames = async () => {
   try {
     isGettingCompletedGames.value = true;
 
-    const gamesCol = collection($firestore, "completed_games");
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "completed_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -641,8 +642,7 @@ const getRadarGames = async () => {
   try {
     isGettingRadarGames.value = true;
 
-    const gamesCol = collection($firestore, "upcoming_games");
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "upcoming_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -664,8 +664,7 @@ const getCurrentGames = async () => {
   try {
     isGettingCurrentGame.value = true;
 
-    const gamesCol = collection($firestore, "current_games");
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "current_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,

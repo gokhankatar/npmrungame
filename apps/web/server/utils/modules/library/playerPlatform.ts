@@ -2,12 +2,12 @@
  * Bir oyuncunun platform özeti (profil sayfası). Ziyaretçi sayısından bağımsız: sonuç oyuncu başına saklanır.
  * Gizlilik: platformlarını gizleyen hiç dönmez; oyun oyun liste ile Epic / Nintendo yalnızca kendisine ve arkadaşlarına açıktır.
  */
-import { userGamesPath } from "~/utils/games/channelOwnerGames";
+import { readGameList } from "./gameLists";
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import type { FriendPlatform } from "~/utils/social/friendStatus";
 import { PRIVATE_PLATFORMS, type PlayerPlatform, type PlayerPlatformGame, type PlayerShowcaseGame } from "~/utils/platforms/playerPlatform";
 import { cached } from "../../infra/cache";
-import { fsBatchGet, fsGet, fsList } from "../../infra/firestoreAdmin";
+import { fsBatchGet, fsGet } from "../../infra/firestoreAdmin";
 import { fsGetUser } from "../users/privateFields";
 import { connectorRows, type LibraryRow, psnRows, steamRows, xboxRows } from "../play-fit/playFitLibrary";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
@@ -110,7 +110,7 @@ export async function finishedHours(me: string, uid: string): Promise<Record<str
   const { data } = await cached(`player:finished:v1:${uid}:${detail ? 1 : 0}`, 30 * 60, async () => {
     const platforms: FriendPlatform[] = ["steam", "psn", "xbox", ...(await privatePlatforms(me, uid))];
     const [docs, ...all] = await Promise.all([
-      fsList(userGamesPath(uid, "completed_games").join("/"), ["name"]),
+      readGameList(uid, "completed_games", ["name"]),
       ...platforms.map((p) => summary(uid, d, p).catch(() => null)),
     ]);
     const best = new Map<string, number>();

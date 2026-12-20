@@ -1,9 +1,8 @@
 <script setup lang="ts">
-import { getDocs } from "firebase/firestore";
+import { getListDocs } from "~/utils/games/listStore";
 import store from "~/store/store";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import { getFinishedMs, getGameTimestampMs } from "~/utils/games/gameYear";
 
 type GameRow = Record<string, any> & { firestoreId: string };
@@ -39,7 +38,7 @@ async function loadList(key: "current_games" | "completed_games" | "target_2026_
   const uid = _store.user?.uid;
   if (!uid || !$firestore) return [] as GameRow[];
   try {
-    const snap = await getDocs(gamesCollection($firestore, uid, key));
+    const snap = await getListDocs($firestore, uid, key);
     return snap.docs.map((d) => ({ firestoreId: d.id, ...d.data() })) as GameRow[];
   } catch {
     return [] as GameRow[];

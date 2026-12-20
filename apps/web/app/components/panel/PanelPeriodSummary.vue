@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import { getListDocs } from "~/utils/games/listStore";
 import { sharedFetch } from "~/utils/common/sharedFetch";
 import { usePlatformYearHours } from "~/composables/platforms/usePlatformYearHours";
-import { doc, getDoc, getDocs } from "firebase/firestore";
+import { doc, getDoc } from "firebase/firestore";
 import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
 import store from "~/store/store";
@@ -10,7 +11,6 @@ import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import { useSteamHub } from "~/composables/platforms/useSteamHub";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import { getGameTimestampMs } from "~/utils/games/gameYear";
 import { resolveMonthlyGameGoal } from "~/utils/games/monthlyGoal";
 import {
@@ -487,9 +487,9 @@ async function load() {
   loading.value = true;
   try {
     const [completed, yearList, radar] = await Promise.all([
-      getDocs(gamesCollection($firestore, uid, "completed_games")),
-      getDocs(gamesCollection($firestore, uid, "target_2026_games")),
-      getDocs(gamesCollection($firestore, uid, "upcoming_games")),
+      getListDocs($firestore, uid, "completed_games"),
+      getListDocs($firestore, uid, "target_2026_games"),
+      getListDocs($firestore, uid, "upcoming_games"),
     ]);
 
     const completedRows = completed.docs.map((d) => d.data());

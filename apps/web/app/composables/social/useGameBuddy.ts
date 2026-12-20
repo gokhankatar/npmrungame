@@ -1,3 +1,4 @@
+import { getListDocs } from "~/utils/games/listStore";
 import {
   collection,
   deleteDoc,
@@ -10,7 +11,7 @@ import {
 } from "firebase/firestore";
 import store from "~/store/store";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
-import { gamesCollection, type UserGameListKey } from "~/utils/games/channelOwnerGames";
+import { type UserGameListKey } from "~/utils/games/channelOwnerGames";
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import {
   friendProfileLabel,
@@ -162,9 +163,7 @@ export function useGameBuddy() {
     await Promise.all(
       LISTS.map(async (l) => {
         try {
-          const snap = await getDocs(
-            query(gamesCollection(firestore, uid, l.key), limit(l.max))
-          );
+          const snap = await getListDocs(firestore, uid, l.key, l.max);
           for (const d of snap.docs) {
             const g = toLibraryGame(d.id, d.data() as Record<string, any>, l.kind);
             if (g) out.push(g);
@@ -238,12 +237,7 @@ export function useGameBuddy() {
           const games: LibraryGame[] = [];
           for (const l of LISTS.filter((x) => x.kind !== "toPlay")) {
             try {
-              const snap = await getDocs(
-                query(
-                  gamesCollection(firestore, c.uid, l.key),
-                  limit(l.kind === "completed" ? 14 : 8)
-                )
-              );
+              const snap = await getListDocs(firestore, c.uid, l.key, l.kind === "completed" ? 14 : 8);
               for (const gd of snap.docs) {
                 const g = toLibraryGame(
                   gd.id,

@@ -3,7 +3,7 @@
  * Gizlilik: "canlı" görünürlüğünü kapatanın durumu, platformlarını gizleyenin saatleri hiç dönmez.
  */
 import { listItemKey } from "~/utils/games/autoListId";
-import { userGamesPath } from "~/utils/games/channelOwnerGames";
+import { readGameList } from "../library/gameLists";
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import { SITE_ONLINE_MS, type FriendHoursRow, type FriendPlatform, type FriendStatus } from "~/utils/social/friendStatus";
 import { parseLivePresence } from "~/utils/social/livePresence";
@@ -166,7 +166,7 @@ export async function listHours(me: string, uid: string): Promise<Record<string,
   const [d, social, list] = await Promise.all([
     fsGet(`registered_users/${uid}`),
     me === uid ? null : fsGet(`registered_users/${me}/social/${uid}`),
-    fsList(userGamesPath(uid, "current_games").join("/"), ["id", "name", "steamAppId"]),
+    readGameList(uid, "current_games", ["id", "name", "steamAppId"]),
   ]);
   if (!d || !list.length || (me !== uid && !resolveDiscoverPrivacy(d).showPlatforms)) return {};
   const all = await playedGames(uid, steamIdOf(d));

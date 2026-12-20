@@ -3,11 +3,11 @@
  *  1) en sevdiği oyunların IGDB benzerleri, 2) sevdiği türlerde çok oylanmış, iyi puanlı oyunlar.
  * Oynadıkları (şu an oynadıkları dahil), bitirdikleri, daha önce analiz ettikleri, çıkmamış oyunlar ve platformunda olmayanlar elenir.
  */
-import { userGamesPath } from "~/utils/games/channelOwnerGames";
+import { readGameList } from "../library/gameLists";
 import { analyzeFit, FIT_KEYWORDS, likeScores, type FitGame, type FitPlay, type FitResult } from "~/utils/play-fit/playFit";
 import { analyzeTaste, TASTE_STYLES, TASTE_WORLDS, tastePlatformIds, type Taste } from "~/utils/play-fit/playFitTaste";
 import { cacheGet, cacheSet } from "../../infra/cache";
-import { fsBatchGet, fsGet, fsList } from "../../infra/firestoreAdmin";
+import { fsBatchGet, fsGet } from "../../infra/firestoreAdmin";
 import { fsGetUser } from "../users/privateFields";
 import { fitGames } from "./playFitLibrary";
 import { igdbQueued, normName, steamToIgdb } from "../library/timeToBeat";
@@ -118,7 +118,7 @@ const NONE: Known = { ids: new Set(), names: new Set() };
 /** Önerilmeyecek oyunlar: şu an oynadıkları, bitirdikleri, "daha önce oynadım" dedikleri ve takip ölçümünde süresi olanlar. Listeler her seferinde taze okunur. */
 export async function knownGames(uid: string): Promise<Known> {
   const [lists, scan, user] = await Promise.all([
-    Promise.all((["current_games", "completed_games", "target_2026_games"] as const).map((k) => fsList(userGamesPath(uid, k).join("/"), ["id", "name", "steamAppId"]))),
+    Promise.all((["current_games", "completed_games", "target_2026_games"] as const).map((k) => readGameList(uid, k, ["id", "name", "steamAppId"]))),
     fsGet(`discover_scan_state/${uid}`).catch(() => null),
     fsGet(`registered_users/${uid}`),
   ]);

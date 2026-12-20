@@ -1,3 +1,4 @@
+import { clearLists } from "~/utils/games/listStore";
 import {
   collection,
   deleteDoc,
@@ -14,7 +15,6 @@ import {
 import { TOP10_COLLECTION } from "~/composables/core/top10";
 import {
   CHANNEL_OWNER_UID,
-  gamesCollection,
   isChannelOwner,
 } from "~/utils/games/channelOwnerGames";
 import { deleteUserPrivate, fetchUserEmails } from "~/utils/auth/privateProfile";
@@ -38,15 +38,7 @@ async function batchDeleteRefs(
 
 /** Oyuncunun tüm oyun listelerini sil */
 async function deleteUserGameLists(firestore: Firestore, uid: string) {
-  for (const listKey of PLAYER_LIST_KEYS) {
-    const snap = await getDocs(gamesCollection(firestore, uid, listKey));
-    if (!snap.empty) {
-      await batchDeleteRefs(
-        firestore,
-        snap.docs.map((d) => d.ref)
-      );
-    }
-  }
+  await clearLists(firestore, uid, PLAYER_LIST_KEYS);
   // Epic / Nintendo (manuel + companion) verileri ve bağlantı durumu
   for (const platform of ["epic", "nintendo"]) {
     await deleteDoc(doc(firestore, "platform_connections", `${uid}_${platform}`)).catch(() => {});

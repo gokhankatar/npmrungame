@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import { getDocs } from "firebase/firestore";
+import { getListDocs } from "~/utils/games/listStore";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePlatformYearHours } from "~/composables/platforms/usePlatformYearHours";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import { getGameTimestampMs } from "~/utils/games/gameYear";
 import {
   DEFAULT_MONTHLY_GAME_GOAL,
@@ -56,8 +55,8 @@ async function load() {
   loading.value = true;
   try {
     const [completed, yearList] = await Promise.all([
-      getDocs(gamesCollection($firestore, uid, "completed_games")),
-      getDocs(gamesCollection($firestore, uid, "target_2026_games")),
+      getListDocs($firestore, uid, "completed_games"),
+      getListDocs($firestore, uid, "target_2026_games"),
     ]);
     const start = monthStartMs();
     monthDone.value = completed.docs.filter((d) => {

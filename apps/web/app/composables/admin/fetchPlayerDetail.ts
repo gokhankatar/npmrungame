@@ -1,3 +1,4 @@
+import { getListDocs } from "~/utils/games/listStore";
 import {
   collection,
   doc,
@@ -7,11 +8,7 @@ import {
   where,
   type Firestore,
 } from "firebase/firestore";
-import {
-  CHANNEL_OWNER_UID,
-  gamesCollection,
-  isChannelOwner,
-} from "~/utils/games/channelOwnerGames";
+import { CHANNEL_OWNER_UID, isChannelOwner } from "~/utils/games/channelOwnerGames";
 import {
   lastActiveAtMs,
   PLAYER_LIST_LABELS,
@@ -199,7 +196,7 @@ export async function fetchPlayerLists(
   await Promise.all(
     PLAYER_VISIBLE_LIST_KEYS.map(async (key) => {
       try {
-        const snap = await getDocs(gamesCollection(firestore, uid, key));
+        const snap = await getListDocs(firestore, uid, key);
         // Oyuncunun kendi sayfasıyla aynı sıra: bitirilenlerde son bitirdiği, diğerlerinde son eklediği başta
         const at = key === "completed_games" || key === "target_2026_games" ? getFinishedMs : (g: any) => getGameTimestampMs(g) ?? 0;
         const games = snap.docs.map((d) => mapGameDoc(d)).sort((a, b) => at(b) - at(a));

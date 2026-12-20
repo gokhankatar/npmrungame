@@ -1,12 +1,11 @@
+import { countList } from "~/utils/games/listStore";
 import {
   collection,
-  getCountFromServer,
   getDocs,
   type Firestore,
 } from "firebase/firestore";
 import {
   CHANNEL_OWNER_UID,
-  gamesCollection,
   isChannelOwner,
   type UserGameListKey,
 } from "~/utils/games/channelOwnerGames";
@@ -201,16 +200,13 @@ function pickPreferredCounted(
   return pickPreferredPlayer(a, b) as typeof a;
 }
 
-async function countList(
+async function countOrZero(
   firestore: Firestore,
   uid: string,
   listKey: UserGameListKey
 ): Promise<number> {
   try {
-    const snap = await getCountFromServer(
-      gamesCollection(firestore, uid, listKey)
-    );
-    return snap.data().count;
+    return await countList(firestore, uid, listKey);
   } catch {
     return 0;
   }
@@ -221,7 +217,7 @@ async function loadCountsForUid(
   uid: string
 ): Promise<PlayerListCounts> {
   const entries = await Promise.all(
-    PLAYER_VISIBLE_LIST_KEYS.map(async (key) => [key, await countList(firestore, uid, key)] as const)
+    PLAYER_VISIBLE_LIST_KEYS.map(async (key) => [key, await countOrZero(firestore, uid, key)] as const)
   );
   return Object.fromEntries(entries) as PlayerListCounts;
 }

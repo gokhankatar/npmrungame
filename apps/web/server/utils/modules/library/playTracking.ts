@@ -17,14 +17,14 @@
  * Durum: play_track_state/{uid} { v, at, snap: { "platform:anahtar": dakika } } (yalnızca sunucu).
  */
 import { autoDocId, listItemKey } from "~/utils/games/autoListId";
-import { userGamesPath } from "~/utils/games/channelOwnerGames";
+import { createListItem, readGameList } from "./gameLists";
 import { evaluateCompletion, normName } from "~/utils/games/completion";
 import { isNintendoDemoTitle } from "~/utils/platforms/isNintendoDemoTitle";
 import { listHasGame } from "~/utils/games/sameGame";
 import { extractSteamAppId } from "~/utils/platforms/steamMatch";
 import type { FinaleState } from "../achievements/finaleAchievement";
 import { mergeFinale } from "../achievements/finaleCheck";
-import { type AdminConfig, fsCommit, fsList, fsQueryGte, type WriteOp } from "../../infra/firestoreAdmin";
+import { type AdminConfig, fsQueryGte, type WriteOp } from "../../infra/firestoreAdmin";
 import { gameFacts, igdbCardGames, nameToIgdb, steamToIgdb } from "./timeToBeat";
 
 export const TRACK_STATE_COLL = "play_track_state";
@@ -154,9 +154,6 @@ export async function importTitles(uid: string, cfg: AdminConfig, now: number): 
 
 // ---------------------------------------------------------------- yazma
 
-const listPath = (uid: string, key: "current_games" | "completed_games" | "target_2026_games") =>
-  userGamesPath(uid, key).join("/");
-
 const randomId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 10)}`;
 
 function activityOp(uid: string, entry: { type: string; title: string; gameName: string; cover: string | null; isPublic: boolean }, now: number): WriteOp {
@@ -166,16 +163,6 @@ function activityOp(uid: string, entry: { type: string; title: string; gameName:
     data: { ...entry, createdAt: new Date(now), createdAtMs: now },
     mustNotExist: true,
   };
-}
-
-/** "Yoksa yaz": belge zaten varsa (başka yazıcı önce davrandı) false döner */
-async function createOnce(path: string, data: Record<string, unknown>, cfg: AdminConfig, extra: WriteOp[] = []) {
-  try {
-    await fsCommit([{ type: "set", path, data, mustNotExist: true }, ...extra], cfg);
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 const coverOf = (g: Record<string, any>) =>
@@ -209,7 +196,7 @@ export async function trackUserPlay(opts: {
   }
 
   const isPublic = Boolean(user.activityPublic);
-  const current = await fsList(listPath(uid, "current_games"), [], cfg).catch(() => null);
+  const current = await readGameList(uid, "current_games", [], cfg).catch(() => null);
   if (!current) {
     result.errors.push("current_read");
     return result;
@@ -238,7 +225,7 @@ export async function trackUserPlay(opts: {
   const useAch = Boolean(user.completionUseAchievements);
   let doneItems: Record<string, any>[] | null = null;
   const loadDone = async () =>
-    (doneItems ??= (await fsList(listPath(uid, "completed_games"), ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => null))?.map((d) => d.data) ?? null);
+    (doneItems ??= (await readGameList(uid, "completed_games", ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => null))?.map((d) => d.data) ?? null);
   for (const item of currentItems) {
     const f = facts.get(igdbOfItem(item)) || null;
     const matched = titlesForItem(item, titles, steamMap, f?.name);
@@ -276,7 +263,7 @@ export async function trackUserPlay(opts: {
 
   // Bitirdiklerim'e ekle (+ bu yıl)
   if (toComplete.length) {
-    const year = await fsList(listPath(uid, "target_2026_games"), ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => []);
+    const year = await readGameList(uid, "target_2026_games", ["id", "name", "steamAppId", "steam_appid"], cfg).catch(() => []);
     const yearItems = year.map((d) => d.data);
     for (const { item, source, at } of toComplete) {
       if (listHasGame(doneList, item)) continue;
@@ -290,14 +277,14 @@ export async function trackUserPlay(opts: {
         completionSource: source,
         autoCompleted: true,
       };
-      const wrote = await createOnce(`${listPath(uid, "completed_games")}/${docId}`, payload, cfg, [
+      const wrote = await createListItem(uid, "completed_games", docId, payload, cfg, [
         activityOp(uid, { type: "completed", title: "Oyun bitirildi", gameName: String(item.name || ""), cover: coverOf(item), isPublic }, now),
       ]);
       doneList.push(payload);
       if (!wrote) continue;
       result.completed.push(String(item.name || docId));
       if (new Date(at).getFullYear() === new Date(now).getFullYear() && !listHasGame(yearItems, item)) {
-        await createOnce(`${listPath(uid, "target_2026_games")}/${docId}`, payload, cfg);
+        await createListItem(uid, "target_2026_games", docId, payload, cfg);
         yearItems.push(payload);
       }
     }
@@ -326,7 +313,7 @@ export async function trackUserPlay(opts: {
       // Steam oyununda kimlik, sayfadaki "Şu an oynadıklarıma ekle" ile aynı (auto_steam_<appId>)
       const docId = autoDocId(title.platform === "steam" && title.appId ? `steam_${title.appId}` : String(igdbId));
       const payload = { ...item, source: "auto_track", autoAdded: true, trackedPlatform: title.platform, createdAt: new Date(now) };
-      const wrote = await createOnce(`${listPath(uid, "current_games")}/${docId}`, payload, cfg, [
+      const wrote = await createListItem(uid, "current_games", docId, payload, cfg, [
         activityOp(uid, { type: "playing_add", title: "Şu an oynadıklarıma eklendi", gameName: String(item.name || ""), cover: coverOf(item), isPublic }, now),
       ]);
       currentItems.push(payload);

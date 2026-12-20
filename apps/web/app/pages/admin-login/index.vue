@@ -232,7 +232,8 @@
 </template>
 
 <script lang="ts" setup>
-import { collection, getDocs } from "firebase/firestore";
+import { getListDocs } from "~/utils/games/listStore";
+import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 import {
   browserLocalPersistence,
   browserSessionPersistence,
@@ -331,7 +332,7 @@ const completedLabel = computed(() => {
 const fetchLatestCompleted = async () => {
   try {
     isLoadingGame.value = true;
-    const snapshot = await getDocs(collection($firestore, "completed_games"));
+    const snapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "completed_games");
     completedGames.value = snapshot.docs.map((doc) => ({
       id: doc.id,
       ...doc.data(),

@@ -1,15 +1,6 @@
 <script setup lang="ts">
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  limit,
-  query,
-  setDoc,
-  updateDoc,
-  type Firestore,
-} from "firebase/firestore";
+import { getListDocs } from "~/utils/games/listStore";
+import { collection, doc, getDoc, getDocs, query, setDoc, updateDoc, type Firestore } from "firebase/firestore";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
@@ -19,7 +10,6 @@ import {
   resolveGameCardImage,
   resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import {
   friendProfileLabel,
   friendProfilePhoto,
@@ -463,16 +453,14 @@ async function loadGames(
     // eski/yeni kayıtlarda farklı (createdAt / added_at / completed_at),
     // bu yüzden hepsini alıp istemcide sıralıyoruz (liste küçük).
     if (listKey === "completed_games") {
-      const snap = await getDocs(gamesCollection(firestore, uid, listKey));
+      const snap = await getListDocs(firestore, uid, listKey);
       return snap.docs
         .map((d) => ({ d, ms: getFinishedMs(d.data()) }))
         .sort((a, b) => b.ms - a.ms)
         .slice(0, max)
         .map(({ d }) => mapGame(d));
     }
-    const snap = await getDocs(
-      query(gamesCollection(firestore, uid, listKey), limit(max))
-    );
+    const snap = await getListDocs(firestore, uid, listKey, max);
     return snap.docs.map((d) => mapGame(d));
   } catch {
     return [];

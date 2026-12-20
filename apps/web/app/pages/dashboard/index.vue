@@ -1,14 +1,11 @@
 <script setup lang="ts">
+import { countList } from "~/utils/games/listStore";
 import { sharedFetch } from "~/utils/common/sharedFetch";
-import { getCountFromServer } from "firebase/firestore";
 import store from "~/store/store";
 import { useQuickAccess } from "~/composables/panel/useQuickAccess";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
-import {
-  gamesCollection,
-  type UserGameListKey,
-} from "~/utils/games/channelOwnerGames";
+import { type UserGameListKey } from "~/utils/games/channelOwnerGames";
 
 definePageMeta({
   layout: "panel",
@@ -214,10 +211,7 @@ async function loadCounts() {
     const results = await Promise.all(
       entries.map(async ([path, colName]) => {
         try {
-          const snap = await getCountFromServer(
-            gamesCollection($firestore, uid, colName)
-          );
-          return [path, snap.data().count] as const;
+          return [path, await countList($firestore, uid, colName)] as const;
         } catch {
           return [path, 0] as const;
         }

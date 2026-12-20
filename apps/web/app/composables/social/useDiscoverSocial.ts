@@ -1,11 +1,5 @@
-import {
-  collection,
-  getDocs,
-  limit,
-  query,
-  type Firestore,
-} from "firebase/firestore";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
+import { getListDocs } from "~/utils/games/listStore";
+import { collection, getDocs, query, type Firestore } from "firebase/firestore";
 import { type DiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import {
   friendProfileLabel,
@@ -260,9 +254,7 @@ async function loadSampleGames(
   max = 3
 ): Promise<DiscoverGame[]> {
   try {
-    const snap = await getDocs(
-      query(gamesCollection(firestore, uid, listKey), limit(max))
-    );
+    const snap = await getListDocs(firestore, uid, listKey, max);
     return snap.docs.map((d) => mapGame(d));
   } catch {
     return [];

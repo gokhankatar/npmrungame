@@ -21,6 +21,7 @@ services:
       INTERNAL_API_KEY: &internal_key yalnizca-bu-bilgisayarda-kullanilan-ic-anahtar
       # firestore (eski) | closed (kısa bakım) | api (yeni)
       QUIZ_BACKEND: ${QUIZ_BACKEND:-firestore}
+      NUXT_PUBLIC_LISTS_BACKEND: ${LISTS_BACKEND:-firestore}
     secrets:
       - app_env
     ports:

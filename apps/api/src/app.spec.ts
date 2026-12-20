@@ -129,6 +129,7 @@ test("listeler: değiştirmek giriş ister; bozuk liste adı 400", async () => {
   assert.equal((await fetch(`${url}/v1/me/lists/move`, post)).status, 401);
   assert.equal((await fetch(`${url}/v1/me/lists/current_games`, post)).status, 401);
   assert.equal((await fetch(`${url}/v1/users/x/lists?lists=users`)).status, 400);
+  assert.equal((await fetch(`${url}/v1/internal/lists/x`)).status, 403);
 });
 
 test("iç uçlar yalnızca sitenin anahtarıyla açılır, kullanıcı jetonu yetmez", async () => {

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
-import { Prisma, type GameList } from "@npmrungame/db";
+import { GameList, Prisma } from "@npmrungame/db";
 import { ensureUser } from "../../infra/prisma/ensure-user.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { Entry, MoveBody } from "./lists.dto.js";
@@ -33,6 +33,12 @@ export class ListsService {
     return out;
   }
 
+  async counts(uid: string): Promise<Record<GameList, number>> {
+    const rows = await this.prisma.listItem.groupBy({ by: ["list"], where: { userId: uid }, _count: true });
+    const of = new Map(rows.map((r) => [r.list, r._count]));
+    return Object.fromEntries(Object.values(GameList).map((l) => [l, of.get(l) ?? 0])) as Record<GameList, number>;
+  }
+
   /** Aynı kimlik listede varsa eklenmez (added: false) */
   add(uid: string, entry: Entry): Promise<{ added: boolean; itemId: string }> {
     return this.prisma.$transaction((tx) => this.insert(tx, uid, entry));
@@ -49,6 +55,10 @@ export class ListsService {
   async remove(uid: string, list: GameList, itemId: string) {
     const { count } = await this.prisma.listItem.deleteMany({ where: { userId: uid, list, id: itemId } });
     if (!count) throw new NotFoundException("no_item");
+  }
+
+  async clear(uid: string) {
+    await this.prisma.listItem.deleteMany({ where: { userId: uid } });
   }
 
   /** Listeden alıp ötekilere koyar (ör. "oyunu bitirdim"); yarıda kalırsa hiçbiri olmaz */

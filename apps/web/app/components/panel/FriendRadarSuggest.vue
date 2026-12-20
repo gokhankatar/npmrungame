@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { addDoc, getDocs, limit, query, serverTimestamp } from "firebase/firestore";
+import { addListGame, getListDocs } from "~/utils/games/listStore";
+import { serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import { extractSteamAppId, namesLikelyMatch, normalizeGameName } from "~/utils/platforms/steamMatch";
 import { logPanelActivity } from "~/utils/panel/panelActivity";
 import store from "~/store/store";
@@ -171,9 +171,7 @@ async function persistOne(item: FriendGame) {
     removeSuggestion(item.key);
     return true;
   }
-  await addDoc(
-    gamesCollection($firestore, uid.value, "upcoming_games"),
-    toPayload(item.game, item.friendUid)
+  await addListGame($firestore, uid.value, "upcoming_games", toPayload(item.game, item.friendUid)
   );
   await logPanelActivity($firestore, uid.value, {
     type: "radar_add",
@@ -242,9 +240,7 @@ function showPanel() {
 async function loadFriendRadar(friendUid: string) {
   if (!$firestore) return [] as Record<string, any>[];
   try {
-    const snap = await getDocs(
-      query(gamesCollection($firestore, friendUid, "upcoming_games"), limit(24))
-    );
+    const snap = await getListDocs($firestore, friendUid, "upcoming_games", 24);
     return snap.docs.map((d) => ({
       firestoreId: d.id,
       ...d.data(),

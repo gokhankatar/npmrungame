@@ -549,15 +549,9 @@
 
 <script lang="ts" setup>
 import axios from "axios";
-import {
-  addDoc,
-  collection,
-  deleteDoc,
-  doc,
-  getDocs,
-  serverTimestamp,
-  updateDoc,
-} from "firebase/firestore";
+import { serverTimestamp } from "firebase/firestore";
+import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
+import { addListGame, getListDocs, patchListGame, removeListGame } from "~/utils/games/listStore";
 import { VForm } from "vuetify/components";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import store from "~/store/store";
@@ -834,7 +828,7 @@ const onDatePicked = (value: Date | string | null) => {
 const fetchUpcomingGames = async () => {
   try {
     isLoading.value = true;
-    const snap = await getDocs(collection($firestore, COLLECTION));
+    const snap = await getListDocs($firestore, CHANNEL_OWNER_UID, COLLECTION);
     upcomingGames.value = sortByReleaseDate(
       snap.docs.map((d) => {
         const data = d.data();
@@ -896,10 +890,10 @@ const handleSubmit = async () => {
     const payload = buildPayload();
 
     if (isEditing.value && editingId.value) {
-      await updateDoc(doc($firestore, COLLECTION, editingId.value), payload);
+      await patchListGame($firestore, CHANNEL_OWNER_UID, COLLECTION, editingId.value, payload);
       showToast(`${payload.name} güncellendi`);
     } else {
-      await addDoc(collection($firestore, COLLECTION), {
+      await addListGame($firestore, CHANNEL_OWNER_UID, COLLECTION, {
         ...payload,
         createdAt: serverTimestamp(),
       });
@@ -951,7 +945,7 @@ const confirmDelete = async () => {
 
   try {
     isDeleting.value = true;
-    await deleteDoc(doc($firestore, COLLECTION, gameToDelete.value.firestoreId));
+    await removeListGame($firestore, CHANNEL_OWNER_UID, COLLECTION, gameToDelete.value.firestoreId);
     showToast(`${gameToDelete.value.name} silindi`);
     if (editingId.value === gameToDelete.value.firestoreId) resetForm();
     isDeleteDialogOpen.value = false;

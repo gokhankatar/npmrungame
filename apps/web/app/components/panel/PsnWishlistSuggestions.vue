@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { addDoc, serverTimestamp } from "firebase/firestore";
+import { addListGame } from "~/utils/games/listStore";
+import { serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import { namesLikelyMatch, normalizeGameName } from "~/utils/platforms/steamMatch";
 import { useSuggestionDismissals } from "~/composables/panel/useSuggestionDismissals";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
 
 type WishItem = {
@@ -135,7 +135,7 @@ async function persistOne(item: WishItem) {
     return true;
   }
   const payload = toPayload(item);
-  await addDoc(gamesCollection($firestore, uid, "upcoming_games"), payload);
+  await addListGame($firestore, uid, "upcoming_games", payload);
   removeSuggestion(item.productId);
   return true;
 }

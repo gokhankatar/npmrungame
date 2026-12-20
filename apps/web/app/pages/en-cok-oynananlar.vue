@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { addListGame, getListDocs } from "~/utils/games/listStore";
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 import {
   SITE_NAME,
@@ -6,8 +7,7 @@ import {
   buildPageUrl,
 } from "~/utils/site/siteSeo";
 import store from "~/store/store";
-import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
+import { serverTimestamp } from "firebase/firestore";
 
 definePageMeta({
   layout: false,
@@ -274,9 +274,9 @@ async function loadMine() {
   const { $firestore } = useNuxtApp();
   if (!$firestore) return;
   try {
-    const snap = await getDocs(gamesCollection($firestore as any, uid, "upcoming_games"));
+    const snap = await getListDocs($firestore as any, uid, "upcoming_games");
     const ids = new Set<number>();
-    snap.forEach((d) => {
+    snap.docs.forEach((d) => {
       const id = Number(d.data()?.steamAppId || 0);
       if (id) ids.add(id);
     });
@@ -294,7 +294,7 @@ async function addToRadar(g: TrendGame) {
   radarBusy.value = g.appId;
   try {
     const header = trendImg(g.appId);
-    await addDoc(gamesCollection($firestore as any, uid, "upcoming_games"), {
+    await addListGame($firestore as any, uid, "upcoming_games", {
       id: `steam_${g.appId}`,
       name: g.name,
       steamAppId: g.appId,

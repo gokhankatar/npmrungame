@@ -71,3 +71,17 @@ dbTest("başkasının kaydı silinemez ve değiştirilemez", async () => {
   await lists.remove("u", "upcoming_games", "a");
   assert.equal(await prisma.listItem.count(), 0);
 });
+
+dbTest("sayılar: her liste için, boş olan sıfır", async () => {
+  await lists.add("u", { list: "upcoming_games", game: { name: "a" } });
+  await lists.add("u", { list: "upcoming_games", game: { name: "b" } });
+  await lists.add("baska", { list: "current_games", game: { name: "c" } });
+  assert.deepEqual(await lists.counts("u"), { current_games: 0, completed_games: 0, target_2026_games: 0, upcoming_games: 2, to_play_games: 0 });
+});
+
+dbTest("hesap silinince yalnızca onun listeleri gider", async () => {
+  for (const list of ALL) await lists.add("u", { list, game: { name: "a" } });
+  await lists.add("baska", { list: "current_games", game: { name: "c" } });
+  await lists.clear("u");
+  assert.deepEqual((await prisma.listItem.findMany()).map((r) => r.userId), ["baska"]);
+});

@@ -22,7 +22,6 @@ import {
   badgeXpFor,
   isSingle,
 } from "~/utils/badges/badges";
-import { CHANNEL_OWNER_UID, userGamesPath } from "~/utils/games/channelOwnerGames";
 import { quizKind, type QuizKind } from "~/utils/quiz/quizMedia";
 import { cacheDel, cacheGet, cacheKeys, cacheSet } from "../../infra/cache";
 import {
@@ -34,6 +33,7 @@ import {
   fsList,
   type WriteOp,
 } from "../../infra/firestoreAdmin";
+import { countGameLists } from "../library/gameLists";
 import { quizPlayer, quizPlayers } from "../quiz/quizTotals";
 import { fsGetUser, fsListUsers } from "../users/privateFields";
 
@@ -155,11 +155,9 @@ function rankTiers(users: UserRow[]) {
 }
 
 async function countsFor(uid: string, cfg: AdminConfig) {
-  const completedPath = uid === CHANNEL_OWNER_UID ? "completed_games" : `user_games/${uid}/completed_games`;
-  const [completed, friends, yearDone] = await Promise.all([
-    fsCount(completedPath, undefined, cfg).catch(() => 0),
+  const [[completed = 0, yearDone = 0], friends] = await Promise.all([
+    countGameLists(uid, ["completed_games", "target_2026_games"], cfg).catch(() => []),
     fsCount(`registered_users/${uid}/social`, { field: "status", value: "accepted" }, cfg).catch(() => 0),
-    fsCount(userGamesPath(uid, "target_2026_games").join("/"), undefined, cfg).catch(() => 0),
   ]);
   return { completed, friends, yearDone };
 }

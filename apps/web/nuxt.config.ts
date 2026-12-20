@@ -171,6 +171,8 @@ export default defineNuxtConfig({
       /** GA4 ölçüm kimliği (G-XXXXXXX). Varsayılan: Firebase projesine bağlı web akışı */
       gaMeasurementId: process.env.NUXT_PUBLIC_GA_ID || "G-QGB9W2XWD9",
       appVersion: pkgVersion,
+      /** firestore | closed | api (app/utils/games/listStore.ts); çalışırken NUXT_PUBLIC_LISTS_BACKEND ile değişir */
+      listsBackend: "firestore",
     },
   },
   app: {

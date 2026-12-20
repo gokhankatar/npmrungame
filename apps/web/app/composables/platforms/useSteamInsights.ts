@@ -1,13 +1,10 @@
+import { getListDocs } from "~/utils/games/listStore";
 import { sharedFetch } from "~/utils/common/sharedFetch";
-import { getDocs } from "firebase/firestore";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import { useDisplayCurrency } from "~/composables/ui/useDisplayCurrency";
 import { useSteamHub, type SteamGame } from "~/composables/platforms/useSteamHub";
 import store from "~/store/store";
-import {
-  gamesCollection,
-  type UserGameListKey,
-} from "~/utils/games/channelOwnerGames";
+import { type UserGameListKey } from "~/utils/games/channelOwnerGames";
 import {
   extractSteamAppId,
   formatSteamMoney,
@@ -316,7 +313,7 @@ export function useSteamInsights() {
       const rows: RadarSteamRow[] = [];
 
       for (const listKey of RADAR_LISTS) {
-        const snap = await getDocs(gamesCollection($firestore, uid, listKey));
+        const snap = await getListDocs($firestore, uid, listKey);
         for (const docSnap of snap.docs) {
           const data = docSnap.data() as Record<string, any>;
           const name = String(data.name || data.title || "").trim();

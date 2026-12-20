@@ -1,9 +1,9 @@
 <script setup lang="ts">
+import { getListDocs } from "~/utils/games/listStore";
 import { sharedFetch } from "~/utils/common/sharedFetch";
-import { getDocs, serverTimestamp } from "firebase/firestore";
+import { serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import { addListOnce, listHasGame, loadList } from "~/utils/games/listDupes";
 import { getGameTimestampMs } from "~/utils/games/gameYear";
 import { logPanelActivity } from "~/utils/panel/panelActivity";
@@ -284,9 +284,7 @@ async function loadCompletedFill() {
     return;
   }
   try {
-    const snap = await getDocs(
-      gamesCollection($firestore, uid, "completed_games")
-    );
+    const snap = await getListDocs($firestore, uid, "completed_games");
     completedRecent.value = snap.docs
       .map((d) => ({ firestoreId: d.id, ...d.data() }))
       .sort(

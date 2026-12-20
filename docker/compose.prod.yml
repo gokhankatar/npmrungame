@@ -19,6 +19,7 @@ services:
       API_URL: http://api:3001
       # firestore (eski) | closed (veri kopyalanırken kısa bakım) | api (yeni). Sunucudaki .env'den gelir
       QUIZ_BACKEND: ${QUIZ_BACKEND:-firestore}
+      NUXT_PUBLIC_LISTS_BACKEND: ${LISTS_BACKEND:-firestore}
     env_file: [./internal.env]
     secrets:
       - app_env

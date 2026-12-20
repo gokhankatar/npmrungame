@@ -1,12 +1,9 @@
 <script setup lang="ts">
-import { addDoc, getDocs, serverTimestamp } from "firebase/firestore";
+import { addListGame, getListDocs } from "~/utils/games/listStore";
+import { serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import {
-  CHANNEL_OWNER_UID,
-  gamesCollection,
-  isChannelOwner,
-} from "~/utils/games/channelOwnerGames";
+import { CHANNEL_OWNER_UID, isChannelOwner } from "~/utils/games/channelOwnerGames";
 import {
   formatReleaseDate,
   getCountdownHeadline,
@@ -109,9 +106,7 @@ async function loadOwnerRadar() {
   loading.value = true;
   errorMsg.value = "";
   try {
-    const snap = await getDocs(
-      gamesCollection($firestore, CHANNEL_OWNER_UID, "upcoming_games")
-    );
+    const snap = await getListDocs($firestore, CHANNEL_OWNER_UID, "upcoming_games");
     const list = snap.docs.map((d) => ({
       firestoreId: d.id,
       ...d.data(),
@@ -141,9 +136,7 @@ async function addOne(g: any) {
   addingId.value = key;
   errorMsg.value = "";
   try {
-    await addDoc(
-      gamesCollection($firestore, uid.value, "upcoming_games"),
-      toPayload(g)
+    await addListGame($firestore, uid.value, "upcoming_games", toPayload(g)
     );
     await logPanelActivity($firestore, uid.value, {
       type: "radar_add",
@@ -171,9 +164,7 @@ async function addAll() {
   try {
     const isPublic = Boolean(_store.user?.activityPublic);
     for (const g of [...suggestions.value]) {
-      await addDoc(
-        gamesCollection($firestore, uid.value, "upcoming_games"),
-        toPayload(g)
+      await addListGame($firestore, uid.value, "upcoming_games", toPayload(g)
       );
       await logPanelActivity($firestore, uid.value, {
         type: "radar_add",

@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { addDoc, serverTimestamp } from "firebase/firestore";
+import { addListGame } from "~/utils/games/listStore";
+import { serverTimestamp } from "firebase/firestore";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { extractSteamAppId, namesLikelyMatch } from "~/utils/platforms/steamMatch";
-import { gamesCollection } from "~/utils/games/channelOwnerGames";
 import store from "~/store/store";
 import { useSuggestionDismissals } from "~/composables/panel/useSuggestionDismissals";
 
@@ -169,7 +169,7 @@ async function persistOne(item: WishItem) {
     return true;
   }
   const payload = toPayload(item);
-  await addDoc(gamesCollection($firestore, uid, "upcoming_games"), payload);
+  await addListGame($firestore, uid, "upcoming_games", payload);
   removeSuggestion(item.appId);
   return true;
 }

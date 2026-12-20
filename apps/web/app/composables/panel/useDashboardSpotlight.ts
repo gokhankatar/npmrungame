@@ -1,11 +1,6 @@
-import {
-  collection,
-  doc,
-  getDoc,
-  getDocs,
-  serverTimestamp,
-  setDoc,
-} from "firebase/firestore";
+import { getListDocs } from "~/utils/games/listStore";
+import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
+import { doc, getDoc, serverTimestamp, setDoc } from "firebase/firestore";
 import { isAbortError } from "~/utils/common/isAbortError";
 
 export type SpotlightGame = {
@@ -67,7 +62,7 @@ export function useDashboardSpotlight() {
 
     // Fallback: kanal radarındaki en yakın çıkış
     try {
-      const col = await getDocs(collection($firestore, "upcoming_games"));
+      const col = await getListDocs($firestore, CHANNEL_OWNER_UID, "upcoming_games");
       const games = col.docs.map((d) => {
         const data = d.data();
         return {

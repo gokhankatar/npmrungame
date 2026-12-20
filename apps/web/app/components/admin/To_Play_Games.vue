@@ -430,15 +430,9 @@
 </template>
 
 <script lang="ts" setup>
+import { addListGame, getListDocs, removeListGame, removeListGames } from "~/utils/games/listStore";
+import { CHANNEL_OWNER_UID, type UserGameListKey } from "~/utils/games/channelOwnerGames";
 import axios from "axios";
-import {
-  doc,
-  getDocs,
-  collection,
-  deleteDoc,
-  addDoc,
-  writeBatch,
-} from "firebase/firestore";
 import _ from "lodash";
 import { truncateText } from "~/composables/core/basicFunc";
 import {
@@ -451,10 +445,7 @@ import Admin_Collection_Game_Cards from "../common/Admin_Collection_Game_Cards.v
 import Admin_Collection_Pagination from "../common/Admin_Collection_Pagination.vue";
 import Admin_Game_Collection_Shell from "./Admin_Game_Collection_Shell.vue";
 import Admin_Add_Game_Dialog from "./Admin_Add_Game_Dialog.vue";
-import {
-  useAdminBulkDelete,
-  batchDeleteFromFirestore,
-} from "~/composables/admin/useAdminBulkDelete";
+import { useAdminBulkDelete } from "~/composables/admin/useAdminBulkDelete";
 import { useAdminCollectionList } from "~/composables/admin/useAdminCollectionList";
 import { useAdminCollectionPagination } from "~/composables/admin/useAdminCollectionPagination";
 import {
@@ -581,8 +572,7 @@ const getToPlayGames = async () => {
   try {
     isGettingToPlayGames.value = true;
 
-    const gamesCol = collection($firestore, "to_play_games");
-    const gamesSnapshot = await getDocs(gamesCol);
+    const gamesSnapshot = await getListDocs($firestore, CHANNEL_OWNER_UID, "to_play_games");
 
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
@@ -626,12 +616,12 @@ const sendNotification = (msg: string) => {
 
 const deleteThisGameFromDb = async (
   firestoreId: string,
-  collectionName: string = "to_play_games"
+  collectionName: UserGameListKey = "to_play_games"
 ) => {
   try {
     isDeletingGameFromDb.value = true;
 
-    await deleteDoc(doc($firestore, collectionName, firestoreId));
+    await removeListGame($firestore, CHANNEL_OWNER_UID, collectionName, firestoreId);
 
     console.log("The game deleted from DB :", firestoreId);
     sendNotification(`${activeGame.value?.name} adlı oyun veritabanından silindi!`);
@@ -652,7 +642,7 @@ const deleteSelectedGamesFromDb = async () => {
   try {
     isDeletingGameFromDb.value = true;
     const ids = selected.map((g) => g.firestoreId);
-    await batchDeleteFromFirestore($firestore, TO_PLAY_COLLECTION, ids);
+    await removeListGames($firestore, CHANNEL_OWNER_UID, TO_PLAY_COLLECTION, ids);
     sendNotification(`${ids.length} oyun veritabanından silindi!`);
   } catch (error) {
     console.error("Toplu silme hatası:", error);
@@ -686,7 +676,7 @@ const searchGame = async () => {
   }
 };
 
-const addGameToDb = async (collectionName: string = "to_play_games") => {
+const addGameToDb = async (collectionName: UserGameListKey = "to_play_games") => {
   const games = selectedGamesAfterResearch.value;
 
   if (!games || games.length === 0) return;
@@ -716,7 +706,7 @@ const addGameToDb = async (collectionName: string = "to_play_games") => {
 
     // 🔥 Single
     if (toAdd.length === 1) {
-      await addDoc(collection($firestore, collectionName), toAdd[0]);
+      await addListGame($firestore, CHANNEL_OWNER_UID, collectionName, toAdd[0]);
       console.log("Tek oyun eklendi:", toAdd[0].name);
       isAddedToDb.value = true;
 
@@ -725,14 +715,7 @@ const addGameToDb = async (collectionName: string = "to_play_games") => {
       }, 2500);
     } else {
       // 🔥 Multiple
-      const batch = writeBatch($firestore);
-
-      toAdd.forEach((g) => {
-        const ref = doc(collection($firestore, collectionName));
-        batch.set(ref, g);
-      });
-
-      await batch.commit();
+      for (const g of toAdd) await addListGame($firestore, CHANNEL_OWNER_UID, collectionName, g);
 
       console.log(`${toAdd.length} oyun toplu olarak eklendi`);
       isAddedToDb.value = true;
