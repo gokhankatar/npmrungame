@@ -30,7 +30,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 
 ## Proje
 
-- **Monorepo** (npm workspaces): `apps/web` (site), `apps/api` (NestJS api + worker), `packages/db` (Prisma). `apps/connector` workspace dışında, kendi `package-lock.json`'ı var.
+- **Monorepo** (npm workspaces): `apps/web` (site), `apps/api` (NestJS api + worker), `packages/db` (Prisma), `packages/shared` (ortak kurallar). `apps/connector` workspace dışında, kendi `package-lock.json`'ı var.
 - **Site:** `apps/web` — Nuxt 4 + Vue 3 + Vuetify + Tailwind 4. Kendi sunucumuzda Docker ile: Caddy + 3 web kopyası + Redis (`docker/compose.prod.yml`, sunucuda `/opt/npmrungame`). Canlı: https://www.npmrungame.com. DNS ve yedek kopya hâlâ Vercel'de, silme.
 - **API:** `apps/api` — NestJS 12, Prisma 7 (8 deneme sürümü, yükseltme), BullMQ. Her uç varsayılan olarak giriş ister, herkese açık olan `@Public()` ile işaretlenir. Henüz canlıda değil.
 - **Veri:** Firestore. Sunucuda REST yardımcıları: `apps/web/server/utils/infra/firestoreAdmin.ts` (`fsGet`, `fsList`, `fsCommit`, `fsBatchGet`, `fsQueryGte`). Önbellek: Upstash Redis (`apps/web/server/utils/infra/cache.ts`).
@@ -46,7 +46,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 
 - Geliştirme: kökte `npm run dev` (port 4000; `.env` kökte durur)
 - Build: kökte `npm run build`. Bellek yetmezse PowerShell'de `$env:NODE_OPTIONS="--max-old-space-size=4096"`. Sentry yüklemesini atlamak için `SENTRY_AUTH_TOKEN` boş olsun.
-- API testi: `npm run build -w @npmrungame/db`, sonra `npm test -w @npmrungame/api` (canlıya bağlanmaz)
+- API testi: `npm run build -w @npmrungame/shared -w @npmrungame/db`, sonra `npm test -w @npmrungame/api` (canlıya bağlanmaz). Quiz testleri için `TEST_DATABASE_URL` yerel `npmrungame_test` veritabanını göstersin (port 5435); yoksa atlanır
 - Tip kontrolü `apps/web` içinde, proje bazında çalıştırılır (`vue-tsc --noEmit` tek başına hiçbir dosyayı kontrol etmez):
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json`
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.server.json` (sunucuda eski 45 hata var; sadece dokunduğun dosyalara bak)

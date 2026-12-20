@@ -6,6 +6,8 @@ const schema = z.object({
   DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, "postgresql:// ile başlamalı"),
   REDIS_URL: z.string().regex(/^rediss?:\/\//, "redis:// ile başlamalı"),
   FIREBASE_PROJECT_ID: z.string().min(1),
+  /** Yönetim uçlarını kullanabilen tek hesap; boşsa o uçlar herkese kapalı */
+  OWNER_UID: z.string().default(""),
 });
 
 export type Env = z.infer<typeof schema>;

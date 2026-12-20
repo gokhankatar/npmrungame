@@ -106,13 +106,19 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 - [x] Firebase giriş token'ını doğrulayan guard (kullanıcılar yeniden giriş yapmaz)
 - [x] Postgres + Prisma, ilk migration (yerelde)
 - [x] Canlı sunucuda Postgres + api + worker (20 Aralık 2026). Dışarıya kapalı, Caddy'ye bağlı değil; veritabanı boş
-- [ ] Gece yedeği (şifreli, **başka bir firmada** ve Türkiye'de) + yedekten **geri yükleme denemesi**
+- [x] Firestore'un tam yedeği alınabiliyor (`scripts/yedek/yedekle.mts`, şifreli, Gökhan'ın bilgisayarına) ve quiz tabloları yedekten eksiksiz geri kuruldu
+- [ ] Gece yedeği otomatik: şimdilik Gökhan'ın bilgisayarına (ücretsiz). İlk veri PostgreSQL'e geçmeden onun yedeği de eklenir. Reklamdan önce bilgisayardan bağımsız ikinci bir yer
 
 ## Aşama 3 — Veriyi ve API'leri parça parça taşı
 
 Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt karşılaştırma → API → arayüz → canlı.
 
 1. Quiz ve rozetler
+   - [x] Quiz oynatma ve soru yönetimi api'de (`apps/api/src/modules/quiz`), ortak kurallar `packages/shared`; gerçek PostgreSQL ile testli. Canlıda kullanılmıyor
+   - [ ] Soru üretimi (Gemini), film ve dizi listesi
+   - [ ] Rozetler
+   - [ ] Site ↔ api köprüsü: `/api/quiz/*` adresleri aynı kalır, arkada api'ye gider; Steam saatleri, rozet ve sıralama quiz puanını api'den okur
+   - [ ] Geçiş: yedek al → kopyala → karşılaştır → canlı
 2. Cron'lar → BullMQ (aşağıdaki tarama sıklığıyla)
 3. Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda (kaynak: `user_private`, taşınmamış alan varsa `registered_users`)
 4. Profil, listeler, arkadaşlar, Keşfet, bildirimler
@@ -129,7 +135,7 @@ Tarama sıklığı (Steam kotası 100.000 istek/gün; 1.000 oyuncuyu 5 dakikada 
 
 ## Aşama 4 — Giriş sistemi ve kapanış
 
-- [ ] Argon2id, httpOnly çerez + yenilenen oturum, deneme sınırı, tüm cihazlardan çıkış; şifre kuralı (`passwordPolicy.ts`) sunucuda zorunlu
+- [ ] Argon2id, httpOnly çerez + yenilenen oturum, deneme sınırı, tüm cihazlardan çıkış; **hesap sayfasında "Giriş yapılan cihazlar"** (cihaz, tarayıcı, son görülme, bu cihaz; tek tek ya da hepsinden çıkış, anında geçerli); şifre kuralı (`passwordPolicy.ts`) sunucuda zorunlu
 - [ ] E-posta ve Google girişini taşı. Firebase parola özetleri dışa aktarılıp doğrulanabiliyor; kimse parola yenilemesin
 - [ ] Firestore'u salt okunur yap, birkaç hafta sonra kapat
 - [ ] Yedek sunucuda 1.000 kullanıcılık yük testi → **reklam bundan sonra**

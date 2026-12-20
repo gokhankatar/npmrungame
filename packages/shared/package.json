@@ -1,0 +1,9 @@
+{
+  "name": "@npmrungame/shared",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": { "./quiz": { "types": "./dist/quiz.d.ts", "default": "./dist/quiz.js" } },
+  "scripts": { "build": "tsc -p tsconfig.json" },
+  "devDependencies": { "typescript": "~6.0.2" }
+}

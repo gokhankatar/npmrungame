@@ -5,9 +5,10 @@
 FROM node:24-bookworm-slim AS build
 WORKDIR /repo
 # Nuxt'ın postinstall'ı (nuxt prepare) kaynak ister; kaynak aşağıda geldiği için betikler atlanır
-COPY package.json package-lock.json ./
+COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/web/package.json apps/web/
 RUN --mount=type=cache,target=/root/.npm npm ci -w @npmrungame/web --ignore-scripts --no-audit --no-fund
+COPY packages/shared packages/shared
 COPY apps/web apps/web
 WORKDIR /repo/apps/web
 ENV NODE_OPTIONS=--max-old-space-size=4096 \

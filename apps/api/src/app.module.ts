@@ -8,6 +8,7 @@ import { ConfigModule } from "./config/config.module.js";
 import { InfraModule } from "./infra/infra.module.js";
 import { QueueModule } from "./infra/queue/queue.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
+import { QuizModule } from "./modules/quiz/quiz.module.js";
 import { UsersModule } from "./modules/users/users.module.js";
 
 @Module({
@@ -19,6 +20,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     ThrottlerModule.forRoot([{ ttl: 60_000, limit: 120 }]),
     HealthModule,
     UsersModule,
+    QuizModule,
   ],
   providers: [
     FirebaseTokenService,

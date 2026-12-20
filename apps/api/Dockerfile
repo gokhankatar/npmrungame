@@ -6,10 +6,12 @@ WORKDIR /repo
 COPY package.json package-lock.json tsconfig.base.json ./
 COPY apps/api/package.json apps/api/
 COPY packages/db/package.json packages/db/
-RUN --mount=type=cache,target=/root/.npm npm ci -w @npmrungame/api -w @npmrungame/db --ignore-scripts --no-audit --no-fund
+COPY packages/shared/package.json packages/shared/
+RUN --mount=type=cache,target=/root/.npm npm ci -w @npmrungame/api -w @npmrungame/db -w @npmrungame/shared --ignore-scripts --no-audit --no-fund
 COPY packages/db packages/db
+COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN npm run build -w @npmrungame/db && npm run build -w @npmrungame/api \
+RUN npm run build -w @npmrungame/db && npm run build -w @npmrungame/shared && npm run build -w @npmrungame/api \
     && find apps/api/dist -name "*.spec.*" -delete
 
 # Veritabanı şemasını günceller, sonra kapanır (docker compose run --rm migrate)
@@ -22,7 +24,7 @@ USER node
 CMD ["npx", "prisma", "migrate", "deploy"]
 
 FROM build AS prod-deps
-RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund -w @npmrungame/api -w @npmrungame/db
+RUN npm prune --omit=dev --ignore-scripts --no-audit --no-fund -w @npmrungame/api -w @npmrungame/db -w @npmrungame/shared
 
 FROM node:24-bookworm-slim AS api
 WORKDIR /repo
@@ -31,6 +33,8 @@ COPY --from=prod-deps /repo/package.json ./
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=prod-deps /repo/packages/db/package.json packages/db/
 COPY --from=prod-deps /repo/packages/db/dist packages/db/dist
+COPY --from=prod-deps /repo/packages/shared/package.json packages/shared/
+COPY --from=prod-deps /repo/packages/shared/dist packages/shared/dist
 COPY --from=prod-deps /repo/apps/api/package.json apps/api/
 COPY --from=prod-deps /repo/apps/api/dist apps/api/dist
 USER node

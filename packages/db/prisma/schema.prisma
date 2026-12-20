@@ -92,6 +92,8 @@ model QuizAttempt {
   correct     Int?      @db.SmallInt
   marks       Boolean[]
   sources     Json?
+  /// Yalnızca sürerken dolu: { questions (şıkları karılmış), servedAt }. Bitince silinir
+  session     Json?
 
   user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   game QuizGame @relation(fields: [appId], references: [appId])

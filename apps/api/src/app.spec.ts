@@ -39,6 +39,7 @@ before(async () => {
   process.env.DATABASE_URL = "postgresql://x:x@127.0.0.1:1/x";
   process.env.REDIS_URL = "redis://127.0.0.1:1";
   process.env.FIREBASE_PROJECT_ID = PROJECT;
+  process.env.OWNER_UID = "sahip";
   const a = await generateKeyPair("RS256");
   key = a.privateKey;
   otherKey = (await generateKeyPair("RS256")).privateKey;
@@ -92,6 +93,26 @@ test("anahtarlara ulaşılamazsa 401 değil 503", async () => {
   } finally {
     keysDown = false;
   }
+});
+
+test("quiz: oyun uçları giriş, yönetim uçları site sahibi ister; bozuk istek 400", async () => {
+  const call = async (method: string, path: string, uid?: string, body?: unknown) =>
+    fetch(`${url}/v1${path}`, {
+      method,
+      headers: { "content-type": "application/json", ...(uid ? { authorization: `Bearer ${await sign({ sub: uid })}` } : {}) },
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+  assert.equal((await call("GET", "/quiz/me")).status, 401);
+  assert.equal((await call("POST", "/quiz/start", undefined, { appId: 1, level: 1 })).status, 401);
+  for (const [m, p] of [["GET", "games"], ["GET", "results"], ["GET", "games/1/questions"], ["PATCH", "games/1"], ["PATCH", "games/1/questions"], ["DELETE", "games/1"]] as const) {
+    assert.equal((await call(m, `/admin/quiz/${p}`)).status, 401, p);
+    assert.equal((await call(m, `/admin/quiz/${p}`, "uid_1")).status, 403, p);
+  }
+  const bad = await call("POST", "/quiz/start", "uid_1", { appId: "x", level: 1 });
+  assert.deepEqual([bad.status, await bad.json()], [400, { statusCode: 400, error: "bad_app_id" }]);
+  assert.equal((await call("POST", "/quiz/start", "uid_1", { appId: 1, level: 9 })).status, 400);
+  assert.equal((await call("POST", "/quiz/answer", "uid_1", { attemptId: "a", index: 0, choice: 7 })).status, 400);
+  assert.equal((await call("DELETE", "/admin/quiz/games/abc", "sahip")).status, 400);
 });
 
 test("bilinmeyen adres tek hata biçiminde döner", async () => {
