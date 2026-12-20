@@ -147,8 +147,13 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
 6. Mesajlar (bugün canlı dinleme kullanan tek yer) → WebSocket
    - [x] api: `apps/api/src/modules/chat` (tablolar `conversations`, `chat_messages`, `chat_states`) ve `apps/api/src/modules/live` (WebSocket `/ws`, Redis üzerinden haber; ilk mesaj oturum jetonu, 55 dakikada bir tazelenir). Aktarma: `run.js chat` (yalnızca eksikleri ekler, yeniden çalıştırılabilir)
    - [x] Site: `app/utils/social/chatStore.ts` + `app/utils/live/liveSocket.ts` + `server/api/chat`. Arkadaşlık denetimi sitenin sunucusunda (Firestore). Canlı bağlantı yoksa yoklamaya döner
-   - [ ] Geçiş: sürümü ve Caddyfile'ı yükle → `.env`'de `CHAT_BACKEND=closed` → yedek → `run.js chat <yedek> <anahtar> --yaz` → `api` → `firestore.rules`'ta `conversations` ve `chat_archive` yazması kapanır → açık kalmış eski sayfalardan yazılan kaldıysa yeni yedekle bir kez daha `--yaz`
+   - [x] Geçiş yapıldı (20 Aralık 2026, 20:46, 42 sn, sürüm 7.9.0): 5 sohbet, 91 mesaj, 0 fark. Kurallar yapıştırılınca yeni yedekle bir kez daha karşılaştırılacak. İzlenen yol: sürümü ve Caddyfile'ı yükle → `.env`'de `CHAT_BACKEND=closed` → yedek → `run.js chat <yedek> <anahtar> --yaz` → `api` → `firestore.rules`'ta `conversations` ve `chat_archive` yazması kapanır → açık kalmış eski sayfalardan yazılan kaldıysa yeni yedekle bir kez daha `--yaz`
    - [ ] Geçiş oturunca: `firestore.rules`'ta okuma da kapanır, `chatStore.ts` içindeki Firestore yolu silinir
+
+7. Canlı oyun bilgisi (mesajlardan sonraki iş)
+   - [ ] Keşfet kartları: "%90'ı geçti" ve "bitirdi" (oyun başına birer kez, yalnızca etkinliği herkese açık oyuncular)
+   - [ ] Yeni başarım, saat ve Keşfet kartı açık sayfaya WebSocket ile düşer (`LiveService.publish`)
+   - [ ] Tarama: dakikada bir "kim oyunda" (`GetPlayerSummaries`, 100 oyuncu/istek); yalnızca oyundakiler 2 dakikada bir, oyun kapanınca bir kez daha, oynamayan günde birkaç kez. Günlük sorgu sayacı, sınıra yaklaşınca aralık uzar
 
 Tarama sıklığı (Steam kotası 100.000 istek/gün; 1.000 oyuncuyu 5 dakikada bir yoklamak tek başına 288.000 eder):
 
