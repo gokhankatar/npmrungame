@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, Header, HttpCode, Inject, Param, Patch, 
 import type { GameList } from "@npmrungame/db";
 import type { z } from "zod";
 import { CurrentUser, Public } from "../../common/auth/decorators.js";
-import type { AuthUser } from "../../common/auth/firebase-token.service.js";
+import type { AuthUser } from "../../common/auth/access-token.service.js";
 import { ZodPipe } from "../../common/pipes/zod.pipe.js";
 import { addBody, itemParam, listParam, listsQuery, moveBody, patchBody, type MoveBody } from "./lists.dto.js";
 import { ListsService } from "./lists.service.js";

@@ -25,6 +25,14 @@ model User {
   quizSeen     QuizSeen[]
   listItems    ListItem[]
   secrets      UserSecret[]
+  sessions     Session[]
+
+  /// Argon2id ya da Firebase'den gelen özet (packages/db/src/password.ts). Boşsa yalnızca Google ile girilir
+  passwordHash  String?   @map("password_hash")
+  emailVerified Boolean   @default(false) @map("email_verified")
+  googleId      String?   @unique @map("google_id") @db.VarChar(64)
+  photoUrl      String?   @map("photo_url") @db.VarChar(1000)
+  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
 
   @@map("users")
 }
@@ -239,4 +247,44 @@ model ChatState {
 
   @@id([conversationId, userId])
   @@map("chat_states")
+}
+
+// ---------------------------------------------------------------- giriş
+
+/// Giriş yapılmış cihaz. Çerezdeki anahtarın yalnızca özeti durur
+model Session {
+  id         String   @id @db.VarChar(32)
+  userId     String   @map("user_id") @db.VarChar(128)
+  tokenHash  Bytes    @unique @map("token_hash")
+  userAgent  String   @default("") @map("user_agent") @db.VarChar(400)
+  /// "web" ya da "desktop"
+  client     String   @default("web") @db.VarChar(16)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+  expiresAt  DateTime @map("expires_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+  @@map("sessions")
+}
+
+// ---------------------------------------------------------------- belgeler
+
+/// Kendi tablosu olmayan kayıtlar: profil, arkadaşlık, bildirim, platform verisi, tarama durumu, destek, ayarlar…
+/// Kimin neyi okuyup yazabileceği: apps/api/src/modules/docs/docs.rules.ts
+model Doc {
+  /// "registered_users" ya da "registered_users/{uid}/notifications"
+  collection String   @db.VarChar(400)
+  id         String   @db.VarChar(400)
+  /// Tarihler { "$ts": "ISO" } olarak durur (packages/shared/src/docs.ts)
+  data       Json
+  /// Her yazmada artar; "okuduğumdan beri değişmediyse yaz" denetimi
+  rev        BigInt   @default(1)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(3)
+
+  @@id([collection, id])
+  @@map("docs")
 }

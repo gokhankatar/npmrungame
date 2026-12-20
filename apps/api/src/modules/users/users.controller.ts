@@ -1,6 +1,6 @@
 import { Controller, Get } from "@nestjs/common";
 import { CurrentUser } from "../../common/auth/decorators.js";
-import type { AuthUser } from "../../common/auth/firebase-token.service.js";
+import type { AuthUser } from "../../common/auth/access-token.service.js";
 
 @Controller("users")
 export class UsersController {

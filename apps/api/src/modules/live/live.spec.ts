@@ -5,7 +5,7 @@ import type { AddressInfo } from "node:net";
 import { after, before, test } from "node:test";
 import type { HttpAdapterHost } from "@nestjs/core";
 import { WebSocket } from "ws";
-import type { FirebaseTokenService } from "../../common/auth/firebase-token.service.js";
+import type { AccessTokenService } from "../../common/auth/access-token.service.js";
 import { LiveGateway } from "./live.gateway.js";
 import type { LiveEvent, LiveService } from "./live.service.js";
 
@@ -14,7 +14,7 @@ let publish: (uids: string[], event: LiveEvent) => void;
 const heard: unknown[] = [];
 before(async () => {
   server = createServer();
-  const tokens = { verify: async (t: string) => (t.startsWith("iyi:") ? { uid: t.slice(4) } : null) } as unknown as FirebaseTokenService;
+  const tokens = { verify: async (t: string) => (t.startsWith("iyi:") ? { uid: t.slice(4), sid: `s-${t.slice(4)}` } : null) } as unknown as AccessTokenService;
   const live = { listen: (fn: typeof publish) => (publish = fn) } as unknown as LiveService;
   gateway = new LiveGateway({ httpAdapter: { getHttpServer: () => server } } as unknown as HttpAdapterHost, tokens, live);
   gateway.on("typing", (uid, m) => void heard.push([uid, m["to"]]));
@@ -63,7 +63,21 @@ test("geçersiz oturum, oturumsuz mesaj ve bozuk veri kapatılır; başka adres 
   assert.equal(await closed(await open({ type: "typing", to: "ali" })), 4003);
   assert.equal(await closed(await open("bozuk")), 1008);
   assert.equal(await closed(await open("x".repeat(5000))), 1009);
+  const from = (origin: string) => new Promise((ok, no) => new WebSocket(`${url}/ws`, { origin }).once("open", function (this: WebSocket) { ok(this.close()); }).once("error", no));
+  await assert.rejects(from("https://baska.example"));
+  await from("http://127.0.0.1:4000");
   await assert.rejects(new Promise((ok, no) => new WebSocket(`${url}/baska`).once("open", ok).once("error", no)));
+});
+
+test("çıkış yapılan oturumun bağlantısı hemen kapanır, ötekiler kalır", async () => {
+  const [a, b] = await Promise.all([join("ali"), join("veli")]);
+  const gone = closed(a!);
+  publish(["ali", "veli"], { type: "session.closed", sids: ["s-ali"] });
+  assert.equal(await gone, 4003);
+  const still = next(b!);
+  publish(["veli"], { type: "x" });
+  assert.deepEqual(await still, { type: "x" });
+  b!.close();
 });
 
 test("mesaj yağdıran kapatılır; 11. sayfa en eskisini kapatır", async () => {

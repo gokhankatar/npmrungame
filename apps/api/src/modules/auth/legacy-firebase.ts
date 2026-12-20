@@ -2,7 +2,7 @@ import { Inject, Injectable } from "@nestjs/common";
 import { createRemoteJWKSet, jwtVerify, type JWTVerifyGetKey } from "jose";
 import { ENV, type Env } from "../../config/env.js";
 
-export type AuthUser = { uid: string; email: string | null; emailVerified: boolean };
+type FirebaseUser = { uid: string; email: string | null; emailVerified: boolean };
 export const FIREBASE_KEYS = Symbol("FIREBASE_KEYS");
 
 export const firebaseKeys = () =>
@@ -10,16 +10,19 @@ export const firebaseKeys = () =>
     new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com")
   );
 
-/** Firebase oturum jetonunu imzasıyla doğrular (Firebase'e her istekte sormaz). */
+/**
+ * Geçiş köprüsü: eski sistemde giriş yapmış tarayıcı, Firebase jetonunu bir kez bizim oturumumuza çevirir.
+ * Geçişten birkaç hafta sonra silinecek.
+ */
 @Injectable()
-export class FirebaseTokenService {
+export class LegacyFirebaseService {
   constructor(
     @Inject(ENV) private readonly env: Env,
     @Inject(FIREBASE_KEYS) private readonly keys: JWTVerifyGetKey
   ) {}
 
   /** Geçersiz jeton → null. Anahtarlara ulaşılamazsa hata fırlatır (401 değil 503 olsun). */
-  async verify(token: string): Promise<AuthUser | null> {
+  async verify(token: string): Promise<FirebaseUser | null> {
     const project = this.env.FIREBASE_PROJECT_ID;
     try {
       const { payload } = await jwtVerify(token, this.keys, {

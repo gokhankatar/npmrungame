@@ -3,35 +3,30 @@ import assert from "node:assert/strict";
 import { after, before, test } from "node:test";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Test } from "@nestjs/testing";
-import { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT, type CryptoKey, type JWTPayload } from "jose";
+import { SignJWT, type JWTPayload } from "jose";
 import { AppModule } from "./app.module.js";
-import { FIREBASE_KEYS } from "./common/auth/firebase-token.service.js";
 import { loadEnv } from "./config/env.js";
 import { setupApp } from "./setup-app.js";
 
-const PROJECT = "demo-npmrun";
+const SECRET = "s".repeat(40);
 const INTERNAL = "x".repeat(40);
 let app: NestExpressApplication;
 let url = "";
-let key: CryptoKey;
-let otherKey: CryptoKey;
-let keysDown = false;
 
-const sign = (over: JWTPayload = {}, k = key, alg = "RS256") => {
+const sign = (over: JWTPayload = {}, secret = SECRET, alg = "HS256") => {
   const now = Math.floor(Date.now() / 1000);
   return new SignJWT({
-    iss: `https://securetoken.google.com/${PROJECT}`,
-    aud: PROJECT,
+    iss: "npmrungame",
     sub: "uid_1",
+    sid: "oturum1",
     iat: now - 10,
-    auth_time: now - 10,
     exp: now + 600,
     email: "oyuncu@example.com",
-    email_verified: true,
+    ev: true,
     ...over,
   })
-    .setProtectedHeader({ alg, kid: "k1" })
-    .sign(k);
+    .setProtectedHeader({ alg })
+    .sign(new TextEncoder().encode(secret));
 };
 const me = (token?: string) => fetch(`${url}/v1/users/me`, { headers: token ? { authorization: `Bearer ${token}` } : {} });
 
@@ -39,20 +34,11 @@ before(async () => {
   // Erişilemeyen adresler: testler veritabanına ya da canlıya hiç bağlanmaz
   process.env.DATABASE_URL = "postgresql://x:x@127.0.0.1:1/x";
   process.env.REDIS_URL = "redis://127.0.0.1:1";
-  process.env.FIREBASE_PROJECT_ID = PROJECT;
+  process.env.FIREBASE_PROJECT_ID = "demo-npmrun";
+  process.env.AUTH_SECRET = SECRET;
   process.env.OWNER_UID = "sahip";
   process.env.INTERNAL_API_KEY = INTERNAL;
-  const a = await generateKeyPair("RS256");
-  key = a.privateKey;
-  otherKey = (await generateKeyPair("RS256")).privateKey;
-  const set = createLocalJWKSet({ keys: [{ ...(await exportJWK(a.publicKey)), kid: "k1", alg: "RS256" }] });
-  const mod = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(FIREBASE_KEYS)
-    .useValue((...args: Parameters<typeof set>) => {
-      if (keysDown) throw new TypeError("fetch failed");
-      return set(...args);
-    })
-    .compile();
+  const mod = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = setupApp(mod.createNestApplication<NestExpressApplication>({ logger: false }));
   await app.listen(0, "127.0.0.1");
   url = (await app.getUrl()).replace("[::1]", "127.0.0.1");
@@ -77,24 +63,29 @@ test("geçersiz jetonlar 401", async () => {
   const bad: Record<string, string | undefined> = {
     yok: undefined,
     bozuk: "abc",
-    baskaAnahtar: await sign({}, otherKey),
+    baskaAnahtar: await sign({}, "b".repeat(40)),
     suresiDolmus: await sign({ exp: now - 60 }),
-    baskaProje: await sign({ aud: "baska" }),
-    baskaYayinci: await sign({ iss: "https://securetoken.google.com/baska" }),
-    uidBos: await sign({ sub: "" }),
-    gelecektenGiris: await sign({ auth_time: now + 3600 }),
+    baskaYayinci: await sign({ iss: "baska" }),
+    uidsiz: await sign({ sub: undefined }),
+    oturumsuz: await sign({ sid: undefined }),
+    baskaImza: await sign({}, "s".repeat(64), "HS512"),
     imzasiz: `${Buffer.from('{"alg":"none"}').toString("base64url")}.${Buffer.from('{"sub":"uid_1"}').toString("base64url")}.`,
   };
   for (const [name, token] of Object.entries(bad)) assert.equal((await me(token)).status, 401, name);
 });
 
-test("anahtarlara ulaşılamazsa 401 değil 503", async () => {
-  keysDown = true;
-  try {
-    assert.equal((await me(await sign())).status, 503);
-  } finally {
-    keysDown = false;
-  }
+test("giriş uçları yalnızca sitenin anahtarıyla; bozuk istek veritabanına varmadan 400", async () => {
+  const hit = async (path: string, body: unknown, headers: Record<string, string> = { "x-internal-key": INTERNAL }) => {
+    const r = await fetch(`${url}/v1/internal/auth/${path}`, { method: "POST", headers: { "content-type": "application/json", ...headers }, body: JSON.stringify(body) });
+    return [r.status, ((await r.json()) as { error?: string }).error];
+  };
+  const email = "a@example.com";
+  for (const p of ["login", "google", "legacy", "register", "reset", "refresh", "verify", "uid_1/password"]) assert.equal((await hit(p, {}, { authorization: `Bearer ${await sign()}` }))[0], 403, p);
+  assert.deepEqual(await hit("login", { email: "x", password: "y" }), [400, "bad_email"]);
+  assert.deepEqual(await hit("register", { email, password: "kolay", ticket: "t".repeat(43) }), [400, "weak_password"]);
+  assert.deepEqual(await hit("register/check", { email, code: "12" }), [400, "bad_code"]);
+  assert.deepEqual(await hit("verify", { accessToken: "abc" }), [401, "unauthorized"]);
+  assert.deepEqual((await hit("verify", { accessToken: await sign() }))[0], 200);
 });
 
 test("quiz: oyun uçları giriş, yönetim uçları site sahibi ister; bozuk istek 400", async () => {

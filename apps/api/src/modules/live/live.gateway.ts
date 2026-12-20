@@ -3,13 +3,13 @@ import type { Duplex } from "node:stream";
 import { Inject, Injectable, Logger, type BeforeApplicationShutdown, type OnApplicationBootstrap } from "@nestjs/common";
 import { HttpAdapterHost } from "@nestjs/core";
 import { WebSocket, WebSocketServer } from "ws";
-import { FirebaseTokenService } from "../../common/auth/firebase-token.service.js";
+import { AccessTokenService } from "../../common/auth/access-token.service.js";
 import { LiveService } from "./live.service.js";
 
 export const LIVE_PATH = "/ws";
 const AUTH_MS = 10_000;
 const PING_MS = 30_000;
-/** Oturum jetonu bir saat geçerli; bağlantı da ondan uzun sürmez, sayfa taze jetonla yeniden bağlanır */
+/** Sayfa en geç bu sürede taze jetonla yeniden bağlanır. Çıkış yapılan oturumun bağlantısı beklenmeden kapanır */
 const MAX_AGE_MS = 55 * 60_000;
 const PER_USER = 10;
 const MAX_OPEN = 5_000;
@@ -20,7 +20,7 @@ const BURST = 30;
 export const CLOSE_RENEW = 4001;
 const CLOSE_AUTH = 4003;
 
-type Client = WebSocket & { uid?: string; alive?: boolean; count?: number };
+type Client = WebSocket & { uid?: string; sid?: string; alive?: boolean; count?: number };
 export type ClientMessage = { type: string } & Record<string, unknown>;
 type Listener = (uid: string, msg: ClientMessage) => Promise<void> | void;
 
@@ -38,7 +38,7 @@ export class LiveGateway implements OnApplicationBootstrap, BeforeApplicationShu
 
   constructor(
     @Inject(HttpAdapterHost) private readonly host: HttpAdapterHost,
-    @Inject(FirebaseTokenService) private readonly tokens: FirebaseTokenService,
+    @Inject(AccessTokenService) private readonly tokens: AccessTokenService,
     @Inject(LiveService) private readonly live: LiveService
   ) {}
 
@@ -50,10 +50,15 @@ export class LiveGateway implements OnApplicationBootstrap, BeforeApplicationShu
   onApplicationBootstrap() {
     const server = this.host.httpAdapter.getHttpServer() as Server;
     server.on("upgrade", (req: IncomingMessage, socket: Duplex, head: Buffer) => {
-      if (req.url?.split("?")[0] !== LIVE_PATH || this.wss.clients.size >= MAX_OPEN) return void socket.destroy();
+      if (req.url?.split("?")[0] !== LIVE_PATH || !sameSite(req) || this.wss.clients.size >= MAX_OPEN) return void socket.destroy();
       this.wss.handleUpgrade(req, socket, head, (ws) => this.open(ws));
     });
     this.live.listen((uids, event) => {
+      if (event.type === "session.closed") {
+        const sids = event["sids"] as string[];
+        for (const uid of uids) for (const ws of [...(this.users.get(uid) ?? [])]) if (sids.includes(ws.sid!)) ws.close(CLOSE_AUTH);
+        return;
+      }
       const raw = JSON.stringify(event);
       for (const uid of uids) for (const ws of this.users.get(uid) ?? []) if (ws.readyState === WebSocket.OPEN) ws.send(raw);
     });
@@ -111,6 +116,7 @@ export class LiveGateway implements OnApplicationBootstrap, BeforeApplicationShu
         if (ws.readyState !== WebSocket.OPEN) return;
         clearTimeout(auth);
         ws.uid = user.uid;
+        ws.sid = user.sid;
         const set = this.users.get(user.uid) ?? new Set<Client>();
         this.users.set(user.uid, set.add(ws));
         if (set.size > PER_USER) set.values().next().value!.close(1008);
@@ -120,6 +126,17 @@ export class LiveGateway implements OnApplicationBootstrap, BeforeApplicationShu
         if (!ws.uid) ws.close(1011);
       }
     });
+  }
+}
+
+/** Başka sitelerin sayfası bağlanamaz. Tarayıcı dışı uygulamalar Origin yollamaz */
+function sameSite(req: IncomingMessage): boolean {
+  const { origin, host } = req.headers;
+  if (!origin) return true;
+  try {
+    return new URL(origin).hostname === new URL(`http://${host}`).hostname;
+  } catch {
+    return false;
   }
 }
 

@@ -1,6 +1,6 @@
 import { Global, Module } from "@nestjs/common";
-import { FIREBASE_KEYS, firebaseKeys, FirebaseTokenService } from "./firebase-token.service.js";
+import { AccessTokenService } from "./access-token.service.js";
 
 @Global()
-@Module({ providers: [FirebaseTokenService, { provide: FIREBASE_KEYS, useFactory: firebaseKeys }], exports: [FirebaseTokenService] })
+@Module({ providers: [AccessTokenService], exports: [AccessTokenService] })
 export class AuthModule {}

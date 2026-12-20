@@ -1,6 +1,6 @@
 import { ForbiddenException, Inject, Injectable, type CanActivate, type ExecutionContext } from "@nestjs/common";
 import { ENV, type Env } from "../../config/env.js";
-import type { AuthUser } from "./firebase-token.service.js";
+import type { AuthUser } from "./access-token.service.js";
 
 /** Yalnızca site sahibi. Giriş kontrolü AuthGuard'da yapılmıştır. */
 @Injectable()

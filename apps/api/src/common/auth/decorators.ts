@@ -1,5 +1,5 @@
 import { createParamDecorator, SetMetadata, type ExecutionContext } from "@nestjs/common";
-import type { AuthUser } from "./firebase-token.service.js";
+import type { AuthUser } from "./access-token.service.js";
 
 export const IS_PUBLIC = "isPublic";
 /** Her uç varsayılan olarak giriş ister; herkese açık olan açıkça işaretlenir. */
