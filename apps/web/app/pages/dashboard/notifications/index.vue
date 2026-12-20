@@ -377,7 +377,7 @@ onMounted(() => {
       <p>{{ emptyLead }}</p>
       <NuxtLink to="/kesfet" class="ncenter__empty-link">
         <v-icon icon="mdi-compass-outline" size="16" />
-        Keşfet’e git
+        {{ tt("Keşfet’e git") }}
       </NuxtLink>
     </div>
 

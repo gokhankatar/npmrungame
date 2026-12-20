@@ -106,9 +106,9 @@ async function sendReply(row: SuggestionRow, key: string, text: string) {
     row.reply = key;
     row.replyText = body;
     customOpen[row.id] = false;
-    okMsg.value = `${row.displayName} kişisine bildirim gönderildi.`;
+    okMsg.value = tt(`{0} kişisine bildirim gönderildi.`, [row.displayName]);
   } catch (e: any) {
-    errorMsg.value = e?.message || "Cevap gönderilemedi.";
+    errorMsg.value = e?.message || tt("Cevap gönderilemedi.");
   } finally {
     replyBusy.value = null;
   }
@@ -220,7 +220,7 @@ async function submitSuggestion() {
     draftPriority.value = "medium";
     okMsg.value = tx("panel.suggestions.sent");
   } catch (e: any) {
-    errorMsg.value = e?.message || "Öneri gönderilemedi.";
+    errorMsg.value = e?.message || tt("Öneri gönderilemedi.");
   } finally {
     saving.value = false;
   }
@@ -241,7 +241,7 @@ async function markRead(row: SuggestionRow) {
 
 function formatWhen(ms: number | null) {
   if (ms == null) return "—";
-  return new Date(ms).toLocaleString("tr-TR", {
+  return new Date(ms).toLocaleString(dateLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -549,11 +549,11 @@ watch(
 
             <p v-if="row.replyText" class="sug__replied">
               <v-icon icon="mdi-reply" size="15" />
-              <span><b>Cevabın:</b> {{ row.replyText }}</span>
+              <span><b>{{ tt("Cevabın:") }}</b> {{ row.replyText }}</span>
             </p>
 
             <div v-if="row.uid" class="sug__reply">
-              <span class="sug__reply-h">{{ row.replyText ? "Yeniden cevapla:" : "Hazır cevap gönder:" }}</span>
+              <span class="sug__reply-h">{{ row.replyText ? "Yeniden cevapla:" : tt("Hazır cevap gönder:") }}</span>
               <button
                 v-for="r in REPLIES"
                 :key="r.key"
@@ -570,18 +570,18 @@ watch(
               </button>
               <button type="button" class="sug__rbtn" @click="customOpen[row.id] = !customOpen[row.id]">
                 <v-icon icon="mdi-pencil-outline" size="15" />
-                Kendi cevabım
+                {{ tt("Kendi cevabım") }}
               </button>
               <form v-if="customOpen[row.id]" class="sug__custom" @submit.prevent="sendReply(row, 'custom', customReply[row.id] || '')">
                 <input
                   v-model="customReply[row.id]"
                   type="text"
                   maxlength="300"
-                  placeholder="Kısa bir cevap yaz… (bildirim olarak gider)"
+                  :placeholder="tt('Kısa bir cevap yaz… (bildirim olarak gider)')"
                 />
                 <button type="submit" class="sug__rbtn sug__rbtn--send" :disabled="!customReply[row.id]?.trim() || replyBusy === row.id">
                   <v-icon icon="mdi-send" size="15" />
-                  Gönder
+                  {{ tt("Gönder") }}
                 </button>
               </form>
             </div>

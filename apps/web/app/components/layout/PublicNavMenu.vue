@@ -12,12 +12,12 @@ const mounted = ref(false);
 const signedIn = computed(() => mounted.value && !!_store.user?.uid);
 
 const LINKS = [
-  { to: "/", label: "Anasayfa" },
-  { to: "/kesfet", label: "Keşfet" },
-  { to: "/en-cok-oynananlar", label: "En çok oynananlar" },
-  { to: "/rehber", label: "Rehberler" },
-  { to: "/hakkimizda", label: "Hakkımızda" },
-  { to: "/iletisim", label: "İletişim" },
+  { to: "/", label: tt("Anasayfa") },
+  { to: "/kesfet", label: tt("Keşfet") },
+  { to: "/en-cok-oynananlar", label: tt("En çok oynananlar") },
+  { to: "/rehber", label: tt("Rehberler") },
+  { to: "/hakkimizda", label: tt("Hakkımızda") },
+  { to: "/iletisim", label: tt("İletişim") },
 ] as const;
 
 function close() {
@@ -48,24 +48,24 @@ onUnmounted(() => {
       type="button"
       class="pnm__btn"
       :aria-expanded="open"
-      aria-label="Menüyü aç"
+      :aria-label="tt('Menüyü aç')"
       @click="open = true"
     >
       <v-icon icon="mdi-menu" size="22" />
     </button>
 
     <Teleport v-if="open" to="body">
-      <div class="pnm__sheet" role="dialog" aria-modal="true" aria-label="Menü">
+      <div class="pnm__sheet" role="dialog" aria-modal="true" :aria-label="tt('Menü')">
         <div class="pnm__head">
           <NuxtLink to="/" class="pnm__brand" @click="close">
             <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
             <span>npmrungame</span>
           </NuxtLink>
-          <button type="button" class="pnm__btn" aria-label="Menüyü kapat" @click="close">
+          <button type="button" class="pnm__btn" :aria-label="tt('Menüyü kapat')" @click="close">
             <v-icon icon="mdi-close" size="22" />
           </button>
         </div>
-        <nav class="pnm__links" aria-label="Mobil menü">
+        <nav class="pnm__links" :aria-label="tt('Mobil menü')">
           <NuxtLink
             v-for="l in LINKS"
             :key="l.to"
@@ -77,11 +77,11 @@ onUnmounted(() => {
           </NuxtLink>
           <NuxtLink v-if="signedIn" to="/dashboard" class="pnm__cta" @click="close">
             <v-icon icon="mdi-view-dashboard-outline" size="18" />
-            Panele dön
+            {{ tt("Panele dön") }}
           </NuxtLink>
           <NuxtLink v-else to="/basla" class="pnm__cta" @click="close">
             <v-icon icon="mdi-rocket-launch" size="18" />
-            Başla
+            {{ tt("Başla") }}
           </NuxtLink>
         </nav>
         <div class="pnm__prefs">

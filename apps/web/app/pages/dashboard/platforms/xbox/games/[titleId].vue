@@ -292,13 +292,13 @@ watch(
         @click="retryLoad"
       >
         <v-icon icon="mdi-refresh" size="16" />
-        Yenile
+        {{ tt("Yenile") }}
       </button>
     </div>
     <p v-else-if="staleHint" class="xb-game__stale">
-      Xbox Live yavaşladı — önbellekten gösteriliyor. Güncel için Yenile.
+      {{ tt("Xbox Live yavaşladı — önbellekten gösteriliyor. Güncel için Yenile.") }}
       <button type="button" class="xb-game__retry xb-game__retry--inline" :disabled="loading" @click="retryLoad">
-        Yenile
+        {{ tt("Yenile") }}
       </button>
     </p>
 
@@ -388,7 +388,7 @@ watch(
         <div class="xb-toast__body">
           <p class="xb-toast__line">
             <b>{{ a.name }}</b>
-            <span v-if="a.unlocked"> isimli başarımı kazandın</span>
+            <span v-if="a.unlocked"> {{ tt("isimli başarımı kazandın") }}</span>
           </p>
           <p v-if="achDesc(a)" class="xb-toast__desc">{{ achDesc(a) }}</p>
           <time

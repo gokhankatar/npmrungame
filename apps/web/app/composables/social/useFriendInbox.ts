@@ -347,7 +347,7 @@ export function useFriendInbox() {
         await refreshChatConversations(firestore, uid);
       }
     } catch (e: any) {
-      pollError.value = e?.message || "Bildirimler alınamadı";
+      pollError.value = e?.message || tt("Bildirimler alınamadı");
     } finally {
       loading.value = false;
       refreshing = false;

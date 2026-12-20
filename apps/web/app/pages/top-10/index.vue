@@ -2,15 +2,14 @@
   <div class="top9-studio">
     <header class="top9-studio__intro">
       <p class="top9-studio__eyebrow">Top 9</p>
-      <h1 class="top9-studio__title">Kendi 9'unu oluştur</h1>
+      <h1 class="top9-studio__title">{{ tt("Kendi 9'unu oluştur") }}</h1>
       <p class="top9-studio__lead">
-        Bir kareye dokunup oyun seç veya değiştir. Hazır olunca kaydet, görsel üret
-        veya paylaş.
+        {{ tt("Bir kareye dokunup oyun seç veya değiştir. Hazır olunca kaydet, görsel üret veya paylaş.") }}
       </p>
     </header>
 
     <div class="top9-studio__board-wrap">
-      <p class="top9-studio__hint">Bir kareye dokunarak oyun seç ↓</p>
+      <p class="top9-studio__hint">{{ tt("Bir kareye dokunarak oyun seç ↓") }}</p>
 
       <div ref="boardExportRef" class="top9-board" role="list">
         <button
@@ -26,7 +25,7 @@
           :aria-label="
             slot.game
               ? `${slot.rank}. ${slot.game.name}`
-              : `${slot.rank}. boş kare — oyun seç`
+              : tt(`{0}. boş kare — oyun seç`, [slot.rank])
           "
           @click="openPicker(slot.rank)"
         >
@@ -49,7 +48,7 @@
             </span>
             <span
               class="top9-cell__clear"
-              title="Kaldır"
+              :title="tt('Kaldır')"
               @click.stop="removeGame(slot.rank - 1)"
             >
               <v-icon icon="mdi-close" size="16" />
@@ -57,7 +56,7 @@
           </template>
           <template v-else>
             <span class="top9-cell__plus">+</span>
-            <span class="top9-cell__no">No. {{ slot.rank }}</span>
+            <span class="top9-cell__no">{{ tt("No.") }} {{ slot.rank }}</span>
           </template>
         </button>
       </div>
@@ -65,18 +64,18 @@
 
     <div class="top9-studio__tools">
       <section class="top9-tool top9-tool--wide">
-        <h2 class="top9-tool__title">Liste</h2>
+        <h2 class="top9-tool__title">{{ tt("Liste") }}</h2>
         <v-text-field
           v-model="listTitle"
           rounded="lg"
           variant="outlined"
-          label="Liste başlığı"
+          :label="tt('Liste başlığı')"
           prepend-inner-icon="mdi-format-title"
           color="success"
           class="top9-search"
           hide-details
           density="comfortable"
-          placeholder="Örn. Benim Top 9"
+          :placeholder="tt('Örn. Benim Top 9')"
         />
 
         <div class="top9-actions">
@@ -91,7 +90,7 @@
               size="18"
               :class="{ 'top9-spin': isSaving }"
             />
-            Kaydet
+            {{ tt("Kaydet") }}
           </button>
           <button
             type="button"
@@ -104,7 +103,7 @@
               size="18"
               :class="{ 'top9-spin': isExporting }"
             />
-            Görsel üret
+            {{ tt("Görsel üret") }}
           </button>
           <button
             type="button"
@@ -113,7 +112,7 @@
             @click="copyShareLink"
           >
             <v-icon icon="mdi-share-variant" size="18" />
-            Paylaş
+            {{ tt("Paylaş") }}
           </button>
           <button
             type="button"
@@ -122,7 +121,7 @@
             @click="clearList"
           >
             <v-icon icon="mdi-broom" size="18" />
-            Listeyi temizle
+            {{ tt("Listeyi temizle") }}
           </button>
         </div>
 
@@ -134,12 +133,11 @@
           {{ saveMessage }}
         </p>
         <p v-else-if="!canShare" class="top9-status top9-status--warn">
-          Paylaşım için {{ TOP10_MAX_GAMES }} oyun seç
-          ({{ filledCount }}/{{ TOP10_MAX_GAMES }}).
+          {{ tt("Paylaşım için") }} {{ TOP10_MAX_GAMES }} {{ tt("oyun seç (") }}{{ filledCount }}/{{ TOP10_MAX_GAMES }}).
         </p>
 
         <div class="top9-modes">
-          <p class="top9-modes__label">Paylaşım görünümü</p>
+          <p class="top9-modes__label">{{ tt("Paylaşım görünümü") }}</p>
           <div class="top9-modes__row">
             <button
               v-for="mode in displayModes"
@@ -157,7 +155,7 @@
     </div>
 
     <section class="top9-preview">
-      <h2 class="top9-tool__title">Önizleme</h2>
+      <h2 class="top9-tool__title">{{ tt("Önizleme") }}</h2>
       <div class="top9-preview__frame">
         <Top10_Share_Card
           ref="shareCardRef"
@@ -182,13 +180,13 @@
       <div class="top9-modal__panel">
         <header class="top9-modal__head">
           <div>
-            <p class="top9-modal__eyebrow">Kare {{ activeSlot }}</p>
+            <p class="top9-modal__eyebrow">{{ tt("Kare") }} {{ activeSlot }}</p>
             <h2 class="top9-modal__title">{{ pickerTitle }}</h2>
           </div>
           <button
             type="button"
             class="top9-modal__close"
-            aria-label="Kapat"
+            :aria-label="tt('Kapat')"
             @click="closePicker"
           >
             <v-icon icon="mdi-close" size="20" />
@@ -199,7 +197,7 @@
           v-model="searchQuery"
           rounded="lg"
           variant="outlined"
-          label="Oyun adı yaz…"
+          :label="tt('Oyun adı yaz…')"
           prepend-inner-icon="mdi-magnify"
           color="success"
           class="top9-search"
@@ -219,10 +217,10 @@
           />
           <div>
             <strong>{{ activeFilled.name }}</strong>
-            <small>Şu an bu karede</small>
+            <small>{{ tt("Şu an bu karede") }}</small>
           </div>
           <button type="button" class="top9-btn top9-btn--ghost" @click="clearActiveSlot">
-            Kaldır
+            {{ tt("Kaldır") }}
           </button>
         </div>
 
@@ -233,7 +231,7 @@
           v-else-if="searchQuery.length >= 2 && !searchResults.length"
           class="top9-search-hint"
         >
-          Sonuç bulunamadı.
+          {{ tt("Sonuç bulunamadı.") }}
         </p>
         <div v-else-if="searchResults.length" class="top9-search-results top9-search-results--modal">
           <button
@@ -266,7 +264,7 @@
             />
           </button>
         </div>
-        <p v-else class="top9-search-hint">En az 2 karakter yazarak ara.</p>
+        <p v-else class="top9-search-hint">{{ tt("En az 2 karakter yazarak ara.") }}</p>
       </div>
     </div>
   </div>
@@ -299,7 +297,7 @@ definePageMeta({
 });
 
 useHead({
-  title: "Kendi 9'unu oluştur | npmrungame",
+  title: tt("Kendi 9'unu oluştur | npmrungame"),
   meta: [{ name: "robots", content: "noindex, nofollow" }],
 });
 
@@ -325,9 +323,9 @@ const shareCardRef = ref<{ cardRef?: HTMLElement | null } | null>(null);
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
 
 const displayModes: { id: Top10DisplayMode; label: string }[] = [
-  { id: "wallpaper", label: "Ekran" },
-  { id: "grid", label: "Kart" },
-  { id: "list", label: "Liste" },
+  { id: "wallpaper", label: tt("Ekran") },
+  { id: "grid", label: tt("Kart") },
+  { id: "list", label: tt("Liste") },
 ];
 
 const currentUser = computed(() => _store.user);
@@ -372,7 +370,7 @@ const activeFilled = computed(() => {
 });
 
 const pickerTitle = computed(() =>
-  activeFilled.value ? "Oyunu değiştir" : "Oyun ekle"
+  activeFilled.value ? tt("Oyunu değiştir") : tt("Oyun ekle")
 );
 
 /** Görüntüleme + export: RAWG CORS için same-origin proxy */
@@ -463,10 +461,10 @@ function clearActiveSlot() {
 
 function clearList() {
   if (!filledCount.value) return;
-  if (!confirm("Tüm Top 9 listesi temizlensin mi?")) return;
+  if (!confirm(tt("Tüm Top 9 listesi temizlensin mi?"))) return;
   selectedGames.value = [];
   saveMessageOk.value = true;
-  saveMessage.value = "Liste temizlendi. Kaydetmeyi unutma.";
+  saveMessage.value = tt("Liste temizlendi. Kaydetmeyi unutma.");
 }
 
 const loadExistingList = async () => {
@@ -507,8 +505,8 @@ const handleSave = async () => {
     listTitle.value = normalizeTitle(listTitle.value) || listTitle.value;
     saveMessageOk.value = true;
     saveMessage.value = canShare.value
-      ? "Liste kaydedildi! Paylaşım linkini kopyalayabilirsin."
-      : `Taslak kaydedildi. ${TOP10_MAX_GAMES} oyun tamamlayınca paylaşım açılır.`;
+      ? tt("Liste kaydedildi! Paylaşım linkini kopyalayabilirsin.")
+      : tt(`Taslak kaydedildi. {0} oyun tamamlayınca paylaşım açılır.`, [TOP10_MAX_GAMES]);
     await logPanelActivity($firestore, currentUser.value.uid, {
       type: "top9_update",
       title: "Top 9 güncellendi",
@@ -518,7 +516,7 @@ const handleSave = async () => {
   } catch (e) {
     console.error("Top10 save:", e);
     saveMessageOk.value = false;
-    saveMessage.value = "Kayıt sırasında bir hata oluştu.";
+    saveMessage.value = tt("Kayıt sırasında bir hata oluştu.");
   } finally {
     isSaving.value = false;
   }
@@ -530,7 +528,7 @@ const copyShareLink = async () => {
   try {
     await navigator.clipboard.writeText(url);
     saveMessageOk.value = true;
-    saveMessage.value = "Link panoya kopyalandı!";
+    saveMessage.value = tt("Link panoya kopyalandı!");
   } catch {
     saveMessageOk.value = false;
     saveMessage.value = url;
@@ -558,7 +556,7 @@ async function exportImage() {
 
   if (!target || !(target instanceof HTMLElement)) {
     saveMessageOk.value = false;
-    saveMessage.value = "Önizleme alanı bulunamadı.";
+    saveMessage.value = tt("Önizleme alanı bulunamadı.");
     return;
   }
 
@@ -580,12 +578,12 @@ async function exportImage() {
     link.href = dataUrl;
     link.click();
     saveMessageOk.value = true;
-    saveMessage.value = "Görsel indirildi.";
+    saveMessage.value = tt("Görsel indirildi.");
   } catch (e) {
     console.error("Top9 export:", e);
     saveMessageOk.value = false;
     saveMessage.value =
-      "Görsel üretilemedi. Kapak görselleri engellenmiş olabilir — tekrar dene.";
+      tt("Görsel üretilemedi. Kapak görselleri engellenmiş olabilir — tekrar dene.");
   } finally {
     isExporting.value = false;
   }

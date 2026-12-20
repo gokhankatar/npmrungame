@@ -89,10 +89,10 @@ function platformWhere(p: DiscoverFeedPlatform | null) {
 }
 
 function medalLabel(t: PsnTrophyType | null | undefined) {
-  if (t === "platinum") return "Platin";
-  if (t === "gold") return "Altın";
-  if (t === "silver") return "Gümüş";
-  if (t === "bronze") return "Bronz";
+  if (t === "platinum") return tt("Platin");
+  if (t === "gold") return tt("Altın");
+  if (t === "silver") return tt("Gümüş");
+  if (t === "bronze") return tt("Bronz");
   return "";
 }
 
@@ -158,13 +158,13 @@ const achTitle = computed(
           <span>
             <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
             <em>{{ item.gameName }}</em>
-            oyununda bu
+            {{ isEnglish() ? "· earned this" : "oyununda bu" }}
             <template v-if="medal">
               <span class="dff-psn__medal-inline">{{
                 medal.toLowerCase()
               }}</span>
             </template>
-            başarımı kazandı
+            {{ isEnglish() ? "achievement" : "başarımı kazandı" }}
           </span>
         </p>
         <div class="dff-psn__title-row">
@@ -174,7 +174,7 @@ const achTitle = computed(
         <div class="dff-psn__meta">
           <span class="dff-psn__medal">
             <v-icon icon="mdi-trophy" size="14" />
-            {{ medal || "Kupa" }}
+            {{ medal || (isEnglish() ? "Trophy" : "Kupa") }}
           </span>
           <span class="dff-psn__plat">
             <v-icon icon="mdi-sony-playstation" size="13" />
@@ -191,7 +191,7 @@ const achTitle = computed(
     <aside class="dff-psn__side" aria-hidden="true">
       <div class="dff-psn__side-medal">
         <v-icon icon="mdi-trophy" size="22" />
-        <em>{{ medal || "Kazanıldı" }}</em>
+        <em>{{ medal || tt("Kazanıldı") }}</em>
       </div>
       <p v-if="item.achievementDescription" class="dff-psn__side-desc">
         {{ item.achievementDescription }}
@@ -239,10 +239,15 @@ const achTitle = computed(
         <div class="dff-toast__copy">
           <p class="dff-toast__line">
             <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
-            <em>{{ item.gameName }}</em>
-            oyununda
-            <b>{{ achTitle }}</b>
-            isimli başarımı kazandı
+            <template v-if="isEnglish()">
+              earned <b>{{ achTitle }}</b> in <em>{{ item.gameName }}</em>
+            </template>
+            <template v-else>
+              <em>{{ item.gameName }}</em>
+              oyununda
+              <b>{{ achTitle }}</b>
+              isimli başarımı kazandı
+            </template>
           </p>
           <p v-if="item.achievementDescription" class="dff-toast__desc">
             {{ item.achievementDescription }}
@@ -313,10 +318,15 @@ const achTitle = computed(
         <div class="dff-steam__copy">
           <p class="dff-steam__line">
             <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
-            <em>{{ item.gameName }}</em>
-            oyununda
-            <b>{{ achTitle }}</b>
-            isimli başarımı kazandı
+            <template v-if="isEnglish()">
+              earned <b>{{ achTitle }}</b> in <em>{{ item.gameName }}</em>
+            </template>
+            <template v-else>
+              <em>{{ item.gameName }}</em>
+              oyununda
+              <b>{{ achTitle }}</b>
+              isimli başarımı kazandı
+            </template>
           </p>
           <p v-if="item.achievementDescription" class="dff-steam__desc">
             {{ item.achievementDescription }}
@@ -371,10 +381,15 @@ const achTitle = computed(
         <div class="dff-epic__copy">
           <p class="dff-epic__line">
             <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
-            <em>{{ item.gameName }}</em>
-            oyununda
-            <b>{{ achTitle }}</b>
-            isimli başarımı kazandı
+            <template v-if="isEnglish()">
+              earned <b>{{ achTitle }}</b> in <em>{{ item.gameName }}</em>
+            </template>
+            <template v-else>
+              <em>{{ item.gameName }}</em>
+              oyununda
+              <b>{{ achTitle }}</b>
+              isimli başarımı kazandı
+            </template>
           </p>
           <p v-if="item.achievementDescription" class="dff-epic__desc">
             {{ item.achievementDescription }}
@@ -429,10 +444,15 @@ const achTitle = computed(
           }}</span>
           <span>
             <template v-if="!plain"><strong>{{ item.displayName }}</strong>{{ " " }}</template>
-            <em>{{ item.gameName }}</em>
-            oyununda
-            <b>{{ achTitle }}</b>
-            isimli başarımı kazandı
+            <template v-if="isEnglish()">
+              earned <b>{{ achTitle }}</b> in <em>{{ item.gameName }}</em>
+            </template>
+            <template v-else>
+              <em>{{ item.gameName }}</em>
+              oyununda
+              <b>{{ achTitle }}</b>
+              isimli başarımı kazandı
+            </template>
           </span>
         </p>
       </div>
@@ -462,29 +482,41 @@ const achTitle = computed(
       <p class="dff-row__line">
         <strong>{{ item.displayName }}</strong>{{ " " }}
         <template v-if="item.type === 'steam_live'">
-          {{ platformWhere(platform) || "Steam’de" }}
-          <em>{{ item.gameName }}</em>
-          oynuyor
+          <template v-if="isEnglish()">is playing <em>{{ item.gameName }}</em></template>
+          <template v-else>
+            {{ platformWhere(platform) || "Steam’de" }}
+            <em>{{ item.gameName }}</em>
+            {{ tt("oynuyor") }}
+          </template>
         </template>
         <template v-else-if="item.type === 'radar'">
-          <template v-if="platformWhere(platform)">
-            {{ platformWhere(platform) }}
+          <template v-if="isEnglish()">added <em>{{ item.gameName }}</em> to their radar</template>
+          <template v-else>
+            <template v-if="platformWhere(platform)">
+              {{ platformWhere(platform) }}
+            </template>
+            {{ tt("radar’a") }}
+            <em>{{ item.gameName }}</em>
+            {{ tt("ekledi") }}
           </template>
-          radar’a
-          <em>{{ item.gameName }}</em>
-          ekledi
         </template>
         <template v-else-if="item.type === 'playing'">
-          oynuyor listesine
-          <em>{{ item.gameName }}</em>
-          ekledi
+          <template v-if="isEnglish()">added <em>{{ item.gameName }}</em> to their playing list</template>
+          <template v-else>
+            {{ tt("oynuyor listesine") }}
+            <em>{{ item.gameName }}</em>
+            {{ tt("ekledi") }}
+          </template>
         </template>
         <template v-else>
-          <template v-if="platformWhere(platform)">
-            {{ platformWhere(platform) }}
+          <template v-if="isEnglish()">finished <em>{{ item.gameName }}</em></template>
+          <template v-else>
+            <template v-if="platformWhere(platform)">
+              {{ platformWhere(platform) }}
+            </template>
+            <em>{{ item.gameName }}</em>
+            {{ tt("bitirdi") }}
           </template>
-          <em>{{ item.gameName }}</em>
-          bitirdi
         </template>
       </p>
       <p

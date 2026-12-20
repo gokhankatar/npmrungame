@@ -37,7 +37,7 @@
             {{ achievement.apiname }}
           </p>
           <p class="text-caption text-grey-darken-1">
-            {{ achievement.description || "Açıklama yok" }}
+            {{ achievement.description || tt("Açıklama yok") }}
           </p>
           <div class="d-flex align-center ga-2">
             <v-chip
@@ -46,7 +46,7 @@
               color="success"
               variant="tonal"
               prepend-icon="mdi-check-circle"
-              text="Kazanıldı"
+              :text="tt('Kazanıldı')"
               :ripple="false"
             />
             <v-chip
@@ -55,7 +55,7 @@
               color="grey-darken-1"
               variant="tonal"
               prepend-icon="mdi-lock"
-              text="Kilitli"
+              :text="tt('Kilitli')"
               :ripple="false"
             />
             <span v-if="achievement.unlocktime" class="text-caption text-grey-darken-1">
@@ -70,7 +70,7 @@
     <div v-else class="d-flex flex-column align-center justify-center pa-5">
       <v-icon icon="mdi-trophy-outline" size="64" color="grey-darken-1" />
       <p class="text-subtitle-2 text-grey-lighten-1 mt-3">
-        Bu oyun için başarı bulunamadı
+        {{ tt("Bu oyun için başarı bulunamadı") }}
       </p>
     </div>
   </div>
@@ -85,7 +85,7 @@ defineProps<{
 const formatDate = (timestamp: number) => {
   if (!timestamp || timestamp === 0) return "";
   const date = new Date(timestamp * 1000);
-  return date.toLocaleDateString("tr-TR", {
+  return date.toLocaleDateString(dateLocale(), {
     year: "numeric",
     month: "long",
     day: "numeric",

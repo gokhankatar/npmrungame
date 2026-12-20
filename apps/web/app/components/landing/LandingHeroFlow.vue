@@ -7,9 +7,9 @@ const platforms = [
 ];
 
 const outputs = [
-  { icon: "mdi-trophy-outline", label: "Başarımlar" },
-  { icon: "mdi-clock-outline", label: "Saat & seviye" },
-  { icon: "mdi-card-account-details-outline", label: "Oyuncu kartı" },
+  { icon: "mdi-trophy-outline", label: tt("Başarımlar") },
+  { icon: "mdi-clock-outline", label: tt("Saat & seviye") },
+  { icon: "mdi-card-account-details-outline", label: tt("Oyuncu kartı") },
 ];
 
 const chipX = [14, 38, 62, 86];
@@ -85,24 +85,24 @@ const outX = [17, 50, 83];
     <div class="flow__compare">
       <div class="flow__row">
         <div class="flow__row-head">
-          <span class="flow__who">Sen</span>
+          <span class="flow__who">{{ tt("Sen") }}</span>
           <span class="flow__stats">
-            <b>1.240 saat</b>
+            <b>{{ tt("1.240 saat") }}</b>
             <i class="flow__dot" />
             <v-icon icon="mdi-trophy" size="12" />
-            <b>3.450 başarım</b>
+            <b>{{ tt("3.450 başarım") }}</b>
           </span>
         </div>
         <span class="flow__bar"><i class="flow__fill flow__fill--me" /></span>
       </div>
       <div class="flow__row">
         <div class="flow__row-head">
-          <span class="flow__who">Diğer oyuncular</span>
+          <span class="flow__who">{{ tt("Diğer oyuncular") }}</span>
           <span class="flow__stats">
-            <b>860 saat</b>
+            <b>{{ tt("860 saat") }}</b>
             <i class="flow__dot" />
             <v-icon icon="mdi-trophy" size="12" />
-            <b>2.100 başarım</b>
+            <b>{{ tt("2.100 başarım") }}</b>
           </span>
         </div>
         <span class="flow__bar"><i class="flow__fill flow__fill--vs" /></span>

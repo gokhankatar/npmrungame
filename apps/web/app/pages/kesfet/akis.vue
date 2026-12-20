@@ -16,9 +16,9 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Akış · Keşfet · npmrungame",
+  title: tt("Akış · Keşfet · npmrungame"),
   description:
-    "Topluluk akışı — son kazanılan başarımlar ve oyun bitirmeleri.",
+    tt("Topluluk akışı — son kazanılan başarımlar ve oyun bitirmeleri."),
   robots: "index, follow",
 });
 
@@ -131,7 +131,7 @@ watch([totalPages, page], ([tp, p]) => {
     </div>
 
     <header class="akis__nav">
-      <NuxtLink to="/" class="akis__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="akis__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -141,7 +141,7 @@ watch([totalPages, page], ([tp, p]) => {
         />
         <span class="akis__brand-text">
           <strong>npmrungame</strong>
-          <small>akış</small>
+          <small>{{ tt("akış") }}</small>
         </span>
       </NuxtLink>
       <div class="akis__nav-end">
@@ -151,18 +151,18 @@ watch([totalPages, page], ([tp, p]) => {
           class="akis__menu-btn"
           :aria-expanded="navOpen"
           aria-controls="akis-nav-panel"
-          :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+          :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
           @click="navOpen = !navOpen"
         >
           <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
         </button>
-        <nav class="akis__nav-links" aria-label="Akış menü">
-          <NuxtLink to="/kesfet">Keşfet</NuxtLink>
-          <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
+        <nav class="akis__nav-links" :aria-label="tt('Akış menü')">
+          <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
+          <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
           <NuxtLink v-if="meUid" to="/dashboard" class="akis__cta"
-            >Panele dön</NuxtLink
+            >{{ tt("Panele dön") }}</NuxtLink
           >
-          <NuxtLink v-else to="/basla" class="akis__cta">Başla</NuxtLink>
+          <NuxtLink v-else to="/basla" class="akis__cta">{{ tt("Başla") }}</NuxtLink>
         </nav>
       </div>
     </header>
@@ -173,20 +173,20 @@ watch([totalPages, page], ([tp, p]) => {
       class="akis__sheet"
       role="dialog"
       aria-modal="true"
-      aria-label="Menü"
+      :aria-label="tt('Menü')"
     >
-      <nav class="akis__sheet-links" aria-label="Mobil menü">
-        <NuxtLink to="/kesfet" @click="closeNav">Keşfet</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
+      <nav class="akis__sheet-links" :aria-label="tt('Mobil menü')">
+        <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink
           v-if="meUid"
           to="/dashboard"
           class="akis__cta"
           @click="closeNav"
-          >Panele dön</NuxtLink
+          >{{ tt("Panele dön") }}</NuxtLink
         >
         <NuxtLink v-else to="/basla" class="akis__cta" @click="closeNav"
-          >Başla</NuxtLink
+          >{{ tt("Başla") }}</NuxtLink
         >
       </nav>
       <div class="akis__sheet-prefs">
@@ -199,15 +199,15 @@ watch([totalPages, page], ([tp, p]) => {
         <div class="akis__hero-top">
           <h1 class="akis__title">
             <v-icon icon="mdi-timeline-text" size="28" class="akis__title-ico" />
-            <span class="akis__title-shine">Akış</span>
+            <span class="akis__title-shine">{{ tt("Akış") }}</span>
           </h1>
           <NuxtLink to="/kesfet" class="akis__back">
-            Keşfet’e dön
+            {{ tt("Keşfet’e dön") }}
             <v-icon icon="mdi-arrow-right" size="16" />
           </NuxtLink>
         </div>
         <p class="akis__lead">
-          Son kazanılan başarımlar ve bitirmeler — filtreyle ayırabilirsin.
+          {{ tt("Son kazanılan başarımlar ve bitirmeler — filtreyle ayırabilirsin.") }}
         </p>
       </header>
 
@@ -218,12 +218,12 @@ watch([totalPages, page], ([tp, p]) => {
       />
 
       <div v-else-if="errorMsg" class="akis__state akis__state--err">
-        <strong>Akış açılamadı</strong>
+        <strong>{{ tt("Akış açılamadı") }}</strong>
         <span>{{ errorMsg }}</span>
       </div>
 
       <template v-else>
-        <div class="akis__filters" role="tablist" aria-label="Akış filtreleri">
+        <div class="akis__filters" role="tablist" :aria-label="tt('Akış filtreleri')">
           <button
             v-for="f in DISCOVER_FEED_FILTERS"
             :key="f.id"
@@ -235,7 +235,7 @@ watch([totalPages, page], ([tp, p]) => {
             :data-type="f.id"
             @click="setFilter(f.id)"
           >
-            <span>{{ f.label }}</span>
+            <span>{{ tt(f.label) }}</span>
             <small>{{ filterCounts[f.id] }}</small>
           </button>
         </div>
@@ -250,15 +250,15 @@ watch([totalPages, page], ([tp, p]) => {
         </div>
         <div v-else class="akis__empty">
           <v-icon icon="mdi-timeline-clock-outline" size="36" />
-          <strong>Bu filtrede hareket yok</strong>
-          <span>Yeni başarım veya bitirme gelince burada görünür.</span>
+          <strong>{{ tt("Bu filtrede hareket yok") }}</strong>
+          <span>{{ tt("Yeni başarım veya bitirme gelince burada görünür.") }}</span>
         </div>
 
         <Discover_Pagination
           :current-page="safePage"
           :total-pages="totalPages"
           :total-count="filteredFeed.length"
-          count-label="kayıt"
+          :count-label="tt('kayıt')"
           :can-prev="safePage > 1"
           :can-next="safePage < totalPages"
           @prev="goPage(safePage - 1)"

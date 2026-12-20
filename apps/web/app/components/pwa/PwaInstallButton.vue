@@ -26,12 +26,12 @@ const isMobile = computed(() => isIos || isAndroid);
 
 /** Telefonda "Ana ekrana ekle", bilgisayarda "Masaüstüne yükle" */
 const title = computed(() =>
-  isMobile.value ? "Ana ekrana ekle" : "Masaüstüne yükle"
+  isMobile.value ? tt("Ana ekrana ekle") : tt("Masaüstüne yükle")
 );
 const hint = computed(() => {
-  if (isIos) return "Paylaş menüsünden · uygulama gibi açılır";
-  if (isAndroid) return "Ücretsiz · uygulama gibi açılır";
-  return "Ücretsiz · ayrı pencerede açılır";
+  if (isIos) return tt("Paylaş menüsünden · uygulama gibi açılır");
+  if (isAndroid) return tt("Ücretsiz · uygulama gibi açılır");
+  return tt("Ücretsiz · ayrı pencerede açılır");
 });
 
 async function onClick() {
@@ -50,34 +50,34 @@ type Step = { icon: string; text: string };
 const steps = computed<Step[]>(() => {
   if (isIos) {
     return [
-      { icon: "mdi-export-variant", text: "Tarayıcının altındaki (ya da üstündeki) Paylaş düğmesine dokun." },
-      { icon: "mdi-plus-box-outline", text: "Listeden “Ana Ekrana Ekle”yi seç." },
-      { icon: "mdi-check-circle-outline", text: "“Ekle”ye dokun. npmrungame ana ekranında uygulama gibi açılır." },
+      { icon: "mdi-export-variant", text: tt("Tarayıcının altındaki (ya da üstündeki) Paylaş düğmesine dokun.") },
+      { icon: "mdi-plus-box-outline", text: tt("Listeden “Ana Ekrana Ekle”yi seç.") },
+      { icon: "mdi-check-circle-outline", text: tt("“Ekle”ye dokun. npmrungame ana ekranında uygulama gibi açılır.") },
     ];
   }
   if (isAndroid) {
     return [
-      { icon: "mdi-dots-vertical", text: "Tarayıcı menüsünü (⋮) aç." },
-      { icon: "mdi-cellphone-arrow-down", text: "“Uygulamayı yükle” ya da “Ana ekrana ekle”yi seç." },
-      { icon: "mdi-check-circle-outline", text: "Onayla. npmrungame ana ekranında uygulama gibi açılır." },
+      { icon: "mdi-dots-vertical", text: tt("Tarayıcı menüsünü (⋮) aç.") },
+      { icon: "mdi-cellphone-arrow-down", text: tt("“Uygulamayı yükle” ya da “Ana ekrana ekle”yi seç.") },
+      { icon: "mdi-check-circle-outline", text: tt("Onayla. npmrungame ana ekranında uygulama gibi açılır.") },
     ];
   }
   if (isSafariDesktop) {
     return [
-      { icon: "mdi-apple-safari", text: "Safari’de menüden Dosya → “Dock’a Ekle”yi seç." },
-      { icon: "mdi-check-circle-outline", text: "Adı onayla. npmrungame ayrı pencerede, Dock’tan açılır." },
+      { icon: "mdi-apple-safari", text: tt("Safari’de menüden Dosya → “Dock’a Ekle”yi seç.") },
+      { icon: "mdi-check-circle-outline", text: tt("Adı onayla. npmrungame ayrı pencerede, Dock’tan açılır.") },
     ];
   }
   if (isFirefox) {
     return [
-      { icon: "mdi-alert-circle-outline", text: "Firefox masaüstünde uygulama yüklemeyi desteklemiyor." },
-      { icon: "mdi-google-chrome", text: "Siteyi Chrome ya da Edge ile aç; sonra bu düğme tek tıkla yükler." },
+      { icon: "mdi-alert-circle-outline", text: tt("Firefox masaüstünde uygulama yüklemeyi desteklemiyor.") },
+      { icon: "mdi-google-chrome", text: tt("Siteyi Chrome ya da Edge ile aç; sonra bu düğme tek tıkla yükler.") },
     ];
   }
   return [
-    { icon: "mdi-web", text: "Adres çubuğunun sağındaki yükle simgesine (⊕ / monitör) tıkla." },
-    { icon: "mdi-dots-vertical", text: "Simge yoksa tarayıcı menüsünden (⋮) “npmrungame’i yükle” ya da Edge’de “Uygulamalar → Bu siteyi uygulama olarak yükle”yi seç." },
-    { icon: "mdi-check-circle-outline", text: "Onayla. Masaüstü kısayolu ve ayrı bir pencere oluşur." },
+    { icon: "mdi-web", text: tt("Adres çubuğunun sağındaki yükle simgesine (⊕ / monitör) tıkla.") },
+    { icon: "mdi-dots-vertical", text: tt("Simge yoksa tarayıcı menüsünden (⋮) “npmrungame’i yükle” ya da Edge’de “Uygulamalar → Bu siteyi uygulama olarak yükle”yi seç.") },
+    { icon: "mdi-check-circle-outline", text: tt("Onayla. Masaüstü kısayolu ve ayrı bir pencere oluşur.") },
   ];
 });
 </script>
@@ -104,7 +104,7 @@ const steps = computed<Step[]>(() => {
     </button>
 
     <v-dialog v-model="helpOpen" max-width="440">
-      <div class="pib-dlg" role="dialog" aria-label="Uygulamayı yükle">
+      <div class="pib-dlg" role="dialog" :aria-label="tt('Uygulamayı yükle')">
         <header class="pib-dlg__head">
           <img
             src="/pwa/icon-192.png"
@@ -115,13 +115,13 @@ const steps = computed<Step[]>(() => {
           />
           <div>
             <h2>
-              {{ isMobile ? "npmrungame’i ana ekrana ekle" : "npmrungame’i masaüstüne yükle" }}
+              {{ isMobile ? tt("npmrungame’i ana ekrana ekle") : tt("npmrungame’i masaüstüne yükle") }}
             </h2>
             <p>
               {{
                 isMobile
-                  ? "Ana ekrandaki simgeye dokunarak uygulama gibi aç."
-                  : "Masaüstü kısayolundan tek tıkla, ayrı pencerede aç."
+                  ? tt("Ana ekrandaki simgeye dokunarak uygulama gibi aç.")
+                  : tt("Masaüstü kısayolundan tek tıkla, ayrı pencerede aç.")
               }}
             </p>
           </div>
@@ -133,7 +133,7 @@ const steps = computed<Step[]>(() => {
           </li>
         </ol>
         <button type="button" class="pib-dlg__close" @click="helpOpen = false">
-          Tamam
+          {{ tt("Tamam") }}
         </button>
       </div>
     </v-dialog>

@@ -2,9 +2,11 @@
 import PwaShellBars from "~/components/pwa/PwaShellBars.vue";
 import CookieConsent from "~/components/common/CookieConsent.vue";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useAppTheme } from "~/composables/ui/useAppTheme";
 
 const { theme } = useAppTheme();
+const { locale } = useAppLocale();
 // Site geneli JSON-LD (<head>) — bileşen değil: boş şablon hydration kaydırıyordu
 useSiteJsonLd();
 // PSN / Xbox'ta oynanan oyunu Keşfet "canlı" için Firestore'a yazar (giriş + bağlı hesap varsa)
@@ -47,12 +49,13 @@ useSiteSeo();
 <template>
   <v-app :theme="theme || 'dark'">
     <NuxtPwaManifest />
-    <NuxtLayout v-if="isBareLayout">
+    <!-- Dil değişince sayfa yeniden kurulur: setup içinde bir kez hesaplanan metinler de değişsin -->
+    <NuxtLayout v-if="isBareLayout" :key="locale">
       <NuxtPage />
     </NuxtLayout>
     <v-main v-else class="root-main">
       <v-container fluid class="root-container pa-0">
-        <NuxtLayout>
+        <NuxtLayout :key="locale">
           <NuxtPage />
         </NuxtLayout>
       </v-container>

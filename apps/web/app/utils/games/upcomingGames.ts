@@ -40,7 +40,7 @@ export const resolveGameReleaseIso = (item: {
 };
 
 export const formatReleaseDate = (value: string) =>
-  parseReleaseDate(value).toLocaleDateString("tr-TR", {
+  parseReleaseDate(value).toLocaleDateString(dateLocale(), {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -51,7 +51,7 @@ export const getDateParts = (value: string) => {
   const date = parseReleaseDate(value);
   return {
     day: date.getDate().toString().padStart(2, "0"),
-    month: date.toLocaleDateString("tr-TR", { month: "short" }).toUpperCase(),
+    month: date.toLocaleDateString(dateLocale(), { month: "short" }).toUpperCase(),
     year: date.getFullYear().toString(),
   };
 };
@@ -64,15 +64,15 @@ export const getCountdownChip = (value: string): CountdownChip => {
   const diffDays = Math.round((release.getTime() - today.getTime()) / 86400000);
 
   if (diffDays < 0) {
-    return { text: `${Math.abs(diffDays)} gün önce çıktı`, color: "grey", icon: "mdi-check" };
+    return { text: tt(`{0} gün önce çıktı`, [Math.abs(diffDays)]), color: "grey", icon: "mdi-check" };
   }
   if (diffDays === 0) {
-    return { text: "Bugün çıkıyor", color: "warning", icon: "mdi-star" };
+    return { text: tt("Bugün çıkıyor"), color: "warning", icon: "mdi-star" };
   }
   if (diffDays <= 30) {
-    return { text: `${diffDays} gün kaldı`, color: "warning", icon: "mdi-timer-sand" };
+    return { text: tt(`{0} gün kaldı`, [diffDays]), color: "warning", icon: "mdi-timer-sand" };
   }
-  return { text: `${diffDays} gün kaldı`, color: "grey-darken-1", icon: "mdi-calendar-clock" };
+  return { text: tt(`{0} gün kaldı`, [diffDays]), color: "grey-darken-1", icon: "mdi-calendar-clock" };
 };
 
 export const getCountdownHeadline = (value: string) => {
@@ -82,9 +82,9 @@ export const getCountdownHeadline = (value: string) => {
   release.setHours(0, 0, 0, 0);
   const diffDays = Math.round((release.getTime() - today.getTime()) / 86400000);
 
-  if (diffDays < 0) return { value: String(Math.abs(diffDays)), unit: "gün önce çıktı" };
-  if (diffDays === 0) return { value: "Bugün", unit: "çıkıyor" };
-  return { value: String(diffDays), unit: "gün kaldı" };
+  if (diffDays < 0) return { value: String(Math.abs(diffDays)), unit: tt("gün önce çıktı") };
+  if (diffDays === 0) return { value: tt("Bugün"), unit: tt("çıkıyor") };
+  return { value: String(diffDays), unit: tt("gün kaldı") };
 };
 
 /** Çıkış günü yerel 00:00 */

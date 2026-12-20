@@ -496,7 +496,7 @@ function formatDate(iso: string | null) {
   if (!iso) return "";
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("tr-TR", {
+  return d.toLocaleDateString(dateLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -979,7 +979,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
             </div>
           </div>
 
-          <div class="psn-banner__trophies" aria-label="Kupa sayıları">
+          <div class="psn-banner__trophies" :aria-label="tt('Kupa sayıları')">
             <div class="psn-tstat psn-tstat--pt">
               <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
               <div class="psn-tstat__txt">
@@ -1183,7 +1183,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
             <div class="psn-card__body">
               <strong :title="g.name">{{ g.name }}</strong>
               <span>
-                %{{ trophyCountProgress(g) }}
+                {{ pctText(trophyCountProgress(g)) }}
                 <template v-if="g.platform"> · {{ g.platform }}</template>
               </span>
               <div class="psn-card__hours-slot">

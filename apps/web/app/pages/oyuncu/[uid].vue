@@ -335,7 +335,7 @@ const visibleAchievements = computed(() => {
 function formatAchWhen(iso: string | null | undefined) {
   const ms = Date.parse(String(iso || ""));
   if (!Number.isFinite(ms) || ms <= 0) return "";
-  return new Date(ms).toLocaleString("tr-TR", {
+  return new Date(ms).toLocaleString(dateLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -413,7 +413,7 @@ function mapGame(d: { id: string; data: () => Record<string, any> }): ProfileGam
   return {
     id: d.id,
     key: listItemKey(data),
-    name: String(data.name || "İsimsiz oyun"),
+    name: String(data.name || tt("İsimsiz oyun")),
     cover: resolveGameCardImage(data),
     coverCandidates: candidates,
     wide: wideImage(data),
@@ -504,7 +504,7 @@ async function loadProfile() {
   const firestore = $firestore as Firestore | undefined;
   const uid = targetUid.value;
   if (!firestore || !uid) {
-    errorMsg.value = "Oyuncu bulunamadı.";
+    errorMsg.value = tt("Oyuncu bulunamadı.");
     loading.value = false;
     return;
   }
@@ -531,13 +531,13 @@ async function loadProfile() {
 
     if (!data) {
       profile.value = null;
-      errorMsg.value = "Bu oyuncu bulunamadı veya profil gizli.";
+      errorMsg.value = tt("Bu oyuncu bulunamadı veya profil gizli.");
       return;
     }
 
     const username =
       String(data.username || "").trim() ||
-      "oyuncu";
+      tt("oyuncu");
     const displayName = friendProfileLabel(data, username);
     const scoreRaw = Number(data.playerCardScore);
     const playerCardScore =
@@ -574,10 +574,10 @@ async function loadProfile() {
         id: `psn-${uid}`,
         kind: "psn",
         title: psnTrophyTotal
-          ? `${psnTrophyTotal.toLocaleString("tr-TR")} kez başarım aldı`
-          : `PSN seviye ${psnTrophyLevel}`,
+          ? tt(`{0} kez başarım aldı`, [psnTrophyTotal.toLocaleString(dateLocale())])
+          : tt(`PSN seviye {0}`, [psnTrophyLevel]),
         subtitle: [
-          psnTrophyLevel ? `Seviye ${psnTrophyLevel}` : null,
+          psnTrophyLevel ? tt(`Seviye {0}`, [psnTrophyLevel]) : null,
           lastAch?.platform === "psn" ? lastAch.gameName : null,
           String(data.psnOnlineId || "").trim() || null,
         ]
@@ -610,10 +610,10 @@ async function loadProfile() {
         kind: "xbox",
         title:
           xboxGamerscore != null
-            ? `${xboxGamerscore.toLocaleString("tr-TR")} Gamerscore`
-            : "Xbox başarımları",
+            ? `${xboxGamerscore.toLocaleString(dateLocale())} Gamerscore`
+            : tt("Xbox başarımları"),
         subtitle: perfect
-          ? `Xbox · ${perfect} oyun %100`
+          ? (isEnglish() ? `Xbox · ${perfect} games at 100%` : `Xbox · ${perfect} oyun %100`)
           : String(data.xboxGamertag || "Xbox"),
         cover: xboxShowcase[0]?.image || xboxGamerpic,
       });
@@ -622,7 +622,7 @@ async function loadProfile() {
           id: `xbox-done-${t.titleId}`,
           kind: "xbox",
           title: t.name,
-          subtitle: `%100 · ${t.currentGamerscore.toLocaleString("tr-TR")} GS`,
+          subtitle: `${pctText(100)} · ${t.currentGamerscore.toLocaleString(dateLocale())} GS`,
           cover: t.image,
         });
       }
@@ -720,7 +720,7 @@ async function loadProfile() {
       void loadSteamActivity(profile.value.steamId);
     }
   } catch (e: any) {
-    errorMsg.value = e?.message || "Profil yüklenemedi.";
+    errorMsg.value = e?.message || tt("Profil yüklenemedi.");
     profile.value = null;
   } finally {
     loading.value = false;
@@ -923,7 +923,7 @@ async function loadSteamActivity(steamId: string) {
     }
   } catch (e: any) {
     steamError.value =
-      e?.data?.message || e?.message || "Steam aktivitesi alınamadı";
+      e?.data?.message || e?.message || tt("Steam aktivitesi alınamadı");
     steamRecent.value = [];
     steamAchProgress.value = null;
   } finally {
@@ -954,7 +954,7 @@ async function loadYoutube(channelId: string) {
     ytHub.value = res?.data || null;
   } catch {
     ytHub.value = null;
-    ytError.value = "YouTube videoları şu an alınamadı.";
+    ytError.value = tt("YouTube videoları şu an alınamadı.");
   } finally {
     ytLoading.value = false;
   }
@@ -969,16 +969,16 @@ const ytShorts = computed(() => {
   return list.slice(0, 6);
 });
 const ytTop = computed(() => (ytHub.value?.popularVideos || []).find((v) => !v.isShort) || null);
-const ytNf = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
-const ytViews = (n: number) => `${ytNf.format(n || 0)} görüntülenme`;
+const ytNf = new Intl.NumberFormat(dateLocale(), { notation: "compact", maximumFractionDigits: 1 });
+const ytViews = (n: number) => tt(`{0} görüntülenme`, [ytNf.format(n || 0)]);
 function ytAgo(iso: string | null) {
   const ms = iso ? Date.parse(iso) : NaN;
   if (!Number.isFinite(ms)) return "";
   const d = Math.floor((Date.now() - ms) / 86_400_000);
-  if (d < 1) return "bugün";
-  if (d < 30) return `${d} gün önce`;
-  if (d < 365) return `${Math.floor(d / 30)} ay önce`;
-  return `${Math.floor(d / 365)} yıl önce`;
+  if (d < 1) return tt("bugün");
+  if (d < 30) return tt(`{0} gün önce`, [d]);
+  if (d < 365) return tt(`{0} ay önce`, [Math.floor(d / 30)]);
+  return tt(`{0} yıl önce`, [Math.floor(d / 365)]);
 }
 const ytStats = computed(() => {
   const st = ytHub.value?.channel?.statistics;
@@ -1027,7 +1027,7 @@ async function movePlatform(from: number, to: number) {
     await updateDoc(doc($firestore as Firestore, "registered_users", p.uid), { profilePlatformOrder: ids });
   } catch {
     if (p.platformOrder === ids) p.platformOrder = before;
-    showToast("Sıralama kaydedilemedi");
+    showToast(tt("Sıralama kaydedilemedi"));
   }
 }
 function platNote(id: FriendPlatform) {
@@ -1051,7 +1051,7 @@ const hoursOf = (g: ProfileGame) => (g.key && listHours.value[g.key]) || 0;
 const live = ref<LiveStatus | null>(null);
 // Kendi profiline bakan zaten sitededir
 const avState = computed(() => (live.value?.state === "playing" ? "playing" : live.value?.state === "online" || isSelf.value ? "online" : "away"));
-const avText = computed(() => (avState.value === "online" ? "Çevrimiçi" : avState.value === "playing" ? "Şu an oyunda" : "Çevrimdışı"));
+const avText = computed(() => (avState.value === "online" ? tt("Çevrimiçi") : avState.value === "playing" ? tt("Şu an oyunda") : tt("Çevrimdışı")));
 async function loadLive() {
   const uid = targetUid.value;
   if (!uid || !meUid.value || document.hidden) return;
@@ -1157,7 +1157,7 @@ const profileGameShelf = computed(() => {
   if (recent.length) {
     return {
       source: "steam" as const,
-      title: "Son 2 haftada oynadığı oyunlar",
+      title: tt("Son 2 haftada oynadığı oyunlar"),
       items: recent.slice(0, 8).map((g) => ({
         id: String(g.appId),
         name: g.name,
@@ -1172,7 +1172,7 @@ const profileGameShelf = computed(() => {
   if (list.length) {
     return {
       source: "list" as const,
-      title: "Oynama listesi",
+      title: tt("Oynama listesi"),
       items: list.map((g) => ({ ...g, min: hoursOf(g) })),
     };
   }
@@ -1214,23 +1214,23 @@ async function onFriendAction(action: "add" | "accept" | "remove") {
       });
       friendStatus.value = "pending_out";
       await refreshInbox();
-      showToast("Arkadaşlık isteği gönderildi");
+      showToast(tt("Arkadaşlık isteği gönderildi"));
     } else if (action === "accept") {
       await writeFriendAccept(firestore, uid, other, meProfile);
       friendStatus.value = "friends";
       await refreshInbox();
-      showToast("Artık arkadaşsınız");
+      showToast(tt("Artık arkadaşsınız"));
     } else {
-      if (!window.confirm("Bu kişiyi arkadaşlıktan çıkarmak istiyor musun?")) {
+      if (!window.confirm(tt("Bu kişiyi arkadaşlıktan çıkarmak istiyor musun?"))) {
         return;
       }
       await writeFriendRemove(firestore, uid, other);
       friendStatus.value = "none";
       await refreshInbox();
-      showToast("Arkadaşlıktan çıkarıldı");
+      showToast(tt("Arkadaşlıktan çıkarıldı"));
     }
   } catch {
-    showToast("İşlem başarısız");
+    showToast(tt("İşlem başarısız"));
   } finally {
     busy.value = false;
   }
@@ -1255,13 +1255,13 @@ watch(
     <header class="oprof__nav">
       <NuxtLink to="/kesfet" class="oprof__back">
         <v-icon icon="mdi-arrow-left" size="18" />
-        Keşfet
+        {{ tt("Keşfet") }}
       </NuxtLink>
-      <NuxtLink to="/dashboard" class="oprof__panel">Panele dön</NuxtLink>
+      <NuxtLink to="/dashboard" class="oprof__panel">{{ tt("Panele dön") }}</NuxtLink>
     </header>
 
     <main class="oprof__main">
-      <div v-if="loading" class="oprof__load" role="status" aria-label="Profil yükleniyor">
+      <div v-if="loading" class="oprof__load" role="status" :aria-label="tt('Profil yükleniyor')">
         <div class="oprof__card">
           <ProfileHero :games="[]" pending fallback="" />
           <div class="oprof__head">
@@ -1303,8 +1303,8 @@ watch(
 
       <div v-else-if="errorMsg || !profile" class="oprof__state">
         <v-icon icon="mdi-account-off-outline" size="40" />
-        <strong>{{ errorMsg || "Oyuncu bulunamadı" }}</strong>
-        <NuxtLink to="/kesfet" class="oprof__btn">Keşfet’e dön</NuxtLink>
+        <strong>{{ errorMsg || tt("Oyuncu bulunamadı") }}</strong>
+        <NuxtLink to="/kesfet" class="oprof__btn">{{ tt("Keşfet’e dön") }}</NuxtLink>
       </div>
 
       <template v-else>
@@ -1323,8 +1323,8 @@ watch(
             }}</span>
             <div class="oprof__who">
               <h1>{{ profile.displayName }}</h1>
-              <p>@{{ profile.username }}<template v-if="isSelf"> · Bu senin profilin</template><template v-if="live?.state === 'playing'"> · <b class="oprof__now">{{ live.game }} oynuyor</b></template><span v-else-if="meUid" class="sr-only"> · {{ avText }}</span></p>
-              <ul v-if="chips.length" class="oprof__plats" aria-label="Bağlı platformlar">
+              <p>@{{ profile.username }}<template v-if="isSelf"> {{ tt("· Bu senin profilin") }}</template><template v-if="live?.state === 'playing'"> · <b class="oprof__now">{{ isEnglish() ? `playing ${live.game}` : `${live.game} oynuyor` }}</b></template><span v-else-if="meUid" class="sr-only"> · {{ avText }}</span></p>
+              <ul v-if="chips.length" class="oprof__plats" :aria-label="tt('Bağlı platformlar')">
                 <li v-for="c in chips" :key="c.id" :data-p="c.id" :title="c.label">
                   <v-icon :icon="c.icon" size="19" aria-hidden="true" />
                   <span class="sr-only">{{ c.label }}</span>
@@ -1342,14 +1342,14 @@ watch(
 
           <div class="oprof__rank">
             <div class="oprof__rank-lv">
-              <strong>Seviye {{ shelfLevel.level }}</strong>
-              <i role="progressbar" aria-label="Sonraki seviyeye ilerleme" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(shelfLevel.pct)"><u :style="{ width: `${shelfLevel.pct}%` }" /></i>
+              <strong>{{ tt("Seviye") }} {{ shelfLevel.level }}</strong>
+              <i role="progressbar" :aria-label="tt('Sonraki seviyeye ilerleme')" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(shelfLevel.pct)"><u :style="{ width: `${shelfLevel.pct}%` }" /></i>
             </div>
             <div v-if="shelf.length" class="oprof__rank-set">
               <button v-for="b in shelf.slice(0, CARD_BADGES)" :key="b.id" type="button" @click="badgeOpenId = b.id"><BadgeMedal :id="b.id" :t="b.t" :size="40" /></button>
               <span v-if="shelf.length > CARD_BADGES">+{{ shelf.length - CARD_BADGES }}</span>
             </div>
-            <button type="button" class="oprof__btn" @click="allBadgesOpen = true">Tüm rozetleri gör</button>
+            <button type="button" class="oprof__btn" @click="allBadgesOpen = true">{{ tt("Tüm rozetleri gör") }}</button>
           </div>
 
           <div v-if="!isSelf" class="oprof__actions">
@@ -1361,7 +1361,7 @@ watch(
               @click="onFriendAction('add')"
             >
               <v-icon icon="mdi-account-plus-outline" size="16" />
-              Arkadaş ekle
+              {{ tt("Arkadaş ekle") }}
             </button>
             <button
               v-else-if="friendStatus === 'pending_out'"
@@ -1369,7 +1369,7 @@ watch(
               class="oprof__btn"
               disabled
             >
-              İstek gönderildi
+              {{ tt("İstek gönderildi") }}
             </button>
             <button
               v-else-if="friendStatus === 'pending_in'"
@@ -1379,19 +1379,19 @@ watch(
               @click="onFriendAction('accept')"
             >
               <v-icon icon="mdi-check" size="16" />
-              İsteği kabul et
+              {{ tt("İsteği kabul et") }}
             </button>
             <template v-else>
               <span class="oprof__friends-pill">
                 <v-icon icon="mdi-account-check" size="16" />
-                Arkadaşlar
+                {{ tt("Arkadaşlar") }}
               </span>
               <NuxtLink
                 :to="`/dashboard/messages?with=${targetUid}`"
                 class="oprof__btn oprof__btn--ok"
               >
                 <v-icon icon="mdi-message-text-outline" size="16" />
-                Mesaj gönder
+                {{ tt("Mesaj gönder") }}
               </NuxtLink>
               <button
                 type="button"
@@ -1400,22 +1400,22 @@ watch(
                 @click="onFriendAction('remove')"
               >
                 <v-icon icon="mdi-account-remove-outline" size="16" />
-                Arkadaşlıktan çıkar
+                {{ tt("Arkadaşlıktan çıkar") }}
               </button>
             </template>
           </div>
         </section>
 
         <section v-if="chips.length" class="oprof__section">
-          <h2>Platformlar</h2>
+          <h2>{{ tt("Platformlar") }}</h2>
           <div ref="platList" class="oprof__platlist" :class="{ 'oprof__platlist--on': dragging >= 0 }">
             <div v-for="(chip, i) in chips" :key="`${profile.uid}-${chip.id}`" class="oprof__platrow" :class="{ 'oprof__platrow--sort': canSort, 'oprof__platrow--drag': dragging === i }">
             <button
               v-if="canSort"
               type="button"
               class="oprof__grip"
-              :aria-label="`${chip.label}: sırasını değiştir. Sürükle ya da yukarı/aşağı ok tuşlarını kullan`"
-              title="Sıralamak için sürükle"
+              :aria-label="tt(`{0}: sırasını değiştir. Sürükle ya da yukarı/aşağı ok tuşlarını kullan`, [chip.label])"
+              :title="tt('Sıralamak için sürükle')"
               @pointerdown="grabPlatform($event, i)"
               @keydown.up.prevent="movePlatform(i, i - 1)"
               @keydown.down.prevent="movePlatform(i, i + 1)"
@@ -1438,7 +1438,7 @@ watch(
               :label="chip.label"
               :note="platNote(chip.id as FriendPlatform)"
               :stats="[]"
-              message="Özeti görmek için giriş yap."
+              :message="tt('Özeti görmek için giriş yap.')"
             />
             <PlatformBanner
               v-else
@@ -1456,20 +1456,20 @@ watch(
             >
               <a v-if="ytHub" :href="ytHub.channel.url" target="_blank" rel="noopener" class="oprof__yt-go">
                 <v-icon icon="mdi-youtube" size="18" />
-                Kanala git
+                {{ tt("Kanala git") }}
               </a>
             <a v-if="ytTop" :href="ytTop.url" target="_blank" rel="noopener" class="oprof__yt-top">
               <img :src="ytTop.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
               <span class="oprof__yt-top-veil" aria-hidden="true" />
               <span class="oprof__yt-play" aria-hidden="true"><v-icon icon="mdi-play" size="30" /></span>
               <span class="oprof__yt-top-body">
-                <em><v-icon icon="mdi-fire" size="14" /> En popüler video</em>
+                <em><v-icon icon="mdi-fire" size="14" /> {{ tt("En popüler video") }}</em>
                 <strong>{{ ytTop.title }}</strong>
                 <small>{{ ytViews(ytTop.viewCount) }} · {{ ytAgo(ytTop.publishedAt) }}</small>
               </span>
             </a>
 
-            <h3 v-if="ytRecent.length" class="oprof__yt-h">Son videolar</h3>
+            <h3 v-if="ytRecent.length" class="oprof__yt-h">{{ tt("Son videolar") }}</h3>
             <div v-if="ytRecent.length" class="oprof__yt-grid">
               <a v-for="v in ytRecent" :key="v.id" :href="v.url" target="_blank" rel="noopener" class="oprof__yt-card">
                 <span class="oprof__yt-thumb">
@@ -1492,7 +1492,7 @@ watch(
               </a>
             </div>
 
-            <p v-if="!ytTop && !ytRecent.length && !ytShorts.length" class="oprof__yt-err">Bu kanalda henüz video yok.</p>
+            <p v-if="!ytTop && !ytRecent.length && !ytShorts.length" class="oprof__yt-err">{{ tt("Bu kanalda henüz video yok.") }}</p>
             </PlatformBanner>
             </div>
           </div>
@@ -1500,8 +1500,8 @@ watch(
 
         <section class="oprof__section oprof__badges">
           <h2>
-            Rozetler
-            <span class="oprof__lv">Seviye {{ shelfLevel.level }}</span>
+            {{ tt("Rozetler") }}
+            <span class="oprof__lv">{{ tt("Seviye") }} {{ shelfLevel.level }}</span>
             <small class="oprof__lv-n">{{ shelf.length }}/{{ badgesFor(targetUid).length }}</small>
           </h2>
           <div class="oprof__shelf">
@@ -1519,14 +1519,14 @@ watch(
               :key="d.id"
               type="button"
               class="oprof__shelf-item oprof__shelf-item--lock"
-              :aria-label="`${d.name}, kilitli`"
+              :aria-label="tt(`{0}, kilitli`, [isEnglish() ? d.nameEn : d.name])"
               @click="badgeOpenId = d.id"
             >
               <BadgeMedal :id="d.id" :t="0" :size="54" locked />
               <span class="oprof__shelf-lock" aria-hidden="true"><v-icon icon="mdi-lock" size="12" /></span>
             </button>
-            <button type="button" class="oprof__shelf-item" aria-label="Tüm rozetleri gör" title="Tüm rozetleri gör" @click="allBadgesOpen = true">
-              <span class="oprof__shelf-all"><b>Tümü</b><small>{{ badgesFor(targetUid).length }}</small></span>
+            <button type="button" class="oprof__shelf-item" :aria-label="tt('Tüm rozetleri gör')" :title="tt('Tüm rozetleri gör')" @click="allBadgesOpen = true">
+              <span class="oprof__shelf-all"><b>{{ tt("Tümü") }}</b><small>{{ badgesFor(targetUid).length }}</small></span>
             </button>
           </div>
           <AllBadgesDialog
@@ -1549,7 +1549,7 @@ watch(
           v-if="lastAchFeedItem"
           class="oprof__section oprof__last-ach"
         >
-          <h2>En son kazandığı başarım</h2>
+          <h2>{{ tt("En son kazandığı başarım") }}</h2>
           <DiscoverFeedRow :item="lastAchFeedItem!" plain />
         </section>
 
@@ -1557,7 +1557,7 @@ watch(
           v-if="activityVisible"
           class="oprof__section oprof__activity"
         >
-          <h2>Aktivite</h2>
+          <h2>{{ tt("Aktivite") }}</h2>
           <div class="oprof__act">
             <article v-if="steamNowPlaying" class="oprof__now">
               <img
@@ -1577,7 +1577,7 @@ watch(
                 <v-icon icon="mdi-gamepad-variant-outline" size="28" />
               </span>
               <div>
-                <span class="oprof__now-live">Şu an oynuyor</span>
+                <span class="oprof__now-live">{{ tt("Şu an oynuyor") }}</span>
                 <strong>{{ steamNowPlaying }}</strong>
                 <p v-if="steamPersona">{{ steamPersona }}</p>
               </div>
@@ -1610,12 +1610,12 @@ watch(
                     size="14"
                   />
                   {{ activityPlatformLabel(lastAchGameProgress.platform) }}
-                  · başarım durumu
+                  {{ tt("· başarım durumu") }}
                 </span>
                 <strong>{{ lastAchGameProgress.gameName }}</strong>
                 <p>
-                  Kupaların
-                  <b>%{{ lastAchGameProgress.completionPct }}</b>’ini kaptı
+                  <template v-if="isEnglish()">Earned <b>{{ lastAchGameProgress.completionPct }}%</b> of the trophies</template>
+                  <template v-else>{{ tt("Kupaların") }} <b>%{{ lastAchGameProgress.completionPct }}</b>{{ tt("’ini kaptı") }}</template>
                   <span class="oprof__ach-progress-count">
                     ({{ lastAchGameProgress.unlocked }}/{{
                       lastAchGameProgress.total
@@ -1662,12 +1662,12 @@ watch(
               <div class="oprof__ach-progress-body">
                 <span class="oprof__ach-progress-label">
                   <v-icon icon="mdi-steam" size="14" />
-                  Steam · başarım durumu
+                  {{ tt("Steam · başarım durumu") }}
                 </span>
                 <strong>{{ steamAchProgress.gameName }}</strong>
                 <p>
-                  Başarımların
-                  <b>%{{ steamAchProgress.completionPct }}</b>’ini kaptı
+                  <template v-if="isEnglish()">Earned <b>{{ steamAchProgress.completionPct }}%</b> of the achievements</template>
+                  <template v-else>{{ tt("Başarımların") }} <b>%{{ steamAchProgress.completionPct }}</b>{{ tt("’ini kaptı") }}</template>
                   <span class="oprof__ach-progress-count">
                     ({{ steamAchProgress.unlocked }}/{{
                       steamAchProgress.total
@@ -1709,15 +1709,15 @@ watch(
           <h2>
             {{
               platformTab === "steam"
-                ? "Son başarımlar"
-                : "Başarımlar"
+                ? tt("Son başarımlar")
+                : tt("Başarımlar")
             }}
           </h2>
           <p
             v-if="platformTab === 'steam'"
             class="oprof__section-lead"
           >
-            Son oynadığı oyunlarda kazandığı başarımlar.
+            {{ tt("Son oynadığı oyunlarda kazandığı başarımlar.") }}
           </p>
           <div class="oprof__achs">
             <article
@@ -1797,7 +1797,7 @@ watch(
               class="oprof__game"
             >
               <GameCover :sources="coverSources(g)" :alt="g.name" :pending="coversPending" />
-              <em v-if="g.min" class="oprof__hours"><v-icon icon="mdi-play" size="12" />{{ hoursLong(g.min / 60) }}</em>
+              <em v-if="g.min" class="oprof__hours"><v-icon icon="mdi-play" size="12" />{{ hoursLong(g.min / 60, isEnglish()) }}</em>
               <span>{{ g.name }}</span>
             </article>
           </div>
@@ -1810,7 +1810,7 @@ watch(
           "
           class="oprof__section"
         >
-          <h2>Oynama listesi</h2>
+          <h2>{{ tt("Oynama listesi") }}</h2>
           <div class="oprof__games">
             <article
               v-for="g in profile.currentGames"
@@ -1818,7 +1818,7 @@ watch(
               class="oprof__game"
             >
               <GameCover :sources="coverSources(g)" :alt="g.name" :pending="coversPending" />
-              <em v-if="hoursOf(g)" class="oprof__hours"><v-icon icon="mdi-play" size="12" />{{ hoursLong(hoursOf(g) / 60) }}</em>
+              <em v-if="hoursOf(g)" class="oprof__hours"><v-icon icon="mdi-play" size="12" />{{ hoursLong(hoursOf(g) / 60, isEnglish()) }}</em>
               <span>{{ g.name }}</span>
             </article>
           </div>
@@ -1828,7 +1828,7 @@ watch(
           v-if="profile.completedGames.length"
           class="oprof__section"
         >
-          <h2>Bitirdiği oyunlar</h2>
+          <h2>{{ tt("Bitirdiği oyunlar") }}</h2>
           <div class="oprof__games">
             <article
               v-for="g in profile.completedGames"
@@ -1836,7 +1836,7 @@ watch(
               class="oprof__game"
             >
               <GameCover :sources="coverSources(g)" :alt="g.name" :pending="coversPending" />
-              <em v-if="doneHours[g.id]" class="oprof__hours oprof__hours--done"><v-icon icon="mdi-clock-outline" size="12" />{{ hoursLong(doneHours[g.id]! / 60) }}</em>
+              <em v-if="doneHours[g.id]" class="oprof__hours oprof__hours--done"><v-icon icon="mdi-clock-outline" size="12" />{{ hoursLong(doneHours[g.id]! / 60, isEnglish()) }}</em>
               <span>{{ g.name }}</span>
             </article>
           </div>
@@ -1947,7 +1947,7 @@ watch(
   display: flex;
   align-items: flex-end;
   gap: 1.25rem;
-  margin-top: -4.75rem;
+  margin-top: -4.1rem;
   padding: 0 1.5rem 1.5rem;
 }
 
@@ -1994,18 +1994,19 @@ watch(
   min-width: 0;
 }
 
+/* Ad koyu kapağın üstünde durur: iki temada da beyaz */
 .oprof__who h1 {
   margin: 0;
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  color: #fff;
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
-  text-shadow: 0 2px 12px rgb(0 0 0 / calc(0.7 * var(--sh)));
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.7);
 }
 
 .oprof__who p {
-  margin: 0.2rem 0 0;
+  margin: 1.05rem 0 0;
   color: color-mix(in oklab, #b6c0cf var(--tk), #0b1220);
   font-size: 0.9rem;
 }
@@ -2143,8 +2144,14 @@ watch(
   .oprof__who {
     width: 100%;
   }
+  /* Mobilde ad kapağın altında */
   .oprof__who h1 {
+    color: color-mix(in oklab, #fff var(--tn), #0f172a);
     font-size: 1.6rem;
+    text-shadow: 0 2px 12px rgb(0 0 0 / calc(0.7 * var(--sh)));
+  }
+  .oprof__who p {
+    margin-top: 0.2rem;
   }
   .oprof__plats {
     justify-content: center;

@@ -6,7 +6,7 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Şu an oynadıklarım | npmrungame",
+  title: tt("Şu an oynadıklarım | npmrungame"),
   robots: "noindex, nofollow",
 });
 </script>

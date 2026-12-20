@@ -1,7 +1,7 @@
 <template>
   <div class="genre-chart-layout">
     <aside class="genre-chart-aside">
-      <p class="genre-chart-aside-title default-title-letter">Öne çıkanlar</p>
+      <p class="genre-chart-aside-title default-title-letter">{{ tt("Öne çıkanlar") }}</p>
       <div
         v-for="(genre, index) in topThreeGenres"
         :key="genre.name"
@@ -11,7 +11,7 @@
         <span class="genre-chart-rank-badge">{{ index + 1 }}</span>
         <div class="genre-chart-rank-body">
           <span class="genre-chart-rank-name text-truncate">{{ genre.name }}</span>
-          <span class="genre-chart-rank-meta">{{ genre.count }} oyun · {{ genre.shareOfLibrary }}%</span>
+          <span class="genre-chart-rank-meta">{{ genre.count }} {{ tt("oyun ·") }} {{ genre.shareOfLibrary }}%</span>
           <div class="genre-chart-rank-track">
             <div
               class="genre-chart-rank-fill"
@@ -24,11 +24,11 @@
       <div class="genre-chart-summary">
         <div class="genre-chart-summary-item">
           <v-icon icon="mdi-shape-outline" size="18" color="#69f0ae" />
-          <span>{{ uniqueGenres }} farklı tür</span>
+          <span>{{ uniqueGenres }} {{ tt("farklı tür") }}</span>
         </div>
         <div class="genre-chart-summary-item">
           <v-icon icon="mdi-bookshelf" size="18" color="#69f0ae" />
-          <span>{{ totalGames }} oyun analiz edildi</span>
+          <span>{{ totalGames }} {{ tt("oyun analiz edildi") }}</span>
         </div>
       </div>
     </aside>
@@ -54,14 +54,14 @@
             <div class="genre-pie-center text-center">
               <div class="genre-pie-center-pct default-title-letter">{{ topShare }}%</div>
               <div class="genre-pie-center-label text-truncate">{{ topGenre }}</div>
-              <div class="genre-pie-center-hint">en baskın tür</div>
+              <div class="genre-pie-center-hint">{{ tt("en baskın tür") }}</div>
             </div>
           </template>
 
           <template #legend="{ items, toggle, isActive }">
             <div class="genre-chart-legend-wrap">
-              <p class="genre-chart-legend-title default-title-letter">Tür listesi</p>
-              <p class="genre-chart-legend-hint">Tıklayarak dilimi gizle / göster</p>
+              <p class="genre-chart-legend-title default-title-letter">{{ tt("Tür listesi") }}</p>
+              <p class="genre-chart-legend-hint">{{ tt("Tıklayarak dilimi gizle / göster") }}</p>
               <div class="genre-chart-legend-grid">
                 <button
                   v-for="item in items"
@@ -74,7 +74,7 @@
                   <span class="genre-chart-legend-dot" :style="{ background: item.color }" />
                   <span class="genre-chart-legend-name text-truncate">{{ item.title }}</span>
                   <span class="genre-chart-legend-pct">{{ item.raw?.share ?? 0 }}%</span>
-                  <span class="genre-chart-legend-count">{{ item.raw?.gameCount ?? item.value }} oyun</span>
+                  <span class="genre-chart-legend-count">{{ item.raw?.gameCount ?? item.value }} {{ tt("oyun") }}</span>
                 </button>
               </div>
             </div>
@@ -146,7 +146,7 @@ const pieTooltip = {
   subtitleFormat: (item: { raw?: Record<string, unknown>; value: number }) => {
     const share = Number(item.raw?.share ?? 0);
     const games = Number(item.raw?.gameCount ?? item.value);
-    return `${share}% kütüphane · ${games} oyun`;
+    return tt(`{0}% kütüphane · {1} oyun`, [share, games]);
   },
 };
 </script>

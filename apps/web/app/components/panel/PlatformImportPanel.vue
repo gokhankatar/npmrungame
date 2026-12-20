@@ -840,7 +840,7 @@ const dateTime = (ms: number) =>
                     <strong>{{ a.name || tx("panel.import.achHidden") }}</strong>
                     <span v-if="a.description" class="pip-muted"> — {{ a.description }}</span>
                     <span v-if="a.unlocked && a.unlockedAt" class="pip-muted"> · {{ a.unlockedAt.slice(0, 10) }}</span>
-                    <span v-if="a.rarityPercent != null" class="pip-muted"> · %{{ a.rarityPercent }}</span>
+                    <span v-if="a.rarityPercent != null" class="pip-muted"> · {{ pctText(a.rarityPercent) }}</span>
                   </li>
                 </ul>
               </td>

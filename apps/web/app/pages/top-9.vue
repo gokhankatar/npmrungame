@@ -42,17 +42,17 @@ onUnmounted(() => {
         class="t9__menu-btn"
         :aria-expanded="navOpen"
         aria-controls="t9-nav-panel"
-        :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+        :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
         @click="navOpen = !navOpen"
       >
         <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
       </button>
-      <nav class="t9__nav-links t9__nav-links--desktop" aria-label="Ana menü">
-        <NuxtLink to="/kesfet">Keşfet</NuxtLink>
-        <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
+      <nav class="t9__nav-links t9__nav-links--desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
+        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
         <NuxtLink to="/basla" class="t9__pill">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
     </header>
@@ -63,7 +63,7 @@ onUnmounted(() => {
       class="t9__nav-sheet"
       role="dialog"
       aria-modal="true"
-      aria-label="Menü"
+      :aria-label="tt('Menü')"
     >
       <div class="t9__nav-sheet__head">
         <NuxtLink to="/" class="t9__brand" @click="closeNav">
@@ -78,18 +78,18 @@ onUnmounted(() => {
         <button
           type="button"
           class="t9__menu-btn"
-          aria-label="Menüyü kapat"
+          :aria-label="tt('Menüyü kapat')"
           @click="closeNav"
         >
           <v-icon icon="mdi-close" size="22" />
         </button>
       </div>
-      <nav class="t9__nav-sheet__links" aria-label="Mobil menü">
-        <NuxtLink to="/kesfet" @click="closeNav">Keşfet</NuxtLink>
-        <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
+      <nav class="t9__nav-sheet__links" :aria-label="tt('Mobil menü')">
+        <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
+        <NuxtLink to="/hakkimizda" @click="closeNav">{{ tt("Hakkımızda") }}</NuxtLink>
         <NuxtLink to="/basla" class="t9__pill" @click="closeNav">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
       <div class="t9__nav-sheet__prefs">
@@ -99,25 +99,24 @@ onUnmounted(() => {
 
     <main class="t9__main">
       <p class="t9__eyebrow">Top 9</p>
-      <h1>En sevdiğin 9 oyunu tek karede paylaş</h1>
+      <h1>{{ tt("En sevdiğin 9 oyunu tek karede paylaş") }}</h1>
       <p class="t9__lead">
-        3×3 ızgarada oyunlarını seç, başlık koy, görsel indir veya link olarak
-        paylaş. Liste herkese açık slug ile yayınlanır.
+        {{ tt("3×3 ızgarada oyunlarını seç, başlık koy, görsel indir veya link olarak paylaş. Liste herkese açık slug ile yayınlanır.") }}
       </p>
 
       <div class="t9__actions">
         <NuxtLink to="/basla" class="t9__btn t9__btn--primary">
-          Başla
+          {{ tt("Başla") }}
           <v-icon icon="mdi-arrow-right" size="18" />
         </NuxtLink>
       </div>
 
       <section>
-        <h2>Nasıl çalışır?</h2>
+        <h2>{{ tt("Nasıl çalışır?") }}</h2>
         <ol>
-          <li>Başla ile panele gir</li>
-          <li>Top 9 stüdyosunu aç</li>
-          <li>Dokuz oyunu seç, kaydet ve paylaş</li>
+          <li>{{ tt("Başla ile panele gir") }}</li>
+          <li>{{ tt("Top 9 stüdyosunu aç") }}</li>
+          <li>{{ tt("Dokuz oyunu seç, kaydet ve paylaş") }}</li>
         </ol>
       </section>
     </main>

@@ -386,7 +386,7 @@ watch(locale, () => {
             />
             <span v-else class="psn-trophy__ph" />
             <span v-if="ratePctLabel(t.trophyEarnedRate)" class="psn-trophy__rate">
-              %{{ ratePctLabel(t.trophyEarnedRate) }}
+              {{ pctText(ratePctLabel(t.trophyEarnedRate)) }}
             </span>
           </div>
 

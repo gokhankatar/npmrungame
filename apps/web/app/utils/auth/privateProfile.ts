@@ -8,7 +8,7 @@ import type { PrivateProfile, PrivateProfilePatch } from "~~/shared/privateUserF
 type Session = Pick<User, "getIdToken"> | null | undefined;
 
 async function call<T>(user: Session, url: string, opts: Record<string, unknown> = {}): Promise<T> {
-  if (!user) throw new Error("Oturum bulunamadı");
+  if (!user) throw new Error(tt("Oturum bulunamadı"));
   return (await $fetch(url, {
     timeout: 15_000,
     ...opts,

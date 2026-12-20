@@ -4,7 +4,7 @@
       <div
         class="d-flex align-center justify-start ga-2 ga-lg-5 mt-2 mt-lg-5"
       >
-        <PanelPageTitle text="Bu yıl bitirdiklerim" />
+        <PanelPageTitle :text="tt('Bu yıl bitirdiklerim')" />
       </div>
 
       <div class="d-flex align-center flex-wrap justify-start justify-sm-end ga-2 w-100 w-sm-auto">
@@ -27,7 +27,7 @@
         <div class="year-goal-card__main">
           <div class="year-goal-card__copy">
             <p class="year-goal-card__eyebrow default-title-letter mb-1">
-              {{ new Date().getFullYear() }} hedefi
+              {{ new Date().getFullYear() }} {{ tt("hedefi") }}
             </p>
             <p class="year-goal-card__value default-title-letter mb-0">
               <strong>{{ games.length }}</strong>
@@ -35,10 +35,10 @@
             </p>
             <p class="year-goal-card__sub default-title-letter mb-0">
               <template v-if="goalRemaining > 0">
-                Hedefe <strong>{{ goalRemaining }}</strong> oyun kaldı · %{{ goalPct }}
+                {{ tt("Hedefe") }} <strong>{{ goalRemaining }}</strong> {{ tt("oyun kaldı · %") }}{{ goalPct }}
               </template>
               <template v-else>
-                Hedefi yakaladın · %{{ goalPct }}
+                {{ tt("Hedefi yakaladın · %") }}{{ goalPct }}
               </template>
             </p>
           </div>
@@ -49,7 +49,7 @@
             rounded="pill"
             class="text-capitalize default-title-letter"
             prepend-icon="mdi-target"
-            text="Hedefi düzenle"
+            :text="tt('Hedefi düzenle')"
             :ripple="false"
             @click="openGoalDialog"
           />
@@ -148,7 +148,7 @@
             {{ new Date().getFullYear() }}
           </p>
           <h2 class="year-goal-dialog__title default-title-letter mb-0">
-            Yıllık hedef
+            {{ tt("Yıllık hedef") }}
           </h2>
         </div>
         <v-btn
@@ -161,14 +161,14 @@
       </div>
       <div class="year-goal-dialog__body">
         <p class="year-goal-dialog__hint default-title-letter">
-          Bu yıl kaç oyun bitirmeyi hedefliyorsun? (varsayılan {{ DEFAULT_YEARLY_GAME_GOAL }})
+          {{ tt("Bu yıl kaç oyun bitirmeyi hedefliyorsun? (varsayılan") }} {{ DEFAULT_YEARLY_GAME_GOAL }})
         </p>
         <v-text-field
           v-model.number="draftGoal"
           type="number"
           :min="MIN_YEARLY_GAME_GOAL"
           :max="MAX_YEARLY_GAME_GOAL"
-          label="Hedef oyun sayısı"
+          :label="tt('Hedef oyun sayısı')"
           variant="outlined"
           rounded="lg"
           color="#ffc448"
@@ -181,7 +181,7 @@
         <v-btn
           variant="text"
           class="text-capitalize"
-          text="Vazgeç"
+          :text="tt('Vazgeç')"
           :ripple="false"
           @click="goalDialog = false"
         />
@@ -190,7 +190,7 @@
           variant="flat"
           rounded="pill"
           class="text-black text-capitalize default-title-letter"
-          text="Kaydet"
+          :text="tt('Kaydet')"
           :loading="savingGoal"
           :ripple="false"
           @click="saveGoal"

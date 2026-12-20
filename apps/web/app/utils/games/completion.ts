@@ -156,7 +156,7 @@ export const COMPLETION_LABELS: Record<CompletionLabel, [string, string]> = {
 };
 
 /** "38 saat" / "45 dk" */
-export const hoursLong = (h: number | null | undefined) => hoursText(h).replace(/ sa$/, " saat");
+export const hoursLong = (h: number | null | undefined, en = false) => hoursText(h, en).replace(/ sa$/, " saat");
 
 /** "38 sa" / "45 dk" */
 export function hoursText(h: number | null | undefined, en = false) {

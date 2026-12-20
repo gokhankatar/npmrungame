@@ -236,7 +236,7 @@ const note = computed(() => {
             <span class="gprog__tile-name">{{ b.name }}</span>
             <v-icon v-if="b.over" icon="mdi-check-circle" size="16" class="gprog__tile-check" />
           </div>
-          <strong class="gprog__tile-pct">{{ b.over ? (en ? "Completed" : "Tamamlandı") : `%${b.pct}` }}</strong>
+          <strong class="gprog__tile-pct">{{ b.over ? (en ? "Completed" : "Tamamlandı") : pctText(b.pct) }}</strong>
           <span
             class="gprog__tile-track"
             role="progressbar"
@@ -269,11 +269,11 @@ const note = computed(() => {
         </span>
         <span class="gprog__pct">
           <template v-if="wide">
-            <v-icon v-if="b.over" icon="mdi-check" size="14" />%{{ b.pct }}
+            <v-icon v-if="b.over" icon="mdi-check" size="14" />{{ pctText(b.pct) }}
             <small class="gprog__ref">{{ en ? "avg" : "ort." }} {{ hoursText(b.ref, en) }}</small>
           </template>
           <template v-else>
-            <v-icon v-if="b.over" icon="mdi-check" size="12" />{{ b.over ? hoursText(b.ref, en) : `%${b.pct}` }}
+            <v-icon v-if="b.over" icon="mdi-check" size="12" />{{ b.over ? hoursText(b.ref, en) : pctText(b.pct) }}
           </template>
         </span>
       </li>

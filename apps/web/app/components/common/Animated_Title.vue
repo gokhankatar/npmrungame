@@ -4,7 +4,7 @@
       ref="titleRef"
       class="text-grey-lighten-1 text-h5 text-md-h4 text-xl-h3 default-title-letter"
     >
-      Oyun Öner
+      {{ tt("Oyun Öner") }}
     </p>
   </div>
 </template>

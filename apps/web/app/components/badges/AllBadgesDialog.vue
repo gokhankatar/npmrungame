@@ -16,7 +16,7 @@ const groups = computed(() =>
 const sub = (d: BadgeDef) => {
   const t = tierOf(d);
   if (!t) return badgeDesc(d, 0);
-  return isSingle(d) ? "Kazanıldı" : TIER_NAMES[t];
+  return isSingle(d) ? tt("Kazanıldı") : TIER_NAMES[t];
 };
 </script>
 
@@ -25,10 +25,10 @@ const sub = (d: BadgeDef) => {
     <div class="abd">
       <header>
         <div>
-          <h2>{{ name }} · Rozetler</h2>
-          <p>Seviye {{ level }} · {{ all.length }} rozetten {{ earned }} tanesi kazanıldı</p>
+          <h2>{{ name }} {{ tt("· Rozetler") }}</h2>
+          <p>{{ tt("Seviye") }} {{ level }} · {{ all.length }} {{ tt("rozetten") }} {{ earned }} {{ tt("tanesi kazanıldı") }}</p>
         </div>
-        <button type="button" aria-label="Kapat" @click="open = false"><v-icon icon="mdi-close" size="22" /></button>
+        <button type="button" :aria-label="tt('Kapat')" @click="open = false"><v-icon icon="mdi-close" size="22" /></button>
       </header>
       <div class="abd__body">
         <section v-for="c in groups" :key="c.id">
@@ -38,7 +38,7 @@ const sub = (d: BadgeDef) => {
               <button type="button" :class="{ off: !tierOf(d) }" @click="emit('pick', d.id)">
                 <BadgeMedal :id="d.id" :t="tierOf(d)" :size="48" :locked="!tierOf(d)" :title="false" />
                 <span><b>{{ d.name }}</b><small>{{ sub(d) }}</small></span>
-                <v-icon v-if="!tierOf(d)" icon="mdi-lock" size="15" aria-label="Kilitli" />
+                <v-icon v-if="!tierOf(d)" icon="mdi-lock" size="15" :aria-label="tt('Kilitli')" />
               </button>
             </li>
           </ul>

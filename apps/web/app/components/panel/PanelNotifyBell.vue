@@ -264,7 +264,7 @@ const whenFull = (ms: number) =>
               v-if="!n.read"
               class="pnb__unread"
               :title="tx('panel.notify.unread')"
-              aria-label="Okunmadı"
+              :aria-label="tt('Okunmadı')"
             />
             <div class="pnb__av-wrap">
               <BadgeMedal
@@ -388,7 +388,7 @@ const whenFull = (ms: number) =>
             @click="open = false"
           >
             <v-icon icon="mdi-compass-outline" size="15" />
-            Keşfet’e git
+            {{ tt("Keşfet’e git") }}
           </NuxtLink>
         </div>
 

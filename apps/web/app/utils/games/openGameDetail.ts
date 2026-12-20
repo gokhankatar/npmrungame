@@ -71,13 +71,13 @@ export function clearGameDetailSeed() {
 
 /** Panel listelerinden cinematic oyun detay sayfasına git */
 export async function openGameDetail(game: any) {
-  const name = String(game?.name || "").trim() || "Oyun";
+  const name = String(game?.name || "").trim() || tt("Oyun");
   const id = resolveGameDetailId(game);
   const _store = store();
 
   stashGameDetailSeed(game);
   _store.setActiveDetailedGame(id ?? name, name);
 
-  const pathId = id != null ? String(id) : slugify(name) || "oyun";
+  const pathId = id != null ? String(id) : slugify(name) || tt("oyun");
   return navigateTo(`/game-detail/${pathId}`);
 }

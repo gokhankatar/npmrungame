@@ -8,11 +8,11 @@
       <v-icon icon="mdi-help-circle-outline" size="26" />
     </span>
     <div class="gcta__text">
-      <h2>Sorularınız mı var?</h2>
-      <p>Aradığınızı bulamadıysanız bize yazın.</p>
+      <h2>{{ tt("Sorularınız mı var?") }}</h2>
+      <p>{{ tt("Aradığınızı bulamadıysanız bize yazın.") }}</p>
     </div>
     <NuxtLink to="/iletisim" class="gcta__btn">
-      İletişime geç
+      {{ tt("İletişime geç") }}
       <v-icon icon="mdi-arrow-right" size="18" />
     </NuxtLink>
   </section>

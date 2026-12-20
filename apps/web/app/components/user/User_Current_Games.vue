@@ -89,7 +89,7 @@
           <v-icon v-else icon="mdi-gamepad-variant" color="grey" />
         </v-avatar>
         <div class="flex-grow-1 min-w-0">
-          <p class="panel-feedback-eyebrow mb-1">Bitirdin mi?</p>
+          <p class="panel-feedback-eyebrow mb-1">{{ tt("Bitirdin mi?") }}</p>
           <p class="panel-feedback-title mb-0 text-truncate">
             {{ activeGame?.name }}
           </p>
@@ -97,7 +97,7 @@
       </div>
 
       <p class="panel-feedback-body mb-0">
-        Onaylarsan bu oyun listeden kalkar ve bitirdiğin oyunlara eklenir.
+        {{ tt("Onaylarsan bu oyun listeden kalkar ve bitirdiğin oyunlara eklenir.") }}
       </p>
 
       <div class="w-100 d-flex align-center justify-end ga-2 mt-1">
@@ -106,7 +106,7 @@
           color="grey-lighten-1"
           :ripple="false"
           prepend-icon="mdi-close"
-          text="İptal"
+          :text="tt('İptal')"
           @click="completeDialog = false"
         />
         <v-btn
@@ -115,7 +115,7 @@
           :ripple="false"
           :loading="isCompleting"
           prepend-icon="mdi-check-circle"
-          text="Evet, tamamladım"
+          :text="tt('Evet, tamamladım')"
           @click="confirmCompleteGame"
         />
       </div>
@@ -140,7 +140,7 @@
         </v-avatar>
         <div class="flex-grow-1 min-w-0">
           <p class="panel-feedback-eyebrow panel-feedback-eyebrow--warn mb-1">
-            Listeden kaldır
+            {{ tt("Listeden kaldır") }}
           </p>
           <p class="panel-feedback-title mb-0 text-truncate">
             {{ activeGame?.name }}
@@ -149,7 +149,7 @@
       </div>
 
       <p class="panel-feedback-body mb-0">
-        Bu oyun şu an oynadıklarından silinecek. Emin misin?
+        {{ tt("Bu oyun şu an oynadıklarından silinecek. Emin misin?") }}
       </p>
 
       <div class="w-100 d-flex align-center justify-end ga-2 mt-1">
@@ -158,7 +158,7 @@
           color="grey-lighten-1"
           :ripple="false"
           prepend-icon="mdi-close"
-          text="İptal"
+          :text="tt('İptal')"
           @click="removeDialog = false"
         />
         <v-btn
@@ -167,7 +167,7 @@
           :ripple="false"
           :loading="isRemoving"
           prepend-icon="mdi-trash-can-outline"
-          text="Evet, kaldır"
+          :text="tt('Evet, kaldır')"
           @click="confirmRemoveGame"
         />
       </div>
@@ -209,8 +209,8 @@
         </div>
       </div>
 
-      <p class="panel-toast__eyebrow">Tamamlandı</p>
-      <p class="panel-toast__title">Tebrikler!</p>
+      <p class="panel-toast__eyebrow">{{ tt("Tamamlandı") }}</p>
+      <p class="panel-toast__title">{{ tt("Tebrikler!") }}</p>
       <p class="panel-toast__game">{{ toast.gameName }}</p>
       <p class="panel-toast__msg">{{ toast.msg }}</p>
 
@@ -219,7 +219,7 @@
           variant="text"
           color="grey-lighten-1"
           :ripple="false"
-          text="Kapat"
+          :text="tt('Kapat')"
           @click="toast.show = false"
         />
         <v-btn
@@ -227,7 +227,7 @@
           variant="flat"
           :ripple="false"
           prepend-icon="mdi-trophy-outline"
-          text="Bitirdiklerime git"
+          :text="tt('Bitirdiklerime git')"
           @click="goCompleted"
         />
       </div>
@@ -293,7 +293,7 @@ const showToast = (game: any, msg: string) => {
   toast.value = {
     show: true,
     msg,
-    gameName: game?.name || "Oyun",
+    gameName: game?.name || tt("Oyun"),
     cover: resolveGameCardImage(game),
   };
   toastTimer = setTimeout(() => {
@@ -530,7 +530,7 @@ const confirmCompleteGame = async () => {
     await getGames();
     showToast(
       snapshot,
-      "Bitirdiğin oyunlara taşındı. İstersen koleksiyonundan kontrol et."
+      tt("Bitirdiğin oyunlara taşındı. İstersen koleksiyonundan kontrol et.")
     );
   } catch (error) {
     console.error("Error completing game:", error);

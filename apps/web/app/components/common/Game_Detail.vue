@@ -10,7 +10,7 @@
       <div class="gd-hero__top">
         <button type="button" class="gd-back" @click="goBackToDiscover">
           <v-icon icon="mdi-arrow-left" size="18" />
-          <span>Geri</span>
+          <span>{{ tt("Geri") }}</span>
         </button>
         <NuxtLink to="/dashboard" class="gd-back gd-back--soft">
           <v-icon icon="mdi-view-dashboard-outline" size="18" />
@@ -33,8 +33,8 @@
         <template v-else-if="loadFailed && !game">
           <div class="gd-hero__empty">
             <v-icon icon="mdi-ghost-outline" size="42" />
-            <h1 class="gd-title">Oyun detayı bulunamadı</h1>
-            <p class="gd-byline">Listeye dönüp başka bir oyun dene.</p>
+            <h1 class="gd-title">{{ tt("Oyun detayı bulunamadı") }}</h1>
+            <p class="gd-byline">{{ tt("Listeye dönüp başka bir oyun dene.") }}</p>
           </div>
         </template>
 
@@ -42,7 +42,7 @@
           <button
             type="button"
             class="gd-poster"
-            :aria-label="`${game.name} kapak`"
+            :aria-label="tt(`{0} kapak`, [game.name])"
             @click="openImgDetail(posterImage)"
           >
             <img :src="posterImage" :alt="game.name" loading="eager" />
@@ -89,7 +89,7 @@
                     alt=""
                     class="gd-meter__fire"
                   />
-                  Eleştirmen
+                  {{ tt("Eleştirmen") }}
                 </span>
               </button>
 
@@ -97,7 +97,7 @@
                 <strong>{{ Number(game.rating).toFixed(1) }}</strong>
                 <span>
                   <v-icon icon="mdi-star" size="12" />
-                  Topluluk
+                  {{ tt("Topluluk") }}
                 </span>
               </div>
 
@@ -138,9 +138,9 @@
       <!-- Bento screenshots -->
       <section v-if="isGettingScreenshots || displayShots.length" class="gd-gallery">
         <div class="gd-section-head">
-          <h2 class="gd-section-label">Görseller</h2>
+          <h2 class="gd-section-label">{{ tt("Görseller") }}</h2>
           <span v-if="displayShots.length" class="gd-section-meta">
-            {{ displayShots.length }} kare
+            {{ displayShots.length }} {{ tt("kare") }}
           </span>
         </div>
 
@@ -156,7 +156,7 @@
             type="button"
             class="gd-bento__cell"
             :class="{ 'gd-bento__cell--hero': index === 0 }"
-            :aria-label="`Ekran görüntüsü ${index + 1}`"
+            :aria-label="tt(`Ekran görüntüsü {0}`, [index + 1])"
             @click="openImgDetail(shot)"
           >
             <img :src="shot" alt="" loading="lazy" />
@@ -167,7 +167,7 @@
       <section class="gd-split">
         <div class="gd-split__main">
           <article v-if="isGettingGame || summaryHtml" class="gd-card">
-            <h2 class="gd-section-label">Özet</h2>
+            <h2 class="gd-section-label">{{ tt("Özet") }}</h2>
             <div v-if="isGettingGame" class="d-flex flex-column ga-2">
               <v-skeleton-loader v-for="n in 4" :key="n" type="text" width="100%" />
             </div>
@@ -175,13 +175,13 @@
           </article>
 
           <article v-if="storylineHtml" class="gd-card">
-            <h2 class="gd-section-label">Hikâye</h2>
+            <h2 class="gd-section-label">{{ tt("Hikâye") }}</h2>
             <div class="gd-prose" v-html="storylineHtml" />
           </article>
         </div>
 
         <aside class="gd-card gd-facts">
-          <h2 class="gd-section-label">Bilgiler</h2>
+          <h2 class="gd-section-label">{{ tt("Bilgiler") }}</h2>
 
           <div v-if="isGettingGame" class="d-flex flex-column ga-3">
             <v-skeleton-loader v-for="n in 5" :key="n" type="chip" width="100%" />
@@ -189,7 +189,7 @@
 
           <dl v-else class="gd-facts__list">
             <div v-if="game?.metacritic" class="gd-fact">
-              <dt>Eleştirmen puanı</dt>
+              <dt>{{ tt("Eleştirmen puanı") }}</dt>
               <dd>
                 <span class="gd-mc" :class="`gd-mc--${metacriticTier}`">
                   {{ game.metacritic }}
@@ -198,45 +198,45 @@
             </div>
 
             <div v-if="game?.rating" class="gd-fact">
-              <dt>Topluluk</dt>
+              <dt>{{ tt("Topluluk") }}</dt>
               <dd>{{ Number(game.rating).toFixed(1) }} / 5</dd>
             </div>
 
             <div v-if="game?.released" class="gd-fact">
-              <dt>Çıkış</dt>
+              <dt>{{ tt("Çıkış") }}</dt>
               <dd>{{ formatReleaseDate(game.released) }}</dd>
             </div>
 
             <div v-if="game?.developers?.[0]" class="gd-fact">
-              <dt>Geliştirici</dt>
+              <dt>{{ tt("Geliştirici") }}</dt>
               <dd class="gd-tags">
                 <span v-for="(d, i) in game.developers" :key="i">{{ d.name }}</span>
               </dd>
             </div>
 
             <div v-if="game?.publishers?.[0]" class="gd-fact">
-              <dt>Yayıncı</dt>
+              <dt>{{ tt("Yayıncı") }}</dt>
               <dd class="gd-tags">
                 <span v-for="(p, i) in game.publishers" :key="i">{{ p.name }}</span>
               </dd>
             </div>
 
             <div v-if="platformNames.length" class="gd-fact">
-              <dt>Platformlar</dt>
+              <dt>{{ tt("Platformlar") }}</dt>
               <dd class="gd-tags">
                 <span v-for="(name, i) in platformNames" :key="i">{{ name }}</span>
               </dd>
             </div>
 
             <div v-if="game?.genres?.[0]" class="gd-fact">
-              <dt>Türler</dt>
+              <dt>{{ tt("Türler") }}</dt>
               <dd class="gd-tags">
                 <span v-for="(g, i) in game.genres" :key="i">{{ g.name }}</span>
               </dd>
             </div>
 
             <div v-if="game?.tags?.[0]" class="gd-fact">
-              <dt>Etiketler</dt>
+              <dt>{{ tt("Etiketler") }}</dt>
               <dd class="gd-tags gd-tags--soft">
                 <span v-for="(tag, i) in game.tags.slice(0, 12)" :key="i">
                   {{ tag.name }}
@@ -260,7 +260,7 @@
             </div>
 
             <div v-if="storeLinks.length" class="gd-fact">
-              <dt>Mağazalar</dt>
+              <dt>{{ tt("Mağazalar") }}</dt>
               <dd class="gd-tags">
                 <a
                   v-for="store in storeLinks"
@@ -300,7 +300,7 @@
             />
           </div>
           <div class="gd-collection__copy">
-            <p class="gd-collection__eyebrow">npmrungame listelerinde</p>
+            <p class="gd-collection__eyebrow">{{ tt("npmrungame listelerinde") }}</p>
             <h3 class="gd-collection__title">{{ collectionPublicInfo.title }}</h3>
             <p class="gd-collection__msg">{{ collectionPublicInfo.message }}</p>
           </div>
@@ -309,7 +309,7 @@
             :to="collectionPublicInfo.path"
             class="gd-collection__cta"
           >
-            Listeyi gör
+            {{ tt("Listeyi gör") }}
             <v-icon icon="mdi-arrow-right" size="16" />
           </NuxtLink>
         </div>
@@ -319,10 +319,10 @@
             <v-icon icon="mdi-bookmark-plus-outline" size="28" />
           </div>
           <div class="gd-collection__copy">
-            <p class="gd-collection__eyebrow">npmrungame listelerinde yok</p>
-            <h3 class="gd-collection__title">Henüz koleksiyonda değil</h3>
+            <p class="gd-collection__eyebrow">{{ tt("npmrungame listelerinde yok") }}</p>
+            <h3 class="gd-collection__title">{{ tt("Henüz koleksiyonda değil") }}</h3>
             <p class="gd-collection__msg">
-              Beğendiysen topluluğa önerebilirsin.
+              {{ tt("Beğendiysen topluluğa önerebilirsin.") }}
             </p>
           </div>
           <button
@@ -340,7 +340,7 @@
             />
             <template v-else>
               <v-icon icon="mdi-heart-plus" size="18" />
-              Öner
+              {{ tt("Öner") }}
             </template>
           </button>
         </div>
@@ -378,7 +378,7 @@
           color="grey-lighten-1"
           icon="mdi-close"
           :ripple="false"
-          aria-label="Kapat"
+          :aria-label="tt('Kapat')"
           @click="isOpenImgDetail = false"
         />
         <v-btn
@@ -389,7 +389,7 @@
           color="grey-lighten-1"
           icon="mdi-chevron-left"
           :ripple="false"
-          aria-label="Önceki"
+          :aria-label="tt('Önceki')"
           @click="showPrevImage"
         />
         <v-img v-if="currentGalleryImage" rounded="0" :src="currentGalleryImage" cover />
@@ -401,7 +401,7 @@
           color="grey-lighten-1"
           icon="mdi-chevron-right"
           :ripple="false"
-          aria-label="Sonraki"
+          :aria-label="tt('Sonraki')"
           @click="showNextImage"
         />
         <p v-if="galleryImages.length > 1" class="img-detail-counter">
@@ -630,7 +630,7 @@ const formatWebsiteHost = (url: string) => {
 
 const formatReleaseDate = (iso: string) => {
   try {
-    return new Intl.DateTimeFormat("tr-TR", {
+    return new Intl.DateTimeFormat(dateLocale(), {
       day: "numeric",
       month: "long",
       year: "numeric",
@@ -753,7 +753,7 @@ const addToRecommendGame = async () => {
 
     if (!snapshot.empty) {
       toastModels.value.status = "warning";
-      toastModels.value.msg = "Bu oyun zaten önerilerde mevcut.";
+      toastModels.value.msg = tt("Bu oyun zaten önerilerde mevcut.");
       toastModels.value.toastbar = true;
       setTimeout(() => {
         toastModels.value.toastbar = false;
@@ -770,7 +770,7 @@ const addToRecommendGame = async () => {
     });
 
     toastModels.value.status = "success";
-    toastModels.value.msg = `${game.value?.name} adlı oyun başarıyla önerildi!`;
+    toastModels.value.msg = tt(`{0} adlı oyun başarıyla önerildi!`, [game.value?.name]);
     toastModels.value.toastbar = true;
     await getGameCollectionStatus(game.value?.id);
     setTimeout(() => {

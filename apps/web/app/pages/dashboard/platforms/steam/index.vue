@@ -550,7 +550,7 @@ function progressLabel(appId: number) {
   const p = getProgress(appId);
   if (!p || p.status !== "ready" || !p.total) return "";
   if (p.isComplete) return tx("panel.steam.platinum");
-  return `%${p.completionPct}`;
+  return pctText(p.completionPct);
 }
 
 /** Kart gövdesi hep aynı yükseklik — başarım gizli/yoksa yer tutucu */
@@ -1036,7 +1036,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
               <span
                 v-if="platUnknown"
                 class="steam-banner__stat-n steam-banner__stat-skel"
-                aria-label="Yükleniyor"
+                :aria-label="tt('Yükleniyor')"
               />
               <span v-else class="steam-banner__stat-n">{{ fmtInt(bannerPlat) }}</span>
               <span class="steam-banner__stat-l">{{ tx("panel.steam.platinum") }}</span>
@@ -1266,7 +1266,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
                     class="steam-card__plat"
                   >
                     <v-icon icon="mdi-trophy" size="14" />
-                    {{ tx("panel.steam.platinum") }} · %100
+                    {{ tx("panel.steam.platinum") }} · {{ pctText(100) }}
                   </span>
                 </template>
               </div>
@@ -1304,7 +1304,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
                         size="15"
                       />
                       <template v-if="getProgress(g.appId)?.isComplete">
-                        {{ tx("panel.steam.platinum") }} · %100
+                        {{ tx("panel.steam.platinum") }} · {{ pctText(100) }}
                       </template>
                       <template v-else-if="progressLabel(g.appId)">
                         {{ progressLabel(g.appId) }}
@@ -1361,7 +1361,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
                       "
                       class="steam-card__bar-pct"
                     >
-                      %{{ Math.floor(cardAchMeta(g.appId).pct) }}
+                      {{ pctText(Math.floor(cardAchMeta(g.appId).pct)) }}
                     </b>
                   </span>
                 </span>

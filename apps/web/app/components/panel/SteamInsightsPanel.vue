@@ -386,7 +386,7 @@ watch(
               <div class="si-near__body">
                 <div class="si-near__top">
                   <strong :title="row.game.name">{{ row.game.name }}</strong>
-                  <span class="si-near__pct">%{{ Math.floor(row.p.completionPct) }}</span>
+                  <span class="si-near__pct">{{ pctText(Math.floor(row.p.completionPct)) }}</span>
                 </div>
                 <div
                   class="si-near__bar"
@@ -760,7 +760,7 @@ watch(
                     @error="onRadarImgError($event, r.imageUrl)"
                   />
                   <span v-if="r.discountPct > 0" class="si-match__sale">
-                    −%{{ r.discountPct }}
+                    −{{ pctText(r.discountPct) }}
                   </span>
                 </div>
                 <div class="si-match__meta">

@@ -164,7 +164,7 @@ export const resolveStaticRouteSeo = (path: string): SiteSeoOptions | null => {
 
   if (path.startsWith("/game-detail/")) {
     return {
-      title: "Oyun detayı | npmrungame",
+      title: tt("Oyun detayı | npmrungame"),
       description: "Oyun bilgileri, Metacritic, platformlar.",
       path,
       robots: "noindex, nofollow",
@@ -173,7 +173,7 @@ export const resolveStaticRouteSeo = (path: string): SiteSeoOptions | null => {
   }
   if (path.startsWith("/top-10/") && path !== "/top-10") {
     return {
-      title: "Top 9 Listesi | npmrungame",
+      title: tt("Top 9 Listesi | npmrungame"),
       description: "Topluluk Top 9 oyun listesi — npmrungame.",
       path,
     };

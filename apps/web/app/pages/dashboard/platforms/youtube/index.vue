@@ -163,7 +163,7 @@ function formatCount(raw?: string | number | null) {
     const k = n / 1000;
     return k >= 10 ? `${Math.round(k)}K` : `${k.toFixed(1).replace(/\.0$/, "")}K`;
   }
-  return n.toLocaleString("tr-TR");
+  return n.toLocaleString(dateLocale());
 }
 
 const stats = computed(() => {
@@ -192,7 +192,7 @@ const stats = computed(() => {
 function formatRatio(raw?: number | null, digits = 1) {
   if (raw == null || !Number.isFinite(raw)) return "—";
   if (raw >= 1000) return formatCount(Math.round(raw));
-  return raw.toLocaleString("tr-TR", {
+  return raw.toLocaleString(dateLocale(), {
     maximumFractionDigits: digits,
     minimumFractionDigits: 0,
   });
@@ -515,7 +515,7 @@ watch(
   <div class="ythub">
     <header class="ythub__head">
       <div>
-        <p class="ythub__eyebrow">Platformlar</p>
+        <p class="ythub__eyebrow">{{ tt("Platformlar") }}</p>
         <h1 class="ythub__title">{{ tx("panel.youtube.title") }}</h1>
         <p class="ythub__lead">{{ tx("panel.youtube.subtitle") }}</p>
       </div>

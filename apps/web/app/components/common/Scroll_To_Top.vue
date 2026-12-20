@@ -4,7 +4,7 @@
       v-if="showScrollBtn"
       type="button"
       class="scroll-top-btn"
-      aria-label="Yukarı çık"
+      :aria-label="tt('Yukarı çık')"
       @click="scrollToTop"
     >
       <svg

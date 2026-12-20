@@ -32,11 +32,11 @@ const emit = defineEmits<{
         </span>
         <div>
           <h3 class="pbc__title mb-0">
-            Seçilen {{ props.entityLabel }}lar silinsin mi?
+            {{ isEnglish() ? "Delete the selected items?" : `Seçilen ${props.entityLabel}lar silinsin mi?` }}
           </h3>
           <p class="pbc__sub mb-0">
             <strong>{{ count }}</strong>
-            {{ props.entityLabel }} kalıcı olarak kaldırılacak.
+            {{ isEnglish() ? "will be permanently removed." : `${props.entityLabel} kalıcı olarak kaldırılacak.` }}
           </p>
         </div>
       </div>
@@ -47,7 +47,7 @@ const emit = defineEmits<{
           color="grey-lighten-1"
           class="text-capitalize"
           :disabled="loading"
-          text="Vazgeç"
+          :text="tt('Vazgeç')"
           @click="emit('update:modelValue', false)"
         />
         <v-btn
@@ -56,7 +56,7 @@ const emit = defineEmits<{
           class="text-capitalize"
           prepend-icon="mdi-delete-outline"
           :loading="loading"
-          :text="count > 0 ? `Sil (${count})` : 'Sil'"
+          :text="count > 0 ? tt(`Sil ({0})`, [count]) : tt('Sil')"
           @click="emit('confirm')"
         />
       </div>

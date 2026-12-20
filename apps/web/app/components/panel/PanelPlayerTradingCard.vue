@@ -78,13 +78,13 @@ function statIcon(code: string) {
 
 function formatStatValue(raw: string | number) {
   if (typeof raw === "number" && Number.isFinite(raw)) {
-    return Math.round(raw).toLocaleString("tr-TR");
+    return Math.round(raw).toLocaleString(dateLocale());
   }
   const s = String(raw ?? "").trim();
   if (!s) return "—";
   if (/^\d+(\.\d+)?$/.test(s)) {
     const n = Number(s);
-    if (Number.isFinite(n)) return Math.round(n).toLocaleString("tr-TR");
+    if (Number.isFinite(n)) return Math.round(n).toLocaleString(dateLocale());
   }
   return s;
 }

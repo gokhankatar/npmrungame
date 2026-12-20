@@ -246,7 +246,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
             <div class="eg-epic__body">
               <p class="eg-epic__line">
                 <b>{{ a.name || tx("panel.epic.d.hidden") }}</b>
-                <span v-if="a.unlocked === true"> isimli başarımı kazandın</span>
+                <span v-if="a.unlocked === true"> {{ tt("isimli başarımı kazandın") }}</span>
               </p>
               <p v-if="a.description" class="eg-epic__desc">{{ a.description }}</p>
               <time

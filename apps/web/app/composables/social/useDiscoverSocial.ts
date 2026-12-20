@@ -240,7 +240,7 @@ function mapGame(d: { id: string; data: () => Record<string, any> }): DiscoverGa
   const coverCandidates = resolveGameCardImageCandidates(data);
   return {
     id: d.id,
-    name: String(data.name || "İsimsiz oyun"),
+    name: String(data.name || tt("İsimsiz oyun")),
     cover: coverCandidates[0] || resolveGameCardImage(data),
     coverCandidates,
     atMs: getGameTimestampMs(data),
@@ -322,12 +322,12 @@ export function useDiscoverSocial() {
           displayName: p.displayName,
           photoURL: p.photoURL,
           title: total
-            ? `${total} kez başarım aldı`
-            : `PSN seviye ${p.psnTrophyLevel}`,
+            ? tt(`{0} kez başarım aldı`, [total])
+            : tt(`PSN seviye {0}`, [p.psnTrophyLevel]),
           subtitle: [
-            p.psnTrophyLevel ? `PlayStation · seviye ${p.psnTrophyLevel}` : p.psnOnlineId || "PlayStation kupaları",
+            p.psnTrophyLevel ? tt(`PlayStation · seviye {0}`, [p.psnTrophyLevel]) : p.psnOnlineId || tt("PlayStation kupaları"),
             (lastPsn?.gameName || p.psnLastGame?.name)
-              ? `Son kupa: ${lastPsn?.gameName || p.psnLastGame?.name}`
+              ? tt(`Son kupa: {0}`, [lastPsn?.gameName || p.psnLastGame?.name])
               : "",
           ]
             .filter(Boolean)
@@ -348,7 +348,7 @@ export function useDiscoverSocial() {
           displayName: p.displayName,
           photoURL: p.photoURL,
           title: g.name,
-          subtitle: "Bu oyunu bitirdi",
+          subtitle: tt("Bu oyunu bitirdi"),
           cover: g.cover,
           coverCandidates: g.coverCandidates || [],
           level: null,
@@ -435,7 +435,7 @@ export function useDiscoverSocial() {
   async function loadDiscover(opts?: { silent?: boolean }) {
     const firestore = $firestore as Firestore | undefined;
     if (!firestore) {
-      errorMsg.value = "Firestore hazır değil.";
+      errorMsg.value = tt("Firestore hazır değil.");
       loading.value = false;
       return;
     }
@@ -702,7 +702,7 @@ export function useDiscoverSocial() {
         errorMsg.value =
           e?.data?.message ||
           e?.message ||
-          "Keşfet verisi yüklenemedi.";
+          tt("Keşfet verisi yüklenemedi.");
         players.value = [];
         liveNow.value = [];
         feed.value = [];

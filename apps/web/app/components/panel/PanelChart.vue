@@ -189,7 +189,7 @@ function build(): ChartConfiguration {
                           ? ds.backgroundColor[i]
                           : ds.backgroundColor;
                         return {
-                          text: `${lab} · %${pct}`,
+                          text: `${lab} · ${pctText(pct)}`,
                           fillStyle: col,
                           strokeStyle: col,
                           fontColor: muted,
@@ -221,7 +221,7 @@ function build(): ChartConfiguration {
                   const total = data.reduce((a, b) => a + (Number(b) || 0), 0);
                   const v = Number(item.raw) || 0;
                   const pct = total ? Math.round((v / total) * 100) : 0;
-                  return ` ${v} (%${pct})`;
+                  return ` ${v} (${pctText(pct)})`;
                 }
               : undefined,
           },

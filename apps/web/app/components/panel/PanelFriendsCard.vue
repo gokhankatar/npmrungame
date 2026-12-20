@@ -27,7 +27,7 @@ onMounted(() => {
           <template v-if="loading && !friends.length">…</template>
           <template v-else>{{ countLabel }}</template>
           <span v-if="incomingRequests.length" class="pfc__req">
-            · {{ incomingRequests.length }} istek
+            · {{ incomingRequests.length }} {{ tt("istek") }}
           </span>
         </p>
       </div>

@@ -4,11 +4,11 @@
       <div class="panel-pager__meta">
         <span class="panel-pager__range">{{ rangeLabel }}</span>
         <span class="panel-pager__dot" aria-hidden="true" />
-        <span class="panel-pager__total">{{ totalCount }} {{ unit }}</span>
+        <span class="panel-pager__total">{{ totalCount }} {{ tt(unit) }}</span>
       </div>
 
-      <div class="panel-pager__size" role="group" :aria-label="`Sayfa başı ${unit} sayısı`">
-        <span class="panel-pager__size-label">Sayfa başı</span>
+      <div class="panel-pager__size" role="group" :aria-label="tt(`Sayfa başı {0} sayısı`, [tt(unit)])">
+        <span class="panel-pager__size-label">{{ tt("Sayfa başı") }}</span>
         <div class="panel-pager__chips">
           <button
             v-for="size in pageSizeOptions"

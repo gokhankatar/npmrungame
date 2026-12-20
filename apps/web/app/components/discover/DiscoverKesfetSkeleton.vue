@@ -22,7 +22,7 @@ withDefaults(
     aria-live="polite"
     aria-busy="true"
   >
-    <span class="dsk__sr">İçerik yükleniyor…</span>
+    <span class="dsk__sr">{{ tt("İçerik yükleniyor…") }}</span>
 
     <section class="dsk__section">
       <div class="dsk__head">

@@ -82,7 +82,7 @@
           <div
             v-if="notesCount(item) > 0 && !bulkDeleteMode"
             class="game-card-notes-badge k-dark"
-            :title="`Platin Defter · ${notesCount(item)} not`"
+            :title="tt(`Platin Defter · {0} not`, [notesCount(item)])"
           >
             <v-icon icon="mdi-notebook-outline" size="12" />
             {{ notesCount(item) }}
@@ -100,8 +100,8 @@
             >
               <v-icon icon="mdi-book-open-page-variant-outline" size="16" />
               <span class="game-card-actions__label">
-                <span class="game-card-actions__label-full">Platin Defter</span>
-                <span class="game-card-actions__label-short">Defter</span>
+                <span class="game-card-actions__label-full">{{ tt("Platin Defter") }}</span>
+                <span class="game-card-actions__label-short">{{ tt("Defter") }}</span>
               </span>
               <span v-if="notesCount(item)" class="game-card-actions__count">
                 {{ notesCount(item) }}
@@ -113,7 +113,7 @@
               @click.stop="emitComplete(item)"
             >
               <v-icon icon="mdi-check-circle" size="18" />
-              Tamamladım
+              {{ tt("Tamamladım") }}
             </button>
             <button
               type="button"
@@ -121,14 +121,14 @@
               @click.stop="emitRemove(item)"
             >
               <v-icon icon="mdi-trash-can-outline" size="18" />
-              Kaldır
+              {{ tt("Kaldır") }}
             </button>
           </div>
 
           <template v-if="!display.xs.value">
 
             <div v-if="metacriticBadge(item)" class="metacritic-point">
-              <v-tooltip text="Metacritic puanı" location="top">
+              <v-tooltip :text="tt('Metacritic puanı')" location="top">
                 <template #activator="{ props: tipProps }">
                   <span
                     v-bind="tipProps"
@@ -150,7 +150,7 @@
               </v-tooltip>
               <v-tooltip
                 v-if="item.recommender_name"
-                :text="`${item.recommender_name} önerdi`"
+                :text="tt(`{0} önerdi`, [item.recommender_name])"
                 location="top"
               >
                 <template #activator="{ props: tipProps }">

@@ -6,7 +6,7 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Radarımdaki oyunlar | npmrungame",
+  title: tt("Radarımdaki oyunlar | npmrungame"),
   robots: "noindex, nofollow",
 });
 </script>

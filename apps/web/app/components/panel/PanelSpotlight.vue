@@ -80,7 +80,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="spotlight" aria-label="Öne çıkan oyun">
+  <section class="spotlight" :aria-label="tt('Öne çıkan oyun')">
     <!-- Skeleton -->
     <div v-if="loading" class="spotlight__skel">
       <div class="spotlight__skel-shine" />
@@ -146,22 +146,22 @@ onBeforeUnmount(() => {
         <div
           v-if="liveActive && liveHms"
           class="spotlight__live"
-          aria-label="Geri sayım"
+          :aria-label="tt('Geri sayım')"
         >
           <div class="spotlight__live-digits">
             <span class="spotlight__live-block">
               <strong>{{ pad2(liveHms.hours) }}</strong>
-              <small>sa</small>
+              <small>{{ tt("sa") }}</small>
             </span>
             <span class="spotlight__live-sep" aria-hidden="true">:</span>
             <span class="spotlight__live-block">
               <strong>{{ pad2(liveHms.minutes) }}</strong>
-              <small>dk</small>
+              <small>{{ tt("dk") }}</small>
             </span>
             <span class="spotlight__live-sep" aria-hidden="true">:</span>
             <span class="spotlight__live-block">
               <strong>{{ pad2(liveHms.seconds) }}</strong>
-              <small>sn</small>
+              <small>{{ tt("sn") }}</small>
             </span>
           </div>
         </div>

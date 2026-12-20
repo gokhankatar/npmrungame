@@ -40,6 +40,7 @@ export const formatGameGenreLabels = (
   return genres
     .slice(0, max)
     .map((genre) => {
+      if (isEnglish() && genre.name) return genre.name.toLowerCase();
       if (genre.slug && GENRE_LABEL_BY_SLUG[genre.slug]) {
         return GENRE_LABEL_BY_SLUG[genre.slug].toLowerCase();
       }
@@ -253,7 +254,7 @@ export const getPlatformIcon = (platformName: string): string | null => {
 };
 
 export const formatNumber = (value: number) => {
-  return value.toLocaleString("tr-TR");
+  return value.toLocaleString(dateLocale());
 };
 
 export const getRatingColor = (averageVotes: number) => {
@@ -339,7 +340,7 @@ export const useFirestoreDateFormatted = () => {
     if (!date) return "-";
 
     try {
-      const df = new Intl.DateTimeFormat("tr-TR", {
+      const df = new Intl.DateTimeFormat(dateLocale(), {
         year: "numeric",
         month: "short",
         day: "2-digit",

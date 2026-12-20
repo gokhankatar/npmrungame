@@ -91,7 +91,7 @@ function onSecondary() {
       <button
         type="button"
         class="feat-ann__backdrop"
-        aria-label="Kapat"
+        :aria-label="tt('Kapat')"
         @click="dismiss"
       />
       <div

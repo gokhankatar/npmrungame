@@ -36,19 +36,19 @@ async function closeOfflineReady() {
     <div class="pwa-bars" aria-live="polite">
       <div v-if="showUpdate" class="pwa-bar pwa-bar--update" role="status">
         <div class="pwa-bar__copy">
-          <strong>Yeni sürüm hazır</strong>
-          <span>Güncellemek için yenile.</span>
+          <strong>{{ tt("Yeni sürüm hazır") }}</strong>
+          <span>{{ tt("Güncellemek için yenile.") }}</span>
         </div>
         <div class="pwa-bar__actions">
           <button type="button" class="pwa-bar__btn" @click="$pwa?.cancelPrompt?.()">
-            Sonra
+            {{ tt("Sonra") }}
           </button>
           <button
             type="button"
             class="pwa-bar__btn pwa-bar__btn--primary"
             @click="reloadApp"
           >
-            Yenile
+            {{ tt("Yenile") }}
           </button>
         </div>
       </div>
@@ -57,7 +57,7 @@ async function closeOfflineReady() {
         v-else-if="showInstall"
         class="pwa-bar pwa-bar--install"
         role="dialog"
-        aria-label="Uygulamayı yükle"
+        :aria-label="tt('Uygulamayı yükle')"
       >
         <img
           src="/pwa/icon-192.png"
@@ -67,19 +67,19 @@ async function closeOfflineReady() {
           height="40"
         />
         <div class="pwa-bar__copy">
-          <strong>npmrungame’i yükle</strong>
-          <span>Ana ekrana ekle — uygulama gibi aç.</span>
+          <strong>{{ tt("npmrungame’i yükle") }}</strong>
+          <span>{{ tt("Ana ekrana ekle — uygulama gibi aç.") }}</span>
         </div>
         <div class="pwa-bar__actions">
           <button type="button" class="pwa-bar__btn" @click="dismissInstall">
-            Kapat
+            {{ tt("Kapat") }}
           </button>
           <button
             type="button"
             class="pwa-bar__btn pwa-bar__btn--primary"
             @click="installApp"
           >
-            Yükle
+            {{ tt("Yükle") }}
           </button>
         </div>
       </div>
@@ -90,11 +90,11 @@ async function closeOfflineReady() {
         role="status"
       >
         <div class="pwa-bar__copy">
-          <strong>Çevrimdışı hazır</strong>
-          <span>Temel arayüz önbelleğe alındı.</span>
+          <strong>{{ tt("Çevrimdışı hazır") }}</strong>
+          <span>{{ tt("Temel arayüz önbelleğe alındı.") }}</span>
         </div>
         <button type="button" class="pwa-bar__btn" @click="closeOfflineReady">
-          Tamam
+          {{ tt("Tamam") }}
         </button>
       </div>
     </div>

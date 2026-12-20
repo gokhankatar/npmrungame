@@ -6,7 +6,7 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Bu yıl bitirdiklerim | npmrungame",
+  title: tt("Bu yıl bitirdiklerim | npmrungame"),
   robots: "noindex, nofollow",
 });
 </script>

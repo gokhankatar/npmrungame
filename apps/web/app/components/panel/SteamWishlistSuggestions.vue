@@ -382,7 +382,7 @@ watch(
           <div class="sws__meta">
             <strong>{{ s.name }}</strong>
             <span>{{ tx("panel.steamWishSuggest.fromWishlist") }}</span>
-            <small v-if="s.discountPct > 0">-%{{ s.discountPct }}</small>
+            <small v-if="s.discountPct > 0">-{{ pctText(s.discountPct) }}</small>
           </div>
           <div class="sws__item-actions">
             <button

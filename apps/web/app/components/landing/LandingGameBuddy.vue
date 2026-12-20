@@ -94,9 +94,9 @@ function tier(score: number) {
 }
 
 const SAMPLES = [
-  { game: "Elden Ring", platform: "psn", note: "Boss koopu için duo", match: 92 },
-  { game: "Counter-Strike 2", platform: "pc", note: "Akşamları takım arıyorum", match: 81 },
-  { game: "It Takes Two", platform: "xbox", note: "Birlikte bitirelim", match: 74 },
+  { game: "Elden Ring", platform: "psn", note: tt("Boss koopu için duo"), match: 92 },
+  { game: "Counter-Strike 2", platform: "pc", note: tt("Akşamları takım arıyorum"), match: 81 },
+  { game: "It Takes Two", platform: "xbox", note: tt("Birlikte bitirelim"), match: 74 },
 ] as const;
 const brokenCover = reactive<Record<string, boolean>>({});
 </script>
@@ -105,10 +105,9 @@ const brokenCover = reactive<Record<string, boolean>>({});
   <div class="gb">
     <div class="gb__head">
       <div>
-        <h2 id="land-buddy" class="gb__title">Oyun arkadaşı bul</h2>
+        <h2 id="land-buddy" class="gb__title">{{ tt("Oyun arkadaşı bul") }}</h2>
         <p class="gb__lead">
-          Oynayacak oyun mu arıyorsun, yoksa birlikte oynayacak biri mi? Oyun
-          kütüphanene ve oynama tarzına göre sana uyanları çıkarıyoruz.
+          {{ tt("Oynayacak oyun mu arıyorsun, yoksa birlikte oynayacak biri mi? Oyun kütüphanene ve oynama tarzına göre sana uyanları çıkarıyoruz.") }}
         </p>
       </div>
       <span
@@ -120,7 +119,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
         class="gb__live"
       >
         <span class="gb__live-dot" aria-hidden="true" />
-        {{ buddy.activeCount.value }} oyuncu şu an eş arıyor
+        {{ buddy.activeCount.value }} {{ tt("oyuncu şu an eş arıyor") }}
       </span>
     </div>
 
@@ -132,8 +131,8 @@ const brokenCover = reactive<Record<string, boolean>>({});
             <span class="gb__av gb__av--fb">?</span>
             <div class="gb__post-main">
               <div class="gb__post-top">
-                <strong>Oyuncu_{{ s.match }}</strong>
-                <span class="gb__time">az önce</span>
+                <strong>{{ tt("Oyuncu_") }}{{ s.match }}</strong>
+                <span class="gb__time">{{ tt("az önce") }}</span>
               </div>
               <p class="gb__game">
                 <v-icon :icon="lfgPlatformMeta(s.platform).icon" size="16" />
@@ -141,7 +140,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
               </p>
               <p class="gb__note">{{ s.note }}</p>
             </div>
-            <span class="gb__match gb__match--high">%{{ s.match }} uyum</span>
+            <span class="gb__match gb__match--high">{{ pctText(s.match) }} {{ tt("uyum") }}</span>
           </li>
         </ul>
 
@@ -149,27 +148,27 @@ const brokenCover = reactive<Record<string, boolean>>({});
           <span class="gb__gate-ico" aria-hidden="true">
             <v-icon icon="mdi-account-search-outline" size="26" />
           </span>
-          <h3>Sana uyan oyuncuları gör</h3>
+          <h3>{{ tt("Sana uyan oyuncuları gör") }}</h3>
           <ul class="gb__perks">
             <li>
               <v-icon icon="mdi-puzzle-outline" size="16" />
-              Oyunlarına ve platformuna göre uyum puanı
+              {{ tt("Oyunlarına ve platformuna göre uyum puanı") }}
             </li>
             <li>
               <v-icon icon="mdi-lightbulb-on-outline" size="16" />
-              “Ne oynasam?” önerileri — bitirdiklerine bakarak
+              {{ tt("“Ne oynasam?” önerileri — bitirdiklerine bakarak") }}
             </li>
             <li>
               <v-icon icon="mdi-account-plus-outline" size="16" />
-              Tek tıkla arkadaş ekle
+              {{ tt("Tek tıkla arkadaş ekle") }}
             </li>
           </ul>
           <div class="gb__gate-actions">
             <NuxtLink to="/basla" class="gb__btn gb__btn--primary">
-              Ücretsiz kayıt ol
+              {{ tt("Ücretsiz kayıt ol") }}
               <v-icon icon="mdi-arrow-right" size="16" />
             </NuxtLink>
-            <NuxtLink to="/auth/login" class="gb__btn">Giriş yap</NuxtLink>
+            <NuxtLink to="/auth/login" class="gb__btn">{{ tt("Giriş yap") }}</NuxtLink>
           </div>
         </div>
       </div>
@@ -188,7 +187,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
             @click="pickTab('lfg')"
           >
             <v-icon icon="mdi-account-group-outline" size="16" />
-            Eş bul
+            {{ tt("Eş bul") }}
           </button>
           <button
             type="button"
@@ -199,7 +198,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
             @click="pickTab('reco')"
           >
             <v-icon icon="mdi-lightbulb-on-outline" size="16" />
-            Ne oynasam?
+            {{ tt("Ne oynasam?") }}
           </button>
         </div>
 
@@ -216,10 +215,10 @@ const brokenCover = reactive<Record<string, boolean>>({});
           />
           {{
             formOpen
-              ? "Vazgeç"
+              ? tt("Vazgeç")
               : buddy.myPost.value
-                ? "İlanını düzenle"
-                : "İlan ver"
+                ? tt("İlanını düzenle")
+                : tt("İlan ver")
           }}
         </button>
       </div>
@@ -228,13 +227,13 @@ const brokenCover = reactive<Record<string, boolean>>({});
       <template v-if="tab === 'lfg'">
         <form v-if="formOpen" class="gb__form" @submit.prevent="submit">
           <label class="gb__field">
-            <span>Hangi oyun?</span>
+            <span>{{ tt("Hangi oyun?") }}</span>
             <input
               v-model="fGame"
               type="text"
               list="gb-games"
               :maxlength="LFG_GAME_MAX"
-              placeholder="Örn. Elden Ring"
+              :placeholder="tt('Örn. Elden Ring')"
               required
             />
             <datalist id="gb-games">
@@ -254,7 +253,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
                 @click="fPlatform = p.id"
               >
                 <v-icon :icon="p.icon" size="16" />
-                {{ p.label }}
+                {{ tt(p.label) }}
               </button>
               <button
                 type="button"
@@ -263,25 +262,25 @@ const brokenCover = reactive<Record<string, boolean>>({});
                 @click="fMic = !fMic"
               >
                 <v-icon :icon="fMic ? 'mdi-microphone' : 'mdi-microphone-off'" size="16" />
-                {{ fMic ? "Mikrofon var" : "Mikrofon yok" }}
+                {{ fMic ? tt("Mikrofon var") : tt("Mikrofon yok") }}
               </button>
             </div>
           </div>
 
           <label class="gb__field">
-            <span>Not <em>({{ fNote.length }}/{{ LFG_NOTE_MAX }})</em></span>
+            <span>{{ tt("Not") }} <em>({{ fNote.length }}/{{ LFG_NOTE_MAX }})</em></span>
             <textarea
               v-model="fNote"
               rows="2"
               :maxlength="LFG_NOTE_MAX"
-              placeholder="Hangi saatlerde, hangi mod, seviye…"
+              :placeholder="tt('Hangi saatlerde, hangi mod, seviye…')"
             />
           </label>
 
           <p v-if="buddy.formError.value" class="gb__err">
             {{ buddy.formError.value }}
           </p>
-          <p class="gb__hint">İlan 48 saat sonra kendiliğinden kalkar. Dilediğin an silebilirsin.</p>
+          <p class="gb__hint">{{ tt("İlan 48 saat sonra kendiliğinden kalkar. Dilediğin an silebilirsin.") }}</p>
 
           <div class="gb__form-actions">
             <button
@@ -289,7 +288,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
               class="gb__btn gb__btn--primary"
               :disabled="buddy.saving.value"
             >
-              {{ buddy.myPost.value ? "Güncelle" : "Yayınla" }}
+              {{ buddy.myPost.value ? tt("Güncelle") : tt("Yayınla") }}
             </button>
             <button
               v-if="buddy.myPost.value"
@@ -298,7 +297,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
               :disabled="buddy.saving.value"
               @click="buddy.removeMine().then(() => (formOpen = false))"
             >
-              İlanı sil
+              {{ tt("İlanı sil") }}
             </button>
           </div>
         </form>
@@ -306,24 +305,24 @@ const brokenCover = reactive<Record<string, boolean>>({});
         <div v-if="buddy.myPost.value && !formOpen" class="gb__mine">
           <v-icon icon="mdi-bullhorn-outline" size="18" />
           <span>
-            İlanın yayında:
+            {{ tt("İlanın yayında:") }}
             <strong>{{ buddy.myPost.value.game }}</strong>
-            · {{ lfgPlatformMeta(buddy.myPost.value.platform).label }}
+            · {{ tt(lfgPlatformMeta(buddy.myPost.value.platform).label) }}
           </span>
         </div>
 
-        <p v-if="buddy.postsLoading.value" class="gb__state">İlanlar yükleniyor…</p>
+        <p v-if="buddy.postsLoading.value" class="gb__state">{{ tt("İlanlar yükleniyor…") }}</p>
         <p v-else-if="buddy.postsError.value" class="gb__state">
-          İlanlar şu an yüklenemedi.
+          {{ tt("İlanlar şu an yüklenemedi.") }}
         </p>
         <LandingBuddyEmpty
           v-else-if="!visiblePosts.length"
-          title="Şu an açık ilan yok"
-          text="Biri oyun arkadaşı aradığında ilanı burada görünür. Bu arada sana özel önerilere bakabilirsin."
+          :title="tt('Şu an açık ilan yok')"
+          :text="tt('Biri oyun arkadaşı aradığında ilanı burada görünür. Bu arada sana özel önerilere bakabilirsin.')"
         >
           <button type="button" class="gb__btn" @click="pickTab('reco')">
             <v-icon icon="mdi-lightbulb-on-outline" size="16" />
-            Ne oynasam?
+            {{ tt("Ne oynasam?") }}
           </button>
         </LandingBuddyEmpty>
 
@@ -351,7 +350,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
                   :icon="p.mic ? 'mdi-microphone' : 'mdi-microphone-off'"
                   size="14"
                   class="gb__mic"
-                  :title="p.mic ? 'Mikrofon var' : 'Mikrofon yok'"
+                  :title="p.mic ? tt('Mikrofon var') : tt('Mikrofon yok')"
                 />
               </p>
               <p v-if="p.note" class="gb__note">{{ p.note }}</p>
@@ -362,7 +361,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
 
             <div class="gb__side">
               <span class="gb__match" :class="`gb__match--${tier(p.match.score)}`">
-                %{{ p.match.score }} uyum
+                {{ pctText(p.match.score) }} {{ tt("uyum") }}
               </span>
               <button
                 v-if="buddy.friendStateOf(p.uid) === 'none'"
@@ -373,11 +372,11 @@ const brokenCover = reactive<Record<string, boolean>>({});
                 @click="buddy.addFriend(p)"
               >
                 <v-icon icon="mdi-account-plus-outline" size="16" />
-                Arkadaş ekle
+                {{ tt("Arkadaş ekle") }}
               </button>
               <span v-else class="gb__sent">
                 <v-icon icon="mdi-check" size="15" />
-                {{ buddy.friendStateOf(p.uid) === 'friends' ? "Arkadaşsınız" : "İstek gönderildi" }}
+                {{ buddy.friendStateOf(p.uid) === 'friends' ? tt("Arkadaşsınız") : tt("İstek gönderildi") }}
               </span>
             </div>
           </li>
@@ -387,15 +386,15 @@ const brokenCover = reactive<Record<string, boolean>>({});
       <!-- Ne oynasam -->
       <template v-else>
         <p v-if="buddy.libraryLoading.value || !buddy.libraryLoaded.value" class="gb__state">
-          Kütüphanene bakıyoruz…
+          {{ tt("Kütüphanene bakıyoruz…") }}
         </p>
         <LandingBuddyEmpty
           v-else-if="!buddy.recommendations.value.length"
-          title="Öneri için biraz veri lazım"
-          text="Panelden birkaç oyun ekle ya da bir platform bağla; öneriler kütüphanene göre şekillenir."
+          :title="tt('Öneri için biraz veri lazım')"
+          :text="tt('Panelden birkaç oyun ekle ya da bir platform bağla; öneriler kütüphanene göre şekillenir.')"
         >
           <NuxtLink to="/dashboard" class="gb__btn gb__btn--primary">
-            Panele git
+            {{ tt("Panele git") }}
             <v-icon icon="mdi-arrow-right" size="16" />
           </NuxtLink>
         </LandingBuddyEmpty>

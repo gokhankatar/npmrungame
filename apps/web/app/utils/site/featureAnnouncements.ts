@@ -228,7 +228,7 @@ export function sanitizeSiteFeatureAnnouncement(
     accent,
     title,
     body,
-    ctaLabel: String(row.ctaLabel || "İncele").trim().slice(0, 40) || "İncele",
+    ctaLabel: String(row.ctaLabel || tt("İncele")).trim().slice(0, 40) || tt("İncele"),
     ctaTo,
     secondaryLabel: String(row.secondaryLabel || "").trim().slice(0, 40),
     secondaryTo,

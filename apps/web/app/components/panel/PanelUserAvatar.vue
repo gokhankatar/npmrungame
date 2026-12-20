@@ -23,7 +23,7 @@ const boxStyle = computed(() => ({
     <img
       v-if="src"
       :src="src"
-      :alt="name || 'Profil'"
+      :alt="name || tt('Profil')"
       class="panel-avatar__img"
     />
     <span v-else class="panel-avatar__empty" aria-hidden="true">

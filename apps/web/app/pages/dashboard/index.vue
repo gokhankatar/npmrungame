@@ -75,7 +75,7 @@ function formatDashCount(raw?: string | number | null) {
       ? `${Math.round(k)}K`
       : `${k.toFixed(1).replace(/\.0$/, "")}K`;
   }
-  return n.toLocaleString("tr-TR");
+  return n.toLocaleString(dateLocale());
 }
 
 async function loadSteamLive() {

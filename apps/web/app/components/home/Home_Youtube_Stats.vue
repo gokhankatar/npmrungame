@@ -24,7 +24,7 @@ function formatCompact(n: number): string {
     const k = n / 1000;
     return k >= 10 ? `${Math.round(k)}K` : `${k.toFixed(1).replace(/\.0$/, "")}K`;
   }
-  return n.toLocaleString("tr-TR");
+  return n.toLocaleString(dateLocale());
 }
 
 function progressPercent(value: number, goal: number): number {
@@ -186,7 +186,7 @@ onMounted(() => {
           />
 
           <p class="home-yt-stat-card__hint default-title-letter">
-            %{{ card.percent }} · {{ card.hint }}
+            {{ pctText(card.percent) }} · {{ card.hint }}
           </p>
         </template>
       </article>

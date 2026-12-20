@@ -5,10 +5,10 @@ defineProps<{
 }>();
 
 const items = [
-  { icon: "mdi-chart-box-outline", label: "Oyun İstatistikleri" },
-  { icon: "mdi-trophy-outline", label: "Başarımlar" },
-  { icon: "mdi-clock-outline", label: "Oyun Süreleri" },
-  { icon: "mdi-gamepad-variant-outline", label: "Daha Fazlası…" },
+  { icon: "mdi-chart-box-outline", label: tt("Oyun İstatistikleri") },
+  { icon: "mdi-trophy-outline", label: tt("Başarımlar") },
+  { icon: "mdi-clock-outline", label: tt("Oyun Süreleri") },
+  { icon: "mdi-gamepad-variant-outline", label: tt("Daha Fazlası…") },
 ];
 </script>
 
@@ -20,13 +20,13 @@ const items = [
     <div class="ban__center">
       <img
         src="/media/brand/oyuntakip-logo.png"
-        alt="Oyun Takip logosu"
+        :alt="tt('Oyun Takip logosu')"
         class="ban__logo"
         width="180"
         height="180"
         loading="lazy"
       />
-      <p class="ban__sub">Deneyimini keşfet</p>
+      <p class="ban__sub">{{ tt("Deneyimini keşfet") }}</p>
     </div>
 
     <div class="ban__bar">

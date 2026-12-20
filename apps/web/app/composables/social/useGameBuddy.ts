@@ -357,7 +357,7 @@ export function useGameBuddy() {
 
     const game = input.game.trim().slice(0, LFG_GAME_MAX);
     if (game.length < 2) {
-      formError.value = "Oyun adını yaz.";
+      formError.value = tt("Oyun adını yaz.");
       return false;
     }
     const platform = LFG_PLATFORMS.some((p) => p.id === input.platform)
@@ -383,8 +383,8 @@ export function useGameBuddy() {
     } catch (e: any) {
       formError.value =
         e?.code === "permission-denied"
-          ? "İlan kaydedilemedi: Firestore kurallarında lfg_posts izni yok."
-          : e?.message || "İlan kaydedilemedi.";
+          ? tt("İlan kaydedilemedi: Firestore kurallarında lfg_posts izni yok.")
+          : e?.message || tt("İlan kaydedilemedi.");
       return false;
     } finally {
       saving.value = false;

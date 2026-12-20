@@ -3,7 +3,7 @@ const props = defineProps<{
   text: string;
 }>();
 
-const label = computed(() => props.text.toLocaleUpperCase("tr-TR"));
+const label = computed(() => props.text.toLocaleUpperCase(dateLocale()));
 </script>
 
 <template>

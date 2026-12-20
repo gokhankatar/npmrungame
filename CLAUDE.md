@@ -39,6 +39,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 - **Auth (sunucu):** `requireUser(event)`, `rateLimit` → `apps/web/server/utils/modules/connector/companionHttp.ts`.
 - **IGDB:** `apps/web/server/utils/integrations/igdb/igdb.ts`, bitirme süreleri ve eşleştirme `apps/web/server/utils/modules/library/timeToBeat.ts`.
 - **Connector:** `apps/connector/` — Windows masaüstü uygulaması (Electron). Epic + Nintendo verisini kullanıcının PC'sinden okur. Türkçe altyazı bu uygulamaya modül olarak eklenecek. Ayrıntı: `apps/connector/README.md`.
+- **Dil (TR/EN):** panel metinleri `tx("anahtar")`, diğer sayfalar `tt("Türkçe metin")` (`apps/web/app/utils/tt.ts`); İngilizcesi `utils/i18n/en.ts` sözlüğüne eklenir. Veritabanına yazılan metne `tt` koyma, gösterirken çevir. Sunucunun kullandığı `app/utils` dosyalarında `tt` yok.
 - **İkonlar:** MDI 5.x (yeni ikon kullanmadan önce adın bu sürümde olduğunu kontrol et).
 
 ## Komutlar

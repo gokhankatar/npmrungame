@@ -64,7 +64,7 @@ const visible = computed(
 );
 
 const leadText = computed(() => {
-  const g = gameName.value || "bu oyun";
+  const g = gameName.value || tt("bu oyun");
   if (platform.value === "psn") {
     if (mode.value === "live") {
       return tx("panel.home.missedAch.leadPsnLive").replace("{game}", g);

@@ -14,7 +14,7 @@ definePageMeta({
 const _store = store();
 
 useHead({
-  title: `npmrungame | ${_store.active_detailed_game?.name || "Oyun"}`,
+  title: `npmrungame | ${_store.active_detailed_game?.name || tt("Oyun")}`,
   meta: [{ name: "robots", content: "noindex, nofollow" }],
 });
 </script>

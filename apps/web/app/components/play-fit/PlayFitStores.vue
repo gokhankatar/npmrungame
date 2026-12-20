@@ -75,7 +75,7 @@ const links = computed(() =>
           <v-icon :icon="p.icon" size="26" class="ps__ico" />
           <span class="ps__name"><strong>{{ p.label }}</strong><em v-if="p.best">{{ L("En ucuz", "Cheapest") }}</em></span>
           <span class="ps__cost">
-            <mark v-if="p.discountPct > 0">-%{{ p.discountPct }}</mark>
+            <mark v-if="p.discountPct > 0">-{{ pctText(p.discountPct) }}</mark>
             <s v-if="p.initialText">{{ p.initialText }}</s>
             <b>{{ p.free ? L("Ücretsiz", "Free") : p.finalText }}</b>
           </span>

@@ -42,11 +42,11 @@ async function give(n: number) {
   msg.value = "";
   try {
     row.value = await setBonus(props.uid, bonus, was);
-    msg.value = bonus > was ? `${bonus - was} jeton verildi.` : `${was - bonus} ek jeton geri alındı.`;
+    msg.value = bonus > was ? `${bonus - was} jeton verildi.` : tt(`{0} ek jeton geri alındı.`, [was - bonus]);
   } catch (e: any) {
     const changed = e?.data?.statusMessage === "bonus_changed";
     await refresh();
-    msg.value = changed ? "Jeton sayısı bu arada değişmiş, güncel hâli yüklendi." : "Değişiklik onaylanamadı. Yukarıdaki sayıyı kontrol edip tekrar dene.";
+    msg.value = changed ? tt("Jeton sayısı bu arada değişmiş, güncel hâli yüklendi.") : tt("Değişiklik onaylanamadı. Yukarıdaki sayıyı kontrol edip tekrar dene.");
   } finally {
     busy.value = false;
   }
@@ -56,18 +56,18 @@ async function give(n: number) {
 <template>
   <section class="frc" aria-labelledby="frc-title">
     <div class="frc__copy">
-      <h2 id="frc-title">Jeton</h2>
+      <h2 id="frc-title">{{ tt("Jeton") }}</h2>
       <p v-if="row">
-        {{ row.used }} analiz yaptı. {{ row.badges }} rozetten 30 günde {{ row.base }} jeton<template v-if="row.bonus">, senden {{ row.bonus }} ek jeton</template>.
+        {{ row.used }} {{ tt("analiz yaptı.") }} {{ row.badges }} {{ tt("rozetten 30 günde") }} {{ row.base }} {{ tt("jeton") }}<template v-if="row.bonus">{{ tt(", senden") }} {{ row.bonus }} {{ tt("ek jeton") }}</template>.
       </p>
-      <p v-else-if="failed">Jetonlar yüklenemedi. <button type="button" class="frc__link" @click="refresh">Tekrar dene</button></p>
-      <p v-else>Yükleniyor…</p>
+      <p v-else-if="failed">{{ tt("Jetonlar yüklenemedi.") }} <button type="button" class="frc__link" @click="refresh">{{ tt("Tekrar dene") }}</button></p>
+      <p v-else>{{ tt("Yükleniyor…") }}</p>
       <p v-if="msg" class="frc__msg" role="status">{{ msg }}</p>
     </div>
     <template v-if="row">
-      <div class="frc__left"><strong>{{ row.left }}</strong><span>/ {{ row.allowance }} kaldı</span></div>
+      <div class="frc__left"><strong>{{ row.left }}</strong><span>/ {{ row.allowance }} {{ tt("kaldı") }}</span></div>
       <div class="frc__btns">
-        <button type="button" :disabled="busy || !row.bonus" title="Verdiğin ek jetonlardan 1 tane geri al" aria-label="Bir ek jetonu geri al" @click="give(-1)">−1</button>
+        <button type="button" :disabled="busy || !row.bonus" :title="tt('Verdiğin ek jetonlardan 1 tane geri al')" :aria-label="tt('Bir ek jetonu geri al')" @click="give(-1)">−1</button>
         <button v-for="n in [1, 3, 5]" :key="n" type="button" class="add" :disabled="busy" :aria-label="`${n} jeton ver`" @click="give(n)">+{{ n }}</button>
       </div>
     </template>

@@ -27,44 +27,44 @@ export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
 }
 
-const firebaseErrorMessage = (code?: string, fallback = "Bir hata oluştu") => {
+const firebaseErrorMessage = (code?: string, fallback = tt("Bir hata oluştu")) => {
   switch (code) {
     case "auth/email-already-in-use":
-      return "Bu email zaten kullanılıyor";
+      return tt("Bu email zaten kullanılıyor");
     case "auth/weak-password":
-      return "Şifre çok zayıf: en az 8 karakter, 1 büyük harf ve 1 özel karakter kullan";
+      return tt("Şifre çok zayıf: en az 8 karakter, 1 büyük harf ve 1 özel karakter kullan");
     case "auth/invalid-email":
-      return "Geçersiz email adresi";
+      return tt("Geçersiz email adresi");
     case "auth/user-not-found":
     case "auth/wrong-password":
     case "auth/invalid-credential":
-      return "Email veya şifre hatalı";
+      return tt("Email veya şifre hatalı");
     case "auth/too-many-requests":
-      return "Çok fazla deneme. Lütfen daha sonra tekrar deneyin";
+      return tt("Çok fazla deneme. Lütfen daha sonra tekrar deneyin");
     case "auth/popup-closed-by-user":
-      return "Giriş penceresi kapatıldı";
+      return tt("Giriş penceresi kapatıldı");
     case "auth/popup-blocked":
-      return "Popup engellendi. Tarayıcı ayarlarını kontrol edin";
+      return tt("Popup engellendi. Tarayıcı ayarlarını kontrol edin");
     case "auth/user-disabled":
       return fallback !== "Bir hata oluştu"
         ? fallback
-        : "Bu hesap yönetici tarafından kapatıldı";
+        : tt("Bu hesap yönetici tarafından kapatıldı");
     case "auth/operation-not-allowed":
-      return "Bu giriş yöntemi etkin değil";
+      return tt("Bu giriş yöntemi etkin değil");
     case "auth/unauthorized-domain":
-      return "Bu domain için giriş yetkilendirilmemiş";
+      return tt("Bu domain için giriş yetkilendirilmemiş");
     case "auth/expired-action-code":
-      return "Bağlantının süresi dolmuş. Yeni bir sıfırlama isteği gönder";
+      return tt("Bağlantının süresi dolmuş. Yeni bir sıfırlama isteği gönder");
     case "auth/invalid-action-code":
-      return "Bağlantı geçersiz veya daha önce kullanılmış";
+      return tt("Bağlantı geçersiz veya daha önce kullanılmış");
     case "auth/missing-email":
-      return "Email adresi gerekli";
+      return tt("Email adresi gerekli");
     default:
       return fallback;
   }
 };
 
-const extractNameFromEmail = (email: string) => email.split("@")[0] || "oyuncu";
+const extractNameFromEmail = (email: string) => email.split("@")[0] || tt("oyuncu");
 
 export function useFirebaseAuth() {
   const { $auth, $firestore } = useNuxtApp();
@@ -99,7 +99,7 @@ export function useFirebaseAuth() {
 
   function assertStrongPassword(password: string) {
     if (isStrongPassword(password)) return;
-    throw Object.assign(new Error("Şifre kuralları karşılamıyor"), { code: "auth/weak-password" });
+    throw Object.assign(new Error(tt("Şifre kuralları karşılamıyor")), { code: "auth/weak-password" });
   }
 
   async function assertNotBanned(uid: string, email?: string | null) {
@@ -108,7 +108,7 @@ export function useFirebaseAuth() {
     if (!banned) return;
     await signOut($auth);
     const err = new Error(
-      "Bu hesap yönetici tarafından kapatıldı. Giriş yapılamaz."
+      tt("Bu hesap yönetici tarafından kapatıldı. Giriş yapılamaz.")
     );
     (err as any).code = "auth/user-disabled";
     throw err;
@@ -156,7 +156,7 @@ export function useFirebaseAuth() {
     } catch (e: any) {
       error.value = firebaseErrorMessage(
         e?.code,
-        e?.message || "Giriş başarısız"
+        e?.message || tt("Giriş başarısız")
       );
       throw e;
     } finally {
@@ -178,7 +178,7 @@ export function useFirebaseAuth() {
 
       if (!registerTicket?.trim()) {
         const err = new Error(
-          "Kayıt için önce email doğrulaması gerekli."
+          tt("Kayıt için önce email doğrulaması gerekli.")
         );
         (err as any).code = "auth/missing-verification";
         throw err;
@@ -195,8 +195,8 @@ export function useFirebaseAuth() {
           e?.data?.data?.message ||
           e?.data?.message ||
           e?.message ||
-          "Email doğrulaması geçersiz.";
-        error.value = msg;
+          tt("Email doğrulaması geçersiz.");
+        error.value = ttServer(String(msg));
         throw e;
       }
 
@@ -205,7 +205,7 @@ export function useFirebaseAuth() {
         const emailBanned = await isPlayerBanned($firestore, "__none__", normalized);
         if (emailBanned) {
           const err = new Error(
-            "Bu email ile kayıt kapatıldı. Farklı bir email kullan."
+            tt("Bu email ile kayıt kapatıldı. Farklı bir email kullan.")
           );
           (err as any).code = "auth/user-disabled";
           throw err;
@@ -254,7 +254,7 @@ export function useFirebaseAuth() {
     pendingGoogle.value = true;
     try {
       if (!$auth) {
-        error.value = "Auth yüklenemedi. Sayfayı yenileyin.";
+        error.value = tt("Auth yüklenemedi. Sayfayı yenileyin.");
         throw new Error(error.value);
       }
 
@@ -310,7 +310,7 @@ export function useFirebaseAuth() {
     } catch (e: any) {
       error.value = firebaseErrorMessage(
         e?.code,
-        e?.message || "Google ile giriş başarısız"
+        e?.message || tt("Google ile giriş başarısız")
       );
       throw e;
     } finally {
@@ -351,7 +351,7 @@ export function useFirebaseAuth() {
       }
       error.value = firebaseErrorMessage(
         e?.code,
-        "Sıfırlama maili gönderilemedi"
+        tt("Sıfırlama maili gönderilemedi")
       );
       throw e;
     } finally {
@@ -373,7 +373,7 @@ export function useFirebaseAuth() {
     } catch (e: any) {
       error.value = firebaseErrorMessage(
         e?.code,
-        "Şifre güncellenemedi"
+        tt("Şifre güncellenemedi")
       );
       throw e;
     } finally {
@@ -398,7 +398,7 @@ export function useFirebaseAuth() {
       assertStrongPassword(newPassword);
       const u = $auth?.currentUser;
       if (!u || !u.email) {
-        const err = new Error("Oturum bulunamadı. Tekrar giriş yap.");
+        const err = new Error(tt("Oturum bulunamadı. Tekrar giriş yap."));
         (err as any).code = "auth/no-current-user";
         throw err;
       }
@@ -411,13 +411,13 @@ export function useFirebaseAuth() {
         code === "auth/wrong-password" ||
         code === "auth/invalid-credential"
       ) {
-        error.value = "Mevcut şifre hatalı";
+        error.value = tt("Mevcut şifre hatalı");
       } else if (code === "auth/requires-recent-login") {
-        error.value = "Güvenlik için çıkış yapıp tekrar giriş yap, sonra dene";
+        error.value = tt("Güvenlik için çıkış yapıp tekrar giriş yap, sonra dene");
       } else {
         error.value = firebaseErrorMessage(
           code,
-          e?.message || "Şifre güncellenemedi"
+          e?.message || tt("Şifre güncellenemedi")
         );
       }
       throw e;

@@ -10,9 +10,9 @@
 
       <div v-else-if="!list" class="top10-not-found">
         <v-icon icon="mdi-playlist-remove" size="64" color="grey-darken-1" />
-        <h1 class="text-h5 text-grey-lighten-1 default-title-letter mt-4">Liste bulunamadı</h1>
+        <h1 class="text-h5 text-grey-lighten-1 default-title-letter mt-4">{{ tt("Liste bulunamadı") }}</h1>
         <p class="text-caption text-grey-darken-1 default-title-letter mt-2">
-          Bu bağlantı geçersiz olabilir veya liste henüz paylaşılmamış.
+          {{ tt("Bu bağlantı geçersiz olabilir veya liste henüz paylaşılmamış.") }}
         </p>
         <v-btn
           color="green-accent-2"
@@ -20,7 +20,7 @@
           rounded="pill"
           class="text-black text-capitalize default-title-letter mt-4"
           prepend-icon="mdi-plus"
-          text="Kendi listeni oluştur"
+          :text="tt('Kendi listeni oluştur')"
           :ripple="false"
           to="/top-10"
         />
@@ -34,7 +34,7 @@
           </div>
           <h1 class="top10-hero-title default-title-letter">{{ list.title }}</h1>
           <p class="top10-hero-sub default-title-letter">
-            {{ list.username }} · {{ list.gameCount }} oyun
+            {{ list.username }} · {{ list.gameCount }} {{ tt("oyun") }}
           </p>
 
           <div class="top10-public-meta">
@@ -43,7 +43,7 @@
               variant="tonal"
               color="green-accent-2"
               prepend-icon="mdi-share-variant"
-              :text="`${list.gameCount} oyunluk liste`"
+              :text="tt(`{0} oyunluk liste`, [list.gameCount])"
             />
             <v-chip
               v-if="list.viewCount"
@@ -51,7 +51,7 @@
               variant="outlined"
               color="grey-lighten-1"
               prepend-icon="mdi-eye-outline"
-              :text="`${list.viewCount} görüntülenme`"
+              :text="tt(`{0} görüntülenme`, [list.viewCount])"
             />
           </div>
 
@@ -62,7 +62,7 @@
               rounded="pill"
               class="text-black text-capitalize default-title-letter"
               prepend-icon="mdi-link-variant"
-              text="Linki kopyala"
+              :text="tt('Linki kopyala')"
               :ripple="false"
               @click="copyLink"
             />
@@ -72,7 +72,7 @@
               rounded="pill"
               class="text-capitalize default-title-letter"
               prepend-icon="mdi-plus"
-              text="Sen de yap"
+              :text="tt('Sen de yap')"
               :ripple="false"
               to="/top-10"
             />
@@ -82,7 +82,7 @@
               rounded="pill"
               class="text-capitalize default-title-letter"
               prepend-icon="mdi-twitter"
-              text="X'te paylaş"
+              :text="tt('X\'te paylaş')"
               :ripple="false"
               :href="twitterShareUrl"
               target="_blank"
@@ -91,7 +91,7 @@
           </div>
 
           <v-snackbar v-model="snackbar" color="green-accent-2" :timeout="2500">
-            <span class="text-black default-title-letter">Link kopyalandı!</span>
+            <span class="text-black default-title-letter">{{ tt("Link kopyalandı!") }}</span>
           </v-snackbar>
         </header>
 
@@ -138,8 +138,8 @@ watch(
   (value) => {
     if (!value) {
       setPageSeo({
-        title: "Top 9 Listesi | npmrungame",
-        description: "npmrungame Top 9 oyun listesi.",
+        title: tt("Top 9 Listesi | npmrungame"),
+        description: tt("npmrungame Top 9 oyun listesi."),
         path: `/top-10/${slug.value}`,
         image: DEFAULT_OG_IMAGE,
       });
@@ -156,10 +156,10 @@ watch(
       DEFAULT_OG_IMAGE;
     setPageSeo({
       title: `${value.title} | npmrungame Top 9`,
-      description: `${value.username} listesi: ${names} ve daha fazlası. Kendi Top 9'unu oluştur.`,
+      description: tt(`{0} listesi: {1} ve daha fazlası. Kendi Top 9'unu oluştur.`, [value.username, names]),
       path: `/top-10/${slug.value}`,
       image: String(cover),
-      imageAlt: `${value.title} — Top 9 oyun listesi`,
+      imageAlt: tt(`{0} — Top 9 oyun listesi`, [value.title]),
     });
   },
   { immediate: true }
@@ -170,7 +170,7 @@ const shareUrl = computed(() => buildPageUrl(`/top-10/${slug.value}`));
 const twitterShareUrl = computed(() => {
   if (!list.value) return "#";
   const text = encodeURIComponent(
-    `${list.value.username} · Top 9 oyun listesi 🎮\n${list.value.title}`
+    tt(`{0} · Top 9 oyun listesi 🎮\n{1}`, [list.value.username, list.value.title])
   );
   const url = encodeURIComponent(shareUrl.value);
   return `https://twitter.com/intent/tweet?text=${text}&url=${url}`;
@@ -181,7 +181,7 @@ const copyLink = async () => {
     await navigator.clipboard.writeText(shareUrl.value);
     snackbar.value = true;
   } catch {
-    window.prompt("Linki kopyala:", shareUrl.value);
+    window.prompt(tt("Linki kopyala:"), shareUrl.value);
   }
 };
 

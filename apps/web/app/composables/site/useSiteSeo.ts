@@ -27,13 +27,16 @@ export const applySiteSeo = (options: SiteSeoOptions) => {
       ? "noindex, nofollow"
       : "index, follow, max-image-preview:large, max-snippet:-1");
 
+  const title = tt(options.title);
+  const description = options.description && tt(options.description);
+
   useSeoMeta({
-    title: options.title,
-    description: options.description,
+    title,
+    description,
     robots,
 
-    ogTitle: options.title,
-    ogDescription: options.description,
+    ogTitle: title,
+    ogDescription: description,
     ogType: options.type ?? "website",
     ogUrl: pageUrl,
     ogImage: image,
@@ -42,16 +45,15 @@ export const applySiteSeo = (options: SiteSeoOptions) => {
     ogImageHeight: OG_IMAGE_HEIGHT,
     ogImageAlt: imageAlt,
     ogSiteName: SITE_NAME,
-    ogLocale: "tr_TR",
+    ogLocale: isEnglish() ? "en_US" : "tr_TR",
 
     twitterCard: "summary_large_image",
-    twitterTitle: options.title,
-    twitterDescription: options.description,
+    twitterTitle: title,
+    twitterDescription: description,
     twitterImage: image,
   });
 
   useHead({
-    htmlAttrs: { lang: "tr" },
     link: [{ rel: "canonical", href: pageUrl }],
   });
 };
@@ -60,6 +62,8 @@ export const applySiteSeo = (options: SiteSeoOptions) => {
 export const useSiteSeo = () => {
   const route = useRoute();
   const override = useState<SiteSeoOptions | null>(overrideStateKey, () => null);
+
+  useHead({ htmlAttrs: { lang: useState<string>(LOCALE_STATE) } });
 
   const applyForCurrentRoute = () => {
     const staticSeo = resolveStaticRouteSeo(route.path);
@@ -77,6 +81,8 @@ export const useSiteSeo = () => {
       applyForCurrentRoute();
     }
   );
+
+  watch(useState(LOCALE_STATE), applyForCurrentRoute);
 
   watch(override, () => applyForCurrentRoute(), { deep: true });
 

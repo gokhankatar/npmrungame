@@ -30,7 +30,7 @@ export const useUpcomingGames = () => {
         ...(d.data() as Omit<UpcomingGame, "firestoreId">),
       }));
     } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : "Veri yüklenemedi";
+      const message = e instanceof Error ? e.message : tt("Veri yüklenemedi");
       error.value = message;
       console.error("Upcoming games:", e);
       games.value = [];

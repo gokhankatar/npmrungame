@@ -9,22 +9,20 @@
       <header class="contact-hero">
         <div class="contact-hero-badge default-title-letter">
           <v-icon icon="mdi-email-fast-outline" size="16" color="#69f0ae" />
-          <span>İletişim</span>
+          <span>{{ tt("İletişim") }}</span>
         </div>
-        <h1 class="contact-hero-title default-title-letter">Bize Ulaş</h1>
+        <h1 class="contact-hero-title default-title-letter">{{ tt("Bize Ulaş") }}</h1>
         <p class="contact-hero-sub default-title-letter">
-          Yorum, öneri, işbirliği veya sadece merhaba demek için formu doldur —
-          en kısa sürede dönüş yaparım.
+          {{ tt("Yorum, öneri, işbirliği veya sadece merhaba demek için formu doldur — en kısa sürede dönüş yaparım.") }}
         </p>
       </header>
 
       <div class="contact-layout">
         <aside class="contact-info">
           <div class="contact-info-card">
-            <h2 class="contact-info-title default-title-letter">Nasıl ulaşabilirsin?</h2>
+            <h2 class="contact-info-title default-title-letter">{{ tt("Nasıl ulaşabilirsin?") }}</h2>
             <p class="contact-info-desc default-title-letter">
-              Formu doldurman en hızlı yol. Alternatif olarak sosyal medya
-              hesaplarından da yazabilirsin.
+              {{ tt("Formu doldurman en hızlı yol. Alternatif olarak sosyal medya hesaplarından da yazabilirsin.") }}
             </p>
 
             <div class="contact-info-list">
@@ -33,9 +31,9 @@
                   <v-icon icon="mdi-clock-outline" size="18" color="#69f0ae" />
                 </div>
                 <div>
-                  <p class="contact-info-item-label default-title-letter">Yanıt süresi</p>
+                  <p class="contact-info-item-label default-title-letter">{{ tt("Yanıt süresi") }}</p>
                   <p class="contact-info-item-value default-title-letter">
-                    Genelde 24–48 saat içinde
+                    {{ tt("Genelde 24–48 saat içinde") }}
                   </p>
                 </div>
               </div>
@@ -45,9 +43,9 @@
                   <v-icon icon="mdi-handshake-outline" size="18" color="#69f0ae" />
                 </div>
                 <div>
-                  <p class="contact-info-item-label default-title-letter">İşbirliği</p>
+                  <p class="contact-info-item-label default-title-letter">{{ tt("İşbirliği") }}</p>
                   <p class="contact-info-item-value default-title-letter">
-                    Sponsorluk, PR ve oyun incelemeleri
+                    {{ tt("Sponsorluk, PR ve oyun incelemeleri") }}
                   </p>
                 </div>
               </div>
@@ -57,16 +55,16 @@
                   <v-icon icon="mdi-gamepad-variant-outline" size="18" color="#69f0ae" />
                 </div>
                 <div>
-                  <p class="contact-info-item-label default-title-letter">Oyun önerisi</p>
+                  <p class="contact-info-item-label default-title-letter">{{ tt("Oyun önerisi") }}</p>
                   <p class="contact-info-item-value default-title-letter">
-                    Radar listeme eklemek için de yazabilirsin
+                    {{ tt("Radar listeme eklemek için de yazabilirsin") }}
                   </p>
                 </div>
               </div>
             </div>
 
             <div class="contact-social-section">
-              <p class="contact-info-item-label default-title-letter">Sosyal medya</p>
+              <p class="contact-info-item-label default-title-letter">{{ tt("Sosyal medya") }}</p>
               <div class="contact-social-row">
                 <v-btn
                   v-for="link in socialLinks"
@@ -89,9 +87,9 @@
         </aside>
 
         <div class="contact-form-card">
-          <h2 class="contact-form-heading default-title-letter">Mesaj gönder</h2>
+          <h2 class="contact-form-heading default-title-letter">{{ tt("Mesaj gönder") }}</h2>
           <p class="contact-form-sub default-title-letter">
-            Tüm alanları doldur; mesajın doğrudan bana ulaşsın.
+            {{ tt("Tüm alanları doldur; mesajın doğrudan bana ulaşsın.") }}
           </p>
 
           <v-form ref="contactForm" @submit.prevent="handleForm">
@@ -99,7 +97,7 @@
               <v-text-field
                 v-model="formModels.name"
                 :rules="rules.name"
-                label="Adın"
+                :label="tt('Adın')"
                 variant="solo-filled"
                 flat
                 prepend-inner-icon="mdi-account-outline"
@@ -108,7 +106,7 @@
                 bg-color="rgba(255, 255, 255, 0.06)"
                 color="green-accent-2"
                 class="contact-field default-title-letter"
-                placeholder="Adını ve soyadını yaz"
+                :placeholder="tt('Adını ve soyadını yaz')"
                 clearable
                 hide-details="auto"
               />
@@ -116,7 +114,7 @@
               <v-text-field
                 v-model="formModels.email"
                 :rules="rules.email"
-                label="E-posta"
+                :label="tt('E-posta')"
                 type="email"
                 variant="solo-filled"
                 flat
@@ -134,7 +132,7 @@
               <v-textarea
                 v-model="formModels.msg"
                 :rules="rules.msg"
-                label="Mesajın"
+                :label="tt('Mesajın')"
                 variant="solo-filled"
                 flat
                 prepend-inner-icon="mdi-message-text-outline"
@@ -143,7 +141,7 @@
                 bg-color="rgba(255, 255, 255, 0.06)"
                 color="green-accent-2"
                 class="contact-field default-title-letter"
-                placeholder="Ne söylemek istediğini buraya yaz..."
+                :placeholder="tt('Ne söylemek istediğini buraya yaz...')"
                 rows="4"
                 counter
                 maxlength="500"
@@ -156,7 +154,7 @@
             <div class="contact-form-actions">
               <v-btn
                 type="submit"
-                text="Gönder"
+                :text="tt('Gönder')"
                 :loading="isLoadingFormSubmit"
                 variant="elevated"
                 color="green-accent-2"
@@ -237,17 +235,17 @@ const formModels = ref({
 
 const rules = ref({
   name: [
-    (v: string) => !!v || "Adın gerekli",
-    (v: string) => (v && v.length >= 3) || "Adın en az 3 karakter olmalı",
+    (v: string) => !!v || tt("Adın gerekli"),
+    (v: string) => (v && v.length >= 3) || tt("Adın en az 3 karakter olmalı"),
   ],
   email: [
-    (v: string) => !!v || "E-posta gerekli",
+    (v: string) => !!v || tt("E-posta gerekli"),
     (v: string) =>
-      (v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) || "Geçerli bir e-posta gir",
+      (v && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) || tt("Geçerli bir e-posta gir"),
   ],
   msg: [
-    (v: string) => !!v || "Mesaj gerekli",
-    (v: string) => (v && v.length >= 10) || "Mesaj en az 10 karakter olmalı",
+    (v: string) => !!v || tt("Mesaj gerekli"),
+    (v: string) => (v && v.length >= 10) || tt("Mesaj en az 10 karakter olmalı"),
   ],
 });
 
@@ -310,7 +308,7 @@ const handleForm = async () => {
     showFeedbackMessage(
       formModels.value?.name,
       "success",
-      "Mesajın başarıyla iletildi. En kısa sürede dönüş yapacağım 🙌",
+      tt("Mesajın başarıyla iletildi. En kısa sürede dönüş yapacağım 🙌"),
       3500
     );
 
@@ -319,7 +317,7 @@ const handleForm = async () => {
     showFeedbackMessage(
       formModels.value?.name,
       "error",
-      "Bir hata oluştu. Lütfen biraz sonra tekrar dene.",
+      tt("Bir hata oluştu. Lütfen biraz sonra tekrar dene."),
       3500
     );
     console.error(error.message);

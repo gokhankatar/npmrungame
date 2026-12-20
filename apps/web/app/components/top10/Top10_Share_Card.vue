@@ -104,7 +104,7 @@
           <v-icon icon="mdi-plus" size="22" color="rgba(255,255,255,0.2)" />
         </div>
         <p class="top10-share-card__name top10-share-card__name--empty default-title-letter">
-          Boş slot
+          {{ tt("Boş slot") }}
         </p>
       </article>
     </div>
@@ -134,7 +134,7 @@
           <p class="top10-share-card__list-meta default-title-letter">
             <span v-if="game.released">{{ game.released.slice(0, 4) }}</span>
             <span v-if="game.metacritic" class="top10-share-card__list-mc">
-              Metacritic puanı {{ game.metacritic }}
+              {{ tt("Metacritic puanı") }} {{ game.metacritic }}
             </span>
           </p>
         </div>
@@ -150,7 +150,7 @@
           <v-icon icon="mdi-plus" size="18" color="rgba(255,255,255,0.2)" />
         </div>
         <p class="top10-share-card__list-name top10-share-card__list-name--empty default-title-letter">
-          Oyun seç
+          {{ tt("Oyun seç") }}
         </p>
       </li>
     </ol>

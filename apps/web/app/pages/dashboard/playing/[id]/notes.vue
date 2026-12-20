@@ -72,8 +72,8 @@ const draftStartSeconds = computed(() => {
 useSeoMeta({
   title: computed(() =>
     game.value?.name
-      ? `${game.value.name} · Platin Defter | npmrungame`
-      : "Platin Defter | npmrungame"
+      ? tt(`{0} · Platin Defter | npmrungame`, [game.value.name])
+      : tt("Platin Defter | npmrungame")
   ),
   robots: "noindex, nofollow",
 });
@@ -154,7 +154,7 @@ const loadGame = async () => {
   }
 };
 
-const saveNotes = async (okMsg = "Firestore’a kaydedildi.") => {
+const saveNotes = async (okMsg = tt("Firestore’a kaydedildi.")) => {
   if (!_store.user?.uid || !$firestore || !game.value?.firestoreId) return false;
 
   try {
@@ -179,7 +179,7 @@ const saveNotes = async (okMsg = "Firestore’a kaydedildi.") => {
   } catch (e) {
     console.error("Save play notes:", e);
     saveOk.value = false;
-    saveMsg.value = "Kayıt sırasında hata oluştu.";
+    saveMsg.value = tt("Kayıt sırasında hata oluştu.");
     return false;
   } finally {
     isSaving.value = false;
@@ -216,7 +216,7 @@ const addNote = async () => {
 
   localNotes.value = [note, ...localNotes.value];
 
-  const ok = await saveNotes("Not eklendi ve kaydedildi.");
+  const ok = await saveNotes(tt("Not eklendi ve kaydedildi."));
   if (ok) closeAddDialog();
 };
 
@@ -238,7 +238,7 @@ const toggleDone = async (id: string) => {
   localNotes.value = localNotes.value.map((n) =>
     n.id === id ? { ...n, done: !n.done } : n
   );
-  await saveNotes("Durum kaydedildi.");
+  await saveNotes(tt("Durum kaydedildi."));
 };
 
 const removeNote = async (id: string) => {
@@ -258,7 +258,7 @@ watch(gameId, loadGame, { immediate: true });
           color="grey-lighten-1"
           class="text-capitalize default-title-letter"
           prepend-icon="mdi-arrow-left"
-          text="Şu an oynadıklarım"
+          :text="tt('Şu an oynadıklarım')"
           :ripple="false"
           to="/dashboard/playing"
         />
@@ -270,16 +270,16 @@ watch(gameId, loadGame, { immediate: true });
 
       <div v-else-if="notFound" class="play-notes-page__empty">
         <v-icon icon="mdi-gamepad-off" size="48" color="grey" />
-        <h1 class="default-title-letter text-h6 mt-3">Oyun bulunamadı</h1>
+        <h1 class="default-title-letter text-h6 mt-3">{{ tt("Oyun bulunamadı") }}</h1>
         <p class="text-caption text-grey-darken-1 default-title-letter">
-          Bu oyun listende yok veya silinmiş olabilir.
+          {{ tt("Bu oyun listende yok veya silinmiş olabilir.") }}
         </p>
         <v-btn
           color="light-blue-accent-2"
           variant="flat"
           rounded="pill"
           class="text-black text-capitalize mt-4"
-          text="Listeye dön"
+          :text="tt('Listeye dön')"
           :ripple="false"
           to="/dashboard/playing"
         />
@@ -296,13 +296,13 @@ watch(gameId, loadGame, { immediate: true });
           <div class="play-notes-hero__copy min-w-0">
             <p class="play-notes-hero__eyebrow default-title-letter mb-1">
               <v-icon icon="mdi-book-open-page-variant-outline" size="14" class="mr-1" />
-              Platin Defter
+              {{ tt("Platin Defter") }}
             </p>
             <h1 class="play-notes-hero__title default-title-letter">
               {{ game.name }}
             </h1>
             <p class="play-notes-hero__sub default-title-letter mb-0">
-              Platine giden yol: notlar, todo’lar ve YouTube rehberleri.
+              {{ tt("Platine giden yol: notlar, todo’lar ve YouTube rehberleri.") }}
             </p>
           </div>
           <v-btn
@@ -312,7 +312,7 @@ watch(gameId, loadGame, { immediate: true });
             rounded="pill"
             class="text-black text-capitalize default-title-letter play-notes-hero__add"
             prepend-icon="mdi-plus"
-            text="Not ekle"
+            :text="tt('Not ekle')"
             :ripple="false"
             @click="openAddDialog"
           />
@@ -337,7 +337,7 @@ watch(gameId, loadGame, { immediate: true });
             color="light-blue-accent-2"
             class="mr-1"
           />
-          Kaydediliyor…
+          {{ tt("Kaydediliyor…") }}
         </span>
 
         <!-- Empty: col-12 empty card → Not ekle -->
@@ -351,13 +351,13 @@ watch(gameId, loadGame, { immediate: true });
               <span class="notes-empty-card__icon">
                 <v-icon icon="mdi-notebook-plus-outline" size="36" color="#40c4ff" />
               </span>
-              <span class="notes-empty-card__title">Defter boş</span>
+              <span class="notes-empty-card__title">{{ tt("Defter boş") }}</span>
               <span class="notes-empty-card__sub">
-                Quest, boss, sandık… ilk notunu ekle. İstersen YouTube rehberi de bağla.
+                {{ tt("Quest, boss, sandık… ilk notunu ekle. İstersen YouTube rehberi de bağla.") }}
               </span>
               <span class="notes-empty-card__cta">
                 <v-icon icon="mdi-plus" size="18" />
-                Not ekle
+                {{ tt("Not ekle") }}
               </span>
             </button>
           </v-col>
@@ -382,8 +382,8 @@ watch(gameId, loadGame, { immediate: true });
                 class="note-card__cover"
                 :title="
                   noteStart(note)
-                    ? `${formatTimestampLabel(noteStart(note))}’den aç`
-                    : 'Videoyu aç'
+                    ? tt(`{0}’den aç`, [formatTimestampLabel(noteStart(note))])
+                    : tt('Videoyu aç')
                 "
               >
                 <img :src="noteThumb(note)" alt="" class="note-card__cover-img" />
@@ -415,13 +415,13 @@ watch(gameId, loadGame, { immediate: true });
                       :icon="note.done ? 'mdi-check-circle' : 'mdi-circle-outline'"
                       size="12"
                     />
-                    {{ note.done ? "Tamamlandı" : "Yapılacak" }}
+                    {{ note.done ? tt("Tamamlandı") : tt("Yapılacak") }}
                   </span>
                   <div class="note-card__actions">
                     <button
                       type="button"
                       class="note-card__action"
-                      :title="note.done ? 'Yapılacak yap' : 'Tamamlandı işaretle'"
+                      :title="note.done ? tt('Yapılacak yap') : tt('Tamamlandı işaretle')"
                       @click="toggleDone(note.id)"
                     >
                       <v-icon
@@ -437,7 +437,7 @@ watch(gameId, loadGame, { immediate: true });
                     <button
                       type="button"
                       class="note-card__action note-card__action--danger"
-                      title="Sil"
+                      :title="tt('Sil')"
                       @click="removeNote(note.id)"
                     >
                       <v-icon icon="mdi-delete-outline" size="18" color="error" />
@@ -458,9 +458,9 @@ watch(gameId, loadGame, { immediate: true });
                 >
                   <v-icon icon="mdi-youtube" size="15" color="red" />
                   <template v-if="noteStart(note)">
-                    {{ formatTimestampLabel(noteStart(note)) }}’den aç
+                    {{ tt(`{0}’den aç`, [formatTimestampLabel(noteStart(note))]) }}
                   </template>
-                  <template v-else>Videoyu aç</template>
+                  <template v-else>{{ tt("Videoyu aç") }}</template>
                 </a>
               </div>
             </article>
@@ -481,10 +481,10 @@ watch(gameId, loadGame, { immediate: true });
         <div class="add-note-dialog__head">
           <div>
             <p class="add-note-dialog__eyebrow default-title-letter mb-1">
-              Yeni not
+              {{ tt("Yeni not") }}
             </p>
             <h2 class="add-note-dialog__title default-title-letter mb-0">
-              Not ekle
+              {{ tt("Not ekle") }}
             </h2>
           </div>
           <v-btn
@@ -499,8 +499,8 @@ watch(gameId, loadGame, { immediate: true });
         <div class="add-note-dialog__body">
           <v-textarea
             v-model="draftText"
-            label="Not / todo"
-            placeholder="Örn: Kuzey bataklıkta şu sandığı al, sonra boss’a gir"
+            :label="tt('Not / todo')"
+            :placeholder="tt('Örn: Kuzey bataklıkta şu sandığı al, sonra boss’a gir')"
             variant="outlined"
             rounded="lg"
             rows="3"
@@ -513,7 +513,7 @@ watch(gameId, loadGame, { immediate: true });
           />
           <v-text-field
             v-model="draftYoutube"
-            label="YouTube linki (opsiyonel)"
+            :label="tt('YouTube linki (opsiyonel)')"
             placeholder="https://youtu.be/… veya youtube.com/watch?v=…"
             variant="outlined"
             rounded="lg"
@@ -525,7 +525,7 @@ watch(gameId, loadGame, { immediate: true });
             density="compact"
             :error="youtubeError"
             :error-messages="
-              youtubeError ? 'Geçerli bir YouTube linki gir' : undefined
+              youtubeError ? tt('Geçerli bir YouTube linki gir') : undefined
             "
           />
 
@@ -548,7 +548,7 @@ watch(gameId, loadGame, { immediate: true });
                 @click="openTimestamp"
               >
                 <v-icon icon="mdi-clock-plus-outline" size="16" />
-                Zaman ekle
+                {{ tt("Zaman ekle") }}
               </button>
 
               <div v-else class="play-notes-yt__time-row">
@@ -556,7 +556,7 @@ watch(gameId, loadGame, { immediate: true });
                   v-model.number="draftMinutes"
                   type="number"
                   min="0"
-                  label="Dk"
+                  :label="tt('Dk')"
                   variant="outlined"
                   rounded="lg"
                   color="light-blue-accent-2"
@@ -570,7 +570,7 @@ watch(gameId, loadGame, { immediate: true });
                   type="number"
                   min="0"
                   max="59"
-                  label="Sn"
+                  :label="tt('Sn')"
                   variant="outlined"
                   rounded="lg"
                   color="light-blue-accent-2"
@@ -581,7 +581,7 @@ watch(gameId, loadGame, { immediate: true });
                 <button
                   type="button"
                   class="play-notes-yt__clear"
-                  title="Zamanı kaldır"
+                  :title="tt('Zamanı kaldır')"
                   @click="clearTimestamp"
                 >
                   <v-icon icon="mdi-close" size="16" />
@@ -595,7 +595,7 @@ watch(gameId, loadGame, { immediate: true });
           <v-btn
             variant="text"
             class="text-capitalize default-title-letter"
-            text="Vazgeç"
+            :text="tt('Vazgeç')"
             :ripple="false"
             @click="closeAddDialog"
           />
@@ -605,7 +605,7 @@ watch(gameId, loadGame, { immediate: true });
             rounded="pill"
             class="text-black text-capitalize default-title-letter"
             prepend-icon="mdi-plus"
-            text="Ekle ve kaydet"
+            :text="tt('Ekle ve kaydet')"
             :disabled="!canAdd"
             :loading="isSaving"
             :ripple="false"

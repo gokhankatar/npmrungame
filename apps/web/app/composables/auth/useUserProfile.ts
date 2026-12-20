@@ -49,9 +49,9 @@ export function useUserProfile() {
 
   const displayName = computed(() => {
     const u = user.value;
-    if (!u) return "oyuncu";
+    if (!u) return tt("oyuncu");
     const full = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-    return full || u.username || u.displayName || u.email || "oyuncu";
+    return full || u.username || u.displayName || u.email || tt("oyuncu");
   });
 
   const avatarSrc = computed(() => {
@@ -77,7 +77,7 @@ export function useUserProfile() {
 
   async function patchProfile(patch: UserProfilePatch) {
     const uid = user.value?.uid;
-    if (!uid || !$firestore) throw new Error("Oturum bulunamadı");
+    if (!uid || !$firestore) throw new Error(tt("Oturum bulunamadı"));
 
     error.value = "";
     saving.value = true;
@@ -165,7 +165,7 @@ export function useUserProfile() {
       _store.setUser(nextUser);
       return true;
     } catch (e: any) {
-      error.value = e?.message || "Profil güncellenemedi";
+      error.value = e?.message || tt("Profil güncellenemedi");
       throw e;
     } finally {
       saving.value = false;
@@ -174,14 +174,14 @@ export function useUserProfile() {
 
   async function uploadAvatar(file: File) {
     const uid = user.value?.uid;
-    if (!uid) throw new Error("Oturum bulunamadı");
-    if (!$supabase) throw new Error("Depolama hazır değil");
+    if (!uid) throw new Error(tt("Oturum bulunamadı"));
+    if (!$supabase) throw new Error(tt("Depolama hazır değil"));
 
     if (!ALLOWED_TYPES.includes(file.type)) {
-      throw new Error("Sadece JPG, PNG, WEBP veya GIF yükleyebilirsin");
+      throw new Error(tt("Sadece JPG, PNG, WEBP veya GIF yükleyebilirsin"));
     }
     if (file.size > MAX_AVATAR_BYTES) {
-      throw new Error("Görsel en fazla 3 MB olabilir");
+      throw new Error(tt("Görsel en fazla 3 MB olabilir"));
     }
 
     error.value = "";
@@ -200,12 +200,12 @@ export function useUserProfile() {
         .from(AVATAR_BUCKET)
         .getPublicUrl(path);
 
-      if (!urlData?.publicUrl) throw new Error("Avatar URL alınamadı");
+      if (!urlData?.publicUrl) throw new Error(tt("Avatar URL alınamadı"));
 
       await patchProfile({ avatarUrl: urlData.publicUrl });
       return urlData.publicUrl;
     } catch (e: any) {
-      error.value = e?.message || "Avatar yüklenemedi";
+      error.value = e?.message || tt("Avatar yüklenemedi");
       throw e;
     } finally {
       uploading.value = false;

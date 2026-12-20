@@ -173,7 +173,7 @@ const yearParts = (item: any) => {
   }
   return {
     day: String(d.getDate()).padStart(2, "0"),
-    month: d.toLocaleDateString("tr-TR", { month: "short" }).toUpperCase(),
+    month: d.toLocaleDateString(dateLocale(), { month: "short" }).toUpperCase(),
     year: String(d.getFullYear()),
   };
 };

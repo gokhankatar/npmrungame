@@ -23,33 +23,33 @@ onUnmounted(() => {
 const features = [
   {
     icon: "mdi-gamepad-variant-outline",
-    title: "Oyun listeleri",
-    text: "Oynadığın, bitirdiğin ve sıradaki oyunları tek panelde tut.",
+    title: tt("Oyun listeleri"),
+    text: tt("Oynadığın, bitirdiğin ve sıradaki oyunları tek panelde tut."),
   },
   {
     icon: "mdi-trophy-outline",
-    title: "Başarımlar & süre",
-    text: "Kaç saat oynadığını ve başarımlarını platformlar arasında gör.",
+    title: tt("Başarımlar & süre"),
+    text: tt("Kaç saat oynadığını ve başarımlarını platformlar arasında gör."),
   },
   {
     icon: "mdi-card-account-details-outline",
-    title: "Oyuncu kartı",
-    text: "Seviyeni ve istatistiklerini kartında topla, paylaş.",
+    title: tt("Oyuncu kartı"),
+    text: tt("Seviyeni ve istatistiklerini kartında topla, paylaş."),
   },
   {
     icon: "mdi-compare-horizontal",
-    title: "Oyuncularla kıyasla",
-    text: "Keşfet’te diğer oyuncuları bul, arkadaş ekle, kendini kıyasla.",
+    title: tt("Oyuncularla kıyasla"),
+    text: tt("Keşfet’te diğer oyuncuları bul, arkadaş ekle, kendini kıyasla."),
   },
   {
     icon: "mdi-steam",
     title: "Steam hub",
-    text: "Kütüphane, başarımlar ve yıllık özet — Steam bağlayınca.",
+    text: tt("Kütüphane, başarımlar ve yıllık özet — Steam bağlayınca."),
   },
   {
     icon: "mdi-view-grid-outline",
     title: "Top 9",
-    text: "En sevdiğin 9 oyunu seç, görsel üret ve paylaş.",
+    text: tt("En sevdiğin 9 oyunu seç, görsel üret ve paylaş."),
   },
 ] as const;
 </script>
@@ -62,7 +62,7 @@ const features = [
     </div>
 
     <header class="about__nav">
-      <NuxtLink to="/" class="about__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="about__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -76,18 +76,18 @@ const features = [
         class="about__menu-btn"
         :aria-expanded="navOpen"
         aria-controls="about-nav-panel"
-        :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+        :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
         @click="navOpen = !navOpen"
       >
         <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
       </button>
-      <nav class="about__nav-links about__nav-links--desktop" aria-label="Ana menü">
-        <NuxtLink to="/rehber">Rehber</NuxtLink>
-        <NuxtLink to="/iletisim">İletişim</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
+      <nav class="about__nav-links about__nav-links--desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/rehber">{{ tt("Rehber") }}</NuxtLink>
+        <NuxtLink to="/iletisim">{{ tt("İletişim") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink to="/basla" class="about__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
     </header>
@@ -98,7 +98,7 @@ const features = [
       class="about__nav-sheet"
       role="dialog"
       aria-modal="true"
-      aria-label="Menü"
+      :aria-label="tt('Menü')"
     >
       <div class="about__nav-sheet__head">
         <NuxtLink to="/" class="about__brand" @click="closeNav">
@@ -113,19 +113,19 @@ const features = [
         <button
           type="button"
           class="about__menu-btn"
-          aria-label="Menüyü kapat"
+          :aria-label="tt('Menüyü kapat')"
           @click="closeNav"
         >
           <v-icon icon="mdi-close" size="22" />
         </button>
       </div>
-      <nav class="about__nav-sheet__links" aria-label="Mobil menü">
-        <NuxtLink to="/rehber" @click="closeNav">Rehber</NuxtLink>
-        <NuxtLink to="/iletisim" @click="closeNav">İletişim</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
+      <nav class="about__nav-sheet__links" :aria-label="tt('Mobil menü')">
+        <NuxtLink to="/rehber" @click="closeNav">{{ tt("Rehber") }}</NuxtLink>
+        <NuxtLink to="/iletisim" @click="closeNav">{{ tt("İletişim") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink to="/basla" class="about__cta-sm" @click="closeNav">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
       <div class="about__nav-sheet__prefs">
@@ -136,18 +136,15 @@ const features = [
     <main class="about__main">
       <section class="about__hero">
         <div class="about__hero-copy">
-          <p class="about__eyebrow">Hakkımızda</p>
-          <h1>npmrungame nedir?</h1>
+          <p class="about__eyebrow">{{ tt("Hakkımızda") }}</p>
+          <h1>{{ tt("npmrungame nedir?") }}</h1>
           <p class="about__lead">
-            npmrungame bir oyun takip uygulaması. Tüm platformlardaki
-            oyunlarını, başarımlarını ve oynama sürelerini tek panelde toplar;
-            kaç saat oynadığını ve hangi seviyede olduğunu gösterir. Oyuncu
-            kartını paylaşabilir, diğer oyuncularla kıyaslayabilirsin.
+            {{ tt("npmrungame bir oyun takip uygulaması. Tüm platformlardaki oyunlarını, başarımlarını ve oynama sürelerini tek panelde toplar; kaç saat oynadığını ve hangi seviyede olduğunu gösterir. Oyuncu kartını paylaşabilir, diğer oyuncularla kıyaslayabilirsin.") }}
           </p>
           <div class="about__actions">
             <NuxtLink to="/basla" class="about__btn">
               <span class="about__btn-glow" aria-hidden="true" />
-              <span>Başla</span>
+              <span>{{ tt("Başla") }}</span>
               <v-icon icon="mdi-arrow-right" size="20" />
             </NuxtLink>
             <a
@@ -171,16 +168,15 @@ const features = [
           />
           <div class="about__portrait-meta">
             <strong>npmrungame</strong>
-            <span>Oyun takip uygulaması</span>
+            <span>{{ tt("Oyun takip uygulaması") }}</span>
           </div>
         </aside>
       </section>
 
       <section class="about__section" aria-labelledby="about-feat">
-        <h2 id="about-feat">Ne yapabilirsin?</h2>
+        <h2 id="about-feat">{{ tt("Ne yapabilirsin?") }}</h2>
         <p class="about__section-lead">
-          Oyunların, başarımların ve oynama sürelerin tek yerde — dağınık
-          notlara gerek yok.
+          {{ tt("Oyunların, başarımların ve oynama sürelerin tek yerde — dağınık notlara gerek yok.") }}
         </p>
         <div class="about__grid">
           <article v-for="f in features" :key="f.title" class="about__feat">
@@ -194,24 +190,24 @@ const features = [
       </section>
 
       <section class="about__section" aria-labelledby="about-links">
-        <h2 id="about-links">Hızlı bağlantılar</h2>
+        <h2 id="about-links">{{ tt("Hızlı bağlantılar") }}</h2>
         <ul class="about__sitelinks">
           <li>
             <NuxtLink to="/en-cok-oynananlar">
-              <span class="about__sl-name">En çok oynananlar</span>
-              <span class="about__sl-desc">Kim hangi oyunda kaç saat geçirdi</span>
+              <span class="about__sl-name">{{ tt("En çok oynananlar") }}</span>
+              <span class="about__sl-desc">{{ tt("Kim hangi oyunda kaç saat geçirdi") }}</span>
             </NuxtLink>
           </li>
           <li>
             <NuxtLink to="/top-9">
               <span class="about__sl-name">Top 9</span>
-              <span class="about__sl-desc">3×3 listen nasıl çalışır</span>
+              <span class="about__sl-desc">{{ tt("3×3 listen nasıl çalışır") }}</span>
             </NuxtLink>
           </li>
           <li>
             <NuxtLink to="/">
-              <span class="about__sl-name">Anasayfa</span>
-              <span class="about__sl-desc">Tanıtım ve panele giriş</span>
+              <span class="about__sl-name">{{ tt("Anasayfa") }}</span>
+              <span class="about__sl-desc">{{ tt("Tanıtım ve panele giriş") }}</span>
             </NuxtLink>
           </li>
           <li>
@@ -221,7 +217,7 @@ const features = [
               rel="noopener noreferrer"
             >
               <span class="about__sl-name">YouTube</span>
-              <span class="about__sl-desc">En yeni AAA oyun içerikleri</span>
+              <span class="about__sl-desc">{{ tt("En yeni AAA oyun içerikleri") }}</span>
             </a>
           </li>
         </ul>

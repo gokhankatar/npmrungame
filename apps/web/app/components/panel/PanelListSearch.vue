@@ -19,8 +19,8 @@ withDefaults(
     <input
       v-model="model"
       type="search"
-      :placeholder="placeholder"
-      :aria-label="ariaLabel"
+      :placeholder="tt(placeholder)"
+      :aria-label="tt(ariaLabel)"
       autocomplete="off"
       spellcheck="false"
     />

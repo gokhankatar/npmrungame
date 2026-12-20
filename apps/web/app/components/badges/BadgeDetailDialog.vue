@@ -67,9 +67,9 @@ const ladder = computed(() => {
   });
 });
 
-const pctText = (p: number | null) => {
+const shareText = (p: number | null) => {
   if (p == null) return "—";
-  return p < 1 ? `%${p.toFixed(1)}` : `%${Math.round(p)}`;
+  return p < 1 ? pctText(p.toFixed(1)) : pctText(Math.round(p));
 };
 const reqText = (r: { req: string; unit: string }) => (r.unit === "₺" ? `₺${r.req}` : `${r.req} ${r.unit}`.trim());
 const tierLabel = (t: number) => {
@@ -105,7 +105,7 @@ const tierLabel = (t: number) => {
                 <small>{{ reqText(r) }}</small>
               </span>
               <span class="bdd__step-pct" :title="`${r.count} ${en ? 'players' : 'oyuncu'}`">
-                {{ pctText(r.pct) }}
+                {{ shareText(r.pct) }}
                 <small>{{ en ? "have it" : "sahip" }}</small>
               </span>
               <v-icon v-if="r.mine" icon="mdi-check-decagram" size="18" class="bdd__step-ok" />

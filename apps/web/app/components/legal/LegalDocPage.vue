@@ -17,7 +17,7 @@ defineProps<{
     </div>
 
     <header class="legal__nav">
-      <NuxtLink to="/" class="legal__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="legal__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -26,11 +26,11 @@ defineProps<{
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="legal__nav-links pnm-desktop" aria-label="Yasal menü">
-        <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
-        <NuxtLink to="/kullanim-kosullari">Koşullar</NuxtLink>
-        <NuxtLink to="/cerez-politikasi">Çerezler</NuxtLink>
-        <NuxtLink to="/iletisim" class="legal__cta-sm">İletişim</NuxtLink>
+      <nav class="legal__nav-links pnm-desktop" :aria-label="tt('Yasal menü')">
+        <NuxtLink to="/gizlilik">{{ tt("Gizlilik") }}</NuxtLink>
+        <NuxtLink to="/kullanim-kosullari">{{ tt("Koşullar") }}</NuxtLink>
+        <NuxtLink to="/cerez-politikasi">{{ tt("Çerezler") }}</NuxtLink>
+        <NuxtLink to="/iletisim" class="legal__cta-sm">{{ tt("İletişim") }}</NuxtLink>
       </nav>
       <PublicNavMenu />
     </header>
@@ -40,18 +40,18 @@ defineProps<{
         <p class="legal__eyebrow">{{ eyebrow }}</p>
         <h1>{{ title }}</h1>
         <p class="legal__lead">{{ lead }}</p>
-        <p class="legal__updated">Son güncelleme: {{ updated }}</p>
+        <p class="legal__updated">{{ tt("Son güncelleme:") }} {{ updated }}</p>
       </header>
 
       <article class="legal__body">
         <slot />
       </article>
 
-      <nav class="legal__more" aria-label="Diğer yasal sayfalar">
-        <NuxtLink to="/gizlilik">Gizlilik politikası</NuxtLink>
-        <NuxtLink to="/kullanim-kosullari">Kullanım koşulları</NuxtLink>
-        <NuxtLink to="/cerez-politikasi">Çerez politikası</NuxtLink>
-        <NuxtLink to="/iletisim">İletişim</NuxtLink>
+      <nav class="legal__more" :aria-label="tt('Diğer yasal sayfalar')">
+        <NuxtLink to="/gizlilik">{{ tt("Gizlilik politikası") }}</NuxtLink>
+        <NuxtLink to="/kullanim-kosullari">{{ tt("Kullanım koşulları") }}</NuxtLink>
+        <NuxtLink to="/cerez-politikasi">{{ tt("Çerez politikası") }}</NuxtLink>
+        <NuxtLink to="/iletisim">{{ tt("İletişim") }}</NuxtLink>
       </nav>
     </main>
   </div>

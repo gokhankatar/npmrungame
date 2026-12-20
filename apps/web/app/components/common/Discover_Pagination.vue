@@ -2,17 +2,17 @@
   <nav
     v-if="totalPages > 1"
     class="discover-pager"
-    aria-label="Sayfalama"
+    :aria-label="tt('Sayfalama')"
   >
     <button
       type="button"
       class="discover-pager__nav"
       :disabled="!canPrev || loading"
-      aria-label="Önceki sayfa"
+      :aria-label="tt('Önceki sayfa')"
       @click="emit('prev')"
     >
       <v-icon icon="mdi-chevron-left" size="20" />
-      <span class="discover-pager__nav-label">Geri</span>
+      <span class="discover-pager__nav-label">{{ tt("Geri") }}</span>
     </button>
 
     <div class="discover-pager__pages" role="list">
@@ -27,7 +27,7 @@
           :class="{ 'discover-pager__page--active': item === currentPage }"
           :disabled="loading"
           :aria-current="item === currentPage ? 'page' : undefined"
-          :aria-label="`Sayfa ${item}`"
+          :aria-label="`${isEnglish() ? 'Page' : 'Sayfa'} ${item}`"
           role="listitem"
           @click="emit('go', item)"
         >
@@ -40,10 +40,10 @@
       type="button"
       class="discover-pager__nav"
       :disabled="!canNext || loading"
-      aria-label="Sonraki sayfa"
+      :aria-label="tt('Sonraki sayfa')"
       @click="emit('next')"
     >
-      <span class="discover-pager__nav-label">İleri</span>
+      <span class="discover-pager__nav-label">{{ tt("İleri") }}</span>
       <v-icon icon="mdi-chevron-right" size="20" />
     </button>
 
@@ -58,7 +58,7 @@
       />
       <span>{{ currentPage }} / {{ totalPages }}</span>
       <span v-if="totalCount != null" class="discover-pager__count">
-        · {{ formatCount(totalCount) }} {{ countLabel }}
+        · {{ formatCount(totalCount) }} {{ tt(countLabel) }}
       </span>
     </p>
   </nav>
@@ -90,7 +90,7 @@ const emit = defineEmits<{
   go: [page: number];
 }>();
 
-const formatCount = (n: number) => n.toLocaleString("tr-TR");
+const formatCount = (n: number) => n.toLocaleString(dateLocale());
 
 /** current etrafında pencere + uçlar; örn. 1 … 4 5 [6] 7 8 … 120 */
 const pageItems = computed(() => {

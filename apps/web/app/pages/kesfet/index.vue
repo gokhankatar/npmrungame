@@ -27,9 +27,9 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Keşfet · npmrungame",
+  title: tt("Keşfet · npmrungame"),
   description:
-    "npmrungame’deki oyuncuları keşfet — kim ne oynuyor, kim ne bitirdi, arkadaş ekle.",
+    tt("npmrungame’deki oyuncuları keşfet — kim ne oynuyor, kim ne bitirdi, arkadaş ekle."),
   robots: "index, follow",
 });
 
@@ -197,7 +197,7 @@ const liveSplit = computed(() => {
 function livePlayerNames(g: LiveGroup) {
   const names = g.players.map((p) => p.displayName);
   if (names.length <= 3) return names.slice(0, -1).join(", ") + " ve " + names.at(-1);
-  return `${names.slice(0, 2).join(", ")} ve ${names.length - 2} kişi daha`;
+  return tt(`{0} ve {1} kişi daha`, [names.slice(0, 2).join(", "), names.length - 2]);
 }
 
 /**
@@ -245,7 +245,7 @@ function groupLiveCount(g: LiveGroup) {
   return g.players[0] ? liveCountOf(g.players[0]) : null;
 }
 function fmtCount(n: number) {
-  return n.toLocaleString("tr-TR");
+  return n.toLocaleString(dateLocale());
 }
 
 
@@ -310,13 +310,13 @@ const scoreboardTop = computed(() => {
 });
 
 function formatPoints(n: number) {
-  return n.toLocaleString("tr-TR");
+  return n.toLocaleString(dateLocale());
 }
 
 const LIVE_SRC = {
-  steam: { icon: "mdi-steam", label: "Steam canlı" },
-  psn: { icon: "mdi-sony-playstation", label: "PlayStation canlı" },
-  xbox: { icon: "mdi-microsoft-xbox", label: "Xbox canlı" },
+  steam: { icon: "mdi-steam", label: tt("Steam canlı") },
+  psn: { icon: "mdi-sony-playstation", label: tt("PlayStation canlı") },
+  xbox: { icon: "mdi-microsoft-xbox", label: tt("Xbox canlı") },
 } as const;
 const consoleImgBroken = reactive<Record<string, boolean>>({});
 
@@ -433,7 +433,7 @@ function richBarPct(place: number, cents: number) {
   return Math.max(38, Math.min(100, Math.round((cents / top) * 1000) / 10));
 }
 function formatLibValue(cents: number) {
-  return `₺${Math.round(cents / 100).toLocaleString("tr-TR")}`;
+  return `₺${Math.round(cents / 100).toLocaleString(dateLocale())}`;
 }
 
 const feedPreview = computed(() =>
@@ -463,18 +463,18 @@ async function onFriendAction(
     if (action === "add") {
       await sendFriendRequest(uid);
       await refreshInbox();
-      showToast("Arkadaşlık isteği gönderildi");
+      showToast(tt("Arkadaşlık isteği gönderildi"));
     } else if (action === "accept") {
       await acceptFriend(uid);
       await refreshInbox();
-      showToast("Artık arkadaşsınız");
+      showToast(tt("Artık arkadaşsınız"));
     } else {
       await removeFriend(uid);
       await refreshInbox();
-      showToast("İstek kaldırıldı");
+      showToast(tt("İstek kaldırıldı"));
     }
   } catch {
-    showToast("İşlem başarısız — giriş yapıp tekrar dene");
+    showToast(tt("İşlem başarısız — giriş yapıp tekrar dene"));
   } finally {
     busyUid.value = null;
   }
@@ -491,29 +491,29 @@ async function onModAction(
       showToast("Oyuncu gizlendi (bayrak)");
     } else if (action === "unhide") {
       await unhidePlayer(uid);
-      showToast("Gizlilik kaldırıldı");
+      showToast(tt("Gizlilik kaldırıldı"));
     } else if (action === "report") {
       await reportPlayer(uid, meUid.value, displayName.value, "");
-      showToast("Bildirim işaretlendi");
+      showToast(tt("Bildirim işaretlendi"));
     } else if (action === "clearReport") {
       await clearReportsFor(uid);
       showToast("Bildirim temizlendi");
     } else if (action === "feature") {
       await setFeatured(uid);
-      showToast("Öne çıkan oyuncu seçildi");
+      showToast(tt("Öne çıkan oyuncu seçildi"));
     } else if (action === "unfeature") {
       await setFeatured(null);
-      showToast("Öne çıkan kaldırıldı");
+      showToast(tt("Öne çıkan kaldırıldı"));
     } else if (action === "week") {
       await setWeekScore(uid);
-      showToast("Haftanın skoru seçildi");
+      showToast(tt("Haftanın skoru seçildi"));
     } else if (action === "unweek") {
       await setWeekScore(null);
-      showToast("Haftanın skoru kaldırıldı");
+      showToast(tt("Haftanın skoru kaldırıldı"));
     }
     await loadDiscover();
   } catch {
-    showToast("Moderasyon kaydı yazılamadı");
+    showToast(tt("Moderasyon kaydı yazılamadı"));
   }
 }
 
@@ -529,7 +529,7 @@ async function onModAction(
     </div>
 
     <header class="disc__nav">
-      <NuxtLink to="/" class="disc__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="disc__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -539,7 +539,7 @@ async function onModAction(
         />
         <span class="disc__brand-text">
           <strong>npmrungame</strong>
-          <small>sosyal keşif</small>
+          <small>{{ tt("sosyal keşif") }}</small>
         </span>
       </NuxtLink>
       <div class="disc__nav-end">
@@ -548,19 +548,19 @@ async function onModAction(
           class="disc__menu-btn"
           :aria-expanded="navOpen"
           aria-controls="disc-nav-panel"
-          :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+          :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
           @click="navOpen = !navOpen"
         >
           <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
         </button>
-        <nav class="disc__nav-links disc__nav-links--desktop" aria-label="Keşfet menü">
-          <NuxtLink to="/">Anasayfa</NuxtLink>
-          <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-          <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
+        <nav class="disc__nav-links disc__nav-links--desktop" :aria-label="tt('Keşfet menü')">
+          <NuxtLink to="/">{{ tt("Anasayfa") }}</NuxtLink>
+          <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
+          <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
           <NuxtLink v-if="meUid" to="/dashboard" class="disc__nav-panel"
-            >Panele dön</NuxtLink
+            >{{ tt("Panele dön") }}</NuxtLink
           >
-          <NuxtLink v-else to="/basla" class="disc__cta-sm">Başla</NuxtLink>
+          <NuxtLink v-else to="/basla" class="disc__cta-sm">{{ tt("Başla") }}</NuxtLink>
         </nav>
       </div>
     </header>
@@ -571,7 +571,7 @@ async function onModAction(
       class="disc__nav-sheet"
       role="dialog"
       aria-modal="true"
-      aria-label="Menü"
+      :aria-label="tt('Menü')"
     >
       <div class="disc__nav-sheet__head">
         <NuxtLink to="/" class="disc__brand" @click="closeNav">
@@ -584,22 +584,22 @@ async function onModAction(
           />
           <span class="disc__brand-text">
             <strong>npmrungame</strong>
-            <small>sosyal keşif</small>
+            <small>{{ tt("sosyal keşif") }}</small>
           </span>
         </NuxtLink>
         <button
           type="button"
           class="disc__menu-btn"
-          aria-label="Menüyü kapat"
+          :aria-label="tt('Menüyü kapat')"
           @click="closeNav"
         >
           <v-icon icon="mdi-close" size="22" />
         </button>
       </div>
-      <nav class="disc__nav-sheet__links" aria-label="Mobil menü">
-        <NuxtLink to="/" @click="closeNav">Anasayfa</NuxtLink>
-        <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
+      <nav class="disc__nav-sheet__links" :aria-label="tt('Mobil menü')">
+        <NuxtLink to="/" @click="closeNav">{{ tt("Anasayfa") }}</NuxtLink>
+        <NuxtLink to="/hakkimizda" @click="closeNav">{{ tt("Hakkımızda") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink
           v-if="meUid"
           to="/dashboard"
@@ -607,11 +607,11 @@ async function onModAction(
           @click="closeNav"
         >
           <v-icon icon="mdi-view-dashboard-outline" size="16" />
-          Panele dön
+          {{ tt("Panele dön") }}
         </NuxtLink>
         <NuxtLink v-else to="/basla" class="disc__cta-sm" @click="closeNav">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
       <div class="disc__nav-sheet__prefs">
@@ -620,7 +620,7 @@ async function onModAction(
     </div>
 
     <main class="disc__main">
-      <DiscoverWeeklyRiser page-title="Keşfet">
+      <DiscoverWeeklyRiser :page-title="tt('Keşfet')">
       <header class="disc__hero">
         <div class="disc__hero-banner">
           <div class="disc__hero-art" aria-hidden="true">
@@ -633,11 +633,10 @@ async function onModAction(
           </div>
           <div class="disc__hero-copy">
             <h1 class="disc__title">
-              <span class="disc__title-main">Keşfet</span>
+              <span class="disc__title-main">{{ tt("Keşfet") }}</span>
             </h1>
             <p class="disc__lead">
-              Canlı oturumlar, bitirme anları ve başarımlar — topluluğun nabzı
-              buradan. Beğendiğini arkadaş ekle.
+              {{ tt("Canlı oturumlar, bitirme anları ve başarımlar — topluluğun nabzı buradan. Beğendiğini arkadaş ekle.") }}
             </p>
             <div
               v-if="!loading && !errorMsg && liveCount"
@@ -645,7 +644,7 @@ async function onModAction(
             >
               <span class="disc__meta-pill disc__meta-pill--live">
                 <span class="disc__live-dot" />
-                {{ liveCount }} canlı
+                {{ liveCount }} {{ tt("canlı") }}
               </span>
             </div>
           </div>
@@ -669,25 +668,23 @@ async function onModAction(
           <div class="disc__section-head disc__section-head--row">
             <h2 id="disc-board" class="disc__h2">
               <v-icon icon="mdi-trophy-outline" size="20" />
-              En İyi Oyuncular
+              {{ tt("En İyi Oyuncular") }}
             </h2>
             <NuxtLink
               to="/rehber/siralama-algoritmasi"
               class="disc__board-how"
-              aria-label="Sıralama nasıl hesaplanıyor?"
+              :aria-label="tt('Sıralama nasıl hesaplanıyor?')"
             >
               <v-icon icon="mdi-help-circle-outline" size="16" />
-              <span class="disc__board-how-full">Sıralama nasıl hesaplanıyor?</span>
-              <span class="disc__board-how-short">Nasıl hesaplanır?</span>
+              <span class="disc__board-how-full">{{ tt("Sıralama nasıl hesaplanıyor?") }}</span>
+              <span class="disc__board-how-short">{{ tt("Nasıl hesaplanır?") }}</span>
             </NuxtLink>
           </div>
           <p
             v-if="meCard && meCard.rankPoints == null"
             class="disc__board-hint"
           >
-            Puanın henüz hesaplanmadı — Steam, PlayStation veya Xbox hesabını
-            bağlayıp Panel → Özet sayfasını bir kez açman yeterli; puanın
-            arka planda otomatik hesaplanır, kart oluşturman gerekmez.
+            {{ tt("Puanın henüz hesaplanmadı — Steam, PlayStation veya Xbox hesabını bağlayıp Panel → Özet sayfasını bir kez açman yeterli; puanın arka planda otomatik hesaplanır, kart oluşturman gerekmez.") }}
           </p>
           <ol
             class="disc__podium"
@@ -712,16 +709,16 @@ async function onModAction(
                 <div class="disc__podium-meta">
                   <strong>
                     {{ p.displayName }}
-                    <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
+                    <em v-if="p.isSelf" class="disc__you-tag">{{ tt("Sen") }}</em>
                   </strong>
                   <span v-if="p.badgeTop.length || p.badgeLevel" class="disc__badges">
-                    <span v-if="p.badgeLevel" class="disc__lv" :title="`Rozet seviyesi ${p.badgeLevel}`">Seviye {{ p.badgeLevel }}</span>
+                    <span v-if="p.badgeLevel" class="disc__lv" :title="tt(`Rozet seviyesi {0}`, [p.badgeLevel])">{{ tt("Seviye") }} {{ p.badgeLevel }}</span>
                     <BadgeMedal v-for="b in p.badgeTop" :key="b.id" :id="b.id" :t="b.t" :size="20" />
-                    <span v-if="p.badgeMore" class="disc__badges-more" :title="`${p.badgeMore} rozet daha`">+{{ p.badgeMore }}</span>
+                    <span v-if="p.badgeMore" class="disc__badges-more" :title="tt(`{0} rozet daha`, [p.badgeMore])">+{{ p.badgeMore }}</span>
                   </span>
                 </div>
                 <div class="disc__podium-score">
-                  <b>{{ formatPoints(p.rankPoints) }}<span class="sr-only"> puan</span></b>
+                  <b>{{ formatPoints(p.rankPoints) }}<span class="sr-only"> {{ tt("puan") }}</span></b>
                 </div>
               </NuxtLink>
             </li>
@@ -738,7 +735,7 @@ async function onModAction(
           <div class="disc__section-head disc__section-head--row">
             <h2 id="disc-rich" class="disc__h2">
               <v-icon icon="mdi-diamond-stone" size="20" />
-              En Zengin Kütüphane
+              {{ tt("En Zengin Kütüphane") }}
             </h2>
           </div>
           <ol class="disc__podium disc__podium--list disc__rich-grid">
@@ -762,7 +759,7 @@ async function onModAction(
                 <div class="disc__podium-meta">
                   <strong>
                     {{ p.displayName }}
-                    <em v-if="p.isSelf" class="disc__you-tag">Sen</em>
+                    <em v-if="p.isSelf" class="disc__you-tag">{{ tt("Sen") }}</em>
                   </strong>
                   <span class="disc__podium-grade disc__rich-icons">
                     <v-icon
@@ -774,7 +771,7 @@ async function onModAction(
                   </span>
                 </div>
                 <div class="disc__podium-score">
-                  <em>Değer</em>
+                  <em>{{ tt("Değer") }}</em>
                   <b>{{ formatLibValue(p.cents) }}</b>
                 </div>
               </NuxtLink>
@@ -790,7 +787,7 @@ async function onModAction(
           <div class="disc__section-head">
             <h2 id="disc-req" class="disc__h2">
               <v-icon icon="mdi-account-multiple-plus-outline" size="20" />
-              Gelen istekler
+              {{ tt("Gelen istekler") }}
             </h2>
           </div>
           <div class="disc__req-row">
@@ -802,7 +799,7 @@ async function onModAction(
               <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
               <div class="disc__req-meta">
                 <strong>{{ p.displayName }}</strong>
-                <span>Seni arkadaş eklemek istiyor</span>
+                <span>{{ tt("Seni arkadaş eklemek istiyor") }}</span>
               </div>
               <div class="disc__req-actions">
                 <button
@@ -812,7 +809,7 @@ async function onModAction(
                   @click="onFriendAction(p.uid, 'accept')"
                 >
                   <v-icon icon="mdi-check" size="15" />
-                  Kabul et
+                  {{ tt("Kabul et") }}
                 </button>
                 <button
                   type="button"
@@ -821,7 +818,7 @@ async function onModAction(
                   @click="onFriendAction(p.uid, 'cancel')"
                 >
                   <v-icon icon="mdi-close" size="15" />
-                  Reddet
+                  {{ tt("Reddet") }}
                 </button>
               </div>
             </article>
@@ -836,7 +833,7 @@ async function onModAction(
           <div class="disc__section-head">
             <h2 id="disc-live" class="disc__h2">
               <span class="disc__live-dot" aria-hidden="true" />
-              Şu an canlıda
+              {{ tt("Şu an canlıda") }}
             </h2>
           </div>
           <div class="disc__live-rail">
@@ -877,20 +874,20 @@ async function onModAction(
                     </NuxtLink>
                   </span>
                   <span class="disc__live-group-names">
-                    {{ livePlayerNames(g) }} birlikte oynuyor
+                    {{ livePlayerNames(g) }} {{ tt("birlikte oynuyor") }}
                   </span>
                 </div>
               </div>
               <span
                 v-if="groupLiveCount(g) != null"
                 class="disc__live-count"
-                title="Steam'de şu an bu oyunu oynayan kişi sayısı"
+                :title="tt('Steam\'de şu an bu oyunu oynayan kişi sayısı')"
               >
                 <span class="disc__live-count-badge">
                   <span class="disc__live-count-dot" aria-hidden="true" />
-                  Canlı
+                  {{ tt("Canlı") }}
                 </span>
-                {{ fmtCount(groupLiveCount(g)!) }} kişi oynuyor
+                {{ fmtCount(groupLiveCount(g)!) }} {{ tt("kişi oynuyor") }}
               </span>
             </article>
             <NuxtLink
@@ -915,10 +912,10 @@ async function onModAction(
                   <span
                     v-if="liveCountOf(p) != null"
                     class="disc__live-count disc__live-count--sm"
-                    title="Steam'de şu an bu oyunu oynayan kişi sayısı"
+                    :title="tt('Steam\'de şu an bu oyunu oynayan kişi sayısı')"
                   >
                     <span class="disc__live-count-dot" aria-hidden="true" />
-                    {{ fmtCount(liveCountOf(p)!) }} kişi
+                    {{ fmtCount(liveCountOf(p)!) }} {{ tt("kişi") }}
                   </span>
                 </div>
               </div>
@@ -950,14 +947,14 @@ async function onModAction(
           <div class="disc__section-head disc__section-head--row">
             <h2 id="disc-feed" class="disc__h2 disc__h2--feed">
               <v-icon icon="mdi-timeline-text" size="22" class="disc__h2-ico" />
-              <span class="disc__h2-shine">Akış</span>
+              <span class="disc__h2-shine">{{ tt("Akış") }}</span>
             </h2>
             <NuxtLink
               v-if="feedHasMore || feed.length"
               to="/kesfet/akis"
               class="disc__section-more"
             >
-              Tümünü gör
+              {{ tt("Tümünü gör") }}
               <v-icon icon="mdi-arrow-right" size="16" />
             </NuxtLink>
           </div>
@@ -974,10 +971,9 @@ async function onModAction(
           </div>
           <div v-else class="disc__empty-card">
             <v-icon icon="mdi-timeline-clock-outline" size="36" />
-            <strong>Son günlerde başarım yok</strong>
+            <strong>{{ tt("Son günlerde başarım yok") }}</strong>
             <span>
-              Bağlı platformların taranıyor olabilir — az sonra dolacak.
-              Bitirmeler için Tümünü gör.
+              {{ tt("Bağlı platformların taranıyor olabilir — az sonra dolacak. Bitirmeler için Tümünü gör.") }}
             </span>
           </div>
         </section>
@@ -989,7 +985,7 @@ async function onModAction(
           <div class="disc__section-head">
             <h2 id="disc-ach" class="disc__h2">
               <v-icon icon="mdi-flag-checkered" size="22" />
-              Son bitirilen oyunlar
+              {{ tt("Son bitirilen oyunlar") }}
             </h2>
           </div>
           <div v-if="achievements.length" class="disc__ach-grid">
@@ -1029,7 +1025,7 @@ async function onModAction(
                     "
                     size="14"
                   />
-                  {{ a.kind === "psn_level" ? "Başarım" : "Bitirme" }}
+                  {{ a.kind === "psn_level" ? tt("Başarım") : tt("Bitirme") }}
                 </span>
                 <div class="disc__ach-body">
                   <div class="disc__feed-who">
@@ -1038,11 +1034,11 @@ async function onModAction(
                   </div>
                   <p class="disc__ach-social">
                     <template v-if="a.kind === 'psn_level'">
-                      Bu oyuncu
+                      {{ tt("Bu oyuncu") }}
                       <em>{{ a.title }}</em>
                     </template>
                     <template v-else>
-                      Bu oyuncu <em>{{ a.subtitle.toLowerCase() }}</em>
+                      {{ tt("Bu oyuncu") }} <em>{{ a.subtitle.toLowerCase() }}</em>
                     </template>
                   </p>
                   <h3 v-if="a.kind === 'completed'">{{ a.title }}</h3>
@@ -1055,9 +1051,9 @@ async function onModAction(
           </div>
           <div v-else class="disc__empty-card">
             <v-icon icon="mdi-trophy-outline" size="36" />
-            <strong>Başarım henüz yok</strong>
+            <strong>{{ tt("Başarım henüz yok") }}</strong>
             <span
-              >PSN bağlayanlar veya bitirme ekleyenler burada görünür.</span
+              >{{ tt("PSN bağlayanlar veya bitirme ekleyenler burada görünür.") }}</span
             >
           </div>
         </section>
@@ -1068,9 +1064,9 @@ async function onModAction(
           aria-labelledby="disc-pins"
         >
           <div class="disc__section-head">
-            <h2 id="disc-pins" class="disc__h2">Topluluk</h2>
+            <h2 id="disc-pins" class="disc__h2">{{ tt("Topluluk") }}</h2>
             <p class="disc__section-lead">
-              Haftanın skoru ve öne çıkan oyuncu
+              {{ tt("Haftanın skoru ve öne çıkan oyuncu") }}
             </p>
           </div>
           <div class="disc__pins">
@@ -1078,12 +1074,12 @@ async function onModAction(
               v-if="featuredPlayer"
               class="disc__pin disc__pin--featured"
             >
-              <span class="disc__pin-tag">Öne çıkan</span>
+              <span class="disc__pin-tag">{{ tt("Öne çıkan") }}</span>
               <DiscoverAvatar :src="featuredPlayer.photoURL" :name="featuredPlayer.displayName" class="disc__av disc__av--lg" />
               <div>
                 <strong>{{ featuredPlayer.displayName }}</strong>
                 <p v-if="featuredPlayer.playerCardScore != null">
-                  Skor {{ featuredPlayer.playerCardScore }} ·
+                  {{ tt("Skor") }} {{ featuredPlayer.playerCardScore }} ·
                   {{ cardTitle(featuredPlayer.playerCardScore) }}
                 </p>
               </div>
@@ -1092,12 +1088,12 @@ async function onModAction(
               v-if="weekScorePlayer"
               class="disc__pin disc__pin--week"
             >
-              <span class="disc__pin-tag">Haftanın skoru</span>
+              <span class="disc__pin-tag">{{ tt("Haftanın skoru") }}</span>
               <DiscoverAvatar :src="weekScorePlayer.photoURL" :name="weekScorePlayer.displayName" class="disc__av disc__av--lg" />
               <div>
                 <strong>{{ weekScorePlayer.displayName }}</strong>
                 <p v-if="weekScorePlayer.playerCardScore != null">
-                  Skor {{ weekScorePlayer.playerCardScore }} ·
+                  {{ tt("Skor") }} {{ weekScorePlayer.playerCardScore }} ·
                   {{ cardTitle(weekScorePlayer.playerCardScore) }}
                 </p>
               </div>
@@ -1110,9 +1106,9 @@ async function onModAction(
           aria-labelledby="disc-players"
         >
           <div class="disc__section-head">
-            <h2 id="disc-players" class="disc__h2">Oyuncular</h2>
+            <h2 id="disc-players" class="disc__h2">{{ tt("Oyuncular") }}</h2>
             <p class="disc__section-lead">
-              Kart puanına göre yüksekten düşüğe
+              {{ tt("Kart puanına göre yüksekten düşüğe") }}
             </p>
           </div>
           <div v-if="players.length" class="disc__grid">
@@ -1130,7 +1126,7 @@ async function onModAction(
               <NuxtLink
                 :to="`/oyuncu/${p.uid}`"
                 class="disc__card-hit"
-                :aria-label="`${p.displayName} profili`"
+                :aria-label="tt(`{0} profili`, [p.displayName])"
               >
                 <div
                   v-if="playerBannerGame(p)"
@@ -1157,7 +1153,7 @@ async function onModAction(
                 <div
                   v-if="p.playerCardScore != null"
                   class="disc__rank"
-                  :title="`Kart puanı ${p.playerCardYear || ''}`.trim()"
+                  :title="tt(`Kart puanı {0}`, [p.playerCardYear || '']).trim()"
                 >
                   <strong>{{ p.playerCardScore }}</strong>
                 </div>
@@ -1168,20 +1164,20 @@ async function onModAction(
                   class="disc__flags"
                 >
                   <span v-if="p.isFeatured" class="disc__flag disc__flag--feat"
-                    >Öne çıkan</span
+                    >{{ tt("Öne çıkan") }}</span
                   >
                   <span
                     v-if="p.isWeekScore"
                     class="disc__flag disc__flag--week"
-                    >Haftanın skoru</span
+                    >{{ tt("Haftanın skoru") }}</span
                   >
                   <span v-if="p.modHidden" class="disc__flag disc__flag--hide"
-                    >Gizli</span
+                    >{{ tt("Gizli") }}</span
                   >
                   <span
                     v-if="p.modReported"
                     class="disc__flag disc__flag--report"
-                    >Bildirildi</span
+                    >{{ tt("Bildirildi") }}</span
                   >
                 </div>
                 <div class="disc__card-head">
@@ -1233,7 +1229,7 @@ async function onModAction(
                       icon="mdi-card-account-details-outline"
                       size="13"
                     />
-                    Kart puanı {{ p.playerCardScore }} ·
+                    {{ tt("Kart puanı") }} {{ p.playerCardScore }} ·
                     {{ cardTitle(p.playerCardScore) }}
                   </span>
                   <span v-if="p.psnTrophyLevel">
@@ -1242,7 +1238,7 @@ async function onModAction(
                   </span>
                   <span v-if="p.completedGames.length">
                     <v-icon icon="mdi-flag-checkered" size="13" />
-                    {{ p.completedGames.length }}+ bitirme
+                    {{ p.completedGames.length }}{{ tt("+ bitirme") }}
                   </span>
                 </div>
 
@@ -1274,7 +1270,7 @@ async function onModAction(
                   @click="onFriendAction(p.uid, 'add')"
                 >
                   <v-icon icon="mdi-account-plus-outline" size="16" />
-                  Arkadaş ekle
+                  {{ tt("Arkadaş ekle") }}
                 </button>
                 <button
                   v-else-if="p.friendStatus === 'pending_out'"
@@ -1283,7 +1279,7 @@ async function onModAction(
                   :disabled="busyUid === p.uid"
                   @click="onFriendAction(p.uid, 'cancel')"
                 >
-                  İstek gönderildi
+                  {{ tt("İstek gönderildi") }}
                 </button>
                 <button
                   v-else-if="p.friendStatus === 'pending_in'"
@@ -1293,7 +1289,7 @@ async function onModAction(
                   @click="onFriendAction(p.uid, 'accept')"
                 >
                   <v-icon icon="mdi-check" size="16" />
-                  İsteği kabul et
+                  {{ tt("İsteği kabul et") }}
                 </button>
                 <span
                   v-else
@@ -1301,7 +1297,7 @@ async function onModAction(
                   aria-hidden="true"
                 >
                   <v-icon icon="mdi-account-check" size="16" />
-                  Arkadaşlar
+                  {{ tt("Arkadaşlar") }}
                 </span>
               </div>
 
@@ -1315,11 +1311,11 @@ async function onModAction(
                   type="button"
                   class="disc__mod-btn"
                   :disabled="modBusy"
-                  title="Keşfet’ten gizle (bayrak)"
+                  :title="tt('Keşfet’ten gizle (bayrak)')"
                   @click="onModAction(p.uid, 'hide')"
                 >
                   <v-icon icon="mdi-eye-off-outline" size="15" />
-                  Gizle
+                  {{ tt("Gizle") }}
                 </button>
                 <button
                   v-else
@@ -1329,7 +1325,7 @@ async function onModAction(
                   @click="onModAction(p.uid, 'unhide')"
                 >
                   <v-icon icon="mdi-eye-outline" size="15" />
-                  Göster
+                  {{ tt("Göster") }}
                 </button>
                 <button
                   v-if="!p.modReported"
@@ -1339,7 +1335,7 @@ async function onModAction(
                   @click="onModAction(p.uid, 'report')"
                 >
                   <v-icon icon="mdi-flag-outline" size="15" />
-                  Bildir
+                  {{ tt("Bildir") }}
                 </button>
                 <button
                   v-else-if="isOwner"
@@ -1349,7 +1345,7 @@ async function onModAction(
                   @click="onModAction(p.uid, 'clearReport')"
                 >
                   <v-icon icon="mdi-flag-remove-outline" size="15" />
-                  Bildirimi temizle
+                  {{ tt("Bildirimi temizle") }}
                 </button>
                 <template v-if="isOwner">
                   <button
@@ -1360,7 +1356,7 @@ async function onModAction(
                     @click="onModAction(p.uid, 'feature')"
                   >
                     <v-icon icon="mdi-pin-outline" size="15" />
-                    Öne çıkar
+                    {{ tt("Öne çıkar") }}
                   </button>
                   <button
                     v-else
@@ -1370,7 +1366,7 @@ async function onModAction(
                     @click="onModAction(p.uid, 'unfeature')"
                   >
                     <v-icon icon="mdi-pin-off-outline" size="15" />
-                    Pin kaldır
+                    {{ tt("Pin kaldır") }}
                   </button>
                   <button
                     v-if="!p.isWeekScore"
@@ -1380,7 +1376,7 @@ async function onModAction(
                     @click="onModAction(p.uid, 'week')"
                   >
                     <v-icon icon="mdi-star-outline" size="15" />
-                    Haftanın skoru
+                    {{ tt("Haftanın skoru") }}
                   </button>
                   <button
                     v-else
@@ -1390,7 +1386,7 @@ async function onModAction(
                     @click="onModAction(p.uid, 'unweek')"
                   >
                     <v-icon icon="mdi-star-off-outline" size="15" />
-                    Skor pin kaldır
+                    {{ tt("Skor pin kaldır") }}
                   </button>
                 </template>
               </div>
@@ -1398,8 +1394,8 @@ async function onModAction(
           </div>
           <div v-else class="disc__empty-card">
             <v-icon icon="mdi-account-search-outline" size="36" />
-            <strong>Başka oyuncu yok</strong>
-            <span>Platform bağlı oyuncular burada görünür.</span>
+            <strong>{{ tt("Başka oyuncu yok") }}</strong>
+            <span>{{ tt("Platform bağlı oyuncular burada görünür.") }}</span>
           </div>
         </section>
 

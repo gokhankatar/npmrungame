@@ -55,7 +55,7 @@ const top = computed(() => games.value[0] || null);
 const rest = computed(() => games.value.slice(1));
 const heroShots = computed(() => games.value.slice(0, 5));
 
-const nf = (n: number) => n.toLocaleString("tr-TR");
+const nf = (n: number) => n.toLocaleString(dateLocale());
 
 /* ── Canlı banner: Steam'in 1 numarası; yoksa listemizdeki en kalabalık oyun ── */
 type LiveTop = {
@@ -223,10 +223,10 @@ onMounted(() => {
   });
 });
 function deltaLabel(g: TrendGame) {
-  if (g.delta == null) return "Yeni";
+  if (g.delta == null) return tt("Yeni");
   if (g.delta > 0) return `▲ ${g.delta}`;
   if (g.delta < 0) return `▼ ${-g.delta}`;
-  return "= Aynı";
+  return tt("= Aynı");
 }
 function deltaClass(g: TrendGame) {
   if (g.delta == null) return "mp__delta--new";
@@ -234,25 +234,25 @@ function deltaClass(g: TrendGame) {
   if (g.delta < 0) return "mp__delta--down";
   return "mp__delta--same";
 }
-const nfc = (n: number | null) => (n == null ? "—" : n.toLocaleString("tr-TR"));
+const nfc = (n: number | null) => (n == null ? "—" : n.toLocaleString(dateLocale()));
 /** 343.511 → "343 B", 1.216.964 → "1,2 Mn" */
-const compactFmt = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+const compactFmt = new Intl.NumberFormat(dateLocale(), { notation: "compact", maximumFractionDigits: 1 });
 const nfk = (n: number | null) => (n == null ? "—" : compactFmt.format(n));
 function deltaTitle(g: TrendGame) {
-  if (g.delta == null) return "Bu hafta ilk 100'e yeni girdi";
-  if (g.delta === 0) return `Geçen hafta da ${g.lastWeekRank}. sıradaydı`;
-  return `Geçen hafta ${g.lastWeekRank}. sıradaydı`;
+  if (g.delta == null) return tt("Bu hafta ilk 100'e yeni girdi");
+  if (g.delta === 0) return tt(`Geçen hafta da {0}. sıradaydı`, [g.lastWeekRank]);
+  return tt(`Geçen hafta {0}. sıradaydı`, [g.lastWeekRank]);
 }
 function riserRankTitle(g: TrendGame) {
   return g.lastWeekRank
-    ? `Geçen hafta ${g.lastWeekRank}. sıradaydı, şimdi ${g.rank}.`
-    : "Bu hafta ilk 100'e girdi";
+    ? tt(`Geçen hafta {0}. sıradaydı, şimdi {1}.`, [g.lastWeekRank, g.rank])
+    : tt("Bu hafta ilk 100'e girdi");
 }
 function siteTip(g: TrendGame) {
   const names = g.siteNames || [];
-  if (!names.length) return `${g.siteCount || 0} oyuncu bu oyunu oynadı`;
+  if (!names.length) return tt(`{0} oyuncu bu oyunu oynadı`, [g.siteCount || 0]);
   const more = (g.siteCount || 0) - names.length;
-  return names.join(", ") + (more > 0 ? ` ve ${more} kişi daha` : "");
+  return names.join(", ") + (more > 0 ? tt(` ve {0} kişi daha`, [more]) : "");
 }
 
 /* Giriş yapan: "Sende var" (Steam kütüphanesi) + radar ekleme */
@@ -307,10 +307,10 @@ async function addToRadar(g: TrendGame) {
       createdAt: serverTimestamp(),
     });
     radarIds.value = new Set([...radarIds.value, g.appId]);
-    radarToast.value = `${g.name} radarına eklendi`;
+    radarToast.value = tt(`{0} radarına eklendi`, [g.name]);
     setTimeout(() => (radarToast.value = ""), 2600);
   } catch {
-    radarToast.value = "Radara eklenemedi, tekrar dene";
+    radarToast.value = tt("Radara eklenemedi, tekrar dene");
     setTimeout(() => (radarToast.value = ""), 2600);
   } finally {
     radarBusy.value = null;
@@ -337,13 +337,13 @@ function coverFailed(g: MpGame) {
   coverStage[g.appId] = (coverStage[g.appId] || 0) + 1;
 }
 
-const title = "En Çok Oynanan Oyunlar – Kim Kaç Saat Oynadı? | npmrungame";
+const title = tt("En Çok Oynanan Oyunlar – Kim Kaç Saat Oynadı? | npmrungame");
 const description = computed(() => {
   const t = top.value;
   const lead = t
-    ? `En çok oynanan oyun ${t.name}: ${nf(t.totalHours)} saat. `
+    ? tt(`En çok oynanan oyun {0}: {1} saat. `, [t.name, nf(t.totalHours)])
     : "";
-  return `${lead}npmrungame oyuncularının Steam'de en çok oynadığı oyunlar ve kim kaç saat oynadı — Counter-Strike 2, ARC Raiders, Elden Ring ve daha fazlası.`;
+  return tt(`{0}npmrungame oyuncularının Steam'de en çok oynadığı oyunlar ve kim kaç saat oynadı — Counter-Strike 2, ARC Raiders, Elden Ring ve daha fazlası.`, [lead]);
 });
 
 useSeoMeta({
@@ -371,14 +371,14 @@ useHead(() => ({
           children: JSON.stringify({
             "@context": "https://schema.org",
             "@type": "ItemList",
-            name: "npmrungame — En çok oynanan oyunlar",
+            name: tt("npmrungame — En çok oynanan oyunlar"),
             description: description.value,
             url: buildPageUrl("/en-cok-oynananlar"),
             numberOfItems: games.value.length,
             itemListElement: games.value.slice(0, 20).map((g, i) => ({
               "@type": "ListItem",
               position: i + 1,
-              name: `${g.name} — ${g.totalHours} saat`,
+              name: tt(`{0} — {1} saat`, [g.name, g.totalHours]),
               image: g.header,
             })),
           }),
@@ -396,7 +396,7 @@ useHead(() => ({
     </div>
 
     <header class="mp__nav">
-      <NuxtLink to="/" class="mp__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="mp__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -405,26 +405,26 @@ useHead(() => ({
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="mp__nav-links pnm-desktop" aria-label="Ana menü">
-        <NuxtLink to="/kesfet">Keşfet</NuxtLink>
-        <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
+      <nav class="mp__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
+        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar" class="mp__active">
-          En çok oynananlar
+          {{ tt("En çok oynananlar") }}
         </NuxtLink>
         <NuxtLink v-if="signedIn" to="/dashboard" class="mp__cta-sm">
           <v-icon icon="mdi-view-dashboard-outline" size="16" />
-          Panele dön
+          {{ tt("Panele dön") }}
         </NuxtLink>
         <NuxtLink v-else to="/basla" class="mp__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
       <PublicNavMenu />
     </header>
 
     <main class="mp__main">
-      <h1 class="mp__sr">En çok oynananlar</h1>
+      <h1 class="mp__sr">{{ tt("En çok oynananlar") }}</h1>
 
       <section
         v-if="trendTop.length || trendPending"
@@ -444,23 +444,22 @@ useHead(() => ({
           <div class="mp__world-copy">
             <p class="mp__eyebrow">
               <v-icon icon="mdi-earth" size="16" />
-              Dünya geneli
+              {{ tt("Dünya geneli") }}
             </p>
-            <h2 id="mp-world-title">Dünyada bu hafta</h2>
+            <h2 id="mp-world-title">{{ tt("Dünyada bu hafta") }}</h2>
             <p class="mp__world-lead">
-              Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya
-              göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.
+              {{ tt("Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.") }}
             </p>
             <div v-if="worldTop" class="mp__world-pills">
               <span class="mp__world-pill">
                 <v-icon icon="mdi-crown" size="15" class="mp__world-pill-ico--gold" />
-                1 numara <b>{{ worldTop.name }}</b>
-                <em><span class="mp__wlive" aria-hidden="true" />{{ nfk(worldTop.current) }} oynuyor</em>
+                {{ tt("1 numara") }} <b>{{ worldTop.name }}</b>
+                <em><span class="mp__wlive" aria-hidden="true" />{{ nfk(worldTop.current) }} {{ tt("oynuyor") }}</em>
               </span>
               <span v-if="worldRiser" class="mp__world-pill">
                 <v-icon icon="mdi-fire" size="15" class="mp__fire" />
-                Haftanın yükseleni <b>{{ worldRiser.name }}</b>
-                <em class="mp__world-pill-up">{{ worldRiser.delta == null ? "Yeni giriş" : `▲ ${worldRiser.delta}` }}</em>
+                {{ tt("Haftanın yükseleni") }} <b>{{ worldRiser.name }}</b>
+                <em class="mp__world-pill-up">{{ worldRiser.delta == null ? tt("Yeni giriş") : `▲ ${worldRiser.delta}` }}</em>
               </span>
             </div>
             <div v-else class="mp__world-pills">
@@ -473,7 +472,7 @@ useHead(() => ({
         <div v-if="trendPending && !trendTop.length" class="mp__risers" aria-busy="true">
           <h3 class="mp__world-h3">
             <v-icon icon="mdi-fire" size="18" class="mp__fire" />
-            Yükselenler
+            {{ tt("Yükselenler") }}
           </h3>
           <div class="mp__risers-rail">
             <div v-for="n in 4" :key="`rsk-${n}`" class="mp__riser mp__riser--sk">
@@ -496,7 +495,7 @@ useHead(() => ({
         <div v-if="trendRisers.length" class="mp__risers">
           <h3 class="mp__world-h3">
             <v-icon icon="mdi-fire" size="18" class="mp__fire" />
-            Yükselenler
+            {{ tt("Yükselenler") }}
           </h3>
           <div class="mp__risers-rail">
             <article v-for="g in trendRisers" :key="`r-${g.appId}`" class="mp__riser k-dark">
@@ -512,7 +511,7 @@ useHead(() => ({
               />
               <span class="mp__riser-veil" aria-hidden="true" />
               <span class="mp__delta mp__delta--big" :class="deltaClass(g)">
-                {{ g.delta == null ? "Yeni giriş" : `▲ ${g.delta}` }}
+                {{ g.delta == null ? tt("Yeni giriş") : `▲ ${g.delta}` }}
               </span>
               <strong class="mp__riser-name" :title="g.name">{{ g.name }}</strong>
               <div class="mp__riser-foot">
@@ -520,11 +519,11 @@ useHead(() => ({
                   class="mp__riser-rank"
                   :title="riserRankTitle(g)"
                 >
-                  {{ g.lastWeekRank ? `${g.lastWeekRank}. → ${g.rank}.` : `${g.rank}. sıra` }}
+                  {{ g.lastWeekRank ? `${g.lastWeekRank}. → ${g.rank}.` : tt(`{0}. sıra`, [g.rank]) }}
                 </span>
-                <span v-if="g.current != null" class="mp__riser-live" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
+                <span v-if="g.current != null" class="mp__riser-live" :title="tt(`Şu an {0} kişi oynuyor`, [nfc(g.current)])">
                   <span class="mp__riser-dot" aria-hidden="true" />
-                  {{ nfk(g.current) }} oynuyor
+                  {{ nfk(g.current) }} {{ tt("oynuyor") }}
                 </span>
               </div>
             </article>
@@ -533,7 +532,7 @@ useHead(() => ({
 
         <h3 class="mp__world-h3">
           <v-icon icon="mdi-trophy-outline" size="18" />
-          En çok oynanan 20
+          {{ tt("En çok oynanan 20") }}
         </h3>
         <ol class="mp__wlist" :class="{ 'mp__wlist--guest': !signedIn }">
           <li
@@ -558,31 +557,31 @@ useHead(() => ({
               <strong>{{ g.name }}</strong>
               <span class="mp__wtags">
                 <span v-if="ownedIds.has(g.appId)" class="mp__tag mp__tag--own">
-                  <v-icon icon="mdi-check" size="13" /> Sende var
+                  <v-icon icon="mdi-check" size="13" /> {{ tt("Sende var") }}
                 </span>
                 <span v-if="g.siteCount" class="mp__tag mp__tag--site">
                   <v-icon icon="mdi-account-group-outline" size="13" />
-                  <span>{{ g.siteCount }} kişi<span class="mp__hide-sm">{{ " oynadı" }}</span></span>
+                  <span>{{ g.siteCount }} {{ tt("kişi") }}<span class="mp__hide-sm">{{ tt(" oynadı") }}</span></span>
                   <v-tooltip activator="parent" location="top" max-width="280">
-                    <strong>npmrungame'de oynayanlar</strong><br />
+                    <strong>{{ tt("npmrungame'de oynayanlar") }}</strong><br />
                     {{ siteTip(g) }}
                   </v-tooltip>
                 </span>
               </span>
             </span>
-            <span class="mp__wstat" :title="`Şu an ${nfc(g.current)} kişi oynuyor`">
+            <span class="mp__wstat" :title="tt(`Şu an {0} kişi oynuyor`, [nfc(g.current)])">
               <span class="mp__wstat-main">
                 <span class="mp__wlive" aria-hidden="true" />
                 <b>{{ nfk(g.current) }}</b>
               </span>
-              <small>oynuyor</small>
+              <small>{{ tt("oynuyor") }}</small>
             </span>
-            <span class="mp__wstat mp__hide-sm" :title="`Son 24 saatte en fazla ${nfc(g.peakToday)} kişi aynı anda oynadı`">
+            <span class="mp__wstat mp__hide-sm" :title="tt(`Son 24 saatte en fazla {0} kişi aynı anda oynadı`, [nfc(g.peakToday)])">
               <span class="mp__wstat-main">
                 <v-icon icon="mdi-chart-line-variant" size="14" class="mp__wpeak-ico" />
                 <b class="mp__wpeak">{{ nfk(g.peakToday) }}</b>
               </span>
-              <small>24 sa zirve</small>
+              <small>{{ tt("24 sa zirve") }}</small>
             </span>
             <!-- Sırası değişmeyende işaret yok; boş hücre sütun hizasını korur -->
             <span v-if="g.delta === 0" class="mp__wsame" aria-hidden="true" />
@@ -597,20 +596,20 @@ useHead(() => ({
                 class="mp__radar-btn"
                 :class="{ 'mp__radar-btn--done': radarIds.has(g.appId) }"
                 :disabled="radarIds.has(g.appId) || radarBusy === g.appId"
-                :title="radarIds.has(g.appId) ? 'Radarında' : 'Radarıma ekle'"
+                :title="radarIds.has(g.appId) ? tt('Radarında') : tt('Radarıma ekle')"
                 @click="addToRadar(g)"
               >
                 <v-icon
                   :icon="radarIds.has(g.appId) ? 'mdi-radar' : radarBusy === g.appId ? 'mdi-loading mdi-spin' : 'mdi-plus'"
                   size="16"
                 />
-                <span class="mp__hide-sm">{{ radarIds.has(g.appId) ? "Radarında" : "Radar" }}</span>
+                <span class="mp__hide-sm">{{ radarIds.has(g.appId) ? tt("Radarında") : "Radar" }}</span>
               </button>
             </span>
           </li>
         </ol>
         <p class="mp__world-note">
-          Sıralama son 24 saatteki zirve oyuncu sayısına göre; ▲▼ geçen haftaya göre değişim.
+          {{ tt("Sıralama son 24 saatteki zirve oyuncu sayısına göre; ▲▼ geçen haftaya göre değişim.") }}
         </p>
       </section>
 
@@ -642,8 +641,8 @@ useHead(() => ({
             <v-icon icon="mdi-earth" size="16" />
             {{
               liveTop.source === "steam"
-                ? "Dünyada şu an en çok oynanan"
-                : "Listemizde şu an en çok oynanan"
+                ? tt("Dünyada şu an en çok oynanan")
+                : tt("Listemizde şu an en çok oynanan")
             }}
           </p>
           <h2 class="mp__live-title">{{ liveTop.name }}</h2>
@@ -651,13 +650,13 @@ useHead(() => ({
             <span class="mp__live-chip">
               <span class="mp__live-chip-badge">
                 <span class="mp__live-dot" aria-hidden="true" />
-                Canlı
+                {{ tt("Canlı") }}
               </span>
-              {{ nf(liveShown) }} kişi oynuyor
+              {{ nf(liveShown) }} {{ tt("kişi oynuyor") }}
             </span>
             <span v-if="liveTop.peakToday" class="mp__live-peak">
               <v-icon icon="mdi-chart-line-variant" size="15" />
-              Bugünün zirvesi {{ nf(liveTop.peakToday) }}
+              {{ tt("Bugünün zirvesi") }} {{ nf(liveTop.peakToday) }}
             </span>
           </div>
         </div>
@@ -672,16 +671,16 @@ useHead(() => ({
       <header class="mp__site-head">
         <h2>
           <v-icon icon="mdi-account-group-outline" size="24" />
-          npmrungame'de en çok oynananlar
+          {{ tt("npmrungame'de en çok oynananlar") }}
         </h2>
-        <p>Üyelerimizin toplam oynama süresine göre sıralanır.</p>
+        <p>{{ tt("Üyelerimizin toplam oynama süresine göre sıralanır.") }}</p>
       </header>
 
       <div
         v-if="pending && !data"
         class="mp__skel"
         role="status"
-        aria-label="Yükleniyor"
+        :aria-label="tt('Yükleniyor')"
       >
         <section class="mp__top mp__skel-top">
           <div class="mp__skel-row">
@@ -713,8 +712,7 @@ useHead(() => ({
         </div>
       </div>
       <p v-else-if="error || !games.length" class="mp__state">
-        Henüz yeterli veri yok. Steam hesabını bağlayıp profilini herkese açık
-        yaparsan bu listede yer alırsın.
+        {{ tt("Henüz yeterli veri yok. Steam hesabını bağlayıp profilini herkese açık yaparsan bu listede yer alırsın.") }}
       </p>
 
       <template v-else>
@@ -730,8 +728,8 @@ useHead(() => ({
             <div class="mp__top-head">
               <h2 id="mp-top-title">{{ top.name }}</h2>
               <p class="mp__top-sub">
-                <b>{{ nf(top.totalHours) }}</b> saat ·
-                {{ top.playerCount }} oyuncu
+                <b>{{ nf(top.totalHours) }}</b> {{ tt("saat ·") }}
+                {{ top.playerCount }} {{ tt("oyuncu") }}
               </p>
             </div>
           </div>
@@ -753,7 +751,7 @@ useHead(() => ({
                 <span class="mp__bar" aria-hidden="true">
                   <i :style="{ width: `${barPct(top, p)}%` }" />
                 </span>
-                <span class="mp__player-hours">{{ nf(p.hours) }} sa</span>
+                <span class="mp__player-hours">{{ nf(p.hours) }} {{ tt("sa") }}</span>
               </NuxtLink>
             </li>
           </ul>
@@ -767,7 +765,7 @@ useHead(() => ({
                 v-if="coverOf(g)"
                 :key="`${g.appId}-${coverStage[g.appId] || 0}`"
                 :src="coverOf(g)"
-                :alt="`${g.name} kapak görseli`"
+                :alt="tt(`{0} kapak görseli`, [g.name])"
                 loading="lazy"
                 @error="coverFailed(g)"
               />
@@ -779,8 +777,8 @@ useHead(() => ({
             <div class="mp__card-body">
               <h3>{{ g.name }}</h3>
               <p class="mp__card-sub">
-                <b>{{ nf(g.totalHours) }}</b> saat ·
-                {{ g.playerCount }} oyuncu
+                <b>{{ nf(g.totalHours) }}</b> {{ tt("saat ·") }}
+                {{ g.playerCount }} {{ tt("oyuncu") }}
               </p>
               <ul class="mp__players">
                 <li v-for="p in g.players" :key="p.uid" class="mp__player">
@@ -800,7 +798,7 @@ useHead(() => ({
                     <span class="mp__bar" aria-hidden="true">
                       <i :style="{ width: `${barPct(g, p)}%` }" />
                     </span>
-                    <span class="mp__player-hours">{{ nf(p.hours) }} sa</span>
+                    <span class="mp__player-hours">{{ nf(p.hours) }} {{ tt("sa") }}</span>
                   </NuxtLink>
                 </li>
               </ul>
@@ -810,15 +808,14 @@ useHead(() => ({
 
         <section v-if="!signedIn" class="mp__join">
           <div>
-            <h2>Sen de listeye gir</h2>
+            <h2>{{ tt("Sen de listeye gir") }}</h2>
             <p>
-              Steam hesabını bağla, profilini herkese açık yap; oynama
-              sürelerin otomatik olarak buraya yansısın.
+              {{ tt("Steam hesabını bağla, profilini herkese açık yap; oynama sürelerin otomatik olarak buraya yansısın.") }}
             </p>
           </div>
           <NuxtLink to="/basla" class="mp__join-btn">
             <v-icon icon="mdi-rocket-launch" size="18" />
-            Ücretsiz başla
+            {{ tt("Ücretsiz başla") }}
           </NuxtLink>
         </section>
       </template>

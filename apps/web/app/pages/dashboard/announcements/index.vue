@@ -102,7 +102,7 @@ const formOpen = ref(false);
 const editingId = ref<string | null>(null);
 const formTitle = ref("");
 const formBody = ref("");
-const formCtaLabel = ref("İncele");
+const formCtaLabel = ref(tt("İncele"));
 const formCtaTo = ref("/dashboard");
 const formSecondaryLabel = ref("");
 const formSecondaryTo = ref("");
@@ -115,7 +115,7 @@ function resetForm() {
   editingId.value = null;
   formTitle.value = "";
   formBody.value = "";
-  formCtaLabel.value = "İncele";
+  formCtaLabel.value = tt("İncele");
   formCtaTo.value = "/dashboard";
   formSecondaryLabel.value = "";
   formSecondaryTo.value = "";

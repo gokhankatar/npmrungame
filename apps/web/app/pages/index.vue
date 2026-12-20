@@ -17,7 +17,7 @@ const { $firestore } = useNuxtApp();
 const route = useRoute();
 const isLoggedIn = ref(false);
 const navOpen = ref(false);
-const heroWords = ["Oyun", "Takip", "Uygulaması"];
+const heroWords = tt("Oyun Takip Uygulaması").split(" ");
 
 function closeNav() {
   navOpen.value = false;
@@ -112,7 +112,7 @@ async function loadTrendVideos() {
     shorts.value = res.shorts || [];
   } catch (e: any) {
     videosError.value =
-      e?.data?.message || e?.message || "Videolar yüklenemedi.";
+      e?.data?.message || e?.message || tt("Videolar yüklenemedi.");
     videos.value = [];
     shorts.value = [];
   } finally {
@@ -123,10 +123,10 @@ async function loadTrendVideos() {
 /** 1.234 → "1,2 B", 3.400.000 → "3,4 Mn" */
 function fmtViews(n: number) {
   const f = (x: number) =>
-    x.toLocaleString("tr-TR", { maximumFractionDigits: 1 });
-  if (n >= 1_000_000_000) return `${f(n / 1_000_000_000)} Mr`;
-  if (n >= 1_000_000) return `${f(n / 1_000_000)} Mn`;
-  if (n >= 1_000) return `${f(n / 1_000)} B`;
+    x.toLocaleString(dateLocale(), { maximumFractionDigits: 1 });
+  if (n >= 1_000_000_000) return `${f(n / 1_000_000_000)} ${isEnglish() ? "B" : "Mr"}`;
+  if (n >= 1_000_000) return `${f(n / 1_000_000)} ${isEnglish() ? "M" : "Mn"}`;
+  if (n >= 1_000) return `${f(n / 1_000)} ${isEnglish() ? "K" : "B"}`;
   return String(n);
 }
 
@@ -155,7 +155,7 @@ onMounted(async () => {
           </div>
 
     <header class="land__nav" :class="{ 'land__nav--open': navOpen }">
-      <NuxtLink to="/" class="land__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="land__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -165,7 +165,7 @@ onMounted(async () => {
         />
         <span class="land__brand-text">
           <strong>npmrungame</strong>
-          <small>Oyun Takip Uygulaması</small>
+          <small>{{ tt("Oyun Takip Uygulaması") }}</small>
         </span>
       </NuxtLink>
 
@@ -174,27 +174,27 @@ onMounted(async () => {
         class="land__menu-btn"
         :aria-expanded="navOpen"
         aria-controls="land-nav-panel"
-        :aria-label="navOpen ? 'Menüyü kapat' : 'Menüyü aç'"
+        :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
         @click="navOpen = !navOpen"
       >
         <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
       </button>
 
-      <nav class="land__nav-links land__nav-links--desktop" aria-label="Ana menü">
-        <NuxtLink to="/kesfet">Keşfet</NuxtLink>
-        <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
+      <nav class="land__nav-links land__nav-links--desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
+        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink
           v-if="isLoggedIn"
           to="/dashboard"
           class="land__cta-sm"
         >
           <v-icon icon="mdi-view-dashboard-outline" size="16" />
-          Panele dön
+          {{ tt("Panele dön") }}
         </NuxtLink>
         <NuxtLink v-else to="/basla" class="land__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
     </header>
@@ -205,7 +205,7 @@ onMounted(async () => {
       class="land__nav-sheet"
       role="dialog"
       aria-modal="true"
-      aria-label="Menü"
+      :aria-label="tt('Menü')"
     >
       <div class="land__nav-sheet__head">
         <NuxtLink to="/" class="land__brand" @click="closeNav">
@@ -218,22 +218,22 @@ onMounted(async () => {
           />
           <span class="land__brand-text">
             <strong>npmrungame</strong>
-            <small>Oyun Takip Uygulaması</small>
+            <small>{{ tt("Oyun Takip Uygulaması") }}</small>
           </span>
         </NuxtLink>
         <button
           type="button"
           class="land__menu-btn"
-          aria-label="Menüyü kapat"
+          :aria-label="tt('Menüyü kapat')"
           @click="closeNav"
         >
           <v-icon icon="mdi-close" size="22" />
         </button>
                 </div>
-      <nav class="land__nav-sheet__links" aria-label="Mobil menü">
-        <NuxtLink to="/kesfet" @click="closeNav">Keşfet</NuxtLink>
-        <NuxtLink to="/hakkimizda" @click="closeNav">Hakkımızda</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">En çok oynananlar</NuxtLink>
+      <nav class="land__nav-sheet__links" :aria-label="tt('Mobil menü')">
+        <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
+        <NuxtLink to="/hakkimizda" @click="closeNav">{{ tt("Hakkımızda") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink
           v-if="isLoggedIn"
           to="/dashboard"
@@ -241,11 +241,11 @@ onMounted(async () => {
           @click="closeNav"
         >
           <v-icon icon="mdi-view-dashboard-outline" size="16" />
-          Panele dön
+          {{ tt("Panele dön") }}
         </NuxtLink>
         <NuxtLink v-else to="/basla" class="land__cta-sm" @click="closeNav">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
       <div class="land__nav-sheet__prefs">
@@ -256,9 +256,9 @@ onMounted(async () => {
     <main>
       <section class="land__hero">
         <div class="land__hero-copy">
-        <p class="land__eyebrow">Oyun takip · başarım · oynama süresi</p>
+        <p class="land__eyebrow">{{ tt("Oyun takip · başarım · oynama süresi") }}</p>
         <h1 class="land__title">
-          <span class="land__title-main" aria-label="Oyun Takip Uygulaması">
+          <span class="land__title-main" :aria-label="tt('Oyun Takip Uygulaması')">
             <span
               v-for="(word, i) in heroWords"
               :key="word"
@@ -270,19 +270,18 @@ onMounted(async () => {
           </span>
         </h1>
         <p class="land__lead">
-          Tüm platformlardaki
+          {{ tt("Tüm platformlardaki") }}
           <span class="land__chip"
-            ><v-icon icon="mdi-gamepad-variant-outline" size="15" />oyunların</span
+            ><v-icon icon="mdi-gamepad-variant-outline" size="15" />{{ tt("oyunların") }}</span
           >,
           <span class="land__chip"
-            ><v-icon icon="mdi-trophy-outline" size="15" />başarımların</span
+            ><v-icon icon="mdi-trophy-outline" size="15" />{{ tt("başarımların") }}</span
           >
-          ve
+          {{ tt("ve") }}
           <span class="land__chip"
-            ><v-icon icon="mdi-clock-outline" size="15" />oynama sürelerin</span
+            ><v-icon icon="mdi-clock-outline" size="15" />{{ tt("oynama sürelerin") }}</span
           >
-          tek panelde. Kaç saat oynadığını, hangi seviyede olduğunu gör; oyuncu
-          kartını paylaş ve diğer oyuncularla kıyasla.
+          {{ tt("tek panelde. Kaç saat oynadığını, hangi seviyede olduğunu gör; oyuncu kartını paylaş ve diğer oyuncularla kıyasla.") }}
         </p>
         <div class="land__actions">
           <NuxtLink
@@ -291,17 +290,17 @@ onMounted(async () => {
             class="land__btn land__btn--primary"
           >
             <span class="land__btn-glow" aria-hidden="true" />
-            <span class="land__btn-label">Panele dön</span>
+            <span class="land__btn-label">{{ tt("Panele dön") }}</span>
             <v-icon icon="mdi-arrow-right" size="20" class="land__btn-ico" />
           </NuxtLink>
           <NuxtLink v-else to="/basla" class="land__btn land__btn--primary">
             <span class="land__btn-glow" aria-hidden="true" />
-            <span class="land__btn-label">Başla</span>
+            <span class="land__btn-label">{{ tt("Başla") }}</span>
             <v-icon icon="mdi-arrow-right" size="20" class="land__btn-ico" />
           </NuxtLink>
           <NuxtLink to="/kesfet" class="land__btn land__btn--ghost">
             <v-icon icon="mdi-compass-outline" size="18" />
-            <span class="land__btn-label">Keşfet</span>
+            <span class="land__btn-label">{{ tt("Keşfet") }}</span>
           </NuxtLink>
           </div>
         <PwaInstallButton />
@@ -313,7 +312,7 @@ onMounted(async () => {
 
       <LandingBanner
         :cta-to="isLoggedIn ? '/dashboard' : '/basla'"
-        :cta-label="isLoggedIn ? 'Panele dön' : 'Takibe başla'"
+        :cta-label="isLoggedIn ? tt('Panele dön') : tt('Takibe başla')"
       />
 
       <section class="land__section" aria-labelledby="land-fit">
@@ -326,11 +325,10 @@ onMounted(async () => {
 
       <section class="land__section" aria-labelledby="land-videos">
         <div class="land__section-head">
-          <h2 id="land-videos" class="land__h2">Trend videolar</h2>
+          <h2 id="land-videos" class="land__h2">{{ tt("Trend videolar") }}</h2>
         </div>
         <p class="land__section-lead">
-          npmrungame ve sitede YouTube bağlayanların en çok izlenenleri — eşit
-          platform.
+          {{ tt("npmrungame ve sitede YouTube bağlayanların en çok izlenenleri — eşit platform.") }}
         </p>
 
         <div v-if="videosLoading" class="land__videos-state">
@@ -340,7 +338,7 @@ onMounted(async () => {
             size="28"
             width="3"
           />
-          <span>Videolar yükleniyor…</span>
+          <span>{{ tt("Videolar yükleniyor…") }}</span>
         </div>
         <p v-else-if="videosError" class="land__videos-state">
           {{ videosError }}
@@ -384,7 +382,7 @@ onMounted(async () => {
                 <span
                   v-if="v.viewCount"
                   class="land__video-views"
-                  :title="`${v.viewCount.toLocaleString('tr-TR')} görüntülenme`"
+                  :title="tt(`{0} görüntülenme`, [v.viewCount.toLocaleString('tr-TR')])"
                 >
                   <v-icon icon="mdi-eye-outline" size="14" />
                   {{ fmtViews(v.viewCount) }}
@@ -399,7 +397,7 @@ onMounted(async () => {
             aria-labelledby="land-shorts"
           >
             <div class="land__section-head land__section-head--tight">
-              <h3 id="land-shorts" class="land__h3">Trend shortslar</h3>
+              <h3 id="land-shorts" class="land__h3">{{ tt("Trend shortslar") }}</h3>
             </div>
             <div class="land__shorts">
               <a
@@ -449,7 +447,7 @@ onMounted(async () => {
     <footer class="land__foot">
       <div class="land__foot-inner">
         <div class="land__foot-brand">
-          <NuxtLink to="/" class="land__foot-logo" aria-label="npmrungame anasayfa">
+          <NuxtLink to="/" class="land__foot-logo" :aria-label="tt('npmrungame anasayfa')">
             <img
               src="/media/brand/oyuntakip-logo.png"
               alt=""
@@ -459,25 +457,24 @@ onMounted(async () => {
             <span>npmrungame</span>
           </NuxtLink>
           <p>
-            Oyun takip uygulaması — oyunlar, başarımlar, oynama süreleri ve Steam tek
-            yerde.
+            {{ tt("Oyun takip uygulaması — oyunlar, başarımlar, oynama süreleri ve Steam tek yerde.") }}
             </p>
           </div>
 
         <div class="land__foot-cols">
           <div class="land__foot-col">
-            <h4>Keşfet</h4>
-            <NuxtLink to="/kesfet">Oyuncular</NuxtLink>
-            <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
-            <NuxtLink to="/basla">Başla</NuxtLink>
+            <h4>{{ tt("Keşfet") }}</h4>
+            <NuxtLink to="/kesfet">{{ tt("Oyuncular") }}</NuxtLink>
+            <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
+            <NuxtLink to="/basla">{{ tt("Başla") }}</NuxtLink>
         </div>
           <div class="land__foot-col">
-            <h4>Kaynaklar</h4>
-            <NuxtLink to="/rehber">Rehber</NuxtLink>
-            <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-            <NuxtLink to="/iletisim">İletişim</NuxtLink>
+            <h4>{{ tt("Kaynaklar") }}</h4>
+            <NuxtLink to="/rehber">{{ tt("Rehber") }}</NuxtLink>
+            <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
+            <NuxtLink to="/iletisim">{{ tt("İletişim") }}</NuxtLink>
             <NuxtLink v-if="isLoggedIn" to="/dashboard">Panel</NuxtLink>
-            <NuxtLink v-else to="/basla">Panele gir</NuxtLink>
+            <NuxtLink v-else to="/basla">{{ tt("Panele gir") }}</NuxtLink>
           </div>
         </div>
       </div>
@@ -494,13 +491,16 @@ onMounted(async () => {
               rel="noopener"
               >Gökhan Katar</a
             >
-            tarafından geliştirildi
+            {{ tt("tarafından geliştirildi") }}
           </span>
           </div>
-        <nav class="land__foot-legal" aria-label="Yasal linkler">
-          <NuxtLink to="/gizlilik">Gizlilik</NuxtLink>
-          <NuxtLink to="/kullanim-kosullari">Koşullar</NuxtLink>
-          <NuxtLink to="/cerez-politikasi">Çerezler</NuxtLink>
+        <div class="land__foot-prefs">
+          <CommonAppPreferences variant="inline" />
+        </div>
+        <nav class="land__foot-legal" :aria-label="tt('Yasal linkler')">
+          <NuxtLink to="/gizlilik">{{ tt("Gizlilik") }}</NuxtLink>
+          <NuxtLink to="/kullanim-kosullari">{{ tt("Koşullar") }}</NuxtLink>
+          <NuxtLink to="/cerez-politikasi">{{ tt("Çerezler") }}</NuxtLink>
         </nav>
       </div>
     </footer>
@@ -1405,12 +1405,26 @@ main,
   background: color-mix(in srgb, rgba(52, 211, 153, 0.55) var(--gk), rgb(37 99 235 / 0.55));
 }
 
+.land__foot-prefs {
+  flex: 0 1 15.5rem;
+  min-width: 13rem;
+  margin-left: auto;
+}
+@media (max-width: 680px) {
+  .land__foot-prefs {
+    flex-basis: 100%;
+  }
+  /* Yukarı çık düğmesi linklerin üstüne gelmesin */
+  .land__foot-bar {
+    padding-bottom: 5rem;
+  }
+}
+
 .land__foot-legal {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem 0.75rem;
-  margin-left: auto;
 }
 
 .land__foot-legal a {

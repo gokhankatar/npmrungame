@@ -19,11 +19,11 @@ const shown = ref(PAGE);
 const broken = ref(new Set<string>());
 const meta = computed(() => FRIEND_PLATFORMS[props.platform]);
 
-const FAILED = "Veriler şu an alınamadı.";
+const FAILED = tt("Veriler şu an alınamadı.");
 const ERRORS: Record<string, string> = {
-  friends_only: "Bu platform yalnızca arkadaşlarına açık.",
-  platforms_hidden: "Bu oyuncu platform verilerini gizlemiş.",
-  rate_limited: "Çok hızlı geçtin, birkaç saniye sonra tekrar dene.",
+  friends_only: tt("Bu platform yalnızca arkadaşlarına açık."),
+  platforms_hidden: tt("Bu oyuncu platform verilerini gizlemiş."),
+  rate_limited: tt("Çok hızlı geçtin, birkaç saniye sonra tekrar dene."),
 };
 
 async function load() {
@@ -31,7 +31,7 @@ async function load() {
   message.value = "";
   try {
     data.value = await authFetch<PlayerPlatform>(`/api/players/platform?uid=${encodeURIComponent(props.uid)}&platform=${props.platform}`);
-    if (!data.value.games) message.value = "Henüz oynanmış oyun görünmüyor.";
+    if (!data.value.games) message.value = tt("Henüz oynanmış oyun görünmüyor.");
   } catch (e: any) {
     message.value = ERRORS[String(e?.data?.statusMessage || "")] || FAILED;
   } finally {
@@ -40,16 +40,16 @@ async function load() {
 }
 onMounted(load);
 
-const nf = (n: number) => n.toLocaleString("tr-TR");
-const achWord = computed(() => (props.platform === "psn" ? "kupa" : "başarım"));
+const nf = (n: number) => n.toLocaleString(dateLocale());
+const achWord = computed(() => (props.platform === "psn" ? tt("kupa") : tt("başarım")));
 const stats = computed(() => {
   const d = data.value;
   if (!d) return [];
   return [
-    { v: nf(d.games), l: "oyun" },
-    { v: nf(Math.round(d.minutes / 60)), l: "saat" },
+    { v: nf(d.games), l: tt("oyun") },
+    { v: nf(Math.round(d.minutes / 60)), l: tt("saat") },
     ...(d.got != null ? [{ v: nf(d.got), l: achWord.value }] : []),
-    ...(d.full ? [{ v: nf(d.full), l: "platin" }] : []),
+    ...(d.full ? [{ v: nf(d.full), l: tt("platin") }] : []),
   ];
 });
 const achText = (g: PlayerPlatformGame) => (g.total ? `${nf(g.got)}/${nf(g.total)} ${achWord.value}` : g.got ? `${nf(g.got)} ${achWord.value}` : "");
@@ -83,10 +83,10 @@ const onBroken = (src: string | null) => src && (broken.value = new Set([...brok
   >
     <div class="ppl" :data-p="platform">
       <div v-if="data?.list && data.list.length > 6" class="ppl__bar">
-        <input v-model="find" type="search" placeholder="Oyun ara" aria-label="Oyun ara" />
-        <div v-if="hasAch" role="group" aria-label="Sıralama">
-          <button type="button" :aria-pressed="sort === 'time'" @click="sort = 'time'">Süre</button>
-          <button type="button" :aria-pressed="sort === 'ach'" @click="sort = 'ach'">{{ platform === "psn" ? "Kupa" : "Başarım" }}</button>
+        <input v-model="find" type="search" :placeholder="tt('Oyun ara')" :aria-label="tt('Oyun ara')" />
+        <div v-if="hasAch" role="group" :aria-label="tt('Sıralama')">
+          <button type="button" :aria-pressed="sort === 'time'" @click="sort = 'time'">{{ tt("Süre") }}</button>
+          <button type="button" :aria-pressed="sort === 'ach'" @click="sort = 'ach'">{{ platform === "psn" ? tt("Kupa") : tt("Başarım") }}</button>
         </div>
       </div>
       <ul>
@@ -95,15 +95,15 @@ const onBroken = (src: string | null) => src && (broken.value = new Set([...brok
           <span v-else class="ppl__ph" aria-hidden="true"><v-icon icon="mdi-gamepad-variant-outline" size="20" /></span>
           <div>
             <b>{{ g.name }}</b>
-            <small v-if="achText(g)">{{ achText(g) }}<template v-if="g.full"> · tamamı alındı</template></small>
+            <small v-if="achText(g)">{{ achText(g) }}<template v-if="g.full"> {{ tt("· tamamı alındı") }}</template></small>
             <i v-if="achPct(g) != null" aria-hidden="true"><u :style="{ width: `${achPct(g)}%` }" /></i>
           </div>
-          <em v-if="g.minutes">{{ hoursLong(g.minutes / 60) }}</em>
+          <em v-if="g.minutes">{{ hoursLong(g.minutes / 60, isEnglish()) }}</em>
         </li>
       </ul>
-      <p v-if="!rows.length" class="ppl__hint">Bu isimde oyun yok.</p>
-      <button v-if="rows.length > shown" type="button" class="ppl__next" @click="shown += 24">Daha fazla göster ({{ rows.length - shown }})</button>
-      <p v-if="data && !data.list" class="ppl__hint"><v-icon icon="mdi-lock-outline" size="16" /> En çok oynadıkları bunlar. Tüm oyunlarını görmek için {{ name }} ile arkadaş olman gerekiyor.</p>
+      <p v-if="!rows.length" class="ppl__hint">{{ tt("Bu isimde oyun yok.") }}</p>
+      <button v-if="rows.length > shown" type="button" class="ppl__next" @click="shown += 24">{{ tt("Daha fazla göster (") }}{{ rows.length - shown }})</button>
+      <p v-if="data && !data.list" class="ppl__hint"><v-icon icon="mdi-lock-outline" size="16" /> {{ tt("En çok oynadıkları bunlar. Tüm oyunlarını görmek için") }} {{ name }} {{ tt("ile arkadaş olman gerekiyor.") }}</p>
     </div>
   </PlatformBanner>
 </template>

@@ -3,7 +3,7 @@
     <div class="xb-cb__card">
       <template v-if="isProcessing">
         <v-progress-circular indeterminate color="#107c10" size="48" width="3" />
-        <p class="xb-cb__text">Xbox bağlanıyor…</p>
+        <p class="xb-cb__text">{{ tt("Xbox bağlanıyor…") }}</p>
       </template>
 
       <template v-else-if="error">
@@ -14,15 +14,15 @@
             to="/dashboard/account?tab=platforms"
             class="xb-cb__btn xb-cb__btn--primary"
           >
-            Hesaba dön
+            {{ tt("Hesaba dön") }}
           </NuxtLink>
         </div>
       </template>
 
       <template v-else>
         <v-icon icon="mdi-check-circle" size="48" color="#69f0ae" />
-        <p class="xb-cb__text">Xbox hesabın bağlandı</p>
-        <p class="xb-cb__sub">Xbox hub’a yönlendiriliyorsun…</p>
+        <p class="xb-cb__text">{{ tt("Xbox hesabın bağlandı") }}</p>
+        <p class="xb-cb__sub">{{ tt("Xbox hub’a yönlendiriliyorsun…") }}</p>
       </template>
     </div>
   </div>
@@ -86,14 +86,14 @@ onMounted(async () => {
 
     const ticket = String(route.query.ticket || "").trim();
     if (!ticket) {
-      error.value = "Geçersiz Xbox yanıtı.";
+      error.value = tt("Geçersiz Xbox yanıtı.");
       isProcessing.value = false;
       return;
     }
 
     const authUser = await waitForAuthUser();
     if (!authUser) {
-      error.value = "Xbox bağlamak için önce panele giriş yap.";
+      error.value = tt("Xbox bağlamak için önce panele giriş yap.");
       isProcessing.value = false;
       return;
     }
@@ -114,13 +114,13 @@ onMounted(async () => {
 
     const data = res.data;
     if (!data?.xuid) {
-      error.value = "Xbox profili alınamadı.";
+      error.value = tt("Xbox profili alınamadı.");
       isProcessing.value = false;
       return;
     }
 
     if (data.uid !== authUser.uid) {
-      error.value = "Oturum ile OAuth eşleşmedi. Tekrar dene.";
+      error.value = tt("Oturum ile OAuth eşleşmedi. Tekrar dene.");
       isProcessing.value = false;
       return;
     }
@@ -169,7 +169,7 @@ onMounted(async () => {
   } catch (err: any) {
     console.error("Xbox callback:", err);
     error.value =
-      err?.data?.message || err?.message || "Xbox bağlanırken hata oluştu.";
+      err?.data?.message || err?.message || tt("Xbox bağlanırken hata oluştu.");
     isProcessing.value = false;
   }
 });

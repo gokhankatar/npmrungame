@@ -27,32 +27,32 @@ const options: {
 }[] = [
   {
     value: "finished",
-    title: "En son bitirilen",
-    hint: "Son bitirdiğin oyun önce",
+    title: tt("En son bitirilen"),
+    hint: tt("Son bitirdiğin oyun önce"),
     icon: "mdi-trophy-outline",
   },
   {
     value: "added",
-    title: "En son eklenen",
-    hint: "Listeye yeni girenler önce",
+    title: tt("En son eklenen"),
+    hint: tt("Listeye yeni girenler önce"),
     icon: "mdi-clock-outline",
   },
   {
     value: "release-new",
-    title: "Yeni çıkanlar",
-    hint: "Çıkış tarihi, yeniden eskiye",
+    title: tt("Yeni çıkanlar"),
+    hint: tt("Çıkış tarihi, yeniden eskiye"),
     icon: "mdi-calendar-arrow-right",
   },
   {
     value: "release-old",
-    title: "Eski çıkanlar",
-    hint: "Çıkış tarihi, eskiden yeniye",
+    title: tt("Eski çıkanlar"),
+    hint: tt("Çıkış tarihi, eskiden yeniye"),
     icon: "mdi-calendar-arrow-left",
   },
   {
     value: "meta",
-    title: "Metacritic puanı",
-    hint: "En yüksek puanlılar önce",
+    title: tt("Metacritic puanı"),
+    hint: tt("En yüksek puanlılar önce"),
     icon: "mdi-star-outline",
   },
 ];
@@ -83,21 +83,21 @@ function pick(mode: PanelSortMode) {
         type="button"
         class="panel-sort"
         :class="{ 'panel-sort--open': open }"
-        :aria-label="`Sıralama: ${current.title}`"
+        :aria-label="tt(`Sıralama: {0}`, [current.title])"
       >
         <span class="panel-sort__icon">
           <v-icon icon="mdi-sort" size="16" />
         </span>
         <span class="panel-sort__text">
-          <span class="panel-sort__label">Sırala</span>
+          <span class="panel-sort__label">{{ tt("Sırala") }}</span>
           <span class="panel-sort__value">{{ current.title }}</span>
         </span>
         <v-icon icon="mdi-chevron-down" size="18" class="panel-sort__chev" />
       </button>
     </template>
 
-    <div class="panel-sort__menu" role="listbox" aria-label="Sıralama">
-      <p class="panel-sort__head">Sıralama</p>
+    <div class="panel-sort__menu" role="listbox" :aria-label="tt('Sıralama')">
+      <p class="panel-sort__head">{{ tt("Sıralama") }}</p>
       <button
         v-for="opt in visibleOptions"
         :key="opt.value"

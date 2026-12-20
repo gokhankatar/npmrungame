@@ -142,13 +142,13 @@ export function scoreLfgPost(post: LfgPost, ctx: MatchContext): MatchResult {
   if (hit) {
     if (hit.kind === "toPlay") {
       score += 30;
-      reasons.push("Bu oyun listende bekliyor");
+      reasons.push(tt("Bu oyun listende bekliyor"));
     } else if (hit.kind === "current") {
       score += 35;
-      reasons.push("Bu oyunu zaten oynuyorsun");
+      reasons.push(tt("Bu oyunu zaten oynuyorsun"));
     } else {
       score += 35;
-      reasons.push("Bu oyunu bitirmişsin");
+      reasons.push(tt("Bu oyunu bitirmişsin"));
     }
   }
 
@@ -161,13 +161,15 @@ export function scoreLfgPost(post: LfgPost, ctx: MatchContext): MatchResult {
     if (shared > 0) {
       // 0.25 benzerlik tam puan sayılır (kütüphaneler genelde seyrek örtüşür)
       score += Math.min(1, sim / 0.25) * 35;
-      reasons.push(`${shared} ortak oyununuz var`);
+      reasons.push(tt(`{0} ortak oyununuz var`, [shared]));
     }
   }
 
   if (ctx.myPlatforms.has(post.platform)) {
     score += 20;
-    reasons.push(`${lfgPlatformMeta(post.platform).label} oyuncususun`);
+    reasons.push(isEnglish()
+        ? `You play on ${tt(lfgPlatformMeta(post.platform).label)}`
+        : `${lfgPlatformMeta(post.platform).label} oyuncususun`);
   }
 
   const age = Math.max(0, now - post.createdAtMs);
@@ -271,13 +273,13 @@ export function recommendGames(
       }));
     let reason: string;
     if (inQueue) {
-      reason = "Sırada bekliyor — başlamak için iyi zaman";
+      reason = tt("Sırada bekliyor — başlamak için iyi zaman");
     } else if (row.completedBy && row.playingBy) {
-      reason = `${row.completedBy} kişi bitirdi, ${row.playingBy} kişi oynuyor`;
+      reason = tt(`{0} kişi bitirdi, {1} kişi oynuyor`, [row.completedBy, row.playingBy]);
     } else if (row.completedBy) {
-      reason = `${row.completedBy} oyuncu bitirdi`;
+      reason = tt(`{0} oyuncu bitirdi`, [row.completedBy]);
     } else {
-      reason = `${row.playingBy} oyuncu şu an oynuyor`;
+      reason = tt(`{0} oyuncu şu an oynuyor`, [row.playingBy]);
     }
     out.push({
       key,

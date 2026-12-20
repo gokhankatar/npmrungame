@@ -3,7 +3,7 @@
     <div class="yt-cb__card">
       <template v-if="isProcessing">
         <v-progress-circular indeterminate color="#ff5252" size="48" width="3" />
-        <p class="yt-cb__text">YouTube bağlanıyor…</p>
+        <p class="yt-cb__text">{{ tt("YouTube bağlanıyor…") }}</p>
       </template>
 
       <template v-else-if="error">
@@ -14,15 +14,15 @@
             to="/dashboard/account?tab=platforms"
             class="yt-cb__btn yt-cb__btn--primary"
           >
-            Hesaba dön
+            {{ tt("Hesaba dön") }}
           </NuxtLink>
         </div>
       </template>
 
       <template v-else>
         <v-icon icon="mdi-check-circle" size="48" color="#69f0ae" />
-        <p class="yt-cb__text">YouTube kanalın bağlandı</p>
-        <p class="yt-cb__sub">Hesap sayfasına yönlendiriliyorsun…</p>
+        <p class="yt-cb__text">{{ tt("YouTube kanalın bağlandı") }}</p>
+        <p class="yt-cb__sub">{{ tt("Hesap sayfasına yönlendiriliyorsun…") }}</p>
       </template>
     </div>
   </div>
@@ -86,14 +86,14 @@ onMounted(async () => {
 
     const ticket = String(route.query.ticket || "").trim();
     if (!ticket) {
-      error.value = "Geçersiz YouTube yanıtı.";
+      error.value = tt("Geçersiz YouTube yanıtı.");
       isProcessing.value = false;
       return;
     }
 
     const authUser = await waitForAuthUser();
     if (!authUser) {
-      error.value = "YouTube bağlamak için önce panele giriş yap.";
+      error.value = tt("YouTube bağlamak için önce panele giriş yap.");
       isProcessing.value = false;
       return;
     }
@@ -117,13 +117,13 @@ onMounted(async () => {
 
     const data = res.data;
     if (!data?.channelId) {
-      error.value = "Kanal bilgisi alınamadı.";
+      error.value = tt("Kanal bilgisi alınamadı.");
       isProcessing.value = false;
       return;
     }
 
     if (data.uid !== authUser.uid) {
-      error.value = "Oturum ile OAuth eşleşmedi. Tekrar dene.";
+      error.value = tt("Oturum ile OAuth eşleşmedi. Tekrar dene.");
       isProcessing.value = false;
       return;
     }
@@ -175,7 +175,7 @@ onMounted(async () => {
   } catch (err: any) {
     console.error("YouTube callback:", err);
     error.value =
-      err?.data?.message || err?.message || "YouTube bağlanırken hata oluştu.";
+      err?.data?.message || err?.message || tt("YouTube bağlanırken hata oluştu.");
     isProcessing.value = false;
   }
 });

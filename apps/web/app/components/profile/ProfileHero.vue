@@ -47,13 +47,13 @@ function point(i: number) {
   <div ref="root" class="phr k-dark" @mouseleave="hovering = false">
     <div v-if="pending" class="phr__row" aria-hidden="true"><span v-for="n in 5" :key="n" class="phr__sk" :style="{ '--i': n }" /></div>
     <img v-else-if="!panels.length && fallback" class="phr__one" :src="fallback" alt="" />
-    <ol v-else-if="panels.length" class="phr__row" aria-label="En çok oynadığı oyunlar">
+    <ol v-else-if="panels.length" class="phr__row" :aria-label="tt('En çok oynadığı oyunlar')">
       <li v-for="(g, i) in panels" :key="g.art" :class="{ on: i === active % panels.length }" :style="{ '--i': i }" @mouseenter="point(i)" @click="active = i">
         <div class="phr__flat">
           <img :src="g.art" alt="" :class="{ cover: /\/co\w+\.\w+$/.test(g.art) }" referrerpolicy="no-referrer" @error="broken = new Set([...broken, g.art])" />
           <p>
             <b>{{ g.name }}</b>
-            <span><v-icon :icon="FRIEND_PLATFORMS[g.platform].icon" size="17" :aria-label="FRIEND_PLATFORMS[g.platform].label" role="img" />{{ hoursLong(g.minutes / 60) }}</span>
+            <span><v-icon :icon="FRIEND_PLATFORMS[g.platform].icon" size="17" :aria-label="FRIEND_PLATFORMS[g.platform].label" role="img" />{{ hoursLong(g.minutes / 60, isEnglish()) }}</span>
           </p>
         </div>
       </li>

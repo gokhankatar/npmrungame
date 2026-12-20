@@ -749,7 +749,7 @@ watch(
             </strong>
             <span>{{ reasonLabel(s) }}</span>
             <small>
-              {{ s.unlocked }}/{{ s.total }} · %{{ s.completionPct }}
+              {{ s.unlocked }}/{{ s.total }} · {{ pctText(s.completionPct) }}
               <template v-if="s.playtimeForeverMin">
                 · {{ Math.round(s.playtimeForeverMin / 60) }}s
               </template>

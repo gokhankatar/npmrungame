@@ -484,7 +484,7 @@ function formatCount(raw?: string | number | null) {
       ? `${Math.round(k)}K`
       : `${k.toFixed(1).replace(/\.0$/, "")}K`;
   }
-  return n.toLocaleString("tr-TR");
+  return n.toLocaleString(dateLocale());
 }
 
 async function loadYoutube() {
@@ -959,7 +959,7 @@ function formatNintendoDay(isoRaw: string) {
   if (!iso) return "";
   const d = new Date(iso.length === 10 ? `${iso}T00:00:00Z` : iso);
   if (Number.isNaN(d.getTime())) return iso;
-  return d.toLocaleDateString("tr-TR", {
+  return d.toLocaleDateString(dateLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -1864,11 +1864,11 @@ onBeforeUnmount(() => {
             </li>
             <li v-if="epicHours">
               <span><v-icon icon="mdi-clock-outline" size="14" />{{ tx("panel.epic.libHours") }}</span>
-              <strong>{{ epicHours.toLocaleString("tr-TR") }}</strong>
+              <strong>{{ epicHours.toLocaleString(dateLocale()) }}</strong>
             </li>
             <li v-if="epicAchievements">
               <span><v-icon icon="mdi-trophy-outline" size="14" />{{ tx("panel.steam.cardStatAch") }}</span>
-              <strong>{{ epicAchievements.toLocaleString("tr-TR") }}</strong>
+              <strong>{{ epicAchievements.toLocaleString(dateLocale()) }}</strong>
             </li>
           </ul>
         </template>
@@ -1913,7 +1913,7 @@ onBeforeUnmount(() => {
         <template v-else>
           <p class="phpc-card__big phpc-card__big--nintendo">
             <span class="phpc-card__big-num">{{
-              nintendoHours.toLocaleString("tr-TR")
+              nintendoHours.toLocaleString(dateLocale())
             }}</span>
             <span class="phpc-card__unit">{{
               tx("panel.nintendo.libHours")
@@ -1937,7 +1937,7 @@ onBeforeUnmount(() => {
                 nintendoTopGame.title
               }}</strong>
               <em v-if="nintendoTopGame.hours" class="phpc-nintendo-chip__meta">
-                {{ nintendoTopGame.hours.toLocaleString("tr-TR") }}
+                {{ nintendoTopGame.hours.toLocaleString(dateLocale()) }}
                 {{ tx("panel.nintendo.libHours") }}
               </em>
             </div>
@@ -1963,7 +1963,7 @@ onBeforeUnmount(() => {
                   ·
                 </template>
                 <template v-if="nintendoLastGame.hours">
-                  {{ nintendoLastGame.hours.toLocaleString("tr-TR") }}
+                  {{ nintendoLastGame.hours.toLocaleString(dateLocale()) }}
                   {{ tx("panel.nintendo.libHours") }}
                 </template>
               </em>
@@ -2186,7 +2186,7 @@ onBeforeUnmount(() => {
                   formatSteamMoney(steamCompareCents, compareCurrency)
                 }}
               </strong>
-              <em>%{{ steamValuePct }}</em>
+              <em>{{ pctText(steamValuePct) }}</em>
             </div>
             <div
               v-if="compareHasEpic"
@@ -2201,7 +2201,7 @@ onBeforeUnmount(() => {
               <strong>
                 {{ formatSteamMoney(epicCompareCents, compareCurrency) }}
               </strong>
-              <em>%{{ epicValuePct }}</em>
+              <em>{{ pctText(epicValuePct) }}</em>
             </div>
             <div
               v-if="compareHasPsn"
@@ -2216,7 +2216,7 @@ onBeforeUnmount(() => {
               <strong>
                 {{ formatSteamMoney(psnCompareCents, compareCurrency) }}
               </strong>
-              <em>%{{ psnValuePct }}</em>
+              <em>{{ pctText(psnValuePct) }}</em>
             </div>
             <div
               v-if="compareHasXbox"
@@ -2231,7 +2231,7 @@ onBeforeUnmount(() => {
               <strong>
                 {{ formatSteamMoney(xboxCompareCents, compareCurrency) }}
               </strong>
-              <em>%{{ xboxValuePct }}</em>
+              <em>{{ pctText(xboxValuePct) }}</em>
             </div>
           </div>
           <div class="phpc-cmp__bar" aria-hidden="true">
@@ -2265,7 +2265,7 @@ onBeforeUnmount(() => {
               <span class="phpc-cmp__sum">
                 {{ tx("panel.home.compareTotal") }}
                 <b>
-                  {{ hoursCompareTotal.toLocaleString("tr-TR") }}
+                  {{ hoursCompareTotal.toLocaleString(dateLocale()) }}
                   {{ tx("panel.home.compareHoursUnit") }}
                 </b>
               </span>
@@ -2293,10 +2293,10 @@ onBeforeUnmount(() => {
                 Steam
               </span>
               <strong>
-                {{ steamHoursTotal.toLocaleString("tr-TR") }}
+                {{ steamHoursTotal.toLocaleString(dateLocale()) }}
                 <small>{{ tx("panel.home.compareHoursUnit") }}</small>
               </strong>
-              <em>%{{ steamHoursPct }}</em>
+              <em>{{ pctText(steamHoursPct) }}</em>
             </div>
             <div
               v-if="compareHasEpic"
@@ -2309,10 +2309,10 @@ onBeforeUnmount(() => {
                 Epic Games
               </span>
               <strong>
-                {{ epicHoursTotal.toLocaleString("tr-TR") }}
+                {{ epicHoursTotal.toLocaleString(dateLocale()) }}
                 <small>{{ tx("panel.home.compareHoursUnit") }}</small>
               </strong>
-              <em>%{{ epicHoursPct }}</em>
+              <em>{{ pctText(epicHoursPct) }}</em>
             </div>
             <div
               v-if="compareHasPsn"
@@ -2325,10 +2325,10 @@ onBeforeUnmount(() => {
                 PlayStation
               </span>
               <strong>
-                {{ psnHoursTotal.toLocaleString("tr-TR") }}
+                {{ psnHoursTotal.toLocaleString(dateLocale()) }}
                 <small>{{ tx("panel.home.compareHoursUnit") }}</small>
               </strong>
-              <em>%{{ psnHoursPct }}</em>
+              <em>{{ pctText(psnHoursPct) }}</em>
             </div>
             <div
               v-if="compareHasXbox"
@@ -2341,10 +2341,10 @@ onBeforeUnmount(() => {
                 Xbox
               </span>
               <strong>
-                {{ xboxHoursTotal.toLocaleString("tr-TR") }}
+                {{ xboxHoursTotal.toLocaleString(dateLocale()) }}
                 <small>{{ tx("panel.home.compareHoursUnit") }}</small>
               </strong>
-              <em>%{{ xboxHoursPct }}</em>
+              <em>{{ pctText(xboxHoursPct) }}</em>
             </div>
             <div
               v-if="compareHasNintendo"
@@ -2357,10 +2357,10 @@ onBeforeUnmount(() => {
                 Nintendo
               </span>
               <strong>
-                {{ nintendoHoursTotal.toLocaleString("tr-TR") }}
+                {{ nintendoHoursTotal.toLocaleString(dateLocale()) }}
                 <small>{{ tx("panel.home.compareHoursUnit") }}</small>
               </strong>
-              <em>%{{ nintendoHoursPct }}</em>
+              <em>{{ pctText(nintendoHoursPct) }}</em>
             </div>
           </div>
           <div class="phpc-cmp__bar" aria-hidden="true">

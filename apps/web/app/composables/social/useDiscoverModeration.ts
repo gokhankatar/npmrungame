@@ -97,7 +97,7 @@ export function useDiscoverModeration() {
       const row: DiscoverReport = {
         uid,
         byUid,
-        byName: byName || "Yönetici",
+        byName: byName || tt("Yönetici"),
         note: note.trim().slice(0, 500),
         atMs: Date.now(),
       };

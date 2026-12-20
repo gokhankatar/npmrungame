@@ -19,7 +19,7 @@ const id = useId();
 </script>
 
 <template>
-  <section class="plb" :class="{ 'plb--open': open && expandable }" :data-p="platform" :aria-label="`${label} özeti`" :aria-busy="loading">
+  <section class="plb" :class="{ 'plb--open': open && expandable }" :data-p="platform" :aria-label="tt(`{0} özeti`, [label])" :aria-busy="loading">
     <div class="plb__top k-dark">
       <img v-if="image" class="plb__art" :src="image" alt="" loading="lazy" referrerpolicy="no-referrer" />
       <span class="plb__logo" aria-hidden="true"><v-icon :icon="icon" size="28" /></span>
@@ -28,12 +28,12 @@ const id = useId();
         <small v-if="note">{{ note }}</small>
       </div>
       <p v-if="loading" class="plb__sk" aria-hidden="true"><i v-for="n in 3" :key="n" /></p>
-      <p v-else-if="message" class="plb__msg">{{ message }} <button v-if="retry" type="button" @click="emit('retry')">Tekrar dene</button></p>
+      <p v-else-if="message" class="plb__msg">{{ message }} <button v-if="retry" type="button" @click="emit('retry')">{{ tt("Tekrar dene") }}</button></p>
       <ul v-else class="plb__stats">
         <li v-for="s in stats" :key="s.l"><strong>{{ s.v }}</strong><span>{{ s.l }}</span></li>
       </ul>
       <button v-if="expandable && !loading" type="button" class="plb__btn" :aria-expanded="!!open" :aria-controls="id" @click="emit('toggle')">
-        {{ open ? "Kapat" : "Detaylı gör" }}<v-icon icon="mdi-chevron-down" size="20" />
+        {{ open ? tt("Kapat") : tt("Detaylı gör") }}<v-icon icon="mdi-chevron-down" size="20" />
       </button>
     </div>
     <div v-if="expandable" :id="id" class="plb__more" :inert="!open">

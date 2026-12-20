@@ -16,7 +16,7 @@
 
       <nav
         class="navbar-nav d-none d-lg-flex justify-end align-center ga-1 ms-auto"
-        aria-label="Ana menü"
+        :aria-label="tt('Ana menü')"
       >
         <button
           v-for="item in navbarListItems"
@@ -51,7 +51,7 @@
             size="18"
           />
           <span class="navbar-item-label default-title-letter">
-            {{ _store.user?.uid ? "Panel" : "Giriş" }}
+            {{ _store.user?.uid ? "Panel" : tt("Giriş") }}
           </span>
         </NuxtLink>
       </nav>
@@ -70,7 +70,7 @@
       <v-btn
         v-else
         :prepend-icon="isOpenResponsiveBar ? 'mdi-close' : 'mdi-menu'"
-        text="Menü"
+        :text="tt('Menü')"
         :ripple="false"
         variant="outlined"
         rounded="pill"
@@ -116,7 +116,7 @@
             color="#69f0ae"
           />
           <v-icon v-else icon="mdi-home" size="large" />
-          <p class="responsive-nav-label text-h6 text-sm-h5 default-title-letter">Anasayfa</p>
+          <p class="responsive-nav-label text-h6 text-sm-h5 default-title-letter">{{ tt("Anasayfa") }}</p>
         </button>
 
         <button
@@ -146,7 +146,7 @@
           <v-btn
             variant="tonal"
             color="primary"
-            :text="_store.user?.uid ? 'Panel' : 'Giriş / Kayıt'"
+            :text="_store.user?.uid ? 'Panel' : tt('Giriş / Kayıt')"
             class="text-capitalize"
             :size="display.xs.value ? 'small' : 'default'"
             :ripple="false"
@@ -166,7 +166,7 @@
           <v-btn
             variant="tonal"
             color="grey-lighten-1"
-            text="İletişim"
+            :text="tt('İletişim')"
             class="text-capitalize"
             :size="display.xs.value ? 'small' : 'default'"
             :ripple="false"

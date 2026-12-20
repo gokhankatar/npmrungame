@@ -6,12 +6,12 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "İletişim | npmrungame",
+  title: tt("İletişim | npmrungame"),
   description:
-    "npmrungame’e yaz — öneri, işbirliği veya soru için iletişim formu.",
-  ogTitle: "İletişim | npmrungame",
+    tt("npmrungame’e yaz — öneri, işbirliği veya soru için iletişim formu."),
+  ogTitle: tt("İletişim | npmrungame"),
   ogDescription:
-    "Öneri, işbirliği veya soru için formu doldur; mesajın doğrudan bize ulaşır.",
+    tt("Öneri, işbirliği veya soru için formu doldur; mesajın doğrudan bize ulaşır."),
 });
 </script>
 

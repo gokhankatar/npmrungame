@@ -6,60 +6,60 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Steam gizlilik ayarları rehberi | npmrungame",
+  title: tt("Steam gizlilik ayarları rehberi | npmrungame"),
   description:
-    "Steam istek listesi, başarımlar ve oyun detaylarını npmrungame panelinde görmek için gizlilik ayarlarını nasıl herkese açık yaparsın — adım adım.",
-  ogTitle: "Steam gizlilik ayarları rehberi | npmrungame",
+    tt("Steam istek listesi, başarımlar ve oyun detaylarını npmrungame panelinde görmek için gizlilik ayarlarını nasıl herkese açık yaparsın — adım adım."),
+  ogTitle: tt("Steam gizlilik ayarları rehberi | npmrungame"),
   ogDescription:
-    "İstek listesi ve başarımların panelde görünmesi için Steam profil gizliliği nasıl açılır.",
+    tt("İstek listesi ve başarımların panelde görünmesi için Steam profil gizliliği nasıl açılır."),
 });
 
 const steps = [
   {
     n: "1",
-    title: "Steam gizlilik sayfasını aç",
-    body: "Steam istemcisinde veya tarayıcıda profil gizlilik ayarlarına gir.",
+    title: tt("Steam gizlilik sayfasını aç"),
+    body: tt("Steam istemcisinde veya tarayıcıda profil gizlilik ayarlarına gir."),
     link: "https://steamcommunity.com/my/edit/settings",
     linkLabel: "steamcommunity.com/my/edit/settings",
   },
   {
     n: "2",
     title: "My profile → Public",
-    body: "Profilin en azından Public olsun. Friends Only / Private ise API çoğu veriyi vermez.",
+    body: tt("Profilin en azından Public olsun. Friends Only / Private ise API çoğu veriyi vermez."),
   },
   {
     n: "3",
-    title: "Oyun detayları → Herkese Açık",
-    body: "Bu tek ayar hem istek listesini, hem başarımları / platini, hem oyun süresini açar. Friends Only / Sadece arkadaşlar yetmez.",
+    title: tt("Oyun detayları → Herkese Açık"),
+    body: tt("Bu tek ayar hem istek listesini, hem başarımları / platini, hem oyun süresini açar. Friends Only / Sadece arkadaşlar yetmez."),
   },
   {
     n: "4",
-    title: "(İsteğe bağlı) Oynama süresini gizleme kutusunu işaretleme",
-    body: "“Oynama süremi her zaman gizli tut” kutusu işaretliyse saatler gelmez; başarımlar / istek listesi için asıl kritik olan yine Oyun detayları = Public.",
+    title: tt("(İsteğe bağlı) Oynama süresini gizleme kutusunu işaretleme"),
+    body: tt("“Oynama süremi her zaman gizli tut” kutusu işaretliyse saatler gelmez; başarımlar / istek listesi için asıl kritik olan yine Oyun detayları = Public."),
   },
   {
     n: "5",
-    title: "Panele dönüp yenile",
-    body: "npmrungame’de Steam sayfasını veya backlog’u yenile. Değişiklik bazen 1–2 dakika sürebilir.",
+    title: tt("Panele dönüp yenile"),
+    body: tt("npmrungame’de Steam sayfasını veya backlog’u yenile. Değişiklik bazen 1–2 dakika sürebilir."),
   },
 ] as const;
 
 const checklist = [
   {
-    title: "Başarımlar / platin görünmüyor",
-    need: "Oyun detayları = Herkese Açık",
+    title: tt("Başarımlar / platin görünmüyor"),
+    need: tt("Oyun detayları = Herkese Açık"),
   },
   {
-    title: "İstek listesi boş geliyor",
-    need: "Oyun detayları = Herkese Açık (ayrı Wishlist yok)",
+    title: tt("İstek listesi boş geliyor"),
+    need: tt("Oyun detayları = Herkese Açık (ayrı Wishlist yok)"),
   },
   {
-    title: "Kütüphane / saatler eksik",
-    need: "Profilim + Oyun detayları = Public; süre gizleme kutusu kapalı",
+    title: tt("Kütüphane / saatler eksik"),
+    need: tt("Profilim + Oyun detayları = Public; süre gizleme kutusu kapalı"),
   },
   {
-    title: "Arkadaş listesi yok",
-    need: "Arkadaş listesi = Herkese Açık (isteğe bağlı)",
+    title: tt("Arkadaş listesi yok"),
+    need: tt("Arkadaş listesi = Herkese Açık (isteğe bağlı)"),
   },
 ] as const;
 </script>
@@ -72,7 +72,7 @@ const checklist = [
     </div>
 
     <header class="guide__nav">
-      <NuxtLink to="/" class="guide__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="guide__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -81,12 +81,12 @@ const checklist = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guide__nav-links pnm-desktop" aria-label="Ana menü">
-        <NuxtLink to="/rehber">Rehberler</NuxtLink>
+      <nav class="guide__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/rehber">{{ tt("Rehberler") }}</NuxtLink>
         <NuxtLink to="/dashboard/platforms/steam">Steam hub</NuxtLink>
         <NuxtLink to="/basla" class="guide__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
       <PublicNavMenu />
@@ -94,14 +94,12 @@ const checklist = [
 
     <main class="guide__main">
       <section class="guide__hero">
-        <p class="guide__eyebrow">Rehber · Steam</p>
-        <h1>Steam gizlilik ayarları</h1>
+        <p class="guide__eyebrow">{{ tt("Rehber · Steam") }}</p>
+        <h1>{{ tt("Steam gizlilik ayarları") }}</h1>
         <p class="guide__lead">
-          Panelde başarımlar, platin ve istek listesi görünmüyorsa sorun büyük
-          ihtimalle Steam tarafında. Ayrı bir “İstek listesi” ayarı
-          <strong>yok</strong> — istek listesi
-          <strong>Oyun detayları (Game details)</strong> ile birlikte gelir.
-          Bunu <strong>Herkese Açık / Public</strong> yap; Friends Only yetmez.
+          {{ tt("Panelde başarımlar, platin ve istek listesi görünmüyorsa sorun büyük ihtimalle Steam tarafında. Ayrı bir “İstek listesi” ayarı") }}
+          <strong>{{ tt("yok") }}</strong> {{ tt("— istek listesi") }}
+          <strong>{{ tt("Oyun detayları (Game details)") }}</strong> {{ tt("ile birlikte gelir. Bunu") }} <strong>{{ tt("Herkese Açık / Public") }}</strong> {{ tt("yap; Friends Only yetmez.") }}
         </p>
         <div class="guide__actions">
           <a
@@ -110,35 +108,33 @@ const checklist = [
             target="_blank"
             rel="noopener noreferrer"
           >
-            Steam gizlilik ayarlarını aç
+            {{ tt("Steam gizlilik ayarlarını aç") }}
             <v-icon icon="mdi-open-in-new" size="18" />
           </a>
           <NuxtLink to="/dashboard/platforms/steam" class="guide__btn-ghost">
-            Steam hub’a dön
+            {{ tt("Steam hub’a dön") }}
           </NuxtLink>
         </div>
       </section>
 
       <section class="guide__answer">
-        <h2>Kısa cevap</h2>
+        <h2>{{ tt("Kısa cevap") }}</h2>
         <ul>
           <li>
-            <strong>İstek listesi + başarımlar + platin</strong> →
-            <em>Oyun detayları / Game details = Herkese Açık</em>
+            <strong>{{ tt("İstek listesi + başarımlar + platin") }}</strong> →
+            <em>{{ tt("Oyun detayları / Game details = Herkese Açık") }}</em>
           </li>
           <li>
-            Ayrı “Wishlist gizliliği” satırı yok; Steam açıklamasında da yazıyor:
-            oyunlar, istek listesi, başarımlar, oynama süresi bu kategoride.
+            {{ tt("Ayrı “Wishlist gizliliği” satırı yok; Steam açıklamasında da yazıyor: oyunlar, istek listesi, başarımlar, oynama süresi bu kategoride.") }}
           </li>
           <li>
-            <em>Profilim</em> de Herkese Açık olsun; Private bırakırsan bağlasan
-            bile veri gelmez.
+            <em>{{ tt("Profilim") }}</em> {{ tt("de Herkese Açık olsun; Private bırakırsan bağlasan bile veri gelmez.") }}
           </li>
         </ul>
       </section>
 
       <section class="guide__steps">
-        <h2>Adım adım</h2>
+        <h2>{{ tt("Adım adım") }}</h2>
         <ol>
           <li v-for="s in steps" :key="s.n" class="guide__step">
             <span class="guide__step-n" aria-hidden="true">{{ s.n }}</span>
@@ -161,7 +157,7 @@ const checklist = [
       </section>
 
       <section class="guide__check">
-        <h2>Ne bozuldu → ne açacaksın</h2>
+        <h2>{{ tt("Ne bozuldu → ne açacaksın") }}</h2>
         <div class="guide__check-grid">
           <article v-for="c in checklist" :key="c.title" class="guide__check-card">
             <h3>{{ c.title }}</h3>
@@ -173,12 +169,9 @@ const checklist = [
       <section class="guide__note">
         <v-icon icon="mdi-information-outline" size="22" />
         <div>
-          <h2>Neden Public?</h2>
+          <h2>{{ tt("Neden Public?") }}</h2>
           <p>
-            Steam Web API, arkadaş-only veriyi uygulamalara vermez. npmrungame
-            senin hesabına “içeriden” girmez; sadece Steam’in herkese açık
-            bıraktığın özetini okur. İstediğin zaman tekrar Friends Only /
-            Private yapabilirsin.
+            {{ tt("Steam Web API, arkadaş-only veriyi uygulamalara vermez. npmrungame senin hesabına “içeriden” girmez; sadece Steam’in herkese açık bıraktığın özetini okur. İstediğin zaman tekrar Friends Only / Private yapabilirsin.") }}
           </p>
         </div>
       </section>

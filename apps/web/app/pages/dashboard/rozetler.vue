@@ -183,7 +183,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
         </h2>
         <div class="rz__xp">
           <span class="rz__xp-bar"><span class="rz__xp-fill" :style="{ width: `${loading ? 0 : lv.pct}%` }" /></span>
-          <small>{{ fmt(xp) }} / {{ fmt(lv.next) }} XP · {{ en ? "next level" : "sonraki seviye" }}</small>
+          <small>{{ fmt(xp) }} / {{ fmt(lv.next) }} {{ tt("XP ·") }} {{ en ? "next level" : "sonraki seviye" }}</small>
         </div>
       </div>
 
@@ -199,7 +199,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
         <p v-if="rarest" class="rz__rare">
           <v-icon icon="mdi-diamond-stone" size="14" />
           {{ en ? "Rarest" : "En nadir" }}: <b>{{ rarestName }}</b>
-          · %{{ rarest.pct < 1 ? rarest.pct.toFixed(1) : Math.round(rarest.pct) }}
+          · {{ pctText(rarest.pct < 1 ? rarest.pct.toFixed(1) : Math.round(rarest.pct)) }}
         </p>
       </div>
     </section>

@@ -507,7 +507,7 @@ onUnmounted(() => {
       v-if="suggest && !suggestDismissed"
       class="friends__suggest k-dark"
       :style="{ '--sg-bg': `url(${suggest.hero})` }"
-      aria-label="Arkadaş önerisi"
+      :aria-label="tt('Arkadaş önerisi')"
     >
       <div class="friends__suggest-veil" aria-hidden="true" />
       <button
@@ -730,7 +730,7 @@ onUnmounted(() => {
               :to="`/oyuncu/${f.otherUid}`"
               class="friends__btn friends__btn--ghost friends__btn--sm"
             >
-              Profil
+              {{ tt("Profil") }}
             </NuxtLink>
           </div>
         </li>

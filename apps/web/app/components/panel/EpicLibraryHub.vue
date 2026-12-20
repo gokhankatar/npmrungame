@@ -301,7 +301,7 @@ watch(
             </div>
             <div v-if="r.known" class="ep-card__ach">
               <div class="ep-card__bar"><span :style="{ width: `${r.pct}%` }" /></div>
-              <span>{{ r.unlocked }}/{{ r.total }} · %{{ r.pct }}</span>
+              <span>{{ r.unlocked }}/{{ r.total }} · {{ pctText(r.pct) }}</span>
             </div>
             <span v-else class="ep-card__noach">{{ tx("panel.epic.noAch") }}</span>
           </div>

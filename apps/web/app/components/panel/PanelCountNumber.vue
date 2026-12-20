@@ -34,7 +34,7 @@ function formatCount(n: number) {
         : `${k.toFixed(1).replace(/\.0$/, "")}K`;
     }
   }
-  return Math.round(n).toLocaleString("tr-TR");
+  return Math.round(n).toLocaleString(dateLocale());
 }
 
 function prefersReduce() {

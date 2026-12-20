@@ -74,13 +74,13 @@ export function discoverFeedHasMore(
 export function formatDiscoverFeedRelative(atMs: number) {
   const diff = Date.now() - atMs;
   if (!Number.isFinite(diff) || diff < 0) return "";
-  if (diff < 45_000) return "az önce";
-  if (diff < 3_600_000) return `${Math.max(1, Math.floor(diff / 60_000))} dk önce`;
+  if (diff < 45_000) return tt("az önce");
+  if (diff < 3_600_000) return tt(`{0} dk önce`, [Math.max(1, Math.floor(diff / 60_000))]);
   if (diff < 86_400_000)
-    return `${Math.max(1, Math.floor(diff / 3_600_000))} sa önce`;
+    return tt(`{0} sa önce`, [Math.max(1, Math.floor(diff / 3_600_000))]);
   if (diff < 7 * 86_400_000)
-    return `${Math.max(1, Math.floor(diff / 86_400_000))} gün önce`;
-  return new Date(atMs).toLocaleDateString("tr-TR", {
+    return tt(`{0} gün önce`, [Math.max(1, Math.floor(diff / 86_400_000))]);
+  return new Date(atMs).toLocaleDateString(dateLocale(), {
     day: "numeric",
     month: "short",
   });

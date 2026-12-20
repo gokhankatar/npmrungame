@@ -2,9 +2,9 @@
   <section class="discover-genres">
     <div class="discover-genres__head">
       <div>
-        <h2 class="discover-genres__title default-title-letter">Oyun türleri</h2>
+        <h2 class="discover-genres__title default-title-letter">{{ tt("Oyun türleri") }}</h2>
         <p class="discover-genres__hint default-title-letter mb-0">
-          Bir türe tıkla — o kategorideki oyunları listele
+          {{ tt("Bir türe tıkla — o kategorideki oyunları listele") }}
         </p>
       </div>
     </div>
@@ -23,7 +23,7 @@
           <p
             class="text-white text-caption text-sm-subtitle-2 text-lg-subtitle-1 default-title-letter"
           >
-            {{ item.name }}
+            {{ tt(item.name) }}
           </p>
           <v-icon
             icon="mdi-arrow-top-right"

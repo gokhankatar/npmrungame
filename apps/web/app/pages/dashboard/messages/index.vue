@@ -545,13 +545,13 @@ const EMOJI_GROUPS = [
   {
     id: "recent",
     icon: "🕘",
-    label: "Son kullanılan",
+    label: tt("Son kullanılan"),
     list: [] as string[],
   },
   {
     id: "faces",
     icon: "😀",
-    label: "Yüzler",
+    label: tt("Yüzler"),
     list: [
       "😀", "😄", "😁", "😆", "😅", "😂", "🤣", "😊", "😇", "🙂", "😉", "😍",
       "🥰", "😘", "😋", "😎", "🤩", "🥳", "😏", "😌", "🤔", "🫡", "😐", "🙄",
@@ -562,7 +562,7 @@ const EMOJI_GROUPS = [
   {
     id: "games",
     icon: "🎮",
-    label: "Oyun",
+    label: tt("Oyun"),
     list: [
       "🎮", "🕹️", "👾", "🎯", "🏆", "🥇", "🥈", "🥉", "🎲", "♟️", "🧩", "🎧",
       "🔥", "💥", "⚡", "⭐", "🌟", "✨", "💎", "👑", "⚔️", "🗡️", "🛡️", "🏹",
@@ -742,7 +742,7 @@ async function reportChat() {
     .slice(-15)
     .map(
       (m) =>
-        `[${new Date(m.createdAtMs).toISOString()}] ${m.from === me ? "Şikayet eden" : p.name}: ${m.text}`
+        `[${new Date(m.createdAtMs).toISOString()}] ${m.from === me ? tt("Şikayet eden") : p.name}: ${m.text}`
     )
     .join("\n");
   try {
@@ -841,7 +841,7 @@ onUnmounted(() => {
                 <time>{{ fmtListTime(r.lastAtMs) }}</time>
               </span>
               <span class="msg__row-last">
-                <template v-if="r.fromMe">Sen: </template>{{ r.lastText }}
+                <template v-if="r.fromMe">{{ tt("Sen:") }} </template>{{ r.lastText }}
               </span>
             </span>
             <span v-if="r.unread" class="msg__dot" aria-hidden="true" />
@@ -912,7 +912,7 @@ onUnmounted(() => {
                     <time>{{ fmtListTime(r.lastAtMs) }}</time>
                   </span>
                   <span class="msg__row-last">
-                    <template v-if="r.fromMe">Sen: </template>{{ r.lastText }}
+                    <template v-if="r.fromMe">{{ tt("Sen:") }} </template>{{ r.lastText }}
                   </span>
                 </span>
               </button>

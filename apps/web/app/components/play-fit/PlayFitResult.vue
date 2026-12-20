@@ -157,7 +157,7 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
             </button>
           </div>
           <div class="pf__fin" aria-live="polite">
-            <p><strong>{{ nf(days) }}</strong> <span><b>{{ L("günde biter", days === 1 ? "day to finish" : "days to finish") }}</b><small>{{ started ? L(`Kalan yaklaşık ${h(left)}. Bugün devam edersen final ${finishOn}`, `About ${h(left)} left. Continue today, finish ${finishOn}`) : L(`Bugün başlarsan final ${finishOn}`, `Start today, finish ${finishOn}`) }}</small></span></p>
+            <p><strong>{{ nf(days) }}</strong> <span><b>{{ L(tt("günde biter"), days === 1 ? "day to finish" : "days to finish") }}</b><small>{{ started ? L(`Kalan yaklaşık ${h(left)}. Bugün devam edersen final ${finishOn}`, `About ${h(left)} left. Continue today, finish ${finishOn}`) : L(`Bugün başlarsan final ${finishOn}`, `Start today, finish ${finishOn}`) }}</small></span></p>
             <div :key="pace" class="pf__cal" aria-hidden="true">
               <i v-for="n in cells" :key="n" :style="{ '--i': n }"><v-icon v-if="n === cells" icon="mdi-flag-checkered" size="13" /></i>
             </div>
@@ -186,11 +186,11 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
       </div>
       <div class="pf__vs">
         <span :class="{ on: r.input.pick !== 'kbm' }">
-          <v-icon icon="mdi-gamepad-variant" size="30" /><b>%{{ r.input.pad }}</b><small>Gamepad</small>
+          <v-icon icon="mdi-gamepad-variant" size="30" /><b>{{ pctText(r.input.pad) }}</b><small>Gamepad</small>
         </span>
         <i aria-hidden="true"><u :style="{ width: `${r.input.pad}%` }" /></i>
         <span :class="{ on: r.input.pick !== 'pad' }">
-          <v-icon icon="mdi-keyboard" size="30" /><b>%{{ 100 - r.input.pad }}</b><small>{{ L("Klavye ve fare", "Mouse & keyboard") }}</small>
+          <v-icon icon="mdi-keyboard" size="30" /><b>{{ pctText(100 - r.input.pad) }}</b><small>{{ L("Klavye ve fare", "Mouse & keyboard") }}</small>
         </span>
       </div>
     </section>

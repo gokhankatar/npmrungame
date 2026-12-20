@@ -95,9 +95,9 @@ const sorted = computed(() => {
 function rarityLabel(apiName: string) {
   const p = globalPct.value[apiName];
   if (p == null) return "";
-  if (p < 1) return `%${p.toFixed(1)}`;
-  if (p < 10) return `%${p.toFixed(1)}`;
-  return `%${Math.round(p)}`;
+  if (p < 1) return pctText(p.toFixed(1));
+  if (p < 10) return pctText(p.toFixed(1));
+  return pctText(Math.round(p));
 }
 
 function isUltraRare(apiName: string) {
@@ -355,7 +355,7 @@ watch(
               } ${achData.completionPct * 3.6}deg, rgba(255,255,255,0.12) 0)`,
             }"
           >
-            <span>%{{ achData.completionPct }}</span>
+            <span>{{ pctText(achData.completionPct) }}</span>
           </div>
           <div>
             <strong>
@@ -485,7 +485,7 @@ watch(
           <div class="sg-steam__body">
             <p class="sg-steam__line">
               <b>{{ a.displayName }}</b>
-              <span v-if="a.achieved"> isimli başarımı kazandın</span>
+              <span v-if="a.achieved"> {{ tt("isimli başarımı kazandın") }}</span>
             </p>
             <p
               v-if="a.description || (a.hidden && !a.achieved)"

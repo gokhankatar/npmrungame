@@ -68,7 +68,7 @@ defineExpose({ reload: load });
 </script>
 
 <template>
-  <section class="paf" aria-label="Aktivite">
+  <section class="paf" :aria-label="tt('Aktivite')">
     <header class="paf__head">
       <div>
         <h3>{{ tx("panel.activity.title") }}</h3>
@@ -98,7 +98,7 @@ defineExpose({ reload: load });
           <v-icon :icon="iconFor(item.type)" size="18" />
         </span>
         <div class="paf__body">
-          <strong>{{ item.title }}</strong>
+          <strong>{{ tt(item.title) }}</strong>
           <span v-if="item.gameName">{{ item.gameName }}</span>
         </div>
         <time>{{ formatWhen(item.createdAtMs) }}</time>

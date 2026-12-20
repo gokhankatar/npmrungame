@@ -162,7 +162,7 @@ async function submitTicket() {
     draftCategory.value = "steam";
     okMsg.value = tx("panel.support.sent");
   } catch (e: any) {
-    errorMsg.value = e?.message || "Ticket gönderilemedi.";
+    errorMsg.value = e?.message || tt("Ticket gönderilemedi.");
   } finally {
     saving.value = false;
   }
@@ -177,7 +177,7 @@ async function setStatus(row: TicketRow, status: SupportStatus) {
     });
     row.status = status;
   } catch (e: any) {
-    errorMsg.value = e?.message || "Durum güncellenemedi.";
+    errorMsg.value = e?.message || tt("Durum güncellenemedi.");
   }
 }
 
@@ -206,7 +206,7 @@ async function removeTicket(row: TicketRow) {
 
 function formatWhen(ms: number | null) {
   if (ms == null) return "—";
-  return new Date(ms).toLocaleString("tr-TR", {
+  return new Date(ms).toLocaleString(dateLocale(), {
     day: "numeric",
     month: "short",
     year: "numeric",

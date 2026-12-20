@@ -186,14 +186,14 @@ type RawRecord = Record<string, string>;
 function recordsFromCsv(text: string): { recs: RawRecord[]; fatal: string | null } {
   const table = parseCsv(text);
   if (table.length < 2) {
-    return { recs: [], fatal: "Dosyada başlık satırı ve en az bir veri satırı olmalı." };
+    return { recs: [], fatal: tt("Dosyada başlık satırı ve en az bir veri satırı olmalı.") };
   }
   const header = table[0]!.map((h) =>
     HEADER_ALIASES[h.trim().toLowerCase().replace(/\s+/g, "_")] ||
     h.trim().toLowerCase()
   );
   if (!header.includes("title")) {
-    return { recs: [], fatal: "Başlıkta `title` sütunu yok." };
+    return { recs: [], fatal: tt("Başlıkta `title` sütunu yok.") };
   }
   const recs = table.slice(1).map((cells) => {
     const r: RawRecord = {};
@@ -210,7 +210,7 @@ function recordsFromJson(text: string): { recs: RawRecord[]; fatal: string | nul
   try {
     data = JSON.parse(text.replace(/^\uFEFF/, ""));
   } catch {
-    return { recs: [], fatal: "JSON okunamadı (geçersiz biçim)." };
+    return { recs: [], fatal: tt("JSON okunamadı (geçersiz biçim).") };
   }
   const list = Array.isArray(data)
     ? data
@@ -218,7 +218,7 @@ function recordsFromJson(text: string): { recs: RawRecord[]; fatal: string | nul
       ? (data as any).games
       : null;
   if (!list) {
-    return { recs: [], fatal: "JSON bir dizi olmalı (veya { \"games\": [...] })." };
+    return { recs: [], fatal: tt("JSON bir dizi olmalı (veya { \"games\": [...] }).") };
   }
   const recs = list.map((item: any) => {
     const r: RawRecord = {};
@@ -254,10 +254,10 @@ export function parsePlatformImport(
 
   const bytes = opts?.byteLength ?? new TextEncoder().encode(text).length;
   if (bytes > IMPORT_LIMITS.maxBytes) {
-    return empty(`Dosya çok büyük (en fazla ${Math.round(IMPORT_LIMITS.maxBytes / 1000)} KB).`);
+    return empty(tt(`Dosya çok büyük (en fazla {0} KB).`, [Math.round(IMPORT_LIMITS.maxBytes / 1000)]));
   }
   const trimmed = text.trim();
-  if (!trimmed) return empty("Dosya boş.");
+  if (!trimmed) return empty(tt("Dosya boş."));
 
   const parsed =
     trimmed.startsWith("[") || trimmed.startsWith("{")
@@ -265,9 +265,9 @@ export function parsePlatformImport(
       : recordsFromCsv(text);
   if (parsed.fatal) return empty(parsed.fatal);
   if (parsed.recs.length > IMPORT_LIMITS.maxRows) {
-    return empty(`En fazla ${IMPORT_LIMITS.maxRows} satır içe aktarılabilir.`);
+    return empty(tt(`En fazla {0} satır içe aktarılabilir.`, [IMPORT_LIMITS.maxRows]));
   }
-  if (!parsed.recs.length) return empty("İçe aktarılacak satır yok.");
+  if (!parsed.recs.length) return empty(tt("İçe aktarılacak satır yok."));
 
   const issues: ImportIssue[] = [];
   const rows: ImportRow[] = [];
@@ -341,7 +341,7 @@ export function parsePlatformImport(
       issues.push({
         row: line,
         code: "duplicate",
-        message: `Satır ${prev} ile aynı oyun/sistem; sonraki satır kullanıldı.`,
+        message: tt(`Satır {0} ile aynı oyun/sistem; sonraki satır kullanıldı.`, [prev]),
       });
       rows[prev - 1] = row;
       seen.set(key, prev);
@@ -356,7 +356,7 @@ export function parsePlatformImport(
     ok: rows.length > 0,
     rows,
     issues,
-    fatal: rows.length ? null : "Geçerli satır bulunamadı.",
+    fatal: rows.length ? null : tt("Geçerli satır bulunamadı."),
     skipped,
   };
 }

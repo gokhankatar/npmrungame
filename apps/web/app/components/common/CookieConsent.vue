@@ -19,24 +19,22 @@ onMounted(() => consent.load());
           <v-icon icon="mdi-cookie-outline" size="22" />
         </div>
         <div class="cc__body">
-          <h2 id="cc-title" class="cc__title">Çerez tercihin</h2>
+          <h2 id="cc-title" class="cc__title">{{ tt("Çerez tercihin") }}</h2>
           <p id="cc-text" class="cc__text">
-            Siteyi geliştirmek için Google Analytics ile anonim ziyaret
-            istatistikleri toplamak istiyoruz. Reddedersen hiçbir analitik
-            verisi gönderilmez. Detaylar:
-            <NuxtLink to="/cerez-politikasi">çerez politikası</NuxtLink>.
+            {{ tt("Siteyi geliştirmek için Google Analytics ile anonim ziyaret istatistikleri toplamak istiyoruz. Reddedersen hiçbir analitik verisi gönderilmez. Detaylar:") }}
+            <NuxtLink to="/cerez-politikasi">{{ tt("çerez politikası") }}</NuxtLink>.
           </p>
         </div>
         <div class="cc__actions">
           <button type="button" class="cc__btn" @click="consent.decline()">
-            Reddet
+            {{ tt("Reddet") }}
           </button>
           <button
             type="button"
             class="cc__btn cc__btn--primary"
             @click="consent.accept()"
           >
-            Kabul et
+            {{ tt("Kabul et") }}
           </button>
         </div>
       </aside>

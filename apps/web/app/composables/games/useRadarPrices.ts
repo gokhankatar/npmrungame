@@ -107,13 +107,13 @@ function toTryMoney(
   const cur = (currency || "TRY").toUpperCase();
   if ((cur === "USD" || cur === "US") && usdTry) {
     const tl = (cents / 100) * usdTry;
-    return `≈ ${tl.toLocaleString("tr-TR", {
+    return `≈ ${tl.toLocaleString(dateLocale(), {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })} TL`;
   }
   if (cur === "TRY" || cur === "TL") {
-    return `${(cents / 100).toLocaleString("tr-TR", {
+    return `${(cents / 100).toLocaleString(dateLocale(), {
       minimumFractionDigits: 2,
       maximumFractionDigits: 2,
     })} TL`;
@@ -220,7 +220,7 @@ export function useRadarPrices(games: Readonly<Ref<any[]>>) {
             store: "steam",
             label: "Steam",
             finalText: row.isFree
-              ? "Ücretsiz"
+              ? tt("Ücretsiz")
               : toTryMoney(row.final, currency, usdTry),
             initialText:
               row.discountPct > 0
@@ -261,7 +261,7 @@ export function useRadarPrices(games: Readonly<Ref<any[]>>) {
             store: "steam",
             label: "Steam",
             finalText:
-              row.final === 0 ? "Ücretsiz" : toTryMoney(row.final, currency, usdTry),
+              row.final === 0 ? tt("Ücretsiz") : toTryMoney(row.final, currency, usdTry),
             initialText:
               discountPct > 0 ? toTryMoney(initial, currency, usdTry) : null,
             discountPct,
@@ -294,7 +294,7 @@ export function useRadarPrices(games: Readonly<Ref<any[]>>) {
           store: kind.store,
           label: kind.label,
           finalText: r.amount === 0
-              ? "Ücretsiz"
+              ? tt("Ücretsiz")
               : toTryMoney(Math.round(r.amount * 100), r.currency, usdTry),
           initialText:
             r.cut > 0 && r.regular != null

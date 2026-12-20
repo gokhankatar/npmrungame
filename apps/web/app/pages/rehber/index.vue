@@ -6,23 +6,23 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Rehberler | npmrungame",
+  title: tt("Rehberler | npmrungame"),
   description:
-    "npmrungame paneli rehberleri: Steam gizlilik ayarları, istek listesi ve başarımların görünmesi.",
+    tt("npmrungame paneli rehberleri: Steam gizlilik ayarları, istek listesi ve başarımların görünmesi."),
 });
 
 const guides = [
   {
     to: "/rehber/steam-gizlilik",
     icon: "mdi-steam",
-    title: "Steam gizlilik ayarları",
-    text: "İstek listesi, başarımlar ve oyun detaylarını panelde görmek için Public nasıl yapılır.",
+    title: tt("Steam gizlilik ayarları"),
+    text: tt("İstek listesi, başarımlar ve oyun detaylarını panelde görmek için Public nasıl yapılır."),
   },
   {
     to: "/rehber/siralama-algoritmasi",
     icon: "mdi-trophy-outline",
-    title: "Sıralama algoritması",
-    text: "Keşfet’teki En İyi Oyuncular puanı nasıl hesaplanır: platin, başarım ve platform çarpanı.",
+    title: tt("Sıralama algoritması"),
+    text: tt("Keşfet’teki En İyi Oyuncular puanı nasıl hesaplanır: platin, başarım ve platform çarpanı."),
   },
 ] as const;
 </script>
@@ -39,20 +39,19 @@ const guides = [
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guides__nav-links pnm-desktop" aria-label="Ana menü">
-        <NuxtLink to="/hakkimizda">Hakkımızda</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar">En çok oynananlar</NuxtLink>
-        <NuxtLink to="/basla" class="guides__cta">Başla</NuxtLink>
+      <nav class="guides__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/hakkimizda">{{ tt("Hakkımızda") }}</NuxtLink>
+        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
+        <NuxtLink to="/basla" class="guides__cta">{{ tt("Başla") }}</NuxtLink>
       </nav>
       <PublicNavMenu />
     </header>
 
     <main class="guides__main">
-      <p class="guides__eyebrow">Yardım</p>
-      <h1>Rehberler</h1>
+      <p class="guides__eyebrow">{{ tt("Yardım") }}</p>
+      <h1>{{ tt("Rehberler") }}</h1>
       <p class="guides__lead">
-        Panelde bir şey görünmüyorsa önce buraya bak — çoğu zaman Steam / platform
-        gizlilik ayarıdır.
+        {{ tt("Panelde bir şey görünmüyorsa önce buraya bak — çoğu zaman Steam / platform gizlilik ayarıdır.") }}
       </p>
 
       <div class="guides__grid">

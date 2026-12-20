@@ -1528,7 +1528,7 @@ async function shareCard() {
               <em class="pps-plat__games">
                 {{ steamYear.gamesTouched }}
                 {{ tx("panel.summary.platformYearGames") }}
-                · %{{ steamHoursPct }}
+                · {{ pctText(steamHoursPct) }}
               </em>
             </div>
             <div
@@ -1548,7 +1548,7 @@ async function shareCard() {
               <em class="pps-plat__games">
                 {{ psnYear.gamesTouched }}
                 {{ tx("panel.summary.platformYearGames") }}
-                · %{{ psnHoursPct }}
+                · {{ pctText(psnHoursPct) }}
               </em>
             </div>
             <div
@@ -1568,7 +1568,7 @@ async function shareCard() {
               <em class="pps-plat__games">
                 {{ xboxYear.gamesTouched }}
                 {{ tx("panel.summary.platformYearGames") }}
-                · %{{ xboxHoursPct }}
+                · {{ pctText(xboxHoursPct) }}
               </em>
             </div>
             <div
@@ -1588,7 +1588,7 @@ async function shareCard() {
               <em class="pps-plat__games">
                 {{ epicYear.gamesTouched }}
                 {{ tx("panel.summary.platformYearGames") }}
-                · %{{ epicHoursPct }}
+                · {{ pctText(epicHoursPct) }}
               </em>
             </div>
             <div
@@ -1612,7 +1612,7 @@ async function shareCard() {
               <em class="pps-plat__games">
                 {{ nintendoYear.gamesTouched }}
                 {{ tx("panel.summary.platformYearGames") }}
-                · %{{ nintendoHoursPct }}
+                · {{ pctText(nintendoHoursPct) }}
               </em>
             </div>
           </div>
@@ -1655,19 +1655,19 @@ async function shareCard() {
             </div>
             <div class="pps-platform__share-legend">
               <span v-if="steamLinked || steamHoursPct" class="steam"
-                ><i />Steam %{{ steamHoursPct }}</span
+                ><i />Steam {{ pctText(steamHoursPct) }}</span
               >
               <span v-if="psnLinked || psnHoursPct" class="psn"
-                ><i />PlayStation %{{ psnHoursPct }}</span
+                ><i />PlayStation {{ pctText(psnHoursPct) }}</span
               >
               <span v-if="xboxLinked || xboxHoursPct" class="xbox"
-                ><i />Xbox %{{ xboxHoursPct }}</span
+                ><i />Xbox {{ pctText(xboxHoursPct) }}</span
               >
               <span v-if="epicLinked || epicHoursPct" class="epic"
-                ><i />Epic %{{ epicHoursPct }}</span
+                ><i />Epic {{ pctText(epicHoursPct) }}</span
               >
               <span v-if="nintendoLinked || nintendoHoursPct" class="nintendo"
-                ><i />Nintendo %{{ nintendoHoursPct }}</span
+                ><i />Nintendo {{ pctText(nintendoHoursPct) }}</span
               >
             </div>
           </div>

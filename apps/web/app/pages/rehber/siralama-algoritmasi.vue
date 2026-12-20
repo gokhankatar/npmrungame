@@ -12,57 +12,57 @@ definePageMeta({
 });
 
 useSeoMeta({
-  title: "Sıralama algoritması nasıl çalışır? | npmrungame",
+  title: tt("Sıralama algoritması nasıl çalışır? | npmrungame"),
   description:
-    "Keşfet’teki “En İyi Oyuncular” sıralaması nasıl hesaplanır: tüm zamanlar platin, toplam oynama saati ve platform çeşitliliği — puan formülü ve örnekler.",
-  ogTitle: "Sıralama algoritması nasıl çalışır? | npmrungame",
+    tt("Keşfet’teki “En İyi Oyuncular” sıralaması nasıl hesaplanır: tüm zamanlar platin, toplam oynama saati ve platform çeşitliliği — puan formülü ve örnekler."),
+  ogTitle: tt("Sıralama algoritması nasıl çalışır? | npmrungame"),
   ogDescription:
-    "En İyi Oyuncular puanı: önce platin, sonra toplam saat, sonra platform çeşitliliği — tüm zamanlar.",
+    tt("En İyi Oyuncular puanı: önce platin, sonra toplam saat, sonra platform çeşitliliği — tüm zamanlar."),
 });
 
-const fmt = (n: number) => n.toLocaleString("tr-TR");
+const fmt = (n: number) => n.toLocaleString(dateLocale());
 
 const weights = [
   {
     icon: "mdi-trophy",
-    name: "1. Platin / %100 oyun",
-    value: `${W.platinum} puan`,
-    note: "Her PlayStation platini ve Steam, Xbox, Epic’te %100 bitirilen her oyun — tüm zamanlar. En yüksek ağırlık bu.",
+    name: tt("1. Platin / %100 oyun"),
+    value: tt(`{0} puan`, [W.platinum]),
+    note: tt("Her PlayStation platini ve Steam, Xbox, Epic’te %100 bitirilen her oyun — tüm zamanlar. En yüksek ağırlık bu."),
     tone: "gold",
   },
   {
     icon: "mdi-clock-outline",
-    name: "2. Toplam oynama süresi",
-    value: `${W.hourCoef} × √saat`,
-    note: `Tüm platformlardaki saatlerin toplamı, tüm zamanlar. Tavan yok ama artış yavaşlar: 100 sa → ${Math.round(W.hourCoef * 10)}, 1.000 sa → ${Math.round(W.hourCoef * Math.sqrt(1000))}, 4.000 sa → ${Math.round(W.hourCoef * Math.sqrt(4000))} puan.`,
+    name: tt("2. Toplam oynama süresi"),
+    value: tt(`{0} × √saat`, [W.hourCoef]),
+    note: tt(`Tüm platformlardaki saatlerin toplamı, tüm zamanlar. Tavan yok ama artış yavaşlar: 100 sa → {0}, 1.000 sa → {1}, 4.000 sa → {2} puan.`, [Math.round(W.hourCoef * 10), Math.round(W.hourCoef * Math.sqrt(1000)), Math.round(W.hourCoef * Math.sqrt(4000))]),
     tone: "",
   },
   {
     icon: "mdi-view-grid-plus-outline",
-    name: "3a. Platform çeşitliliği",
+    name: tt("3a. Platform çeşitliliği"),
     value: `platform × ${W.platform}`,
-    note: "Oyun oynadığın her platform (Steam, PlayStation, Xbox, Epic, Nintendo). En fazla 5 platform.",
+    note: tt("Oyun oynadığın her platform (Steam, PlayStation, Xbox, Epic, Nintendo). En fazla 5 platform."),
     tone: "",
   },
   {
     icon: "mdi-gamepad-variant-outline",
-    name: "3b. Oynanan oyun sayısı",
-    value: `${W.gamesCoef} × √oyun`,
-    note: `Tüm platformlarda oynadığın oyunlar. 25 oyun → ${W.gamesCoef * 5}, 100 oyun → ${W.gamesCoef * 10} puan.`,
+    name: tt("3b. Oynanan oyun sayısı"),
+    value: tt(`{0} × √oyun`, [W.gamesCoef]),
+    note: tt(`Tüm platformlarda oynadığın oyunlar. 25 oyun → {0}, 100 oyun → {1} puan.`, [W.gamesCoef * 5, W.gamesCoef * 10]),
     tone: "",
   },
   {
     icon: "mdi-star-circle-outline",
-    name: "3c. Başarımlar",
-    value: `${W.achCoef} × √başarım`,
-    note: `Altın kupa ${W.achGold}, gümüş ${W.achSilver}, bronz ve Steam / Xbox / Epic başarımı ${W.achBronze} sayılır; toplamın karekökü alınır.`,
+    name: tt("3c. Başarımlar"),
+    value: tt(`{0} × √başarım`, [W.achCoef]),
+    note: tt(`Altın kupa {0}, gümüş {1}, bronz ve Steam / Xbox / Epic başarımı {2} sayılır; toplamın karekökü alınır.`, [W.achGold, W.achSilver, W.achBronze]),
     tone: "",
   },
   {
     icon: "mdi-head-question-outline",
-    name: "4. Oyun quizleri",
-    value: `${W.quizCoef} × √quiz puanı`,
-    note: `Quizlerden topladığın toplam puan. 100 quiz puanı → ${W.quizCoef * 10}, 1.000 → ${Math.round(W.quizCoef * Math.sqrt(1000))} sıralama puanı. Quiz bitince 15 dakika içinde yansır.`,
+    name: tt("4. Oyun quizleri"),
+    value: tt(`{0} × √quiz puanı`, [W.quizCoef]),
+    note: tt(`Quizlerden topladığın toplam puan. 100 quiz puanı → {0}, 1.000 → {1} sıralama puanı. Quiz bitince 15 dakika içinde yansır.`, [W.quizCoef * 10, Math.round(W.quizCoef * Math.sqrt(1000))]),
     tone: "",
   },
 ] as const;
@@ -72,35 +72,35 @@ const diversity = [1, 2, 3, 4, 5].map((p) => ({
   pts: p * W.platform,
   hint:
     p === 1
-      ? "Tek platform"
+      ? tt("Tek platform")
       : p === 5
         ? "Steam + PSN + Xbox + Epic + Nintendo"
         : p === 2
-          ? "Örn. Steam + PlayStation"
+          ? tt("Örn. Steam + PlayStation")
           : p === 3
-            ? "Örn. Steam + PSN + Xbox"
-            : "Örn. + Epic",
+            ? tt("Örn. Steam + PSN + Xbox")
+            : tt("Örn. + Epic"),
 }));
 
 const examples: { title: string; text: string; stats: RankStats }[] = [
   {
-    title: "Saat canavarı",
-    text: "Tek platform, 4.000 saat, platin yok.",
+    title: tt("Saat canavarı"),
+    text: tt("Tek platform, 4.000 saat, platin yok."),
     stats: { platinum: 0, gold: 0, silver: 0, bronze: 600, hours: 4000, games: 60, platforms: 1 },
   },
   {
-    title: "Platin avcısı",
-    text: "Orta saat ama 20 platin ve bol kupa.",
+    title: tt("Platin avcısı"),
+    text: tt("Orta saat ama 20 platin ve bol kupa."),
     stats: { platinum: 20, gold: 120, silver: 300, bronze: 1200, hours: 800, games: 70, platforms: 1 },
   },
   {
-    title: "Çok platformlu",
-    text: "Aynı avcı, Steam + PlayStation + Xbox’ta da oynuyor.",
+    title: tt("Çok platformlu"),
+    text: tt("Aynı avcı, Steam + PlayStation + Xbox’ta da oynuyor."),
     stats: { platinum: 20, gold: 120, silver: 300, bronze: 1500, hours: 1100, games: 140, platforms: 3 },
   },
   {
     title: "Gezgin",
-    text: "Beş platformda az az oynayan, platin yok.",
+    text: tt("Beş platformda az az oynayan, platin yok."),
     stats: { platinum: 0, gold: 5, silver: 20, bronze: 300, hours: 300, games: 90, platforms: 5 },
   },
 ];
@@ -112,20 +112,20 @@ const exampleRows = examples.map((e) => ({
 
 const faq = [
   {
-    q: "Puan ne zaman güncellenir?",
-    a: "Paneli açtığında arka planda, günde en fazla bir kez otomatik hesaplanır (Steam, PlayStation, Xbox, Epic ve Nintendo verin taranır). Yıllık oyuncu kartını oluşturduğunda da hemen tazelenir.",
+    q: tt("Puan ne zaman güncellenir?"),
+    a: tt("Paneli açtığında arka planda, günde en fazla bir kez otomatik hesaplanır (Steam, PlayStation, Xbox, Epic ve Nintendo verin taranır). Yıllık oyuncu kartını oluşturduğunda da hemen tazelenir."),
   },
   {
-    q: "Puanım düşer mi?",
-    a: "Puan tüm zamanlar verisinden hesaplandığı için normalde sadece artar. Bir platformun bağlantısını kaldırırsan o platformdaki veri artık sayılmaz. Bir platforma ulaşılamazsa puan yazılmaz, eskisi korunur.",
+    q: tt("Puanım düşer mi?"),
+    a: tt("Puan tüm zamanlar verisinden hesaplandığı için normalde sadece artar. Bir platformun bağlantısını kaldırırsan o platformdaki veri artık sayılmaz. Bir platforma ulaşılamazsa puan yazılmaz, eskisi korunur."),
   },
   {
-    q: "Sıralamada görünmüyorum.",
-    a: "En az bir platform bağlı olmalı, profilin Keşfet’te görünür olmalı ve paneli en az bir kez açmış olmalısın. Yönetici tarafından gizlenen profiller listelenmez.",
+    q: tt("Sıralamada görünmüyorum."),
+    a: tt("En az bir platform bağlı olmalı, profilin Keşfet’te görünür olmalı ve paneli en az bir kez açmış olmalısın. Yönetici tarafından gizlenen profiller listelenmez."),
   },
   {
-    q: "Eşit puan olursa?",
-    a: "Sıralama bozulmaz; eşit puanda kanal sahibi, sonra isim sırası belirler.",
+    q: tt("Eşit puan olursa?"),
+    a: tt("Sıralama bozulmaz; eşit puanda kanal sahibi, sonra isim sırası belirler."),
   },
 ] as const;
 </script>
@@ -138,7 +138,7 @@ const faq = [
     </div>
 
     <header class="guide__nav">
-      <NuxtLink to="/" class="guide__brand" aria-label="npmrungame anasayfa">
+      <NuxtLink to="/" class="guide__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
           alt=""
@@ -147,12 +147,12 @@ const faq = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guide__nav-links pnm-desktop" aria-label="Ana menü">
-        <NuxtLink to="/rehber">Rehberler</NuxtLink>
-        <NuxtLink to="/kesfet">Keşfet</NuxtLink>
+      <nav class="guide__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <NuxtLink to="/rehber">{{ tt("Rehberler") }}</NuxtLink>
+        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
         <NuxtLink to="/basla" class="guide__cta-sm">
           <v-icon icon="mdi-rocket-launch" size="16" />
-          Başla
+          {{ tt("Başla") }}
         </NuxtLink>
       </nav>
       <PublicNavMenu />
@@ -160,64 +160,56 @@ const faq = [
 
     <main class="guide__main">
       <section class="guide__hero">
-        <p class="guide__eyebrow">Rehber · Keşfet</p>
-        <h1>Sıralama algoritması nasıl çalışır?</h1>
+        <p class="guide__eyebrow">{{ tt("Rehber · Keşfet") }}</p>
+        <h1>{{ tt("Sıralama algoritması nasıl çalışır?") }}</h1>
         <p class="guide__lead">
-          Keşfet’teki <strong>En İyi Oyuncular</strong> listesi tek bir
-          sayıya göre sıralanır: <strong>sıralama puanı</strong>. Bu puan
-          sadece oynama saatine değil; <strong>platin</strong>,
-          <strong>başarım</strong> ve <strong>kaç platformda</strong>
-          oynadığına bakar. Yani emek verene daha çok puan yazılır.
+          {{ tt("Keşfet’teki") }} <strong>{{ tt("En İyi Oyuncular") }}</strong> {{ tt("listesi tek bir sayıya göre sıralanır:") }} <strong>{{ tt("sıralama puanı") }}</strong>{{ tt(". Bu puan sadece oynama saatine değil;") }} <strong>{{ tt("platin") }}</strong>,
+          <strong>{{ tt("başarım") }}</strong> {{ tt("ve") }} <strong>{{ tt("kaç platformda") }}</strong>
+          {{ tt("oynadığına bakar. Yani emek verene daha çok puan yazılır.") }}
         </p>
         <div class="guide__actions">
           <NuxtLink to="/kesfet" class="guide__btn">
-            Sıralamayı gör
+            {{ tt("Sıralamayı gör") }}
             <v-icon icon="mdi-arrow-right" size="18" />
           </NuxtLink>
           <NuxtLink to="/dashboard" class="guide__btn-ghost">
-            Puanımı güncelle
+            {{ tt("Puanımı güncelle") }}
           </NuxtLink>
         </div>
       </section>
 
       <section class="guide__answer">
-        <h2>Formül</h2>
+        <h2>{{ tt("Formül") }}</h2>
         <p class="guide__formula">
-          <span>Platin puanı</span>
+          <span>{{ tt("Platin puanı") }}</span>
           <b>+</b>
-          <span>Saat puanı</span>
+          <span>{{ tt("Saat puanı") }}</span>
           <b>+</b>
-          <span class="guide__formula-mult">Çeşitlilik puanı</span>
+          <span class="guide__formula-mult">{{ tt("Çeşitlilik puanı") }}</span>
           <b>+</b>
-          <span>Quiz puanı</span>
+          <span>{{ tt("Quiz puanı") }}</span>
         </p>
         <ul>
           <li>
-            <strong>1. Platin en değerli:</strong> tüm zamanlardaki her platin
-            ve %100 bitirilen her oyun {{ W.platinum }} puan.
+            <strong>{{ tt("1. Platin en değerli:") }}</strong> {{ tt("tüm zamanlardaki her platin ve %100 bitirilen her oyun") }} {{ W.platinum }} {{ tt("puan.") }}
           </li>
           <li>
-            <strong>2. Sonra toplam saat:</strong> tüm platformlardaki oynama
-            süren. Tavan yok; ama karekökle büyüdüğü için saat basmak platin
-            toplamayı geçmez.
+            <strong>{{ tt("2. Sonra toplam saat:") }}</strong> {{ tt("tüm platformlardaki oynama süren. Tavan yok; ama karekökle büyüdüğü için saat basmak platin toplamayı geçmez.") }}
           </li>
           <li>
-            <strong>3. Sonra çeşitlilik:</strong> kaç platformda, kaç oyun
-            oynadığın ve kaç başarım topladığın.
+            <strong>{{ tt("3. Sonra çeşitlilik:") }}</strong> {{ tt("kaç platformda, kaç oyun oynadığın ve kaç başarım topladığın.") }}
           </li>
           <li>
-            <strong>4. Son olarak quizler:</strong> oyun quizlerinden topladığın
-            puan. Yalnızca ekler; kötü geçen ya da yarım kalan quiz puan düşürmez.
+            <strong>{{ tt("4. Son olarak quizler:") }}</strong> {{ tt("oyun quizlerinden topladığın puan. Yalnızca ekler; kötü geçen ya da yarım kalan quiz puan düşürmez.") }}
           </li>
           <li>
-            Her şey <strong>tüm zamanlar</strong> üzerinden; puan yıl başında
-            sıfırlanmaz.
+            {{ tt("Her şey") }} <strong>{{ tt("tüm zamanlar") }}</strong> {{ tt("üzerinden; puan yıl başında sıfırlanmaz.") }}
           </li>
         </ul>
       </section>
 
       <section class="guide__block">
-        <h2>Neye kaç puan?</h2>
+        <h2>{{ tt("Neye kaç puan?") }}</h2>
         <div class="guide__weights">
           <article
             v-for="w in weights"
@@ -236,10 +228,9 @@ const faq = [
       </section>
 
       <section class="guide__block">
-        <h2>Platform çeşitliliği</h2>
+        <h2>{{ tt("Platform çeşitliliği") }}</h2>
         <p class="guide__muted">
-          Bir platform; orada en az bir oyun oynadıysan veya saat
-          biriktirdiysen sayılır (Steam, PlayStation, Xbox, Epic, Nintendo).
+          {{ tt("Bir platform; orada en az bir oyun oynadıysan veya saat biriktirdiysen sayılır (Steam, PlayStation, Xbox, Epic, Nintendo).") }}
         </p>
         <div class="guide__mult">
           <article v-for="m in diversity" :key="m.platforms" class="guide__mult-card">
@@ -251,11 +242,9 @@ const faq = [
       </section>
 
       <section class="guide__block">
-        <h2>Örnekler</h2>
+        <h2>{{ tt("Örnekler") }}</h2>
         <p class="guide__muted">
-          Aynı formülle dört farklı oyuncu. 4.000 saat oynayan tek platform
-          oyuncusu bile platin toplayan oyuncunun gerisinde kalır; ama saat,
-          çok platformda az oynayan gezgini rahatça geçer.
+          {{ tt("Aynı formülle dört farklı oyuncu. 4.000 saat oynayan tek platform oyuncusu bile platin toplayan oyuncunun gerisinde kalır; ama saat, çok platformda az oynayan gezgini rahatça geçer.") }}
         </p>
         <div class="guide__examples">
           <article v-for="e in exampleRows" :key="e.title" class="guide__ex">
@@ -265,30 +254,30 @@ const faq = [
             </header>
             <dl>
               <div>
-                <dt>Platin</dt>
+                <dt>{{ tt("Platin") }}</dt>
                 <dd>{{ e.stats.platinum }} → {{ fmt(e.b.platinumPts) }}</dd>
               </div>
               <div>
-                <dt>Saat</dt>
-                <dd>{{ fmt(e.stats.hours) }} sa → {{ fmt(e.b.hoursPts) }}</dd>
+                <dt>{{ tt("Saat") }}</dt>
+                <dd>{{ fmt(e.stats.hours) }} {{ tt("sa →") }} {{ fmt(e.b.hoursPts) }}</dd>
               </div>
               <div>
                 <dt>Platform</dt>
                 <dd>{{ e.stats.platforms }} → {{ fmt(e.b.platformPts) }}</dd>
               </div>
               <div>
-                <dt>Oyun</dt>
+                <dt>{{ tt("Oyun") }}</dt>
                 <dd>{{ e.stats.games }} → {{ fmt(e.b.gamesPts) }}</dd>
               </div>
               <div>
-                <dt>Başarım</dt>
+                <dt>{{ tt("Başarım") }}</dt>
                 <dd>
                   {{ fmt(e.b.achievementCount) }} → {{ fmt(e.b.achievementPts) }}
                 </dd>
               </div>
             </dl>
             <footer>
-              <span>Toplam</span>
+              <span>{{ tt("Toplam") }}</span>
               <strong>{{ fmt(e.b.total) }}</strong>
             </footer>
           </article>
@@ -296,7 +285,7 @@ const faq = [
       </section>
 
       <section class="guide__block">
-        <h2>Sık sorulanlar</h2>
+        <h2>{{ tt("Sık sorulanlar") }}</h2>
         <div class="guide__faq">
           <details v-for="f in faq" :key="f.q" class="guide__faq-item">
             <summary>{{ f.q }}</summary>
@@ -308,12 +297,9 @@ const faq = [
       <section class="guide__note">
         <v-icon icon="mdi-information-outline" size="22" />
         <div>
-          <h2>Adil mi?</h2>
+          <h2>{{ tt("Adil mi?") }}</h2>
           <p>
-            Puan tüm zamanlar üzerinden ve her platformdaki gerçek verinden
-            gelir. Önce oyunları gerçekten bitiren (platin), sonra çok oynayan,
-            sonra farklı platformlarda oyun keşfeden oyuncu öne çıkar. Formül
-            zamanla ayarlanabilir; bu sayfa her zaman güncel hâlini gösterir.
+            {{ tt("Puan tüm zamanlar üzerinden ve her platformdaki gerçek verinden gelir. Önce oyunları gerçekten bitiren (platin), sonra çok oynayan, sonra farklı platformlarda oyun keşfeden oyuncu öne çıkar. Formül zamanla ayarlanabilir; bu sayfa her zaman güncel hâlini gösterir.") }}
           </p>
         </div>
       </section>

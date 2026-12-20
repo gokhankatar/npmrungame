@@ -140,11 +140,8 @@ onBeforeUnmount(() => {
 });
 
 function apiErrMessage(e: any, fallback: string) {
-  return (
-    e?.data?.data?.message ||
-    e?.data?.message ||
-    e?.message ||
-    fallback
+  return ttServer(
+    String(e?.data?.data?.message || e?.data?.message || e?.message || fallback)
   );
 }
 
@@ -164,7 +161,7 @@ async function sendCode() {
     otpHint.value = tx("auth.otp.sent");
     startResendCooldown(45);
   } catch (e: any) {
-    error.value = apiErrMessage(e, "Kod gönderilemedi.");
+    error.value = apiErrMessage(e, tt("Kod gönderilemedi."));
     const retry = Number(e?.data?.data?.retryAfterSec || 0);
     if (retry > 0) startResendCooldown(retry);
   } finally {
@@ -215,7 +212,7 @@ async function onSubmit() {
     await navigateTo(authNext(route.query.next));
   } catch (e: any) {
     if (!error.value) {
-      error.value = apiErrMessage(e, "Kayıt tamamlanamadı.");
+      error.value = apiErrMessage(e, tt("Kayıt tamamlanamadı."));
     }
   } finally {
     verifying.value = false;
@@ -486,11 +483,11 @@ async function onGoogle() {
       <NuxtLink :to="withAuthNext('/auth/login', route.query.next)">{{ tx("auth.goLogin") }}</NuxtLink>
     </p>
     <p class="auth-form__footer auth-form__footer--legal">
-      Kayıt olarak
-      <NuxtLink to="/kullanim-kosullari">kullanım koşulları</NuxtLink>
-      ve
-      <NuxtLink to="/gizlilik">gizlilik</NuxtLink>
-      metnini kabul etmiş olursun.
+      {{ tt("Kayıt olarak") }}
+      <NuxtLink to="/kullanim-kosullari">{{ tt("kullanım koşulları") }}</NuxtLink>
+      {{ tt("ve") }}
+      <NuxtLink to="/gizlilik">{{ tt("gizlilik") }}</NuxtLink>
+      {{ tt("metnini kabul etmiş olursun.") }}
     </p>
   </div>
 </template>

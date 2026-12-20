@@ -3,7 +3,7 @@
     <div class="steam-cb__card">
       <template v-if="isProcessing">
         <v-progress-circular indeterminate color="#69f0ae" size="48" width="3" />
-        <p class="steam-cb__text">Steam bağlanıyor…</p>
+        <p class="steam-cb__text">{{ tt("Steam bağlanıyor…") }}</p>
       </template>
 
       <template v-else-if="error">
@@ -11,18 +11,18 @@
         <p class="steam-cb__text">{{ error }}</p>
         <div class="steam-cb__actions">
           <NuxtLink to="/dashboard/account?tab=platforms" class="steam-cb__btn steam-cb__btn--primary">
-            Hesaba dön
+            {{ tt("Hesaba dön") }}
           </NuxtLink>
           <NuxtLink to="/auth/login" class="steam-cb__btn">
-            Giriş yap
+            {{ tt("Giriş yap") }}
           </NuxtLink>
         </div>
       </template>
 
       <template v-else>
         <v-icon icon="mdi-check-circle" size="48" color="#69f0ae" />
-        <p class="steam-cb__text">Steam hesabın bağlandı</p>
-        <p class="steam-cb__sub">Hesap sayfasına yönlendiriliyorsun…</p>
+        <p class="steam-cb__text">{{ tt("Steam hesabın bağlandı") }}</p>
+        <p class="steam-cb__sub">{{ tt("Hesap sayfasına yönlendiriliyorsun…") }}</p>
       </template>
     </div>
   </div>
@@ -110,14 +110,14 @@ onMounted(async () => {
     const mode = route.query["openid.mode"] as string | undefined;
 
     if (!claimedId || mode !== "id_res") {
-      error.value = "Geçersiz Steam yanıtı. Tekrar dene.";
+      error.value = tt("Geçersiz Steam yanıtı. Tekrar dene.");
       isProcessing.value = false;
       return;
     }
 
     const steamId = extractSteamIdFromClaimedId(claimedId);
     if (!steamId) {
-      error.value = "Steam ID bulunamadı.";
+      error.value = tt("Steam ID bulunamadı.");
       isProcessing.value = false;
       return;
     }
@@ -125,7 +125,7 @@ onMounted(async () => {
     const authUser = await waitForAuthUser();
     if (!authUser) {
       error.value =
-        "Steam bağlamak için önce panele giriş yapman gerekiyor.";
+        tt("Steam bağlamak için önce panele giriş yapman gerekiyor.");
       isProcessing.value = false;
       const redirect = encodeURIComponent("/dashboard/account?tab=platforms");
       setTimeout(() => {
@@ -142,7 +142,7 @@ onMounted(async () => {
     }, 1200);
   } catch (err: any) {
     console.error("Steam callback hatası:", err);
-    error.value = err?.message || "Steam bağlanırken bir hata oluştu.";
+    error.value = err?.message || tt("Steam bağlanırken bir hata oluştu.");
     isProcessing.value = false;
   }
 });

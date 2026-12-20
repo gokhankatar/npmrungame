@@ -25,7 +25,7 @@ const game = ref<TrendGame | null>(null);
 const loaded = ref(false);
 const heroOk = ref(true);
 
-const compact = new Intl.NumberFormat("tr-TR", { notation: "compact", maximumFractionDigits: 1 });
+const compact = new Intl.NumberFormat(dateLocale(), { notation: "compact", maximumFractionDigits: 1 });
 const nfk = (n: number | null | undefined) => (n == null ? "—" : compact.format(n));
 
 const hero = computed(() =>
@@ -60,7 +60,7 @@ onMounted(async () => {
     v-else-if="game"
     to="/en-cok-oynananlar#dunyada"
     class="dwr k-dark"
-    :aria-label="`Haftanın yükseleni: ${game.name}`"
+    :aria-label="tt(`Haftanın yükseleni: {0}`, [game.name])"
   >
     <span
       class="dwr__bg"
@@ -74,19 +74,19 @@ onMounted(async () => {
       <h1 v-if="pageTitle" class="dwr__page">{{ pageTitle }}</h1>
       <p class="dwr__eyebrow">
         <v-icon icon="mdi-fire" size="16" class="dwr__fire" />
-        Haftanın yükseleni · dünya geneli
+        {{ tt("Haftanın yükseleni · dünya geneli") }}
       </p>
       <h2 class="dwr__title">{{ game.name }}</h2>
       <div class="dwr__meta">
         <span class="dwr__up">
-          {{ game.delta == null ? "Yeni giriş" : `▲ ${game.delta}` }}
+          {{ game.delta == null ? tt("Yeni giriş") : `▲ ${game.delta}` }}
         </span>
         <span v-if="game.lastWeekRank > 0" class="dwr__rank">
-          Geçen hafta {{ game.lastWeekRank }}. → şimdi {{ game.rank }}.
+          {{ isEnglish() ? `Last week #${game.lastWeekRank} → now #${game.rank}` : `Geçen hafta ${game.lastWeekRank}. → şimdi ${game.rank}.` }}
         </span>
         <span v-if="game.siteCount" class="dwr__site">
           <v-icon icon="mdi-account-group-outline" size="14" />
-          npmrungame'de {{ game.siteCount }} kişi oynadı
+          {{ isEnglish() ? `${game.siteCount} played on npmrungame` : `npmrungame'de ${game.siteCount} kişi oynadı` }}
         </span>
       </div>
     </div>
@@ -94,10 +94,10 @@ onMounted(async () => {
     <div class="dwr__side">
       <span v-if="game.current != null" class="dwr__live">
         <span class="dwr__dot" aria-hidden="true" />
-        {{ nfk(game.current) }} oynuyor
+        {{ nfk(game.current) }} {{ tt("oynuyor") }}
       </span>
       <span class="dwr__more">
-        Dünya listesi
+        {{ tt("Dünya listesi") }}
         <v-icon icon="mdi-arrow-right" size="16" />
       </span>
     </div>

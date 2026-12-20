@@ -8,12 +8,12 @@
       <div
         class="d-flex align-center justify-start ga-2 ga-lg-5 mt-2 mt-lg-5"
       >
-        <PanelPageTitle text="Radarımdaki oyunlar" />
+        <PanelPageTitle :text="tt('Radarımdaki oyunlar')" />
       </div>
 
       <PanelListActions
         :games="games"
-        title="Radarımdaki oyunlar"
+        :title="tt('Radarımdaki oyunlar')"
         file-name="radar-oyunlari"
         :can-export="false"
         :editing="bulkDeleteMode"
@@ -87,9 +87,9 @@
     v-model="isAddGame"
     v-model:search="searchGameText"
     theme="green"
-    title="Oyun Ekle"
-    subtitle="Çıkmasını beklediğin oyunları ara ve radara ekle"
-    submit-text="Radara ekle"
+    :title="tt('Oyun Ekle')"
+    :subtitle="tt('Çıkmasını beklediğin oyunları ara ve radara ekle')"
+    :submit-text="tt('Radara ekle')"
     :search-results="searchResults"
     :selected="selectedGamesAfterResearch"
     :loading="isSearchingGameLoading"
@@ -313,7 +313,7 @@ const addGameToDb = async () => {
 
 const handleDeleteGame = async (game: any) => {
   if (!_store.user?.uid || !$firestore || !game.firestoreId) return;
-  if (!confirm(`“${game.name}” radardan kaldırılsın mı?`)) return;
+  if (!confirm(tt(`“{0}” radardan kaldırılsın mı?`, [game.name]))) return;
 
   try {
     await deleteDoc(

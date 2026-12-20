@@ -46,8 +46,8 @@
           v-if="onDeleteClick && !bulkDeleteMode"
           type="button"
           class="panel-radar__remove"
-          title="Kaldır"
-          aria-label="Kaldır"
+          :title="tt('Kaldır')"
+          :aria-label="tt('Kaldır')"
           @click.stop="onDeleteClick(item)"
         >
           <v-icon icon="mdi-trash-can-outline" size="18" />
@@ -118,7 +118,7 @@
             "
             @click.stop
           >
-            <span v-if="p.best" class="panel-radar__best" aria-label="En uygun fiyat">
+            <span v-if="p.best" class="panel-radar__best" :aria-label="tt('En uygun fiyat')">
               <v-icon icon="mdi-fire" size="13" />
             </span>
             <svg
@@ -159,7 +159,7 @@
             <span
               v-if="p.discountPct > 0"
               class="panel-radar__price-badge"
-            >-%{{ p.discountPct }}</span>
+            >-{{ pctText(p.discountPct) }}</span>
             <s v-if="p.initialText" class="panel-radar__price-old">
               {{ p.initialText }}
             </s>
@@ -313,7 +313,7 @@ const countdownTone = (item: any): "soon" | "mid" | "far" | "past" => {
 
 const fullDateLabel = (item: any) => {
   const iso = releaseIso(item);
-  if (!iso) return "Çıkış tarihi belli değil";
+  if (!iso) return tt("Çıkış tarihi belli değil");
   return formatReleaseDate(iso);
 };
 
@@ -335,7 +335,7 @@ const STORE_ICON: Record<string, string> = {
 const STORE_ORDER = ["steam", "epic", "microsoft", "psn", "gog"];
 
 const fmtRate = (n: number) =>
-  n.toLocaleString("tr-TR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  n.toLocaleString(dateLocale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /**
  * En ucuz fiyat başta. TL karşılığı bilinmeyenler (null) sona gider;
@@ -361,11 +361,11 @@ const priceRows = (item: any) => {
     const tips: string[] = [];
     if (p.approx && p.fxRate) {
       tips.push(
-        `Yaklaşık TL fiyatı: ${p.label} fiyatı dolar olarak geliyor, güncel döviz kuruyla (1 USD ≈ ${fmtRate(p.fxRate)} TL) TL’ye çevrildi. Gerçek ödeme tutarı farklı olabilir.`
+        tt(`Yaklaşık TL fiyatı: {0} fiyatı dolar olarak geliyor, güncel döviz kuruyla (1 USD ≈ {1} TL) TL’ye çevrildi. Gerçek ödeme tutarı farklı olabilir.`, [p.label, fmtRate(p.fxRate)])
       );
     }
-    if (best) tips.push("Bu oyun için bulunan en uygun fiyat.");
-    if (p.url) tips.push(`${p.label} mağaza sayfasını aç`);
+    if (best) tips.push(tt("Bu oyun için bulunan en uygun fiyat."));
+    if (p.url) tips.push(tt(`{0} mağaza sayfasını aç`, [p.label]));
     return {
       ...p,
       best,

@@ -28,7 +28,7 @@ function sortMs(game: any) {
 function formatDoneDate(game: any) {
   const ms = getGameTimestampMs(game);
   if (ms == null) return "";
-  return new Date(ms).toLocaleDateString("tr-TR", {
+  return new Date(ms).toLocaleDateString(dateLocale(), {
     day: "numeric",
     month: "long",
     year: "numeric",
@@ -88,7 +88,7 @@ watch(
 </script>
 
 <template>
-  <section class="phh" aria-label="Özet vurgular">
+  <section class="phh" :aria-label="tt('Özet vurgular')">
     <v-row v-if="loading" dense class="phh__grid">
       <v-col v-for="i in 3" :key="i" cols="12" md="4">
         <div class="phh__skel" />
