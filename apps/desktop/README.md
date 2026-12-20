@@ -17,6 +17,7 @@ bilgisayarından** okuyup hesabına gönderir. Eski adı npmrungame Connector.
 | `src/main.js` | Başlangıç, tepsi, derin bağlantılar, eşitleme zamanlaması |
 | `src/site.js`, `src/sitePreload.js` | Site penceresi ve siteye açılan köprü (`window.npmrungameDesktop`) |
 | `src/splash.js`, `src/ui/splash.*` | Açılış ve güncelleme ekranı (görseller IGDB'den gelir, dosyaya gömülmez) |
+| `src/oldShortcut.js` | Tarayıcıdan eklenmiş eski kısayolu bulur, sorup tarayıcıya kaldırtır |
 | `src/psn.js` | PlayStation giriş penceresi |
 | `src/epicWatch.js` | Epic oyunu kapandı mı |
 | `src/core.js`, `src/nintendo.js`, `src/localAgent.js` | Epic / Nintendo eşitleme |

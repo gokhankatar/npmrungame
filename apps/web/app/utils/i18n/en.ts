@@ -1630,7 +1630,7 @@ export const EN: Record<string, string> = {
   "Yeniden indir": "Download again",
   "İndirme başladı. Bitince inen dosyayı aç.": "Download started. Open the file when it finishes.",
   "Masaüstünde eski simge varsa": "If you have an old icon on your desktop",
-  "Siteyi daha önce tarayıcıdan masaüstüne eklediysen iki simge görürsün. Eskisini açıp sağ üstteki ⋮ menüsünden kaldır. Hesabın ve verilerin silinmez.": "If you added the site to your desktop from the browser before, you'll see two icons. Open the old one and uninstall it from the ⋮ menu at the top right. Your account and data stay.",
+  "Siteyi daha önce tarayıcıdan masaüstüne eklediysen uygulama ilk açılışta eskisini kaldırmayı teklif eder. Hesabın ve oyunların silinmez.": "If you added the site to your desktop from the browser before, the app offers to remove the old one the first time it opens. Your account and games stay.",
   "Masaüstü uygulamamızı indir": "Download our desktop app",
   "Masaüstü uygulamamız geliyor": "Our desktop app is coming",
   "Ücretsiz · Windows için": "Free · for Windows",

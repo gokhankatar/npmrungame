@@ -164,6 +164,7 @@ const steps = computed<Step[]>(() => {
 .pib__btn {
   position: relative;
   display: inline-flex;
+  max-width: 100%;
   align-items: center;
   gap: 0.8rem;
   padding: 0.6rem 1.25rem 0.6rem 0.65rem;
@@ -208,6 +209,7 @@ const steps = computed<Step[]>(() => {
 
 .pib__new {
   position: relative;
+  flex: none;
   overflow: hidden;
   margin-left: 0.35rem;
   padding: 0.3rem 0.7rem;
@@ -250,6 +252,7 @@ const steps = computed<Step[]>(() => {
 }
 
 .pib__copy {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 0.1rem;
@@ -349,6 +352,22 @@ const steps = computed<Step[]>(() => {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* Dar ekran: düğme tam genişlik, rozet yazıdan yer çalmasın diye köşede */
+@media (max-width: 480px) {
+  .pib__btn {
+    display: flex;
+    width: 100%;
+    padding: 0.8rem 1rem 0.8rem 0.8rem;
+    border-radius: 1.2rem;
+  }
+  .pib__new {
+    position: absolute;
+    top: -1.05rem;
+    right: 0.9rem;
+    margin: 0;
   }
 }
 

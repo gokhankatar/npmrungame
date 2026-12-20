@@ -95,7 +95,7 @@ onBeforeUnmount(() => (started.value = false));
         </ol>
         <p>{{ tt("Mavi ekran, uygulamanın yayıncı imzası henüz olmadığı için çıkar. Dosyayı yalnızca bu sayfadan indir.") }}</p>
         <h2 class="dl__old">{{ tt("Masaüstünde eski simge varsa") }}</h2>
-        <p>{{ tt("Siteyi daha önce tarayıcıdan masaüstüne eklediysen iki simge görürsün. Eskisini açıp sağ üstteki ⋮ menüsünden kaldır. Hesabın ve verilerin silinmez.") }}</p>
+        <p>{{ tt("Siteyi daha önce tarayıcıdan masaüstüne eklediysen uygulama ilk açılışta eskisini kaldırmayı teklif eder. Hesabın ve oyunların silinmez.") }}</p>
       </section>
     </main>
   </div>

@@ -1,13 +1,14 @@
 "use strict";
 const path = require("node:path");
 const fs = require("node:fs");
-const { app, BrowserWindow, Tray, Menu, ipcMain, safeStorage, shell, nativeImage, session } = require("electron");
+const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, safeStorage, shell, nativeImage, session } = require("electron");
 const { createCore } = require("./core.js");
 const { SCHEME, findDeepLinkArg, extractAuthCode } = require("./pure.js");
 const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
 const { startLocalAgent } = require("./localAgent.js");
 const { createSite } = require("./site.js");
 const { startEpicWatch } = require("./epicWatch.js");
+const { findOldShortcuts, removeOldShortcuts } = require("./oldShortcut.js");
 
 // Eski adı "npmrungame Connector": bağlantılar ve şifreli girişler aynı klasörde kalsın
 app.setPath("userData", process.env.NPMRUNGAME_DATA_DIR && !app.isPackaged ? process.env.NPMRUNGAME_DATA_DIR : path.join(app.getPath("appData"), "npmrungame-connector"));
@@ -306,6 +307,32 @@ async function setAutoStart(on) {
   applyAutoStart(on);
   await trayMenu();
   await push();
+}
+
+/** Tarayıcıdan eklenmiş eski kısayol varsa bir kez sorar; istenirse tarayıcıya kaldırtır */
+async function offerOldShortcutRemoval() {
+  const asked = path.join(app.getPath("userData"), "old-shortcut-asked");
+  const w = site.window();
+  if (!w || w.isDestroyed() || !w.isVisible() || fs.existsSync(asked)) return;
+  const old = await findOldShortcuts();
+  if (!old.length || w.isDestroyed()) return;
+  fs.writeFileSync(asked, "");
+  const { response } = await dialog.showMessageBox(w, {
+    type: "question",
+    title: "npmrungame",
+    message: "Eski npmrungame kısayolunu kaldıralım mı?",
+    detail: "Bu bilgisayara siteyi daha önce tarayıcıdan eklemişsin. Artık uygulama var, eskisine gerek kalmadı. Hesabın ve oyunların silinmez.\n\nTarayıcın bir onay penceresi açacak, orada da Kaldır'a bas.",
+    buttons: ["Kaldır", "Kalsın"],
+    defaultId: 0,
+    cancelId: 1,
+    noLink: true,
+  });
+  if (response !== 0) return;
+  // İki simgenin adı aynı: tarayıcı kendi kısayolunu silerken bizimkini de götürürse geri koy
+  const ours = path.join(app.getPath("desktop"), "npmrungame.lnk");
+  const had = app.isPackaged && fs.existsSync(ours);
+  const removed = await removeOldShortcuts(old);
+  if (removed && had && !fs.existsSync(ours)) shell.writeShortcutLink(ours, "create", { target: process.execPath, appUserModelId: "com.npmrungame.connector" });
 }
 
 function createTray() {
@@ -671,6 +698,9 @@ if (!app.requestSingleInstanceLock()) {
         await runSync("epic", { manual: false });
       },
     });
+
+    // Açılış ekranı kapandıktan sonra sor
+    setTimeout(() => void offerOldShortcutRemoval().catch(() => {}), 8000);
 
     const tick = async () => {
       await syncPlatforms({ force: forceSyncAll, manual: false });
