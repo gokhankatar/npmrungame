@@ -10,6 +10,10 @@ const schema = z.object({
   OWNER_UID: z.string().default(""),
   /** Site ile api arasındaki ortak anahtar; boşsa iç uçlar kapalı */
   INTERNAL_API_KEY: z.union([z.literal(""), z.string().min(32, "en az 32 karakter")]).default(""),
+  /** "on": zamanlanmış görevleri worker başlatır. Yalnızca canlıda açılır */
+  SCHEDULER: z.enum(["on", "off"]).default("off"),
+  /** Sitenin iç ağdaki adresi (ör. http://web:3000) */
+  SITE_URL: z.union([z.literal(""), z.url()]).default(""),
   /** Boşsa quiz sorusu üretilmez */
   GEMINI_API_KEY: z.string().trim().default(""),
   GEMINI_MODEL: z.string().trim().default(""),
