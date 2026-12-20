@@ -577,24 +577,13 @@ const ytRecentShown = computed(() => {
   return ytIsWide.value ? list.slice(0, 6) : list.slice(0, 3);
 });
 
+/** Bağlı değilse de aynı sayfaya gider: bağlama düğmesi orada */
 const steamCardTo = computed(() =>
-  steamLinked.value
-    ? "/dashboard/platforms/steam?tab=insights"
-    : "/dashboard/account?tab=platforms"
+  steamLinked.value ? "/dashboard/platforms/steam?tab=insights" : "/dashboard/platforms/steam"
 );
-const psnCardTo = computed(() =>
-  psnLinked.value
-    ? "/dashboard/platforms/playstation"
-    : "/dashboard/account?tab=platforms"
-);
-const ytCardTo = computed(() =>
-  youtubeLinked.value
-    ? "/dashboard/platforms/youtube"
-    : "/dashboard/account?tab=platforms"
-);
-const xboxCardTo = computed(() =>
-  xboxLinked.value ? "/dashboard/platforms/xbox" : "/dashboard/account?tab=platforms"
-);
+const psnCardTo = "/dashboard/platforms/playstation";
+const ytCardTo = "/dashboard/platforms/youtube";
+const xboxCardTo = "/dashboard/platforms/xbox";
 
 /* ── Xbox ── */
 const xboxLoading = ref(false);

@@ -1363,8 +1363,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.steam.title": "Steam kütüphanem",
     "panel.steam.subtitle":
       "Steam Web API ile kütüphane, son oynananlar, istek listesi ve oyun başarımları.",
-    "panel.steam.connectCta": "Önce Hesap’tan Steam bağla",
-    "panel.steam.openAccount": "Hesaba git",
+    "panel.steam.connectTitle": "Steam bağlı değil",
+    "panel.steam.connectBody": "Steam hesabını bağla; oyunların, sürelerin ve başarımların burada görünür.",
+    "panel.steam.connectCta": "Steam hesabını bağla",
     "panel.steam.games": "oyun",
     "panel.steam.hours": "saat",
     "panel.steam.liveCount": "{n} kişi oynuyor",
@@ -3093,8 +3094,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.steam.title": "My Steam library",
     "panel.steam.subtitle":
       "Library, recently played, wishlist and achievements via Steam Web API.",
-    "panel.steam.connectCta": "Connect Steam from Account first",
-    "panel.steam.openAccount": "Go to account",
+    "panel.steam.connectTitle": "Steam not linked",
+    "panel.steam.connectBody": "Connect your Steam account; your games, playtime and achievements show up here.",
+    "panel.steam.connectCta": "Connect Steam account",
     "panel.steam.games": "games",
     "panel.steam.hours": "hours",
     "panel.steam.liveCount": "{n} playing",

@@ -10,8 +10,8 @@
         <v-icon icon="mdi-alert-circle" size="48" color="error" />
         <p class="steam-cb__text">{{ error }}</p>
         <div class="steam-cb__actions">
-          <NuxtLink to="/dashboard/account?tab=platforms" class="steam-cb__btn steam-cb__btn--primary">
-            {{ tt("Hesaba dön") }}
+          <NuxtLink :to="backTo" class="steam-cb__btn steam-cb__btn--primary">
+            {{ tt("Geri dön") }}
           </NuxtLink>
           <NuxtLink to="/auth/login" class="steam-cb__btn">
             {{ tt("Giriş yap") }}
@@ -22,7 +22,7 @@
       <template v-else>
         <v-icon icon="mdi-check-circle" size="48" color="#69f0ae" />
         <p class="steam-cb__text">{{ tt("Steam hesabın bağlandı") }}</p>
-        <p class="steam-cb__sub">{{ tt("Hesap sayfasına yönlendiriliyorsun…") }}</p>
+        <p class="steam-cb__sub">{{ tt("Yönlendiriliyorsun…") }}</p>
       </template>
     </div>
   </div>
@@ -47,6 +47,8 @@ definePageMeta({
 
 const route = useRoute();
 const router = useRouter();
+/** Bağlama hangi sayfada başladıysa oraya dönülür */
+const backTo = route.query.from === "hub" ? "/dashboard/platforms/steam" : "/dashboard/account?tab=platforms";
 const { $firestore, $auth } = useNuxtApp();
 const _store = store();
 
@@ -127,7 +129,7 @@ onMounted(async () => {
       error.value =
         tt("Steam bağlamak için önce panele giriş yapman gerekiyor.");
       isProcessing.value = false;
-      const redirect = encodeURIComponent("/dashboard/account?tab=platforms");
+      const redirect = encodeURIComponent(backTo);
       setTimeout(() => {
         router.replace(`/auth/login?redirect=${redirect}`);
       }, 2200);
@@ -138,7 +140,7 @@ onMounted(async () => {
     isProcessing.value = false;
 
     setTimeout(() => {
-      router.replace("/dashboard/account?tab=platforms");
+      router.replace(backTo);
     }, 1200);
   } catch (err: any) {
     console.error("Steam callback hatası:", err);

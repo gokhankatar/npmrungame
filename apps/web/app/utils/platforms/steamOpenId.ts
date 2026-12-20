@@ -3,6 +3,9 @@
 export const STEAM_OPENID_LOGIN =
   "https://steamcommunity.com/openid/login";
 
+/** Steam sayfasından başlatılan bağlama: bitince o sayfaya dönülür, hesap ayarlarına değil */
+export const STEAM_LINK_FROM_HUB = "/auth/steam/callback?from=hub";
+
 export function buildSteamOpenIdUrl(returnToPath = "/auth/steam/callback") {
   if (!import.meta.client) {
     throw new Error("Steam OpenID sadece tarayıcıda başlatılabilir");

@@ -48,6 +48,7 @@ const emit = defineEmits<{
         {{ primaryActionText }}
       </button>
     </div>
+    <slot />
   </section>
 </template>
 

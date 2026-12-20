@@ -656,6 +656,8 @@ export const EN: Record<string, string> = {
   "Herkes gitmiş, şehirler boş. Geriye kalanların hikâyesini merak ederim.": "Everyone's gone and the cities are empty. I wonder about the stories of those who remain.",
   "Herkese Açık / Public": "Public",
   "Hesaba dön": "Back to account",
+  "Geri dön": "Go back",
+  "Yönlendiriliyorsun…": "Redirecting…",
   "Hesabın sana aittir. Panelini yönetmek için gerekli veriyi tutarız; gereksiz yetki istemez, şifreni göremeyiz ve oyun hesaplarını senin yerine yönetmeyiz.": "Your account belongs to you. We keep the data needed to run your panel; we don't ask for unnecessary permissions, can't see your password and don't manage your gaming accounts for you.",
   "Hesap sayfasına yönlendiriliyorsun…": "Redirecting to your account…",
   "Hesap:": "Account:",

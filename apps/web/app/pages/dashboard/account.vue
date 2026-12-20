@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
+import PsnLinkWizard from "~/components/platforms/PsnLinkWizard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import store from "~/store/store";
@@ -213,63 +214,6 @@ const psnOnlineId = computed(() =>
 );
 const psnLinked = computed(() => Boolean(psnOnlineId.value));
 const psnBusy = ref(false);
-const psnLinkCode = ref("");
-/** 0 = kapalı, 1 = giriş, 2 = kod al, 3 = yapıştır */
-const psnWizardStep = ref(0);
-
-/** playstation.com'daki "Giriş yap" düğmesinin adresi (eski /ac/sign-in/ artık 404) */
-const PSN_LOGIN_URL =
-  "https://web.np.playstation.com/api/session/v1/signin?redirect_uri=https%3A%2F%2Fio.playstation.com%2Fcentral%2Fauth%2Flogin%3FpostSignInURL%3Dhttps%253A%252F%252Fwww.playstation.com%252F%26cancelURL%3Dhttps%253A%252F%252Fwww.playstation.com%252F&smcid=web%3Apdc";
-const PSN_CODE_URL = "https://ca.account.sony.com/api/v1/ssocookie";
-
-function normalizePsnLinkCode(raw: string) {
-  const t = String(raw || "").trim();
-  if (!t) return "";
-  try {
-    const j = JSON.parse(t);
-    if (j?.npsso) return String(j.npsso).trim();
-  } catch {
-    /* plain token */
-  }
-  const m = t.match(/"npsso"\s*:\s*"([^"]+)"/i);
-  if (m?.[1]) return m[1].trim();
-  return t.replace(/^["']|["']$/g, "").trim();
-}
-
-function openPsnLogin() {
-  window.open(PSN_LOGIN_URL, "_blank", "noopener,noreferrer");
-  psnWizardStep.value = 2;
-}
-
-function openPsnCodePage() {
-  window.open(PSN_CODE_URL, "_blank", "noopener,noreferrer");
-  psnWizardStep.value = 3;
-}
-
-/** Masaüstü uygulaması: Sony penceresi açılır, kod kendiliğinden gelir; kopyala-yapıştır yok */
-async function connectPsnDesktop() {
-  psnBusy.value = true;
-  localError.value = "";
-  const code = await desktopApp()!
-    .psnLogin()
-    .catch(() => null)
-    .finally(() => (psnBusy.value = false));
-  if (!code) return;
-  psnLinkCode.value = code;
-  await connectPsn();
-  psnLinkCode.value = "";
-}
-
-function startPsnWizard() {
-  if (desktopApp()) return void connectPsnDesktop();
-  psnLinkCode.value = "";
-  psnWizardStep.value = 1;
-}
-
-function cancelPsnWizard() {
-  psnWizardStep.value = 0;
-  psnLinkCode.value = "";
-}
 
 watch(
   user,
@@ -548,97 +492,9 @@ async function disconnectSteam() {
   }
 }
 
-async function connectPsn() {
-  const uid = user.value?.uid;
-  const npsso = normalizePsnLinkCode(psnLinkCode.value);
-  if (!uid || !$firestore || !npsso) return;
-
-  psnBusy.value = true;
+function onPsnLinked(onlineId: string) {
   localError.value = "";
-  okMsg.value = "";
-  try {
-    const res = await $fetch<{
-      success: boolean;
-      data?: {
-        onlineId?: string;
-        accountId?: string | null;
-        avatarUrl?: string | null;
-        isPlus?: boolean;
-        trophySummary?: {
-          level?: number;
-          progress?: number;
-          earnedTrophies?: {
-            bronze?: number;
-            silver?: number;
-            gold?: number;
-            platinum?: number;
-          };
-        } | null;
-        presence?: {
-          gameName?: string | null;
-          onlineStatus?: string | null;
-        } | null;
-        accessToken?: string;
-        refreshToken?: string;
-        expiresAt?: number;
-        refreshTokenExpiresAt?: number;
-      };
-    }>("/api/psn/link", {
-      method: "POST",
-      body: { npsso },
-    });
-
-    const d = res?.data;
-    if (!d?.onlineId || !d.accessToken) {
-      throw new Error(tx("panel.account.psn.linkFail"));
-    }
-
-    await updateDoc(doc($firestore, "registered_users", uid), {
-      psnOnlineId: d.onlineId,
-      psnAccountId: d.accountId || null,
-      psnAvatarUrl: d.avatarUrl
-        ? String(d.avatarUrl).replace(/^http:\/\//i, "https://")
-        : null,
-      psnIsPlus: Boolean(d.isPlus),
-      psnTrophyLevel: Number(d.trophySummary?.level || 0),
-      psnTrophyProgress: Number(d.trophySummary?.progress || 0),
-      psnEarnedTrophies: d.trophySummary?.earnedTrophies || null,
-      psnLinkedAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    const priv = await savePrivateProfile($auth?.currentUser, {
-      psnAccessToken: d.accessToken,
-      psnRefreshToken: d.refreshToken || null,
-      psnTokenExpiresAt: d.expiresAt || null,
-      psnRefreshTokenExpiresAt: d.refreshTokenExpiresAt || null,
-    });
-
-    _store.setUser({
-      ..._store.user,
-      psnOnlineId: d.onlineId,
-      psnAccountId: d.accountId || null,
-      psnAvatarUrl: d.avatarUrl
-        ? String(d.avatarUrl).replace(/^http:\/\//i, "https://")
-        : null,
-      psnIsPlus: Boolean(d.isPlus),
-      psnTrophyLevel: Number(d.trophySummary?.level || 0),
-      psnTrophyProgress: Number(d.trophySummary?.progress || 0),
-      psnEarnedTrophies: d.trophySummary?.earnedTrophies || null,
-      ...priv,
-    });
-
-    psnLinkCode.value = "";
-    psnWizardStep.value = 0;
-    okMsg.value = tx("panel.account.psn.linked").replace(
-      "{id}",
-      d.onlineId
-    );
-  } catch (err: any) {
-    localError.value =
-      err?.data?.message || err?.message || tx("panel.account.psn.linkFail");
-  } finally {
-    psnBusy.value = false;
-  }
+  okMsg.value = tx("panel.account.psn.linked").replace("{id}", onlineId);
 }
 
 async function disconnectPsn() {
@@ -1545,132 +1401,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
             {{ tx("panel.account.psn.lead") }}
           </p>
 
-          <div v-if="psnWizardStep === 0" class="account-platform__actions">
-            <button
-              type="button"
-              class="account-btn account-btn--psn"
-              :disabled="psnBusy"
-              @click="startPsnWizard"
-            >
-              <v-icon icon="mdi-sony-playstation" size="18" />
-              {{ psnBusy ? tx("panel.account.psn.linking") : tx("panel.account.psn.connect") }}
-            </button>
-          </div>
-
-          <div v-else class="account-psn-wizard">
-            <p class="account-psn-wizard__step">
-              {{
-                tx("panel.account.psn.wizardStep").replace(
-                  "{n}",
-                  String(psnWizardStep)
-                )
-              }}
-            </p>
-
-            <template v-if="psnWizardStep === 1">
-              <p class="account-platforms__lead">
-                {{ tx("panel.account.psn.wiz1Body") }}
-              </p>
-              <div class="account-platform__actions">
-                <button
-                  type="button"
-                  class="account-btn account-btn--psn"
-                  @click="openPsnLogin"
-                >
-                  {{ tx("panel.account.psn.wiz1Cta") }}
-                </button>
-                <button
-                  type="button"
-                  class="account-btn account-btn--ghost"
-                  @click="psnWizardStep = 2"
-                >
-                  {{ tx("panel.account.psn.alreadyIn") }}
-                </button>
-                <button
-                  type="button"
-                  class="account-btn account-btn--ghost"
-                  @click="cancelPsnWizard"
-                >
-                  {{ tx("panel.goals.cancel") }}
-                </button>
-              </div>
-            </template>
-
-            <template v-else-if="psnWizardStep === 2">
-              <p class="account-platforms__lead">
-                {{ tx("panel.account.psn.wiz2Body") }}
-              </p>
-              <div class="account-platform__actions">
-                <button
-                  type="button"
-                  class="account-btn account-btn--psn"
-                  @click="openPsnCodePage"
-                >
-                  {{ tx("panel.account.psn.wiz2Cta") }}
-                </button>
-                <button
-                  type="button"
-                  class="account-btn account-btn--ghost"
-                  @click="psnWizardStep = 3"
-                >
-                  {{ tx("panel.account.psn.codeReady") }}
-                </button>
-                <button
-                  type="button"
-                  class="account-btn account-btn--ghost"
-                  @click="cancelPsnWizard"
-                >
-                  {{ tx("panel.goals.cancel") }}
-                </button>
-              </div>
-            </template>
-
-            <form
-              v-else
-              class="account-psn-form"
-              @submit.prevent="connectPsn"
-            >
-              <p class="account-platforms__lead">
-                {{ tx("panel.account.psn.wiz3Body") }}
-              </p>
-              <label class="account-field account-field--full">
-                <span>{{ tx("panel.account.psn.codeLabel") }}</span>
-                <textarea
-                  v-model="psnLinkCode"
-                  rows="3"
-                  autocomplete="off"
-                  spellcheck="false"
-                  :placeholder="tx('panel.account.psn.codePlaceholder')"
-                />
-              </label>
-              <p class="account-platforms__guide">
-                {{ tx("panel.account.psn.privacyNote") }}
-              </p>
-              <div class="account-platform__actions">
-                <button
-                  type="submit"
-                  class="account-btn account-btn--psn"
-                  :disabled="
-                    psnBusy || normalizePsnLinkCode(psnLinkCode).length < 20
-                  "
-                >
-                  {{
-                    psnBusy
-                      ? tx("panel.account.psn.linking")
-                      : tx("panel.account.psn.submit")
-                  }}
-                </button>
-                <button
-                  type="button"
-                  class="account-btn account-btn--ghost"
-                  :disabled="psnBusy"
-                  @click="cancelPsnWizard"
-                >
-                  {{ tx("panel.goals.cancel") }}
-                </button>
-              </div>
-            </form>
-          </div>
+          <PsnLinkWizard @linked="onPsnLinked" />
         </template>
       </article>
 
@@ -2742,65 +2473,6 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   border-color: rgba(0, 112, 209, 0.4) !important;
 }
 
-.account-psn-steps {
-  margin: 0 0 0.75rem;
-  padding-left: 1.15rem;
-  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
-  font-size: 0.8rem;
-  line-height: 1.5;
-}
-
-.account-psn-steps a {
-  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
-  font-weight: 750;
-  word-break: break-all;
-}
-
-.account-psn-form {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-
-.account-psn-wizard {
-  display: flex;
-  flex-direction: column;
-  gap: 0.65rem;
-}
-
-.account-psn-wizard__step {
-  margin: 0;
-  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
-  font-size: 0.75rem;
-  font-weight: 800;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.account-psn-form textarea {
-  width: 100%;
-  min-height: 4.5rem;
-  resize: vertical;
-  padding: 0.65rem 0.75rem;
-  border-radius: 0.7rem;
-  border: 1px solid var(--panel-border, rgb(255 255 255 / 0.14));
-  background: var(--panel-soft, rgb(0 0 0 / 0.28));
-  color: inherit;
-  font: inherit;
-  font-size: 0.85rem;
-  line-height: 1.4;
-}
-
-.account-btn--psn {
-  background: #0070d1;
-  border-color: rgb(var(--ink) / 0.2);
-  color: #fff;
-}
-
-.account-btn--psn:hover:not(:disabled) {
-  background: #005bab;
-}
-
 .account-btn--psn-link {
   display: inline-flex;
   align-items: center;
@@ -2855,21 +2527,17 @@ html:not(.dark) .account-platform__facts dt {
 
 .panel-shell[data-theme="light"] .account-platforms__guide,
 .panel-shell[data-theme="light"] .account-platforms__lead,
-.panel-shell[data-theme="light"] .account-psn-steps,
 .panel-shell[data-theme="light"] .account-yt-row small,
 .panel-shell[data-theme="light"] .account-hint,
 html:not(.dark) .account-platforms__guide,
 html:not(.dark) .account-platforms__lead,
-html:not(.dark) .account-psn-steps,
 html:not(.dark) .account-yt-row small,
 html:not(.dark) .account-hint {
   color: #334155;
 }
 
 .panel-shell[data-theme="light"] .account-platforms__guide a,
-.panel-shell[data-theme="light"] .account-psn-steps a,
-html:not(.dark) .account-platforms__guide a,
-html:not(.dark) .account-psn-steps a {
+html:not(.dark) .account-platforms__guide a {
   color: #0369a1;
 }
 

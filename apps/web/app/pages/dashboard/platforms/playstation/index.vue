@@ -2,6 +2,7 @@
 import { toPng } from "html-to-image";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
+import PsnLinkWizard from "~/components/platforms/PsnLinkWizard.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
@@ -922,9 +923,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       icon="mdi-sony-playstation"
       :title="tx('panel.psn.connectTitle')"
       :description="tx('panel.psn.connectBody')"
-      :primary-action-text="tx('panel.psn.openAccount')"
-      @primary-action="navigateTo('/dashboard/account?tab=platforms')"
-    />
+    >
+      <PsnLinkWizard center :connect-text="tx('panel.psn.openAccount')" />
+    </PanelEmptyState>
 
     <template v-else>
       <section class="psn-banner k-dark">

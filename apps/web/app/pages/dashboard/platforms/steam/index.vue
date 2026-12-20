@@ -23,6 +23,7 @@ import {
   steamYearTouch,
 } from "~/utils/platforms/platformYearTouch";
 import { scorePsnYear } from "~/utils/platforms/psnYearScore";
+import { STEAM_LINK_FROM_HUB, startSteamOpenIdLink } from "~/utils/platforms/steamOpenId";
 import { persistPlayerCardScore } from "~/utils/ranking/playerCardScore";
 
 definePageMeta({
@@ -967,13 +968,15 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       </div>
     </header>
 
-    <div v-if="!steamLinked" class="steam-empty">
-      <v-icon icon="mdi-steam" size="40" />
-      <p>{{ tx("panel.steam.connectCta") }}</p>
-      <NuxtLink to="/dashboard/account?tab=platforms" class="steam-btn steam-btn--primary">
-        {{ tx("panel.steam.openAccount") }}
-      </NuxtLink>
-    </div>
+    <PanelEmptyState
+      v-if="!steamLinked"
+      icon="mdi-steam"
+      :title="tx('panel.steam.connectTitle')"
+      :description="tx('panel.steam.connectBody')"
+      :primary-action-text="tx('panel.steam.connectCta')"
+      primary-action-icon="mdi-steam"
+      @primary-action="startSteamOpenIdLink(STEAM_LINK_FROM_HUB)"
+    />
 
     <template v-else>
       <section
@@ -1630,28 +1633,6 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     opacity: 1;
     transform: translateY(4px);
   }
-}
-.steam-btn--primary {
-  background: var(--panel-accent, #059669);
-  border-color: transparent;
-  color: var(--panel-accent-ink, #fff);
-  box-shadow: none;
-}
-.steam-empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.85rem;
-  padding: 2.5rem 1.25rem;
-  border-radius: 16px;
-  border: 1px dashed var(--panel-border, rgb(15 23 42 / 0.12));
-  color: var(--panel-muted, #64748b);
-  text-align: center;
-  background: var(--panel-soft, #f1f4f8);
-}
-.steam-empty--inline {
-  border-style: solid;
-  padding: 1.5rem;
 }
 .steam-banner {
   position: relative;
