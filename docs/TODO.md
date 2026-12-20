@@ -23,6 +23,13 @@ Dış servislerden gelen oyun verisi kendi PostgreSQL'imize yazılır, sonraki h
 - [ ] **Önce:** IGDB, RAWG, Steam ve ITAD kullanım koşullarını resmi sayfadan oku (saklama, ticari kullanım)
 - [ ] Ölçüm → oyun detayı → arka planda yenileme ve doldurma → arama → listeler
 
+## 1c. Sesli / görüntülü görüşme ve ekran paylaşımı (plan)
+
+Mesajlar'dan arkadaşla arama, kamera ve ekran paylaşımı; site + masaüstü. WebRTC, sinyalleşme mevcut `/ws` üzerinden. Plan ve maliyet: [`docs/goruntulu-gorusme-plani.md`](./goruntulu-gorusme-plani.md)
+
+- [ ] Aşama 0: sunucu trafik kotası, TURN kararı (Cloudflare / coturn), KVKK metni, açık soruların cevabı
+- [ ] Aşama 1-3: birebir sesli → görüntü + ekran paylaşımı → rahatlık; Aşama 4 (grup) gerekirse
+
 ## 2. Otomatik oyun takibi — devamı
 
 Nasıl çalıştığı: [`docs/otomatik-oyun-takibi.md`](./otomatik-oyun-takibi.md)

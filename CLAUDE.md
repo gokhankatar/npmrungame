@@ -62,6 +62,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 | [`docs/altyapi-tasima-plani.md`](docs/altyapi-tasima-plani.md) | Altyapı taşıması — sıradaki iş |
 | [`docs/turkce-altyazi-mimari.md`](docs/turkce-altyazi-mimari.md) | Türkçe altyazı uygulaması — taşımadan sonra |
 | [`docs/oyun-katalogu-plani.md`](docs/oyun-katalogu-plani.md) | Kendi oyun kataloğumuz (plan) |
+| [`docs/goruntulu-gorusme-plani.md`](docs/goruntulu-gorusme-plani.md) | Sesli / görüntülü görüşme ve ekran paylaşımı (plan) |
 | [`docs/otomatik-oyun-takibi.md`](docs/otomatik-oyun-takibi.md) | Listelerin otomatik dolması (canlı) |
 | [`docs/discover-cron.md`](docs/discover-cron.md) | Keşfet cron'u |
 | [`docs/quiz.md`](docs/quiz.md) | Oyun quizleri |
