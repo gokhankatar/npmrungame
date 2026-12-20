@@ -1258,7 +1258,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 <style scoped>
 .psn-hub {
-  max-width: var(--wide-w, 1100px);
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.5rem 0 2rem;
 }

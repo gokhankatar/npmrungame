@@ -1783,7 +1783,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 <style scoped>
 .account-page {
   width: 100%;
-  max-width: var(--wide-w, min(44rem, 100%));
+  max-width: min(max(44rem * var(--wide-k, 1), var(--wide-min, 0px)), 100%);
   margin: 0 auto;
   padding: 0.25rem 0 2rem;
   box-sizing: border-box;
@@ -1793,7 +1793,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 }
 
 /* Geniş görünüm: tek uzun sütun yerine iki sütun */
-@media (min-width: 1500px) {
+@media (min-width: 1700px) {
   :global(html.wide .account-page) {
     columns: 2;
     column-gap: 1.25rem;

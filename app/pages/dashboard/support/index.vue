@@ -425,7 +425,7 @@ watch(
   flex-direction: column;
   gap: 1rem;
   width: 100%;
-  max-width: var(--wide-w, 72rem);
+  max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.5rem 0.25rem 2rem;
   box-sizing: border-box;

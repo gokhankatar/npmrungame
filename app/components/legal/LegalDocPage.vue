@@ -104,7 +104,7 @@ defineProps<{
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 820px;
+  max-width: max(820px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.25rem;
 }
@@ -151,7 +151,7 @@ defineProps<{
 }
 
 .legal__main {
-  max-width: 820px;
+  max-width: max(820px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.5rem 1.25rem 3.5rem;
 }

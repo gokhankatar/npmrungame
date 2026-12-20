@@ -50,7 +50,7 @@ const id = useId();
 .plb[data-p="nintendo"] { --c: #ff7b7b; --d: #7d0a14; }
 .plb[data-p="youtube"] { --c: #ff8080; --d: #7a1010; }
 .plb:hover, .plb--open { border-color: color-mix(in srgb, var(--c) 70%, transparent); }
-.plb__top { position: relative; display: flex; align-items: center; gap: 1rem; min-height: 7.25rem; padding: 1rem 1.25rem; overflow: hidden; isolation: isolate; background: linear-gradient(100deg, var(--d), #090e17 78%); }
+.plb__top { position: relative; display: flex; align-items: center; gap: 1rem; min-height: 7.25rem; padding: 1rem 1.25rem 1rem var(--plb-pad, 1.25rem); overflow: hidden; isolation: isolate; background: linear-gradient(100deg, var(--d), #090e17 78%); }
 .plb__art { position: absolute; inset: 0 0 0 auto; z-index: -1; width: 62%; height: 100%; object-fit: cover; object-position: 50% 30%; opacity: 0.5; -webkit-mask-image: linear-gradient(90deg, transparent, #000 75%); mask-image: linear-gradient(90deg, transparent, #000 75%); }
 .plb__logo { display: grid; flex: none; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 0.9rem; background: rgb(255 255 255 / 0.12); color: #fff; }
 .plb__who { flex: none; width: 8.5rem; min-width: 0; }
@@ -75,7 +75,7 @@ const id = useId();
 .plb__more > div { min-height: 0; overflow: hidden; }
 .plb__in { padding: 1rem 1.25rem 1.25rem; }
 @media (max-width: 680px) {
-  .plb__top { flex-wrap: wrap; gap: 0.75rem 0.9rem; padding: 1rem; }
+  .plb__top { flex-wrap: wrap; gap: 0.75rem 0.9rem; padding: 1rem 1rem 1rem var(--plb-pad, 1rem); }
   .plb__logo { width: 2.75rem; height: 2.75rem; }
   .plb__who { flex: 1; width: auto; }
   .plb__stats, .plb__sk, .plb__msg { flex: 1 0 100%; }

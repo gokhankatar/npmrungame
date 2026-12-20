@@ -108,7 +108,7 @@ const guides = [
 .guides__main {
   position: relative;
   z-index: 1;
-  max-width: 820px;
+  max-width: max(820px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1.1rem 1.25rem;
 }

@@ -7,6 +7,7 @@ import {
   limit,
   query,
   setDoc,
+  updateDoc,
   type Firestore,
 } from "firebase/firestore";
 import { useAuthReady } from "~/composables/useAuthReady";
@@ -41,7 +42,7 @@ import { listItemKey } from "~/utils/autoListId";
 import { hoursLong } from "~/utils/completion";
 import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
 import PlatformBanner from "~/components/profile/PlatformBanner.vue";
-import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/friendStatus";
+import { FRIEND_PLATFORMS, type FriendPlatform, type FriendStatus as LiveStatus } from "~/utils/friendStatus";
 import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
 import { getFinishedMs } from "~/utils/gameYear";
 import {
@@ -134,6 +135,8 @@ const profile = ref<{
   lastAchievement: LastAchievement | null;
   badges: BadgeMap;
   badgeXp: number;
+  /** Sahibinin dizdiği platform sırası */
+  platformOrder: string[];
 } | null>(null);
 
 /**
@@ -684,6 +687,7 @@ async function loadProfile() {
       lastAchievement: lastAch,
       badges: parseBadgeMap(data.badges),
       badgeXp: Number(data.badgeXp || 0),
+      platformOrder: Array.isArray(data.profilePlatformOrder) ? data.profilePlatformOrder.map(String) : [],
     };
 
     void notifyProfileView(firestore, uid);
@@ -995,10 +999,39 @@ const showPlatforms = ref(true);
 const gamePlats = computed<FriendPlatform[]>(() =>
   showPlatforms.value || isSelf.value ? [...linkedPlatforms.value.filter((x) => x !== "youtube"), ...privatePlats.value] : []
 );
-const chips = computed(() => [
+const platChips = computed(() => [
   ...gamePlats.value.map((id) => ({ id: id as PlatId, ...FRIEND_PLATFORMS[id] })),
   ...(profile.value?.youtubeChannelId ? [{ id: "youtube" as PlatId, icon: "mdi-youtube", label: "YouTube" }] : []),
 ]);
+/** Sahibinin sırası; sırada olmayan (yeni bağlanan) platform sona gelir */
+const chips = computed(() => {
+  const order = profile.value?.platformOrder || [];
+  const at = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return [...platChips.value].sort((a, b) => at(a.id) - at(b.id));
+});
+const platList = ref<HTMLElement | null>(null);
+const canSort = computed(() => isSelf.value && chips.value.length > 1);
+const { dragging, start: startDrag } = useDragSort(platList, movePlatform);
+function grabPlatform(e: PointerEvent, i: number) {
+  if (!openPlats.value.length) return startDrag(e, i);
+  // Açık listeler çok uzun; sürüklemeden önce kapanır
+  openPlats.value = [];
+  e.preventDefault();
+}
+async function movePlatform(from: number, to: number) {
+  const p = profile.value;
+  if (!p || !isSelf.value || to < 0 || to >= chips.value.length) return;
+  const before = p.platformOrder;
+  const ids: string[] = chips.value.map((x) => x.id);
+  ids.splice(to, 0, ...ids.splice(from, 1));
+  p.platformOrder = ids;
+  try {
+    await updateDoc(doc($firestore as Firestore, "registered_users", p.uid), { profilePlatformOrder: ids });
+  } catch {
+    if (p.platformOrder === ids) p.platformOrder = before;
+    showToast("Sıralama kaydedilemedi");
+  }
+}
 function platNote(id: FriendPlatform) {
   const p = profile.value;
   if (!p) return null;
@@ -1016,7 +1049,30 @@ function togglePlatform(id: PlatId) {
 const listHours = ref<Record<string, number>>({});
 const doneHours = ref<Record<string, number>>({});
 const hoursOf = (g: ProfileGame) => (g.key && listHours.value[g.key]) || 0;
+/* Avatar çerçevesi: oyunda kırmızı, çevrimiçi yeşil, değilse gri */
+const live = ref<LiveStatus | null>(null);
+// Kendi profiline bakan zaten sitededir
+const avState = computed(() => (live.value?.state === "playing" ? "playing" : live.value?.state === "online" || isSelf.value ? "online" : "away"));
+const avText = computed(() => (avState.value === "online" ? "Çevrimiçi" : avState.value === "playing" ? "Şu an oyunda" : "Çevrimdışı"));
+async function loadLive() {
+  const uid = targetUid.value;
+  if (!uid || !meUid.value || document.hidden) return;
+  const r = await authFetch<{ status: LiveStatus | null }>(`/api/players/status?uid=${encodeURIComponent(uid)}`).catch(() => undefined);
+  if (r && uid === targetUid.value) live.value = r.status;
+}
+let liveTimer: ReturnType<typeof setInterval> | undefined;
+onMounted(() => {
+  liveTimer = setInterval(loadLive, 60_000);
+  document.addEventListener("visibilitychange", loadLive);
+});
+onBeforeUnmount(() => {
+  clearInterval(liveTimer);
+  document.removeEventListener("visibilitychange", loadLive);
+});
+
 async function loadExtras(uid: string) {
+  live.value = null;
+  void loadLive();
   heroGames.value = [];
   heroPending.value = !!meUid.value;
   if (!meUid.value) return;
@@ -1262,13 +1318,14 @@ watch(
               :src="profile.photoURL"
               alt=""
               class="oprof__av"
+              :data-live="avState"
             />
-            <span v-else class="oprof__av oprof__av--fb">{{
+            <span v-else class="oprof__av oprof__av--fb" :data-live="avState">{{
               profile.displayName.slice(0, 1)
             }}</span>
             <div class="oprof__who">
               <h1>{{ profile.displayName }}</h1>
-              <p>@{{ profile.username }}<template v-if="isSelf"> · Bu senin profilin</template></p>
+              <p>@{{ profile.username }}<template v-if="isSelf"> · Bu senin profilin</template><template v-if="live?.state === 'playing'"> · <b class="oprof__now">{{ live.game }} oynuyor</b></template><span v-else-if="meUid" class="sr-only"> · {{ avText }}</span></p>
               <ul v-if="chips.length" class="oprof__plats" aria-label="Bağlı platformlar">
                 <li v-for="c in chips" :key="c.id" :data-p="c.id" :title="c.label">
                   <v-icon :icon="c.icon" size="19" aria-hidden="true" />
@@ -1353,33 +1410,40 @@ watch(
 
         <section v-if="chips.length" class="oprof__section">
           <h2>Platformlar</h2>
-          <div class="oprof__platlist">
-            <template v-if="meUid">
-              <PlatformPanel
-                v-for="p in gamePlats"
-                :key="`${profile.uid}-${p}`"
-                :uid="profile.uid"
-                :platform="p"
-                :name="profile.displayName"
-                :note="platNote(p)"
-                :open="isOpen(p)"
-                @toggle="togglePlatform(p)"
-              />
-            </template>
-            <template v-else>
-              <PlatformBanner
-                v-for="p in gamePlats"
-                :key="p"
-                :platform="p"
-                :icon="FRIEND_PLATFORMS[p].icon"
-                :label="FRIEND_PLATFORMS[p].label"
-                :note="platNote(p)"
-                :stats="[]"
-                message="Özeti görmek için giriş yap."
-              />
-            </template>
+          <div ref="platList" class="oprof__platlist" :class="{ 'oprof__platlist--on': dragging >= 0 }">
+            <div v-for="(chip, i) in chips" :key="`${profile.uid}-${chip.id}`" class="oprof__platrow" :class="{ 'oprof__platrow--sort': canSort, 'oprof__platrow--drag': dragging === i }">
+            <button
+              v-if="canSort"
+              type="button"
+              class="oprof__grip"
+              :aria-label="`${chip.label}: sırasını değiştir. Sürükle ya da yukarı/aşağı ok tuşlarını kullan`"
+              title="Sıralamak için sürükle"
+              @pointerdown="grabPlatform($event, i)"
+              @keydown.up.prevent="movePlatform(i, i - 1)"
+              @keydown.down.prevent="movePlatform(i, i + 1)"
+            >
+              <v-icon icon="mdi-drag-vertical" size="24" />
+            </button>
+            <PlatformPanel
+              v-if="chip.id !== 'youtube' && meUid"
+              :uid="profile.uid"
+              :platform="(chip.id as FriendPlatform)"
+              :name="profile.displayName"
+              :note="platNote(chip.id as FriendPlatform)"
+              :open="isOpen(chip.id)"
+              @toggle="togglePlatform(chip.id)"
+            />
             <PlatformBanner
-              v-if="profile.youtubeChannelId"
+              v-else-if="chip.id !== 'youtube'"
+              :platform="chip.id"
+              :icon="chip.icon"
+              :label="chip.label"
+              :note="platNote(chip.id as FriendPlatform)"
+              :stats="[]"
+              message="Özeti görmek için giriş yap."
+            />
+            <PlatformBanner
+              v-else
               platform="youtube"
               icon="mdi-youtube"
               label="YouTube"
@@ -1432,6 +1496,7 @@ watch(
 
             <p v-if="!ytTop && !ytRecent.length && !ytShorts.length" class="oprof__yt-err">Bu kanalda henüz video yok.</p>
             </PlatformBanner>
+            </div>
           </div>
         </section>
 
@@ -1833,7 +1898,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: var(--wide-w, 52rem);
+  max-width: max(52rem * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.1rem 0.5rem;
 }
@@ -1855,7 +1920,7 @@ watch(
 }
 
 .oprof__main {
-  max-width: var(--wide-w, 52rem);
+  max-width: max(52rem * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.1rem 3rem;
 }
@@ -1894,8 +1959,27 @@ watch(
   border-radius: 999px;
   object-fit: cover;
   border: 4px solid #080c14;
-  box-shadow: 0 0 0 2px var(--accent), 0 12px 30px rgba(0, 0, 0, 0.5);
+  --ring: #64748b;
+  box-shadow: 0 0 0 2px var(--ring), 0 12px 30px rgba(0, 0, 0, 0.5);
   flex-shrink: 0;
+}
+.oprof__av[data-live="online"] {
+  --ring: var(--accent);
+}
+.oprof__av[data-live="playing"] {
+  --ring: #ef4444;
+  animation: oprof-live 1.6s ease-in-out infinite;
+}
+@keyframes oprof-live {
+  0%, 100% { box-shadow: 0 0 0 3px #ef4444, 0 0 1.4rem rgb(239 68 68 / 0.6); }
+  50% { box-shadow: 0 0 0 3px rgb(239 68 68 / 0.2), 0 0 1.4rem transparent; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oprof__av[data-live="playing"] { animation: none; }
+}
+.oprof__now {
+  color: #ff8a8a;
+  font-weight: 700;
 }
 
 .oprof__av--fb {
@@ -1991,8 +2075,58 @@ watch(
 }
 
 .oprof__platlist {
+  position: relative;
   display: grid;
   gap: 0.75rem;
+}
+.oprof__platlist--on {
+  user-select: none;
+}
+.oprof__platrow {
+  position: relative;
+  min-width: 0;
+}
+.oprof__platrow--sort {
+  --plb-pad: 2.3rem;
+}
+.oprof__platlist--on .oprof__platrow {
+  transition: transform 0.2s ease;
+}
+.oprof__platlist--on .oprof__platrow--drag {
+  z-index: 2;
+  border-radius: 1.1rem;
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+  transition: none;
+}
+.oprof__grip {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 2.3rem;
+  height: 7.25rem;
+  border-radius: 1.1rem 0 0 1.1rem;
+  color: rgb(255 255 255 / 0.6);
+  cursor: grab;
+  touch-action: none;
+}
+.oprof__grip:hover,
+.oprof__platrow--drag .oprof__grip {
+  color: #fff;
+}
+.oprof__platrow--drag .oprof__grip {
+  cursor: grabbing;
+}
+.oprof__grip:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+@media (max-width: 680px) {
+  .oprof__grip {
+    height: 4.75rem;
+  }
 }
 
 @media (max-width: 680px) {

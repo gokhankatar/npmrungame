@@ -905,9 +905,29 @@ html.dark .v-application {
   }
 }
 
-/* Geniş görünüm (useWideLayout): sayfa kapları max-width'i bu değişkenden okur */
+/*
+ * Geniş görünüm (useWideLayout): sayfaların azami genişliği bu katsayıyla çarpılır.
+ * Boydan boya değil; büyük monitörde de normal ekrandaki orana yakın, biraz daha geniş.
+ */
 @media (min-width: 1024px) {
   html.wide {
-    --wide-w: 100%;
+    --wide-k: 1.25;
+    /* Normalde dar olan sayfalar (profil, ayarlar, rehber) da en az bu kadar yer kaplar */
+    --wide-min: 66vw;
+  }
+}
+@media (min-width: 2400px) {
+  html.wide {
+    --wide-k: 1.55;
+  }
+}
+@media (min-width: 3000px) {
+  html.wide {
+    --wide-k: 1.9;
+  }
+}
+@media (min-width: 3600px) {
+  html.wide {
+    --wide-k: 2.3;
   }
 }

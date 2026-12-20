@@ -142,7 +142,7 @@ const name = computed(() => profile.value?.displayName || profile.value?.usernam
 </template>
 
 <style scoped>
-.gz { display: grid; gap: 1.1rem; max-width: var(--wide-w, 78rem); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
+.gz { display: grid; gap: 1.1rem; max-width: max(78rem * var(--wide-k, 1), var(--wide-min, 0px)); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
 .gz__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding: 0.75rem 1rem; border-radius: 1rem; background: #f59e0b; color: #1c1300; }
 .gz__bar p { flex: 1 1 16rem; margin: 0; line-height: 1.4; }
 .gz__link { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1rem; border-radius: 99px; color: #1c1300; font-size: 0.88rem; font-weight: 700; text-decoration: none; }

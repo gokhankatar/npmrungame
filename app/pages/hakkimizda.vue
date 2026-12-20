@@ -275,7 +275,7 @@ const features = [
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 980px;
+  max-width: max(980px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1.25rem 1.25rem 0;
 }
@@ -448,7 +448,7 @@ const features = [
 }
 
 .about__main {
-  max-width: 980px;
+  max-width: max(980px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 2rem 1.25rem 4rem;
 }

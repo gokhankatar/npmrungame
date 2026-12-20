@@ -435,7 +435,7 @@ watch(
 <style scoped>
 .xb-game {
   width: 100%;
-  max-width: var(--wide-w, 1280px);
+  max-width: max(1280px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding-bottom: 2rem;
 }

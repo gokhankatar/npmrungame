@@ -530,7 +530,7 @@ onMounted(() => {
 }
 .ncenter {
   width: 100%;
-  max-width: var(--wide-w, 64rem);
+  max-width: max(64rem * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.5rem 0.25rem 2rem;
   box-sizing: border-box;

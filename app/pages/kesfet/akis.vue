@@ -324,7 +324,7 @@ watch([totalPages, page], ([tp, p]) => {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: var(--wide-w, 880px);
+  max-width: max(880px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.25rem;
 }
@@ -441,7 +441,7 @@ watch([totalPages, page], ([tp, p]) => {
 }
 
 .akis__main {
-  max-width: var(--wide-w, 880px);
+  max-width: max(880px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.5rem 1.25rem 3.5rem;
 }

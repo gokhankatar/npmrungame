@@ -873,7 +873,7 @@ watch(activeTab, (tab) => {
 
 <style scoped>
 .player-detail {
-  max-width: var(--wide-w, 72rem);
+  max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.5rem 0.25rem 2.5rem;
 }

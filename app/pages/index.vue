@@ -556,7 +556,7 @@ main,
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 1100px;
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1.25rem 1.25rem 0;
 }
@@ -758,7 +758,7 @@ main,
   grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
   align-items: center;
   gap: 2rem 3rem;
-  max-width: 1100px;
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: clamp(3.5rem, 12vh, 7rem) 1.25rem 3rem;
 }
@@ -1009,7 +1009,7 @@ main,
 }
 
 .land__section {
-  max-width: 1100px;
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1.5rem 1.25rem 2.5rem;
 }
@@ -1267,7 +1267,7 @@ main,
 }
 
 .land__foot-inner {
-  max-width: 1100px;
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 2.75rem 1.25rem 1.75rem;
   display: grid;
@@ -1367,7 +1367,7 @@ main,
 }
 
 .land__foot-bar {
-  max-width: 1100px;
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.25rem 2rem;
   display: flex;

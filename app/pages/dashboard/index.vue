@@ -427,7 +427,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 <style scoped>
 .dash-home {
   width: 100%;
-  max-width: var(--wide-w, min(72rem, 100%));
+  max-width: min(max(72rem * var(--wide-k, 1), var(--wide-min, 0px)), 100%);
   margin: 0 auto;
   padding: 0.35rem 0 2rem;
   box-sizing: border-box;

@@ -33,7 +33,7 @@
 .contact-container {
   position: relative;
   z-index: 1;
-  max-width: 1100px;
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
 }
 
 /* Hero */

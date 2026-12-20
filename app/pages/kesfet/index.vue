@@ -1506,7 +1506,7 @@ async function onModAction(
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: var(--wide-w, 1180px);
+  max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.25rem;
 }
@@ -1700,7 +1700,7 @@ async function onModAction(
 
 .disc__main {
   z-index: 1;
-  max-width: var(--wide-w, 1180px);
+  max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.35rem 1.25rem 4rem;
 }

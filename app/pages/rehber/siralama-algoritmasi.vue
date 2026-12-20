@@ -367,7 +367,7 @@ const faq = [
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  max-width: 920px;
+  max-width: max(920px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1.1rem 1.25rem;
 }
@@ -410,7 +410,7 @@ const faq = [
 }
 
 .guide__main {
-  max-width: 920px;
+  max-width: max(920px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.25rem 4rem;
 }

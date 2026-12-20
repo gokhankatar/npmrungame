@@ -39,37 +39,50 @@ const steamIdOf = (d: Record<string, any>) => (/^\d{17}$/.test(String(d.steamId 
 type Summary = { steamid?: string; personastate?: number; gameid?: string; gameextrainfo?: string; lastlogoff?: number };
 
 export async function friendStatuses(uid: string): Promise<Record<string, FriendStatus>> {
-  const { data } = await cached(`friends:status:v1:${uid}`, STATUS_TTL, async () => {
-    const friends = (await friendProfiles(uid)).filter((f) => resolveDiscoverPrivacy(f.d).showLive);
-    const steamIds = friends.map((f) => steamIdOf(f.d)).filter(Boolean);
-    const [summaries, roster] = await Promise.all([
-      steamIds.length
-        ? steamGet<{ response?: { players?: Summary[] } }>("/ISteamUser/GetPlayerSummaries/v0002/", { steamids: steamIds.join(",") }).catch(() => null)
-        : null,
-      cacheGet<LiveRoster>(LIVE_ROSTER_KEY).catch(() => null),
-    ]);
-    const steam = new Map((summaries?.response?.players || []).map((p) => [String(p.steamid), p]));
-    const now = Date.now();
-    const out: Record<string, FriendStatus> = {};
-    for (const { uid: id, d } of friends) {
-      const s = steam.get(steamIdOf(d));
-      const site = Date.parse(String(d.lastSeenAt || "")) || null;
-      const seenMs = Math.max(site || 0, Number(s?.lastlogoff || 0) * 1000) || null;
-      const live = parseLivePresence(d.livePresence, now);
-      const game = String(s?.gameextrainfo || "").trim() || (s?.gameid ? "Steam" : "");
-      const playing = game ? { game, platform: "steam" as const } : live ? { game: live.game, platform: live.platform } : null;
-      if (playing) {
-        const prev = roster?.live?.[id];
-        out[id] = { state: "playing", ...playing, sinceMs: prev?.game === playing.game ? prev.sinceMs : null, seenMs: now };
-      } else if (Number(s?.personastate || 0) > 0 || (site && now - site < SITE_ONLINE_MS)) {
-        out[id] = { state: "online", seenMs: now };
-      } else if (seenMs) {
-        out[id] = { state: "away", seenMs };
-      }
-    }
-    return out;
-  });
+  const { data } = await cached(`friends:status:v1:${uid}`, STATUS_TTL, async () =>
+    statusesOf((await friendProfiles(uid)).filter((f) => resolveDiscoverPrivacy(f.d).showLive))
+  );
   return data;
+}
+
+/** Profildeki durum; "canlı" görünürlüğünü kapatan oyuncununki yalnızca kendisine döner */
+export async function playerStatus(me: string, uid: string): Promise<FriendStatus | null> {
+  const { data } = await cached(`player:status:v1:${uid}`, STATUS_TTL, async () => {
+    const d = await fsGet(`registered_users/${uid}`);
+    if (!d) return { open: false, status: null };
+    return { open: resolveDiscoverPrivacy(d).showLive, status: (await statusesOf([{ uid, d }]))[uid] || null };
+  });
+  return data.open || me === uid ? data.status : null;
+}
+
+async function statusesOf(friends: { uid: string; d: Record<string, any> }[]): Promise<Record<string, FriendStatus>> {
+  const steamIds = friends.map((f) => steamIdOf(f.d)).filter(Boolean);
+  const [summaries, roster] = await Promise.all([
+    steamIds.length
+      ? steamGet<{ response?: { players?: Summary[] } }>("/ISteamUser/GetPlayerSummaries/v0002/", { steamids: steamIds.join(",") }).catch(() => null)
+      : null,
+    cacheGet<LiveRoster>(LIVE_ROSTER_KEY).catch(() => null),
+  ]);
+  const steam = new Map((summaries?.response?.players || []).map((p) => [String(p.steamid), p]));
+  const now = Date.now();
+  const out: Record<string, FriendStatus> = {};
+  for (const { uid: id, d } of friends) {
+    const s = steam.get(steamIdOf(d));
+    const site = Date.parse(String(d.lastSeenAt || "")) || null;
+    const seenMs = Math.max(site || 0, Number(s?.lastlogoff || 0) * 1000) || null;
+    const live = parseLivePresence(d.livePresence, now);
+    const game = String(s?.gameextrainfo || "").trim() || (s?.gameid ? "Steam" : "");
+    const playing = game ? { game, platform: "steam" as const } : live ? { game: live.game, platform: live.platform } : null;
+    if (playing) {
+      const prev = roster?.live?.[id];
+      out[id] = { state: "playing", ...playing, sinceMs: prev?.game === playing.game ? prev.sinceMs : null, seenMs: now };
+    } else if (Number(s?.personastate || 0) > 0 || (site && now - site < SITE_ONLINE_MS)) {
+      out[id] = { state: "online", seenMs: now };
+    } else if (seenMs) {
+      out[id] = { state: "away", seenMs };
+    }
+  }
+  return out;
 }
 
 /* ------------------------------------------------------------------ oyun saatleri */

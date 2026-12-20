@@ -565,7 +565,7 @@
 .top10-container {
   position: relative;
   z-index: 1;
-  max-width: 1280px;
+  max-width: max(1280px * var(--wide-k, 1), var(--wide-min, 0px));
 }
 
 .top10-hero {
@@ -1249,7 +1249,7 @@
 .top10-page--panel {
   min-height: auto;
   padding-bottom: 1.5rem;
-  max-width: 1180px;
+  max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
 }
 

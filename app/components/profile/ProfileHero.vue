@@ -92,7 +92,7 @@ function point(i: number) {
 .phr__one { position: absolute; inset: 0; }
 .phr__sk { flex: 1; background: rgb(148 163 184 / 0.18); transform: skewX(calc(var(--sk) * -1)); animation: phr-sk 1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 130ms); }
 @keyframes phr-sk { to { opacity: 0.35; } }
-@media (min-width: 1500px) { :global(html.wide .phr) { height: 28rem; } }
+@media (min-width: 2400px) { :global(html.wide .phr) { height: 28rem; } }
 @media (max-width: 680px) {
   .phr { --sk: 11deg; height: 15rem; }
   .phr__row { inset: 0 -2rem; }

@@ -141,7 +141,7 @@ onUnmounted(() => {
   justify-content: space-between;
   align-items: center;
   gap: 1rem;
-  max-width: 760px;
+  max-width: max(760px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1.25rem 1.25rem 0;
 }
@@ -297,7 +297,7 @@ onUnmounted(() => {
 }
 
 .t9__main {
-  max-width: 760px;
+  max-width: max(760px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 2.75rem 1.25rem 4rem;
 }

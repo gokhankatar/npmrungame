@@ -1209,7 +1209,7 @@ onUnmounted(() => {
 
 <style scoped>
 .msg {
-  max-width: var(--wide-w, 64rem);
+  max-width: max(64rem * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.35rem 0.25rem 1.5rem;
 }

@@ -867,7 +867,7 @@ useHead(() => ({
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 1180px;
+  max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.25rem;
 }
@@ -917,7 +917,7 @@ useHead(() => ({
 .mp__main {
   position: relative;
   z-index: 1;
-  max-width: 1180px;
+  max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 0.25rem 1.25rem 4rem;
 }

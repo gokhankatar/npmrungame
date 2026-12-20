@@ -48,7 +48,7 @@ const items = [
 .ban {
   position: relative;
   overflow: hidden;
-  max-width: 1100px;
+  max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto 3rem;
   padding: clamp(1.6rem, 4vw, 2.4rem) clamp(1rem, 3vw, 2rem) 1.1rem;
   border-radius: 1.25rem;

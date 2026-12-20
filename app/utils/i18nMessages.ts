@@ -372,7 +372,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.view.title": "Görünüm",
     "panel.account.view.wide": "Geniş görünüm",
     "panel.account.view.wideHint":
-      "Büyük monitörlerde sayfalar ekranı boydan boya kullanır. Bu ayar sadece bu cihaz için geçerlidir.",
+      "Sayfalar ekranına göre daha geniş görünür, büyük monitörler için ideal. Sadece bu cihazda geçerlidir.",
     "panel.account.completion.title": "Bitirme durumu",
     "panel.account.completion.lead":
       "Ana hikâyenin ortalama süresine ulaştığın oyunlar Bitirdiklerine kendiliğinden eklenir. Neye bakarak karar verileceğini seç.",
@@ -2092,7 +2092,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.account.view.title": "Display",
     "panel.account.view.wide": "Wide layout",
     "panel.account.view.wideHint":
-      "Pages use the full width of large monitors. This setting applies to this device only.",
+      "Pages get wider to suit your screen, ideal for large monitors. Applies to this device only.",
     "panel.account.completion.title": "Completion",
     "panel.account.completion.lead":
       "Games where you reach the average main story time are added to your completed games automatically. Choose what the decision is based on.",

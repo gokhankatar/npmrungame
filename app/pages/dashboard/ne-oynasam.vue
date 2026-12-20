@@ -578,7 +578,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.no { display: grid; gap: 1.25rem; max-width: var(--wide-w, 72rem); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
+.no { display: grid; gap: 1.25rem; max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px)); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
 .no h2, .no p, .no ul { margin: 0; padding: 0; }
 .no ul { list-style: none; }
 .no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }

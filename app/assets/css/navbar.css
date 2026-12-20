@@ -31,7 +31,7 @@
 
 .navbar-inner {
   pointer-events: auto;
-  max-width: 1320px;
+  max-width: max(1320px * var(--wide-k, 1), var(--wide-min, 0px));
   margin-inline: auto;
   padding: 0.5rem 0.75rem 0.5rem 0.9rem;
   border-radius: 20px;
