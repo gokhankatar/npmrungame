@@ -6,8 +6,8 @@ import { mkdtemp, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { createPairCode, redeemPairCode, authenticateDevice, ingest, CompanionError } from "../../server/utils/modules/connector/companion.ts";
-import { fsCommit, fsList } from "../../server/utils/infra/firestoreAdmin.ts";
+import { createPairCode, redeemPairCode, authenticateDevice, ingest, CompanionError } from "../../apps/web/server/utils/modules/connector/companion.ts";
+import { fsCommit, fsList } from "../../apps/web/server/utils/infra/firestoreAdmin.ts";
 
 const run = promisify(execFile);
 const cfg = { projectId: "demo-npmrun-cli", emulatorHost: process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8089" };

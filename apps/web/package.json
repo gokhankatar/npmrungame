@@ -1,0 +1,45 @@
+{
+  "name": "@npmrungame/web",
+  "version": "7.1.0",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build": "nuxt build",
+    "dev": "nuxt dev --no-fork --dotenv ../../.env",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare"
+  },
+  "dependencies": {
+    "@pinia/nuxt": "^0.11.2",
+    "@sentry/nuxt": "^11.25.0",
+    "@supabase/supabase-js": "^2.84.0",
+    "animejs": "^4.2.2",
+    "axios": "^1.13.1",
+    "chart.js": "^4.6.3",
+    "firebase": "^12.6.0",
+    "html-to-image": "^1.11.13",
+    "ioredis": "^5.11.1",
+    "nodemailer": "^7.0.11",
+    "nuxt": "^4.2.0",
+    "nuxt-swiper": "^2.0.1",
+    "pinia": "^3.0.3",
+    "pinia-plugin-persistedstate": "^4.5.0",
+    "psn-api": "^2.18.1",
+    "three": "^0.181.2",
+    "vanta": "^0.5.24",
+    "vue": "^3.5.22",
+    "vue-router": "^4.6.3",
+    "vuetify-nuxt-module": "^0.18.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/node": "^24.9.2",
+    "@types/nodemailer": "^7.0.4",
+    "@types/three": "^0.181.0",
+    "@vite-pwa/nuxt": "^0.10.8",
+    "nuxt-lodash": "^2.5.3",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.3"
+  }
+}

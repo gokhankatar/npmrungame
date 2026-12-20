@@ -75,7 +75,7 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 
 ## Aşama 1 — Siteyi kendi sunucumuza al (kod aynı, Firebase duruyor)
 
-- [x] `Dockerfile`, `.dockerignore`, `docker/start.mjs` (anahtarlar çalışırken verilir), `docker/compose.yml`
+- [x] `apps/web/Dockerfile`, `.dockerignore`, `apps/web/start.mjs` (anahtarlar çalışırken verilir), `docker/compose.yml`
 - [x] `/api/health`, Redis kopunca 30 sn'de bir yeniden bağlanma
 - [x] Girişte profil okuması takılınca dolu profil silinmiyor, arkada yeniden deneniyor (`app/utils/auth/profileLoader.ts`)
 - [x] Yerelde Docker ile çalıştır ve gez → http://localhost:4100 (20 Aralık: 28 adres, mobil + masaüstü, girişli)
@@ -100,10 +100,13 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 
 ## Aşama 2 — Monorepo + NestJS + Prisma iskeleti
 
-- [ ] Klasörleri taşı, build ve yayın yollarını düzelt (Connector yayın akışı dahil)
-- [ ] NestJS: sağlık ucu, ortam değişkeni doğrulama, hata yakalama, istek sınırlama
-- [ ] Firebase giriş token'ını doğrulayan guard (kullanıcılar yeniden giriş yapmaz)
-- [ ] Postgres + Prisma + gece yedeği (şifreli, **başka bir firmada** ve Türkiye'de) + yedekten **geri yükleme denemesi**
+- [x] Klasörler taşındı (`apps/web`, `apps/connector`), build, sürüm ve Connector yayın akışı düzeltildi
+- [ ] Vercel yedeği için proje ayarında Root Directory = `apps/web`
+- [x] NestJS: sağlık ucu, ortam değişkeni doğrulama, hata yakalama, istek sınırlama; BullMQ işçisi ayrı süreç
+- [x] Firebase giriş token'ını doğrulayan guard (kullanıcılar yeniden giriş yapmaz)
+- [x] Postgres + Prisma, ilk migration (yerelde)
+- [ ] Canlı sunucuda Postgres + api + worker
+- [ ] Gece yedeği (şifreli, **başka bir firmada** ve Türkiye'de) + yedekten **geri yükleme denemesi**
 
 ## Aşama 3 — Veriyi ve API'leri parça parça taşı
 
@@ -140,4 +143,4 @@ http://localhost:4100 açılır. `docker compose -f docker/compose.yml down` dur
 
 `.env` **canlı** Firestore'a bağlıdır: sayfada yaptığın değişiklik canlıya yazılır, `/api/cron/*` uçları çağrılmaz.
 
-`nuxt.config.ts` → `runtimeConfig`'e yeni anahtar eklenirse `docker/start.mjs` listesine de eklenir.
+`apps/web/nuxt.config.ts` → `runtimeConfig`'e yeni anahtar eklenirse `apps/web/start.mjs` listesine de eklenir.

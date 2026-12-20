@@ -13,7 +13,7 @@ Hedef gecikme: Steam/PSN/Xbox **~5–10 dk**, Epic **Connector senkronundan heme
 
 ## Cron: "değişen önce" taraması
 
-Kod: `server/utils/modules/discover/discoverAchievementCron.ts`
+Kod: `apps/web/server/utils/modules/discover/discoverAchievementCron.ts`
 
 Her çalıştırma (bütçe `DISCOVER_CRON_BUDGET_MS`, varsayılan 40 sn):
 
@@ -65,8 +65,8 @@ curl -X POST "https://www.npmrungame.com/api/cron/discover-achievements" \
 
 ## Sıralama puanı cron'u (v4, tüm zamanlar)
 
-Kod: `server/utils/modules/ranking/rankRecomputeCron.ts`, uç nokta `POST /api/cron/rank-recompute`.
-Formül: `app/utils/ranking/rankScore.ts` (platin 100 · saat 15×√saat · çeşitlilik), istemciyle aynı.
+Kod: `apps/web/server/utils/modules/ranking/rankRecomputeCron.ts`, uç nokta `POST /api/cron/rank-recompute`.
+Formül: `apps/web/app/utils/ranking/rankScore.ts` (platin 100 · saat 15×√saat · çeşitlilik), istemciyle aynı.
 
 - Platform hesabı bağlı her oyuncunun puanı **2 saatte bir** (`RANK_EVERY_MS`) sunucuda yeniden hesaplanır — oyuncunun paneli açması gerekmez.
 - Oyuncu kendi panelinden hesapladıysa (son 2 sa) atlanır. Kendi hesabı Keşfet'e en geç 75 sn'de (home cache) düşer.
@@ -83,8 +83,8 @@ QStash'te **ikinci** schedule:
 
 ## Epic (Connector)
 
-Kod: `connector/src/core.js` (`syncEpic`), `connector/src/pure.js` (`planEpicAchievementScan`),
-sunucu: `server/utils/modules/connector/companion.ts` (`publishEpicFeed`).
+Kod: `apps/connector/src/core.js` (`syncEpic`), `apps/connector/src/pure.js` (`planEpicAchievementScan`),
+sunucu: `apps/web/server/utils/modules/connector/companion.ts` (`publishEpicFeed`).
 
 - Legendary her oyun için ayrı süreç açar (~3-4 sn/oyun). Eskiden her senkronda tüm kütüphane taranıyordu (230 oyun ≈ 15 dk).
 - Şimdi: oynama süresi (tek istek) değişen / hiç taranmamış / süresi dolmuş oyunlar taranır, gerisi

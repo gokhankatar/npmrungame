@@ -4,13 +4,14 @@
 # DİKKAT: .env CANLI Firestore'a bağlı; /api/cron/* uçlarını burada çağırma.
 #
 # Anahtarlar bilerek `env_file` ile verilmez: Compose, değerdeki `$` işaretini değişken sanıp bozar.
-# Dosya olarak bağlanır, docker/start.mjs okur (böylece `docker inspect` çıktısında da görünmez).
+# Dosya olarak bağlanır, apps/web/start.mjs okur (böylece `docker inspect` çıktısında da görünmez).
 name: npmrungame
 
 services:
   web:
     build:
       context: ..
+      dockerfile: apps/web/Dockerfile
       secrets:
         - app_env
     image: npmrungame-web
@@ -38,9 +39,62 @@ services:
       retries: 10
     restart: unless-stopped
 
+  # ---- Yeni altyapı (Aşama 2). Site henüz bunlara bağlı değil; yerel ve boş veritabanı kullanır.
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: npmrungame
+      POSTGRES_PASSWORD: yerel   # yalnızca bu bilgisayarda; canlıda gizli dosyadan gelecek
+      POSTGRES_DB: npmrungame
+    ports:
+      - "127.0.0.1:5435:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U npmrungame -d npmrungame"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  migrate:
+    build: { context: .., dockerfile: apps/api/Dockerfile, target: migrate }
+    image: npmrungame-migrate
+    environment: &api_env
+      DATABASE_URL: postgresql://npmrungame:yerel@postgres:5432/npmrungame
+      REDIS_URL: redis://redis:6379
+      FIREBASE_PROJECT_ID: npmrungame-cc969
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    build: { context: .., dockerfile: apps/api/Dockerfile, target: api }
+    image: npmrungame-api
+    environment: *api_env
+    ports:
+      - "127.0.0.1:4101:3001"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 15s
+    restart: unless-stopped
+
+  worker:
+    image: npmrungame-api
+    command: ["node", "dist/worker.js"]
+    environment: *api_env
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
 secrets:
   app_env:
     file: ../.env
 
 volumes:
   redis_data:
+  postgres_data:

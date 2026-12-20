@@ -19,13 +19,13 @@ function Save-Logo($size, $path, $format) {
 $png = [System.Drawing.Imaging.ImageFormat]::Png
 
 # Site logo (small ve orta)
-New-Item -ItemType Directory -Force "$root\public\media\brand" | Out-Null
-Save-Logo 360 "$root\public\media\brand\oyuntakip-logo.png" $png
+New-Item -ItemType Directory -Force "$root\apps\web\public\media\brand" | Out-Null
+Save-Logo 360 "$root\apps\web\public\media\brand\oyuntakip-logo.png" $png
 Save-Logo 192 "$root\app\assets\img\oyuntakip-logo.png" $png
 
 # PWA icon (any)
-Save-Logo 192 "$root\public\pwa\icon-192.png" $png
-Save-Logo 512 "$root\public\pwa\icon-512.png" $png
+Save-Logo 192 "$root\apps\web\public\pwa\icon-192.png" $png
+Save-Logo 512 "$root\apps\web\public\pwa\icon-512.png" $png
 
 # Apple touch icon: opak koyu zemin, kose yuvarlama iOS yapar
 function Save-Padded($size, $path, $scale) {
@@ -35,9 +35,9 @@ function Save-Padded($size, $path, $scale) {
   $r[1].DrawImage($src, $o, $o, $d, $d)
   $r[0].Save($path, $png); $r[1].Dispose(); $r[0].Dispose()
 }
-Save-Padded 180 "$root\public\pwa\apple-touch-icon.png" 0.88
-Save-Padded 192 "$root\public\pwa\maskable-192.png" 0.72
-Save-Padded 512 "$root\public\pwa\maskable-512.png" 0.72
+Save-Padded 180 "$root\apps\web\public\pwa\apple-touch-icon.png" 0.88
+Save-Padded 192 "$root\apps\web\public\pwa\maskable-192.png" 0.72
+Save-Padded 512 "$root\apps\web\public\pwa\maskable-512.png" 0.72
 
 # favicon.ico (PNG gomulu, 16/32/48/64)
 $sizes = 16, 32, 48, 64
@@ -47,7 +47,7 @@ foreach ($s in $sizes) {
   $ms = New-Object System.IO.MemoryStream; $r[0].Save($ms, $png)
   $imgs += , $ms.ToArray(); $r[1].Dispose(); $r[0].Dispose()
 }
-$fs = [System.IO.File]::Create("$root\public\favicon.ico")
+$fs = [System.IO.File]::Create("$root\apps\web\public\favicon.ico")
 $bw = New-Object System.IO.BinaryWriter($fs)
 $bw.Write([uint16]0); $bw.Write([uint16]1); $bw.Write([uint16]$sizes.Count)
 $offset = 6 + 16 * $sizes.Count
@@ -60,8 +60,8 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
 }
 foreach ($b in $imgs) { $bw.Write($b) }
 $bw.Close(); $fs.Close()
-Save-Logo 48 "$root\public\favicon-48.png" $png
-Save-Logo 32 "$root\public\favicon-32.png" $png
+Save-Logo 48 "$root\apps\web\public\favicon-48.png" $png
+Save-Logo 32 "$root\apps\web\public\favicon-32.png" $png
 
 # OG gorseli
 function New-Og($w, $h, $path, $fmt) {
@@ -100,7 +100,7 @@ function New-Og($w, $h, $path, $fmt) {
   } else { $r[0].Save($path, $png) }
   $g.Dispose(); $r[0].Dispose()
 }
-New-Og 1200 630 "$root\public\og-image-v3.jpg" 'jpg'
-New-Og 1200 630 "$root\public\og-image.png" 'png'
+New-Og 1200 630 "$root\apps\web\public\og-image-v3.jpg" 'jpg'
+New-Og 1200 630 "$root\apps\web\public\og-image.png" 'png'
 $src.Dispose()
 Write-Host 'done'

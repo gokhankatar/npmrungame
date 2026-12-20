@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const root = resolve(import.meta.dirname, "..");
-const pkgPath = resolve(root, "package.json");
+const pkgPath = resolve(root, "apps/web/package.json");
 const lockPath = resolve(root, "package-lock.json");
 
 const pkg = JSON.parse(readFileSync(pkgPath, "utf8"));
@@ -29,8 +29,7 @@ writeFileSync(pkgPath, `${JSON.stringify(pkg, null, 2)}\n`, "utf8");
 
 try {
   const lock = JSON.parse(readFileSync(lockPath, "utf8"));
-  lock.version = next;
-  if (lock.packages?.[""]) lock.packages[""].version = next;
+  if (lock.packages?.["apps/web"]) lock.packages["apps/web"].version = next;
   writeFileSync(lockPath, `${JSON.stringify(lock, null, 2)}\n`, "utf8");
 } catch {
   /* lock yoksa sorun değil */

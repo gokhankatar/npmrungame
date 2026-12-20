@@ -21,7 +21,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 ## Kesin kurallar
 
 - **Push'tan ve sunucuya yüklemeden önce mutlaka sor.** Canlı site 20 Aralık 2026'dan beri **kendi sunucumuzda**; `main`'e push onu güncellemez, yalnızca Vercel'deki yedek kopyayı günceller. Sıra: build → commit → `git pull --rebase` → push → imajı sunucuya yükle (aşağıda) → `/api/health` sürümünü kontrol et.
-- Commit'e `package-lock.json` alma (yerelde değişik); iCloud kopyalarını (`* 2.*` dosyaları) alma.
+- `package-lock.json` yalnızca bağımlılık değişince commit'lenir. Windows'ta `npm install`, `node_modules/@sentry/nuxt/node_modules/` altındaki Linux paketlerini kilitten düşürebiliyor; commit'ten önce `git diff` ile bak. iCloud kopyalarını (`* 2.*` dosyaları) alma.
 - **Lokal `.env` CANLI veritabanına bağlı.** Cron'ları lokalde çalıştırma; Firestore'a yazan/silen bir şeyi sormadan deneme. Salt okuma yapılabilir.
 - `.env` içeriğini ve gizli anahtarları ekrana yazdırma.
 - `firestore.rules` değişirse Gökhan'a söyle; kuralları Firebase konsoluna kendisi yapıştırıyor.
@@ -30,23 +30,26 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 
 ## Proje
 
-- **Site:** Nuxt 4 + Vue 3 + Vuetify + Tailwind 4. Kendi sunucumuzda Docker ile: Caddy + 3 web kopyası + Redis (`docker/compose.prod.yml`, sunucuda `/opt/npmrungame`). Canlı: https://www.npmrungame.com. DNS ve yedek kopya hâlâ Vercel'de, silme.
-- **Veri:** Firestore. Sunucuda REST yardımcıları: `server/utils/infra/firestoreAdmin.ts` (`fsGet`, `fsList`, `fsCommit`, `fsBatchGet`, `fsQueryGte`). Önbellek: Upstash Redis (`server/utils/infra/cache.ts`).
-- **Cron:** Upstash QStash ~5 dk → `server/api/cron/discover-achievements.ts` (Keşfet başarımları + otomatik oyun takibi).
-- **Auth (sunucu):** `requireUser(event)`, `rateLimit` → `server/utils/modules/connector/companionHttp.ts`.
-- **IGDB:** `server/utils/integrations/igdb/igdb.ts`, bitirme süreleri ve eşleştirme `server/utils/modules/library/timeToBeat.ts`.
-- **Connector:** `connector/` — Windows masaüstü uygulaması (Electron). Epic + Nintendo verisini kullanıcının PC'sinden okur. Türkçe altyazı bu uygulamaya modül olarak eklenecek. Ayrıntı: `connector/README.md`.
+- **Monorepo** (npm workspaces): `apps/web` (site), `apps/api` (NestJS api + worker), `packages/db` (Prisma). `apps/connector` workspace dışında, kendi `package-lock.json`'ı var.
+- **Site:** `apps/web` — Nuxt 4 + Vue 3 + Vuetify + Tailwind 4. Kendi sunucumuzda Docker ile: Caddy + 3 web kopyası + Redis (`docker/compose.prod.yml`, sunucuda `/opt/npmrungame`). Canlı: https://www.npmrungame.com. DNS ve yedek kopya hâlâ Vercel'de, silme.
+- **API:** `apps/api` — NestJS 12, Prisma 7 (8 deneme sürümü, yükseltme), BullMQ. Her uç varsayılan olarak giriş ister, herkese açık olan `@Public()` ile işaretlenir. Henüz canlıda değil.
+- **Veri:** Firestore. Sunucuda REST yardımcıları: `apps/web/server/utils/infra/firestoreAdmin.ts` (`fsGet`, `fsList`, `fsCommit`, `fsBatchGet`, `fsQueryGte`). Önbellek: Upstash Redis (`apps/web/server/utils/infra/cache.ts`).
+- **Cron:** Upstash QStash ~5 dk → `apps/web/server/api/cron/discover-achievements.ts` (Keşfet başarımları + otomatik oyun takibi).
+- **Auth (sunucu):** `requireUser(event)`, `rateLimit` → `apps/web/server/utils/modules/connector/companionHttp.ts`.
+- **IGDB:** `apps/web/server/utils/integrations/igdb/igdb.ts`, bitirme süreleri ve eşleştirme `apps/web/server/utils/modules/library/timeToBeat.ts`.
+- **Connector:** `apps/connector/` — Windows masaüstü uygulaması (Electron). Epic + Nintendo verisini kullanıcının PC'sinden okur. Türkçe altyazı bu uygulamaya modül olarak eklenecek. Ayrıntı: `apps/connector/README.md`.
 - **İkonlar:** MDI 5.x (yeni ikon kullanmadan önce adın bu sürümde olduğunu kontrol et).
 
 ## Komutlar
 
-- Geliştirme: `npm run dev` (port 4000)
-- Build: `npm run build` (Mac/Linux). **Windows'ta** script'teki `NODE_OPTIONS=...` söz dizimi çalışmaz; PowerShell'de: `$env:NODE_OPTIONS="--max-old-space-size=4096"; npx nuxt build`. Sentry yüklemesini atlamak için `SENTRY_AUTH_TOKEN` boş olsun.
-- Tip kontrolü: kökteki `vue-tsc --noEmit` **hiçbir dosyayı kontrol etmez** (kök tsconfig'te `files: []`). Proje bazında çalıştır:
+- Geliştirme: kökte `npm run dev` (port 4000; `.env` kökte durur)
+- Build: kökte `npm run build`. Bellek yetmezse PowerShell'de `$env:NODE_OPTIONS="--max-old-space-size=4096"`. Sentry yüklemesini atlamak için `SENTRY_AUTH_TOKEN` boş olsun.
+- API testi: `npm run build -w @npmrungame/db`, sonra `npm test -w @npmrungame/api` (canlıya bağlanmaz)
+- Tip kontrolü `apps/web` içinde, proje bazında çalıştırılır (`vue-tsc --noEmit` tek başına hiçbir dosyayı kontrol etmez):
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json`
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.server.json` (sunucuda eski 45 hata var; sadece dokunduğun dosyalara bak)
-- Connector: `cd connector && npm install && npm start`
-- Docker: `docker compose -f docker/compose.yml up -d --build` → http://localhost:4100 (canlı Firestore'a bağlı)
+- Connector: `cd apps/connector && npm install && npm start`
+- Docker: `docker compose -f docker/compose.yml up -d --build` → site http://localhost:4100 (canlı Firestore'a bağlı), api http://localhost:4101/v1/health (boş yerel PostgreSQL)
 - Canlıya yükleme: `docker compose -f docker/compose.yml build web` → sunucuda eski imajı `npmrungame-web:onceki` diye etiketle → `docker save npmrungame-web:latest | gzip -1 | ssh … 'gunzip | docker load'` → sunucuda `docker compose up -d --wait`. Sunucu adresi ve SSH anahtarı Gökhan'ın Windows bilgisayarında (`~/.ssh`), repoya yazma.
 
 ## Dokümanlar

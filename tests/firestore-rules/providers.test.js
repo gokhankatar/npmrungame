@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { EpicAdapter, assembleEpicLibrary, normalizeEpicAchievements } from "../../shared/platforms/epic.ts";
-import { NintendoAdapter, normalizeNintendoHistory } from "../../shared/platforms/nintendo.ts";
+import { EpicAdapter, assembleEpicLibrary, normalizeEpicAchievements } from "../../apps/web/shared/platforms/epic.ts";
+import { NintendoAdapter, normalizeNintendoHistory } from "../../apps/web/shared/platforms/nintendo.ts";
 import {
   FixtureTransport,
   HttpReadTransport,
@@ -8,9 +8,9 @@ import {
   classifyResponse,
   epicRoutes,
   EPIC_HOSTS,
-} from "../../shared/platforms/transport.ts";
-import { buildSnapshotFromIngest } from "../../shared/platforms/ingest.ts";
-import { ProviderError } from "../../shared/platforms/types.ts";
+} from "../../apps/web/shared/platforms/transport.ts";
+import { buildSnapshotFromIngest } from "../../apps/web/shared/platforms/ingest.ts";
+import { ProviderError } from "../../apps/web/shared/platforms/types.ts";
 
 // ----------------------------- SENTETİK fixture'lar (gerçek hesap verisi değil)
 const ACC = "a".repeat(32);

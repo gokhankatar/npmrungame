@@ -49,13 +49,13 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
-- [ ] 100 kayıtlı oyuncuda masaüstü, 250 oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `app/utils/site/productRoadmap.ts` → `APP_GOALS`)
+- [ ] 100 kayıtlı oyuncuda masaüstü, 250 oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
 ## 7. Kod düzeni (bir ara)
 
 `app/utils` (42 dosya) ve `app/composables` (29 dosya) kökleri kalabalık; konuya göre alt klasörlere ayrılacak.
 
-- Nuxt auto-import yalnızca **kök** dizini tarar: alt klasörler için `nuxt.config.ts` → `imports.dirs` (`composables/**`, `utils/**`) eklenmeli ya da import'lar açıkça yazılmalı.
+- Nuxt auto-import yalnızca **kök** dizini tarar: alt klasörler için `apps/web/nuxt.config.ts` → `imports.dirs` (`composables/**`, `utils/**`) eklenmeli ya da import'lar açıkça yazılmalı.
 - Dosya adı = auto-import adı; çakışma olmasın.
 - `scripts/add-release-note.mjs` `releaseNotes.ts` yolunu kullanıyor; taşınırsa güncellenmeli.
 - Tek seferde değil, klasör klasör taşı, her adımda build al.

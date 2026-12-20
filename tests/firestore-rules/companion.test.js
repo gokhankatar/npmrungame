@@ -8,8 +8,8 @@ import {
   listDevices,
   disconnectPlatform,
   CompanionError,
-} from "../../server/utils/modules/connector/companion.ts";
-import { fsCommit, fsGet, fsList } from "../../server/utils/infra/firestoreAdmin.ts";
+} from "../../apps/web/server/utils/modules/connector/companion.ts";
+import { fsCommit, fsGet, fsList } from "../../apps/web/server/utils/infra/firestoreAdmin.ts";
 
 // Emülatör (firebase emulators:exec FIRESTORE_EMULATOR_HOST ayarlar). Ayrı proje: rules.test.js verisini silmez.
 const cfg = { projectId: "demo-npmrun-companion", emulatorHost: process.env.FIRESTORE_EMULATOR_HOST || "127.0.0.1:8089" };

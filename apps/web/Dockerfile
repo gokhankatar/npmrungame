@@ -1,12 +1,15 @@
 # syntax=docker/dockerfile:1
-# npmrungame web (Nuxt). Derleme gizli anahtar İSTEMEZ; hepsi çalışırken docker/start.mjs ile verilir.
+# npmrungame web (Nuxt). Derleme bağlamı repo köküdür: docker compose -f docker/compose.yml build web
+# Derleme gizli anahtar İSTEMEZ; hepsi çalışırken apps/web/start.mjs ile verilir.
 
 FROM node:24-bookworm-slim AS build
-WORKDIR /app
+WORKDIR /repo
 # Nuxt'ın postinstall'ı (nuxt prepare) kaynak ister; kaynak aşağıda geldiği için betikler atlanır
 COPY package.json package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci --ignore-scripts --no-audit --no-fund
-COPY . .
+COPY apps/web/package.json apps/web/
+RUN --mount=type=cache,target=/root/.npm npm ci -w @npmrungame/web --ignore-scripts --no-audit --no-fund
+COPY apps/web apps/web
+WORKDIR /repo/apps/web
 ENV NODE_OPTIONS=--max-old-space-size=4096 \
     NUXT_TELEMETRY_DISABLED=1 \
     NITRO_PRESET=node-server
@@ -19,8 +22,8 @@ RUN --mount=type=secret,id=app_env \
 FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
-COPY --from=build --chown=node:node /app/.output ./.output
-COPY --chown=node:node docker/start.mjs ./start.mjs
+COPY --from=build --chown=node:node /repo/apps/web/.output ./.output
+COPY --chown=node:node apps/web/start.mjs ./start.mjs
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

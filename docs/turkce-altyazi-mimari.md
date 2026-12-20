@@ -21,11 +21,11 @@ Bu bölüm, işe Windows makinede başlayacak Claude için adım adım yol tarif
 
 "Denemeyi hangi 3 oyunla yapalım?" Farklı font ve arka plan tipleri olsun: örneğin biri büyük ve net altyazılı bir AAA oyun, biri küçük fontlu bir RPG, biri stilize fontlu bir oyun. Oyunların bilgisayarda kurulu olması ve İngilizce altyazının açık olması lazım.
 
-### Aşama 0: ölçüm programı (`connector/translator-core/`)
+### Aşama 0: ölçüm programı (`apps/connector/translator-core/`)
 
 Amaç: asıl uygulamayı yazmadan önce yakalama + OCR'ın gerçek hızını ve doğruluğunu ölçmek.
 
-1. **Proje:** `connector/translator-core/` altında .NET 8 konsol uygulaması. Hedef çerçeve `net8.0-windows10.0.22621.0` (WinRT API'lerine erişim için). `bin/` ve `obj/` klasörlerini `.gitignore`'a ekle.
+1. **Proje:** `apps/connector/translator-core/` altında .NET 8 konsol uygulaması. Hedef çerçeve `net8.0-windows10.0.22621.0` (WinRT API'lerine erişim için). `bin/` ve `obj/` klasörlerini `.gitignore`'a ekle.
 2. **Pencere seçimi:** Çalışan oyun penceresini işlem adıyla bul (ör. `--process witcher3`).
 3. **Yakalama:** Windows.Graphics.Capture ile pencereyi yakala; `--region x,y,w,h` (pencereye göre göreli, 0-1 arası oran) ile altyazı alanını kırp. Saniyede 15-20 kare.
 4. **Değişim kapısı:** Her karede dHash; değişmediyse OCR'ı atla.
@@ -78,7 +78,7 @@ Katman (overlay): İngilizce altyazının tam üstünü kapatan Türkçe yazı
 
 ### 1. Masaüstü uygulaması: mevcut Connector'a modül
 
-- **Kabuk:** Mevcut `connector/` Electron uygulaması. Kullanıcı tek uygulama kurar; giriş, güncelleme (electron-updater) ve `npmrungame://` deep link zaten hazır.
+- **Kabuk:** Mevcut `apps/connector/` Electron uygulaması. Kullanıcı tek uygulama kurar; giriş, güncelleme (electron-updater) ve `npmrungame://` deep link zaten hazır.
 - **Çekirdek (yeni):** `translator-core.exe`, .NET 8 (C#) ile yazılmış yardımcı süreç. Ekran yakalama ve OCR Windows'un yerel API'leri (WinRT) ile yapılır; bunlara C#'tan erişmek en kolayı ve en hızlısı. Electron ile adlandırılmış kanal (named pipe) üzerinden JSON mesajlaşır.
 - **Katman:** Electron şeffaf, tıklama geçiren (`setIgnoreMouseEvents(true)`), her zaman üstte duran pencere. Türkçe fontlar ve stil HTML/CSS ile kolay.
 

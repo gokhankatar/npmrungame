@@ -25,8 +25,11 @@ logs
 !.env.example
 
 # Connector (Electron)
-connector/dist
-connector/bin
+apps/connector/dist
+apps/connector/bin
 
 # Kişisel kayıtlar (fatura, sözleşme, ekran görüntüsü)
 docs/screenshots/
+
+# Prisma üretilen istemci
+packages/db/src/generated

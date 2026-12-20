@@ -19,12 +19,12 @@ Hiçbir şey silinmez. Boştaki oyuncu için liste okunmaz.
 
 ## Çift kayıt koruması
 
-Otomatik kayıtlar sabit kimlikle yazılır (`app/utils/games/autoListId.ts`):
+Otomatik kayıtlar sabit kimlikle yazılır (`apps/web/app/utils/games/autoListId.ts`):
 
 - Bitirme: `auto_<IGDB kimliği>` ya da `auto_steam_<appId>` (listedeki oyunun anahtarı).
 - Steam'den ekleme: `auto_steam_<appId>`, diğer platformlar: `auto_<IGDB kimliği>`.
 
-Sunucu bu kimlikle "belge yoksa yaz" (`mustNotExist`) yapar. Sayfa tarafı (`addListOnce`, `app/utils/games/listDupes.ts`) aynı kimliği transaction içinde kullanır. Cron ile sayfa aynı anda yazsa bile ikinci yazma reddedilir.
+Sunucu bu kimlikle "belge yoksa yaz" (`mustNotExist`) yapar. Sayfa tarafı (`addListOnce`, `apps/web/app/utils/games/listDupes.ts`) aynı kimliği transaction içinde kullanır. Cron ile sayfa aynı anda yazsa bile ikinci yazma reddedilir.
 
 ## Eşleştirme
 
@@ -36,11 +36,11 @@ Sunucu bu kimlikle "belge yoksa yaz" (`mustNotExist`) yapar. Sayfa tarafı (`add
 
 | Dosya | Görev |
 |---|---|
-| `server/utils/modules/library/playTracking.ts` | Takip mantığı (aktif oyun, ekleme, bitirme) |
-| `server/utils/modules/discover/discoverAchievementCron.ts` | Cron; takibi oyuncu başına çağırır, ölçümü `discover_scan_state/{uid}.track` alanında tutar |
-| `server/utils/modules/library/timeToBeat.ts` | IGDB süreleri, Steam / ad eşleştirmesi, kart verisi |
-| `server/utils/integrations/igdb/igdbNamePick.ts` | Ad → IGDB seçimi (saf, test edilebilir) |
-| `app/components/user/User_Current_Games.vue` | Sayfa açıkken anlık otomatik bitirme |
+| `apps/web/server/utils/modules/library/playTracking.ts` | Takip mantığı (aktif oyun, ekleme, bitirme) |
+| `apps/web/server/utils/modules/discover/discoverAchievementCron.ts` | Cron; takibi oyuncu başına çağırır, ölçümü `discover_scan_state/{uid}.track` alanında tutar |
+| `apps/web/server/utils/modules/library/timeToBeat.ts` | IGDB süreleri, Steam / ad eşleştirmesi, kart verisi |
+| `apps/web/server/utils/integrations/igdb/igdbNamePick.ts` | Ad → IGDB seçimi (saf, test edilebilir) |
+| `apps/web/app/components/user/User_Current_Games.vue` | Sayfa açıkken anlık otomatik bitirme |
 
 ## İzleme
 
@@ -56,8 +56,8 @@ Cron her çalıştırmada `ops/discover_ach_cron.lastStats` alanına `tracked`, 
 
 Ayarlarda "Oyun sürelerim + başarımlarımı esas al" seçiliyse, oyunun bitiş başarımı bilindiğinde karar odur; bilinmiyorsa ana hikâye süresi. Tüm başarımlar alındıysa oyun her durumda bitmiş sayılır.
 
-- **Nasıl bulunuyor:** `server/utils/modules/achievements/finaleAchievement.ts`, oyunun başarım listesini bir kez iki Gemini modeline sorar, sonuçları birleştirir ve saklar (`finale:v3:<platform>:<kimlik>`). Emin olunmayan ya da sonu olmayan oyunda liste boştur.
+- **Nasıl bulunuyor:** `apps/web/server/utils/modules/achievements/finaleAchievement.ts`, oyunun başarım listesini bir kez iki Gemini modeline sorar, sonuçları birleştirir ve saklar (`finale:v3:<platform>:<kimlik>`). Emin olunmayan ya da sonu olmayan oyunda liste boştur.
 - **Nadir sonlar:** seçilenlerin hepsi oyuncuların %8'inden azında varsa, alınmış olması bitirme sayılır, alınmamış olması sayılmaz (süreye bakılır).
-- **Oyuncunun durumu:** `server/utils/modules/achievements/finaleCheck.ts` (Steam, PlayStation, Xbox). Epic ve Nintendo'da hep süre.
+- **Oyuncunun durumu:** `apps/web/server/utils/modules/achievements/finaleCheck.ts` (Steam, PlayStation, Xbox). Epic ve Nintendo'da hep süre.
 - **Tarih:** `completed_at`, başarımın alındığı gündür; bu yıl değilse "Bu yıl bitirdiklerim"e yazılmaz.
 - **Kullanan yerler:** takip cron'u, Şu an oynadıklarım sayfası, "Bu oyunları bitirmiş olabilirsin" ve Ne oynasam.

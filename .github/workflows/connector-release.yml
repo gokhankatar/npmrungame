@@ -14,14 +14,14 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: connector
+        working-directory: apps/connector
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: connector/package-lock.json
+          cache-dependency-path: apps/connector/package-lock.json
       - run: npm ci
       - run: npm test
       - name: Build + publish
