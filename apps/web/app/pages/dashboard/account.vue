@@ -5,6 +5,7 @@ import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import store from "~/store/store";
 import { desktopApp } from "~/utils/desktop/desktopApp";
+import { NOTIFY_GROUPS, notifyOff, setNotify, type NotifyGroup } from "~/utils/desktop/desktopNotify";
 import { savePrivateProfile } from "~/utils/auth/privateProfile";
 import { isStrongPassword } from "~/utils/auth/passwordPolicy";
 import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
@@ -30,6 +31,21 @@ const TABS = [
   { id: "platforms", icon: "mdi-gamepad-variant-outline" },
   { id: "settings", icon: "mdi-tune-variant" },
 ] as const;
+/** Windows bildirimi ayarları: yalnızca masaüstü uygulamasında görünür, o bilgisayarda saklanır */
+const inDesktopApp = !!desktopApp();
+const DESKTOP_NOTIFY: Record<NotifyGroup, string> = {
+  message: tt("Yeni mesaj"),
+  live: tt("Arkadaşım oyuna girince"),
+  friend: tt("Arkadaşlık istekleri"),
+  quiz: tt("Quiz davetleri"),
+  badge: tt("Kazandığım rozetler"),
+  suggestion: tt("Önerilerime gelen cevaplar"),
+};
+const desktopNotifyOff = ref(inDesktopApp ? notifyOff() : []);
+function onDesktopNotifyChange(g: NotifyGroup, e: Event) {
+  setNotify(g, (e.target as HTMLInputElement).checked);
+  desktopNotifyOff.value = notifyOff();
+}
 const route = useRoute();
 const tab = computed(() => TABS.find((x) => x.id === route.query.tab)?.id || "account");
 watch(tab, () => {
@@ -1166,6 +1182,15 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
           <strong>{{ tx("panel.account.notify.friendLive") }}</strong>
           <small>{{ tx("panel.account.notify.friendLiveHint") }}</small>
         </span>
+      </label>
+    </section>
+
+    <section v-if="inDesktopApp" class="account-card">
+      <h2 class="account-card__title">{{ tt("Windows bildirimleri") }}</h2>
+      <p class="account-privacy-lead">{{ tt("Bu ayar yalnızca bu bilgisayar için geçerli.") }}</p>
+      <label v-for="g in NOTIFY_GROUPS" :key="g" class="account-steam-auto">
+        <input type="checkbox" :checked="!desktopNotifyOff.includes(g)" @change="onDesktopNotifyChange(g, $event)" />
+        <span><strong>{{ DESKTOP_NOTIFY[g] }}</strong></span>
       </label>
     </section>
 

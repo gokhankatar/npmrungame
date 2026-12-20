@@ -7,6 +7,7 @@ const { SCHEME, findDeepLinkArg, extractAuthCode } = require("./pure.js");
 const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
 const { startLocalAgent } = require("./localAgent.js");
 const { createSite } = require("./site.js");
+const { createBadge } = require("./badge.js");
 const { startEpicWatch } = require("./epicWatch.js");
 const { findOldShortcuts, removeOldShortcuts } = require("./oldShortcut.js");
 
@@ -34,6 +35,8 @@ const NPF_SCHEME = `npf${CLIENT_ID}`;
 let win = null;
 let site = null;
 let tray = null;
+let badge = null;
+let unread = 0;
 let loginWin = null;
 let quitting = false;
 let pendingPair = null; // { code, server }
@@ -335,9 +338,20 @@ async function offerOldShortcutRemoval() {
   if (removed && had && !fs.existsSync(ours)) shell.writeShortcutLink(ours, "create", { target: process.execPath, appUserModelId: "com.npmrungame.connector" });
 }
 
+/** Okunmamış mesaj: saatin yanındaki ve görev çubuğundaki simgede kırmızı nokta */
+function showUnread(n) {
+  unread = n;
+  if (!tray) return;
+  const text = n ? `npmrungame · ${n} okunmamış mesaj` : "npmrungame";
+  tray.setImage(badge.tray(n));
+  tray.setToolTip(text);
+  const w = site.window();
+  if (w && !w.isDestroyed()) w.setOverlayIcon(badge.overlay(n), n ? text : "");
+}
+
 function createTray() {
-  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
-  tray.setToolTip("npmrungame");
+  tray = new Tray(badge.tray(0));
+  showUnread(unread);
   void trayMenu();
   tray.on("click", () => site.show());
 }
@@ -662,6 +676,7 @@ if (!app.requestSingleInstanceLock()) {
       (updated && !updated.visible) ||
       process.argv.includes("--hidden") ||
       bootLink?.action === "sync";
+    badge = createBadge(nativeImage, ICON);
     site = createSite({
       origin: SITE_ORIGIN,
       version: app.getVersion(),
@@ -670,7 +685,8 @@ if (!app.requestSingleInstanceLock()) {
       isQuitting: () => quitting,
       onPair: (link) => void pairFromSite(link),
       onOpenSync: showWindow,
-      onUnread: (n) => tray && tray.setToolTip(n ? `npmrungame · ${n} okunmamış mesaj` : "npmrungame"),
+      onUnread: showUnread,
+      onShow: () => showUnread(unread),
     });
     site.create(hidden);
     createTray();

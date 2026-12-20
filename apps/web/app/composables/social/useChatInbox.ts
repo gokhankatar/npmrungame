@@ -1,6 +1,5 @@
 import type { ChatConversation } from "~/utils/social/chat";
 import { chatOnApi, fetchConversations } from "~/utils/social/chatStore";
-import { desktopApp } from "~/utils/desktop/desktopApp";
 import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 
 /**
@@ -42,14 +41,12 @@ export function useChatInbox() {
   return { conversations, loaded, unreadCount };
 }
 
-/** Panelin çatısı bir kez çağırır: bağlantıyı açar, haber geldikçe listeyi yeniler, masaüstünde bildirim gösterir */
-export function useChatLive(uid: () => string | null | undefined, nameOf: (uid: string) => string | undefined) {
+/** Panel ve masaüstü köprüsü aynı anda dinlese de liste bir kez yenilensin */
+let timer: ReturnType<typeof setTimeout> | undefined;
+
+/** Bağlantıyı açar, haber geldikçe konuşma listesini yeniler (panelin çatısı, masaüstü uygulamasında her sayfa) */
+export function useChatLive(uid: () => string | null | undefined) {
   if (!chatOnApi()) return;
-  const app = desktopApp();
-  const router = useRouter();
-  const { unreadCount } = useChatInbox();
-  if (app) watch(unreadCount, (n) => app.setUnread(n), { immediate: true });
-  let timer: ReturnType<typeof setTimeout> | undefined;
   let offs: (() => void)[] = [];
   const soon = () => {
     clearTimeout(timer);
@@ -63,18 +60,7 @@ export function useChatLive(uid: () => string | null | undefined, nameOf: (uid: 
       ...["ready", "chat.message", "chat.deleted", "chat.list"].map((t) => onLive(t, soon)),
       onLive("chat.read", (m) => m.mine && soon()),
       useLiveConnection(),
-      ...(app
-        ? [
-            onLive("chat.message", ({ other, message }) => {
-              if (message.from !== uid()) app.notify({ title: nameOf(other) || tt("Yeni mesaj"), body: message.text, path: `/dashboard/messages?with=${other}` });
-            }),
-            app.onOpenPath((path) => void router.push(path)),
-          ]
-        : []),
     ];
   });
-  onUnmounted(() => {
-    clearTimeout(timer);
-    offs.forEach((off) => off());
-  });
+  onUnmounted(() => offs.forEach((off) => off()));
 }

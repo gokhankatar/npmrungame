@@ -12,7 +12,7 @@ await load();
 const FEATURES = [
   { icon: "mdi-sony-playstation", title: tt("PlayStation bir girişle bağlanır"), text: tt("Sony'nin sayfasından giriş yaparsın, kod kopyalamak gerekmez.") },
   { icon: "mdi-sync", title: tt("Epic ve Nintendo kendiliğinden güncellenir"), text: tt("Epic oyununu kapattıktan kısa süre sonra yeni başarımların hesabına gelir.") },
-  { icon: "mdi-bell-outline", title: tt("Mesajlar Windows bildirimi olur"), text: tt("Pencere kapalıyken de arkadaşının yazdığını görürsün.") },
+  { icon: "mdi-bell-outline", title: tt("Bildirimler Windows'ta çıkar"), text: tt("Pencere kapalıyken de mesajları ve oyuna giren arkadaşlarını görürsün.") },
   { icon: "mdi-update", title: tt("Kendini günceller"), text: tt("Bir kez kurarsın, yeni sürümler arkada iner.") },
 ];
 const STEPS = [

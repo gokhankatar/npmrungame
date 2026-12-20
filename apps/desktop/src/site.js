@@ -12,7 +12,7 @@ const START_PATH = "/dashboard";
 const SPLASH_MIN_MS = 1600;
 const SPLASH_MAX_MS = 15_000;
 
-function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair, onOpenSync, onUnread }) {
+function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair, onOpenSync, onUnread, onShow }) {
   let win = null;
   let splash = null;
   /** Güncelleme sürerken sayfa yüklenmesi ekranı kapatmasın */
@@ -110,6 +110,9 @@ function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair,
       if (cmd === "browser-backward") wc.navigationHistory.goBack();
       if (cmd === "browser-forward") wc.navigationHistory.goForward();
     });
+    win.on("focus", () => win.flashFrame(false));
+    // Gizliyken konan görev çubuğu işareti pencere açılınca kaybolmasın
+    win.on("show", onShow);
     win.on("close", (e) => {
       saveBounds();
       if (isQuitting()) return;
@@ -143,6 +146,7 @@ function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair,
       if (n.path.startsWith("/") && !n.path.startsWith("//")) win.webContents.send("open-path", n.path);
     });
     toast.show();
+    if (win.isVisible()) win.flashFrame(true);
   });
   ipcMain.on("site:unread", (e, n) => fromSite(e) && onUnread(Math.max(0, Math.min(999, n | 0))));
   ipcMain.on("site:open-sync", (e) => fromSite(e) && onOpenSync());

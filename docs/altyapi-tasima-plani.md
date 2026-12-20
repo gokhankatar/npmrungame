@@ -150,7 +150,12 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - [x] Geçiş yapıldı (20 Aralık 2026, 20:46, 42 sn, sürüm 7.9.0): 5 sohbet, 91 mesaj, 0 fark. Kurallar yapıştırıldıktan sonra yeni yedekle tekrar karşılaştırıldı, eski tarafta kalan mesaj yok. İzlenen yol: sürümü ve Caddyfile'ı yükle → `.env`'de `CHAT_BACKEND=closed` → yedek → `run.js chat <yedek> <anahtar> --yaz` → `api` → `firestore.rules`'ta `conversations` ve `chat_archive` yazması kapanır → açık kalmış eski sayfalardan yazılan kaldıysa yeni yedekle bir kez daha `--yaz`
    - [ ] Geçiş oturunca: `firestore.rules`'ta okuma da kapanır, `chatStore.ts` içindeki Firestore yolu silinir
 
-7. Canlı oyun bilgisi (mesajlardan sonraki iş)
+7. Bildirimler ve arkadaşlar (**sıradaki iş**)
+   - [ ] `social` ve `notifications` PostgreSQL'e; yazan yerler (tarayıcı, rozet ve oyuna girdi cron'ları) api üzerinden
+   - [ ] Yeni bildirim WebSocket ile anında düşer: zil ve masaüstü köprüsü (`useDesktopBridge.ts`, şimdilik dakikada bir Firestore'a soruyor)
+   - [ ] Mesajlardaki yöntemle geçiş: kapalı → yedek → aktar → 0 fark → api (onay alarak)
+
+8. Canlı oyun bilgisi
    - [ ] Keşfet kartları: "%90'ı geçti" ve "bitirdi" (oyun başına birer kez, yalnızca etkinliği herkese açık oyuncular)
    - [ ] Yeni başarım, saat ve Keşfet kartı açık sayfaya WebSocket ile düşer (`LiveService.publish`)
    - [ ] Tarama: dakikada bir "kim oyunda" (`GetPlayerSummaries`, 100 oyuncu/istek); yalnızca oyundakiler 2 dakikada bir, oyun kapanınca bir kez daha, oynamayan günde birkaç kez. Günlük sorgu sayacı, sınıra yaklaşınca aralık uzar

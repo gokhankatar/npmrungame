@@ -1,4 +1,5 @@
 <script lang="ts" setup>
+import { useDesktopBridge } from "~/composables/desktop/useDesktopBridge";
 import PwaShellBars from "~/components/pwa/PwaShellBars.vue";
 import CookieConsent from "~/components/common/CookieConsent.vue";
 import Scroll_To_Top from "~/components/common/Scroll_To_Top.vue";
@@ -11,6 +12,8 @@ const { locale } = useAppLocale();
 useSiteJsonLd();
 // PSN / Xbox'ta oynanan oyunu Keşfet "canlı" için Firestore'a yazar (giriş + bağlı hesap varsa)
 useLivePresenceReporter();
+// Windows uygulamasında bildirimler (tarayıcıda iş yapmaz)
+useDesktopBridge();
 const route = useRoute();
 const nuxtError = useError();
 

@@ -44,11 +44,7 @@ const userInitials = computed(() => {
   return n.slice(0, 2).toUpperCase();
 });
 const _store = store();
-const { friends } = useFriendInbox();
-useChatLive(
-  () => _store.user?.uid,
-  (id) => friends.value.find((f) => f.otherUid === id)?.otherName
-);
+useChatLive(() => _store.user?.uid);
 const mobileOpen = ref(false);
 const searchOpen = ref(false);
 /** Kısayol ipucu tarayıcıya göre; sunucuda bilinmediği için mount sonrası yazılır */
