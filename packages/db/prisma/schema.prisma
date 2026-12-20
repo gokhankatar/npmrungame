@@ -19,5 +19,125 @@ model User {
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(3)
 
+  quizPlayer   QuizPlayer?
+  quizAttempts QuizAttempt[]
+  quizProgress QuizProgress[]
+  quizSeen     QuizSeen[]
+
   @@map("users")
+}
+
+// ---------------------------------------------------------------- quiz
+
+enum QuizQuestionStatus {
+  pending
+  approved
+  rejected
+
+  @@map("quiz_question_status")
+}
+
+/// appId: Steam numarası; film ve dizide 1.000.000.000 / 1.500.000.000 + Wikipedia sayfa no
+model QuizGame {
+  appId       Int       @id @map("app_id")
+  name        String
+  header      String
+  generatedAt DateTime? @map("generated_at") @db.Timestamptz(3)
+  lastError   String    @default("") @map("last_error")
+  /// Gizlendi: sorular durur, kart görünmez
+  hidden      Boolean   @default(false)
+  /// Silindi: kayıt, otomatik üretim geri getirmesin diye durur
+  deleted     Boolean   @default(false)
+
+  questions QuizQuestion[]
+  attempts  QuizAttempt[]
+  progress  QuizProgress[]
+
+  @@map("quiz_games")
+}
+
+model QuizQuestion {
+  appId       Int                @map("app_id")
+  id          String             @db.VarChar(64)
+  /// Bankadaki sıra
+  position    Int
+  text        String
+  options     String[]
+  answer      Int                @db.SmallInt
+  level       Int                @db.SmallInt
+  sourceTitle String             @map("source_title")
+  sourceUrl   String             @map("source_url")
+  quote       String
+  status      QuizQuestionStatus
+  createdAt   DateTime           @map("created_at") @db.Timestamptz(3)
+
+  game QuizGame @relation(fields: [appId], references: [appId], onDelete: Cascade)
+
+  @@id([appId, id])
+  @@index([appId, status, level])
+  @@map("quiz_questions")
+}
+
+/// Haftada oyun ve zorluk başına bir deneme
+model QuizAttempt {
+  id          String    @id @db.VarChar(200)
+  userId      String    @map("user_id") @db.VarChar(128)
+  appId       Int       @map("app_id")
+  week        Int
+  level       Int       @db.SmallInt
+  questionIds String[]  @map("question_ids")
+  startedAt   DateTime  @map("started_at") @db.Timestamptz(3)
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(3)
+  points      Int?
+  correct     Int?      @db.SmallInt
+  marks       Boolean[]
+  sources     Json?
+
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game QuizGame @relation(fields: [appId], references: [appId])
+
+  @@unique([userId, appId, week, level])
+  @@index([finishedAt(sort: Desc)])
+  @@map("quiz_attempts")
+}
+
+model QuizPlayer {
+  userId    String   @id @map("user_id") @db.VarChar(128)
+  points    Int      @default(0)
+  played    Int      @default(0)
+  perfect   Int      @default(0)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("quiz_players")
+}
+
+/// Oyuncunun o oyundaki son denemesi (haftalık kilit buradan okunur)
+model QuizProgress {
+  userId  String  @map("user_id") @db.VarChar(128)
+  appId   Int     @map("app_id")
+  week    Int
+  level   Int     @db.SmallInt
+  done    Boolean
+  points  Int
+  correct Int     @db.SmallInt
+
+  user User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  game QuizGame @relation(fields: [appId], references: [appId])
+
+  @@id([userId, appId])
+  @@map("quiz_progress")
+}
+
+/// Aynı soru aynı oyuncuya bir daha gelmez. Soru silinse de kayıt kalır (bilerek soru tablosuna bağlı değil).
+model QuizSeen {
+  userId     String @map("user_id") @db.VarChar(128)
+  appId      Int    @map("app_id")
+  questionId String @map("question_id") @db.VarChar(64)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, appId, questionId])
+  @@map("quiz_seen")
 }
