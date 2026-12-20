@@ -1,0 +1,12 @@
+rules_version = '2';
+
+// Geçişten sonra Firebase konsoluna yapıştırılacak kural: veri artık kendi PostgreSQL'imizde,
+// tarayıcılar Firestore'a hiç erişmez. Eski kayıtlar silinmez, yalnızca kapı kapanır.
+// Geri dönülürse firestore.rules yeniden yapıştırılır.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -159,7 +159,8 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - [x] Yerelde denendi: giriş, şifre yenileme, cihazlar, tüm cihazlardan çıkış, arkadaşlık, sohbet, rozet, izinsiz istekler, 5 sayfa mobil
    - [ ] **Geçişten önce Gökhan:** (a) servis hesabına "Firebase Authentication Admin" rolü (şifre özetleri okunabilsin, kimse şifre yenilemesin), (b) Google giriş ayarına dönüş adresi `https://www.npmrungame.com/api/auth/google/callback`
    - [ ] **Geçiş:** kısa kapanış → yedek → `run.js docs` + `run.js accounts` → 0 fark → yeni sürüm. `api.env`'e yeni `AUTH_SECRET`; `docker/compose.prod.yml` sunucuya. Geri dönüş: `npmrungame-web:onceki`
-   - [ ] **Geçişten sonra:** Firestore kuralları salt okunur; birkaç hafta sonra Firebase ve `legacySession.ts` kapanır
+   - [x] Prova (20 Aralık 2026): canlının taze yedeği ayrı bir yerel veritabanına açıldı, 1963 kayıt 1 sn'de aktarıldı, 0 fark; liste, mesaj ve quiz sayıları aynı kaldı. Kapalıyken Caddy kısa bir "Birazdan dönüyoruz" sayfası gösterir
+   - [ ] **Geçişten sonra:** Firebase konsoluna `firestore.kapali.rules` yapıştırılır; birkaç hafta sonra Firebase ve `legacySession.ts` kapanır
 
    Aşağıdaki "geçiş oturunca" maddelerinin kod kısmı bu adımla bitti; geriye Firebase'deki eski kopyaların silinmesi kalıyor (Gökhan onayıyla).
 
