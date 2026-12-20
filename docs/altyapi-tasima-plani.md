@@ -1,0 +1,140 @@
+# Altyapı taşıma planı — Vercel + Firebase → kendi sunucumuz
+
+Karar: 20 Aralık 2026. Sıradaki iş budur; Türkçe altyazı uygulaması bundan sonra.
+
+## Neden
+
+- Vercel ücretsiz planında 4 saat/ay CPU sınırı var, dolunca site duruyor (20 Aralık: 3 sa 39 dk).
+- Arka plan taramaları tek istekte, 40 sn bütçeyle çalışıyor. Kabaca 50-60 oyuncudan sonra 5 dakikalık tura yetişmez.
+- Tarayıcı Firestore'a doğrudan erişiyor (`app/` içinde 99 dosya). Yetki tamamen `firestore.rules`'a bağlı.
+- Hedef: reklamla 100-1.000+ kullanıcı. Taşımak 10 kullanıcıyla çok daha kolay.
+
+## Hedef yapı
+
+Tek VPS üzerinde Docker Compose:
+
+| Parça | Görev |
+|---|---|
+| Caddy | HTTPS ve yönlendirme |
+| web | Nuxt (bugünkü site) |
+| api | NestJS; bütün yetki kontrolü burada |
+| worker | BullMQ işçisi; taramalar, sıralama, quiz üretimi (api ile aynı kod, ayrı süreç) |
+| postgres | Asıl veri (Prisma) |
+| redis | Önbellek + BullMQ kuyruğu |
+
+Monorepo (npm workspaces): `apps/web`, `apps/api`, `apps/connector`, `packages/db` (Prisma), `packages/shared` (tip ve puan formülleri).
+
+### Sunucu neden Türkiye'de (20 Aralık 2026 araştırması, hukuki görüş değil)
+
+- Yurt dışında barındırma KVKK'da yurt dışına aktarım sayılır. Almanya dahil hiçbir ülke için yeterlilik kararı yok; olağan yol standart sözleşme + 5 iş günü içinde bildirim. Hetzner müşteriyle tek tek sözleşme imzalamıyor.
+- Adaylar: **CloudBT VDS 4** (İstanbul, 21 $/ay, gece yedeği, 7 gün iade; yeni firma, bağımsız yorum yok) → olmazsa **Natro XCloud TR** (yalnız "TR" olan Türkiye'de, diğer VPS'leri Hollanda'da; yedek ek ücretli).
+- **Seçim (20 Aralık 2026): CloudBT VDS 4 alındı.** 7 günlük iade kararı en geç 26 Aralık. Büyürsek seçenek: AWS İstanbul Local Zone (~115–180 $/ay).
+- Elenenler: Turhost VDS (Avrupa'da), Radore (kullanıcılar Temmuz 2026'da 26 saati aşan kesinti ve veri kaybı bildirmiş), Hetzner (yukarıdaki sebep).
+- [ ] Reklamdan önce: gizlilik sayfasına yurt dışı aktarımlar (Firebase, Analytics, Sentry, Gemini, Supabase) ve Xbox eklensin; KVKK avukatına kontrol ettirilsin.
+
+### Klasör yapısı
+
+```
+npmrungame/
+├─ apps/
+│  ├─ web/                    Nuxt (yalnız arayüz)
+│  ├─ api/                    NestJS
+│  │  └─ src/
+│  │     ├─ main.ts           HTTP sunucusu
+│  │     ├─ worker.ts         BullMQ işçisi (aynı modüller, ayrı süreç)
+│  │     ├─ config/           ortam değişkeni doğrulama
+│  │     ├─ common/           guard, hata filtresi, istek sınırı, dekoratörler
+│  │     ├─ infra/            prisma, redis, queue, mail
+│  │     ├─ integrations/     steam, psn, xbox, epic, nintendo, youtube, igdb, itad, gemini
+│  │     └─ modules/          auth, users, platforms, library, achievements, ranking, discover,
+│  │                          friends, messages, notifications, quiz, badges, admin
+│  └─ connector/              Electron uygulaması
+├─ packages/
+│  ├─ db/                     Prisma şeması, migration'lar, Firestore kopyalama betikleri
+│  └─ shared/                 ortak tipler, istek/yanıt şemaları, puan formülleri
+├─ docker/                    compose, Caddy, yedek betikleri
+└─ docs/
+```
+
+Her modül aynı düzende: `quiz.module.ts`, `quiz.controller.ts` (yalnız HTTP), `quiz.service.ts` (iş kuralı),
+`quiz.repository.ts` (Prisma sorguları), `quiz.processor.ts` (arka plan işi, gerekiyorsa), `dto/`, `quiz.service.spec.ts`.
+
+- Modül, başka modülün tablosuna doğrudan gitmez; onun servisini çağırır.
+- Dış servislere (Steam, PSN…) yalnız `integrations/` üzerinden çıkılır.
+- TypeScript `strict`. Yeni kod tip hatasıyla birleşmez; eski 71 + 45 hata taşınan parçayla birlikte temizlenir.
+
+Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı ayır → veritabanını ayır.
+
+## Kurallar
+
+- Her aşama canlıda 1-2 gün çalışır, sonra sıradakine geçilir. Her aşamanın geri dönüş yolu vardır.
+- Veri adımlarından önce Firestore'un tam yedeği alınır. Yeni sistem oturana kadar Firestore silinmez.
+- Firestore'a yazan ve canlıyı değiştiren her adım Gökhan'ın onayıyla.
+- Sunucu kiralama, ödeme, üyelik ve gizli anahtarları girme işi Gökhan'da.
+- Gizli anahtar hiçbir zaman imaja ya da repoya girmez; sunucuda dosyadan verilir.
+
+## Aşama 1 — Siteyi kendi sunucumuza al (kod aynı, Firebase duruyor)
+
+- [x] `Dockerfile`, `.dockerignore`, `docker/start.mjs` (anahtarlar çalışırken verilir), `docker/compose.yml`
+- [x] `/api/health`, Redis kopunca 30 sn'de bir yeniden bağlanma
+- [x] Girişte profil okuması takılınca dolu profil silinmiyor, arkada yeniden deneniyor (`app/utils/profileLoader.ts`)
+- [x] Yerelde Docker ile çalıştır ve gez → http://localhost:4100 (20 Aralık: 28 adres, mobil + masaüstü, girişli)
+- [x] Sunucu **Türkiye'de** (4 vCPU, 8 GB, Ubuntu 24.04), aylık ödeme. Önce deneme, sonra karar (aşağıda)
+- [ ] Alınan sunucuda ölçüm: işlemci, `steal`, disk fsync, Steam/PSN/Xbox/Firestore gecikmesi, siteyle yük testi. 7 günlük iade süresi dolmadan karar
+  - İlk ölçüm (20 Aralık): `steal` %0,02; sysbench CPU 601 tek / 2407 dört çekirdek; fdatasync ort. 1,3 ms, p99 2,1 ms; rastgele okuma 85K, yazma 36K IOPS; ağda kayıp yok. Firestore ~0,19 sn, IGDB ~0,25 sn, Steam ~0,05–0,13 sn (yalnız erişim, gerçek sorgu değil)
+  - Siteyle yük testi (20 Aralık, Sentry kapalı, yük üreten araç aynı sunucuda): ana sayfa 1 işlemle ~65, 4 işlemle ~175 istek/sn; hakkımızda 164 → 450. 20 eşzamanlı istekte ana sayfa ortanca 0,28 → 0,11 sn. Sonuç: **üretimde birden fazla işlem çalıştır**, ana sayfayı önbelleğe al
+  - PSN uçları sunucudan da normal cevap veriyor (engel yok), Xbox/Microsoft ~0,3–0,4 sn
+  - Yük testinde Sentry'yi kapat (`NUXT_PUBLIC_SENTRY_DSN=` boş), yoksa isteklerin %20'si kotadan yer
+  - Kalan: akşam saatinde tekrar
+- [x] Site `yeni.npmrungame.com` adresinde açık (20 Aralık): Caddy + 3 web kopyası + redis (`docker/compose.prod.yml`, `docker/Caddyfile`, sunucuda `/opt/npmrungame`). Deneme adresinde noindex var ve `/api/cron/*` kapalı; **asıl adrese geçerken ikisini kaldır**
+- [x] Sunucu güvenliği: yalnız SSH anahtarıyla giriş, güvenlik duvarı (22/80/443), otomatik güvenlik güncellemesi. Not: panelden SSH anahtarı eklemek sunucuyu yeniden başlatıp kimliğini (host key) yeniliyor
+- [x] Üretim compose dosyası: Caddy + web + redis
+- [ ] İmaj GitHub Actions'ta derlensin (şimdilik bilgisayarda derlenip sunucuya gönderiliyor)
+- [ ] Geçici adreste (ör. `yeni.npmrungame.com`) dene: giriş (Firebase ve Steam/Xbox/YouTube dönüş adresleri), platform senkronu, Connector
+- [ ] Cron: QStash hedefleri yeni adrese. **İki sunucuda aynı anda cron çalışmasın**
+- [ ] DNS'i çevir. Geri dönüş: DNS'i Vercel'e geri al (Vercel projesi bir süre durur)
+- [ ] Sentry site kontrolünü `/api/health` yerine ana sayfada bırak (gerçek sayfayı ölçsün)
+
+## Aşama 2 — Monorepo + NestJS + Prisma iskeleti
+
+- [ ] Klasörleri taşı, build ve yayın yollarını düzelt (Connector yayın akışı dahil)
+- [ ] NestJS: sağlık ucu, ortam değişkeni doğrulama, hata yakalama, istek sınırlama
+- [ ] Firebase giriş token'ını doğrulayan guard (kullanıcılar yeniden giriş yapmaz)
+- [ ] Postgres + Prisma + gece yedeği (şifreli, **başka bir firmada** ve Türkiye'de) + yedekten **geri yükleme denemesi**
+
+## Aşama 3 — Veriyi ve API'leri parça parça taşı
+
+Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt karşılaştırma → API → arayüz → canlı.
+
+1. Quiz ve rozetler
+2. Cron'lar → BullMQ (aşağıdaki tarama sıklığıyla)
+3. Platform bağlantıları ve oyun verisi; platform token'ları şifreli ayrı tabloda
+4. Profil, listeler, arkadaşlar, Keşfet, bildirimler
+5. Destek, yönetim, ayarlar, engel listeleri
+6. Mesajlar (bugün canlı dinleme kullanan tek yer) → WebSocket
+
+Tarama sıklığı (Steam kotası 100.000 istek/gün; 1.000 oyuncuyu 5 dakikada bir yoklamak tek başına 288.000 eder):
+
+| Oyuncu | Sıklık |
+|---|---|
+| Şu an oynuyor | 5 dk |
+| Bugün siteye girmiş ya da oynamış | 30 dk |
+| Haftalardır yok | Günde 1 |
+
+## Aşama 4 — Giriş sistemi ve kapanış
+
+- [ ] E-posta ve Google girişini taşı. Firebase parola özetleri dışa aktarılıp doğrulanabiliyor; kimse parola yenilemesin
+- [ ] Firestore'u salt okunur yap, birkaç hafta sonra kapat
+- [ ] Yedek sunucuda 1.000 kullanıcılık yük testi → **reklam bundan sonra**
+
+## Yerelde çalıştırma
+
+```
+docker compose -f docker/compose.yml up -d --build
+```
+
+http://localhost:4100 açılır. `docker compose -f docker/compose.yml down` durdurur.
+
+`.env` **canlı** Firestore'a bağlıdır: sayfada yaptığın değişiklik canlıya yazılır, `/api/cron/*` uçları çağrılmaz.
+
+`nuxt.config.ts` → `runtimeConfig`'e yeni anahtar eklenirse `docker/start.mjs` listesine de eklenir.

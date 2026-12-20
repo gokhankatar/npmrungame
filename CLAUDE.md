@@ -4,11 +4,12 @@ Bu dosya her oturumun başında okunur. Proje sahibi: Gökhan (Mac ve Windows ma
 
 ## "claude.md oku, hadi başlayalım" denirse
 
-Sıradaki iş **Türkçe altyazı uygulaması**. Doğrudan şunu yap:
+Sıradaki iş **altyapı taşıması** (Vercel + Firebase → kendi sunucumuz, NestJS + Prisma + PostgreSQL). Doğrudan şunu yap:
 
-1. [`docs/turkce-altyazi-mimari.md`](docs/turkce-altyazi-mimari.md) dosyasını baştan sona oku; özellikle **"Windows'ta buradan başla"** bölümünü.
-2. O bölümdeki ön kontrolleri yap (kurulu araçlar, `git pull`).
-3. Gökhan'a deneme için hangi 3 oyunu kullanacağını sor (tek soru), sonra **Aşama 0**'a başla.
+1. [`docs/altyapi-tasima-plani.md`](docs/altyapi-tasima-plani.md) dosyasını baştan sona oku.
+2. İşaretlenmemiş ilk maddeden devam et; biten maddeyi orada işaretle.
+
+Türkçe altyazı uygulaması ([`docs/turkce-altyazi-mimari.md`](docs/turkce-altyazi-mimari.md)) taşıma bitince.
 
 Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 
@@ -45,13 +46,15 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json`
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.server.json` (sunucuda eski 45 hata var; sadece dokunduğun dosyalara bak)
 - Connector: `cd connector && npm install && npm start`
+- Docker: `docker compose -f docker/compose.yml up -d --build` → http://localhost:4100 (canlı Firestore'a bağlı)
 
 ## Dokümanlar
 
 | Dosya | İçerik |
 |---|---|
 | [`docs/TODO.md`](docs/TODO.md) | Yapılacaklar |
-| [`docs/turkce-altyazi-mimari.md`](docs/turkce-altyazi-mimari.md) | Türkçe altyazı uygulaması — sıradaki iş |
+| [`docs/altyapi-tasima-plani.md`](docs/altyapi-tasima-plani.md) | Altyapı taşıması — sıradaki iş |
+| [`docs/turkce-altyazi-mimari.md`](docs/turkce-altyazi-mimari.md) | Türkçe altyazı uygulaması — taşımadan sonra |
 | [`docs/otomatik-oyun-takibi.md`](docs/otomatik-oyun-takibi.md) | Listelerin otomatik dolması (canlı) |
 | [`docs/discover-cron.md`](docs/discover-cron.md) | Keşfet cron'u |
 | [`docs/quiz.md`](docs/quiz.md) | Oyun quizleri |

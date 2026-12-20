@@ -1,6 +1,10 @@
 # TODO
 
-## 1. Türkçe altyazı uygulaması (İLK İŞ — Windows makinede)
+## 0. Altyapı taşıması (İLK İŞ)
+
+Plan ve ilerleme: [`docs/altyapi-tasima-plani.md`](./altyapi-tasima-plani.md)
+
+## 1. Türkçe altyazı uygulaması (taşımadan sonra — Windows makinede)
 
 Oyunun İngilizce altyazısını ekrandan okuyup oyunun üstünde Türkçe gösteren masaüstü modülü (Connector içinde). Mimari: [`docs/turkce-altyazi-mimari.md`](./turkce-altyazi-mimari.md)
 

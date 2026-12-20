@@ -1,0 +1,63 @@
+# Sunucudaki kurulum (docs/altyapi-tasima-plani.md). Sunucuda derleme yapılmaz, hazır imaj kullanılır.
+#   Sunucuda /opt/npmrungame içinde: compose.yml (bu dosya), Caddyfile, .env (SITE_HOST=adres),
+#   app.env (gizli; sahibi uid 1000, izin 0400)
+#   docker compose up -d
+# Dışarıya yalnızca Caddy açık (80/443); web ve redis'in portu yok.
+name: npmrungame
+
+services:
+  web:
+    image: npmrungame-web:${WEB_TAG:-latest}
+    pull_policy: never
+    environment:
+      REDIS_URL: redis://redis:6379
+    secrets:
+      - app_env
+    depends_on:
+      redis:
+        condition: service_healthy
+    # Node tek çekirdek kullanır; 4 çekirdekte 3 kopya, kalanı redis + caddy + sistem
+    deploy:
+      replicas: 3
+    mem_limit: 1500m
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    mem_limit: 1g
+    restart: unless-stopped
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      SITE_HOST: ${SITE_HOST:?SITE_HOST gerekli}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    mem_limit: 512m
+    restart: unless-stopped
+
+secrets:
+  app_env:
+    file: ./app.env
+
+volumes:
+  redis_data:
+  caddy_data:
+  caddy_config:

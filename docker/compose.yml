@@ -1,0 +1,46 @@
+# Siteyi bilgisayarda Docker ile çalıştırma (docs/altyapi-tasima-plani.md)
+#   docker compose -f docker/compose.yml up -d --build   → http://localhost:4100
+#   docker compose -f docker/compose.yml down            → durdurur (Redis verisi kalır)
+# DİKKAT: .env CANLI Firestore'a bağlı; /api/cron/* uçlarını burada çağırma.
+#
+# Anahtarlar bilerek `env_file` ile verilmez: Compose, değerdeki `$` işaretini değişken sanıp bozar.
+# Dosya olarak bağlanır, docker/start.mjs okur (böylece `docker inspect` çıktısında da görünmez).
+name: npmrungame
+
+services:
+  web:
+    build:
+      context: ..
+      secrets:
+        - app_env
+    image: npmrungame-web
+    environment:
+      REDIS_URL: redis://redis:6379
+    secrets:
+      - app_env
+    ports:
+      - "127.0.0.1:4100:3000"
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # Dışarıya port açılmaz, yalnızca web erişir (6379'u başka projeler kullanıyor)
+    volumes:
+      - redis_data:/data
+    command: ["redis-server", "--appendonly", "yes"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+secrets:
+  app_env:
+    file: ../.env
+
+volumes:
+  redis_data:

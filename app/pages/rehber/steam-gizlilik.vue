@@ -368,12 +368,13 @@ const checklist = [
   margin: 1rem 0 0;
   padding: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0.75rem;
 }
 
 .guide__step {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   gap: 0.85rem;
   padding: 1rem 1.05rem;
   border-radius: 0.95rem;
@@ -415,6 +416,7 @@ const checklist = [
   font-size: 0.86rem;
   font-weight: 750;
   text-decoration: none;
+  overflow-wrap: anywhere;
 }
 
 .guide__check-grid {

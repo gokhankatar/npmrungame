@@ -26,10 +26,14 @@ type RedisLike = {
 let redisClient: RedisLike | null | undefined;
 let redisInitFailed = false;
 let redisFailStreak = 0;
+/** Kopunca bu kadar sonra yeniden denenir (uzun yaşayan sunucuda önbellek kalıcı kapanmasın) */
+const REDIS_RETRY_MS = 30_000;
+let redisRetryAt = 0;
 
 function disableRedis(reason: unknown) {
   if (redisInitFailed) return;
   redisInitFailed = true;
+  redisRetryAt = Date.now() + REDIS_RETRY_MS;
   const msg =
     reason instanceof Error ? reason.message : String(reason || "unknown");
   console.warn("[cache] redis disabled → memory only:", msg);
@@ -43,7 +47,12 @@ function disableRedis(reason: unknown) {
 }
 
 async function getRedis(): Promise<RedisLike | null> {
-  if (redisInitFailed) return null;
+  if (redisInitFailed) {
+    if (Date.now() < redisRetryAt) return null;
+    redisInitFailed = false;
+    redisClient = undefined;
+    redisFailStreak = 0;
+  }
   if (redisClient !== undefined) return redisClient;
 
   const url = String(process.env.REDIS_URL || "").trim();

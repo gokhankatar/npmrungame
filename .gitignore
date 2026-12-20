@@ -27,3 +27,6 @@ logs
 # Connector (Electron)
 connector/dist
 connector/bin
+
+# Kişisel kayıtlar (fatura, sözleşme, ekran görüntüsü)
+docs/screenshots/

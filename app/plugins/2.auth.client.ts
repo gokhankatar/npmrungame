@@ -3,6 +3,7 @@ import { doc, getDoc } from "firebase/firestore";
 import { isPlayerBanned } from "~/composables/admin/purgePlayerAccount";
 import store from "~/store/store";
 import { isAbortError } from "~/utils/isAbortError";
+import { loadProfile } from "~/utils/profileLoader";
 
 export default defineNuxtPlugin(() => {
   if (!import.meta.client) return;
@@ -25,58 +26,44 @@ export default defineNuxtPlugin(() => {
       started = true;
 
       onAuthStateChanged($auth, async (user) => {
-        if (user) {
-          try {
-            if ($firestore) {
-              const banned = await isPlayerBanned(
-                $firestore,
-                user.uid,
-                user.email
-              );
-              if (banned) {
-                await signOut($auth);
-                _store.clearUser();
-                markReady(null);
-                return;
-              }
-
-              const userDocRef = doc($firestore, "registered_users", user.uid);
-              const userDoc = await getDoc(userDocRef);
-
-              let userData: Record<string, unknown> = {
-                uid: user.uid,
-                email: user.email,
-                emailVerified: user.emailVerified,
-              };
-
-              if (userDoc.exists()) {
-                userData = { ...userData, ...userDoc.data() };
-              }
-
-              _store.setUser(userData);
-            } else {
-              _store.setUser({
-                uid: user.uid,
-                email: user.email,
-                emailVerified: user.emailVerified,
-              });
-            }
-          } catch (error) {
-            // Firestore stream abort (HMR / navigasyon / adblock) — gürültü değil
-            if (!isAbortError(error)) {
-              console.error("Error fetching user data:", error);
-            }
-            _store.setUser({
-              uid: user.uid,
-              email: user.email,
-              emailVerified: user.emailVerified,
-            });
-          }
-          markReady(user.uid);
-        } else {
+        if (!user) {
           _store.clearUser();
           markReady(null);
+          return;
         }
+
+        const basic = {
+          uid: user.uid,
+          email: user.email,
+          emailVerified: user.emailVerified,
+        };
+        if (!$firestore) {
+          _store.setUser(basic);
+          markReady(user.uid);
+          return;
+        }
+
+        const { status } = await loadProfile({
+          basic,
+          read: async () => {
+            if (await isPlayerBanned($firestore, user.uid, user.email)) return "banned";
+            const snap = await getDoc(doc($firestore, "registered_users", user.uid));
+            return snap.exists() ? { ...basic, ...snap.data() } : basic;
+          },
+          current: () => _store.user as Record<string, unknown> | null,
+          stillSignedIn: () => $auth.currentUser?.uid === user.uid,
+          apply: (u) => _store.setUser(u),
+          onBanned: async () => {
+            await signOut($auth);
+            _store.clearUser();
+            markReady(null);
+          },
+          onError: (error) => {
+            // Firestore stream abort (HMR / navigasyon / adblock) — gürültü değil
+            if (!isAbortError(error)) console.error("Error fetching user data:", error);
+          },
+        });
+        if (status === "ok" || status === "fallback") markReady(user.uid);
       });
     } catch (error) {
       console.error("Auth plugin error:", error);
