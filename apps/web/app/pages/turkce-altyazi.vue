@@ -410,10 +410,15 @@ const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
   gap: 0.5rem;
   padding: 0.8rem 1.25rem;
   border-radius: 0.85rem;
-  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
-  color: color-mix(in srgb, #04150e var(--gk), #fff);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
   font-weight: 800;
   text-decoration: none;
+  transition: background 0.15s;
+}
+.sub__btn:hover {
+  background: color-mix(in srgb, var(--accent) 26%, transparent);
 }
 @keyframes sub-dot {
   0% {

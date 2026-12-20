@@ -11,6 +11,7 @@
     "dev": "npm run dev -w @npmrungame/web",
     "build": "npm run build -w @npmrungame/web",
     "announce": "node scripts/add-release-note.mjs",
+    "posta:masaustu": "node --env-file=.env scripts/posta/masaustu.mts",
     "pwa:icons": "powershell -ExecutionPolicy Bypass -File scripts/gen-brand-assets.ps1"
   }
 }

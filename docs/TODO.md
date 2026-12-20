@@ -53,6 +53,7 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
+- [ ] Masaüstü 1.0.0 yayınlanınca duyuru postası: `npm run posta:masaustu` (yalnız kendine), beğenince `-- --herkese` (`scripts/posta/masaustu.mts`)
 - [ ] 250 kayıtlı oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
 ## 7. Kod düzeni (bir ara)
