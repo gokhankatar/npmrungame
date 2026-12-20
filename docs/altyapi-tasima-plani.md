@@ -105,7 +105,7 @@ Kubernetes ve mikroservis yok. Büyüme sırası: sunucuyu büyüt → worker'ı
 - [x] NestJS: sağlık ucu, ortam değişkeni doğrulama, hata yakalama, istek sınırlama; BullMQ işçisi ayrı süreç
 - [x] Firebase giriş token'ını doğrulayan guard (kullanıcılar yeniden giriş yapmaz)
 - [x] Postgres + Prisma, ilk migration (yerelde)
-- [ ] Canlı sunucuda Postgres + api + worker
+- [x] Canlı sunucuda Postgres + api + worker (20 Aralık 2026). Dışarıya kapalı, Caddy'ye bağlı değil; veritabanı boş
 - [ ] Gece yedeği (şifreli, **başka bir firmada** ve Türkiye'de) + yedekten **geri yükleme denemesi**
 
 ## Aşama 3 — Veriyi ve API'leri parça parça taşı

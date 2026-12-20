@@ -436,7 +436,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 }
 
 .dash-home__spotlight {
-  margin-top: 1.25rem;
+  margin: 1.25rem 0 1.75rem;
 }
 
 .dash-platform-row {

@@ -1510,7 +1510,7 @@ onBeforeUnmount(() => {
         </span>
         <div class="phpc-card__head">
           <div class="phpc-card__title">
-            <span class="phpc-card__ico">
+            <span class="phpc-card__ico phpc-card__ico--steam">
               <v-icon icon="mdi-steam" size="18" />
             </span>
             <div>
@@ -2570,7 +2570,7 @@ onBeforeUnmount(() => {
   --bg-b: 27 40 56;
 }
 .phpc-card--epic {
-  --bg-a: 127 214 255;
+  --bg-a: 167 139 250;
   --bg-b: 124 58 237;
 }
 .phpc-card--xbox {
@@ -2685,11 +2685,11 @@ onBeforeUnmount(() => {
 }
 
 .phpc-card--steam {
-  border-color: color-mix(in srgb, var(--panel-accent, #69f0ae) 28%, transparent);
+  border-color: rgba(102, 192, 244, 0.35);
   background:
     radial-gradient(
       120% 90% at 0% 0%,
-      color-mix(in srgb, var(--panel-accent, #69f0ae) 14%, transparent),
+      rgba(42, 110, 160, 0.3),
       transparent 55%
     ),
     var(--panel-card, #0c1220);
@@ -2797,6 +2797,12 @@ onBeforeUnmount(() => {
   border: 1px solid var(--panel-icon-border, rgb(16 185 129 / 0.28));
 }
 
+.phpc-card__ico--steam {
+  background: rgba(102, 192, 244, 0.16);
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
+  border-color: rgba(102, 192, 244, 0.35);
+}
+
 .phpc-card__ico--psn {
   background: rgba(0, 112, 209, 0.18);
   color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
@@ -2878,7 +2884,7 @@ onBeforeUnmount(() => {
 }
 
 .phpc-card__big--steam {
-  color: var(--panel-accent, #69f0ae);
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .phpc-card__big--psn {
@@ -3267,7 +3273,7 @@ onBeforeUnmount(() => {
 }
 
 .phpc-total__part[data-plat="epic"] strong {
-  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 
 /* Compact toplam (en üstte) */
@@ -3355,32 +3361,32 @@ onBeforeUnmount(() => {
 
 /* Epic Games */
 .phpc-card--epic {
-  border-color: rgba(127, 214, 255, 0.32);
+  border-color: rgba(167, 139, 250, 0.32);
   background:
     radial-gradient(
       120% 90% at 0% 0%,
-      rgba(38, 187, 255, 0.16),
+      rgba(139, 92, 246, 0.16),
       transparent 55%
     ),
     var(--panel-card, #0c1220);
 }
 
 .phpc-card__ico--epic {
-  background: rgba(38, 187, 255, 0.16);
-  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
-  border-color: rgba(127, 214, 255, 0.35);
+  background: rgba(139, 92, 246, 0.16);
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
+  border-color: rgba(167, 139, 250, 0.35);
 }
 
 .phpc-card__av--epic-fb {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(38, 187, 255, 0.16);
-  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
+  background: rgba(139, 92, 246, 0.16);
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 
 .phpc-card__big--epic {
-  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 
 /* Nintendo */

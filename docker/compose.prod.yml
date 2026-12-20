@@ -2,7 +2,9 @@
 #   Sunucuda /opt/npmrungame içinde: compose.yml (bu dosya), Caddyfile, .env (SITE_HOST=adres),
 #   app.env (gizli; sahibi uid 1000, izin 0400)
 #   docker compose up -d
-# Dışarıya yalnızca Caddy açık (80/443); web ve redis'in portu yok.
+#   data.env (gizli; root, 0600): POSTGRES_PASSWORD ve DATABASE_URL. Sunucuda üretildi, başka yerde yok.
+#   Şema güncelleme: docker compose run --rm migrate   (api imajından ÖNCE)
+# Dışarıya yalnızca Caddy açık (80/443); diğerlerinin portu yok. api henüz Caddy'ye bağlı değil.
 name: npmrungame
 
 services:
@@ -53,11 +55,84 @@ services:
     mem_limit: 512m
     restart: unless-stopped
 
+  # ---- Yeni altyapı (Aşama 2). Site henüz bunlara bağlı değil.
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: npmrungame
+      POSTGRES_DB: npmrungame
+      # Sıralama işletim sistemine bağlı olmasın (güncellemede index bozulur); Türkçe sıralama sorguda COLLATE ile
+      POSTGRES_INITDB_ARGS: --data-checksums --locale-provider=builtin --builtin-locale=C.UTF-8 --auth-host=scram-sha-256
+    env_file: [./data.env]
+    command: ["postgres", "-c", "shared_buffers=384MB", "-c", "effective_cache_size=2GB", "-c", "random_page_cost=1.1"]
+    networks: [data]
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U npmrungame -d npmrungame"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 20s
+    shm_size: 256m
+    mem_limit: 1500m
+    stop_grace_period: 60s
+    restart: unless-stopped
+
+  # Yalnızca elle çalışır (`up` başlatmaz)
+  migrate:
+    image: npmrungame-migrate:${API_TAG:-latest}
+    pull_policy: never
+    profiles: [tools]
+    env_file: [./data.env]
+    networks: [data]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    image: npmrungame-api:${API_TAG:-latest}
+    pull_policy: never
+    environment: &api_env
+      # Sitenin önbelleği 0 numarada; kuyruklar 1'de
+      REDIS_URL: redis://redis:6379/1
+      FIREBASE_PROJECT_ID: npmrungame-cc969
+    env_file: [./data.env]
+    networks: [default, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      start_period: 20s
+    mem_limit: 512m
+    restart: unless-stopped
+
+  worker:
+    image: npmrungame-api:${API_TAG:-latest}
+    pull_policy: never
+    command: ["node", "dist/worker.js"]
+    environment: *api_env
+    env_file: [./data.env]
+    networks: [default, data]
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    mem_limit: 768m
+    restart: unless-stopped
+
+# Veritabanı ayrı ve internete kapalı ağda; site ve Caddy ona ulaşamaz
+networks:
+  data:
+    internal: true
+
 secrets:
   app_env:
     file: ./app.env
 
 volumes:
+  postgres_data:
   redis_data:
   caddy_data:
   caddy_config:
