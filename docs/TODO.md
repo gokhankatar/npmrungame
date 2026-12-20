@@ -27,8 +27,8 @@ Dış servislerden gelen oyun verisi kendi PostgreSQL'imize yazılır, sonraki h
 
 Mesajlar'dan arkadaşla arama, kamera ve ekran paylaşımı; site + masaüstü. WebRTC, sinyalleşme mevcut `/ws` üzerinden. Plan ve maliyet: [`docs/goruntulu-gorusme-plani.md`](./goruntulu-gorusme-plani.md)
 
-- [x] Karar: sesli + görüntülü + ekran paylaşımı birlikte; rozet seviyesi en az 10; ayda 3 oturum (sonra jetonla ek oturum)
-- [ ] Aşama 0: sunucu trafik kotası, TURN kararı (Cloudflare / coturn), KVKK metni, kalan açık sorular
+- [x] Karar: sesli + görüntülü + ekran paylaşımı birlikte; rozet seviyesi en az 10 (yalnız arayan); ayda 3 oturum, seviye 15'te 5; oturum en fazla 2 saat; birebir (grup sonra); ileride jetonla ek oturum
+- [ ] Aşama 0: sunucu trafik kotası, TURN kararı (Cloudflare / coturn), KVKK metni
 - [ ] Aşama 1-3: birebir sesli → görüntü + ekran paylaşımı → rahatlık; Aşama 4 (grup) gerekirse
 
 ## 2. Otomatik oyun takibi — devamı

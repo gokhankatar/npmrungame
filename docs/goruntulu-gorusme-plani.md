@@ -7,7 +7,11 @@ Mesajlar'dan arkadaşla sesli ya da görüntülü konuşmak ve ekran paylaşmak.
 - İlk sürümde **sesli + görüntülü + ekran paylaşımı** birlikte gelir
 - Kullanmak için rozet seviyesi **en az 10** (kodda `CALL_MIN_LEVEL`, `apps/web/app/utils/badges/badges.ts`'te `SUBTITLE_MIN_LEVEL`'in yanına)
 - **Oturum:** bir görüşme = bir oturum; içinde ses, kamera ve ekran paylaşımı serbestçe açılıp kapanır. Seviye 10'da **ayda 3 oturum**
+- **Seviye 15'te ayda 5 oturum** (kodda `CALL_SESSIONS = [{ level: 10, perMonth: 3 }, { level: 15, perMonth: 5 }]`)
+- Seviye şartı ve hak yalnız **arayan** için; aranan kişinin seviyesi aranmaz, hakkı düşmez
+- Bir oturum en fazla **2 saat**; süre dolunca görüşme biter, devam etmek isteyen yeni oturum başlatır (yeni hak harcar). Son 5 dakikada uyarı
 - İleride jetonla ek oturum alınabilir (ücretli jetonlar işiyle birlikte, şimdi değil)
+- Grup görüşmesi ilk sürümde yok, birebir; gerekirse Aşama 4
 
 ## Kısa cevap
 
@@ -44,7 +48,7 @@ Mesajlar'dan arkadaşla sesli ya da görüntülü konuşmak ve ekran paylaşmak.
 ### Oturum hakkı
 - Tablo `call_sessions` (id, arayan, aranan, başlangıç, bitiş, kamera/ekran kullanıldı mı). Hem sayaç hem geçmiş buradan
 - Hak, **arama kabul edildiğinde** düşer; cevapsız, reddedilen ya da 30 saniyeden kısa kopan görüşme sayılmaz
-- Ay, Türkiye saatiyle ayın 1'inde sıfırlanır. Kalan hak = 3 + jetonla alınan − bu ay kullanılan. Jeton için ileride `call_credits` (kullanıcı, adet, kaynak)
+- Ay, Türkiye saatiyle ayın 1'inde sıfırlanır. Kalan hak = seviyeye göre aylık hak (10: 3, 15: 5) + jetonla alınan − bu ay kullanılan. Jeton için ileride `call_credits` (kullanıcı, adet, kaynak)
 - Kontrol sunucuda yapılır (`call:invite` geldiğinde seviye ve hak); düğmenin kilitli görünmesi yalnız kolaylık
 - Seviye sonradan düşerse (rozet geri alınırsa) yeni arama başlatamaz, süren görüşme kesilmez
 
@@ -80,11 +84,8 @@ Mesajlar'dan arkadaşla sesli ya da görüntülü konuşmak ve ekran paylaşmak.
 - Kamera / mikrofon izni ilk aramada istenir; reddedilirse açık bir yönlendirme gösterilir
 - IP adresi: P2P'de iki taraf birbirinin IP'sini görebilir. İsteyene "her zaman aktarma sunucusundan geç" ayarı (`iceTransportPolicy: "relay"`) — gizlilik sayfasına yazılmalı
 
-## Açık sorular (Gökhan)
-- Aranan kişinin de seviye 10 olması şart mı? (Öneri: hayır, yalnız arayan; hak da arayandan düşer. Yoksa arayacak kimse bulunamaz)
-- Bir oturumun süre sınırı olsun mu? (Öneri: 2 saat, sonra "devam etmek yeni oturum harcar")
-- Seviye 10'un üstünde daha fazla hak olsun mu? (Ör. 15'te ayda 5)
-- Grup görüşmesi gerçekten lazım mı, yoksa birebir yeterli mi?
+## Açık sorular
+- Kalmadı. Aşama 0'daki ölçümler (sunucu trafik kotası, TURN kararı) başlarken yapılır
 
 ## Kaynaklar
 - [Cloudflare Realtime fiyatlandırma](https://developers.cloudflare.com/realtime/pricing/) · [TURN SSS](https://developers.cloudflare.com/realtime/turn/faq/)
