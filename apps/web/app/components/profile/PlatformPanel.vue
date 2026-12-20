@@ -52,14 +52,36 @@ const stats = computed(() => {
     ...(d.full ? [{ v: nf(d.full), l: tt("platin") }] : []),
   ];
 });
-const achText = (g: PlayerPlatformGame) => (g.total ? `${nf(g.got)}/${nf(g.total)} ${achWord.value}` : g.got ? `${nf(g.got)} ${achWord.value}` : "");
-const achPct = (g: PlayerPlatformGame) => (g.total ? Math.min(100, Math.round((g.got / g.total) * 100)) : null);
-const hasAch = computed(() => !!data.value?.list?.some((g) => g.got));
+const achPct = (g: PlayerPlatformGame) => (g.pct != null && g.pct > 0 ? g.pct : g.total ? Math.min(100, Math.round((g.got / g.total) * 100)) : null);
+const achText = (g: PlayerPlatformGame) => {
+  // Microsoft bazen açılan sayıyı 0 veriyor: o zaman yalnızca yüzde yazılır
+  if (!g.got && g.pct) return `%${g.pct} ${tt("tamamlandı")}`;
+  if (g.total) return `${nf(g.got)}/${nf(g.total)} ${achWord.value}${g.pct ? ` · %${g.pct}` : ""}`;
+  return g.got ? `${nf(g.got)} ${achWord.value}${g.pct ? ` · %${g.pct}` : ""}` : "";
+};
+/** Süre sırasında hikâye ilerlemesi (yoksa başarım), Başarım sırasında başarım ilerlemesi */
+type Bar = { pct: number; kind: "story" | "ach" };
+const barOf = (g: PlayerPlatformGame): Bar | null => {
+  const ach = achPct(g);
+  if (sort.value === "ach") return ach != null ? { pct: ach, kind: "ach" } : null;
+  if (g.story) return { pct: g.story.pct, kind: "story" };
+  return ach != null ? { pct: ach, kind: "ach" } : null;
+};
+const lineOf = (g: PlayerPlatformGame) => {
+  const ach = achText(g) + (g.full ? ` ${tt("· tamamı alındı")}` : "");
+  if (sort.value === "time" && g.story) {
+    const story = tt(`Ana hikâye ~{0}`, [hoursLong(g.story.mainH, isEnglish())]);
+    return ach ? `${story} · ${ach}` : story;
+  }
+  return ach;
+};
+const achScore = (g: PlayerPlatformGame) => g.got || ((g.pct || 0) * (g.total || 1)) / 100;
+const hasAch = computed(() => !!data.value?.list?.some((g) => g.got || g.pct));
 const rows = computed(() => {
   const all = data.value?.list || data.value?.top || [];
   const q = find.value.trim().toLocaleLowerCase("tr");
   const hit = all.filter((g) => !q || g.name.toLocaleLowerCase("tr").includes(q));
-  return sort.value === "time" ? hit : [...hit].sort((a, b) => b.got - a.got || b.minutes - a.minutes);
+  return sort.value === "time" ? hit : [...hit].sort((a, b) => (achPct(b) ?? -1) - (achPct(a) ?? -1) || achScore(b) - achScore(a) || b.minutes - a.minutes);
 });
 watch([find, sort], () => (shown.value = PAGE));
 const onBroken = (src: string | null) => src && (broken.value = new Set([...broken.value, src]));
@@ -95,10 +117,13 @@ const onBroken = (src: string | null) => src && (broken.value = new Set([...brok
           <span v-else class="ppl__ph" aria-hidden="true"><v-icon icon="mdi-gamepad-variant-outline" size="20" /></span>
           <div>
             <b>{{ g.name }}</b>
-            <small v-if="achText(g)">{{ achText(g) }}<template v-if="g.full"> {{ tt("· tamamı alındı") }}</template></small>
-            <i v-if="achPct(g) != null" aria-hidden="true"><u :style="{ width: `${achPct(g)}%` }" /></i>
+            <small v-if="lineOf(g)">{{ lineOf(g) }}</small>
+            <span v-if="barOf(g)" class="ppl__prog" :data-kind="barOf(g)!.kind" :class="{ 'ppl__prog--full': barOf(g)!.pct >= 100 }">
+              <i aria-hidden="true"><u :style="{ width: `${barOf(g)!.pct}%` }" /></i>
+              <span>%{{ barOf(g)!.pct }}</span>
+            </span>
           </div>
-          <em v-if="g.minutes">{{ hoursLong(g.minutes / 60, isEnglish()) }}</em>
+          <em v-if="g.minutes" class="ppl__time"><v-icon icon="mdi-clock-outline" size="14" aria-hidden="true" />{{ hoursLong(g.minutes / 60, isEnglish()) }}</em>
         </li>
       </ul>
       <p v-if="!rows.length" class="ppl__hint">{{ tt("Bu isimde oyun yok.") }}</p>
@@ -120,6 +145,7 @@ const onBroken = (src: string | null) => src && (broken.value = new Set([...brok
 .ppl__bar div { display: flex; padding: 0.2rem; border-radius: 0.65rem; background: rgb(148 163 184 / 0.12); }
 .ppl__bar button { min-height: 2.1rem; padding: 0 0.85rem; border-radius: 0.5rem; color: color-mix(in oklab, #c2cbd8 var(--tn), #0f172a); font-size: 0.84rem; font-weight: 700; }
 .ppl__bar button[aria-pressed="true"] { background: var(--c); color: #06101a; }
+.ppl em.ppl__time { display: inline-flex; flex: none; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 99px; border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); background: color-mix(in srgb, var(--c) 14%, transparent); color: color-mix(in oklab, var(--c) var(--ck, 100%), #0f172a); font-size: 0.8rem; font-style: normal; font-weight: 800; white-space: nowrap; }
 .ppl ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 1.5rem; margin: 0; padding: 0; list-style: none; }
 .ppl li { display: flex; align-items: center; gap: 0.8rem; min-height: 4rem; padding: 0.5rem 0; border-bottom: 1px solid rgb(148 163 184 / 0.14); }
 .ppl li img, .ppl__ph { flex: none; width: 5rem; height: 2.75rem; border-radius: 0.45rem; object-fit: cover; }
@@ -129,6 +155,12 @@ const onBroken = (src: string | null) => src && (broken.value = new Set([...brok
 .ppl small { color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220); font-size: 0.78rem; }
 .ppl li div > i { display: block; overflow: hidden; height: 4px; margin-top: 0.25rem; border-radius: 9px; background: rgb(148 163 184 / 0.2); }
 .ppl u { display: block; height: 100%; border-radius: inherit; background: var(--c); }
+.ppl__prog { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
+.ppl__prog i { flex: 1; display: block; overflow: hidden; height: 5px; border-radius: 9px; background: rgb(148 163 184 / 0.2); }
+.ppl__prog > span { flex: none; min-width: 2.6rem; color: var(--c); font-size: 0.74rem; font-weight: 800; font-variant-numeric: tabular-nums; text-align: right; }
+.ppl__prog[data-kind="story"] u { background: linear-gradient(90deg, color-mix(in srgb, var(--c) 70%, #fff 0%), var(--c)); opacity: 0.85; }
+.ppl__prog--full u { background: #22c55e !important; opacity: 1 !important; }
+.ppl__prog--full > span { color: #22c55e; }
 .ppl em { color: var(--c); font-size: 0.88rem; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ppl__hint { margin: 0; color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220); font-size: 0.86rem; }
 .ppl__next { justify-self: center; min-height: 2.5rem; padding: 0 1.2rem; border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); border-radius: 99px; color: var(--c); font-size: 0.84rem; font-weight: 700; }

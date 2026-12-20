@@ -79,9 +79,27 @@ async function onDecline(fromUid: string, notifId: string) {
   await declineFriend(fromUid);
 }
 
+/**
+ * Zil açılınca görülen bildirimler okundu sayılır (rozet sıfırlanır). Menü açıkken listede kalırlar,
+ * kapanınca zilden düşer. Yanıt bekleyen arkadaşlık istekleri yanıtlanana kadar okunmamış kalır.
+ */
+const seenNow = ref(new Set<string>());
+function markSeenOnOpen() {
+  const fresh = notifications.value.filter((n) => !n.read && !canRespond(n));
+  if (!fresh.length) return;
+  seenNow.value = new Set([...seenNow.value, ...fresh.map((n) => n.id)]);
+  for (const n of fresh) void markRead(n.id);
+}
+watch(open, (v) => {
+  if (!v) seenNow.value = new Set();
+});
+
 async function onOpenToggle() {
   open.value = !open.value;
-  if (open.value) await refresh();
+  if (!open.value) return;
+  markSeenOnOpen();
+  await refresh();
+  if (open.value) markSeenOnOpen();
 }
 
 /** Zilde yalnızca okunmamışlar; okununca zilden gider ama Bildirim merkezinde kalır */
@@ -119,7 +137,7 @@ function onLiveOpen(n: (typeof notifications.value)[number]) {
 }
 
 /** Zil listesi: yalnızca okunmamışlar */
-const bellItems = computed(() => notifications.value.filter((n) => !n.read));
+const bellItems = computed(() => notifications.value.filter((n) => !n.read || seenNow.value.has(n.id)));
 
 function canRespond(n: (typeof notifications.value)[number]) {
   if (n.type !== "friend_request" || n.resolved) return false;

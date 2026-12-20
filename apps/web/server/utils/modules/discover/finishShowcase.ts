@@ -6,12 +6,13 @@
 import { finishScore, type FinishCard, type FinishProgress } from "~/utils/social/finishProgress";
 import { cacheGet, cacheKeys, cacheSet, cached } from "../../infra/cache";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
+import { fetchChannelUploadTitles } from "../../integrations/youtube/youtubeApi";
 import { readGameList } from "../library/gameLists";
 import { gameAchievements, wideArtwork, type ArtGame } from "../library/playerPlatform";
 import { igdbQueued, nameToIgdb, normName } from "../library/timeToBeat";
 import { buildDiscoverHome } from "./discoverHome";
 
-const KEY = "discover:finishes:v2";
+const KEY = "discover:finishes:v4";
 const FRESH_MS = 3600_000;
 const KEEP_SEC = 7 * 24 * 3600;
 const SHOWN = 9;
@@ -66,6 +67,51 @@ function pickVideo(list: Game["videos"]) {
   return (by(/gameplay/i) || by(/launch|release/i) || by(/trailer/i) || ok[0])?.video_id || null;
 }
 
+/**
+ * Oyuncunun YouTube kanalı bağlıysa o oyunun kendi videosu: son yüklemelerde başlığında oyunun adı geçen,
+ * "1. bölüm / part 1" olan önce. Son 150 yüklemenin başlıkları 6 saat önbellekte (kanal başına ~3 kota birimi).
+ */
+const ROMAN: Record<string, string> = { ii: "2", iii: "3", iv: "4", v: "5", vi: "6", vii: "7", viii: "8", ix: "9", x: "10" };
+const arabic = (s: string) => s.split(" ").map((w) => ROMAN[w] || w).join(" ");
+/** Oyun adının başlıkta geçebilecek biçimleri: "grand theft auto vi" → "grand theft auto 6", "gta 6", "gta vi" */
+function nameForms(game: string): string[] {
+  const base = normName(game);
+  const forms = new Set([base, arabic(base)]);
+  const words = arabic(base).split(" ");
+  const num = /^\d+$/.test(words.at(-1) || "") ? words.at(-1)! : "";
+  const head = (num ? words.slice(0, -1) : words).filter((w) => !["of", "the", "and", "a", "s"].includes(w));
+  // Baş harf kısaltması yalnızca 3+ kelimelik adlarda (GTA, RDR…): kısa adlarda yanlış eşleşir
+  if (head.length >= 3) {
+    const acr = head.map((w) => w[0]).join("");
+    forms.add(num ? `${acr} ${num}` : acr);
+  }
+  return [...forms].filter((f) => f.length >= 3);
+}
+
+async function ownVideos(rows: Row[], channels: Map<string, string>): Promise<Map<string, string>> {
+  const apiKey = String(useRuntimeConfig().youtube_api_key || "").trim();
+  const out = new Map<string, string>();
+  if (!apiKey) return out;
+  const first = /(?:\b(?:part|bölüm|bolum|episode|ep)\.?\s*0?1\b|#0?1\b|\b1\.\s*bölüm)/i;
+  for (const uid of new Set(rows.map((r) => r.uid))) {
+    const channelId = channels.get(uid);
+    if (!channelId) continue;
+    const vids = (await fetchChannelUploadTitles(apiKey, channelId).catch(() => [])).filter((v) => !/#shorts?\b/i.test(v.title));
+    if (!vids.length) continue;
+    for (const r of rows.filter((x) => x.uid === uid)) {
+      const forms = nameForms(r.game);
+      if (!forms.length) continue;
+      const hits = vids.filter((v) => {
+        const t = ` ${arabic(normName(v.title))} `;
+        return forms.some((f) => t.includes(` ${f} `));
+      });
+      const best = hits.find((v) => first.test(v.title)) || hits.sort((a, b) => Date.parse(a.publishedAt || "") - Date.parse(b.publishedAt || ""))[0];
+      if (best) out.set(r.id, best.id);
+    }
+  }
+  return out;
+}
+
 async function details(rows: Row[]): Promise<Map<string, Game>> {
   const ids = await nameToIgdb(rows.map((r) => r.game));
   if (!ids.size) return new Map();
@@ -87,7 +133,11 @@ async function build(): Promise<Stored> {
   };
   await Promise.all(Array.from({ length: AT_ONCE }, work));
   const top = pick(rows);
-  const info = await details(top).catch(() => new Map<string, Game>());
+  const channels = new Map(home.players.flatMap((p) => (p.youtubeChannelId ? [[p.uid, p.youtubeChannelId] as const] : [])));
+  const [info, own] = await Promise.all([
+    details(top).catch(() => new Map<string, Game>()),
+    ownVideos(top, channels).catch(() => new Map<string, string>()),
+  ]);
   const cards = top.map(({ cover, ...r }): FinishCard => {
     const g = info.get(normName(r.game));
     const shots = (g?.screenshots || []).flatMap((s) => igdbImageUrl(s.image_id, "1080p") || []).slice(0, 5);
@@ -98,7 +148,8 @@ async function build(): Promise<Stored> {
       genres: (g?.genres || []).slice(0, 2),
       art: (g && igdbImageUrl(wideArtwork(g), "1080p")) || shots[0] || cover,
       shots,
-      video: pickVideo(g?.videos),
+      video: own.get(r.id) || pickVideo(g?.videos),
+      ...(own.has(r.id) ? { ownVideo: true } : {}),
     };
   });
   const out = { at: Date.now(), cards };

@@ -101,6 +101,7 @@ onBeforeUnmount(() => {
       <div class="dfp__stage">
         <img v-if="shot || poster" :src="igdbSize(shot || poster, '720p')" alt="" referrerpolicy="no-referrer" />
         <iframe v-if="card.video && !shot && shown" :src="player" :title="tt(`{0} önizlemesi`, [card.game])" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin" />
+        <span v-if="card.ownVideo && !shot" class="dfp__own"><v-icon icon="mdi-youtube" size="15" aria-hidden="true" /> {{ tt(`{0} kanalından`, [card.player]) }}</span>
       </div>
       <div v-if="card.shots.length" class="dfp__strip">
         <button v-if="card.video" type="button" :aria-pressed="!shot" :aria-label="tt('Video')" @click="shot = null">
@@ -137,6 +138,27 @@ onBeforeUnmount(() => {
 .dfp-back.on { opacity: 1; }
 .dfp { position: fixed; z-index: 2401; width: min(30rem, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow: hidden auto; border: 1px solid rgb(255 255 255 / 0.14); border-radius: 1.25rem; background: #0c121d; box-shadow: 0 30px 80px rgb(0 0 0 / 0.65); color: #eef3fa; opacity: 0; transform: translate(var(--fx, 0), var(--fy, 0)) scale(var(--fs, 0.8)); transition: opacity 0.2s ease, transform 0.26s cubic-bezier(0.16, 1, 0.3, 1); }
 .dfp.on { opacity: 1; transform: none; transition-duration: 0.25s, 0.5s; }
+.dfp__own {
+  position: absolute;
+  top: 0.6rem;
+  left: 0.6rem;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  max-width: calc(100% - 4.5rem);
+  padding: 0.2rem 0.6rem 0.2rem 0.45rem;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.72);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 750;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  pointer-events: none;
+}
+.dfp__own .v-icon { color: #ff4e45; }
 .dfp__stage { position: relative; aspect-ratio: 16 / 9; background: #05080f; }
 .dfp__stage img, .dfp__stage iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: cover; }
 .dfp__strip { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.4rem; padding: 0.6rem 1.1rem 0; }

@@ -24,6 +24,8 @@ export type FinishCard = {
   shots: string[];
   /** YouTube kimliği: önce oynanış, yoksa tanıtım */
   video: string | null;
+  /** Video oyuncunun kendi YouTube kanalından */
+  ownVideo?: boolean;
 };
 /** Aynı görselin küçük boyu */
 export const igdbSize = (url: string, size: "1080p" | "720p" | "screenshot_med") => url.replace("/t_1080p/", `/t_${size}/`);

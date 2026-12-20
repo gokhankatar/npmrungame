@@ -3,6 +3,7 @@ import { toPng } from "html-to-image";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
@@ -134,6 +135,11 @@ const hoursCoverage = computed(() => {
   ).length;
   return { withHours, total: titles.value.length };
 });
+
+/** Üst kartın arka planı: en son oynanan oyun */
+const lastPlayed = computed(() =>
+  [...titles.value].sort((a, b) => Date.parse(b.lastPlayed || "") - Date.parse(a.lastPlayed || "") || 0)[0] || null
+);
 
 const bannerCover = computed(
   () => String(filtered.value[0]?.displayImage || "").trim() || gamerpic.value
@@ -494,8 +500,11 @@ watch(
 
 <template>
   <div class="xb-hub">
-    <PanelPageTitle :text="tx('panel.xbox.title')" />
-    <p class="xb-sub">{{ tx("panel.xbox.subtitle") }}</p>
+    <template v-if="!(linked && lastPlayed)">
+      <PanelPageTitle :text="tx('panel.xbox.title')" />
+      <p class="xb-sub">{{ tx("panel.xbox.subtitle") }}</p>
+    </template>
+    <h1 v-else class="sr-only">{{ tx("panel.xbox.title") }}</h1>
 
     <PanelEmptyState
       v-if="!linked"
@@ -508,7 +517,8 @@ watch(
     />
 
     <template v-else>
-      <header class="xb-hero">
+      <header class="xb-hero" :class="{ 'xb-hero--art k-dark': lastPlayed }">
+        <PlatformHeroArt :game="lastPlayed?.name" :fallback="lastPlayed?.displayImage" tint="#3cdb3c" logo="mdi-microsoft-xbox" fade />
         <div class="xb-hero__identity">
           <img
             v-if="gamerpic"
@@ -609,10 +619,14 @@ watch(
                   <v-icon icon="mdi-clock-outline" size="13" />
                   {{ formatHours(t.minutesPlayed) }}
                 </span>
-                <span v-if="t.lastPlayed" class="xb-chip xb-chip--played">
+                <span
+                  v-if="t.lastPlayed"
+                  class="xb-chip xb-chip--played"
+                  :title="`${tx('panel.xbox.lastPlayed')} ${formatDate(t.lastPlayed)}`"
+                >
                   <v-icon icon="mdi-calendar-clock" size="13" />
-                  {{ tx("panel.xbox.lastPlayed") }}
-                  {{ formatDate(t.lastPlayed) }}
+                  <span class="sr-only">{{ tx("panel.xbox.lastPlayed") }}</span>
+                  <span class="xb-chip__txt">{{ formatDate(t.lastPlayed) }}</span>
                 </span>
               </div>
               <div v-if="t.achievement" class="xb-card__ach">
@@ -650,6 +664,19 @@ watch(
 </template>
 
 <style scoped>
+/* Kart dar olsa da çipler taşmasın */
+.xb-card__chips {
+  min-width: 0;
+}
+.xb-card__chips .xb-chip {
+  max-width: 100%;
+  min-width: 0;
+}
+.xb-chip__txt {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .xb-hub {
   max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
@@ -712,6 +739,37 @@ watch(
     color-mix(in srgb, rgb(12 18 28 / 0.85) var(--dk), rgb(255 255 255 / 0.85));
 }
 
+/* Büyük banner: çerçevesiz, alt kenarı sayfaya karışır; bilgiler altta */
+.xb-hero--art {
+  position: relative;
+  overflow: hidden;
+  align-items: flex-end;
+  min-height: clamp(15rem, 30vw, 21rem);
+  margin-bottom: -0.5rem;
+  padding: 1.4rem 1.5rem 3.2rem;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: transparent;
+}
+.xb-hero--art .xb-hero__name {
+  font-size: clamp(1.5rem, 3vw, 2.1rem);
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.6);
+}
+.xb-hero--art .xb-hero__av {
+  width: 4.5rem;
+  height: 4.5rem;
+  box-shadow: 0 8px 28px rgb(0 0 0 / 0.55);
+}
+@media (max-width: 640px) {
+  .xb-hero--art {
+    min-height: 14rem;
+    padding: 1rem 1rem 1.8rem;
+  }
+}
+.xb-hero--art > :not(.pha) {
+  position: relative;
+  z-index: 1;
+}
 .xb-hero__identity {
   display: flex;
   align-items: center;

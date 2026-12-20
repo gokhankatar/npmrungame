@@ -32,6 +32,8 @@ export type LibraryRow = {
   got: number;
   total: number | null;
   allAch?: boolean;
+  /** Platformun verdiği tamamlanma yüzdesi (Xbox: başarı puanına göre) */
+  pct?: number | null;
   /** Son dönemde günde ortalama dakika */
   perDay?: number;
   /** Platformun verdiği kapak (Steam'de numaradan üretilir) */
@@ -170,6 +172,8 @@ export async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw
       // Microsoft toplamı sık sık 0 veriyor: bilinmiyor say
       total: num(t.achievement?.totalAchievements) || null,
       allAch: got > 0 && num(t.achievement?.progressPercentage) >= 100,
+      // Microsoft açılan sayıyı sık sık 0 veriyor; yüzde ise doğru gelir
+      pct: Math.min(100, Math.round(num(t.achievement?.progressPercentage))) || null,
     };
   });
 }

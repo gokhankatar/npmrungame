@@ -2,6 +2,7 @@ import {
   fetchXboxTitleHistory,
   xboxSessionFromMsa,
 } from "../../utils/integrations/xbox/xboxApi";
+import { fillMissingXboxImages } from "../../utils/integrations/xbox/xboxImages";
 
 export default defineEventHandler(async (event) => {
   const body = await readBody<{
@@ -32,10 +33,10 @@ export default defineEventHandler(async (event) => {
       expiresAt: body?.expiresAt,
     });
 
-    const titles = await fetchXboxTitleHistory(
+    const titles = await fillMissingXboxImages(await fetchXboxTitleHistory(
       session,
       Math.min(Math.max(Number(body?.maxItems || 100) || 100, 1), 200)
-    );
+    ));
 
     return {
       success: true,

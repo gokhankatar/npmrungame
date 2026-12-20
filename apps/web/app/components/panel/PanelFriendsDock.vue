@@ -1,0 +1,591 @@
+<script setup lang="ts">
+/**
+ * Sağ altta duran arkadaş listesi: oyunda olanlar (kaç dakikadır), çevrimiçiler, en son görülenler.
+ * Durum /api/friends/status'tan dakikada bir gelir (useFriendStatus). Mesajlar ve Arkadaşlarım sayfasında gizlenir.
+ */
+import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";
+import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
+import { FRIEND_PLATFORMS, type FriendStatus } from "~/utils/social/friendStatus";
+import { FRIEND_STATE_RANK, friendStatusText } from "~/utils/social/friendStatusText";
+
+const { tx, locale } = useAppLocale();
+const route = useRoute();
+const { friends } = useFriendInbox();
+const { status, nowMs, loadStatus } = useFriendStatus();
+const en = computed(() => locale.value === "en");
+
+const hidden = computed(() => /^\/dashboard\/(messages|friends)(\/|$)/.test(route.path));
+const open = ref(false);
+/** Çevrimdışılar kapalı gelir */
+const showAway = ref(false);
+const root = ref<HTMLElement | null>(null);
+const toggle = ref<HTMLButtonElement | null>(null);
+
+type Row = { uid: string; name: string; photo: string | null; s: FriendStatus | null };
+const rows = computed<Row[]>(() =>
+  friends.value
+    .map((f) => ({ uid: f.otherUid, name: f.otherName, photo: f.otherPhoto, s: status.value[f.otherUid] || null }))
+    .sort(
+      (a, b) =>
+        (a.s ? FRIEND_STATE_RANK[a.s.state] : 3) - (b.s ? FRIEND_STATE_RANK[b.s.state] : 3) ||
+        (a.s?.state === "playing" ? (a.s.sinceMs || 0) - (b.s?.sinceMs || 0) : 0) ||
+        (b.s?.seenMs || 0) - (a.s?.seenMs || 0),
+    ),
+);
+const playing = computed(() => rows.value.filter((r) => r.s?.state === "playing"));
+const online = computed(() => rows.value.filter((r) => r.s?.state === "online"));
+const away = computed(() => rows.value.filter((r) => !r.s || r.s.state === "away"));
+const activeCount = computed(() => playing.value.length + online.value.length);
+const faces = computed(() => [...playing.value, ...online.value].slice(0, 3));
+const groups = computed(() =>
+  [
+    { key: "playing", title: tx("panel.dock.playing"), list: playing.value },
+    { key: "online", title: tx("panel.dock.online"), list: online.value },
+    { key: "away", title: tx("panel.dock.offline"), list: away.value },
+  ].filter((g) => g.list.length),
+);
+const line = (r: Row) => (r.s ? friendStatusText(r.s, en.value, nowMs.value) : tx("panel.dock.unknown"));
+const label = computed(() =>
+  playing.value.length
+    ? tx("panel.dock.btnPlaying").replace("{n}", String(playing.value.length))
+    : activeCount.value
+      ? tx("panel.dock.btnOnline").replace("{n}", String(activeCount.value))
+      : tx("panel.dock.title"),
+);
+
+function close(focusBack = false) {
+  open.value = false;
+  if (focusBack) toggle.value?.focus();
+}
+function flip() {
+  open.value = !open.value;
+  if (open.value) void loadStatus();
+}
+function onKey(e: KeyboardEvent) {
+  if (e.key === "Escape" && open.value) close(true);
+}
+function onDown(e: PointerEvent) {
+  if (open.value && root.value && !root.value.contains(e.target as Node)) close();
+}
+watch(() => route.fullPath, () => close());
+/** Telefonda liste alttan açılınca arkadaki sayfa kaymasın */
+const sheet = import.meta.client ? window.matchMedia("(max-width: 640px)") : null;
+watch(open, (v) => {
+  if (sheet?.matches) document.documentElement.style.overflow = v ? "hidden" : "";
+});
+onMounted(() => {
+  document.addEventListener("keydown", onKey);
+  document.addEventListener("pointerdown", onDown);
+});
+onBeforeUnmount(() => {
+  document.removeEventListener("keydown", onKey);
+  document.removeEventListener("pointerdown", onDown);
+  document.documentElement.style.overflow = "";
+});
+</script>
+
+<template>
+  <div v-if="!hidden" ref="root" class="fdock" :class="{ 'fdock--open': open }">
+    <Transition name="fdock-fade">
+      <div v-if="open" class="fdock__back" aria-hidden="true" @click="close()" />
+    </Transition>
+    <Transition name="fdock-pop">
+      <section v-if="open" id="fdock-panel" class="fdock__panel" role="dialog" :aria-label="tx('panel.dock.title')">
+        <header class="fdock__head">
+          <strong>{{ tx("panel.dock.title") }}</strong>
+          <span v-if="activeCount" class="fdock__sum">{{ tx("panel.dock.btnOnline").replace("{n}", String(activeCount)) }}</span>
+          <button type="button" class="fdock__x" :aria-label="tx('panel.dock.close')" @click="close(true)">
+            <v-icon icon="mdi-close" size="18" />
+          </button>
+        </header>
+
+        <div class="fdock__body">
+          <div v-if="!rows.length" class="fdock__empty">
+            <v-icon icon="mdi-account-multiple-plus-outline" size="30" />
+            <p>{{ tx("panel.dock.empty") }}</p>
+            <NuxtLink to="/dashboard/friends" class="fdock__cta">{{ tx("panel.dock.find") }}</NuxtLink>
+          </div>
+          <section v-for="g in groups" :key="g.key" class="fdock__group" :class="`fdock__group--${g.key}`">
+            <h3 v-if="g.key !== 'away'">
+              <i v-if="g.key === 'playing'" class="fdock__live-dot" aria-hidden="true" />{{ g.title }} <span>{{ g.list.length }}</span>
+            </h3>
+            <h3 v-else>
+              <button type="button" class="fdock__fold" :aria-expanded="showAway" @click="showAway = !showAway">
+                {{ g.title }} <span>{{ g.list.length }}</span>
+                <v-icon :icon="showAway ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="16" aria-hidden="true" />
+              </button>
+            </h3>
+            <ul v-show="g.key !== 'away' || showAway">
+              <li v-for="r in g.list" :key="r.uid" class="fdock__row" :data-state="r.s?.state || 'away'">
+                <NuxtLink :to="`/oyuncu/${r.uid}`" class="fdock__who">
+                  <span class="fdock__av">
+                    <DiscoverAvatar :src="r.photo" :name="r.name" />
+                    <i class="fdock__dot" aria-hidden="true" />
+                  </span>
+                  <span class="fdock__txt">
+                    <strong>{{ r.name }}</strong>
+                    <span v-if="r.s?.state === 'playing' && r.s.game" class="fdock__game">
+                      <v-icon v-if="r.s.platform" :icon="FRIEND_PLATFORMS[r.s.platform].icon" size="13" aria-hidden="true" />
+                      {{ r.s.game }}
+                    </span>
+                    <small>{{ line(r) }}</small>
+                  </span>
+                </NuxtLink>
+                <img v-if="r.s?.state === 'playing' && r.s.image" :src="r.s.image" alt="" class="fdock__cover" referrerpolicy="no-referrer" loading="lazy" @error="($event.target as HTMLImageElement).style.display = 'none'" />
+                <NuxtLink :to="`/dashboard/messages?with=${r.uid}`" class="fdock__msg" :aria-label="tx('panel.dock.message').replace('{name}', r.name)">
+                  <v-icon icon="mdi-message-text-outline" size="18" />
+                </NuxtLink>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <NuxtLink to="/dashboard/friends" class="fdock__all">{{ tx("panel.dock.all") }}</NuxtLink>
+      </section>
+    </Transition>
+
+    <button
+      ref="toggle"
+      type="button"
+      class="fdock__btn"
+      :class="{ 'fdock__btn--live': playing.length }"
+      :aria-expanded="open"
+      aria-controls="fdock-panel"
+      @click="flip"
+    >
+      <span v-if="faces.length" class="fdock__faces" aria-hidden="true">
+        <DiscoverAvatar v-for="f in faces" :key="f.uid" :src="f.photo" :name="f.name" class="fdock__face" />
+      </span>
+      <v-icon v-else icon="mdi-account-group-outline" size="22" aria-hidden="true" />
+      <span class="fdock__label">{{ label }}</span>
+      <i v-if="activeCount" class="fdock__count" aria-hidden="true">{{ activeCount }}</i>
+    </button>
+  </div>
+</template>
+
+<style scoped>
+.fdock {
+  --live: #f43f5e;
+  --on: #34d399;
+  position: fixed;
+  right: max(1rem, env(safe-area-inset-right));
+  bottom: max(1rem, env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.6rem;
+  pointer-events: none;
+}
+.fdock > * {
+  pointer-events: auto;
+}
+
+.fdock__btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  min-height: 3rem;
+  padding: 0.4rem 1rem 0.4rem 0.5rem;
+  border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.25));
+  border-radius: 99px;
+  background: var(--panel-card, #0f1623);
+  box-shadow: 0 12px 30px -10px rgb(0 0 0 / 0.55);
+  color: var(--panel-text, #e8eef7);
+  font-size: 0.88rem;
+  font-weight: 700;
+  transition: transform 0.18s ease, border-color 0.18s ease;
+}
+.fdock__btn:hover {
+  transform: translateY(-2px);
+  border-color: var(--panel-accent, #6ee7b7);
+}
+.fdock__btn:focus-visible {
+  outline: 3px solid var(--panel-accent, #6ee7b7);
+  outline-offset: 3px;
+}
+.fdock__btn > .v-icon {
+  margin-left: 0.35rem;
+}
+.fdock__btn--live {
+  border-color: color-mix(in srgb, var(--live) 55%, transparent);
+  animation: fdock-ring 2.2s ease-in-out infinite;
+}
+.fdock__faces {
+  display: flex;
+}
+.fdock__face {
+  width: 2rem;
+  height: 2rem;
+  border: 2px solid var(--panel-card, #0f1623);
+  border-radius: 50%;
+  font-size: 0.8rem;
+}
+.fdock__face + .fdock__face {
+  margin-left: -0.6rem;
+}
+.fdock__count {
+  display: none;
+  position: absolute;
+  top: -0.3rem;
+  right: -0.3rem;
+  min-width: 1.3rem;
+  height: 1.3rem;
+  padding: 0 0.3rem;
+  border-radius: 99px;
+  background: var(--on);
+  color: #052e1f;
+  font-size: 0.72rem;
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1.3rem;
+  text-align: center;
+}
+.fdock__btn--live .fdock__count {
+  background: var(--live);
+  color: #fff;
+}
+
+.fdock__panel {
+  display: flex;
+  flex-direction: column;
+  width: min(22rem, calc(100vw - 2rem));
+  max-height: min(34rem, calc(100dvh - 7rem));
+  overflow: hidden;
+  border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.25));
+  border-radius: 1.1rem;
+  background: var(--panel-card, #0f1623);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.65);
+  color: var(--panel-text, #e8eef7);
+  transform-origin: bottom right;
+}
+.fdock__head {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.8rem 0.6rem 0.6rem 1rem;
+  border-bottom: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.2));
+}
+.fdock__head strong {
+  font-size: 1rem;
+}
+.fdock__sum {
+  flex: 1;
+  color: var(--panel-muted, #9fb0c4);
+  font-size: 0.8rem;
+}
+.fdock__x {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  margin-left: auto;
+  border-radius: 50%;
+  color: var(--panel-muted, #9fb0c4);
+}
+.fdock__x:hover {
+  background: rgb(148 163 184 / 0.14);
+  color: var(--panel-text, #e8eef7);
+}
+.fdock__body {
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.3rem 0.4rem 0.5rem;
+}
+.fdock__group h3 {
+  margin: 0.7rem 0.6rem 0.3rem;
+  color: var(--panel-muted, #9fb0c4);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fdock__group h3 span {
+  margin-left: 0.25rem;
+  opacity: 0.7;
+}
+.fdock__group--playing h3 {
+  color: color-mix(in oklab, #fb7185 var(--ck, 100%), #be123c);
+}
+.fdock__group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.fdock__row {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  border-radius: 0.75rem;
+}
+.fdock__row:hover {
+  background: rgb(148 163 184 / 0.1);
+}
+/* Oyundakiler: kırmızı, nabız gibi atan çerçeve */
+.fdock__row[data-state="playing"] {
+  margin: 0.2rem 0.1rem 0.35rem;
+  border: 1px solid color-mix(in srgb, var(--live) 60%, transparent);
+  background: linear-gradient(90deg, rgb(244 63 94 / 0.14), rgb(244 63 94 / 0.03) 70%);
+  animation: fdock-ring 2.2s ease-in-out infinite;
+}
+@keyframes fdock-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0.0), inset 0 0 0 0 rgb(244 63 94 / 0); border-color: color-mix(in srgb, var(--live) 45%, transparent); }
+  50% { box-shadow: 0 0 14px 1px rgb(244 63 94 / 0.35), inset 0 0 10px rgb(244 63 94 / 0.12); border-color: var(--live); }
+}
+.fdock__cover {
+  flex: none;
+  width: 3.6rem;
+  height: 1.9rem;
+  border-radius: 0.4rem;
+  object-fit: cover;
+}
+.fdock__badge {
+  flex: none;
+  padding: 0.1rem 0.45rem;
+  border-radius: 99px;
+  background: var(--live);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.fdock__live-dot {
+  display: inline-block;
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-right: 0.4rem;
+  border-radius: 50%;
+  background: var(--live);
+  vertical-align: 0.05rem;
+  animation: fdock-pulse 1.8s ease-out infinite;
+}
+.fdock__fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  min-height: 1.75rem;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+}
+.fdock__fold:hover {
+  color: var(--panel-text, #e8eef7);
+}
+.fdock__fold:focus-visible {
+  outline: 2px solid var(--panel-accent, #6ee7b7);
+  outline-offset: 2px;
+  border-radius: 0.3rem;
+}
+.fdock__who {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 0.7rem;
+  min-width: 0;
+  padding: 0.5rem 0.6rem;
+  border-radius: inherit;
+  color: inherit;
+  text-decoration: none;
+}
+.fdock__av {
+  position: relative;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+}
+.fdock__av > :first-child {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.fdock__row[data-state="away"] .fdock__av > :first-child {
+  filter: grayscale(0.85);
+  opacity: 0.7;
+}
+.fdock__dot {
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 0.8rem;
+  height: 0.8rem;
+  border: 2px solid var(--panel-card, #0f1623);
+  border-radius: 50%;
+  background: #64748b;
+}
+.fdock__row[data-state="online"] .fdock__dot {
+  background: var(--on);
+}
+.fdock__row[data-state="playing"] .fdock__dot {
+  background: var(--live);
+  animation: fdock-pulse 1.8s ease-out infinite;
+}
+@keyframes fdock-pulse {
+  0% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0.55); }
+  100% { box-shadow: 0 0 0 7px rgb(244 63 94 / 0); }
+}
+.fdock__txt {
+  display: grid;
+  min-width: 0;
+  line-height: 1.3;
+}
+.fdock__txt strong,
+.fdock__game,
+.fdock__txt small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fdock__txt strong {
+  font-size: 0.9rem;
+}
+.fdock__game {
+  color: var(--panel-text, #e8eef7);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+.fdock__txt small {
+  color: var(--panel-muted, #9fb0c4);
+  font-size: 0.75rem;
+}
+.fdock__row[data-state="playing"] small {
+  color: color-mix(in oklab, #fb7185 var(--ck, 100%), #be123c);
+}
+.fdock__msg {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  margin-right: 0.2rem;
+  border-radius: 50%;
+  color: var(--panel-muted, #9fb0c4);
+}
+.fdock__msg:hover {
+  background: rgb(148 163 184 / 0.16);
+  color: var(--panel-accent, #6ee7b7);
+}
+.fdock__who:focus-visible,
+.fdock__msg:focus-visible,
+.fdock__x:focus-visible,
+.fdock__all:focus-visible,
+.fdock__cta:focus-visible {
+  outline: 2px solid var(--panel-accent, #6ee7b7);
+  outline-offset: 1px;
+}
+.fdock__empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  padding: 1.6rem 1rem;
+  color: var(--panel-muted, #9fb0c4);
+  text-align: center;
+}
+.fdock__empty p {
+  margin: 0;
+  font-size: 0.88rem;
+}
+.fdock__cta,
+.fdock__all {
+  color: var(--panel-accent, #6ee7b7);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.fdock__all {
+  display: block;
+  padding: 0.75rem;
+  border-top: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.2));
+  text-align: center;
+}
+.fdock__all:hover {
+  background: rgb(148 163 184 / 0.08);
+}
+
+.fdock-pop-enter-active,
+.fdock-pop-leave-active {
+  transition: opacity 0.18s ease, transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.fdock-pop-enter-from,
+.fdock-pop-leave-to {
+  opacity: 0;
+  transform: translateY(10px) scale(0.96);
+}
+
+.fdock__back {
+  display: none;
+}
+.fdock-fade-enter-active,
+.fdock-fade-leave-active {
+  transition: opacity 0.2s ease;
+}
+.fdock-fade-enter-from,
+.fdock-fade-leave-to {
+  opacity: 0;
+}
+
+/* Telefon: yalnız yuvarlak düğme + sayaç; liste alttan açılır, arkası kararır */
+@media (max-width: 640px) {
+  .fdock__back {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgb(2 6 15 / 0.62);
+    backdrop-filter: blur(3px);
+  }
+  .fdock__label {
+    display: none;
+  }
+  .fdock__btn {
+    width: 3.25rem;
+    height: 3.25rem;
+    justify-content: center;
+    padding: 0;
+  }
+  .fdock__btn > .v-icon {
+    margin: 0;
+  }
+  .fdock__faces .fdock__face:not(:first-child) {
+    display: none;
+  }
+  .fdock__face {
+    width: 2.6rem;
+    height: 2.6rem;
+  }
+  .fdock__count {
+    display: block;
+  }
+  .fdock--open .fdock__btn {
+    display: none;
+  }
+  .fdock__panel {
+    position: fixed;
+    inset: auto 0 0;
+    width: 100%;
+    max-height: 75dvh;
+    border-radius: 1.1rem 1.1rem 0 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+    box-shadow: 0 -18px 50px -12px rgb(0 0 0 / 0.7);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fdock__btn,
+  .fdock-pop-enter-active,
+  .fdock-pop-leave-active,
+  .fdock-fade-enter-active,
+  .fdock-fade-leave-active {
+    transition: none;
+  }
+  .fdock__row[data-state="playing"] .fdock__dot,
+  .fdock__row[data-state="playing"],
+  .fdock__btn--live,
+  .fdock__live-dot {
+    animation: none;
+  }
+}
+</style>

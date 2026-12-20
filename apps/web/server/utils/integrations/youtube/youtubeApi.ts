@@ -410,3 +410,31 @@ export async function fetchChannelHub(opts: {
   await ytCacheSet(cacheKey, { ...hub, cached: true });
   return hub;
 }
+
+export type YtUploadTitle = { id: string; title: string; publishedAt: string | null };
+
+/**
+ * Kanalın son yüklemelerinin yalnızca başlıkları (Keşfet'te oyuncunun kendi oyun videosunu bulmak için).
+ * Yüklemeler listesi kanal kimliğinden türer (UC… → UU…): sayfa başına 1 kota birimi. 6 saat önbellekte.
+ */
+export async function fetchChannelUploadTitles(apiKey: string, channelId: string, max = 150): Promise<YtUploadTitle[]> {
+  if (!/^UC[\w-]{22}$/.test(channelId)) return [];
+  const key = `yt:uploads:v1:${channelId}:${max}`;
+  const hit = await ytCacheGet<YtUploadTitle[]>(key);
+  if (hit) return hit;
+  const out: YtUploadTitle[] = [];
+  let pageToken: string | undefined;
+  do {
+    const r = await $fetch<{ nextPageToken?: string; items?: { snippet?: { title?: string; publishedAt?: string; resourceId?: { videoId?: string } } }[] }>(
+      "https://www.googleapis.com/youtube/v3/playlistItems",
+      { query: { part: "snippet", playlistId: `UU${channelId.slice(2)}`, maxResults: 50, pageToken, key: apiKey }, timeout: 12_000 }
+    );
+    for (const it of r.items || []) {
+      const id = String(it.snippet?.resourceId?.videoId || "");
+      if (/^[\w-]{11}$/.test(id)) out.push({ id, title: String(it.snippet?.title || ""), publishedAt: it.snippet?.publishedAt || null });
+    }
+    pageToken = r.nextPageToken;
+  } while (pageToken && out.length < max);
+  await ytCacheSet(key, out, 6 * 3600_000);
+  return out;
+}

@@ -359,8 +359,8 @@ export async function fetchXboxPresence(session: XboxSession): Promise<{
   const online = String(data?.state || "").toLowerCase() === "online";
   if (!online) return { online: false, game: null };
 
-  const ignore = new Set(["home", "xbox guide", "settings", "xbox store"]);
-  let pick: { id: string; name: string } | null = null;
+  const ignore = new Set(["home", "online", "xbox", "xbox app", "xbox guide", "settings", "xbox store"]);
+  const picks: { id: string; name: string }[] = [];
   for (const dev of data.devices || []) {
     for (const t of dev.titles || []) {
       const name = String(t.name || "").trim();
@@ -368,28 +368,33 @@ export async function fetchXboxPresence(session: XboxSession): Promise<{
       if (!name || ignore.has(name.toLowerCase())) continue;
       if (placement === "background") continue;
       if (String(t.state || "").toLowerCase() === "inactive") continue;
-      pick = { id: String(t.id ?? ""), name };
-      break;
+      if (!picks.some((p) => p.id === String(t.id ?? "") && p.name === name)) picks.push({ id: String(t.id ?? ""), name });
     }
-    if (pick) break;
   }
-  if (!pick) return { online: true, game: null };
 
-  let iconUrl: string | null = null;
-  if (pick.id) {
-    try {
-      const img = await xfetch<{ titles?: Array<{ displayImage?: string }> }>(
-        `https://titlehub.xboxlive.com/users/xuid(${session.xuid})/titles/titleid(${pick.id})/decoration/image`,
-        {
-          headers: { ...headers, "x-xbl-contract-version": "2" },
-        }
-      );
-      iconUrl = String(img?.titles?.[0]?.displayImage || "").trim() || null;
-    } catch {
-      iconUrl = null;
+  // Xbox uygulaması PC'de Steam vb. ile açılan oyunları da "Win32" diye kaydeder ve kapandığını geç fark eder:
+  // bunlar Xbox oyunu sayılmaz (Steam'dekini Steam'in kendi canlı verisi gösterir).
+  for (const pick of picks.slice(0, 3)) {
+    let iconUrl: string | null = null;
+    if (pick.id) {
+      try {
+        const info = await xfetch<{ titles?: Array<{ displayImage?: string; devices?: string[] }> }>(
+          `https://titlehub.xboxlive.com/users/xuid(${session.xuid})/titles/titleid(${pick.id})/decoration/image`,
+          {
+            headers: { ...headers, "x-xbl-contract-version": "2" },
+          }
+        );
+        const t = info?.titles?.[0];
+        const devices = (t?.devices || []).map((d) => String(d).toLowerCase());
+        if (devices.length && devices.every((d) => d === "win32")) continue;
+        iconUrl = String(t?.displayImage || "").trim() || null;
+      } catch {
+        iconUrl = null;
+      }
     }
+    return { online: true, game: { titleId: pick.id, name: pick.name, iconUrl } };
   }
-  return { online: true, game: { titleId: pick.id, name: pick.name, iconUrl } };
+  return { online: true, game: null };
 }
 
 export async function fetchXboxTitleHistory(

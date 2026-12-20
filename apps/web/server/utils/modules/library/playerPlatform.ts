@@ -69,10 +69,31 @@ async function nameShared(rows: LibraryRow[]) {
 
 const safeImage = (u: string | null | undefined) => (/^https?:\/\//.test(String(u || "")) ? String(u).replace(/^http:/, "https:") : null);
 
+/** Başarımı olmayan oyunlarda ilerleme: oynanan süre ana hikâye süresine (IGDB) oranlanır */
+async function addStoryProgress(list: PlayerPlatformGame[], appIds: Map<PlayerPlatformGame, number>) {
+  const clean = (s: string) => s.replace(/[™®©]/g, "").replace(/\s*[–-]\s*Nintendo Switch.*$/i, "").trim();
+  // Steam: uygulama numarasıyla (kesin); diğerleri adla. Az oynananlar için IGDB'ye sorulmaz
+  const played = list.filter((g) => g.minutes >= 30);
+  const [steamMap, nameMap] = await Promise.all([
+    steamToIgdb(played.flatMap((g) => (appIds.get(g) ? [appIds.get(g)!] : []))).catch(() => new Map<number, number>()),
+    nameToIgdb(played.filter((g) => !appIds.get(g)).map((g) => clean(g.name))).catch(() => new Map<string, number>()),
+  ]);
+  const idOf = (g: PlayerPlatformGame) => (appIds.get(g) ? steamMap.get(appIds.get(g)!) : nameMap.get(normName(clean(g.name)))) || 0;
+  const ids = [...new Set(played.map(idOf).filter((x) => x > 0))];
+  if (!ids.length) return;
+  const facts = await gameFacts(ids);
+  for (const g of played) {
+    const main = facts.get(idOf(g))?.ttb?.main;
+    if (!main || main <= 0 || !g.minutes) continue;
+    g.story = { pct: Math.min(100, Math.round((g.minutes / 60 / main) * 100)), mainH: main };
+  }
+}
+
 async function build(uid: string, d: Record<string, any>, platform: FriendPlatform): Promise<PlayerPlatform> {
   const rows = await nameShared((await readRows(uid, d, platform)).filter((r) => r.name && (r.minutes > 0 || r.got > 0)));
   // Manuel ve senkron kaydı olan aynı oyun bir kez sayılır
   const best = new Map<string, PlayerPlatformGame>();
+  const appIds = new Map<PlayerPlatformGame, number>();
   for (const r of rows) {
     const key = r.appId ? `a${r.appId}` : normName(r.name) || r.name;
     const g: PlayerPlatformGame = {
@@ -81,12 +102,15 @@ async function build(uid: string, d: Record<string, any>, platform: FriendPlatfo
       minutes: Math.round(r.minutes),
       got: r.got,
       total: r.total,
+      ...(r.pct ? { pct: r.pct } : {}),
       full: !!r.allAch,
     };
     const cur = best.get(key);
+    if (r.appId) appIds.set(g, r.appId);
     if (!cur || g.minutes > cur.minutes) best.set(key, g);
   }
   const list = [...best.values()].sort((a, b) => b.minutes - a.minutes || b.got - a.got);
+  await addStoryProgress(list, appIds).catch(() => {});
   return {
     platform,
     games: list.length,
@@ -101,7 +125,7 @@ async function build(uid: string, d: Record<string, any>, platform: FriendPlatfo
 /** Aynı sayfanın istekleri aynı anda gelir: platform bir kez okunur */
 const running = new Map<string, Promise<PlayerPlatform>>();
 function summary(uid: string, d: Record<string, any>, platform: FriendPlatform) {
-  const key = `player:platform:v1:${uid}:${platform}`;
+  const key = `player:platform:v3:${uid}:${platform}`;
   const job = running.get(key) || cached(key, TTL_SEC, () => build(uid, d, platform)).then((r) => r.data).finally(() => running.delete(key));
   running.set(key, job);
   return job;
@@ -170,6 +194,24 @@ export function wideArtwork(g: ArtGame): string | undefined {
 }
 /** Panel görseli: geniş görsel yoksa kapak */
 const pickArt = (g: ArtGame) => igdbImageUrl(wideArtwork(g) || g.cover?.image_id, "1080p");
+
+/** Platform sayfası bannerı: oyun adından geniş, yazısız görsel (yoksa kapak). 7 gün önbellekte */
+export async function gameBannerArt(name: string): Promise<string | null> {
+  const clean = String(name || "").replace(/[™®©]/g, "").trim().slice(0, 200);
+  const key = normName(clean);
+  if (key.length < 2) return null;
+  // Eşleşme yoksa önbelleğe yazılmaz (IGDB o an yanıt vermemiş olabilir)
+  const r = await cached(`game:banner:v1:${key.replace(/ /g, "_")}`, 7 * 24 * 3600, async () => {
+    const id = (await nameToIgdb([clean])).get(key);
+    if (!id) throw new Error("no_match");
+    const F = ["artworks", "parent_game.artworks", "version_parent.artworks"]
+      .flatMap((x) => ["image_id", "width", "height", "artwork_type", "alpha_channel"].map((f) => `${x}.${f}`))
+      .join(",");
+    const [g] = await igdbQueued<ArtGame[]>("games", `fields cover.image_id,${F}; where id = ${id}; limit 1;`);
+    return { url: g ? pickArt(g) : null };
+  }).catch(() => null);
+  return r?.data.url ?? null;
+}
 
 const SHOWCASE = 5;
 /** Profil bannerı: her platformdan en çok oynadığı hikâyeli oyun, kalan yerlere süreye göre sıradakiler. Online / süresiz oyunlar (CS2, Dota 2, FIFA…) girmez. */

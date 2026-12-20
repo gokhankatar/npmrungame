@@ -6,6 +6,8 @@ export type FriendStatus = {
   state: "playing" | "online" | "away";
   game?: string;
   platform?: FriendPlatform;
+  /** Oyunun görseli (Steam başlık görseli ya da konsolun verdiği kapak) */
+  image?: string | null;
   sinceMs?: number | null;
   seenMs: number | null;
 };

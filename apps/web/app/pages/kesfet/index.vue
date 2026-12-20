@@ -148,9 +148,28 @@ watch(
   () => closeNav()
 );
 
+/** "14 dakikadır oyunda" yazısı dakikada bir tazelenir */
+const liveClock = ref(Date.now());
+let liveClockTimer: ReturnType<typeof setInterval> | null = null;
+onMounted(() => {
+  liveClockTimer = setInterval(() => (liveClock.value = Date.now()), 30_000);
+});
+
 onUnmounted(() => {
   if (import.meta.client) document.documentElement.style.overflow = "";
+  if (liveClockTimer) clearInterval(liveClockTimer);
 });
+
+function liveSince(ms: number | null | undefined) {
+  if (!ms) return "";
+  const min = Math.max(1, Math.floor((liveClock.value - ms) / 60_000));
+  if (min < 60) return tt(`{0} dakikadır oyunda`, [min]);
+  return tt(`{0} saattir oyunda`, [Math.floor(min / 60)]);
+}
+function groupSince(g: { players: { playingSinceMs?: number | null }[] }) {
+  const t = Math.min(...g.players.map((p) => p.playingSinceMs || Infinity));
+  return Number.isFinite(t) ? liveSince(t) : "";
+}
 
 const liveCount = computed(() => liveNow.value.length);
 
@@ -882,6 +901,10 @@ async function onModAction(
                   <span class="disc__live-group-names">
                     {{ livePlayerNames(g) }} {{ tt("birlikte oynuyor") }}
                   </span>
+                  <span v-if="groupSince(g)" class="disc__live-since">
+                    <v-icon icon="mdi-clock-outline" size="12" aria-hidden="true" />
+                    {{ groupSince(g) }}
+                  </span>
                 </div>
               </div>
               <span
@@ -914,6 +937,10 @@ async function onModAction(
                   <span class="disc__live-src">
                     <v-icon :icon="LIVE_SRC[p.playingPlatform || 'steam'].icon" size="13" />
                     {{ LIVE_SRC[p.playingPlatform || "steam"].label }}
+                  </span>
+                  <span v-if="liveSince(p.playingSinceMs)" class="disc__live-since">
+                    <v-icon icon="mdi-clock-outline" size="12" aria-hidden="true" />
+                    {{ liveSince(p.playingSinceMs) }}
                   </span>
                   <span
                     v-if="liveCountOf(p) != null"
@@ -2215,6 +2242,15 @@ async function onModAction(
   align-items: center;
   gap: 0.3rem 0.55rem;
   margin-top: 0.3rem;
+}
+.disc__live-since {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 750;
+  white-space: nowrap;
+  color: color-mix(in oklab, #86efac var(--tk), #15803d);
 }
 .disc__live-foot .disc__live-src {
   margin-top: 0;

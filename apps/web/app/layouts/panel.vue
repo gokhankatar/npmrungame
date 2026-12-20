@@ -389,6 +389,7 @@ watch(rail, (isRail) => {
 
     <PanelSearch v-model:open="searchOpen" :nav-items="visibleNavItems" />
     <PanelFeatureAnnounce />
+    <PanelFriendsDock v-if="_store.user?.uid" />
     <ClientOnly><BadgeCelebrate /></ClientOnly>
   </div>
 </template>

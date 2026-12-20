@@ -10,7 +10,7 @@ import { parseLivePresence } from "~/utils/social/livePresence";
 import { cached, cacheGet } from "../../infra/cache";
 import { docBatchGet, docGet, docList } from "../../infra/docStore";
 import { LIVE_ROSTER_KEY, type LiveRoster } from "./liveFriendNotify";
-import { steamGet } from "../../integrations/steam/steamApi";
+import { steamGet, steamHeaderUrl } from "../../integrations/steam/steamApi";
 import { fitGames } from "../play-fit/playFitLibrary";
 import { normName, steamToIgdb } from "../library/timeToBeat";
 
@@ -72,7 +72,12 @@ async function statusesOf(friends: { uid: string; d: Record<string, any> }[]): P
     const seenMs = Math.max(site || 0, Number(s?.lastlogoff || 0) * 1000) || null;
     const live = parseLivePresence(d.livePresence, now);
     const game = String(s?.gameextrainfo || "").trim() || (s?.gameid ? "Steam" : "");
-    const playing = game ? { game, platform: "steam" as const } : live ? { game: live.game, platform: live.platform } : null;
+    const appId = Number(s?.gameid || 0);
+    const playing = game
+      ? { game, platform: "steam" as const, image: appId > 0 ? steamHeaderUrl(appId) : null }
+      : live
+        ? { game: live.game, platform: live.platform, image: live.iconUrl }
+        : null;
     if (playing) {
       const prev = roster?.live?.[id];
       out[id] = { state: "playing", ...playing, sinceMs: prev?.game === playing.game ? prev.sinceMs : null, seenMs: now };

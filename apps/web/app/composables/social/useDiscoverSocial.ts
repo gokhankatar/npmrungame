@@ -70,6 +70,8 @@ export type DiscoverPlayer = DiscoverRank & {
   playingPlatform: "steam" | LivePresencePlatform | null;
   /** Konsol oyun görseli (PSN/Xbox canlı) */
   playingIcon: string | null;
+  /** Oyuna girdiği an (canlı listeden) */
+  playingSinceMs?: number | null;
   steamAvatar: string | null;
   currentGames: DiscoverGame[];
   completedGames: DiscoverGame[];
@@ -316,7 +318,7 @@ export function useDiscoverSocial() {
 
   /** Kim ne oynuyor: hepsi tek istekte. Liste değişince WebSocket haber verir ("live.now") */
   async function loadLive() {
-    const res = await $fetch<{ live?: Pick<DiscoverPlayer, "uid" | "playingNow" | "playingAppId" | "playingPlatform" | "playingIcon">[] }>("/api/live/now").catch(() => null);
+    const res = await $fetch<{ live?: (Pick<DiscoverPlayer, "uid" | "playingNow" | "playingAppId" | "playingPlatform" | "playingIcon"> & { sinceMs?: number })[] }>("/api/live/now").catch(() => null);
     if (!res?.live) return;
     const now = new Map(res.live.map((p) => [p.uid, p]));
     const patch = (p: DiscoverPlayer): DiscoverPlayer => {
@@ -327,6 +329,7 @@ export function useDiscoverSocial() {
         playingAppId: l?.playingAppId ?? null,
         playingPlatform: l?.playingPlatform ?? null,
         playingIcon: l?.playingPlatform === "steam" ? null : (l?.playingIcon ?? null),
+        playingSinceMs: l?.sinceMs ?? null,
       };
     };
     players.value = players.value.map(patch);

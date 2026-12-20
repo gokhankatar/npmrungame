@@ -1037,6 +1037,8 @@ const doneHours = ref<Record<string, number>>({});
 const hoursOf = (g: ProfileGame) => (g.key && listHours.value[g.key]) || 0;
 /* Avatar çerçevesi: oyunda kırmızı, çevrimiçi yeşil, değilse gri */
 const live = ref<LiveStatus | null>(null);
+const liveImgBroken = ref(false);
+watch(() => live.value?.image, () => (liveImgBroken.value = false));
 // Kendi profiline bakan zaten sitededir
 const avState = computed(() => (live.value?.state === "playing" ? "playing" : live.value?.state === "online" || isSelf.value ? "online" : "away"));
 const avText = computed(() => (avState.value === "online" ? tt("Çevrimiçi") : avState.value === "playing" ? tt("Şu an oyunda") : tt("Çevrimdışı")));
@@ -1310,7 +1312,13 @@ watch(
             }}</span>
             <div class="oprof__who">
               <h1>{{ profile.displayName }}</h1>
-              <p>@{{ profile.username }}<template v-if="isSelf"> {{ tt("· Bu senin profilin") }}</template><template v-if="live?.state === 'playing'"> · <b class="oprof__now">{{ isEnglish() ? `playing ${live.game}` : `${live.game} oynuyor` }}</b></template><span v-else-if="meUid" class="sr-only"> · {{ avText }}</span></p>
+              <p>@{{ profile.username }}<template v-if="isSelf"> {{ tt("· Bu senin profilin") }}</template><span v-if="live?.state !== 'playing' && meUid" class="sr-only"> · {{ avText }}</span></p>
+              <p v-if="live?.state === 'playing'" class="oprof__playing">
+                <img v-if="live.image && !liveImgBroken" :src="live.image" alt="" referrerpolicy="no-referrer" @error="liveImgBroken = true" />
+                <v-icon v-else :icon="FRIEND_PLATFORMS[live.platform || 'steam'].icon" size="16" aria-hidden="true" />
+                <span class="oprof__playing-dot" aria-hidden="true" />
+                <span class="oprof__playing-txt">{{ isEnglish() ? `Playing ${live.game}` : `${live.game} oynuyor` }}</span>
+              </p>
               <ul v-if="chips.length" class="oprof__plats" :aria-label="tt('Bağlı platformlar')">
                 <li v-for="c in chips" :key="c.id" :data-p="c.id" :title="c.label">
                   <v-icon :icon="c.icon" size="19" aria-hidden="true" />
@@ -1965,6 +1973,54 @@ watch(
 .oprof__now {
   color: color-mix(in oklab, #ff8a8a var(--ck), #a92a35);
   font-weight: 700;
+}
+
+/* Profil başındaki "… oynuyor" çipi: içeriği kadar, oyun görseliyle */
+.oprof__playing {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 100%;
+  margin: 0.35rem 0 0.15rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border-radius: 99px;
+  border: 1px solid color-mix(in srgb, #f43f5e 45%, transparent);
+  background: linear-gradient(90deg, rgb(244 63 94 / 0.16), rgb(244 63 94 / 0.04));
+  color: color-mix(in oklab, #ff8a8a var(--ck), #a92a35);
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+.oprof__playing img {
+  flex: none;
+  width: 3.4rem;
+  height: 1.6rem;
+  border-radius: 99px 0.35rem 0.35rem 99px;
+  object-fit: cover;
+}
+.oprof__playing > .v-icon {
+  flex: none;
+  margin-left: 0.4rem;
+}
+.oprof__playing-dot {
+  flex: none;
+  width: 0.45rem;
+  height: 0.45rem;
+  border-radius: 50%;
+  background: #f43f5e;
+  animation: oprof-live 1.8s ease-out infinite;
+}
+@keyframes oprof-live {
+  0% { box-shadow: 0 0 0 0 rgb(244 63 94 / 0.55); }
+  100% { box-shadow: 0 0 0 6px rgb(244 63 94 / 0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .oprof__playing-dot { animation: none; }
+}
+.oprof__playing-txt {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .oprof__av--fb {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import type { StoredPlatformGame } from "~/composables/platforms/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
@@ -100,6 +101,9 @@ const rows = computed<Row[]>(() =>
   })
 );
 
+/** Bannerın arka planı: en son oynanan oyun */
+const lastRow = computed(() => [...rows.value].sort((a, b) => b.lastPlayedMs - a.lastPlayedMs)[0] || null);
+
 const stats = computed(() => {
   const withAch = rows.value.filter((r) => r.known);
   const secs = rows.value.reduce((s, r) => s + (r.seconds && r.seconds > 0 ? r.seconds : 0), 0);
@@ -173,7 +177,8 @@ watch(
 
 <template>
   <div class="ep-hub" :data-platform="platform">
-    <section class="ep-banner">
+    <section class="ep-banner" :class="{ 'ep-banner--art k-dark': lastRow }">
+      <PlatformHeroArt :game="lastRow?.title" :fallback="lastRow?.img" :tint="isNintendo ? '#e60012' : '#26bbff'" :logo="brandIcon" />
       <div class="ep-banner__top">
         <span class="ep-banner__logo"><v-icon :icon="brandIcon" size="26" /></span>
         <div class="ep-banner__id">
@@ -339,6 +344,15 @@ watch(
   display: flex;
   flex-direction: column;
   gap: 1rem;
+}
+.ep-banner--art {
+  position: relative;
+  overflow: hidden;
+  background: #070b12 !important;
+}
+.ep-banner--art > :not(.pha) {
+  position: relative;
+  z-index: 1;
 }
 .ep-banner {
   display: flex;

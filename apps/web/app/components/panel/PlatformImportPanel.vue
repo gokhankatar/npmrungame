@@ -15,6 +15,7 @@ import {
   type ImportPlatform,
 } from "~/utils/platforms/platformImport";
 import { requestConnectorLocalSync } from "~/utils/platforms/connectorLocal";
+import { desktopApp, type EpicStep } from "~/utils/desktop/desktopApp";
 
 const props = defineProps<{
   platform: ImportPlatform;
@@ -184,7 +185,65 @@ async function autoLaunch() {
   }, 7000);
 }
 
+/* ── Masaüstü uygulamasının içindeyken Epic: tek adım, her aşama canlı ── */
+const LIVE_STEPS = ["pair", "login", "verify", "sync"] as const;
+type LiveStepName = (typeof LIVE_STEPS)[number];
+const live = ref<{ step: EpicStep["step"]; at: LiveStepName; error: string; count: number; progress: EpicStep["progress"] } | null>(null);
+let offLive: (() => void) | null = null;
+const inAppEpic = () => !isNintendo.value && !!desktopApp()?.epicConnect;
+
+function liveState(s: LiveStepName): "done" | "active" | "error" | "todo" {
+  const l = live.value;
+  if (!l) return "todo";
+  if (l.step === "done") return "done";
+  const cur = LIVE_STEPS.indexOf(l.at), me = LIVE_STEPS.indexOf(s);
+  if (me < cur) return "done";
+  if (me > cur) return "todo";
+  return l.step === "error" ? "error" : "active";
+}
+const liveSyncText = computed(() => {
+  const p = live.value?.progress;
+  if (!p) return tx("panel.import.live.sync");
+  if (p.phase === "achievements" && p.total) return fmt("panel.import.live.ach", { done: p.done || 0, total: p.total });
+  if (p.phase === "playtime") return tx("panel.import.live.playtime");
+  if (p.phase === "upload") return tx("panel.import.live.upload");
+  if (p.phase === "wait" || p.phase === "retry") return tx("panel.import.live.wait");
+  return tx("panel.import.live.sync");
+});
+
+async function startInAppEpic() {
+  const app = desktopApp()!;
+  live.value = { step: "pair", at: "pair", error: "", count: 0, progress: null };
+  wizard.value = true;
+  pair.value = await imp.createPairCode();
+  if (!pair.value) {
+    live.value = { ...live.value, step: "error", error: tx("panel.import.live.noCode") };
+    return;
+  }
+  offLive?.();
+  offLive = app.onEpicStep!((s) => {
+    const cur = live.value!;
+    const at = (s.step === "error" ? s.at : s.step === "done" ? cur.at : s.step) as LiveStepName;
+    live.value = { step: s.step, at: at || cur.at, error: s.error || "", count: s.count ?? cur.count, progress: s.progress ?? (s.step === "sync" ? cur.progress : null) };
+    if (s.step === "done") {
+      connectedNow.value = true;
+      devicePaired.value = true;
+      offLive?.();
+      offLive = null;
+      void imp.loadStatus().then(() => imp.load());
+    }
+    if (s.step === "error") {
+      offLive?.();
+      offLive = null;
+    }
+  });
+  const ok = await app.epicConnect!(pair.value.code).catch(() => false);
+  if (!ok) live.value = { ...live.value!, step: "error", error: tx("panel.import.live.noBridge") };
+}
+
 async function startConnect() {
+  if (inAppEpic()) return startInAppEpic();
+  live.value = null;
   connectedNow.value = false;
   devicePaired.value = false;
   copied.value = false;
@@ -239,6 +298,7 @@ watch(
   }
 );
 onBeforeUnmount(() => {
+  offLive?.();
   if (pollTimer) clearInterval(pollTimer);
   clearLaunch();
   window.removeEventListener("focus", refreshOnFocus);
@@ -500,7 +560,40 @@ const dateTime = (ms: number) =>
           {{ conn ? tx("panel.import.connect.again") : tx("panel.import.connect.go") }}
         </button>
 
-        <div v-if="wizard && pair" class="pip-wizard">
+        <!-- Uygulamanın içinde: Epic tek adımda, her aşama canlı -->
+        <div v-if="wizard && live" class="pip-wizard">
+          <div class="pip-loader" :class="{ 'pip-loader--done': live.step === 'done' }" role="status" aria-live="polite">
+            <div class="pip-loader__orb" aria-hidden="true">
+              <template v-if="live.step !== 'done' && live.step !== 'error'">
+                <span class="pip-loader__ring" />
+                <span class="pip-loader__ring pip-loader__ring--2" />
+              </template>
+              <v-icon :icon="live.step === 'done' ? 'mdi-check-bold' : live.step === 'error' ? 'mdi-alert' : EPIC_GAMES_ICON" size="26" />
+            </div>
+            <ol class="pip-loader__steps">
+              <li v-for="s in LIVE_STEPS" :key="s" :class="`is-${liveState(s) === 'todo' ? 'todo' : liveState(s)}`">
+                <v-icon
+                  :icon="liveState(s) === 'done' ? 'mdi-check-circle' : liveState(s) === 'error' ? 'mdi-close-circle' : liveState(s) === 'active' ? 'mdi-loading' : 'mdi-circle-outline'"
+                  size="18"
+                  :class="{ 'pip-spin': liveState(s) === 'active' }"
+                />
+                <span>
+                  {{ s === "sync" && liveState(s) === "active" ? liveSyncText : tx(`panel.import.live.${s}`) }}
+                  <small v-if="s === 'login' && liveState(s) === 'active'" class="pip-live-hint">{{ tx("panel.import.live.loginHint") }}</small>
+                  <small v-if="liveState(s) === 'error'" class="pip-live-err">{{ live.error }}</small>
+                </span>
+              </li>
+            </ol>
+            <p v-if="live.step === 'done'" class="pip-badge pip-badge--ok">
+              <v-icon icon="mdi-check-circle-outline" size="16" /> {{ fmt("panel.import.live.done", { n: live.count }) }}
+            </p>
+            <button v-if="live.step === 'error'" type="button" class="pip-btn pip-btn--primary" @click="startConnect">
+              <v-icon icon="mdi-refresh" size="18" /> {{ tx("panel.import.live.retry") }}
+            </button>
+          </div>
+        </div>
+
+        <div v-else-if="wizard && pair" class="pip-wizard">
           <!-- Masaüstü Connector (Epic + Nintendo) -->
           <div v-if="showFallback || needInstall" class="pip-connector">
             <template v-if="showFallback">
@@ -1301,6 +1394,28 @@ const dateTime = (ms: number) =>
 }
 .pip-loader__steps li.is-done {
   color: var(--panel-accent, #059669);
+}
+.pip-loader__steps li.is-error {
+  align-items: flex-start;
+  color: color-mix(in oklab, #fca5a5 var(--tk, 100%), #b91c1c);
+  font-weight: 600;
+}
+.pip-loader__steps li > span {
+  display: grid;
+  gap: 0.15rem;
+}
+.pip-live-hint,
+.pip-live-err {
+  font-size: 0.8rem;
+  font-weight: 500;
+  line-height: 1.35;
+}
+.pip-live-hint {
+  color: var(--panel-muted, #94a3b8);
+}
+.pip-live-err {
+  color: inherit;
+  opacity: 0.9;
 }
 .pip-spin {
   animation: pip-rot 0.9s linear infinite;

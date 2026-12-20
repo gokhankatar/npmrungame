@@ -11,6 +11,19 @@ export type DesktopApp = {
   onOpenPath: (cb: (path: string) => void) => () => void;
   setUnread: (n: number) => void;
   openSync: () => void;
+  /** 1.0.2+: Epic'i tek adımda bağlar; adımlar onEpicStep ile gelir */
+  epicConnect?: (code: string) => Promise<boolean>;
+  onEpicStep?: (cb: (s: EpicStep) => void) => () => void;
+};
+
+export type EpicStepName = "pair" | "login" | "verify" | "sync" | "done" | "error";
+export type EpicStep = {
+  step: EpicStepName;
+  /** Hata hangi adımda oldu */
+  at?: Exclude<EpicStepName, "done" | "error">;
+  error?: string;
+  count?: number;
+  progress?: { phase: string; done?: number; total?: number } | null;
 };
 
 export const desktopApp = (): DesktopApp | undefined =>

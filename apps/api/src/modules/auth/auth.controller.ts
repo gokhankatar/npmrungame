@@ -93,6 +93,12 @@ export class AuthController {
     return this.auth.changePassword(uid, b);
   }
 
+  /** Yönetim paneli: masaüstü uygulamasını kullanan üyeler */
+  @Get("desktop-users") @Header("Cache-Control", "no-store")
+  desktopUsers() {
+    return this.auth.desktopUsers();
+  }
+
   @Get(":uid/devices") @Header("Cache-Control", "no-store")
   devices(@Uid() uid: string, @Query("sid", new ZodPipe(dto.sidParam)) sid: string) {
     return this.auth.devices(uid, sid);

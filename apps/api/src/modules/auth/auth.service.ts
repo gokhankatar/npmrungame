@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { hashPassword, verifyPassword, type User } from "@npmrungame/db";
-import type { DeviceRow, SessionGrant, SessionUser } from "@npmrungame/shared/session";
+import type { DesktopUserRow, DeviceRow, SessionGrant, SessionUser } from "@npmrungame/shared/session";
 import { AccessTokenService, type AuthUser } from "../../common/auth/access-token.service.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { RedisService } from "../../infra/redis/redis.service.js";
@@ -193,6 +193,30 @@ export class AuthService {
   async devices(uid: string, sid: string): Promise<DeviceRow[]> {
     const rows = await this.prisma.session.findMany({ where: { userId: uid, expiresAt: { gt: new Date() } }, orderBy: { lastSeenAt: "desc" } });
     return rows.map((s) => ({ id: s.id, userAgent: s.userAgent, client: s.client, createdAtMs: s.createdAt.getTime(), lastSeenAtMs: s.lastSeenAt.getTime(), current: s.id === sid }));
+  }
+
+  /**
+   * Masaüstü uygulamasını kullananlar (yönetim paneli): açık oturumlarda uygulamanın tarayıcı kimliği
+   * "npmrungame/1.2.3" taşır. Üye başına en son görülen oturum ve sürüm.
+   */
+  async desktopUsers(): Promise<DesktopUserRow[]> {
+    const rows = await this.prisma.session.findMany({
+      where: { expiresAt: { gt: new Date() }, OR: [{ client: "desktop" }, { userAgent: { contains: "Electron/" } }] },
+      orderBy: { lastSeenAt: "desc" },
+      select: { userId: true, userAgent: true, createdAt: true, lastSeenAt: true },
+    });
+    const out = new Map<string, DesktopUserRow>();
+    for (const s of rows) {
+      const version = s.userAgent.match(/npmrungame\/(\d+\.\d+\.\d+)/)?.[1] ?? null;
+      const cur = out.get(s.userId);
+      if (cur) {
+        cur.firstSeenAtMs = Math.min(cur.firstSeenAtMs, s.createdAt.getTime());
+        cur.version ??= version;
+        continue;
+      }
+      out.set(s.userId, { uid: s.userId, version, firstSeenAtMs: s.createdAt.getTime(), lastSeenAtMs: s.lastSeenAt.getTime() });
+    }
+    return [...out.values()];
   }
 
   async closeDevice(uid: string, id: string): Promise<void> {

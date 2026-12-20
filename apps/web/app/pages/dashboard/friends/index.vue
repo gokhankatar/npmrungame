@@ -9,13 +9,13 @@ import {
   friendProfilePhoto,
 } from "~/utils/social/friendSocial";
 import { FRIEND_PLATFORMS, type FriendStatus } from "~/utils/social/friendStatus";
+import { FRIEND_STATE_RANK, friendStatusText } from "~/utils/social/friendStatusText";
 import { formatNotifTime } from "~/utils/social/notifTime";
 import store from "~/store/store";
 
 /* ---- arkadaşların durumu: oyunda / çevrimiçi / en son ne zaman ---- */
 const { status, nowMs, loadStatus } = useFriendStatus();
-const RANK = { playing: 0, online: 1, away: 2 } as const;
-const rankOf = (uid: string) => (status.value[uid] ? RANK[status.value[uid]!.state] : 3);
+const rankOf = (uid: string) => (status.value[uid] ? FRIEND_STATE_RANK[status.value[uid]!.state] : 3);
 /** Oyunda olanlar, sonra çevrimiçiler, sonra en son görülenler */
 const friendCards = computed(() =>
   friends.value
@@ -23,17 +23,7 @@ const friendCards = computed(() =>
     .sort((a, b) => rankOf(a.otherUid) - rankOf(b.otherUid) || (b.s?.seenMs || 0) - (a.s?.seenMs || 0))
 );
 const isEn = computed(() => locale.value === "en");
-function statusText(s: FriendStatus) {
-  if (s.state === "online") return isEn.value ? "Online" : "Çevrimiçi";
-  if (s.state === "away") {
-    const ago = formatNotifTime(s.seenMs || 0, isEn.value ? "en" : "tr", nowMs.value);
-    return isEn.value ? `Last online: ${ago}` : `${ago.charAt(0).toLocaleUpperCase("tr")}${ago.slice(1)} çevrimiçiydi`;
-  }
-  const min = s.sinceMs ? Math.floor((nowMs.value - s.sinceMs) / 60_000) : 0;
-  if (min < 1) return isEn.value ? "In game now" : "Şu an oyunda";
-  const t = min < 60 ? `${min} ${isEn.value ? "min" : "dakika"}` : `${Math.floor(min / 60)} ${isEn.value ? "h" : "saat"}`;
-  return isEn.value ? `Playing for ${t}` : `${t}${min < 60 ? "dır" : "tir"} oyunda`;
-}
+const statusText = (s: FriendStatus) => friendStatusText(s, isEn.value, nowMs.value);
 
 definePageMeta({
   layout: "panel",

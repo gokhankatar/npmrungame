@@ -8,6 +8,10 @@ export type PlayerPlatformGame = {
   got: number;
   /** Toplam başarım; platform bildirmiyorsa null */
   total: number | null;
+  /** Tamamlanma yüzdesi (platform veriyorsa; Xbox) */
+  pct?: number | null;
+  /** Başarımı olmayan platformda (Nintendo): oynanan süre / ana hikâye süresi, en fazla 100 */
+  story?: { pct: number; mainH: number } | null;
   /** Tüm başarımlar ya da platin */
   full: boolean;
 };

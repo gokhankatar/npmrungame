@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
 
@@ -213,7 +214,8 @@ watch(
       {{ tx("panel.xbox.backHub") }}
     </NuxtLink>
 
-    <header class="xb-game__head">
+    <header class="xb-game__head xb-game__head--art k-dark">
+      <PlatformHeroArt :game="gameName" :fallback="cover || null" tint="#3cdb3c" fade />
       <div class="xb-game__title-row">
         <img
           v-if="cover && !coverBroken"
@@ -433,6 +435,26 @@ watch(
 </template>
 
 <style scoped>
+/* Kompakt banner: oyunun geniş görseli, alt kenarı sayfaya karışır */
+.xb-game__head--art {
+  position: relative;
+  overflow: hidden;
+  min-height: 12.5rem;
+  padding: 1.6rem 1.4rem 2.6rem;
+  border-radius: 1.2rem 1.2rem 0 0;
+}
+.xb-game__head--art > :not(.pha) {
+  position: relative;
+  z-index: 1;
+}
+.xb-game__head--art .xb-game__cover {
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+}
+@media (max-width: 640px) {
+  .xb-game__head--art {
+    padding: 1rem 0.9rem 2.2rem;
+  }
+}
 .xb-game {
   width: 100%;
   max-width: max(1280px * var(--wide-k, 1), var(--wide-min, 0px));

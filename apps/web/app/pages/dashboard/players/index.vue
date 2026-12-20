@@ -4,6 +4,7 @@ import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vu
 import PanelCountNumber from "~/components/panel/PanelCountNumber.vue";
 import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import AdminDesktopUsers from "~/components/admin/AdminDesktopUsers.vue";
 import { useAdminBulkDelete } from "~/composables/admin/useAdminBulkDelete";
 import {
   fetchBannedPlayers,
@@ -663,6 +664,7 @@ async function confirmBanBulkDelete() {
           </p>
         </article>
       </div>
+      <AdminDesktopUsers />
     </section>
 
     <div class="owner-players__tabs" role="tablist">
