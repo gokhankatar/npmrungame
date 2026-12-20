@@ -333,7 +333,7 @@ const setHabit = (key: "play" | "length" | "challenge", v: string) => Object.ass
         <v-icon :icon="last ? 'mdi-auto-fix' : 'mdi-arrow-right'" size="18" />
       </button>
     </footer>
-    <p v-if="demo" class="ts__hint">{{ L("Demo: cevapların kaydedilmez, hak düşmez.", "Demo: nothing is saved or used.") }}</p>
+    <p v-if="demo" class="ts__hint">{{ L("Demo: cevapların kaydedilmez, jeton harcanmaz.", "Demo: nothing is saved or used.") }}</p>
   </section>
 </template>
 

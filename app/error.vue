@@ -52,13 +52,7 @@ const quickLinks = computed(() => [
 <template>
   <div class="err" :class="{ 'err--soft': !isNotFound }">
     <div class="err__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="err__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="err__bg-img" />
       <div class="err__veil" />
       <div class="err__glow err__glow--a" />
       <div class="err__glow err__glow--b" />

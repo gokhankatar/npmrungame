@@ -580,20 +580,20 @@ const ytRecentShown = computed(() => {
 const steamCardTo = computed(() =>
   steamLinked.value
     ? "/dashboard/platforms/steam?tab=insights"
-    : "/dashboard/account"
+    : "/dashboard/account?tab=platforms"
 );
 const psnCardTo = computed(() =>
   psnLinked.value
     ? "/dashboard/platforms/playstation"
-    : "/dashboard/account"
+    : "/dashboard/account?tab=platforms"
 );
 const ytCardTo = computed(() =>
   youtubeLinked.value
     ? "/dashboard/platforms/youtube"
-    : "/dashboard/account"
+    : "/dashboard/account?tab=platforms"
 );
 const xboxCardTo = computed(() =>
-  xboxLinked.value ? "/dashboard/platforms/xbox" : "/dashboard/account"
+  xboxLinked.value ? "/dashboard/platforms/xbox" : "/dashboard/account?tab=platforms"
 );
 
 /* ── Xbox ── */

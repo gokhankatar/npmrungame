@@ -1,11 +1,9 @@
 <script setup lang="ts">
 /**
- * "Oyuncu kartımı indir" (Hesabım). Kartı PanelPeriodSummary üretir; o bileşen
+ * "Oyuncu kartım" (Hesap ve ayarlar): tıklayınca görseli indirir. Kartı PanelPeriodSummary üretir; o bileşen
  * çok veri çektiği için yalnızca ilk tıklamada, ekran dışında yüklenir.
  */
 import { useAppLocale } from "~/composables/useAppLocale";
-
-type Mode = "download" | "x" | "whatsapp" | "instagram";
 
 const PanelPeriodSummary = defineAsyncComponent(
   () => import("~/components/panel/PanelPeriodSummary.vue")
@@ -17,17 +15,10 @@ const busy = ref(false);
 const error = ref("");
 const summary = ref<{
   whenCardReady: () => Promise<boolean>;
-  buildYearCard: (mode: Mode) => Promise<void>;
+  buildYearCard: (mode: "download") => Promise<void>;
 } | null>(null);
 
-const ITEMS: { mode: Mode; icon: string; key: string }[] = [
-  { mode: "download", icon: "mdi-download", key: "panel.home.yearCardDownload" },
-  { mode: "x", icon: "mdi-twitter", key: "panel.home.yearCardShareX" },
-  { mode: "whatsapp", icon: "mdi-whatsapp", key: "panel.home.yearCardShareWa" },
-  { mode: "instagram", icon: "mdi-instagram", key: "panel.home.yearCardShareIg" },
-];
-
-async function run(mode: Mode) {
+async function run() {
   if (busy.value) return;
   busy.value = true;
   error.value = "";
@@ -38,7 +29,7 @@ async function run(mode: Mode) {
       error.value = tx("panel.home.yearCardNotReady");
       return;
     }
-    await summary.value.buildYearCard(mode);
+    await summary.value.buildYearCard("download");
   } catch {
     error.value = tx("panel.home.yearCardNotReady");
   } finally {
@@ -49,25 +40,11 @@ async function run(mode: Mode) {
 
 <template>
   <span class="pcb">
-    <v-menu location="bottom start" :offset="8">
-      <template #activator="{ props: menu }">
-        <button v-bind="menu" type="button" class="pcb__btn" :disabled="busy">
-          <v-progress-circular v-if="busy" indeterminate size="14" width="2" />
-          <v-icon v-else icon="mdi-card-account-details-outline" size="16" />
-          {{ busy ? tx("panel.home.yearCardPreparing") : tx("panel.home.yearCardBtn") }}
-          <v-icon v-if="!busy" icon="mdi-chevron-down" size="16" />
-        </button>
-      </template>
-      <v-list density="comfortable" min-width="220">
-        <v-list-item
-          v-for="it in ITEMS"
-          :key="it.mode"
-          :prepend-icon="it.icon"
-          :title="tx(it.key)"
-          @click="run(it.mode)"
-        />
-      </v-list>
-    </v-menu>
+    <button type="button" class="pcb__btn" :disabled="busy" @click="run">
+      <v-progress-circular v-if="busy" indeterminate size="14" width="2" />
+      <v-icon v-else icon="mdi-download" size="16" />
+      {{ busy ? tx("panel.home.yearCardPreparing") : tx("panel.account.playerCard") }}
+    </button>
     <small v-if="error" class="pcb__err" role="alert">{{ error }}</small>
     <div v-if="mounted" class="pcb__off" aria-hidden="true" inert>
       <PanelPeriodSummary ref="summary" />
@@ -77,13 +54,15 @@ async function run(mode: Mode) {
 
 <style scoped>
 .pcb {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
 }
 .pcb__btn {
   display: inline-flex;
+  flex: 1;
+  white-space: nowrap;
   align-items: center;
   justify-content: center;
   gap: 0.4rem;

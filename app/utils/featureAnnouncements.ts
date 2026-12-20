@@ -130,7 +130,7 @@ export const FEATURE_ANNOUNCEMENTS: FeatureAnnouncementBuiltIn[] = [
     titleKey: "panel.announce.xbox.title",
     bodyKey: "panel.announce.xbox.body",
     ctaLabelKey: "panel.announce.xbox.cta",
-    ctaTo: "/dashboard/account",
+    ctaTo: "/dashboard/account?tab=platforms",
     secondaryLabelKey: "panel.announce.xbox.hub",
     secondaryTo: "/dashboard/platforms/xbox",
     hideIf: (user) => Boolean(String(user?.xboxXuid || "").trim()),

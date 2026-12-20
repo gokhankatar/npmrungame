@@ -57,13 +57,7 @@ const features = [
 <template>
   <div class="about">
     <div class="about__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="about__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="about__bg-img" />
       <div class="about__veil" />
     </div>
 

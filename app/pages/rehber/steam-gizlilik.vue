@@ -67,13 +67,7 @@ const checklist = [
 <template>
   <div class="guide">
     <div class="guide__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="guide__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="guide__bg-img" />
       <div class="guide__veil" />
     </div>
 

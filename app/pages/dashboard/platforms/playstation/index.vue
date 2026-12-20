@@ -923,7 +923,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       :title="tx('panel.psn.connectTitle')"
       :description="tx('panel.psn.connectBody')"
       :primary-action-text="tx('panel.psn.openAccount')"
-      @primary-action="navigateTo('/dashboard/account')"
+      @primary-action="navigateTo('/dashboard/account?tab=platforms')"
     />
 
     <template v-else>
@@ -1258,7 +1258,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 <style scoped>
 .psn-hub {
-  max-width: 1100px;
+  max-width: var(--wide-w, 1100px);
   margin: 0 auto;
   padding: 0.5rem 0 2rem;
 }

@@ -742,7 +742,7 @@ onUnmounted(() => {
 
 <style scoped>
 .friends {
-  max-width: 56rem;
+  max-width: var(--wide-w, 56rem);
   margin: 0 auto;
   padding: 0.35rem 0.25rem 2.5rem;
 }

@@ -18,6 +18,20 @@ definePageMeta({
 const { $firestore } = useNuxtApp();
 const _store = store();
 const { tx } = useAppLocale();
+const { wide, setWide } = useWideLayout();
+
+/** Sekme adreste durur → "platform bağla" bağlantıları doğru yere açılır */
+const TABS = [
+  { id: "account", icon: "mdi-account-outline" },
+  { id: "platforms", icon: "mdi-gamepad-variant-outline" },
+  { id: "settings", icon: "mdi-tune-variant" },
+] as const;
+const route = useRoute();
+const tab = computed(() => TABS.find((x) => x.id === route.query.tab)?.id || "account");
+watch(tab, () => {
+  okMsg.value = "";
+  localError.value = "";
+});
 const {
   user,
   displayName,
@@ -773,13 +787,28 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
     <header class="account-hero">
       <div class="account-hero__top">
         <div class="account-hero__copy">
-          <p class="account-hero__eyebrow">{{ tx("panel.account.eyebrow") }}</p>
           <h1 class="account-hero__title">{{ tx("panel.account.title") }}</h1>
           <p class="account-hero__sub">{{ tx("panel.account.subtitle") }}</p>
         </div>
       </div>
     </header>
 
+    <nav class="account-tabs" :aria-label="tx('panel.account.title')">
+      <NuxtLink
+        v-for="x in TABS"
+        :key="x.id"
+        :to="{ query: x.id === 'account' ? {} : { tab: x.id } }"
+        replace
+        class="account-tab"
+        :class="{ 'account-tab--on': tab === x.id }"
+        :aria-current="tab === x.id ? 'page' : undefined"
+      >
+        <v-icon :icon="x.icon" size="18" aria-hidden="true" />
+        {{ tx(`panel.account.tab.${x.id}`) }}
+      </NuxtLink>
+    </nav>
+
+    <template v-if="tab === 'account'">
     <section class="account-card account-card--avatar">
       <div class="account-avatar-row">
         <div
@@ -832,18 +861,20 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
                   : tx("panel.account.changeAvatar")
               }}
             </button>
-            <NuxtLink
-              v-if="publicProfileTo"
-              :to="publicProfileTo"
-              class="account-btn account-btn--ghost account-btn--preview-sm"
-              :title="tx('panel.account.previewProfileHint')"
-            >
-              <v-icon icon="mdi-eye-outline" size="16" />
-              {{ tx("panel.account.previewProfile") }}
-            </NuxtLink>
             <PanelPlayerCardButton />
           </div>
           <p class="account-hint">{{ tx("panel.account.avatarHint") }}</p>
+        </div>
+        <div class="account-avatar-links">
+          <NuxtLink
+            v-if="publicProfileTo"
+            :to="publicProfileTo"
+            class="account-btn account-btn--ghost account-btn--preview-sm"
+            :title="tx('panel.account.previewProfileHint')"
+          >
+            <v-icon icon="mdi-eye-outline" size="16" />
+            {{ tx("panel.account.previewProfile") }}
+          </NuxtLink>
         </div>
       </div>
       <input
@@ -1009,6 +1040,9 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         </div>
       </form>
     </section>
+    </template>
+
+    <template v-else-if="tab === 'settings'">
     <section class="account-card">
       <h2 class="account-card__title">{{ tx("panel.account.privacy") }}</h2>
       <label class="account-steam-auto">
@@ -1079,6 +1113,17 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
       </label>
     </section>
 
+    <section class="account-card account-card--view">
+      <h2 class="account-card__title">{{ tx("panel.account.view.title") }}</h2>
+      <label class="account-steam-auto">
+        <input type="checkbox" :checked="wide" @change="setWide(($event.target as HTMLInputElement).checked)" />
+        <span>
+          <strong>{{ tx("panel.account.view.wide") }}</strong>
+          <small>{{ tx("panel.account.view.wideHint") }}</small>
+        </span>
+      </label>
+    </section>
+
     <section class="account-card">
       <h2 class="account-card__title">{{ tx("panel.account.notify.title") }}</h2>
       <label class="account-steam-auto">
@@ -1118,8 +1163,9 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         </span>
       </label>
     </section>
+    </template>
 
-    <section class="account-card">
+    <section v-else class="account-card account-card--platforms">
       <h2 class="account-card__title">{{ tx("panel.account.platforms") }}</h2>
       <p class="account-platforms__lead">{{ tx("panel.account.platformsLead") }}</p>
       <p class="account-platforms__guide">
@@ -1721,13 +1767,23 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
         </template>
       </article>
     </section>
+
+    <!-- Hesap sekmesinde mesaj formun içinde; diğerlerinde kaydırsan da görünür -->
+    <p
+      v-if="tab !== 'account' && (okMsg || localError)"
+      class="account-toast"
+      :class="{ 'account-toast--err': !!localError }"
+      role="status"
+    >
+      {{ localError || okMsg }}
+    </p>
   </div>
 </template>
 
 <style scoped>
 .account-page {
   width: 100%;
-  max-width: min(44rem, 100%);
+  max-width: var(--wide-w, min(44rem, 100%));
   margin: 0 auto;
   padding: 0.25rem 0 2rem;
   box-sizing: border-box;
@@ -1736,8 +1792,117 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
 }
 
+/* Geniş görünüm: tek uzun sütun yerine iki sütun */
+@media (min-width: 1500px) {
+  :global(html.wide .account-page) {
+    columns: 2;
+    column-gap: 1.25rem;
+  }
+  :global(html.wide .account-hero),
+  :global(html.wide .account-tabs),
+  :global(html.wide .account-toast),
+  :global(html.wide .account-card--platforms) {
+    column-span: all;
+  }
+  :global(html.wide .account-card--platforms) {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.85rem;
+    align-items: start;
+  }
+  :global(html.wide .account-card--platforms > :not(article)) {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  :global(html.wide .account-card--platforms > article) {
+    margin-top: 0 !important;
+  }
+  :global(html.wide .account-card) {
+    break-inside: avoid;
+  }
+}
+/* Dar ekranda zaten tam genişlik, ayar bir şey değiştirmez */
+@media (max-width: 1023px) {
+  .account-card--view {
+    display: none;
+  }
+}
+
 .account-hero {
-  margin-bottom: 1.35rem;
+  margin-bottom: 1.1rem;
+}
+
+.account-tabs {
+  display: flex;
+  gap: 0.35rem;
+  margin-bottom: 1rem;
+  padding: 0.3rem;
+  border: 1px solid var(--panel-card-border, rgb(255 255 255 / 0.08));
+  border-radius: 0.95rem;
+  background: var(--panel-card, #0c1220);
+}
+.account-tab {
+  display: inline-flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.4rem 0.6rem;
+  border-radius: 0.7rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+.account-tab:hover {
+  color: var(--panel-text, #e8eef7);
+}
+.account-tab--on,
+.account-tab--on:hover {
+  background: var(--panel-accent, #69f0ae);
+  color: var(--panel-accent-ink, #07140f);
+}
+.account-tab:focus-visible {
+  outline: 2px solid var(--panel-accent, #69f0ae);
+  outline-offset: 2px;
+}
+.account-toast {
+  position: sticky;
+  bottom: 1rem;
+  z-index: 5;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0 auto;
+  padding: 0.65rem 1rem;
+  border-radius: 0.8rem;
+  background: #0f5132;
+  color: #eafff4;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.account-toast--err {
+  background: #8c1d2f;
+  color: #fff;
+}
+@media (max-width: 520px) {
+  /* Üç ad yan yana sığsın: ikon üstte, sekme kendi yazısından dar olamaz */
+  .account-tabs {
+    gap: 0.2rem;
+  }
+  .account-tab {
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-height: 3.4rem;
+    padding-inline: 0.4rem;
+    font-size: 0.78rem;
+  }
+  .account-toast {
+    bottom: 5rem;
+  }
 }
 
 .account-hero__top {
@@ -1751,15 +1916,6 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 .account-hero__copy {
   min-width: 0;
   flex: 1 1 14rem;
-}
-
-.account-hero__eyebrow {
-  margin: 0 0 0.35rem;
-  font-size: 0.72rem;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: #69f0ae;
 }
 
 .account-hero__title {
@@ -1956,8 +2112,32 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   margin-top: 0.65rem;
 }
 
+/* Geniş kartta sağ üstte, dar ekranda altta tam genişlik */
+.account-avatar-links {
+  align-self: flex-start;
+}
+@media (max-width: 700px) {
+  .account-avatar-links {
+    width: 100%;
+  }
+  .account-avatar-links > .account-btn {
+    display: flex;
+    justify-content: center;
+  }
+}
+
 .account-avatar-copy .account-hint {
   margin-top: 0.55rem;
+  white-space: normal;
+}
+@media (max-width: 520px) {
+  .account-avatar-row .account-avatar-copy {
+    flex: 1 0 100%;
+    text-align: center;
+  }
+  .account-avatar-actions {
+    justify-content: center;
+  }
 }
 
 .account-hint {
@@ -2713,7 +2893,4 @@ html:not(.dark) .account-steam-auto {
   background: rgba(15, 23, 42, 0.04);
 }
 
-.panel-shell[data-theme="light"] .account-hero__eyebrow {
-  color: #047857;
-}
 </style>

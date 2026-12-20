@@ -62,7 +62,7 @@ const features = computed(() => {
           <v-icon icon="mdi-steam" size="18" />
           {{ tx("panel.platformSoon.ctaSteam") }}
         </NuxtLink>
-        <NuxtLink to="/dashboard/account" class="pcs-card__link">
+        <NuxtLink to="/dashboard/account?tab=platforms" class="pcs-card__link">
           {{ tx("panel.platformSoon.ctaAccount") }}
         </NuxtLink>
       </div>

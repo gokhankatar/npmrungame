@@ -107,7 +107,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.rail.collapse": "Kenar çubuğunu daralt",
     "panel.rail.expand": "Kenar çubuğunu genişlet",
     "panel.profile.menu": "Profil menüsü",
-    "panel.profile.account": "Hesap",
+    "panel.profile.account": "Hesap ve ayarlar",
     "panel.profile.home": "Anasayfa",
     "panel.profile.notifications": "Bildirimler",
     "panel.profile.messages": "Mesajlarım",
@@ -164,10 +164,13 @@ export const messages: Record<Locale, Dict> = {
     "panel.notify.emptyTitle": "Henüz bildirim yok",
     "panel.notify.emptyLead":
       "Keşfet’ten arkadaş ekle — istekler burada belirir.",
-    "panel.account.eyebrow": "Hesap ayarları",
-    "panel.account.title": "Profilin",
+    "panel.account.title": "Hesap ve ayarlar",
+    "panel.account.tab.account": "Hesap",
+    "panel.account.playerCard": "Oyuncu kartım",
+    "panel.account.tab.platforms": "Platformlar",
+    "panel.account.tab.settings": "Ayarlar",
     "panel.account.subtitle":
-      "İstediğin gibi görünsün: avatar, ad-soyad ve telefon bilgini güncelle.",
+      "Profilin, bağlı platformların ve tercihlerin.",
     "panel.account.previewProfile": "Profilim nasıl görünür?",
     "panel.account.previewProfileHint":
       "Başkalarının Keşfet / oyuncu sayfasında seni nasıl gördüğünü açar.",
@@ -366,6 +369,10 @@ export const messages: Record<Locale, Dict> = {
     "panel.goals.save": "Kaydet",
     "panel.account.privacy": "Gizlilik",
     "panel.account.activityPublic": "Aktiviteyi public yap",
+    "panel.account.view.title": "Görünüm",
+    "panel.account.view.wide": "Geniş görünüm",
+    "panel.account.view.wideHint":
+      "Büyük monitörlerde sayfalar ekranı boydan boya kullanır. Bu ayar sadece bu cihaz için geçerlidir.",
     "panel.account.completion.title": "Bitirme durumu",
     "panel.account.completion.lead":
       "Ana hikâyenin ortalama süresine ulaştığın oyunlar Bitirdiklerine kendiliğinden eklenir. Neye bakarak karar verileceğini seç.",
@@ -1539,14 +1546,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.title": "Kütüphanen",
     "panel.home.subtitle":
       "Bitirdiklerin, radarın, sıradakiler ve şu an oynadığın oyunlar — hepsi burada.",
-    "panel.home.yearCardBtn": "Oyuncu kartımı indir",
     "panel.home.yearCardPreparing": "Verilerin yükleniyor…",
     "panel.home.yearCardNotReady":
       "Kart hazırlanamadı. Bağlı bir platformun olduğundan emin olup tekrar dene.",
-    "panel.home.yearCardDownload": "Resim olarak indir",
-    "panel.home.yearCardShareX": "X’te paylaş",
-    "panel.home.yearCardShareWa": "WhatsApp’ta paylaş",
-    "panel.home.yearCardShareIg": "Instagram’da paylaş",
     "panel.home.yearCardShareText":
       "🎮 {y} oyun yılım — npmrungame.com",
     "panel.home.yearCardIgHint":
@@ -1825,7 +1827,7 @@ export const messages: Record<Locale, Dict> = {
     "panel.rail.collapse": "Collapse sidebar",
     "panel.rail.expand": "Expand sidebar",
     "panel.profile.menu": "Profile menu",
-    "panel.profile.account": "Account",
+    "panel.profile.account": "Account & settings",
     "panel.profile.home": "Home",
     "panel.profile.notifications": "Notifications",
     "panel.profile.messages": "My messages",
@@ -1882,10 +1884,13 @@ export const messages: Record<Locale, Dict> = {
     "panel.notify.emptyTitle": "No notifications yet",
     "panel.notify.emptyLead":
       "Add friends from Discover — requests show up here.",
-    "panel.account.eyebrow": "Account settings",
-    "panel.account.title": "Your profile",
+    "panel.account.title": "Account & settings",
+    "panel.account.tab.account": "Account",
+    "panel.account.playerCard": "My player card",
+    "panel.account.tab.platforms": "Platforms",
+    "panel.account.tab.settings": "Settings",
     "panel.account.subtitle":
-      "Make it yours: update avatar, name, and phone number.",
+      "Your profile, linked platforms and preferences.",
     "panel.account.previewProfile": "How does my profile look?",
     "panel.account.previewProfileHint":
       "Opens how others see you on Discover / your player page.",
@@ -2084,6 +2089,10 @@ export const messages: Record<Locale, Dict> = {
     "panel.goals.save": "Save",
     "panel.account.privacy": "Privacy",
     "panel.account.activityPublic": "Make activity public",
+    "panel.account.view.title": "Display",
+    "panel.account.view.wide": "Wide layout",
+    "panel.account.view.wideHint":
+      "Pages use the full width of large monitors. This setting applies to this device only.",
     "panel.account.completion.title": "Completion",
     "panel.account.completion.lead":
       "Games where you reach the average main story time are added to your completed games automatically. Choose what the decision is based on.",
@@ -3258,14 +3267,9 @@ export const messages: Record<Locale, Dict> = {
     "panel.home.title": "Your library",
     "panel.home.subtitle":
       "Completed, radar, backlog, and games you’re playing — all here.",
-    "panel.home.yearCardBtn": "Download my player card",
     "panel.home.yearCardPreparing": "Loading your data…",
     "panel.home.yearCardNotReady":
       "Couldn't prepare the card. Make sure a platform is connected and try again.",
-    "panel.home.yearCardDownload": "Download as image",
-    "panel.home.yearCardShareX": "Share on X",
-    "panel.home.yearCardShareWa": "Share on WhatsApp",
-    "panel.home.yearCardShareIg": "Share on Instagram",
     "panel.home.yearCardShareText":
       "🎮 My {y} gaming year — npmrungame.com",
     "panel.home.yearCardIgHint":

@@ -2,6 +2,8 @@
  * Kabul edilmiş arkadaşların durumu ve oyun saatleri. Yalnızca oturum sahibinin arkadaşları okunur.
  * Gizlilik: "canlı" görünürlüğünü kapatanın durumu, platformlarını gizleyenin saatleri hiç dönmez.
  */
+import { listItemKey } from "~/utils/autoListId";
+import { userGamesPath } from "~/utils/channelOwnerGames";
 import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
 import { SITE_ONLINE_MS, type FriendHoursRow, type FriendPlatform, type FriendStatus } from "~/utils/friendStatus";
 import { parseLivePresence } from "~/utils/livePresence";
@@ -14,7 +16,7 @@ import { normName, steamToIgdb } from "./timeToBeat";
 
 const MAX_FRIENDS = 100;
 const STATUS_TTL = 45;
-const GAMES_TTL = 3 * 3600;
+const GAMES_TTL = 30 * 60;
 /** Bundan az oynanan oyun (dk) gösterilmez */
 const MIN_MINUTES = 30;
 
@@ -119,30 +121,71 @@ async function playedGames(uid: string, steamId: string): Promise<Played> {
 
 export type HoursItem = { key: string; id: number; appId: number; name: string };
 
+type Target = { key: string; id: number; appId: number; name: string };
+type Best = { platform: FriendPlatform; minutes: number };
+
+/** Bir oyuncunun bu oyunda en uzun oynadığı platform */
+function bestOf(p: Played, t: Target, igdb: Map<number, number>): Best | null {
+  const hits: Best[] = [];
+  for (const [app, minutes] of p.steam) if (app === t.appId || (t.id && igdb.get(app) === t.id)) hits.push({ platform: "steam", minutes });
+  if (t.name) for (const [platform, name, minutes] of p.named) if (name === t.name) hits.push({ platform, minutes });
+  return hits.sort((a, b) => b.minutes - a.minutes)[0] || null;
+}
+
+/** Oyunların IGDB ve Steam numaraları ile karşılaştırma adları */
+async function resolveItems(items: HoursItem[], played: Played[]) {
+  const [igdb, games] = await Promise.all([
+    steamToIgdb([...played.flatMap((p) => p.recent), ...items.map((i) => i.appId).filter(Boolean)]),
+    // Listedeki oyunun Steam numarası (oyuncunun tüm kütüphanesini IGDB ile eşleştirmeye gerek kalmaz)
+    fitGames(items.filter((i) => i.id && !i.appId).map((i) => i.id)).catch(() => new Map()),
+  ]);
+  const targets = items.map((it): Target => ({
+    key: it.key,
+    id: it.id || igdb.get(it.appId) || 0,
+    appId: it.appId || games.get(it.id)?.steamAppId || 0,
+    name: normName(it.name),
+  }));
+  return { igdb, targets };
+}
+
+/** Oyuncunun "oynama listesi"ndeki süreleri (dakika). Epic ve Nintendo yalnızca kendisine ve arkadaşlarına açıktır. */
+export async function listHours(me: string, uid: string): Promise<Record<string, number>> {
+  const [d, social, list] = await Promise.all([
+    fsGet(`registered_users/${uid}`),
+    me === uid ? null : fsGet(`registered_users/${me}/social/${uid}`),
+    fsList(userGamesPath(uid, "current_games").join("/"), ["id", "name", "steamAppId"]),
+  ]);
+  if (!d || !list.length || (me !== uid && !resolveDiscoverPrivacy(d).showPlatforms)) return {};
+  const all = await playedGames(uid, steamIdOf(d));
+  const close = me === uid || social?.status === "accepted";
+  const played: Played = close ? all : { ...all, named: all.named.filter(([p]) => p !== "epic" && p !== "nintendo") };
+  const items = list.slice(0, 60).flatMap(({ data }): HoursItem[] => {
+    const key = listItemKey(data);
+    if (!key) return [];
+    const app = Number(data.steamAppId) || Number(key.match(/^steam_(\d+)$/)?.[1]) || 0;
+    return [{ key, id: Number(key) || 0, appId: app, name: String(data.name || "") }];
+  });
+  const { igdb, targets } = await resolveItems(items, [played]);
+  return Object.fromEntries(
+    targets.flatMap((t) => {
+      const best = bestOf(played, t, igdb);
+      return best ? [[t.key, best.minutes]] : [];
+    })
+  );
+}
+
 /** Her oyun için oynayan arkadaşlar, en çok oynayan önce. Birden çok platformda oynadıysa en uzunu sayılır. */
 export async function friendHours(uid: string, items: HoursItem[]): Promise<Record<string, FriendHoursRow[]>> {
   const friends = (await friendProfiles(uid)).filter((f) => resolveDiscoverPrivacy(f.d).showPlatforms);
   const played = await Promise.all(friends.map((f) => playedGames(f.uid, steamIdOf(f.d)).catch((): Played => ({ steam: [], recent: [], named: [] }))));
-  const [igdb, games] = await Promise.all([
-    steamToIgdb([...played.flatMap((p) => p.recent), ...items.map((i) => i.appId).filter(Boolean)]),
-    // Listedeki oyunun Steam numarası (arkadaşın tüm kütüphanesini IGDB ile eşleştirmeye gerek kalmaz)
-    fitGames(items.filter((i) => i.id && !i.appId).map((i) => i.id)).catch(() => new Map()),
-  ]);
+  const { igdb, targets } = await resolveItems(items, played);
   const out: Record<string, FriendHoursRow[]> = {};
-  for (const it of items) {
-    const id = it.id || igdb.get(it.appId) || 0;
-    const appId = it.appId || games.get(it.id)?.steamAppId || 0;
-    const name = normName(it.name);
+  for (const t of targets) {
     const rows = friends.flatMap((f, i): FriendHoursRow[] => {
-      let best: { platform: FriendPlatform; minutes: number } | null = null;
-      const take = (platform: FriendPlatform, minutes: number) => {
-        if (!best || minutes > best.minutes) best = { platform, minutes };
-      };
-      for (const [app, min] of played[i]!.steam) if (app === appId || (id && igdb.get(app) === id)) take("steam", min);
-      if (name) for (const [p, n, min] of played[i]!.named) if (n === name) take(p, min);
-      return best ? [{ uid: f.uid, name: label(f.d), photo: String(f.d.avatarUrl || f.d.photoURL || "") || null, ...(best as { platform: FriendPlatform; minutes: number }) }] : [];
+      const best = bestOf(played[i]!, t, igdb);
+      return best ? [{ uid: f.uid, name: label(f.d), photo: String(f.d.avatarUrl || f.d.photoURL || "") || null, ...best }] : [];
     });
-    if (rows.length) out[it.key] = rows.sort((a, b) => b.minutes - a.minutes);
+    if (rows.length) out[t.key] = rows.sort((a, b) => b.minutes - a.minutes);
   }
   return out;
 }

@@ -21,7 +21,8 @@ const linkTo = (path: string) => (guest.value ? withAuthNext("/auth/register", p
 /** Bir oyun, bir film, bir dizi */
 const oneOfEach = (list: QuizGameCard[]) => QUIZ_KINDS.flatMap((k) => list.find((g) => quizKind(g.appId) === k) || []);
 const KIND = { game: ["Oyun", "Game"], film: ["Film", "Film"], series: ["Dizi", "Series"] } as const;
-const art = (g: QuizGameCard) => g.header || quizBigPoster(quizMediaById(g.appId)?.poster || g.poster);
+/** Kart dikey: önce afiş, yoksa yatay görsel */
+const art = (g: QuizGameCard) => quizBigPoster(quizMediaById(g.appId)?.poster || g.poster) || g.header || "";
 
 async function load() {
   guest.value = !(await waitForAuth());
@@ -75,7 +76,8 @@ const stateText = (g: QuizGameCard) =>
           <li v-for="g in games" :key="g.appId">
             <NuxtLink :to="linkTo(`/dashboard/quiz/${g.appId}`)">
               <img :src="art(g)" alt="" loading="lazy" referrerpolicy="no-referrer" />
-              <span><em>{{ KIND[quizKind(g.appId)][en ? 1 : 0] }}</em><strong>{{ quizName(g, en) }}</strong><small>{{ stateText(g) }}</small></span>
+              <em :data-k="quizKind(g.appId)">{{ KIND[quizKind(g.appId)][en ? 1 : 0] }}</em>
+              <span><strong>{{ quizName(g, en) }}</strong><small>{{ stateText(g) }}</small></span>
             </NuxtLink>
           </li>
         </ul>
@@ -92,6 +94,7 @@ const stateText = (g: QuizGameCard) =>
 .dac { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; margin-top: 2.15rem; }
 .dac__card { --c: 52 211 153; position: relative; display: flex; flex-direction: column; justify-content: space-between; gap: 1.5rem; min-height: 23rem; padding: 1.6rem; border: 1px solid rgb(var(--c) / 0.35); border-radius: 1.4rem; overflow: hidden; isolation: isolate; background: #0b1120; transition: border-color 0.2s ease; }
 .dac__card--act { --c: 167 139 250; }
+.dac__card--act::before { background: linear-gradient(180deg, rgb(7 11 20 / 0.72) 0%, rgb(7 11 20 / 0.25) 45%, rgb(7 11 20 / 0.1) 70%, rgb(7 11 20 / 0.6) 100%); }
 .dac__card:hover { border-color: rgb(var(--c) / 0.8); }
 .dac__bg { position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; transition: transform 0.8s ease; }
 .dac__card--act .dac__bg { object-position: 50% 20%; }
@@ -102,22 +105,26 @@ const stateText = (g: QuizGameCard) =>
 .dac__cta { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; align-self: flex-start; min-height: 3rem; padding: 0 1.5rem; border-radius: 99px; color: #04150e; font-weight: 800; text-decoration: none; transition: filter 0.15s ease; }
 .dac__cta:hover { filter: brightness(1.12); }
 .dac__cta--fit { background: #34d399; }
-.dac__cta--act { width: 100%; background: #7c3aed; color: #fff; }
+.dac__cta--act { justify-self: start; min-height: 2.4rem; padding: 0 1.1rem; background: #7c3aed; color: #fff; font-size: 0.88rem; }
 .dac a:focus-visible { outline: 3px solid rgb(var(--c)); outline-offset: 3px; }
 .dac__foot { display: grid; gap: 0.8rem; }
 .dac__minis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.dac__minis a { display: block; height: 100%; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 0.8rem; overflow: hidden; background: #0f172a; color: #fff; text-decoration: none; transition: border-color 0.15s ease; }
+.dac__minis a { position: relative; display: block; aspect-ratio: 5 / 6; border: 1px solid rgb(255 255 255 / 0.16); border-radius: 0.8rem; overflow: hidden; background: #0f172a; color: #fff; text-decoration: none; transition: border-color 0.15s ease; }
 .dac__minis a:hover { border-color: rgb(var(--c)); }
-.dac__minis img { display: block; width: 100%; aspect-ratio: 460 / 215; object-fit: cover; object-position: 50% 25%; }
-.dac__minis em { color: #cbd5e1; font-size: 0.7rem; font-style: normal; font-weight: 600; }
-.dac__minis span { display: grid; padding: 0.45rem 0.6rem 0.55rem; }
-.dac__minis strong { overflow: hidden; font-size: 0.82rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
-.dac__minis small { color: #c4b5fd; font-size: 0.74rem; font-weight: 600; }
+.dac__minis img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; transition: transform 0.4s ease; }
+.dac__minis a:hover img { transform: scale(1.05); }
+.dac__minis em { --k: #34d399; position: absolute; top: 0.45rem; left: 0.45rem; padding: 0.14rem 0.5rem; border-radius: 99px; background: var(--k); box-shadow: 0 0 12px color-mix(in srgb, var(--k) 65%, transparent); color: #08101a; font-size: 0.68rem; font-style: normal; font-weight: 800; line-height: 1.35; }
+.dac__minis em[data-k="film"] { --k: #fbbf24; }
+.dac__minis em[data-k="series"] { --k: #f9a8d4; }
+.dac__minis span { position: absolute; inset: auto 0 0; display: grid; justify-items: start; gap: 0.3rem; padding: 2rem 0.55rem 0.55rem; background: linear-gradient(180deg, transparent, rgb(5 8 15 / 0.88) 60%); }
+.dac__minis strong { overflow: hidden; max-width: 100%; font-size: 0.82rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.dac__minis small { padding: 0.12rem 0.5rem; border-radius: 99px; background: #7c3aed; color: #fff; font-size: 0.68rem; font-weight: 700; white-space: nowrap; }
 @media (max-width: 860px) {
   .dac { grid-template-columns: minmax(0, 1fr); }
   .dac__card { min-height: 20rem; padding: 1.2rem; }
   .dac__copy h2 { font-size: 1.35rem; }
-  .dac__cta { width: 100%; }
+  .dac__cta--fit { width: 100%; }
+  .dac__minis a { aspect-ratio: 2 / 3; }
 }
-@media (prefers-reduced-motion: reduce) { .dac__bg { transition: none; } .dac__card:hover .dac__bg { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dac__bg { transition: none; } .dac__card:hover .dac__bg, .dac__minis a:hover img { transform: none; } }
 </style>

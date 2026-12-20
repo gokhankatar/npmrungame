@@ -36,6 +36,32 @@ export type BadgeMetrics = {
   quizPlayed: number;
   /** Hatasız bitirilen quiz sayısı */
   quizPerfect: number;
+  /** Tek bir oyunda en uzun oynama (saat) */
+  topGameHours: number;
+  /** 100 saati geçen oyun sayısı */
+  longGames: number;
+  /** Altın kupa / çok nadir başarım */
+  goldCount: number;
+  epicGames: number;
+  nintendoGames: number;
+  /** Bitirdiği film, dizi ve en zor seviyedeki quizler */
+  filmQuiz: number;
+  seriesQuiz: number;
+  hardQuiz: number;
+  /** 1: en az bir oyun, bir film ve bir dizi quizi bitirdi */
+  quizTrio: number;
+  /** Bu rozet dışındaki kazanılmış rozetler (computeBadges doldurur) */
+  badgeCount: number;
+  /** "Bu yıl bitirdiklerim" listesi */
+  yearDone: number;
+  /** Üyelik süresi (gün) */
+  memberDays: number;
+  /** "Ne oynasam"da incelettiği oyun */
+  fitRuns: number;
+  psnLevel: number;
+  gamerscore: number;
+  /** 1: YouTube kanalı bağlı */
+  youtube: number;
   /** 1: kişiye özel rozetlerin sahibi (bkz. onlyFor) */
   exclusive: number;
 };
@@ -115,6 +141,32 @@ export const BADGES: BadgeDef[] = [
     unitEn: "games",
   },
   {
+    id: "veteran",
+    category: "start",
+    icon: "mdi-calendar-star",
+    name: "Kıdemli Üye",
+    nameEn: "Veteran Member",
+    desc: "{n} gündür npmrungame üyesi ol",
+    descEn: "Be a npmrungame member for {n} days",
+    metric: "memberDays",
+    tiers: [30, 180, 365, 1095],
+    unit: "gün",
+    unitEn: "days",
+  },
+  {
+    id: "oracle",
+    category: "start",
+    icon: "mdi-crystal-ball",
+    name: "Kâhin",
+    nameEn: "Oracle",
+    desc: "Ne oynasam'da {n} oyun incelet",
+    descEn: "Analyse {n} games in What to play",
+    metric: "fitRuns",
+    tiers: [1, 5, 15, 40],
+    unit: "oyun",
+    unitEn: "games",
+  },
+  {
     id: "marathoner",
     category: "marathon",
     icon: "mdi-timer-outline",
@@ -137,6 +189,45 @@ export const BADGES: BadgeDef[] = [
     descEn: "Add {n} games to your completed list",
     metric: "completed",
     tiers: [5, 25, 75, 200],
+    unit: "oyun",
+    unitEn: "games",
+  },
+  {
+    id: "loyal",
+    category: "marathon",
+    icon: "mdi-sword-cross",
+    name: "Sadık Oyuncu",
+    nameEn: "One True Game",
+    desc: "Tek bir oyunda {n} saat geçir",
+    descEn: "Spend {n} hours in a single game",
+    metric: "topGameHours",
+    tiers: [50, 200, 750, 2000],
+    unit: "saat",
+    unitEn: "hours",
+  },
+  {
+    id: "long_haul",
+    category: "marathon",
+    icon: "mdi-clock-check-outline",
+    name: "Yüz Saat Kulübü",
+    nameEn: "Hundred Hour Club",
+    desc: "{n} oyunda 100 saati geç",
+    descEn: "Pass 100 hours in {n} games",
+    metric: "longGames",
+    tiers: [1, 5, 15, 30],
+    unit: "oyun",
+    unitEn: "games",
+  },
+  {
+    id: "year_star",
+    category: "marathon",
+    icon: "mdi-calendar-check-outline",
+    name: "Yılın Oyuncusu",
+    nameEn: "Player of the Year",
+    desc: "Bir yıl içinde {n} oyun bitir",
+    descEn: "Finish {n} games in one year",
+    metric: "yearDone",
+    tiers: [3, 10, 25, 50],
     unit: "oyun",
     unitEn: "games",
   },
@@ -165,6 +256,45 @@ export const BADGES: BadgeDef[] = [
     tiers: [1, 10, 50, 150],
     unit: "platin",
     unitEn: "platinum",
+  },
+  {
+    id: "gold_hunter",
+    category: "hunter",
+    icon: "mdi-medal",
+    name: "Altın Avcısı",
+    nameEn: "Gold Hunter",
+    desc: "{n} altın kupa ya da çok nadir başarım kazan",
+    descEn: "Earn {n} gold trophies or very rare achievements",
+    metric: "goldCount",
+    tiers: [10, 50, 150, 500],
+    unit: "altın",
+    unitEn: "gold",
+  },
+  {
+    id: "psn_level",
+    category: "hunter",
+    icon: "mdi-sony-playstation",
+    name: "PlayStation Ustası",
+    nameEn: "PlayStation Master",
+    desc: "PlayStation kupa seviyeni {n} yap",
+    descEn: "Reach PlayStation trophy level {n}",
+    metric: "psnLevel",
+    tiers: [50, 200, 350, 600],
+    unit: "seviye",
+    unitEn: "level",
+  },
+  {
+    id: "gamerscore",
+    category: "hunter",
+    icon: "mdi-microsoft-xbox",
+    name: "Xbox Ustası",
+    nameEn: "Xbox Master",
+    desc: "{n} Gamerscore'a ulaş",
+    descEn: "Reach {n} Gamerscore",
+    metric: "gamerscore",
+    tiers: [1000, 10000, 50000, 150000],
+    unit: "puan",
+    unitEn: "points",
   },
   {
     id: "top_player",
@@ -206,6 +336,32 @@ export const BADGES: BadgeDef[] = [
     unitEn: "₺",
   },
   {
+    id: "epic_vault",
+    category: "collector",
+    icon: "mdi-controller-classic",
+    name: "Epic Koleksiyoncusu",
+    nameEn: "Epic Collector",
+    desc: "Epic Games kütüphaneni {n} oyuna çıkar",
+    descEn: "Grow your Epic Games library to {n} games",
+    metric: "epicGames",
+    tiers: [50, 150, 300, 600],
+    unit: "oyun",
+    unitEn: "games",
+  },
+  {
+    id: "switch_fan",
+    category: "collector",
+    icon: "mdi-nintendo-switch",
+    name: "Switch Sevdalısı",
+    nameEn: "Switch Lover",
+    desc: "Nintendo'da {n} oyun oyna",
+    descEn: "Play {n} games on Nintendo",
+    metric: "nintendoGames",
+    tiers: [20, 50, 100, 200],
+    unit: "oyun",
+    unitEn: "games",
+  },
+  {
     id: "quiz_played",
     category: "quiz",
     icon: "mdi-head-question-outline",
@@ -243,6 +399,56 @@ export const BADGES: BadgeDef[] = [
     tiers: [1],
   },
   {
+    id: "film_buff",
+    category: "quiz",
+    icon: "mdi-movie-open-outline",
+    name: "Film Kurdu",
+    nameEn: "Film Buff",
+    desc: "{n} film quizi bitir",
+    descEn: "Finish {n} film quizzes",
+    metric: "filmQuiz",
+    tiers: [3, 15, 40, 80],
+    unit: "quiz",
+    unitEn: "quizzes",
+  },
+  {
+    id: "series_buff",
+    category: "quiz",
+    icon: "mdi-television-classic",
+    name: "Dizi Tutkunu",
+    nameEn: "Series Fan",
+    desc: "{n} dizi quizi bitir",
+    descEn: "Finish {n} series quizzes",
+    metric: "seriesQuiz",
+    tiers: [3, 15, 40, 80],
+    unit: "quiz",
+    unitEn: "quizzes",
+  },
+  {
+    id: "hard_mode",
+    category: "quiz",
+    icon: "mdi-brain",
+    name: "Zoru Seven",
+    nameEn: "Hard Mode",
+    desc: "En zor seviyede {n} quiz bitir",
+    descEn: "Finish {n} quizzes on the hardest level",
+    metric: "hardQuiz",
+    tiers: [3, 10, 30, 75],
+    unit: "quiz",
+    unitEn: "quizzes",
+  },
+  {
+    id: "quiz_trio",
+    category: "quiz",
+    icon: "mdi-cards-outline",
+    name: "Üçü Bir Arada",
+    nameEn: "Triple Feature",
+    desc: "Bir oyun, bir film ve bir dizi quizi bitir",
+    descEn: "Finish a game, a film and a series quiz",
+    metric: "quizTrio",
+    tiers: [1],
+  },
+  {
     id: "social",
     category: "social",
     icon: "mdi-account-heart-outline",
@@ -254,6 +460,30 @@ export const BADGES: BadgeDef[] = [
     tiers: [1, 5, 15, 30],
     unit: "arkadaş",
     unitEn: "friends",
+  },
+  {
+    id: "streamer",
+    category: "social",
+    icon: "mdi-youtube-tv",
+    name: "Yayıncı",
+    nameEn: "Creator",
+    desc: "YouTube kanalını profiline bağla",
+    descEn: "Link your YouTube channel to your profile",
+    metric: "youtube",
+    tiers: [1],
+  },
+  {
+    id: "badge_hunter",
+    category: "social",
+    icon: "mdi-hexagon-multiple",
+    name: "Rozet Avcısı",
+    nameEn: "Badge Hunter",
+    desc: "{n} farklı rozet kazan",
+    descEn: "Earn {n} different badges",
+    metric: "badgeCount",
+    tiers: [5, 15, 25, 30],
+    unit: "rozet",
+    unitEn: "badges",
   },
   {
     id: "founder",
@@ -375,10 +605,15 @@ export function computeBadges(prev: BadgeMap | null | undefined, m: BadgeMetrics
   const badges: BadgeMap = {};
   const gained: { id: string; t: number }[] = [];
   let xp = 0;
+  // Rozet Avcısı diğer rozetleri sayar; kendisi ve kişiye özel olanlar sayılmaz
+  const others = BADGES.filter(
+    (d) => d.metric !== "badgeCount" && !d.onlyFor && Math.max(Number(prev?.[d.id]?.t) || 0, tierFor(d, Number(m[d.metric]) || 0)) > 0
+  ).length;
   for (const d of BADGES) {
     // Kişiye özel rozet: sahibi değilse hiç hesaplanmaz (metrik yalnızca sahibinde 1)
     if (d.onlyFor && !m.exclusive && !prev?.[d.id]) continue;
-    const v = Math.max(0, Math.round(Number(m[d.metric]) || 0));
+    const own = d.metric === "badgeCount" ? others : Number(m[d.metric]) || 0;
+    const v = Math.max(0, Math.round(own));
     const old = prev?.[d.id];
     const oldT = Math.max(0, Number(old?.t) || 0);
     const t = Math.max(oldT, tierFor(d, v));

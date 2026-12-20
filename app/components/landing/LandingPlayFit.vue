@@ -64,8 +64,8 @@ const SAMPLE: FitResult = {
     <p class="lpf__foot">
       {{
         en
-          ? `Earn ${FIT_TIERS[2].badges} badges to unlock your first analysis, ${FIT_TIERS[0].badges} badges for ${FIT_TIERS[0].analyses} every ${FIT_RENEW_DAYS} days.`
-          : `${FIT_TIERS[2].badges} rozetle ilk analizin açılır, ${FIT_TIERS[0].badges} rozetle ${FIT_RENEW_DAYS} günde ${FIT_TIERS[0].analyses} analiz hakkın olur.`
+          ? `Earn ${FIT_TIERS[2].badges} badges to get your first token, ${FIT_TIERS[0].badges} badges for ${FIT_TIERS[0].analyses} tokens every ${FIT_RENEW_DAYS} days.`
+          : `${FIT_TIERS[2].badges} rozetle ilk jetonunu alırsın, ${FIT_TIERS[0].badges} rozetle ${FIT_RENEW_DAYS} günde ${FIT_TIERS[0].analyses} jetonun olur.`
       }}
     </p>
 

@@ -970,7 +970,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     <div v-if="!steamLinked" class="steam-empty">
       <v-icon icon="mdi-steam" size="40" />
       <p>{{ tx("panel.steam.connectCta") }}</p>
-      <NuxtLink to="/dashboard/account" class="steam-btn steam-btn--primary">
+      <NuxtLink to="/dashboard/account?tab=platforms" class="steam-btn steam-btn--primary">
         {{ tx("panel.steam.openAccount") }}
       </NuxtLink>
     </div>
@@ -1438,7 +1438,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   flex-direction: column;
   gap: 1.15rem;
   width: 100%;
-  max-width: 1280px;
+  max-width: var(--wide-w, 1280px);
   margin-inline: auto;
   box-sizing: border-box;
 }

@@ -10,7 +10,7 @@
         <v-icon icon="mdi-alert-circle" size="48" color="error" />
         <p class="steam-cb__text">{{ error }}</p>
         <div class="steam-cb__actions">
-          <NuxtLink to="/dashboard/account" class="steam-cb__btn steam-cb__btn--primary">
+          <NuxtLink to="/dashboard/account?tab=platforms" class="steam-cb__btn steam-cb__btn--primary">
             Hesaba dön
           </NuxtLink>
           <NuxtLink to="/auth/login" class="steam-cb__btn">
@@ -128,7 +128,7 @@ onMounted(async () => {
       error.value =
         "Steam bağlamak için önce panele giriş yapman gerekiyor.";
       isProcessing.value = false;
-      const redirect = encodeURIComponent("/dashboard/account");
+      const redirect = encodeURIComponent("/dashboard/account?tab=platforms");
       setTimeout(() => {
         router.replace(`/auth/login?redirect=${redirect}`);
       }, 2200);
@@ -139,7 +139,7 @@ onMounted(async () => {
     isProcessing.value = false;
 
     setTimeout(() => {
-      router.replace("/dashboard/account");
+      router.replace("/dashboard/account?tab=platforms");
     }, 1200);
   } catch (err: any) {
     console.error("Steam callback hatası:", err);

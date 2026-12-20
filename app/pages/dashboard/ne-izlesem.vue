@@ -88,7 +88,7 @@ const FEATS = computed(() => [
 </template>
 
 <style scoped>
-.ni { container-type: inline-size; width: 100%; max-width: 1144px; margin-inline: auto; display: grid; gap: 1.4rem; }
+.ni { container-type: inline-size; width: 100%; max-width: var(--wide-w, 1144px); margin-inline: auto; display: grid; gap: 1.4rem; }
 .ni__lead { margin: 0.4rem 0 0; max-width: 38rem; color: var(--panel-muted, #94a3b8); line-height: 1.55; }
 
 /* Sinema salonu: iki temada da koyu */

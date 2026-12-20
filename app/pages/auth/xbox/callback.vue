@@ -11,7 +11,7 @@
         <p class="xb-cb__text">{{ error }}</p>
         <div class="xb-cb__actions">
           <NuxtLink
-            to="/dashboard/account"
+            to="/dashboard/account?tab=platforms"
             class="xb-cb__btn xb-cb__btn--primary"
           >
             Hesaba dön

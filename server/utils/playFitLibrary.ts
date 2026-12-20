@@ -23,7 +23,7 @@ const NAME_BUDGET_MS = 20_000;
 /** Bundan az oynanan oyun fikir vermez */
 const MIN_MINUTES = 20;
 
-type Raw = {
+export type LibraryRow = {
   platform: "steam" | "psn" | "xbox" | "epic" | "nintendo";
   name: string;
   appId?: number;
@@ -33,7 +33,10 @@ type Raw = {
   allAch?: boolean;
   /** Son dönemde günde ortalama dakika */
   perDay?: number;
+  /** Platformun verdiği kapak (Steam'de numaradan üretilir) */
+  image?: string | null;
 };
+type Raw = LibraryRow;
 
 const num = (v: unknown) => (Number(v) > 0 ? Number(v) : 0);
 const trophySum = (t: any) => num(t?.bronze) + num(t?.silver) + num(t?.gold) + num(t?.platinum);
@@ -50,7 +53,7 @@ export async function saveTokens(uid: string, patch: Record<string, unknown>) {
   await fsCommit([{ type: "set", path: `registered_users/${uid}`, data: patch, updateMask: mask, mustExist: true }]);
 }
 
-async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
+export async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
   const [owned, recent, scan, track] = await Promise.all([
     steamGet<{ response?: { games?: { appid: number; name?: string; playtime_forever?: number }[] } }>(
       "/IPlayerService/GetOwnedGames/v0001/",
@@ -90,7 +93,7 @@ async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
   });
 }
 
-async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
+export async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
   const boot = await bootstrapPsnTokens(
     String(d.psnAccessToken || "").trim(),
     String(d.psnRefreshToken || "").trim() || null,
@@ -117,6 +120,7 @@ async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
     adopt(titles.refreshed);
     for (const t of titles.data?.titles || []) {
       const r = row(String(t.name || ""));
+      r.image ||= t.iconUrl || null;
       const got = trophySum(t.earnedTrophies);
       // PS4 ve PS5 sürümü ayrı listelenir: ileride olan sayılır
       if (r.total != null && got <= r.got) continue;
@@ -130,6 +134,7 @@ async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
       const page = res.data?.titles || [];
       for (const t of page) {
         const r = row(t.name);
+        r.image ||= t.imageUrl || null;
         const min = isoMinutes(t.playDuration);
         r.minutes += min;
         r.perDay = num(r.perDay) + perDay(min, t.firstPlayedDateTime, t.lastPlayedDateTime);
@@ -142,7 +147,7 @@ async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
   }
 }
 
-async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
+export async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
   const b = await xboxSessionFromMsa({
     accessToken: String(d.xboxAccessToken || "").trim(),
     refreshToken: String(d.xboxRefreshToken || "").trim() || null,
@@ -161,6 +166,7 @@ async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
       platform: "xbox",
       name: t.name,
       minutes: num(t.minutesPlayed),
+      image: t.displayImage || null,
       got,
       // Microsoft toplamı sık sık 0 veriyor: bilinmiyor say
       total: num(t.achievement?.totalAchievements) || null,
@@ -169,8 +175,8 @@ async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw[]> {
   });
 }
 
-async function connectorRows(uid: string, platform: "epic" | "nintendo"): Promise<Raw[]> {
-  const docs = await fsList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements", "firstPlayedAt", "lastPlayedAt"]);
+export async function connectorRows(uid: string, platform: "epic" | "nintendo"): Promise<Raw[]> {
+  const docs = await fsList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements", "firstPlayedAt", "lastPlayedAt", "imageUrl"]);
   return docs
     .map(({ data: d }) => {
       const total = num(d.achievements?.total) || null;
@@ -178,6 +184,7 @@ async function connectorRows(uid: string, platform: "epic" | "nintendo"): Promis
       return {
         platform,
         name: String(d.title || "").trim(),
+        image: String(d.imageUrl || "") || null,
         minutes: num(d.playtimeSeconds) / 60,
         perDay: perDay(num(d.playtimeSeconds) / 60, d.firstPlayedAt, d.lastPlayedAt),
         got,

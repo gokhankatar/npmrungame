@@ -30,7 +30,7 @@ const guides = [
 <template>
   <div class="guides">
     <div class="guides__bg" aria-hidden="true">
-      <img src="/media/misc/auth-bg.jpg" alt="" class="guides__bg-img" />
+      <CommonDailyBackdrop class="guides__bg-img" />
       <div class="guides__veil" />
     </div>
 

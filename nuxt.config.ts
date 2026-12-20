@@ -247,9 +247,16 @@ export default defineNuxtConfig({
       ],
       script: [
         {
+          // Yüklü uygulama (PWA) girişli kullanıcıda tanıtım sayfası yerine panelle açılsın.
+          // Sayfa çizilmeden çalışır; sadece ilk açılışta, sonra "/" normal gezilebilir.
+          // İpucu (npmrungame.in) useAuthReady'de yazılır; yoksa 5.pwa-home eklentisi tamamlar.
+          innerHTML: `(function(){try{var m=window.matchMedia;if(!(navigator.standalone===true||m('(display-mode: standalone)').matches||m('(display-mode: window-controls-overlay)').matches))return;if(sessionStorage.getItem('npmrungame.launched'))return;sessionStorage.setItem('npmrungame.launched','1');if(location.pathname!=='/')return;if(localStorage.getItem('npmrungame.in')==='1')location.replace('/dashboard');else window.__pwaHome=true;}catch(e){}})();`,
+          tagPosition: "head",
+        },
+        {
           // FOUC + cookie: SSR ile aynı temayı paylaş (hydration mismatch önler)
           // FOUC: html.dark + --app-bg hemen (Vuetify/Vue gelmeden soft light bg; 1sn parlama önler)
-          innerHTML: `(function(){try{var k='npmrungame-theme',rk='npmrungame-theme-resolved';var p=localStorage.getItem(k)||'system';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=d?'dark':'light';var bg=d?'#070b14':'#b9c1cf';var root=document.documentElement;root.classList.toggle('dark',d);root.style.colorScheme=r;root.style.backgroundColor=bg;root.style.setProperty('--app-bg',bg);document.cookie=k+'='+encodeURIComponent(p)+';path=/;max-age=31536000;samesite=lax';document.cookie=rk+'='+r+';path=/;max-age=31536000;samesite=lax';var l=localStorage.getItem('npmrungame-locale');if(l==='tr'||l==='en')root.lang=l;}catch(e){}})();`,
+          innerHTML: `(function(){try{var k='npmrungame-theme',rk='npmrungame-theme-resolved';var p=localStorage.getItem(k)||'system';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=d?'dark':'light';var bg=d?'#070b14':'#b9c1cf';var root=document.documentElement;root.classList.toggle('dark',d);root.classList.toggle('wide',localStorage.getItem('npmrungame-wide')==='1');root.style.colorScheme=r;root.style.backgroundColor=bg;root.style.setProperty('--app-bg',bg);document.cookie=k+'='+encodeURIComponent(p)+';path=/;max-age=31536000;samesite=lax';document.cookie=rk+'='+r+';path=/;max-age=31536000;samesite=lax';var l=localStorage.getItem('npmrungame-locale');if(l==='tr'||l==='en')root.lang=l;}catch(e){}})();`,
           tagPosition: "head",
         },
       ],

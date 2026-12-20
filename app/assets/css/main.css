@@ -904,3 +904,10 @@ html.dark .v-application {
     transform: translateY(0);
   }
 }
+
+/* Geniş görünüm (useWideLayout): sayfa kapları max-width'i bu değişkenden okur */
+@media (min-width: 1024px) {
+  html.wide {
+    --wide-w: 100%;
+  }
+}

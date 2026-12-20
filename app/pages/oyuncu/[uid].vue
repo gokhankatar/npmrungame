@@ -30,8 +30,18 @@ import { parseXboxShowcase } from "~/utils/xboxPublicShowcase";
 import type { DiscoverFeedItem } from "~/composables/useDiscoverSocial";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
+import AllBadgesDialog from "~/components/badges/AllBadgesDialog.vue";
 import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
 import { BADGES, badgesFor, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges";
+import ProfileHero from "~/components/profile/ProfileHero.vue";
+import type { PlayerShowcaseGame } from "~/utils/playerPlatform";
+import GameCover from "~/components/profile/GameCover.vue";
+import PlatformPanel from "~/components/profile/PlatformPanel.vue";
+import { listItemKey } from "~/utils/autoListId";
+import { hoursLong } from "~/utils/completion";
+import { resolveDiscoverPrivacy } from "~/utils/discoverPrivacy";
+import PlatformBanner from "~/components/profile/PlatformBanner.vue";
+import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/friendStatus";
 import { lastAchievementToFeedItem } from "~/utils/lastAchievement";
 import { getFinishedMs } from "~/utils/gameYear";
 import {
@@ -50,6 +60,7 @@ const { waitForAuth } = useAuthReady();
 const _store = store();
 const { refresh: refreshInbox } = useFriendInbox();
 const { tx } = useAppLocale();
+const { authGet: authFetch } = useQuiz();
 
 /** Kart puanına göre unvan (Harbi Oyuncu, Kral Oyuncu…) — harf notu yerine */
 function cardTitle(score: number | null | undefined) {
@@ -62,9 +73,15 @@ type FriendStatus = "none" | "pending_out" | "pending_in" | "friends";
 
 type ProfileGame = {
   id: string;
+  /** Liste anahtarı (IGDB numarası ya da steam_<appId>) */
+  key?: string;
   name: string;
   cover: string;
   coverCandidates: string[];
+  /** Yatay görsel (profil kapağı) */
+  wide?: string;
+  igdbId?: number;
+  appId?: number;
 };
 
 type ProfileAchievement = {
@@ -151,12 +168,18 @@ async function notifyProfileView(fs: Firestore, uid: string) {
 
 /* Rozet rafı */
 const badgeOpenId = ref<string | null>(null);
+const allBadgesOpen = ref(false);
+/** Kartta görünen en değerli rozetler · rafta görünen kilitliler */
+const CARD_BADGES = 6;
+const SHELF_LOCKED = 8;
 const shelf = computed(() => {
   const b = profile.value?.badges || {};
   return BADGES.filter((d) => (b[d.id]?.t || 0) > 0)
     .map((d) => ({ id: d.id, t: b[d.id]!.t, w: badgeXpFor(d, b[d.id]!.t) }))
     .sort((a, z) => z.w - a.w);
 });
+/** Henüz kazanılmamış rozetler (kilitli görünür) */
+const lockedShelf = computed(() => badgesFor(targetUid.value).filter((d) => !((profile.value?.badges[d.id]?.t || 0) > 0)));
 const shelfLevel = computed(() => levelFromXp(profile.value?.badgeXp || 0));
 
 type PlatformTab = "steam" | "psn" | "xbox" | "youtube";
@@ -256,6 +279,14 @@ function activityPlatformIcon(p: "steam" | "psn" | "xbox" | "epic") {
   if (p === "epic") return "mdi-alpha-e-circle";
   return "mdi-microsoft-xbox";
 }
+
+/** Profil bannerı: en çok oynadığı oyunlar; alınamazsa listesindeki ilk oyunun görseli */
+const heroGames = ref<PlayerShowcaseGame[]>([]);
+const heroPending = ref(false);
+const heroImage = computed(() => {
+  const g = profile.value?.currentGames[0] || profile.value?.completedGames[0];
+  return g?.wide || g?.cover || "";
+});
 
 const isSelf = computed(
   () => !!meUid.value && meUid.value === targetUid.value
@@ -366,36 +397,56 @@ function psnTrophyTotalFrom(raw: unknown): number | null {
   return Number.isFinite(sum) && sum > 0 ? sum : null;
 }
 
+/** Oyunun yatay görseli, IGDB'de en büyük boyuyla */
+function wideImage(data: Record<string, any>) {
+  const shots = Array.isArray(data.short_screenshots) ? data.short_screenshots : [];
+  const url = String(shots[0]?.image || data.background_image_additional || data.background_image || "");
+  return url.replace(/\/t_[a-z0-9_]+\//, "/t_1080p/");
+}
+
 function mapGame(d: { id: string; data: () => Record<string, any> }): ProfileGame {
   const data = { id: d.id, ...d.data() };
   const candidates = resolveGameCardImageCandidates(data);
   return {
     id: d.id,
+    key: listItemKey(data),
     name: String(data.name || "İsimsiz oyun"),
     cover: resolveGameCardImage(data),
     coverCandidates: candidates,
+    wide: wideImage(data),
+    igdbId: Number((data as Record<string, any>).igdbId) || 0,
+    appId: Number((data as Record<string, any>).steamAppId) || Number(String((data as Record<string, any>).id).match(/^steam_(\d+)$/)?.[1]) || 0,
   };
 }
 
-function coverSrc(g: ProfileGame) {
-  const idx = coverFailIndex.value[g.id] || 0;
-  const list = g.coverCandidates.length
-    ? g.coverCandidates
-    : [g.cover].filter(Boolean);
-  if (idx >= list.length) return "";
-  return list[idx] || "";
+/* Dikey kapaklar: önce IGDB, sonra Steam'in dikey görseli, en son kayıttaki görseller */
+const portraits = ref<{ steam: Record<string, string>; igdb: Record<string, string> }>({ steam: {}, igdb: {} });
+const coversPending = ref(false);
+function coverSources(g: ProfileGame) {
+  const app = g.appId;
+  return [
+    ...new Set(
+      [
+        (app && portraits.value.steam[app]) || (g.igdbId && portraits.value.igdb[g.igdbId]) || "",
+        ...(app
+          ? [
+              `https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/${app}/library_600x900.jpg`,
+              `https://cdn.cloudflare.steamstatic.com/steam/apps/${app}/library_600x900.jpg`,
+            ]
+          : []),
+        g.cover,
+        ...g.coverCandidates,
+      ].filter(Boolean)
+    ),
+  ];
 }
-
-function onCoverError(g: ProfileGame) {
-  const list = g.coverCandidates.length
-    ? g.coverCandidates
-    : [g.cover].filter(Boolean);
-  const cur = coverFailIndex.value[g.id] || 0;
-  // Tüm adaylar bitince index = length → coverSrc boş → yer tutucu
-  coverFailIndex.value = {
-    ...coverFailIndex.value,
-    [g.id]: Math.min(cur + 1, list.length),
-  };
+async function loadPortraits(games: { appId?: number; igdbId?: number }[]) {
+  const pick = (xs: (number | undefined)[]) => [...new Set(xs.filter(Boolean))].join(",");
+  const steam = pick(games.map((g) => g.appId));
+  const igdb = pick(games.map((g) => (g.appId ? 0 : g.igdbId)));
+  if (!meUid.value || (!steam && !igdb)) return;
+  const r = await authFetch<{ steam: Record<string, string>; igdb: Record<string, string> }>(`/api/games/portraits?steam=${steam}&igdb=${igdb}`).catch(() => null);
+  if (r) portraits.value = { steam: { ...portraits.value.steam, ...r.steam }, igdb: { ...portraits.value.igdb, ...r.igdb } };
 }
 
 async function loadGames(
@@ -636,7 +687,16 @@ async function loadProfile() {
     };
 
     void notifyProfileView(firestore, uid);
+    openPlats.value = [];
+    showPlatforms.value = resolveDiscoverPrivacy(data).showPlatforms;
+    privatePlats.value = [];
+    listHours.value = {};
+    doneHours.value = {};
+    void loadExtras(uid);
+    coversPending.value = true;
+    void loadPortraits([...currentGames, ...completedGames]).finally(() => (coversPending.value = false));
     platformTab.value = defaultPlatform.value || "steam";
+    if (profile.value.youtubeChannelId) void loadYoutube(profile.value.youtubeChannelId);
     steamNowPlaying.value = null;
     steamNowAppId.value = null;
     steamPersona.value = null;
@@ -827,6 +887,7 @@ async function loadSteamActivity(steamId: string) {
     steamRecent.value = Array.isArray(recent?.data?.games)
       ? recent!.data!.games!
       : [];
+    void loadPortraits(steamRecent.value.slice(0, 8));
     // Klasik header.jpg 404 olan yeni oyunlar: store hash’li kapak
     if (steamRecent.value.length) {
       try {
@@ -917,18 +978,69 @@ function ytAgo(iso: string | null) {
   if (d < 365) return `${Math.floor(d / 30)} ay önce`;
   return `${Math.floor(d / 365)} yıl önce`;
 }
-const ytSubs = computed(() => {
+const ytStats = computed(() => {
   const st = ytHub.value?.channel?.statistics;
-  if (!st || st.hiddenSubscriberCount || !st.subscriberCount) return "";
-  return `${ytNf.format(Number(st.subscriberCount))} abone`;
+  return [
+    ...(st?.subscriberCount && !st.hiddenSubscriberCount ? [{ v: ytNf.format(Number(st.subscriberCount)), l: "abone" }] : []),
+    ...(st?.videoCount ? [{ v: ytNf.format(Number(st.videoCount)), l: "video" }] : []),
+  ];
 });
+
+/* Platform özetleri: her platforma bir banner, "Detaylı gör" ile yerinde açılır */
+type PlatId = PlatformTab | FriendPlatform;
+const openPlats = ref<PlatId[]>([]);
+const isOpen = (id: PlatId) => openPlats.value.includes(id);
+const privatePlats = ref<FriendPlatform[]>([]);
+const showPlatforms = ref(true);
+const gamePlats = computed<FriendPlatform[]>(() =>
+  showPlatforms.value || isSelf.value ? [...linkedPlatforms.value.filter((x) => x !== "youtube"), ...privatePlats.value] : []
+);
+const chips = computed(() => [
+  ...gamePlats.value.map((id) => ({ id: id as PlatId, ...FRIEND_PLATFORMS[id] })),
+  ...(profile.value?.youtubeChannelId ? [{ id: "youtube" as PlatId, icon: "mdi-youtube", label: "YouTube" }] : []),
+]);
+function platNote(id: FriendPlatform) {
+  const p = profile.value;
+  if (!p) return null;
+  if (id === "psn") return p.psnOnlineId;
+  if (id === "xbox") return p.xboxGamertag;
+  return id === "steam" ? steamPersona.value : null;
+}
+
+function togglePlatform(id: PlatId) {
+  openPlats.value = isOpen(id) ? openPlats.value.filter((x) => x !== id) : [...openPlats.value, id];
+  if (isOpen(id) && id !== "epic" && id !== "nintendo" && id !== "youtube") selectPlatform(id);
+}
+
+/* Giriş yapmış ziyaretçiye: Epic / Nintendo çipleri (arkadaşsa) ve oynama listesindeki saatler */
+const listHours = ref<Record<string, number>>({});
+const doneHours = ref<Record<string, number>>({});
+const hoursOf = (g: ProfileGame) => (g.key && listHours.value[g.key]) || 0;
+async function loadExtras(uid: string) {
+  heroGames.value = [];
+  heroPending.value = !!meUid.value;
+  if (!meUid.value) return;
+  const q = `?uid=${encodeURIComponent(uid)}`;
+  void authFetch<{ games: PlayerShowcaseGame[] }>(`/api/players/showcase${q}`)
+    .then((r) => uid === targetUid.value && (heroGames.value = r.games || []))
+    .catch(() => {})
+    .finally(() => uid === targetUid.value && (heroPending.value = false));
+  // Eski oyunlar için tüm platformlar okunur; yavaş gelebilir, diğerlerini bekletmez
+  void authFetch<{ hours: Record<string, number> }>(`/api/players/finished${q}`)
+    .then((r) => uid === targetUid.value && (doneHours.value = r.hours || {}))
+    .catch(() => {});
+  const [plats, hours] = await Promise.all([
+    authFetch<{ platforms: FriendPlatform[] }>(`/api/players/platform${q}`).catch(() => null),
+    authFetch<{ hours: Record<string, number> }>(`/api/players/hours${q}`).catch(() => null),
+  ]);
+  if (uid !== targetUid.value) return;
+  privatePlats.value = plats?.platforms || [];
+  listHours.value = hours?.hours || {};
+}
 
 function selectPlatform(tab: PlatformTab) {
   if (!linkedPlatforms.value.includes(tab)) return;
   platformTab.value = tab;
-  if (tab === "youtube" && profile.value?.youtubeChannelId) {
-    void loadYoutube(profile.value.youtubeChannelId);
-  }
   if (
     tab === "steam" &&
     profile.value?.steamId &&
@@ -997,6 +1109,8 @@ const profileGameShelf = computed(() => {
         name: g.name,
         cover: steamPortraitCandidates(g)[0] || "",
         coverCandidates: steamPortraitCandidates(g),
+        appId: g.appId,
+        min: g.playtimeForeverMin || 0,
       })),
     };
   }
@@ -1005,13 +1119,13 @@ const profileGameShelf = computed(() => {
     return {
       source: "list" as const,
       title: "Oynama listesi",
-      items: list,
+      items: list.map((g) => ({ ...g, min: hoursOf(g) })),
     };
   }
   return {
     source: "none" as const,
     title: "",
-    items: [] as ProfileGame[],
+    items: [] as (ProfileGame & { min: number })[],
   };
 });
 
@@ -1080,13 +1194,7 @@ watch(
 <template>
   <div class="oprof">
     <div class="oprof__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="oprof__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="oprof__bg-img" />
       <div class="oprof__veil" />
     </div>
 
@@ -1099,14 +1207,44 @@ watch(
     </header>
 
     <main class="oprof__main">
-      <div v-if="loading" class="oprof__state">
-        <v-progress-circular
-          indeterminate
-          color="success"
-          size="36"
-          width="3"
-        />
-        <span>Profil yükleniyor…</span>
+      <div v-if="loading" class="oprof__load" role="status" aria-label="Profil yükleniyor">
+        <div class="oprof__card">
+          <ProfileHero :games="[]" pending fallback="" />
+          <div class="oprof__head">
+            <span class="oprof__skel oprof__av" />
+            <div class="oprof__who">
+              <span class="oprof__skel oprof__skel--line oprof__skel--name" />
+              <span class="oprof__skel oprof__skel--line oprof__skel--user" />
+              <div class="oprof__plats"><span v-for="n in 3" :key="n" class="oprof__skel oprof__skel--chip" /></div>
+            </div>
+          </div>
+        </div>
+        <div class="oprof__section">
+          <span class="oprof__skel oprof__skel--line oprof__skel--h" />
+          <div class="oprof__platlist"><span v-for="n in 3" :key="n" class="oprof__skel oprof__skel--plat" /></div>
+        </div>
+        <div class="oprof__section">
+          <span class="oprof__skel oprof__skel--line oprof__skel--h" />
+          <div class="oprof__shelf"><span v-for="n in 8" :key="n" class="oprof__skel oprof__skel--medal" /></div>
+        </div>
+        <div class="oprof__section">
+          <span class="oprof__skel oprof__skel--line oprof__skel--h" />
+          <div class="oprof__achs">
+            <div v-for="n in 4" :key="n" class="oprof__ach oprof__ach--skel">
+              <span class="oprof__skel oprof__skel--cover" />
+              <div class="oprof__ach-body">
+                <span class="oprof__skel oprof__skel--line" />
+                <span class="oprof__skel oprof__skel--line oprof__skel--short" />
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="oprof__section">
+          <span class="oprof__skel oprof__skel--line oprof__skel--h" />
+          <div class="oprof__games">
+            <div v-for="n in 6" :key="n" class="oprof__game"><span class="oprof__skel oprof__skel--game" /><span class="oprof__skel oprof__skel--line" /></div>
+          </div>
+        </div>
       </div>
 
       <div v-else-if="errorMsg || !profile" class="oprof__state">
@@ -1117,16 +1255,7 @@ watch(
 
       <template v-else>
         <section class="oprof__card">
-          <div
-            v-if="profile.currentGames[0]?.cover || profile.completedGames[0]?.cover"
-            class="oprof__banner"
-            :style="{
-              backgroundImage: `url(${
-                profile.currentGames[0]?.cover ||
-                profile.completedGames[0]?.cover
-              })`,
-            }"
-          />
+          <ProfileHero :games="heroGames" :pending="heroPending" :fallback="heroImage" />
           <div class="oprof__head">
             <img
               v-if="profile.photoURL"
@@ -1139,62 +1268,13 @@ watch(
             }}</span>
             <div class="oprof__who">
               <h1>{{ profile.displayName }}</h1>
-              <p>@{{ profile.username }}</p>
-              <div
-                v-if="linkedPlatforms.length"
-                class="oprof__plats"
-                role="tablist"
-                aria-label="Platformlar"
-              >
-                <button
-                  v-if="profile.steamId"
-                  type="button"
-                  class="oprof__plat"
-                  :class="{ 'oprof__plat--on': platformTab === 'steam' }"
-                  role="tab"
-                  :aria-selected="platformTab === 'steam'"
-                  @click="selectPlatform('steam')"
-                >
-                  <v-icon icon="mdi-steam" size="16" />
-                  Steam
-                </button>
-                <button
-                  v-if="profile.psnOnlineId"
-                  type="button"
-                  class="oprof__plat"
-                  :class="{ 'oprof__plat--on': platformTab === 'psn' }"
-                  role="tab"
-                  :aria-selected="platformTab === 'psn'"
-                  @click="selectPlatform('psn')"
-                >
-                  <v-icon icon="mdi-sony-playstation" size="16" />
-                  PlayStation
-                </button>
-                <button
-                  v-if="profile.xboxGamertag"
-                  type="button"
-                  class="oprof__plat"
-                  :class="{ 'oprof__plat--on': platformTab === 'xbox' }"
-                  role="tab"
-                  :aria-selected="platformTab === 'xbox'"
-                  @click="selectPlatform('xbox')"
-                >
-                  <v-icon icon="mdi-microsoft-xbox" size="16" />
-                  Xbox
-                </button>
-                <button
-                  v-if="profile.youtubeChannelId"
-                  type="button"
-                  class="oprof__plat"
-                  :class="{ 'oprof__plat--on': platformTab === 'youtube' }"
-                  role="tab"
-                  :aria-selected="platformTab === 'youtube'"
-                  @click="selectPlatform('youtube')"
-                >
-                  <v-icon icon="mdi-youtube" size="16" />
-                  YouTube
-                </button>
-              </div>
+              <p>@{{ profile.username }}<template v-if="isSelf"> · Bu senin profilin</template></p>
+              <ul v-if="chips.length" class="oprof__plats" aria-label="Bağlı platformlar">
+                <li v-for="c in chips" :key="c.id" :data-p="c.id" :title="c.label">
+                  <v-icon :icon="c.icon" size="19" aria-hidden="true" />
+                  <span class="sr-only">{{ c.label }}</span>
+                </li>
+              </ul>
             </div>
             <div
               v-if="profile.playerCardScore != null"
@@ -1203,6 +1283,18 @@ watch(
               <strong>{{ profile.playerCardScore }}</strong>
               <span>{{ cardTitle(profile.playerCardScore) }}</span>
             </div>
+          </div>
+
+          <div class="oprof__rank">
+            <div class="oprof__rank-lv">
+              <strong>Seviye {{ shelfLevel.level }}</strong>
+              <i role="progressbar" aria-label="Sonraki seviyeye ilerleme" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="Math.round(shelfLevel.pct)"><u :style="{ width: `${shelfLevel.pct}%` }" /></i>
+            </div>
+            <div v-if="shelf.length" class="oprof__rank-set">
+              <button v-for="b in shelf.slice(0, CARD_BADGES)" :key="b.id" type="button" @click="badgeOpenId = b.id"><BadgeMedal :id="b.id" :t="b.t" :size="40" /></button>
+              <span v-if="shelf.length > CARD_BADGES">+{{ shelf.length - CARD_BADGES }}</span>
+            </div>
+            <button type="button" class="oprof__btn" @click="allBadgesOpen = true">Tüm rozetleri gör</button>
           </div>
 
           <div v-if="!isSelf" class="oprof__actions">
@@ -1257,10 +1349,93 @@ watch(
               </button>
             </template>
           </div>
-          <p v-else class="oprof__self">Bu senin profilin</p>
         </section>
 
-        <section v-if="shelf.length" class="oprof__section oprof__badges">
+        <section v-if="chips.length" class="oprof__section">
+          <h2>Platformlar</h2>
+          <div class="oprof__platlist">
+            <template v-if="meUid">
+              <PlatformPanel
+                v-for="p in gamePlats"
+                :key="`${profile.uid}-${p}`"
+                :uid="profile.uid"
+                :platform="p"
+                :name="profile.displayName"
+                :note="platNote(p)"
+                :open="isOpen(p)"
+                @toggle="togglePlatform(p)"
+              />
+            </template>
+            <template v-else>
+              <PlatformBanner
+                v-for="p in gamePlats"
+                :key="p"
+                :platform="p"
+                :icon="FRIEND_PLATFORMS[p].icon"
+                :label="FRIEND_PLATFORMS[p].label"
+                :note="platNote(p)"
+                :stats="[]"
+                message="Özeti görmek için giriş yap."
+              />
+            </template>
+            <PlatformBanner
+              v-if="profile.youtubeChannelId"
+              platform="youtube"
+              icon="mdi-youtube"
+              label="YouTube"
+              :note="ytHub?.channel?.title"
+              :stats="ytStats"
+              :image="ytTop?.thumb"
+              :loading="ytLoading"
+              :message="ytError"
+              :expandable="!!ytHub"
+              :open="isOpen('youtube')"
+              @toggle="togglePlatform('youtube')"
+            >
+              <a v-if="ytHub" :href="ytHub.channel.url" target="_blank" rel="noopener" class="oprof__yt-go">
+                <v-icon icon="mdi-youtube" size="18" />
+                Kanala git
+              </a>
+            <a v-if="ytTop" :href="ytTop.url" target="_blank" rel="noopener" class="oprof__yt-top">
+              <img :src="ytTop.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
+              <span class="oprof__yt-top-veil" aria-hidden="true" />
+              <span class="oprof__yt-play" aria-hidden="true"><v-icon icon="mdi-play" size="30" /></span>
+              <span class="oprof__yt-top-body">
+                <em><v-icon icon="mdi-fire" size="14" /> En popüler video</em>
+                <strong>{{ ytTop.title }}</strong>
+                <small>{{ ytViews(ytTop.viewCount) }} · {{ ytAgo(ytTop.publishedAt) }}</small>
+              </span>
+            </a>
+
+            <h3 v-if="ytRecent.length" class="oprof__yt-h">Son videolar</h3>
+            <div v-if="ytRecent.length" class="oprof__yt-grid">
+              <a v-for="v in ytRecent" :key="v.id" :href="v.url" target="_blank" rel="noopener" class="oprof__yt-card">
+                <span class="oprof__yt-thumb">
+                  <img :src="v.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                </span>
+                <strong>{{ v.title }}</strong>
+                <small>{{ ytViews(v.viewCount) }} · {{ ytAgo(v.publishedAt) }}</small>
+              </a>
+            </div>
+
+            <h3 v-if="ytShorts.length" class="oprof__yt-h"><v-icon icon="mdi-lightning-bolt" size="16" /> Shorts</h3>
+            <div v-if="ytShorts.length" class="oprof__yt-shorts">
+              <a v-for="v in ytShorts" :key="v.id" :href="v.url" target="_blank" rel="noopener" class="oprof__yt-short">
+                <img :src="v.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
+                <span class="oprof__yt-short-veil" aria-hidden="true" />
+                <span class="oprof__yt-short-body">
+                  <strong>{{ v.title }}</strong>
+                  <small>{{ ytViews(v.viewCount) }}</small>
+                </span>
+              </a>
+            </div>
+
+            <p v-if="!ytTop && !ytRecent.length && !ytShorts.length" class="oprof__yt-err">Bu kanalda henüz video yok.</p>
+            </PlatformBanner>
+          </div>
+        </section>
+
+        <section class="oprof__section oprof__badges">
           <h2>
             Rozetler
             <span class="oprof__lv">Seviye {{ shelfLevel.level }}</span>
@@ -1276,7 +1451,29 @@ watch(
             >
               <BadgeMedal :id="b.id" :t="b.t" :size="54" />
             </button>
+            <button
+              v-for="d in lockedShelf.slice(0, SHELF_LOCKED)"
+              :key="d.id"
+              type="button"
+              class="oprof__shelf-item oprof__shelf-item--lock"
+              :aria-label="`${d.name}, kilitli`"
+              @click="badgeOpenId = d.id"
+            >
+              <BadgeMedal :id="d.id" :t="0" :size="54" locked />
+              <span class="oprof__shelf-lock" aria-hidden="true"><v-icon icon="mdi-lock" size="12" /></span>
+            </button>
+            <button type="button" class="oprof__shelf-item" aria-label="Tüm rozetleri gör" title="Tüm rozetleri gör" @click="allBadgesOpen = true">
+              <span class="oprof__shelf-all"><b>Tümü</b><small>{{ badgesFor(targetUid).length }}</small></span>
+            </button>
           </div>
+          <AllBadgesDialog
+            v-model="allBadgesOpen"
+            :uid="targetUid"
+            :map="profile.badges"
+            :name="profile.displayName"
+            :level="shelfLevel.level"
+            @pick="badgeOpenId = $event"
+          />
           <BadgeDetailDialog
             :id="badgeOpenId"
             :entry="badgeOpenId ? profile?.badges[badgeOpenId] || null : null"
@@ -1430,77 +1627,15 @@ watch(
               </div>
             </article>
 
-            <p
-              v-else-if="steamAchProgressLoading"
-              class="oprof__act-loading"
-            >
-              <v-progress-circular
-                indeterminate
-                color="#66c0f4"
-                size="22"
-                width="3"
-              />
-              <span>Başarım ilerlemesi yükleniyor…</span>
-            </p>
-          </div>
-        </section>
-
-        <section v-if="platformTab === 'youtube'" class="oprof__section oprof__yt" :aria-busy="ytLoading">
-          <div v-if="ytHub?.channel" class="oprof__yt-head">
-            <img v-if="ytHub.channel.thumb" :src="ytHub.channel.thumb" alt="" class="oprof__yt-av" referrerpolicy="no-referrer" />
-            <div class="oprof__yt-meta">
-              <strong>{{ ytHub.channel.title }}</strong>
-              <small v-if="ytSubs">{{ ytSubs }}</small>
+            <div v-else-if="steamAchProgressLoading" class="oprof__ach-progress oprof__ach--skel" aria-hidden="true">
+              <span class="oprof__skel oprof__skel--wide" />
+              <div class="oprof__ach-body">
+                <span class="oprof__skel oprof__skel--line oprof__skel--short" />
+                <span class="oprof__skel oprof__skel--line" />
+                <span class="oprof__skel oprof__skel--line" />
+              </div>
             </div>
-            <a :href="ytHub.channel.url" target="_blank" rel="noopener" class="oprof__yt-go">
-              <v-icon icon="mdi-youtube" size="18" />
-              Kanala git
-            </a>
           </div>
-
-          <div v-if="ytLoading" class="oprof__yt-sk">
-            <span class="oprof__yt-sk-big" />
-            <span v-for="i in 4" :key="i" class="oprof__yt-sk-card" />
-          </div>
-          <p v-else-if="ytError" class="oprof__yt-err">{{ ytError }}</p>
-
-          <template v-else-if="ytHub">
-            <a v-if="ytTop" :href="ytTop.url" target="_blank" rel="noopener" class="oprof__yt-top">
-              <img :src="ytTop.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
-              <span class="oprof__yt-top-veil" aria-hidden="true" />
-              <span class="oprof__yt-play" aria-hidden="true"><v-icon icon="mdi-play" size="30" /></span>
-              <span class="oprof__yt-top-body">
-                <em><v-icon icon="mdi-fire" size="14" /> En popüler video</em>
-                <strong>{{ ytTop.title }}</strong>
-                <small>{{ ytViews(ytTop.viewCount) }} · {{ ytAgo(ytTop.publishedAt) }}</small>
-              </span>
-            </a>
-
-            <h3 v-if="ytRecent.length" class="oprof__yt-h">Son videolar</h3>
-            <div v-if="ytRecent.length" class="oprof__yt-grid">
-              <a v-for="v in ytRecent" :key="v.id" :href="v.url" target="_blank" rel="noopener" class="oprof__yt-card">
-                <span class="oprof__yt-thumb">
-                  <img :src="v.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
-                </span>
-                <strong>{{ v.title }}</strong>
-                <small>{{ ytViews(v.viewCount) }} · {{ ytAgo(v.publishedAt) }}</small>
-              </a>
-            </div>
-
-            <h3 v-if="ytShorts.length" class="oprof__yt-h"><v-icon icon="mdi-lightning-bolt" size="16" /> Shorts</h3>
-            <div v-if="ytShorts.length" class="oprof__yt-shorts">
-              <a v-for="v in ytShorts" :key="v.id" :href="v.url" target="_blank" rel="noopener" class="oprof__yt-short">
-                <img :src="v.thumb" alt="" loading="lazy" referrerpolicy="no-referrer" />
-                <span class="oprof__yt-short-veil" aria-hidden="true" />
-                <span class="oprof__yt-short-body">
-                  <strong>{{ v.title }}</strong>
-                  <small>{{ ytViews(v.viewCount) }}</small>
-                </span>
-              </a>
-            </div>
-
-            <p v-if="!ytTop && !ytRecent.length && !ytShorts.length" class="oprof__yt-err">Bu kanalda henüz video yok.</p>
-          </template>
         </section>
 
         <section
@@ -1580,8 +1715,15 @@ watch(
           </div>
         </section>
 
+        <section v-if="steamLoading && !steamRecent.length" class="oprof__section" aria-hidden="true">
+          <span class="oprof__skel oprof__skel--line oprof__skel--h" />
+          <div class="oprof__games">
+            <div v-for="n in 6" :key="n" class="oprof__game"><span class="oprof__skel oprof__skel--game" /><span class="oprof__skel oprof__skel--line" /></div>
+          </div>
+        </section>
+
         <section
-          v-if="profileGameShelf.items.length"
+          v-else-if="profileGameShelf.items.length"
           class="oprof__section"
         >
           <h2>{{ profileGameShelf.title }}</h2>
@@ -1591,17 +1733,8 @@ watch(
               :key="`c-${g.id}`"
               class="oprof__game"
             >
-              <img
-                v-if="coverSrc(g)"
-                :key="`c-img-${g.id}-${coverFailIndex[g.id] || 0}`"
-                :src="coverSrc(g)"
-                :alt="g.name"
-                loading="lazy"
-                @error="onCoverError(g)"
-              />
-              <span v-else class="oprof__cover-ph oprof__cover-ph--lg" aria-hidden="true">
-                <v-icon icon="mdi-gamepad-variant-outline" size="36" />
-              </span>
+              <GameCover :sources="coverSources(g)" :alt="g.name" :pending="coversPending" />
+              <em v-if="g.min" class="oprof__hours"><v-icon icon="mdi-play" size="12" />{{ hoursLong(g.min / 60) }}</em>
               <span>{{ g.name }}</span>
             </article>
           </div>
@@ -1621,12 +1754,8 @@ watch(
               :key="`list-${g.id}`"
               class="oprof__game"
             >
-              <img
-                :src="coverSrc(g)"
-                :alt="g.name"
-                loading="lazy"
-                @error="onCoverError(g)"
-              />
+              <GameCover :sources="coverSources(g)" :alt="g.name" :pending="coversPending" />
+              <em v-if="hoursOf(g)" class="oprof__hours"><v-icon icon="mdi-play" size="12" />{{ hoursLong(hoursOf(g) / 60) }}</em>
               <span>{{ g.name }}</span>
             </article>
           </div>
@@ -1643,12 +1772,8 @@ watch(
               :key="`d-${g.id}`"
               class="oprof__game"
             >
-              <img
-                :src="coverSrc(g)"
-                :alt="g.name"
-                loading="lazy"
-                @error="onCoverError(g)"
-              />
+              <GameCover :sources="coverSources(g)" :alt="g.name" :pending="coversPending" />
+              <em v-if="doneHours[g.id]" class="oprof__hours oprof__hours--done"><v-icon icon="mdi-clock-outline" size="12" />{{ hoursLong(doneHours[g.id]! / 60) }}</em>
               <span>{{ g.name }}</span>
             </article>
           </div>
@@ -1708,7 +1833,7 @@ watch(
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 52rem;
+  max-width: var(--wide-w, 52rem);
   margin: 0 auto;
   padding: 1rem 1.1rem 0.5rem;
 }
@@ -1730,7 +1855,7 @@ watch(
 }
 
 .oprof__main {
-  max-width: 52rem;
+  max-width: var(--wide-w, 52rem);
   margin: 0 auto;
   padding: 1rem 1.1rem 3rem;
 }
@@ -1749,47 +1874,36 @@ watch(
 .oprof__card {
   position: relative;
   overflow: hidden;
-  padding: 1.15rem;
-  border-radius: 1.2rem;
+  border-radius: 1.4rem;
   border: 1px solid var(--line);
-  background: rgba(8, 12, 20, 0.82);
-  backdrop-filter: blur(10px);
-}
-
-.oprof__banner {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 5.5rem;
-  background-size: cover;
-  background-position: center;
-  opacity: 0.35;
-  mask-image: linear-gradient(180deg, #000 20%, transparent);
-  pointer-events: none;
+  background: #080c14;
 }
 
 .oprof__head {
   position: relative;
   display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 1.25rem;
+  margin-top: -4.75rem;
+  padding: 0 1.5rem 1.5rem;
 }
 
 .oprof__av {
-  width: 4.25rem;
-  height: 4.25rem;
+  width: 8.25rem;
+  height: 8.25rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 4px solid #080c14;
+  box-shadow: 0 0 0 2px var(--accent), 0 12px 30px rgba(0, 0, 0, 0.5);
   flex-shrink: 0;
 }
 
 .oprof__av--fb {
   display: grid;
   place-items: center;
-  background: rgba(52, 211, 153, 0.12);
+  background: #0f2a24;
   color: var(--accent);
-  font-size: 1.35rem;
+  font-size: 2.6rem;
   font-weight: 850;
 }
 
@@ -1800,72 +1914,113 @@ watch(
 
 .oprof__who h1 {
   margin: 0;
-  font-size: 1.35rem;
-  font-weight: 900;
+  color: #fff;
+  font-size: 2rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
 }
 
 .oprof__who p {
   margin: 0.2rem 0 0;
-  color: var(--muted);
-  font-size: 0.85rem;
+  color: #b6c0cf;
+  font-size: 0.9rem;
 }
 
 .oprof__plats {
-  display: inline-flex;
+  display: flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.45rem;
-  color: var(--muted);
+  gap: 0.4rem;
+  margin: 0.7rem 0 0;
+  padding: 0;
+  list-style: none;
 }
 
-.oprof__plat {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.28rem;
-  padding: 0.28rem 0.55rem;
-  border-radius: 999px;
+.oprof__plats li {
+  display: grid;
+  place-items: center;
+  width: 2.1rem;
+  height: 2.1rem;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(8, 12, 20, 0.55);
-  color: var(--muted);
-  font: inherit;
-  font-size: 0.72rem;
-  font-weight: 750;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    color 0.15s ease,
-    background 0.15s ease;
+  border-radius: 0.65rem;
+  background: rgba(8, 12, 20, 0.7);
+  color: #e2e8f0;
+}
+.oprof__plats li[data-p="steam"] { color: #8fd0f8; }
+.oprof__plats li[data-p="psn"] { color: #74b6ff; }
+.oprof__plats li[data-p="xbox"] { color: #7fdc70; }
+.oprof__plats li[data-p="nintendo"] { color: #ff8585; }
+.oprof__plats li[data-p="youtube"] { color: #ff6b6b; }
+
+.oprof__rank {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.9rem 1.5rem;
+  padding: 0.9rem 1.5rem;
+  border-top: 1px solid var(--line);
+}
+.oprof__rank-lv { display: grid; gap: 0.35rem; width: 8.25rem; }
+.oprof__rank-lv strong { color: #a7f3d0; font-size: 1rem; font-weight: 800; }
+.oprof__rank-lv i { overflow: hidden; height: 6px; border-radius: 99px; background: rgba(148, 163, 184, 0.22); }
+.oprof__rank-lv u { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
+.oprof__rank-set { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
+.oprof__rank-set button { display: grid; border-radius: 0.6rem; transition: transform 0.15s ease; }
+.oprof__rank-set button:hover { transform: translateY(-2px); }
+.oprof__rank-set > span { margin-left: 0.2rem; color: #b6c0cf; font-size: 0.9rem; font-weight: 700; }
+.oprof__rank .oprof__btn { margin-left: auto; }
+.oprof__shelf-all {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  width: 54px;
+  height: 54px;
+  clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%);
+  background: linear-gradient(160deg, #6ff7b6, #16a36c);
+  color: #03150d;
+  line-height: 1.1;
+}
+.oprof__shelf-all b { font-size: 0.7rem; font-weight: 800; }
+.oprof__shelf-all small { font-size: 0.7rem; font-weight: 700; }
+@media (max-width: 680px) {
+  .oprof__rank { flex-direction: column; align-items: stretch; padding: 1rem; }
+  .oprof__rank-lv { width: 100%; }
+  .oprof__rank-set { justify-content: center; }
+  .oprof__rank .oprof__btn { justify-content: center; margin: 0; }
 }
 
-.oprof__plat:hover {
-  color: var(--ink);
-  border-color: rgba(148, 163, 184, 0.5);
+.oprof__platlist {
+  display: grid;
+  gap: 0.75rem;
 }
 
-.oprof__plat--on {
-  color: #031018;
-  border-color: transparent;
-  background: linear-gradient(160deg, #69f0ae, #34d399);
-}
-
-.oprof__plat--on:has(.mdi-steam) {
-  background: linear-gradient(160deg, #66c0f4, #1b2838);
-  color: #fff;
-}
-
-.oprof__plat--on:has(.mdi-sony-playstation) {
-  background: linear-gradient(160deg, #0070d1, #003087);
-  color: #fff;
-}
-
-.oprof__plat--on:has(.mdi-microsoft-xbox) {
-  background: linear-gradient(160deg, #52b043, #107c10);
-  color: #fff;
-}
-
-.oprof__plat--on:has(.mdi-youtube) {
-  background: linear-gradient(160deg, #ff4444, #cc0000);
-  color: #fff;
+@media (max-width: 680px) {
+  .oprof__head {
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: -4rem;
+    padding: 0 1rem 1.25rem;
+    text-align: center;
+  }
+  .oprof__av {
+    width: 7rem;
+    height: 7rem;
+  }
+  .oprof__who {
+    width: 100%;
+  }
+  .oprof__who h1 {
+    font-size: 1.6rem;
+  }
+  .oprof__plats {
+    justify-content: center;
+  }
+  .oprof__skel--name,
+  .oprof__skel--user {
+    margin-inline: auto;
+  }
 }
 
 .oprof__activity .oprof__act {
@@ -2087,18 +2242,8 @@ watch(
   display: flex;
   flex-wrap: wrap;
   gap: 0.5rem;
-  margin-top: 1rem;
-  padding-top: 1rem;
+  padding: 1rem 1.5rem;
   border-top: 1px solid var(--line);
-}
-
-.oprof__self {
-  margin: 1rem 0 0;
-  padding-top: 1rem;
-  border-top: 1px solid var(--line);
-  color: var(--muted);
-  font-size: 0.86rem;
-  font-weight: 650;
 }
 
 .oprof__ach-progress {
@@ -2287,9 +2432,9 @@ watch(
   border-radius: 0.5rem;
   background: linear-gradient(
     90deg,
-    rgba(148, 163, 184, 0.08) 0%,
-    rgba(148, 163, 184, 0.18) 50%,
-    rgba(148, 163, 184, 0.08) 100%
+    rgba(148, 163, 184, 0.12) 0%,
+    rgba(148, 163, 184, 0.28) 50%,
+    rgba(148, 163, 184, 0.12) 100%
   );
   background-size: 200% 100%;
   animation: oprof-skel 1.3s ease-in-out infinite;
@@ -2308,6 +2453,16 @@ watch(
   width: 50%;
   margin-top: 0.45rem;
 }
+.oprof__skel.oprof__av { border-radius: 999px; }
+.oprof__ach--skel .oprof__ach-body { flex: 1; }
+.oprof__skel--name { width: 11rem; max-width: 70%; height: 1.3rem; }
+.oprof__skel--user { width: 6.5rem; height: 0.8rem; margin-top: 0.5rem; }
+.oprof__skel--chip { width: 2.1rem; height: 2.1rem; border-radius: 0.65rem; }
+.oprof__skel--plat { height: 7.25rem; border-radius: 1.1rem; }
+.oprof__skel--h { width: 9rem; height: 1rem; margin-bottom: 0.9rem; }
+.oprof__skel--medal { width: 54px; height: 54px; clip-path: polygon(50% 0, 93% 25%, 93% 75%, 50% 100%, 7% 75%, 7% 25%); }
+.oprof__skel--game { width: 100%; aspect-ratio: 2 / 3; border-radius: 0.7rem; }
+.oprof__skel--wide { flex: none; width: 9.5rem; max-width: 42%; aspect-ratio: 460 / 215; border-radius: 0.55rem; }
 @keyframes oprof-skel {
   0% {
     background-position: 200% 0;
@@ -2471,23 +2626,37 @@ watch(
   }
 }
 
+.oprof__game .oprof__hours {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.12rem;
+  padding: 0.16rem 0.45rem 0.16rem 0.28rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #7dffc0, #22d38a);
+  box-shadow: 0 0 14px rgba(52, 211, 153, 0.7), 0 2px 8px rgba(0, 0, 0, 0.5);
+  color: #03150d;
+  font-size: 0.7rem;
+  font-style: normal;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.oprof__game .oprof__hours--done {
+  background: #cbd5e1;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  color: #0f172a;
+}
+
 .oprof__game {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
   min-width: 0;
-}
-
-.oprof__game img,
-.oprof__game .oprof__cover-ph--lg {
-  width: 100%;
-  aspect-ratio: 2 / 3;
-  object-fit: cover;
-  object-position: center top;
-  border-radius: 0.7rem;
-  border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent);
-  background: color-mix(in srgb, var(--panel-card, #0a1018) 90%, #000);
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.28);
 }
 
 .oprof__game span {
@@ -2559,38 +2728,30 @@ watch(
   cursor: pointer;
   transition: transform 0.2s ease;
 }
+.oprof__shelf-item--lock {
+  position: relative;
+}
+
+.oprof__shelf-lock {
+  position: absolute;
+  right: 0.1rem;
+  bottom: 0.1rem;
+  display: grid;
+  place-items: center;
+  width: 1.2rem;
+  height: 1.2rem;
+  border: 1px solid rgba(148, 163, 184, 0.45);
+  border-radius: 999px;
+  background: #0b111b;
+  color: #b6c0cf;
+}
+
 .oprof__shelf-item:hover {
   transform: translateY(-3px) scale(1.06);
 }
 
-.oprof__yt-head {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  margin-bottom: 0.9rem;
-}
-.oprof__yt-av {
-  width: 44px;
-  height: 44px;
-  border-radius: 999px;
-  object-fit: cover;
-  border: 2px solid rgb(239 68 68 / 0.6);
-}
-.oprof__yt-meta {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.oprof__yt-meta strong {
-  font-size: 1rem;
-  font-weight: 850;
-}
-.oprof__yt-meta small {
-  font-size: 0.78rem;
-  color: #94a3b8;
-}
 .oprof__yt-go {
-  margin-left: auto;
+  margin-bottom: 0.9rem;
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;

@@ -20,6 +20,18 @@ export function useQuiz() {
     })) as T;
   }
 
+  /** Okuma isteği: geçici sunucu / ağ hatasında bir kez daha dener */
+  async function authGet<T>(url: string): Promise<T> {
+    try {
+      return await quizFetch<T>(url);
+    } catch (e: any) {
+      const status = Number(e?.statusCode || e?.response?.status || 0);
+      if (status >= 400 && status < 500) throw e;
+      await new Promise((r) => setTimeout(r, 1200));
+      return quizFetch<T>(url);
+    }
+  }
+
   async function loadMe() {
     const uid = (await waitForAuth()) || "";
     if (uid !== meUid) {
@@ -31,7 +43,7 @@ export function useQuiz() {
     return me.value;
   }
 
-  return { me: readonly(me), loadMe, quizFetch };
+  return { me: readonly(me), loadMe, quizFetch, authGet };
 }
 
 export const quizErrorCode = (e: any) => String(e?.data?.statusMessage || e?.statusMessage || "");

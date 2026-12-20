@@ -679,7 +679,7 @@ onMounted(async () => {
 <style scoped>
 .qa .qa__made { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.74rem; opacity: 0.8; }
 .qa {
-  max-width: 60rem;
+  max-width: var(--wide-w, 60rem);
   margin: 0 auto;
   padding: 0.35rem 0.25rem 2rem;
 }

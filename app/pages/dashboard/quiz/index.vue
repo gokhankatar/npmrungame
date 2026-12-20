@@ -259,7 +259,7 @@ const DEMO = ["A", "B", "C", "D"];
 <style scoped>
 .qz {
   --qe-violet: #a78bfa;
-  max-width: 72rem;
+  max-width: var(--wide-w, 72rem);
   margin: 0 auto;
   padding: 0.35rem 0.25rem 2rem;
 }

@@ -12,13 +12,7 @@ defineProps<{
 <template>
   <div class="legal">
     <div class="legal__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="legal__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="legal__bg-img" />
       <div class="legal__veil" />
     </div>
 

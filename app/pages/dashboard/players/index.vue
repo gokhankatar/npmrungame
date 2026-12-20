@@ -760,7 +760,7 @@ async function confirmBanBulkDelete() {
               <th>Rol</th>
               <th>Platformlar</th>
               <th>Toplam</th>
-              <th>Analiz hakkı</th>
+              <th>Jeton</th>
               <th>Son giriş</th>
               <th class="owner-players__th-actions">İşlem</th>
             </tr>
@@ -905,7 +905,7 @@ async function confirmBanBulkDelete() {
                   v-if="fitRights[p.uid]"
                   class="owner-players__fit"
                   :data-tone="!fitRights[p.uid]!.left ? 'empty' : fitShare(fitRights[p.uid]!) <= 0.5 ? 'low' : 'ok'"
-                  :title="`${fitRights[p.uid]!.used} analiz yaptı, ${fitRights[p.uid]!.bonus} ek hak verildi`"
+                  :title="`${fitRights[p.uid]!.used} analiz yaptı, ${fitRights[p.uid]!.bonus} ek jeton verildi`"
                 >
                   <span><b>{{ fitRights[p.uid]!.left }}</b> / {{ fitRights[p.uid]!.allowance }}</span>
                   <i aria-hidden="true"><u :style="{ transform: `scaleX(${fitShare(fitRights[p.uid]!)})` }" /></i>
@@ -1232,7 +1232,7 @@ async function confirmBanBulkDelete() {
 
 <style scoped>
 .owner-players {
-  max-width: 72rem;
+  max-width: var(--wide-w, 72rem);
   margin: 0 auto;
   padding: 0.5rem 0.25rem 2rem;
 }

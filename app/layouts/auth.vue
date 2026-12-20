@@ -10,7 +10,7 @@ const { theme } = useAppTheme();
 <template>
   <div class="auth-screen" :data-theme="theme">
     <div class="auth-bg" aria-hidden="true">
-      <img src="/media/misc/auth-bg.jpg" alt="" class="auth-bg__img" />
+      <CommonDailyBackdrop class="auth-bg__img" />
       <div class="auth-bg__grad auth-bg__grad--t" />
       <div class="auth-bg__grad auth-bg__grad--r" />
     </div>

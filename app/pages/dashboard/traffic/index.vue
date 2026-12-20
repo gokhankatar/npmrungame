@@ -495,7 +495,7 @@ const stamp = computed(() => {
   gap: 1.1rem;
   min-width: 0;
   width: 100%;
-  max-width: 72rem;
+  max-width: var(--wide-w, 72rem);
   margin: 0 auto;
   padding: 0.5rem 0.25rem 2rem;
 }

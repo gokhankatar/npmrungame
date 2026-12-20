@@ -264,7 +264,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 
 <style scoped>
 .rz {
-  max-width: 72rem;
+  max-width: var(--wide-w, 72rem);
   margin: 0 auto;
   padding: 0.35rem 0.25rem 2rem;
 }

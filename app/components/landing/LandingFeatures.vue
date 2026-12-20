@@ -42,7 +42,7 @@ const TOP9 = [1245620, 1174180, 1145350, 1593500, 413150, 1091500, 367520, 620, 
     </p>
 
     <div class="lfe__grid">
-      <NuxtLink :to="panel('/dashboard/account')" class="lfe__tile lfe__tile--wide" style="--c: 56 189 248">
+      <NuxtLink :to="panel('/dashboard/account?tab=platforms')" class="lfe__tile lfe__tile--wide" style="--c: 56 189 248">
         <div class="lfe__art lfe__plats" aria-hidden="true">
           <span v-for="(p, i) in PLATFORMS" :key="p.name" :style="{ background: p.bg, '--i': i }"><v-icon :icon="p.icon" size="30" /></span>
         </div>
@@ -55,7 +55,7 @@ const TOP9 = [1245620, 1174180, 1145350, 1593500, 413150, 1091500, 367520, 620, 
           <BadgeMedal v-for="m in MEDALS" :key="m.id" :id="m.id" :t="m.t" :size="m.t === 4 ? 68 : 46" :title="false" />
         </div>
         <h3>{{ L("Rozetler", "Badges") }}</h3>
-        <p>{{ L("Oynadıkça bronzdan platine yüksel, Ne oynasam için analiz hakkı kazan.", "Climb from bronze to platinum as you play and earn What to play analyses.") }}</p>
+        <p>{{ L("Oynadıkça bronzdan platine yüksel, Ne oynasam için jeton kazan.", "Climb from bronze to platinum as you play and earn What to play tokens.") }}</p>
       </NuxtLink>
 
       <NuxtLink :to="panel('/dashboard/quiz')" class="lfe__tile" style="--c: 244 114 182">

@@ -651,7 +651,7 @@ watch(
 
 <style scoped>
 .xb-hub {
-  max-width: 1100px;
+  max-width: var(--wide-w, 1100px);
   margin: 0 auto;
   padding: 0.5rem 0 2rem;
   display: flex;

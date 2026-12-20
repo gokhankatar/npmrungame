@@ -522,13 +522,7 @@ async function onModAction(
 <template>
   <div class="disc">
     <div class="disc__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="disc__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="disc__bg-img" />
       <div class="disc__veil" />
       <div class="disc__glow disc__glow--a" />
       <div class="disc__glow disc__glow--b" />
@@ -1512,7 +1506,7 @@ async function onModAction(
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 1180px;
+  max-width: var(--wide-w, 1180px);
   margin: 0 auto;
   padding: 1rem 1.25rem;
 }
@@ -1706,7 +1700,7 @@ async function onModAction(
 
 .disc__main {
   z-index: 1;
-  max-width: 1180px;
+  max-width: var(--wide-w, 1180px);
   margin: 0 auto;
   padding: 0.35rem 1.25rem 4rem;
 }

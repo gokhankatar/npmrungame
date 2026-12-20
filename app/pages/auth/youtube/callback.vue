@@ -11,7 +11,7 @@
         <p class="yt-cb__text">{{ error }}</p>
         <div class="yt-cb__actions">
           <NuxtLink
-            to="/dashboard/account"
+            to="/dashboard/account?tab=platforms"
             class="yt-cb__btn yt-cb__btn--primary"
           >
             Hesaba dön

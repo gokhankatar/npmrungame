@@ -83,10 +83,10 @@ const navSections = computed<Section[]>(() => {
   }
   main.push({
     key: "nav:account",
-    title: en.value ? "Account & profile" : "Hesabım ve profil",
+    title: en.value ? "Account & settings" : "Hesap ve ayarlar",
     icon: "mdi-account-cog-outline",
     to: "/dashboard/account",
-    words: "ayarlar settings profil avatar oyuncu kartı player card şifre",
+    words: "ayarlar settings profil avatar oyuncu kartı player card şifre hesabım gizlilik privacy bildirim geniş görünüm wide platform bağla link",
   });
   const steam = groups.find((g) => g.key === "panel.nav.platforms");
   steam?.rows.push(

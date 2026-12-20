@@ -537,7 +537,7 @@ watch(
 
 <style scoped>
 .ann {
-  max-width: 52rem;
+  max-width: var(--wide-w, 52rem);
   margin: 0 auto;
   padding: 0.25rem 0 2.5rem;
   font-family: Montserrat, system-ui, sans-serif;

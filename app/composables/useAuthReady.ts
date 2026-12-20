@@ -9,6 +9,13 @@ export function useAuthReady() {
   function markReady(nextUid: string | null) {
     uid.value = nextUid;
     ready.value = true;
+    // PWA açılışında sayfa çizilmeden panele gitmek için ipucu (nuxt.config head script'i okur)
+    try {
+      if (nextUid) localStorage.setItem("npmrungame.in", "1");
+      else localStorage.removeItem("npmrungame.in");
+    } catch {
+      /* depolama kapalı */
+    }
   }
 
   async function waitForAuth(timeoutMs = 8000): Promise<string | null> {

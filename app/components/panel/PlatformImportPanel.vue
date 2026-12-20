@@ -896,7 +896,7 @@ const dateTime = (ms: number) =>
 <style scoped>
 .pip {
   width: 100%;
-  max-width: 980px;
+  max-width: var(--wide-w, 980px);
   margin-inline: auto;
   display: flex;
   flex-direction: column;

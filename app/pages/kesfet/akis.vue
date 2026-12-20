@@ -126,13 +126,7 @@ watch([totalPages, page], ([tp, p]) => {
 <template>
   <div class="akis">
     <div class="akis__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="akis__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="akis__bg-img" />
       <div class="akis__veil" />
     </div>
 
@@ -330,7 +324,7 @@ watch([totalPages, page], ([tp, p]) => {
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  max-width: 880px;
+  max-width: var(--wide-w, 880px);
   margin: 0 auto;
   padding: 1rem 1.25rem;
 }
@@ -447,7 +441,7 @@ watch([totalPages, page], ([tp, p]) => {
 }
 
 .akis__main {
-  max-width: 880px;
+  max-width: var(--wide-w, 880px);
   margin: 0 auto;
   padding: 0.5rem 1.25rem 3.5rem;
 }

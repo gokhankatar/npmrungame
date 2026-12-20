@@ -76,7 +76,7 @@ defineExpose({ reload: load });
           {{ tx("panel.activity.lead") }}
           <NuxtLink
             v-if="!activityPublic"
-            to="/dashboard/account"
+            to="/dashboard/account?tab=settings"
             class="paf__privacy"
           >
             · {{ tx("panel.account.activityPublic") }}

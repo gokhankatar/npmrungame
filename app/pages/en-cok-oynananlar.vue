@@ -391,13 +391,7 @@ useHead(() => ({
 <template>
   <div class="mp">
     <div class="mp__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="mp__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="mp__bg-img" />
       <div class="mp__veil" />
     </div>
 

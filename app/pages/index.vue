@@ -150,13 +150,7 @@ onMounted(async () => {
 <template>
   <div class="land">
     <div class="land__bg" aria-hidden="true">
-      <img
-        src="/media/misc/auth-bg.jpg"
-        alt=""
-        class="land__bg-img"
-        width="1920"
-        height="1080"
-      />
+      <CommonDailyBackdrop class="land__bg-img" />
       <div class="land__veil" />
           </div>
 

@@ -165,7 +165,7 @@ async function finishCheck(played: number[]) {
     try {
       await addPlayedBefore($firestore, _store.user!.uid, played);
     } catch {
-      error.value = L("Cevapların kaydedilemedi, tekrar dene. Hakkın duruyor.", "Couldn't save your answers, try again. Nothing was used.");
+      error.value = L("Cevapların kaydedilemedi, tekrar dene. Jetonun duruyor.", "Couldn't save your answers, try again. Nothing was used.");
       return;
     } finally {
       checkSaving.value = false;
@@ -251,7 +251,7 @@ function pick(h: Hit) {
 
 function pickAlso(x: FitPickItem) {
   if (!isSaved(x.id) && !me.value?.left) {
-    error.value = L("Analiz hakkın kalmadı.", "You have no analyses left.");
+    error.value = L("Jetonun kalmadı.", "You have no tokens left.");
     return;
   }
   mode.value = "ask";
@@ -263,23 +263,23 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
 function errorText(e: any) {
   if (!e?.response) {
     return L(
-      "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene; analiz tamamlanmadan hakkın düşmez.",
+      "Sunucuya ulaşılamadı. Bağlantını kontrol edip tekrar dene; analiz tamamlanmadan jetonun harcanmaz.",
       "Couldn't reach the server. Check your connection and try again; nothing is used until the analysis finishes."
     );
   }
   const code = String(e?.data?.statusMessage || e?.statusMessage || "");
   const t: Record<string, [string, string]> = {
-    no_rights: ["Analiz hakkın kalmadı.", "You have no analyses left."],
+    no_rights: ["Jetonun kalmadı.", "You have no tokens left."],
     busy: ["Bir analizin zaten sürüyor, birkaç saniye sonra tekrar dene.", "An analysis is already running, try again in a few seconds."],
     not_enough_games: [
-      "Seni tanımamız için en az 5 oyunluk oynama geçmişi gerekiyor. Platform hesaplarını bağlayıp tekrar dene; hakkın duruyor.",
-      "We need at least 5 played games to know your taste. Link your platforms and try again; your analysis wasn't used.",
+      "Seni tanımamız için en az 5 oyunluk oynama geçmişi gerekiyor. Platform hesaplarını bağlayıp tekrar dene; jetonun duruyor.",
+      "We need at least 5 played games to know your taste. Link your platforms and try again; your token wasn't used.",
     ],
-    nothing_to_suggest: ["Şu an önerecek uygun oyun bulamadık. Hakkın duruyor.", "We couldn't find a good match right now. Your analysis wasn't used."],
-    game_not_found: ["Bu oyunun bilgileri bulunamadı. Hakkın duruyor.", "We couldn't find data for this game. Your analysis wasn't used."],
+    nothing_to_suggest: ["Şu an önerecek uygun oyun bulamadık. Jetonun duruyor.", "We couldn't find a good match right now. Your token wasn't used."],
+    game_not_found: ["Bu oyunun bilgileri bulunamadı. Jetonun duruyor.", "We couldn't find data for this game. Your token wasn't used."],
     rate_limited: ["Çok hızlı gidiyorsun, bir dakika sonra tekrar dene.", "Too many requests, try again in a minute."],
   };
-  const m = t[code] || ["Analiz tamamlanamadı. Hakkın düşmediyse tekrar dene.", "The analysis didn't finish. If it wasn't used up, please try again."];
+  const m = t[code] || ["Analiz tamamlanamadı. Jetonun harcanmadıysa tekrar dene.", "The analysis didn't finish. If your token wasn't used, please try again."];
   return m[en.value ? 1 : 0];
 }
 
@@ -365,15 +365,15 @@ onMounted(async () => {
       </div>
       <div v-if="me && me.allowance" class="no__left">
         <strong>{{ me.left }}</strong>
-        <span>{{ L(`analiz hakkın kaldı (${FIT_RENEW_DAYS} günde ${me.allowance})`, `analyses left (${me.allowance} every ${FIT_RENEW_DAYS} days)`) }}</span>
+        <span>{{ L(`jetonun kaldı (${FIT_RENEW_DAYS} günde ${me.allowance})`, `${me.left === 1 ? "token" : "tokens"} left (${me.allowance} every ${FIT_RENEW_DAYS} days)`) }}</span>
         <i aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" /></i>
-        <small v-if="renewDay">{{ L(`Sıradaki hakkın ${renewDay} günü gelir`, `Next one returns on ${renewDay}`) }}</small>
+        <small v-if="renewDay">{{ L(`Sıradaki jetonun ${renewDay} günü gelir`, `Next one returns on ${renewDay}`) }}</small>
       </div>
     </header>
 
     <PanelSkeleton v-if="!me && !meFailed" variant="fit" />
     <div v-else-if="!me" class="no__state">
-      <p>{{ L("Analiz hakların yüklenemedi.", "Couldn't load your analyses.") }}</p>
+      <p>{{ L("Jetonların yüklenemedi.", "Couldn't load your tokens.") }}</p>
       <button type="button" class="no__btn" @click="loadMe">{{ L("Tekrar dene", "Try again") }}</button>
     </div>
 
@@ -390,15 +390,15 @@ onMounted(async () => {
         </span>
         <div>
           <h2>{{ L("Seni tanıyalım, oyununu bulalım", "Let's get to know you and find your game") }}</h2>
-          <p v-if="noData">{{ L("Bağlı platformlarında yeterli oynama geçmişi bulamadık. Kısa anketimiz bu boşluğu doldurur; hakkın henüz düşmedi.", "We couldn't find enough play history on your linked platforms. Our short survey fills the gap; nothing was used yet.") }}</p>
+          <p v-if="noData">{{ L("Bağlı platformlarında yeterli oynama geçmişi bulamadık. Kısa anketimiz bu boşluğu doldurur; jetonun henüz harcanmadı.", "We couldn't find enough play history on your linked platforms. Our short survey fills the gap; nothing was used yet.") }}</p>
           <p v-else>{{ L("Henüz platform bağlamadın, yani oynama verin yok. Sorun değil: ne sevdiğini anlat, algoritmamız yüzlerce oyun arasından sana uyanı bulsun.", "You haven't linked a platform, so there's no play data yet. No problem: tell us what you enjoy and our algorithm will find your match among hundreds of games.") }}</p>
           <ul>
             <li><v-icon icon="mdi-timer-sand" size="18" /> {{ L("7 kısa adım, yaklaşık 1 dakika", "7 short steps, about a minute") }}</li>
-            <li v-if="!noData && !me.allowance"><v-icon icon="mdi-gift-outline" size="18" /> {{ L("1 ücretsiz analiz hakkı", "1 free analysis") }}</li>
+            <li v-if="!noData && !me.allowance"><v-icon icon="mdi-gift-outline" size="18" /> {{ L("1 ücretsiz jeton", "1 free token") }}</li>
           </ul>
           <div class="no__actions">
             <button type="button" class="no__btn no__btn--main" @click="openSurvey('real')">{{ L("Ankete başla", "Start the survey") }}</button>
-            <NuxtLink to="/dashboard/account" class="no__btn">{{ L("Platform bağla", "Link a platform") }}</NuxtLink>
+            <NuxtLink to="/dashboard/account?tab=platforms" class="no__btn">{{ L("Platform bağla", "Link a platform") }}</NuxtLink>
           </div>
         </div>
       </section>
@@ -409,14 +409,14 @@ onMounted(async () => {
             {{
               locked
                 ? L(`Analiz için en az ${tiers[0]!.badges} rozet gerekiyor`, `You need at least ${tiers[0]!.badges} badges`)
-                : renewDay ? L(`Sıradaki analiz hakkın ${renewDay} günü gelecek`, `Your next analysis returns on ${renewDay}`) : L("Analiz haklarını kullandın", "You've used all your analyses")
+                : renewDay ? L(`Sıradaki jetonun ${renewDay} günü gelecek`, `Your next token returns on ${renewDay}`) : L("Jetonların bitti", "You've used all your tokens")
             }}
           </h2>
           <p v-if="me.next">
             {{
               L(
-                `Şu an ${me.badges} rozetin var. ${me.next.badges} rozete ulaşınca ${FIT_RENEW_DAYS} günde ${me.next.analyses} analiz hakkın olur.`,
-                `You have ${me.badges} badges. At ${me.next.badges} you'll have ${me.next.analyses} analyses every ${FIT_RENEW_DAYS} days.`
+                `Şu an ${me.badges} rozetin var. ${me.next.badges} rozete ulaşınca ${FIT_RENEW_DAYS} günde ${me.next.analyses} jetonun olur.`,
+                `You have ${me.badges} badges. At ${me.next.badges} you'll have ${me.next.analyses} tokens every ${FIT_RENEW_DAYS} days.`
               )
             }}
           </p>
@@ -432,7 +432,7 @@ onMounted(async () => {
           <li v-for="t in tiers" :key="t.badges" :class="{ on: me.badges >= t.badges }">
             <v-icon :icon="me.badges >= t.badges ? 'mdi-check-circle' : 'mdi-lock-outline'" size="20" />
             <span>{{ L(`${t.badges} rozet`, `${t.badges} badges`) }}</span>
-            <b>{{ L(`${t.analyses} analiz`, t.analyses === 1 ? "1 analysis" : `${t.analyses} analyses`) }}</b>
+            <b>{{ L(`${t.analyses} jeton`, t.analyses === 1 ? "1 token" : `${t.analyses} tokens`) }}</b>
           </li>
         </ul>
       </section>
@@ -498,7 +498,7 @@ onMounted(async () => {
             <p>
               {{
                 L(
-                  `Şu an okunamayan platform: ${missing.map((m) => PLAT[m] || m).join(", ")}. Onsuz devam edersen sonuç daha az isabetli olur. Hakkın henüz düşmedi.`,
+                  `Şu an okunamayan platform: ${missing.map((m) => PLAT[m] || m).join(", ")}. Onsuz devam edersen sonuç daha az isabetli olur. Jetonun henüz harcanmadı.`,
                   `Couldn't read: ${missing.map((m) => PLAT[m] || m).join(", ")}. The result will be less accurate without it. Nothing was used yet.`
                 )
               }}
@@ -512,16 +512,16 @@ onMounted(async () => {
             <p v-if="!picked">
               {{
                 L(
-                  `Yüzlerce oyunu profilinle karşılaştırıp en uygun olanı tüm analiziyle getiririz. Oynadığın ve bitirdiğin oyunları önermeyiz. 1 hak kullanır, sonrasında ${me.left - 1} hakkın kalır.`,
-                  `We match hundreds of games to your profile and bring back the best one with its full analysis. Games you've played or finished are skipped. Uses 1 analysis and leaves you with ${me.left - 1}.`
+                  `Yüzlerce oyunu profilinle karşılaştırıp en uygun olanı tüm analiziyle getiririz. Oynadığın ve bitirdiğin oyunları önermeyiz. 1 jeton harcar, geriye ${me.left - 1} jetonun kalır.`,
+                  `We match hundreds of games to your profile and bring back the best one with its full analysis. Games you've played or finished are skipped. Uses 1 token and leaves you with ${me.left - 1}.`
                 )
               }}
             </p>
             <p v-else>
               {{
                 L(
-                  `Bu analiz 1 hak kullanır, sonrasında ${me.left - 1} hakkın kalır. Sonuç kaydedilir, istediğin zaman tekrar açabilirsin.`,
-                  `This uses 1 analysis and leaves you with ${me.left - 1}. The result is saved so you can reopen it any time.`
+                  `Bu analiz 1 jeton harcar, geriye ${me.left - 1} jetonun kalır. Sonuç kaydedilir, istediğin zaman tekrar açabilirsin.`,
+                  `This uses 1 token and leaves you with ${me.left - 1}. The result is saved so you can reopen it any time.`
                 )
               }}
             </p>
@@ -578,7 +578,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.no { display: grid; gap: 1.25rem; max-width: 72rem; margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
+.no { display: grid; gap: 1.25rem; max-width: var(--wide-w, 72rem); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
 .no h2, .no p, .no ul { margin: 0; padding: 0; }
 .no ul { list-style: none; }
 .no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }

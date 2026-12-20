@@ -19,9 +19,11 @@ import {
   type BadgeMetrics,
   TIER_NAMES,
   BADGE_BY_ID,
+  badgeXpFor,
   isSingle,
 } from "~/utils/badges";
-import { CHANNEL_OWNER_UID } from "~/utils/channelOwnerGames";
+import { CHANNEL_OWNER_UID, userGamesPath } from "~/utils/channelOwnerGames";
+import { quizKind, type QuizKind } from "~/utils/quizMedia";
 import { cacheDel, cacheGet, cacheKeys, cacheSet } from "./cache";
 import {
   adminConfig,
@@ -43,6 +45,9 @@ const FOUNDER_BEFORE_MS = Date.parse("2027-01-01T00:00:00+03:00");
 const QUIZ_INVITE_AFTER_MS = 24 * 60 * 60 * 1000;
 export const quizInvitePath = (uid: string) => `registered_users/${uid}/notifications/quiz_invite`;
 const COUNT_PARALLEL = 8;
+/** Bir hesapta en fazla bu kadar rozet bildirimi */
+const MAX_NOTIFY = 3;
+const LONG_GAME_MIN = 100 * 60;
 const SELF_MIN_GAP_MS = 10 * 60 * 1000;
 
 const USER_FIELDS = [
@@ -64,6 +69,9 @@ const USER_FIELDS = [
   "badges",
   "badgesUpdatedAtMs",
   "quizInviteAtMs",
+  "psnTrophyLevel",
+  "xboxGamerscore",
+  "youtubeChannelId",
 ];
 
 type UserRow = { uid: string; d: Record<string, any>; createTime?: string };
@@ -76,13 +84,49 @@ type Ctx = {
   /** uid → sıralama kademesi (1..4) */
   rankTier: Map<string, number>;
   /** uid → quiz toplamları */
-  quiz: Map<string, { points: number; played: number; perfect: number }>;
+  quiz: Map<string, QuizTotals>;
+  /** uid → tek oyunda en uzun oynama (dakika) ve 100 saati geçen oyun sayısı */
+  play: Map<string, { top: number; long: number }>;
+  /** uid → Connector'daki oyun sayıları */
+  epic: Map<string, number>;
+  nintendo: Map<string, number>;
+  /** uid → "Ne oynasam"da incelettiği oyun */
+  fit: Map<string, number>;
 };
 
 const num = (v: unknown) => {
   const x = Number(v);
   return Number.isFinite(x) && x > 0 ? x : 0;
 };
+
+type Doc = Record<string, any> | null | undefined;
+type QuizTotals = { points: number; played: number; perfect: number; film: number; series: number; hard: number; trio: number };
+
+/** Oyun süreleri: puan cron'unun Steam taraması + takip ölçümü (PlayStation, Xbox, Aile Paylaşımı) */
+function playOf(rank: Doc, scan: Doc) {
+  const min = new Map<string, number>();
+  const put = (key: string, v: unknown) => min.set(key, Math.max(num(v), min.get(key) || 0));
+  for (const [app, x] of Object.entries((rank?.steam || {}) as Record<string, unknown[]>)) put(`steam:${app}`, x?.[0]);
+  for (const [key, x] of Object.entries((scan?.track?.snap || {}) as Record<string, unknown>)) put(key, x);
+  const all = [...min.values()];
+  return { top: Math.max(0, ...all), long: all.filter((m) => m >= LONG_GAME_MIN).length };
+}
+
+function quizOf(d: Doc): QuizTotals {
+  const done = Object.entries((d?.last || {}) as Record<string, any>).filter(([, x]) => x?.done);
+  const of = (kind: QuizKind) => done.filter(([id]) => quizKind(Number(id)) === kind).length;
+  const [game, film, series] = [of("game"), of("film"), of("series")];
+  return {
+    points: num(d?.points),
+    played: num(d?.played),
+    perfect: num(d?.perfect),
+    film,
+    series,
+    hard: done.filter(([, x]) => Number(x.l) === 3).length,
+    trio: game && film && series ? 1 : 0,
+  };
+}
+const fitCount = (d: Doc) => Object.keys(d?.games || {}).length;
 
 function profileName(d: Record<string, any>) {
   return String(d.displayName || d.username || "").trim() || "Oyuncu";
@@ -110,14 +154,15 @@ function rankTiers(users: UserRow[]) {
 
 async function countsFor(uid: string, cfg: AdminConfig) {
   const completedPath = uid === CHANNEL_OWNER_UID ? "completed_games" : `user_games/${uid}/completed_games`;
-  const [completed, friends] = await Promise.all([
+  const [completed, friends, yearDone] = await Promise.all([
     fsCount(completedPath, undefined, cfg).catch(() => 0),
     fsCount(`registered_users/${uid}/social`, { field: "status", value: "accepted" }, cfg).catch(() => 0),
+    fsCount(userGamesPath(uid, "target_2026_games").join("/"), undefined, cfg).catch(() => 0),
   ]);
-  return { completed, friends };
+  return { completed, friends, yearDone };
 }
 
-function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: number }): BadgeMetrics {
+function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: number; yearDone: number }): BadgeMetrics {
   const d = u.d;
   const s = (d.playerRankStats || {}) as Record<string, unknown>;
   const connected =
@@ -141,6 +186,23 @@ function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: 
     quizPoints: ctx.quiz.get(u.uid)?.points || 0,
     quizPlayed: ctx.quiz.get(u.uid)?.played || 0,
     quizPerfect: ctx.quiz.get(u.uid)?.perfect || 0,
+    topGameHours: Math.floor((ctx.play.get(u.uid)?.top || 0) / 60),
+    longGames: ctx.play.get(u.uid)?.long || 0,
+    goldCount: num(s.gold),
+    epicGames: ctx.epic.get(u.uid) || 0,
+    nintendoGames: ctx.nintendo.get(u.uid) || 0,
+    filmQuiz: ctx.quiz.get(u.uid)?.film || 0,
+    seriesQuiz: ctx.quiz.get(u.uid)?.series || 0,
+    hardQuiz: ctx.quiz.get(u.uid)?.hard || 0,
+    quizTrio: ctx.quiz.get(u.uid)?.trio || 0,
+    badgeCount: 0,
+    yearDone: counts.yearDone,
+    // Kayıt tarihi bilinmiyorsa (tek oyuncu hesabı) son turdaki gün sayısı korunur
+    memberDays: Number.isFinite(created) ? Math.floor((Date.now() - created) / 86_400_000) : num(parseBadgeMap(d.badges).veteran?.v),
+    fitRuns: ctx.fit.get(u.uid) || 0,
+    psnLevel: num(d.psnTrophyLevel),
+    gamerscore: num(d.xboxGamerscore),
+    youtube: String(d.youtubeChannelId || "").trim().startsWith("UC") ? 1 : 0,
     exclusive: exclusiveMetric(u.uid),
   };
 }
@@ -166,7 +228,9 @@ function userOps(u: UserRow, m: BadgeMetrics, now: number) {
   // İlk hesapta (geçmişe dönük) bildirim yağdırma; panel "Kazandın!" özeti gösterir
   const firstRun = !(Number(u.d.badgesUpdatedAtMs) > 0);
   if (!firstRun) {
-    for (const g of r.gained) {
+    // Yeni rozet türleri eklenince geçmişe dönük kazanılanlar yağmasın: en değerlileri bildirilir
+    const worth = (g: { id: string; t: number }) => badgeXpFor(BADGE_BY_ID[g.id]!, g.t);
+    for (const g of [...r.gained].sort((a, b) => worth(b) - worth(a)).slice(0, MAX_NOTIFY)) {
       const def = BADGE_BY_ID[g.id]!;
       const title = isSingle(def) ? def.name : `${def.name} · ${TIER_NAMES[g.t]}`;
       ops.push({
@@ -270,11 +334,14 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
     return res;
   }
 
-  const [usersRaw, conns, top10s, quizzes] = await Promise.all([
+  const [usersRaw, conns, top10s, quizzes, rankScans, playScans, fits] = await Promise.all([
     fsList("registered_users", USER_FIELDS, cfg),
     fsList("platform_connections", ["uid", "platform", "count"], cfg),
     fsList("user_top10_lists", ["games"], cfg).catch(() => []),
-    fsList("quiz_players", ["points", "played", "perfect"], cfg).catch(() => null),
+    fsList("quiz_players", ["points", "played", "perfect", "last"], cfg).catch(() => null),
+    fsList("rank_scan_state", ["steam"], cfg).catch(() => []),
+    fsList("discover_scan_state", ["track"], cfg).catch(() => []),
+    fsList("play_fit", ["games"], cfg).catch(() => []),
   ]);
   const users: UserRow[] = usersRaw.map((r) => ({
     uid: String(r.data.uid || r.id).trim() || r.id,
@@ -283,13 +350,17 @@ export async function runBadgePass(cfg = adminConfig(), opts: { force?: boolean;
   }));
   res.users = users.length;
 
-  const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users), quiz: new Map() };
-  for (const q of quizzes || []) ctx.quiz.set(q.id, { points: num(q.data.points), played: num(q.data.played), perfect: num(q.data.perfect) });
+  const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users), quiz: new Map(), play: new Map(), epic: new Map(), nintendo: new Map(), fit: new Map(fits.map((f) => [f.id, fitCount(f.data)])) };
+  const ranks = new Map(rankScans.map((s) => [s.id, s.data]));
+  const scans = new Map(playScans.map((s) => [s.id, s.data]));
+  for (const u of users) ctx.play.set(u.uid, playOf(ranks.get(u.uid), scans.get(u.uid)));
+  for (const q of quizzes || []) ctx.quiz.set(q.id, quizOf(q.data));
   for (const c of conns) {
     const uid = String(c.data.uid || "");
     const plat = String(c.data.platform || "");
     if (uid && (plat === "epic" || plat === "nintendo") && Number(c.data.count || 0) > 0) {
       ctx.companion.set(uid, (ctx.companion.get(uid) || 0) + 1);
+      ctx[plat].set(uid, Number(c.data.count));
     }
   }
   for (const t of top10s) {
@@ -370,11 +441,14 @@ export async function computeBadgesForUser(
   }
 
   // Kayıt tarihi: tek belge okumasında createTime gelmiyor → kurucu rozeti tam turda verilir (zaten varsa korunur)
-  const [epic, nintendo, top10, quiz, board] = await Promise.all([
+  const [epic, nintendo, top10, quiz, rankScan, playScan, fit, board] = await Promise.all([
     fsGet(`platform_connections/${uid}_epic`, cfg).catch(() => null),
     fsGet(`platform_connections/${uid}_nintendo`, cfg).catch(() => null),
     fsGet(`user_top10_lists/${uid}`, cfg).catch(() => null),
     fsGet(`quiz_players/${uid}`, cfg).catch(() => null),
+    fsGet(`rank_scan_state/${uid}`, cfg).catch(() => null),
+    fsGet(`discover_scan_state/${uid}`, cfg).catch(() => null),
+    fsGet(`play_fit/${uid}`, cfg).catch(() => null),
     cacheGet<BadgeBoard & { rankTier?: Record<string, number> }>(BADGE_BOARD_KEY).catch(() => null),
   ]);
   const u: UserRow = { uid, d };
@@ -383,7 +457,11 @@ export async function computeBadgesForUser(
     companion: new Map([[uid, (Number(epic?.count) > 0 ? 1 : 0) + (Number(nintendo?.count) > 0 ? 1 : 0)]]),
     top10: new Map([[uid, Array.isArray(top10?.games) ? top10!.games.length : 0]]),
     rankTier: new Map([[uid, prevTop]]),
-    quiz: new Map([[uid, { points: num(quiz?.points), played: num(quiz?.played), perfect: num(quiz?.perfect) }]]),
+    quiz: new Map([[uid, quizOf(quiz)]]),
+    play: new Map([[uid, playOf(rankScan, playScan)]]),
+    epic: new Map([[uid, num(epic?.count)]]),
+    nintendo: new Map([[uid, num(nintendo?.count)]]),
+    fit: new Map([[uid, fitCount(fit)]]),
   };
   const counts = await countsFor(uid, cfg);
   const m = metricsFor(u, ctx, counts);

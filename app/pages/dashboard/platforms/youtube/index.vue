@@ -888,7 +888,7 @@ watch(
 
 <style scoped>
 .ythub {
-  max-width: 1100px;
+  max-width: var(--wide-w, 1100px);
   margin: 0 auto;
   padding: 0.25rem 0.35rem 2rem;
   font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
