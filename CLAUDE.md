@@ -50,7 +50,7 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 - Tip kontrolü `apps/web` içinde, proje bazında çalıştırılır (`vue-tsc --noEmit` tek başına hiçbir dosyayı kontrol etmez):
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.app.json`
   - `npx vue-tsc --noEmit -p .nuxt/tsconfig.server.json` (sunucuda eski 45 hata var; sadece dokunduğun dosyalara bak)
-- Masaüstü: `cd apps/desktop && npm install && npm start` (başka adresle: `NPMRUNGAME_URL=http://localhost:4100`, ayrı veri klasörü: `NPMRUNGAME_DATA_DIR`). Yayın: `v1.2.3` etiketi push edilince GitHub Release olur ve kurulu uygulamalar kendini günceller; **sormadan etiketleme**
+- Masaüstü: `cd apps/desktop && npm install && npm start` (başka adresle: `NPMRUNGAME_URL=http://localhost:4100`, ayrı veri klasörü: `NPMRUNGAME_DATA_DIR`). Yayın: `v1.2.3` etiketi push edilince GitHub Release olur ve kurulu uygulamalar kendini günceller; **sormadan etiketleme**. Etiketi `[skip ci]` içeren sürüm commit'ine atma (iş akışı hiç başlamaz), bir önceki commit'e at. Yayından sonra sitedeki önbellek 30 dk: sunucuda Redis `desktop:latest-release:v1` silinirse hemen güncellenir
 - Docker: `docker compose -f docker/compose.yml up -d --build` → site http://localhost:4100, api http://localhost:4101/v1/health (yerel PostgreSQL). `npm run dev` de bu api'yi ister (`API_URL=http://localhost:4101`)
 - Canlıya yükleme: `docker compose -f docker/compose.yml build web` → sunucuda eski imajı `npmrungame-web:onceki` diye etiketle → `docker save npmrungame-web:latest | gzip -1 | ssh … 'gunzip | docker load'` → sunucuda `docker compose up -d --wait`. Sunucu adresi ve SSH anahtarı Gökhan'ın Windows bilgisayarında (`~/.ssh`), repoya yazma.
 

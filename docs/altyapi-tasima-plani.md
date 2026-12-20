@@ -150,15 +150,15 @@ Her parça için sıra: şema → kopyalama betiği → sayı ve örnek kayıt k
    - [x] Geçiş yapıldı (20 Aralık 2026, 20:46, 42 sn, sürüm 7.9.0): 5 sohbet, 91 mesaj, 0 fark. Kurallar yapıştırıldıktan sonra yeni yedekle tekrar karşılaştırıldı, eski tarafta kalan mesaj yok. İzlenen yol: sürümü ve Caddyfile'ı yükle → `.env`'de `CHAT_BACKEND=closed` → yedek → `run.js chat <yedek> <anahtar> --yaz` → `api` → `firestore.rules`'ta `conversations` ve `chat_archive` yazması kapanır → açık kalmış eski sayfalardan yazılan kaldıysa yeni yedekle bir kez daha `--yaz`
    - [ ] Geçiş oturunca: `firestore.rules`'ta okuma da kapanır, `chatStore.ts` içindeki Firestore yolu silinir
 
-7. Firebase'den tam çıkış (**sıradaki iş: canlıya geçiş**)
+7. Firebase'den tam çıkış (**canlıda, 21 Aralık 2026**; sıradaki: Firebase kurallarını kapatmak)
    - [x] Firestore'da kalan her şey (profiller, arkadaşlar, bildirimler, Top 9, rozetler, tarama durumları, destek, öneriler, ayarlar) tek tabloda: `docs` (`apps/api/src/modules/docs`). Kimin neyi okuyup yazacağı `docs.rules.ts`'te (eski `firestore.rules`)
    - [x] Tarayıcı veritabanına değil siteye konuşur: `apps/web/app/data/docs.ts` → `/api/docs/*` → api. Sunucuda `server/utils/infra/docStore.ts`. `firebase` paketi ve `*_BACKEND` anahtarları kalktı
    - [x] Giriş sistemi bizde (Aşama 4). Firebase'de açık kalan oturumlar ilk açılışta kendiliğinden bizimkine çevrilir (`app/data/legacySession.ts`)
    - [x] "Şu an canlıda": worker 20 saniyede bir bakar (`live-watch`, 100 oyuncuya tek Steam isteği), değişince sayfalara WebSocket ile haber verir
    - [x] Uygulama puanı (`app_ratings`) ve iki rozet; öneri ve destek sayfası bütün üyelere açık
    - [x] Yerelde denendi: giriş, şifre yenileme, cihazlar, tüm cihazlardan çıkış, arkadaşlık, sohbet, rozet, izinsiz istekler, 5 sayfa mobil
-   - [ ] **Geçişten önce Gökhan:** (a) servis hesabına "Firebase Authentication Admin" rolü (şifre özetleri okunabilsin, kimse şifre yenilemesin), (b) Google giriş ayarına dönüş adresi `https://www.npmrungame.com/api/auth/google/callback`
-   - [ ] **Geçiş:** kısa kapanış → yedek → `run.js docs` + `run.js accounts` → 0 fark → yeni sürüm. `api.env`'e yeni `AUTH_SECRET`; `docker/compose.prod.yml` sunucuya. Geri dönüş: `npmrungame-web:onceki`
+   - [x] **Geçişten önce Gökhan:** (a) servis hesabına "Firebase Authentication Admin" rolü (şifre özetleri okunabilsin, kimse şifre yenilemesin), (b) Google giriş ayarına dönüş adresi `https://www.npmrungame.com/api/auth/google/callback`
+   - [x] **Geçiş yapıldı (20 Aralık 2026, 23:58, 36 sn, sürüm 8.1.0):** 1964 kayıt ve 14 hesap (8 şifrenin 8'i taşındı), 0 fark; Google girişi yeni adresle çalışıyor. Betikteki ön denetim canlının eski şemasında patladı (yeni sütun göç adımında geliyor), yerel şemaya bakacak şekilde düzeltilip tekrarlandı; o ilk denemede canlıya dokunulmadı. Yol: kısa kapanış → yedek → `run.js docs` + `run.js accounts` → 0 fark → yeni sürüm. `api.env`'e yeni `AUTH_SECRET`; `docker/compose.prod.yml` sunucuya. Geri dönüş: `npmrungame-web:onceki`
    - [x] Prova (20 Aralık 2026): canlının taze yedeği ayrı bir yerel veritabanına açıldı, 1963 kayıt 1 sn'de aktarıldı, 0 fark; liste, mesaj ve quiz sayıları aynı kaldı. Kapalıyken Caddy kısa bir "Birazdan dönüyoruz" sayfası gösterir
    - [ ] **Geçişten sonra:** Firebase konsoluna `firestore.kapali.rules` yapıştırılır; birkaç hafta sonra Firebase ve `legacySession.ts` kapanır
 

@@ -24,6 +24,11 @@ jobs:
           cache-dependency-path: apps/desktop/package-lock.json
       - run: npm ci
       - run: npm test
+      # electron-builder dosyaları aynı anda yüklerken iki taslak açabiliyor: taslağı önce biz açalım
+      - name: Draft release
+        run: gh release view "$env:GITHUB_REF_NAME" 2>$null; if (-not $?) { gh release create "$env:GITHUB_REF_NAME" --draft --title "npmrungame $env:GITHUB_REF_NAME" --notes " " }; exit 0
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - name: Build + publish
         run: npm run release
         env:

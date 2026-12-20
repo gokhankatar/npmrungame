@@ -60,7 +60,7 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
-- [ ] Masaüstü 1.0.0 yayınlanınca duyuru postası: panel ana sayfasının başındaki (yalnız sahibine görünür) "Windows uygulaması duyurusu" kartı (`server/utils/modules/mail/campaign.ts`; gönderimi `mail-campaign` cron'u yapar)
+- [ ] Duyuru postası (masaüstü 1.0.0 yayında, 21 Aralık 2026; önce kendine deneme gönder): panel ana sayfasının başındaki (yalnız sahibine görünür) "Windows uygulaması duyurusu" kartı (`server/utils/modules/mail/campaign.ts`; gönderimi `mail-campaign` cron'u yapar)
 - [ ] 250 kayıtlı oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
 ## 7. Kod düzeni (bir ara)
