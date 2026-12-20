@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { desktopApp } from "~/utils/desktop/desktopApp";
 import { panelNavItems } from "~/utils/panel/panelNav";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useAppTheme } from "~/composables/ui/useAppTheme";
@@ -53,8 +54,10 @@ const rail = ref(false);
 /** Windows'ta tarayıcıdan bakana uygulamayı öner; mount sonrası bilinir */
 const offerApp = ref(false);
 onMounted(() => (offerApp.value = isWindowsBrowser()));
-/** Epic / Nintendo connector bağlıysa "Senkronizasyonlar" menüde görünür */
+/** "Uygulama ve senkronizasyon": Epic / Nintendo bağlıysa ya da masaüstü uygulamasının içindeyse menüde görünür */
 const connectorSync = useConnectorSync();
+const inDesktopApp = ref(false);
+onMounted(() => (inDesktopApp.value = !!desktopApp()));
 watch(
   () => _store.user?.uid,
   (uid) => {
@@ -65,7 +68,7 @@ watch(
 
 const visibleNavItems = computed(() => {
   const uid = _store.user?.uid;
-  const connectorLinked = connectorSync.hasLinked.value;
+  const connectorLinked = connectorSync.hasLinked.value || inDesktopApp.value;
   const owner = isChannelOwner(uid);
   const manager = isAppManager(uid, _store.user?.role);
   const admin = owner || manager;

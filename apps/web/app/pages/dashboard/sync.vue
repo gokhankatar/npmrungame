@@ -15,6 +15,7 @@ import {
   requestConnectorLocalSyncAll,
   requestConnectorLocalSync,
   requestConnectorLocalUpdate,
+  requestConnectorLocalUpdateCheck,
   type ConnectorLocalHealth,
 } from "~/utils/platforms/connectorLocal";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
@@ -226,6 +227,75 @@ const outdated = computed(
     !!latestVersion.value &&
     compareVersions(local.value.version || "0.0.0", latestVersion.value) < 0,
 );
+
+/*
+ * "Güncellemeleri kontrol et". 1.0.1+ uygulamaya kendisi sorar (yeni sürüm varsa arka planda iner);
+ * daha eski sürümde sitenin bildiği son sürümle karşılaştırılır.
+ */
+type AppPhase = "idle" | "checking" | "latest" | "available" | "downloading" | "ready" | "error";
+const appPhase = ref<AppPhase>("idle");
+const appNext = ref("");
+const appPercent = ref(0);
+
+function readUpdate(u: ConnectorLocalHealth["update"]): AppPhase | null {
+  if (!u) return null;
+  if (u.version) appNext.value = u.version;
+  appPercent.value = Math.round(u.percent || 0);
+  if (u.state === "checking") return "checking";
+  if (u.state === "latest") return "latest";
+  if (u.state === "downloading") return "downloading";
+  if (u.state === "downloaded") return "ready";
+  if (u.state === "error") return "error";
+  return null;
+}
+
+/** Uygulama arka planda zaten indirdiyse ya da site daha yeni sürüm biliyorsa düğme hemen ona döner */
+watch([local, latestVersion], () => {
+  if (appPhase.value !== "idle") return;
+  const seen = readUpdate(local.value?.update ?? null);
+  if (seen === "ready" || seen === "downloading") appPhase.value = seen;
+  else if (outdated.value) {
+    appNext.value = latestVersion.value || "";
+    appPhase.value = "available";
+  }
+});
+
+let appPoll = false;
+async function checkAppUpdate() {
+  updateMsg.value = "";
+  appPhase.value = "checking";
+  if (!local.value?.canCheckUpdate) {
+    const latest = await $fetch<{ version: string | null }>("/api/connector/latest").catch(() => null);
+    latestVersion.value = latest?.version || latestVersion.value;
+    if (!latest?.version) appPhase.value = "error";
+    else if (outdated.value) {
+      appNext.value = latest.version;
+      appPhase.value = "available";
+    } else appPhase.value = "latest";
+    return;
+  }
+  const first = await requestConnectorLocalUpdateCheck();
+  if (!first) {
+    appPhase.value = "error";
+    return;
+  }
+  appPhase.value = readUpdate(first) || "checking";
+  if (appPoll) return;
+  appPoll = true;
+  try {
+    // Kontrol birkaç saniye, indirme birkaç dakika sürer
+    for (let i = 0; i < 200 && (appPhase.value === "checking" || appPhase.value === "downloading"); i++) {
+      await new Promise((r) => setTimeout(r, 1500));
+      forgetConnectorLocalState();
+      const h = await pingConnectorLocal(1500);
+      if (!h?.ok) continue;
+      local.value = h;
+      appPhase.value = readUpdate(h.update ?? null) || appPhase.value;
+    }
+  } finally {
+    appPoll = false;
+  }
+}
 
 async function updateConnector() {
   // Eski sürümlerde (0.2.2 ve öncesi) uzaktan güncelleme yok → kurulum dosyası
@@ -449,29 +519,43 @@ async function syncNow(p: LinkedInfo) {
       </a>
     </div>
 
-    <div v-if="outdated || updateMsg" class="sy-update" role="status">
-      <v-icon icon="mdi-update" size="20" />
+    <section v-if="local?.ok" class="sy-update sy-app" :class="{ 'sy-app--new': appPhase === 'available' || appPhase === 'ready' }" aria-labelledby="sy-app-title">
+      <v-icon :icon="appPhase === 'latest' ? 'mdi-check-circle-outline' : 'mdi-update'" size="20" />
       <div class="sy-update__text">
-        <strong v-if="outdated">
-          {{
-            tx("panel.sync.outdated")
-              .replace("{cur}", local?.version || "?")
-              .replace("{new}", latestVersion || "")
-          }}
-        </strong>
-        <span>{{ updateMsg || tx("panel.sync.outdatedHint") }}</span>
+        <strong id="sy-app-title">{{ tx("panel.sync.app") }} · v{{ local.version || "?" }}</strong>
+        <span role="status">
+          <template v-if="updateMsg">{{ updateMsg }}</template>
+          <template v-else-if="appPhase === 'checking'">{{ tx("panel.sync.checking") }}</template>
+          <template v-else-if="appPhase === 'latest'">{{ tx("panel.sync.latest") }}</template>
+          <template v-else-if="appPhase === 'available'">{{ tx("panel.sync.available").replace("{v}", appNext) }} {{ tx("panel.sync.outdatedHint") }}</template>
+          <template v-else-if="appPhase === 'downloading'">{{ tx("panel.sync.downloadingV").replace("{v}", appNext).replace("{p}", String(appPercent)) }}</template>
+          <template v-else-if="appPhase === 'ready'">{{ tx("panel.sync.ready").replace("{v}", appNext) }}</template>
+          <template v-else-if="appPhase === 'error'">{{ tx("panel.sync.checkFail") }}</template>
+          <template v-else>{{ tx("panel.sync.appHint") }}</template>
+        </span>
+        <i v-if="appPhase === 'downloading'" class="sy-app__bar" role="progressbar" :aria-label="tx('panel.sync.app')" aria-valuemin="0" aria-valuemax="100" :aria-valuenow="appPercent"><u :style="{ width: `${appPercent}%` }" /></i>
       </div>
       <button
-        v-if="outdated"
+        v-if="appPhase === 'available' || appPhase === 'ready' || updating"
         type="button"
         class="sy__btn sy__btn--accent"
         :disabled="updating"
         @click="updateConnector"
       >
         <v-icon icon="mdi-download" size="17" :class="{ sy__spin: updating }" />
-        {{ updating ? tx("panel.sync.updatingShort") : tx("panel.sync.update") }}
+        {{ updating ? tx("panel.sync.updatingShort") : appPhase === "ready" ? tx("panel.sync.install") : tx("panel.sync.update") }}
       </button>
-    </div>
+      <button
+        v-else
+        type="button"
+        class="sy__btn"
+        :disabled="appPhase === 'checking' || appPhase === 'downloading'"
+        @click="checkAppUpdate"
+      >
+        <v-icon icon="mdi-refresh" size="17" :class="{ sy__spin: appPhase === 'checking' }" />
+        {{ appPhase === "checking" ? tx("panel.sync.checking") : tx("panel.sync.check") }}
+      </button>
+    </section>
 
     <div
       v-if="!sync.loaded.value && sync.loading.value"
@@ -1079,9 +1163,41 @@ async function syncNow(p: LinkedInfo) {
   text-decoration: none;
   white-space: nowrap;
 }
+.sy-app {
+  color: var(--panel-muted, #9fb0c4);
+  background: var(--panel-card, rgb(255 255 255 / 0.03));
+  border-color: var(--panel-card-border, rgb(148 163 184 / 0.22));
+}
+.sy-app--new {
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
+  background: rgb(96 165 250 / 0.08);
+  border-color: rgb(96 165 250 / 0.3);
+}
+.sy-app__bar {
+  display: block;
+  overflow: hidden;
+  height: 5px;
+  margin-top: 0.4rem;
+  border-radius: 9px;
+  background: rgb(148 163 184 / 0.22);
+}
+.sy-app__bar u {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--panel-accent, #6ee7b7);
+  transition: width 0.4s ease;
+}
 @media (max-width: 600px) {
   .sy-update {
     flex-wrap: wrap;
+  }
+  .sy-update__text {
+    flex-basis: calc(100% - 2rem);
+  }
+  .sy-update .sy__btn {
+    flex: 1 1 100%;
+    justify-content: center;
   }
 }
 

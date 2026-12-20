@@ -46,7 +46,8 @@ let pendingNintendoAuth = null; // { verifier, state }
  * Panel "Güncelle" der → indir → bitince sessiz kur + yeniden başlat.
  * Yeniden açılışta hemen senkronlar; pencere güncellemeden önce açıksa yine açılır. */
 const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
-const update = { state: "idle", version: "", error: "", installWhenReady: false };
+const update = { state: "idle", version: "", error: "", percent: 0, installWhenReady: false };
+const updateState = () => ({ state: update.state, version: update.version, percent: Math.round(update.percent || 0), error: update.error });
 let updater = null;
 
 function postUpdateMarker() {
@@ -85,9 +86,13 @@ function getUpdater() {
   updater.on("update-available", (info) => {
     update.state = "downloading";
     update.version = (info && info.version) || "";
+    update.percent = 0;
     showUpdate("downloading", 0);
   });
-  updater.on("download-progress", (p) => showUpdate("downloading", p.percent));
+  updater.on("download-progress", (p) => {
+    update.percent = p.percent;
+    showUpdate("downloading", p.percent);
+  });
   updater.on("update-not-available", () => {
     update.state = "latest";
     update.installWhenReady = false;
@@ -142,6 +147,17 @@ function requestUpdate() {
     u.checkForUpdates().catch(() => {});
   }
   return { ok: true, state: update.state === "downloading" ? "downloading" : "checking" };
+}
+/** Panelden "Güncellemeleri kontrol et": yalnızca bakar. Yeni sürüm varsa arka planda iner; kurmak için ayrıca "Güncelle" gerekir */
+function checkUpdate() {
+  const u = getUpdater();
+  if (!u) return { ok: false, ...updateState(), state: "unsupported" };
+  if (!["checking", "downloading", "downloaded", "installing"].includes(update.state)) {
+    update.error = "";
+    update.state = "checking";
+    u.checkForUpdates().catch(() => {});
+  }
+  return { ok: true, ...updateState() };
 }
 const view = {
   busy: false,
@@ -703,7 +719,8 @@ if (!app.requestSingleInstanceLock()) {
       runSyncAll: () => syncPlatforms({ force: true, manual: true }),
       isBusy: () => !!view.busy,
       requestUpdate: () => requestUpdate(),
-      getUpdateState: () => ({ state: update.state, version: update.version }),
+      checkUpdate: () => checkUpdate(),
+      getUpdateState: () => updateState(),
     });
 
     // Epic oyunu kapanınca 20 dakikalık zamanlayıcı beklenmez

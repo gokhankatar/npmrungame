@@ -72,7 +72,8 @@ function send(res, status, body) {
  *   runSyncAll?: () => Promise<void>,
  *   isBusy: () => boolean,
  *   requestUpdate?: () => { ok: boolean, state: string },
- *   getUpdateState?: () => { state: string, version: string },
+ *   checkUpdate?: () => { ok: boolean, state: string, version: string, percent: number, error: string },
+ *   getUpdateState?: () => { state: string, version: string, percent?: number, error?: string },
  * }} api
  */
 function startLocalAgent(api) {
@@ -102,6 +103,8 @@ function startLocalAgent(api) {
           lastSyncAtMs: snap.lastSyncAtMs || 0,
           // Panel bu alanı görünce "Güncelle" butonunu tek tıkla çalıştırır
           canUpdate: !!api.requestUpdate,
+          // 1.0.1+: "Güncellemeleri kontrol et" (yalnızca bakar, kurmaz)
+          canCheckUpdate: !!api.checkUpdate,
           canSyncAll: !!api.runSyncAll,
           update: api.getUpdateState ? api.getUpdateState() : null,
         });
@@ -141,6 +144,16 @@ function startLocalAgent(api) {
           started: true,
           platform: wantsAll ? "all" : platform || null,
         });
+        return;
+      }
+
+      if (req.method === "POST" && path === "/update/check") {
+        const origin = String(req.headers.origin || "");
+        if (!ALLOW_ORIGINS.has(origin) || !api.checkUpdate) {
+          send(res, 403, { ok: false, error: "forbidden" });
+          return;
+        }
+        send(res, 200, api.checkUpdate());
         return;
       }
 

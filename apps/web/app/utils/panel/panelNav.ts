@@ -252,7 +252,7 @@ export const panelNavItems: PanelNavItem[] = [
         seniorAccess: true,
       },
       {
-        title: "Senkronizasyonlar",
+        title: "Uygulama ve senkronizasyon",
         titleKey: "panel.nav.sync",
         to: "/dashboard/sync",
         icon: "mdi-sync",

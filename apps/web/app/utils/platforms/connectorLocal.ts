@@ -26,8 +26,13 @@ export type ConnectorLocalHealth = {
   canUpdate?: boolean;
   /** 0.2.3+: tüm platformları tek istekle senkronlar */
   canSyncAll?: boolean;
-  update?: { state: string; version: string } | null;
+  /** 1.0.1+: "Güncellemeleri kontrol et" (yalnızca bakar, kurmaz) */
+  canCheckUpdate?: boolean;
+  update?: ConnectorUpdateState | null;
 };
+
+/** idle · checking · latest · downloading · downloaded · installing · error */
+export type ConnectorUpdateState = { state: string; version: string; percent?: number; error?: string };
 
 /** "0.2.10" > "0.2.9" — eksik/bozuk sürüm 0 sayılır */
 export function compareVersions(a: string, b: string): number {
@@ -87,6 +92,23 @@ export async function requestConnectorLocalUpdate(): Promise<{
     });
     if (!res.ok) return null;
     return (await res.json()) as { ok: boolean; state?: string };
+  } catch {
+    return null;
+  }
+}
+
+/** Uygulamaya "yeni sürüm var mı" diye sor (1.0.1+). Varsa arka planda iner, kurmaz */
+export async function requestConnectorLocalUpdateCheck(): Promise<ConnectorUpdateState | null> {
+  if (!import.meta.client) return null;
+  try {
+    const res = await fetch(`${CONNECTOR_LOCAL_ORIGIN}/update/check`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: "{}",
+      signal: AbortSignal.timeout(2_500),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as ConnectorUpdateState;
   } catch {
     return null;
   }
