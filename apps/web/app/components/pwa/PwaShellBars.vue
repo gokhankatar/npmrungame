@@ -1,17 +1,20 @@
 <script setup lang="ts">
+import { desktopApp } from "~/utils/desktop/desktopApp";
+
 const { $pwa } = useNuxtApp();
 
 const dismissedInstall = useState("pwa-install-dismissed", () => false);
 
 const showInstall = computed(
   () =>
+    !desktopApp() &&
     !!$pwa?.showInstallPrompt &&
     !$pwa?.isPWAInstalled &&
     !dismissedInstall.value
 );
 
 const showUpdate = computed(() => !!$pwa?.needRefresh);
-const showOfflineReady = computed(() => !!$pwa?.offlineReady);
+const showOfflineReady = computed(() => !desktopApp() && !!$pwa?.offlineReady);
 
 function dismissInstall() {
   dismissedInstall.value = true;

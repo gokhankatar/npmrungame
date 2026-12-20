@@ -1,6 +1,7 @@
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
+  signInWithCustomToken,
   signInWithPopup,
   signOut,
   GoogleAuthProvider,
@@ -14,6 +15,8 @@ import {
 import { doc, getDoc, setDoc, serverTimestamp } from "firebase/firestore";
 import { isPlayerBanned } from "~/composables/admin/purgePlayerAccount";
 import store from "~/store/store";
+import { loginThroughBrowser } from "~/utils/desktop/browserLogin";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 import { loadPrivateProfile, savePrivateProfile } from "~/utils/auth/privateProfile";
 import { isStrongPassword } from "~/utils/auth/passwordPolicy";
 
@@ -262,7 +265,10 @@ export function useFirebaseAuth() {
       provider.addScope("profile");
       provider.addScope("email");
 
-      const { user } = await signInWithPopup($auth, provider);
+      // Masaüstü uygulamasında Google penceresi açılamaz; giriş tarayıcıda yapılıp aktarılır
+      const { user } = desktopApp()
+        ? await signInWithCustomToken($auth, await loginThroughBrowser())
+        : await signInWithPopup($auth, provider);
       const email = normalizeEmail(user.email || "");
       await assertNotBanned(user.uid, email);
 

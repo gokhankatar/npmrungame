@@ -46,6 +46,12 @@ function parseDeepLink(raw, opts = {}) {
     return { action: "sync", platform: platform || null };
   }
 
+  // Google girişi tarayıcıda bitti: tek kullanımlık kod (yalnızca isteği başlatan pencere çözebilir)
+  if (action === "login") {
+    const code = String(u.searchParams.get("code") || "");
+    return /^[A-Za-z0-9_-]{32,64}$/.test(code) ? { action: "login", code } : null;
+  }
+
   if (action !== "pair") return null;
   const code = String(u.searchParams.get("code") || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{6,16}$/.test(code)) return null;
@@ -57,6 +63,30 @@ function parseDeepLink(raw, opts = {}) {
   }
   if (!isAllowedServer(server, opts)) return null;
   return { action: "pair", code, server };
+}
+
+/** Giriş için site penceresinde açılabilen adresler (Steam ve Xbox bağlama); gerisi tarayıcıda açılır */
+const LOGIN_HOSTS = [/^steamcommunity\.com$/, /^login\.steampowered\.com$/, /^login\.microsoftonline\.com$/, /(^|\.)live\.com$/];
+
+/**
+ * Site penceresi bu adrese gitsin mi?
+ * inside: gitsin · pair: eşleştirme bağlantısı · google: Google gömülü pencerede girişe izin vermez · outside: tarayıcıda aç · blocked
+ */
+function navigationFor(raw, origin) {
+  let u;
+  try {
+    u = new URL(String(raw || ""));
+  } catch {
+    return { kind: "blocked" };
+  }
+  if (u.protocol === `${SCHEME}:`) {
+    const link = parseDeepLink(raw, { allowLocal: true });
+    return link && link.action === "pair" && link.server === origin ? { kind: "pair", link } : { kind: "blocked" };
+  }
+  if (u.origin === origin) return { kind: "inside" };
+  if (u.protocol !== "https:") return { kind: "blocked" };
+  if (u.hostname === "accounts.google.com") return { kind: "google" };
+  return { kind: LOGIN_HOSTS.some((h) => h.test(u.hostname)) ? "inside" : "outside" };
 }
 
 /** Komut satırı argümanlarından derin bağlantıyı bul (Windows ikinci örnek / ilk açılış) */
@@ -226,6 +256,7 @@ module.exports = {
   isAllowedServer,
   parseDeepLink,
   findDeepLinkArg,
+  navigationFor,
   slimAchievements,
   slimLibrary,
   fitBody,

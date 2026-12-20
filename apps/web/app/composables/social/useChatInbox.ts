@@ -1,5 +1,6 @@
 import type { ChatConversation } from "~/utils/social/chat";
 import { chatOnApi, fetchConversations } from "~/utils/social/chatStore";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 
 /**
@@ -41,9 +42,13 @@ export function useChatInbox() {
   return { conversations, loaded, unreadCount };
 }
 
-/** Panelin çatısı bir kez çağırır: bağlantıyı açar, haber geldikçe listeyi yeniler */
-export function useChatLive(uid: () => string | null | undefined) {
+/** Panelin çatısı bir kez çağırır: bağlantıyı açar, haber geldikçe listeyi yeniler, masaüstünde bildirim gösterir */
+export function useChatLive(uid: () => string | null | undefined, nameOf: (uid: string) => string | undefined) {
   if (!chatOnApi()) return;
+  const app = desktopApp();
+  const router = useRouter();
+  const { unreadCount } = useChatInbox();
+  if (app) watch(unreadCount, (n) => app.setUnread(n), { immediate: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
   let offs: (() => void)[] = [];
   const soon = () => {
@@ -58,6 +63,14 @@ export function useChatLive(uid: () => string | null | undefined) {
       ...["ready", "chat.message", "chat.deleted", "chat.list"].map((t) => onLive(t, soon)),
       onLive("chat.read", (m) => m.mine && soon()),
       useLiveConnection(),
+      ...(app
+        ? [
+            onLive("chat.message", ({ other, message }) => {
+              if (message.from !== uid()) app.notify({ title: nameOf(other) || tt("Yeni mesaj"), body: message.text, path: `/dashboard/messages?with=${other}` });
+            }),
+            app.onOpenPath((path) => void router.push(path)),
+          ]
+        : []),
     ];
   });
   onUnmounted(() => {

@@ -9,6 +9,7 @@ import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import PanelSearch from "~/components/panel/PanelSearch.vue";
 import { useChatInbox, useChatLive } from "~/composables/social/useChatInbox";
+import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useConnectorSync } from "~/composables/platforms/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
 import BadgeCelebrate from "~/components/badges/BadgeCelebrate.vue";
@@ -42,7 +43,11 @@ const userInitials = computed(() => {
   return n.slice(0, 2).toUpperCase();
 });
 const _store = store();
-useChatLive(() => _store.user?.uid);
+const { friends } = useFriendInbox();
+useChatLive(
+  () => _store.user?.uid,
+  (id) => friends.value.find((f) => f.otherUid === id)?.otherName
+);
 const mobileOpen = ref(false);
 const searchOpen = ref(false);
 /** Kısayol ipucu tarayıcıya göre; sunucuda bilinmediği için mount sonrası yazılır */

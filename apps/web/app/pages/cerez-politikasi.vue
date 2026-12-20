@@ -1,9 +1,13 @@
 <script setup lang="ts">
 import LegalDocPage from "~/components/legal/LegalDocPage.vue";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 
 definePageMeta({ layout: false });
 
 const { reopen: reopenConsent } = useCookieConsent();
+/** Masaüstü uygulamasında analitik hiç yok, değiştirilecek tercih de yok */
+const inApp = ref(false);
+onMounted(() => (inApp.value = !!desktopApp()));
 
 useSeoMeta({
   title: tt("Çerez politikası | npmrungame"),
@@ -50,7 +54,7 @@ useSeoMeta({
       <strong>{{ tt("yalnızca onay verirsen") }}</strong> {{ tt("yüklenir; reddedersen Google Analytics hiç çalışmaz. Reklam profili oluşturmayız.") }}
     </p>
     <p>
-      <button type="button" class="cp-btn" @click="reopenConsent()">
+      <button v-if="!inApp" type="button" class="cp-btn" @click="reopenConsent()">
         {{ tt("Çerez tercihimi değiştir") }}
       </button>
     </p>

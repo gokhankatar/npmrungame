@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { usePwaInstall } from "~/composables/ui/usePwaInstall";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 
 /** Anasayfada kalıcı "Uygulamayı yükle" butonu — yüklenebiliyorsa doğrudan pencere, değilse adım adım anlatım */
 const {
@@ -20,7 +21,7 @@ onMounted(() => {
   mounted.value = true;
 });
 
-const visible = computed(() => mounted.value && !installed.value);
+const visible = computed(() => mounted.value && !installed.value && !desktopApp());
 
 const isMobile = computed(() => isIos || isAndroid);
 

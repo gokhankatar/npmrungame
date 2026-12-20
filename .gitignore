@@ -24,9 +24,9 @@ logs
 .env.*
 !.env.example
 
-# Connector (Electron)
-apps/connector/dist
-apps/connector/bin
+# Masaüstü uygulaması (Electron)
+apps/desktop/dist
+apps/desktop/bin
 
 # Kişisel kayıtlar (fatura, sözleşme, ekran görüntüsü)
 docs/screenshots/

@@ -83,7 +83,7 @@ QStash'te **ikinci** schedule:
 
 ## Epic (Connector)
 
-Kod: `apps/connector/src/core.js` (`syncEpic`), `apps/connector/src/pure.js` (`planEpicAchievementScan`),
+Kod: `apps/desktop/src/core.js` (`syncEpic`), `apps/desktop/src/pure.js` (`planEpicAchievementScan`),
 sunucu: `apps/web/server/utils/modules/connector/companion.ts` (`publishEpicFeed`).
 
 - Legendary her oyun için ayrı süreç açar (~3-4 sn/oyun). Eskiden her senkronda tüm kütüphane taranıyordu (230 oyun ≈ 15 dk).

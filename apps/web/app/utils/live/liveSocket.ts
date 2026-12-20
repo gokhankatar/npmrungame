@@ -3,6 +3,7 @@
  * bağlantı kurulunca "ready" ile eksikler yeniden okunur. Yazma işlemleri buradan gitmez.
  */
 import { ref } from "vue";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 
 export type LiveMessage = { type: string } & Record<string, any>;
 type Listener = (m: LiveMessage) => void;
@@ -10,6 +11,9 @@ type Listener = (m: LiveMessage) => void;
 /** Sekme bu kadar gizli kalırsa bağlantı bırakılır; geri gelince yeniden kurulur */
 const HIDDEN_MS = 60_000;
 const MAX_WAIT_MS = 30_000;
+
+/** Masaüstü uygulaması pencere gizliyken de bildirim gösterir: bağlantı açık kalır */
+const asleep = () => document.hidden && !desktopApp();
 
 export const liveReady = ref(false);
 const listeners = new Map<string, Set<Listener>>();
@@ -55,11 +59,11 @@ function later() {
 }
 
 async function open() {
-  if (!url || !users || ws || opening || document.hidden) return;
+  if (!url || !users || ws || opening || asleep()) return;
   opening = true;
   const t = await token().catch(() => null);
   opening = false;
-  if (!users || ws || document.hidden) return;
+  if (!users || ws || asleep()) return;
   if (!t) return later();
   const mine = new WebSocket(url);
   ws = mine;
@@ -84,7 +88,7 @@ async function open() {
 
 function onVisible() {
   clearTimeout(hide);
-  if (document.hidden) hide = setTimeout(drop, HIDDEN_MS);
+  if (asleep()) hide = setTimeout(drop, HIDDEN_MS);
   else if (!ws) {
     clearTimeout(retry);
     tries = 0;

@@ -1,7 +1,7 @@
-name: Connector release
+name: Desktop release
 
-# `git tag v0.1.0 && git push origin v0.1.0` → Windows kurulum dosyası GitHub Releases'a yüklenir.
-# Sitedeki "Connector'ı indir" bağlantısı /releases/latest adresine gider.
+# `git tag v1.0.0 && git push origin v1.0.0` → Windows kurulum dosyası GitHub Releases'a yüklenir.
+# Sitedeki indirme bağlantısı /releases/latest adresine gider.
 on:
   push:
     tags: ["v*"]
@@ -14,14 +14,14 @@ jobs:
     runs-on: windows-latest
     defaults:
       run:
-        working-directory: apps/connector
+        working-directory: apps/desktop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: apps/connector/package-lock.json
+          cache-dependency-path: apps/desktop/package-lock.json
       - run: npm ci
       - run: npm test
       - name: Build + publish

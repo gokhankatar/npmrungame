@@ -1,6 +1,7 @@
-/** Giriş/kayıt sonrası dönülecek panel sayfası (?next=). Yalnızca /dashboard altı kabul edilir → dış siteye yönlendirilemez. */
+/** Giriş/kayıt sonrası dönülecek sayfa (?next=). Yalnızca /dashboard altı ve masaüstü uygulamasının girişi kabul edilir → dış siteye yönlendirilemez. */
 export function authNext(next: unknown): string {
   const path = String(Array.isArray(next) ? next[0] : next || "");
+  if (/^\/uygulama-giris\?c=[\w-]{43}$/.test(path)) return path;
   return /^\/dashboard(\/[\w-]+)*(\?(mod=oner|tab=(platforms|settings)))?$/.test(path) ? path : "/dashboard";
 }
 

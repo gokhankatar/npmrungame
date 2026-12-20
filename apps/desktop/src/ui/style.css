@@ -177,3 +177,17 @@ p {
 [hidden] {
   display: none !important;
 }
+
+/* Çevrimdışı sayfası */
+.offline {
+  display: grid;
+  min-height: 100vh;
+  place-items: center;
+}
+.offline__box {
+  display: grid;
+  justify-items: center;
+  gap: 0.8rem;
+  padding: 1.5rem;
+  text-align: center;
+}

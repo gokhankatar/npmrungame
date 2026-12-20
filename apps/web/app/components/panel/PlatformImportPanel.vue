@@ -138,7 +138,7 @@ function openProtocol(): Promise<boolean> {
 function downloadInstaller() {
   const a = document.createElement("a");
   a.href = CONNECTOR_DOWNLOAD_URL;
-  a.download = "npmrungame-Connector-Setup.exe";
+  a.download = "npmrungame-Setup.exe";
   a.style.display = "none";
   document.body.appendChild(a);
   a.click();

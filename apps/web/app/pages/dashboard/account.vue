@@ -4,6 +4,7 @@ import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import store from "~/store/store";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 import { savePrivateProfile } from "~/utils/auth/privateProfile";
 import { isStrongPassword } from "~/utils/auth/passwordPolicy";
 import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
@@ -200,7 +201,9 @@ const psnLinkCode = ref("");
 /** 0 = kapalı, 1 = giriş, 2 = kod al, 3 = yapıştır */
 const psnWizardStep = ref(0);
 
-const PSN_LOGIN_URL = "https://www.playstation.com/ac/sign-in/";
+/** playstation.com'daki "Giriş yap" düğmesinin adresi (eski /ac/sign-in/ artık 404) */
+const PSN_LOGIN_URL =
+  "https://web.np.playstation.com/api/session/v1/signin?redirect_uri=https%3A%2F%2Fio.playstation.com%2Fcentral%2Fauth%2Flogin%3FpostSignInURL%3Dhttps%253A%252F%252Fwww.playstation.com%252F%26cancelURL%3Dhttps%253A%252F%252Fwww.playstation.com%252F&smcid=web%3Apdc";
 const PSN_CODE_URL = "https://ca.account.sony.com/api/v1/ssocookie";
 
 function normalizePsnLinkCode(raw: string) {
@@ -227,7 +230,22 @@ function openPsnCodePage() {
   psnWizardStep.value = 3;
 }
 
+/** Masaüstü uygulaması: Sony penceresi açılır, kod kendiliğinden gelir; kopyala-yapıştır yok */
+async function connectPsnDesktop() {
+  psnBusy.value = true;
+  localError.value = "";
+  const code = await desktopApp()!
+    .psnLogin()
+    .catch(() => null)
+    .finally(() => (psnBusy.value = false));
+  if (!code) return;
+  psnLinkCode.value = code;
+  await connectPsn();
+  psnLinkCode.value = "";
+}
+
 function startPsnWizard() {
+  if (desktopApp()) return void connectPsnDesktop();
   psnLinkCode.value = "";
   psnWizardStep.value = 1;
 }
@@ -1506,10 +1524,11 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
             <button
               type="button"
               class="account-btn account-btn--psn"
+              :disabled="psnBusy"
               @click="startPsnWizard"
             >
               <v-icon icon="mdi-sony-playstation" size="18" />
-              {{ tx("panel.account.psn.connect") }}
+              {{ psnBusy ? tx("panel.account.psn.linking") : tx("panel.account.psn.connect") }}
             </button>
           </div>
 

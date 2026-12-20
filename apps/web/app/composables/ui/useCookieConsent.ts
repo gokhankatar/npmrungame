@@ -1,3 +1,5 @@
+import { desktopApp } from "~/utils/desktop/desktopApp";
+
 export type AnalyticsConsent = "granted" | "denied";
 
 const STORAGE_KEY = "npm_analytics_consent";
@@ -5,6 +7,7 @@ const STORAGE_KEY = "npm_analytics_consent";
 /**
  * Analitik (Google Analytics) çerez izni.
  * null = henüz seçilmedi → banner gösterilir, GA yüklenmez.
+ * Masaüstü uygulamasında GA hiç çalışmaz, o yüzden banner da çıkmaz.
  */
 export function useCookieConsent() {
   const choice = useState<AnalyticsConsent | null>(
@@ -18,6 +21,11 @@ export function useCookieConsent() {
 
   function load() {
     if (!import.meta.client || ready.value) return;
+    if (desktopApp()) {
+      choice.value = "denied";
+      ready.value = true;
+      return;
+    }
     try {
       const v = localStorage.getItem(STORAGE_KEY);
       choice.value = v === "granted" || v === "denied" ? v : null;
@@ -38,7 +46,7 @@ export function useCookieConsent() {
   }
 
   const showBanner = computed(
-    () => ready.value && (choice.value === null || reopened.value)
+    () => !desktopApp() && ready.value && (choice.value === null || reopened.value)
   );
 
   return {

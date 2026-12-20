@@ -6,6 +6,16 @@ const { createCore } = require("./core.js");
 const { SCHEME, findDeepLinkArg, extractAuthCode } = require("./pure.js");
 const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
 const { startLocalAgent } = require("./localAgent.js");
+const { createSite } = require("./site.js");
+const { startEpicWatch } = require("./epicWatch.js");
+
+// Eski adı "npmrungame Connector": bağlantılar ve şifreli girişler aynı klasörde kalsın
+app.setPath("userData", process.env.NPMRUNGAME_DATA_DIR && !app.isPackaged ? process.env.NPMRUNGAME_DATA_DIR : path.join(app.getPath("appData"), "npmrungame-connector"));
+app.setAppUserModelId("com.npmrungame.connector");
+
+/** Geliştirirken başka adres verilebilir: NPMRUNGAME_URL=http://localhost:4100 */
+const SITE_ORIGIN = (!app.isPackaged && process.env.NPMRUNGAME_URL) || "https://www.npmrungame.com";
+const ICON = path.join(__dirname, "ui", "icon.png");
 
 // localhost da kabul: yerel Setup ile test; canlı site yalnızca prod origin gönderir
 const ALLOW_LOCAL = true;
@@ -19,7 +29,9 @@ const EPIC_LOGIN_URL =
   encodeURIComponent("https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code");
 const NPF_SCHEME = `npf${CLIENT_ID}`;
 
+/** Epic / Nintendo eşitleme penceresi (eski Connector ekranı); yalnızca gerekince açılır */
 let win = null;
+let site = null;
 let tray = null;
 let loginWin = null;
 let quitting = false;
@@ -203,6 +215,8 @@ async function push() {
 
 function applyAutoStart(on) {
   if (!app.isPackaged) return;
+  // Uygulamanın eski adıyla yazılmış kayıt artık olmayan dosyayı gösterir
+  app.setLoginItemSettings({ openAtLogin: false, name: "electron.app.npmrungame Connector" });
   app.setLoginItemSettings({ openAtLogin: !!on, args: ["--hidden"] });
 }
 
@@ -220,7 +234,8 @@ function createWindow(hidden = false) {
     show: !hidden,
     resizable: false,
     maximizable: false,
-    title: "npmrungame Connector",
+    title: "Epic ve Nintendo eşitleme",
+    icon: ICON,
     backgroundColor: "#0b1018",
     autoHideMenuBar: true,
     webPreferences: {
@@ -245,17 +260,21 @@ function createWindow(hidden = false) {
   });
 }
 
-function createTray() {
-  const iconPath = path.join(__dirname, "ui", "icon.png");
-  const img = fs.existsSync(iconPath)
-    ? nativeImage.createFromPath(iconPath).resize({ width: 16, height: 16 })
-    : nativeImage.createEmpty();
-  tray = new Tray(img);
-  tray.setToolTip("npmrungame Connector");
+async function trayMenu() {
+  const auto = (await core.loadAll()).autoStart !== false && app.getLoginItemSettings({ args: ["--hidden"] }).openAtLogin;
   tray.setContextMenu(
     Menu.buildFromTemplate([
-      { label: "Aç", click: showWindow },
-      { label: "Şimdi senkronla", click: () => void runSync() },
+      { label: "npmrungame'i aç", click: () => site.show() },
+      { label: "Epic ve Nintendo eşitleme", click: showWindow },
+      { label: "Şimdi eşitle", click: () => void syncPlatforms({ force: true, manual: true }) },
+      { type: "separator" },
+      {
+        label: "Windows ile başlat",
+        type: "checkbox",
+        checked: auto,
+        enabled: app.isPackaged,
+        click: (i) => void setAutoStart(i.checked),
+      },
       { type: "separator" },
       {
         label: "Çık",
@@ -266,7 +285,29 @@ function createTray() {
       },
     ])
   );
-  tray.on("click", showWindow);
+}
+
+async function setAutoStart(on) {
+  await core.setAutoStart(on);
+  applyAutoStart(on);
+  await trayMenu();
+  await push();
+}
+
+function createTray() {
+  tray = new Tray(nativeImage.createFromPath(ICON).resize({ width: 16, height: 16 }));
+  tray.setToolTip("npmrungame");
+  void trayMenu();
+  tray.on("click", () => site.show());
+}
+
+/** Site penceresinden gelen eşleştirme: kullanıcı "Bağla"ya kendi penceremizde bastı, ayrıca onay sorulmaz */
+async function pairFromSite({ code, server }) {
+  pendingPair = { code, server };
+  view.message = "";
+  view.error = "";
+  showWindow();
+  await confirmPair();
 }
 
 /** opts.manual=false: otomatik zamanlayıcı (değişiklik yoksa gönderim atlanır) */
@@ -518,6 +559,10 @@ function handleDeepLink(argv) {
     void runSync(link.platform || undefined);
     return;
   }
+  if (link.action === "login") {
+    site.loginCode(link.code);
+    return;
+  }
   if (link.action === "pair") {
     pendingPair = { code: link.code, server: link.server };
     view.message = "";
@@ -527,7 +572,9 @@ function handleDeepLink(argv) {
   }
 }
 
-if (process.defaultApp && process.argv.length >= 2) {
+if (process.env.NPMRUNGAME_DATA_DIR) {
+  // Deneme: bilgisayardaki kurulu uygulamanın bağlantı kaydına dokunma
+} else if (process.defaultApp && process.argv.length >= 2) {
   app.setAsDefaultProtocolClient(SCHEME, process.execPath, [path.resolve(process.argv[1])]);
 } else {
   app.setAsDefaultProtocolClient(SCHEME);
@@ -543,7 +590,7 @@ if (!app.requestSingleInstanceLock()) {
       handleDeepLink(argv);
       return;
     }
-    showWindow();
+    if (!link) site.show();
     handleDeepLink(argv);
   });
 
@@ -561,19 +608,9 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle("sync:now", () => runSync());
     ipcMain.handle("disconnect", () => disconnect());
     ipcMain.handle("autostart:set", async (_e, on) => {
-      await core.setAutoStart(!!on);
-      applyAutoStart(!!on);
-      await push();
+      await setAutoStart(!!on);
     });
-    ipcMain.handle("open:site", async () => {
-      const cfg = await core.loadCfg();
-      const origin = cfg ? cfg.server : "https://www.npmrungame.com";
-      const plat = cfg?.platform || "epic";
-      const pathSeg = plat === "nintendo" ? "nintendo" : "epic";
-      if (/^https:\/\//.test(origin) || /^http:\/\/(localhost|127\.0\.0\.1)/.test(origin)) {
-        await shell.openExternal(`${origin}/dashboard/platforms/${pathSeg}`);
-      }
-    });
+    ipcMain.handle("open:site", () => site.show());
 
     const bootLink = findDeepLinkArg(process.argv, { allowLocal: ALLOW_LOCAL });
     // sync deep link ile ilk açılışta da gizli başla (pencere zıplamasın)
@@ -583,8 +620,22 @@ if (!app.requestSingleInstanceLock()) {
       forceSyncAll ||
       process.argv.includes("--hidden") ||
       bootLink?.action === "sync";
-    createWindow(hidden);
+    site = createSite({
+      origin: SITE_ORIGIN,
+      version: app.getVersion(),
+      iconPath: ICON,
+      boundsFile: path.join(app.getPath("userData"), "window.json"),
+      isQuitting: () => quitting,
+      onPair: (link) => void pairFromSite(link),
+      onOpenSync: showWindow,
+      onUnread: (n) => tray && tray.setToolTip(n ? `npmrungame · ${n} okunmamış mesaj` : "npmrungame"),
+    });
+    site.create(hidden);
     createTray();
+    const saved = await core.loadAll();
+    // Yalnızca daha önce istenmişse: yeni kuran kendi açar (eşitleme bağlayınca da açılır)
+    if (Object.keys(saved.platforms || {}).length) applyAutoStart(saved.autoStart !== false);
+    await trayMenu();
     handleDeepLink(process.argv);
 
     // Site (Epic/Nintendo sayfası) → sessiz senkron: http://127.0.0.1:17432
@@ -595,6 +646,15 @@ if (!app.requestSingleInstanceLock()) {
       isBusy: () => !!view.busy,
       requestUpdate: () => requestUpdate(),
       getUpdateState: () => ({ state: update.state, version: update.version }),
+    });
+
+    // Epic oyunu kapanınca 20 dakikalık zamanlayıcı beklenmez
+    startEpicWatch({
+      enabled: async () => !!((await core.loadAll()).platforms || {}).epic && view.epicLoggedIn,
+      onClosed: async () => {
+        for (let i = 0; i < 60 && view.busy; i++) await new Promise((r) => setTimeout(r, 2000));
+        await runSync("epic", { manual: false });
+      },
     });
 
     const tick = async () => {

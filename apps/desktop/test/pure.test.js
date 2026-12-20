@@ -5,6 +5,7 @@ const {
   isAllowedServer,
   parseDeepLink,
   findDeepLinkArg,
+  navigationFor,
   slimAchievements,
   slimLibrary,
   fitBody,
@@ -207,4 +208,28 @@ test("parmak izi: sıra bağımsız, açılan başarım ve süre değişimini ya
   assert.equal(snapshotFingerprint(a), snapshotFingerprint(b));
   assert.notEqual(snapshotFingerprint(a), snapshotFingerprint({ ...a, games: [g("a", 2), g("b", 2)] }));
   assert.notEqual(snapshotFingerprint(a), snapshotFingerprint({ ...a, playtime: [{ app_name: "a", playtime_seconds: 6 }] }));
+});
+
+test("giriş kodu bağlantısı: yalnızca beklenen biçim", () => {
+  const code = "a".repeat(43);
+  assert.deepEqual(parseDeepLink(`npmrungame://login?code=${code}`), { action: "login", code });
+  assert.equal(parseDeepLink("npmrungame://login?code=kısa"), null);
+  assert.equal(parseDeepLink(`npmrungame://login?code=${"a".repeat(80)}`), null);
+});
+
+test("site penceresi: yalnızca kendi sitemiz ve platform girişleri içeride açılır", () => {
+  const o = "https://www.npmrungame.com";
+  const k = (u) => navigationFor(u, o).kind;
+  assert.equal(k(`${o}/dashboard`), "inside");
+  assert.equal(k("https://steamcommunity.com/openid/login?x=1"), "inside");
+  assert.equal(k("https://login.live.com/oauth"), "inside");
+  assert.equal(k("https://accounts.google.com/o/oauth2"), "google");
+  assert.equal(k("https://steamcommunity.com.kotu.example/"), "outside");
+  assert.equal(k("https://kotulive.com/"), "outside");
+  assert.equal(k("https://store.steampowered.com/app/1"), "outside");
+  for (const u of ["http://www.npmrungame.com/", "file:///C:/Windows/win.ini", "javascript:alert(1)", "ms-settings:", "x"]) assert.equal(k(u), "blocked", u);
+  const pair = `npmrungame://pair?code=ABCD2345&server=${encodeURIComponent(o)}`;
+  assert.equal(navigationFor(pair, o).link.code, "ABCD2345");
+  assert.equal(navigationFor(pair, "http://localhost:4100").kind, "blocked");
+  assert.equal(k("npmrungame://sync"), "blocked");
 });

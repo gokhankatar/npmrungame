@@ -1,12 +1,8 @@
-/**
- * Connector kurulum dosyası için sabit adres.
- * Tarayıcı bu adrese gider, biz GitHub'daki en son sürüme yönlendiririz;
- * böylece indirme adresi bir yerde değişirse sadece burası güncellenir.
- */
-const INSTALLER_URL =
-  "https://github.com/gokhankatar/npmrungame/releases/latest/download/npmrungame-Connector-Setup.exe";
+import { latestAppRelease } from "../../utils/modules/connector/appRelease";
 
-export default defineEventHandler((event) => {
+/** Masaüstü uygulamasının kurulum dosyası için sabit adres: GitHub'daki en son sürüme yönlendirir */
+export default defineEventHandler(async (event) => {
   setHeader(event, "Cache-Control", "no-store");
-  return sendRedirect(event, INSTALLER_URL, 302);
+  const url = (await latestAppRelease()).installer;
+  return sendRedirect(event, url || "https://github.com/gokhankatar/npmrungame/releases/latest", 302);
 });
