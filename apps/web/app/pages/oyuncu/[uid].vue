@@ -1031,7 +1031,7 @@ function togglePlatform(id: PlatId) {
   if (isOpen(id) && id !== "epic" && id !== "nintendo" && id !== "youtube") selectPlatform(id);
 }
 
-/* Giriş yapmış ziyaretçiye: Epic / Nintendo çipleri (arkadaşsa) ve oynama listesindeki saatler */
+/* Epic / Nintendo herkese adıyla görünür (özeti kilitli); gerisi giriş yapmış ziyaretçiye */
 const listHours = ref<Record<string, number>>({});
 const doneHours = ref<Record<string, number>>({});
 const hoursOf = (g: ProfileGame) => (g.key && listHours.value[g.key]) || 0;
@@ -1061,8 +1061,11 @@ async function loadExtras(uid: string) {
   void loadLive();
   heroGames.value = [];
   heroPending.value = !!meUid.value;
-  if (!meUid.value) return;
   const q = `?uid=${encodeURIComponent(uid)}`;
+  void authFetch<{ platforms: FriendPlatform[] }>(`/api/players/platform${q}`)
+    .then((r) => uid === targetUid.value && (privatePlats.value = r.platforms || []))
+    .catch(() => {});
+  if (!meUid.value) return;
   void authFetch<{ games: PlayerShowcaseGame[] }>(`/api/players/showcase${q}`)
     .then((r) => uid === targetUid.value && (heroGames.value = r.games || []))
     .catch(() => {})
@@ -1071,12 +1074,8 @@ async function loadExtras(uid: string) {
   void authFetch<{ hours: Record<string, number> }>(`/api/players/finished${q}`)
     .then((r) => uid === targetUid.value && (doneHours.value = r.hours || {}))
     .catch(() => {});
-  const [plats, hours] = await Promise.all([
-    authFetch<{ platforms: FriendPlatform[] }>(`/api/players/platform${q}`).catch(() => null),
-    authFetch<{ hours: Record<string, number> }>(`/api/players/hours${q}`).catch(() => null),
-  ]);
+  const hours = await authFetch<{ hours: Record<string, number> }>(`/api/players/hours${q}`).catch(() => null);
   if (uid !== targetUid.value) return;
-  privatePlats.value = plats?.platforms || [];
   listHours.value = hours?.hours || {};
 }
 

@@ -77,6 +77,8 @@
         </div>
       </div>
 
+      <Admin_Mail_Card class="mb-4" />
+
       <!-- Radarda en yakın çıkış — kompakt Netflix kartı -->
       <div
         v-if="isGettingRadarGames"
@@ -510,12 +512,14 @@ import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import toPlayAnimImg from "~/assets/img/progress_anim.gif";
 import blogAnimImg from "~/assets/img/blog_anim.gif";
 import Admin_Goal_Ring_Metric from "./Admin_Goal_Ring_Metric.vue";
+import Admin_Mail_Card from "./Admin_Mail_Card.vue";
 import {
   findNextUpcoming,
   formatReleaseDate,
   getCountdownChip,
   getCountdownHeadline,
   getDateParts,
+  resolveGameReleaseIso,
   type UpcomingGame,
 } from "~/utils/games/upcomingGames";
 
@@ -647,6 +651,7 @@ const getRadarGames = async () => {
     const gamesList = gamesSnapshot.docs.map((doc) => ({
       firestoreId: doc.id,
       ...doc.data(),
+      releaseDate: resolveGameReleaseIso(doc.data()) ?? "",
     }));
 
     radarGames.value = gamesList;

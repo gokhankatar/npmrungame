@@ -1,15 +1,15 @@
 /**
- * GET /api/players/platform?uid=…            → { platforms } ziyaretçiye ayrıca açık olan platformlar (Epic, Nintendo)
- * GET /api/players/platform?uid=…&platform=… → PlayerPlatform özeti
+ * GET /api/players/platform?uid=…            → { platforms } bağlı Epic / Nintendo'nun adı (misafire de açık)
+ * GET /api/players/platform?uid=…&platform=… → PlayerPlatform özeti (giriş ister; Epic / Nintendo yalnızca arkadaşa)
  */
 import { FRIEND_PLATFORMS, type FriendPlatform } from "~/utils/social/friendStatus";
-import { requireUser } from "../../utils/modules/auth/session";
+import { accountOf, deviceOf } from "../../utils/modules/auth/session";
 import { rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
-import { playerPlatform, privatePlatforms } from "../../utils/modules/library/playerPlatform";
+import { linkedPrivatePlatforms, playerPlatform } from "../../utils/modules/library/playerPlatform";
 
 export default defineEventHandler(async (event) => {
-  const me = await requireUser(event);
-  rateLimit(`player-platform:${me}`, 120, 60_000);
+  const me = (await accountOf(event))?.uid ?? null;
+  rateLimit(`player-platform:${me ?? deviceOf(event).ip}`, 120, 60_000);
   setHeader(event, "Cache-Control", "private, no-store");
   const q = getQuery(event);
   const uid = String(q.uid || "");
@@ -18,7 +18,9 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, statusMessage: "bad_request" });
   }
   try {
-    return platform ? await playerPlatform(me, uid, platform as FriendPlatform) : { platforms: await privatePlatforms(me, uid) };
+    if (!platform) return { platforms: await linkedPrivatePlatforms(me, uid) };
+    if (!me) throw createError({ statusCode: 401, statusMessage: "unauthorized" });
+    return await playerPlatform(me, uid, platform as FriendPlatform);
   } catch (e) {
     return toHttpError(e);
   }

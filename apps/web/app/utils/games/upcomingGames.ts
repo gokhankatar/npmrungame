@@ -14,7 +14,9 @@ export interface CountdownChip {
 
 export const UPCOMING_GAMES_COLLECTION = "upcoming_games";
 
-export const parseReleaseDate = (value: string) => {
+/** Tarihi bilinmeyen oyunda geçersiz tarih (NaN) döner */
+export const parseReleaseDate = (value: string | null | undefined) => {
+  if (!value) return new Date(NaN);
   const isoDay = value.slice(0, 10);
   if (/^\d{4}-\d{2}-\d{2}$/.test(isoDay)) {
     const [y, m, d] = isoDay.split("-").map(Number);
@@ -161,13 +163,14 @@ export const getLiveCountdownParts = (
 
 export const pad2 = (n: number) => String(n).padStart(2, "0");
 
+/** Tarihi bilinmeyenler sona */
+export const releaseOrder = (value: string | null | undefined) => parseReleaseDate(value).getTime() || Number.MAX_SAFE_INTEGER;
+
 export const sortByReleaseDate = (games: UpcomingGame[]) =>
-  [...games].sort(
-    (a, b) => parseReleaseDate(a.releaseDate).getTime() - parseReleaseDate(b.releaseDate).getTime()
-  );
+  [...games].sort((a, b) => releaseOrder(a.releaseDate) - releaseOrder(b.releaseDate));
 
 export const findNextUpcoming = (games: UpcomingGame[]) => {
-  const sorted = sortByReleaseDate(games);
+  const sorted = sortByReleaseDate(games.filter((g) => !Number.isNaN(parseReleaseDate(g.releaseDate).getTime())));
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   return sorted.find((g) => parseReleaseDate(g.releaseDate).getTime() >= today.getTime()) ?? sorted[0] ?? null;

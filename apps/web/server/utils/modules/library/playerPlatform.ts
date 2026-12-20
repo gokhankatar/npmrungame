@@ -29,10 +29,19 @@ async function access(me: string, uid: string) {
   return { d, detail: me === uid || social?.status === "accepted" };
 }
 
-/** Ziyaretçinin ayrıca görebildiği platformlar (Epic, Nintendo) */
-export async function privatePlatforms(me: string, uid: string): Promise<FriendPlatform[]> {
+/** Bağlı Epic / Nintendo'nun yalnızca adı: misafire ve arkadaş olmayana da görünür, özeti kilitlidir. Platformlarını gizleyende boş */
+export async function linkedPrivatePlatforms(me: string | null, uid: string): Promise<FriendPlatform[]> {
+  const d = await docGet(`registered_users/${uid}`);
+  return d && (me === uid || resolveDiscoverPrivacy(d).showPlatforms) ? linked(uid) : [];
+}
+
+/** Ziyaretçinin verisini de görebildiği Epic / Nintendo */
+async function privatePlatforms(me: string, uid: string): Promise<FriendPlatform[]> {
   const { detail } = await access(me, uid);
-  if (!detail) return [];
+  return detail ? linked(uid) : [];
+}
+
+async function linked(uid: string): Promise<FriendPlatform[]> {
   const conns = await docBatchGet(PRIVATE_PLATFORMS.map((p) => `platform_connections/${uid}_${p}`));
   return PRIVATE_PLATFORMS.filter((p) => conns.has(`platform_connections/${uid}_${p}`));
 }

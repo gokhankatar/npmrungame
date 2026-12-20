@@ -548,6 +548,7 @@
 </template>
 
 <script lang="ts" setup>
+import { parseReleaseDate, resolveGameReleaseIso, sortByReleaseDate } from "~/utils/games/upcomingGames";
 import axios from "axios";
 import { serverTimestamp } from "~/data/docs";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
@@ -660,10 +661,7 @@ const formatYear = (released: string) => {
   return Number.isNaN(d.getTime()) ? "" : d.getFullYear();
 };
 
-const parseReleaseDate = (value: string) => {
-  const [y, m, d] = value.split("-").map(Number);
-  return new Date(y, m - 1, d);
-};
+const hasDate = (value: string) => !Number.isNaN(parseReleaseDate(value).getTime());
 
 const syncPickerFromForm = () => {
   if (!form.value.releaseDate) {
@@ -674,14 +672,12 @@ const syncPickerFromForm = () => {
 };
 
 const formatReleaseDate = (value: string) =>
-  parseReleaseDate(value).toLocaleDateString("tr-TR", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
+  hasDate(value)
+    ? parseReleaseDate(value).toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    : "Çıkış tarihi belli değil";
 
 const getDateParts = (value: string) => {
+  if (!hasDate(value)) return { day: "?", month: "TARİH", year: "YOK" };
   const date = parseReleaseDate(value);
   return {
     day: date.getDate().toString().padStart(2, "0"),
@@ -691,6 +687,7 @@ const getDateParts = (value: string) => {
 };
 
 const getCountdownChip = (value: string) => {
+  if (!hasDate(value)) return { text: "Tarih bekleniyor", color: "grey", icon: "mdi-calendar-question" };
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const release = parseReleaseDate(value);
@@ -708,11 +705,6 @@ const getCountdownChip = (value: string) => {
   }
   return { text: `${diffDays} gün kaldı`, color: "grey-darken-1", icon: "mdi-calendar-clock" };
 };
-
-const sortByReleaseDate = (games: UpcomingGame[]) =>
-  [...games].sort(
-    (a, b) => parseReleaseDate(a.releaseDate).getTime() - parseReleaseDate(b.releaseDate).getTime()
-  );
 
 const soonCount = computed(() => {
   const today = new Date();
@@ -735,9 +727,9 @@ const nextGame = computed(() => {
   if (!upcomingGames.value.length) return null;
   const today = new Date();
   today.setHours(0, 0, 0, 0);
-  const sorted = sortByReleaseDate(upcomingGames.value);
+  const sorted = sortByReleaseDate(upcomingGames.value.filter((g) => hasDate(g.releaseDate)));
   return (
-    sorted.find((g) => parseReleaseDate(g.releaseDate).getTime() >= today.getTime()) ?? sorted[0]
+    sorted.find((g) => parseReleaseDate(g.releaseDate).getTime() >= today.getTime()) ?? sorted[0] ?? null
   );
 });
 
@@ -835,7 +827,7 @@ const fetchUpcomingGames = async () => {
         return {
           firestoreId: d.id,
           name: data.name as string,
-          releaseDate: data.releaseDate as string,
+          releaseDate: resolveGameReleaseIso(data) ?? "",
           background_image: data.background_image ?? null,
           rawgId: data.rawgId ?? null,
         };

@@ -16,6 +16,13 @@ Oyunun İngilizce altyazısını ekrandan okuyup oyunun üstünde Türkçe göst
 - Karar (20 Aralık 2026): en az **7. rozet seviyesi** kullanabilecek (`SUBTITLE_MIN_LEVEL`); tanıtım sayfası `/turkce-altyazi`
 - [ ] Karar: ilk test oyunları, ücretsiz/premium, telif için hukuki görüş
 
+## 1b. Kendi oyun kataloğumuz (taşıma ve masaüstü 1.0.0 bitince)
+
+Dış servislerden gelen oyun verisi kendi PostgreSQL'imize yazılır, sonraki herkes bizden okur. Plan: [`docs/oyun-katalogu-plani.md`](./oyun-katalogu-plani.md)
+
+- [ ] **Önce:** IGDB, RAWG, Steam ve ITAD kullanım koşullarını resmi sayfadan oku (saklama, ticari kullanım)
+- [ ] Ölçüm → oyun detayı → arka planda yenileme ve doldurma → arama → listeler
+
 ## 2. Otomatik oyun takibi — devamı
 
 Nasıl çalıştığı: [`docs/otomatik-oyun-takibi.md`](./otomatik-oyun-takibi.md)
@@ -53,7 +60,7 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
-- [ ] Masaüstü 1.0.0 yayınlanınca duyuru postası: `npm run posta:masaustu` (yalnız kendine), beğenince `-- --herkese` (`scripts/posta/masaustu.mts`)
+- [ ] Masaüstü 1.0.0 yayınlanınca duyuru postası: `/admin` özetindeki "Windows uygulaması duyurusu" kartı (`server/utils/modules/mail/campaign.ts`; gönderimi `mail-campaign` cron'u yapar)
 - [ ] 250 kayıtlı oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
 ## 7. Kod düzeni (bir ara)

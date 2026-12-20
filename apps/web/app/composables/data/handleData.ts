@@ -287,7 +287,7 @@ export const parseRequirements = (raw?: string) => {
 export const useTRFormat = () => {
   const formatTR = (timestamp: string | number): string => {
     const t = Number(timestamp);
-    if (Number.isNaN(t)) throw new Error("Invalid timestamp");
+    if (Number.isNaN(t)) return "-";
 
     const date = new Date(t);
 
