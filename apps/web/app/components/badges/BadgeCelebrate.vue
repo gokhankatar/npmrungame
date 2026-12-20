@@ -188,7 +188,7 @@ function goBadges() {
   display: grid;
   place-items: center;
   padding: 1rem;
-  background: rgb(3 6 12 / 0.72);
+  background: color-mix(in srgb, rgb(3 6 12 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
   backdrop-filter: blur(6px);
 }
 
@@ -197,14 +197,14 @@ function goBadges() {
   width: min(420px, 100%);
   padding: 2rem 1.5rem 1.5rem;
   border-radius: 1.6rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   background:
-    radial-gradient(90% 60% at 50% 0%, rgb(52 211 153 / 0.18), transparent 65%),
-    linear-gradient(180deg, #111b2c, #0a0f1a);
-  color: #f1f5f9;
+    radial-gradient(90% 60% at 50% 0%, color-mix(in srgb, rgb(52 211 153 / 0.18) var(--gk), rgb(37 99 235 / 0.18)), transparent 65%),
+    linear-gradient(180deg, color-mix(in srgb, #111b2c var(--dk), #fff), color-mix(in srgb, #0a0f1a var(--dk), #fff));
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
   text-align: center;
   overflow: hidden;
-  box-shadow: 0 30px 80px rgb(0 0 0 / 0.6);
+  box-shadow: 0 30px 80px rgb(0 0 0 / calc(0.6 * var(--sh)));
   animation: bcel-pop 0.55s cubic-bezier(0.2, 1.4, 0.3, 1) both;
 }
 
@@ -215,7 +215,7 @@ function goBadges() {
   width: 520px;
   height: 520px;
   margin: -260px 0 0 -260px;
-  background: repeating-conic-gradient(from 0deg, rgb(255 255 255 / 0.07) 0deg 8deg, transparent 8deg 20deg);
+  background: repeating-conic-gradient(from 0deg, rgb(var(--ink) / 0.07) 0deg 8deg, transparent 8deg 20deg);
   mask-image: radial-gradient(closest-side, #000 30%, transparent 75%);
   animation: bcel-rot 18s linear infinite;
   pointer-events: none;
@@ -230,8 +230,8 @@ function goBadges() {
   margin: 0 0 0.8rem;
   padding: 0.3rem 0.8rem;
   border-radius: 999px;
-  background: rgb(52 211 153 / 0.14);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgb(52 211 153 / 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-size: 0.75rem;
   font-weight: 900;
   letter-spacing: 0.06em;
@@ -259,7 +259,7 @@ function goBadges() {
   margin: 0.25rem 0 0;
   font-size: 1rem;
   font-weight: 900;
-  background: linear-gradient(90deg, #6ee7b7, #38bdf8, #a78bfa);
+  background: linear-gradient(90deg, color-mix(in oklab, #6ee7b7 var(--ck), #0d7252), color-mix(in oklab, #38bdf8 var(--ck), #03698f), color-mix(in oklab, #a78bfa var(--ck), #6845b5));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -278,7 +278,7 @@ function goBadges() {
   align-self: center;
   font-size: 0.8rem;
   font-weight: 800;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .bcel__actions {
@@ -295,9 +295,9 @@ function goBadges() {
   gap: 0.35rem;
   padding: 0.6rem 1.1rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(255 255 255 / 0.05);
-  color: #e2e8f0;
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: rgb(var(--ink) / 0.05);
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font-weight: 800;
   font-size: 0.88rem;
   cursor: pointer;

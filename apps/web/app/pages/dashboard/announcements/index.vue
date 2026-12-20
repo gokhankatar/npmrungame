@@ -577,7 +577,7 @@ watch(
 }
 
 .ann__err {
-  color: color-mix(in srgb, #ef4444 75%, var(--panel-text, #e8eef7));
+  color: color-mix(in srgb, color-mix(in oklab, #ef4444 var(--ck), #ac2629) 75%, var(--panel-text, #e8eef7));
   font-weight: 700;
   font-size: 0.88rem;
 }
@@ -631,7 +631,7 @@ watch(
   padding: 0.65rem 0.75rem;
   border-radius: 0.65rem;
   border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
-  background: rgba(4, 7, 13, 0.65);
+  background: color-mix(in srgb, rgba(4, 7, 13, 0.65) var(--dk), rgb(255 255 255 / 0.65));
   color: var(--panel-text, #e8eef7);
   font: inherit;
 }
@@ -663,7 +663,7 @@ watch(
   aspect-ratio: 1;
   border-radius: 0.7rem;
   border: 1px solid var(--panel-border, rgba(255, 255, 255, 0.12));
-  background: rgba(4, 7, 13, 0.55);
+  background: color-mix(in srgb, rgba(4, 7, 13, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   color: var(--panel-text, #e8eef7);
   cursor: pointer;
   transition:
@@ -674,14 +674,14 @@ watch(
 
 .ann__icon-pick:hover {
   border-color: var(--panel-border, rgba(255, 255, 255, 0.12));
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .ann__icon-pick[data-on="1"] {
-  border-color: rgba(52, 211, 153, 0.55);
-  background: rgba(52, 211, 153, 0.14);
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.55) var(--gk), rgb(37 99 235 / 0.55));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14));
   color: var(--panel-accent, #059669);
-  box-shadow: 0 0 0 1px rgba(52, 211, 153, 0.2);
+  box-shadow: 0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.2) var(--gk), rgb(37 99 235 / 0.2));
 }
 
 .ann__swatch-row {
@@ -697,14 +697,14 @@ watch(
   border: 2px solid var(--panel-border, rgba(255, 255, 255, 0.12));
   background: var(--swatch, #34d399);
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / calc(0.25 * var(--sh)));
 }
 
 .ann__swatch[data-on="1"] {
   border-color: #fff;
   box-shadow:
-    0 0 0 2px rgba(255, 255, 255, 0.2),
-    inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+    0 0 0 2px rgb(var(--ink) / 0.2),
+    inset 0 0 0 1px rgb(0 0 0 / calc(0.25 * var(--sh)));
   transform: scale(1.08);
 }
 
@@ -722,7 +722,7 @@ watch(
       color-mix(in srgb, var(--ann-accent, #34d399) 16%, transparent),
       transparent 48%
     ),
-    #0c1220;
+    color-mix(in srgb, #0c1220 var(--dk), #fff);
 }
 
 .ann__preview-eyebrow {
@@ -731,7 +731,7 @@ watch(
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--ann-accent, #34d399) 75%, #e8eef7) !important;
+  color: color-mix(in srgb, var(--ann-accent, #34d399) 75%, color-mix(in oklab, #e8eef7 var(--tn), #0f172a)) !important;
 }
 
 .ann__preview-icon {
@@ -777,16 +777,16 @@ watch(
 
 .ann__preview-btn--primary {
   background: var(--ann-accent, #34d399);
-  color: #04120c;
+  color: color-mix(in srgb, #04120c var(--gk), #fff);
 }
 
 .ann__preview-btn--ghost {
   border: 1px solid color-mix(in srgb, var(--ann-accent, #34d399) 45%, transparent);
-  color: color-mix(in srgb, var(--ann-accent, #34d399) 85%, #fff);
+  color: color-mix(in srgb, var(--ann-accent, #34d399) 85%, color-mix(in oklab, #fff var(--tn), #0f172a));
 }
 
 .ann__preview-btn--text {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-weight: 650;
 }
 
@@ -865,9 +865,9 @@ watch(
 }
 
 .ann__badge[data-on="1"] {
-  border-color: rgba(52, 211, 153, 0.45);
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.45) var(--gk), rgb(37 99 235 / 0.45));
   color: var(--panel-accent, #059669);
-  background: rgba(52, 211, 153, 0.1);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 
 .ann__body p {
@@ -917,7 +917,7 @@ watch(
 
 .ann__action--danger {
   border-color: rgba(248, 113, 113, 0.35);
-  color: color-mix(in srgb, #ef4444 75%, var(--panel-text, #e8eef7));
+  color: color-mix(in srgb, color-mix(in oklab, #ef4444 var(--ck), #ac2629) 75%, var(--panel-text, #e8eef7));
 }
 
 .ann__rel {

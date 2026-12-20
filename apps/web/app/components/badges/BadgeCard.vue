@@ -176,8 +176,8 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   border: 1px solid color-mix(in srgb, var(--c1) 38%, transparent);
   background:
     radial-gradient(120% 70% at 50% 0%, var(--tint), transparent 62%),
-    linear-gradient(180deg, #121a2a 0%, #0a0f1a 100%);
-  color: #e8eef7;
+    linear-gradient(180deg, color-mix(in srgb, #121a2a var(--dk), #fff) 0%, color-mix(in srgb, #0a0f1a var(--dk), #fff) 100%);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font: inherit;
   text-align: center;
   cursor: pointer;
@@ -185,12 +185,12 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
   transform-style: preserve-3d;
   transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.35s ease, border-color 0.35s ease;
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.06);
+  box-shadow: 0 10px 30px rgb(0 0 0 / calc(0.35 * var(--sh))), inset 0 1px 0 rgb(var(--ink) / 0.06);
 }
 
 .bcard--on {
   transition: transform 0.08s linear, box-shadow 0.35s ease;
-  box-shadow: 0 22px 50px rgb(0 0 0 / 0.45), 0 0 0 1px color-mix(in srgb, var(--c1) 50%, transparent),
+  box-shadow: 0 22px 50px rgb(0 0 0 / calc(0.45 * var(--sh))), 0 0 0 1px color-mix(in srgb, var(--c1) 50%, transparent),
     0 0 40px color-mix(in srgb, var(--c1) 22%, transparent);
 }
 
@@ -201,12 +201,12 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 
 /* malzemeler */
 .bcard[data-mat="bronze"] { --c1: #e0915a; --c2: #7a3e1d; --tint: rgb(224 145 90 / 0.22); }
-.bcard[data-mat="silver"] { --c1: #cfd8e3; --c2: #6b7785; --tint: rgb(207 216 227 / 0.18); }
+.bcard[data-mat="silver"] { --c1: color-mix(in oklab, #cfd8e3 var(--tn), #0f172a); --c2: #6b7785; --tint: rgb(var(--ink) / 0.18); }
 .bcard[data-mat="gold"] { --c1: #f6c443; --c2: #9a640c; --tint: rgb(246 196 67 / 0.24); }
 .bcard[data-mat="platinum"] { --c1: #a5e6ff; --c2: #6366f1; --tint: rgb(165 230 255 / 0.22); }
-.bcard[data-mat="emerald"] { --c1: #34d399; --c2: #047857; --tint: rgb(52 211 153 / 0.2); }
+.bcard[data-mat="emerald"] { --c1: color-mix(in srgb, #34d399 var(--gk), var(--gb)); --c2: color-mix(in srgb, #047857 var(--gk), var(--gb)); --tint: color-mix(in srgb, rgb(52 211 153 / 0.2) var(--gk), rgb(37 99 235 / 0.2)); }
 .bcard[data-mat="holo"] { --c1: #f0abfc; --c2: #7c3aed; --tint: rgb(240 171 252 / 0.22); }
-.bcard[data-mat="locked"] { --c1: #475569; --c2: #1e293b; --tint: rgb(71 85 105 / 0.12); }
+.bcard[data-mat="locked"] { --c1: #475569; --c2: color-mix(in srgb, #1e293b var(--dk), #fff); --tint: rgb(71 85 105 / 0.12); }
 
 .bcard__glow {
   position: absolute;
@@ -231,7 +231,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   pointer-events: none;
   background: radial-gradient(
     circle at var(--mx) var(--my),
-    rgb(255 255 255 / 0.18),
+    rgb(var(--ink) / 0.18),
     transparent 45%
   );
   opacity: 0;
@@ -321,7 +321,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 }
 
 .bcard--locked .bcard__medal-ico {
-  color: #64748b !important;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220) !important;
 }
 
 .bcard__lock {
@@ -333,9 +333,9 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   width: 24px;
   height: 24px;
   border-radius: 999px;
-  background: #0f172a;
+  background: color-mix(in srgb, #0f172a var(--dk), #fff);
   border: 1px solid #334155;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .bcard__pips {
@@ -348,7 +348,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   width: 18px;
   height: 4px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(var(--ink) / 0.1);
 }
 
 .bcard__pip--on {
@@ -369,18 +369,18 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   font-weight: 850;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--c1);
+  color: color-mix(in oklab, var(--c1) var(--tk), #0b1220);
 }
 
 .bcard--locked .bcard__tier {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .bcard__desc {
   min-height: 2.4em;
   font-size: 0.8rem;
   line-height: 1.35;
-  color: rgb(203 213 225 / 0.85);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.85) var(--tn), rgb(11 18 32 / 1));
 }
 
 .bcard__prog {
@@ -394,7 +394,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 .bcard__bar {
   height: 6px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -415,7 +415,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 .bcard__prog small {
   font-size: 0.7rem;
   font-weight: 700;
-  color: rgb(148 163 184 / 0.95);
+  color: color-mix(in oklab, rgb(148 163 184 / 0.95) var(--tk), rgb(11 18 32 / 1));
 }
 
 .bcard__foot {
@@ -427,7 +427,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
   min-height: 1rem;
   margin-top: 0.4rem;
   font-size: 0.68rem;
-  color: rgb(148 163 184 / 0.9);
+  color: color-mix(in oklab, rgb(148 163 184 / 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 
 .bcard__rare {
@@ -442,7 +442,7 @@ onBeforeUnmount(() => cancelAnimationFrame(raf));
 }
 
 .bcard--locked .bcard__name {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .bcard--still {

@@ -111,9 +111,9 @@ onUnmounted(() => {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 12, 20, 0.72);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   cursor: pointer;
 }
 .pnm__sheet {
@@ -133,8 +133,8 @@ onUnmounted(() => {
     overflow-y: auto;
     box-sizing: border-box;
     padding: 1.15rem 1.25rem 1.5rem;
-    background: #070b14;
-    color: #e8eef7;
+    background: color-mix(in srgb, #070b14 var(--dk), #fff);
+    color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
     font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
   }
 }
@@ -168,27 +168,27 @@ onUnmounted(() => {
   gap: 0.45rem;
   padding: 0.9rem 1rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   text-decoration: none;
   font-size: 1.08rem;
   font-weight: 750;
   letter-spacing: -0.02em;
 }
 .pnm__links a.pnm__on {
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(52, 211, 153, 0.1);
-  color: #a7f3d0;
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 .pnm__links a.pnm__cta {
   justify-content: center;
   margin-top: 0.6rem;
   min-height: 3rem;
-  color: #04150e;
-  background: linear-gradient(135deg, #6ee7b7 0%, #34d399 45%, #10b981 100%);
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow: 0 8px 20px rgba(16, 185, 129, 0.28);
+  color: color-mix(in srgb, #04150e var(--gk), #fff);
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%, color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%);
+  border-color: rgb(var(--ink) / 0.22);
+  box-shadow: 0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 .pnm__prefs {
   margin-top: 1.25rem;

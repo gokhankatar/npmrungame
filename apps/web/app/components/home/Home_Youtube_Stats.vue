@@ -210,7 +210,7 @@ onMounted(() => {
   border: 1px solid rgba(255, 82, 82, 0.26);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 36px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .home-yt-stats__glow {
@@ -261,20 +261,20 @@ onMounted(() => {
   font-weight: 700;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(255, 138, 128, 0.9);
+  color: color-mix(in oklab, rgba(255, 138, 128, 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 
 .home-yt-stats__title {
   margin: 0.2rem 0 0;
   font-size: clamp(1rem, 2.2vw, 1.2rem);
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .home-yt-stats__sub {
   margin: 0.35rem 0 0;
   font-size: 0.76rem;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgb(var(--ink) / calc(0.42 + var(--ia)));
   line-height: 1.4;
 }
 
@@ -294,7 +294,7 @@ onMounted(() => {
   border-radius: 999px;
   font-size: 0.65rem;
   font-weight: 600;
-  color: rgba(255, 138, 128, 0.95);
+  color: color-mix(in oklab, rgba(255, 138, 128, 0.95) var(--tk), rgb(11 18 32 / 1));
   background: rgba(255, 82, 82, 0.12);
   border: 1px solid rgba(255, 82, 82, 0.22);
 }
@@ -315,8 +315,8 @@ onMounted(() => {
   text-align: center;
   padding: 1.1rem 0.85rem 1rem;
   border-radius: 14px;
-  background: rgba(0, 0, 0, 0.32);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--shade) / calc(0.32 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.08);
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
   min-height: 11rem;
 }
@@ -324,7 +324,7 @@ onMounted(() => {
 .home-yt-stat-card:hover {
   transform: translateY(-3px);
   border-color: rgba(255, 82, 82, 0.35);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .home-yt-stat-card__ring {
@@ -344,7 +344,7 @@ onMounted(() => {
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
 }
 
 .home-yt-stat-card__bar {
@@ -355,7 +355,7 @@ onMounted(() => {
 .home-yt-stat-card__hint {
   margin: 0.45rem 0 0;
   font-size: 0.62rem;
-  color: rgba(255, 138, 128, 0.7);
+  color: color-mix(in oklab, rgba(255, 138, 128, 0.7) var(--tk), rgb(11 18 32 / 0.9));
 }
 
 .home-yt-stat-card__skel-ring {

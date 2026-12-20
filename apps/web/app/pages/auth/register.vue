@@ -509,17 +509,17 @@ async function onGoogle() {
   margin: 0 0 0.35rem;
   padding: 0.7rem 0.85rem;
   border-radius: 0.85rem;
-  border: 1px solid rgb(16 185 129 / 0.28);
-  background: rgb(16 185 129 / 0.08);
+  border: 1px solid color-mix(in srgb, rgb(16 185 129 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
+  background: color-mix(in srgb, rgb(16 185 129 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
   font-size: 0.8rem;
   line-height: 1.4;
   color: #475569;
 }
 
 .auth-screen[data-theme="dark"] .auth-otp-panel__mail {
-  border-color: rgb(105 240 174 / 0.28);
-  background: rgb(105 240 174 / 0.08);
-  color: #94a3b8;
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
+  background: color-mix(in srgb, rgb(105 240 174 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .auth-otp-panel__mail span {
@@ -539,7 +539,7 @@ async function onGoogle() {
 }
 
 .auth-screen[data-theme="dark"] .auth-otp-panel__mail strong {
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .auth-otp-panel__label {
@@ -551,7 +551,7 @@ async function onGoogle() {
 }
 
 .auth-screen[data-theme="dark"] .auth-otp-panel__label {
-  color: rgb(203 213 225);
+  color: color-mix(in oklab, rgb(203 213 225) var(--tn), #0f172a);
 }
 
 .auth-form__otp-actions {
@@ -568,14 +568,14 @@ async function onGoogle() {
   font: inherit;
   font-size: 0.8rem;
   font-weight: 650;
-  color: #16a34a;
+  color: color-mix(in oklab, #16a34a var(--ck), #077432);
   cursor: pointer;
   text-decoration: underline;
   text-underline-offset: 2px;
 }
 
 .auth-screen[data-theme="dark"] .auth-form__linkbtn {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .auth-form__linkbtn:disabled {

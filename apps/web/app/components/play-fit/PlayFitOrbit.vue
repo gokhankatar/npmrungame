@@ -148,13 +148,13 @@ onBeforeUnmount(() => {
 .pfi__art { position: relative; display: grid; place-items: center; width: 100%; max-width: 21rem; aspect-ratio: 1; margin: 0 auto 4.2rem; }
 .pfi__art > * { grid-area: 1 / 1; }
 .pfi__orbit, .pfi__sweep { position: absolute; inset: 6%; border-radius: 50%; }
-.pfi__orbit { border: 1px dashed rgb(52 211 153 / 0.35); animation: pfi-spin 40s linear infinite; }
+.pfi__orbit { border: 1px dashed color-mix(in srgb, rgb(52 211 153 / 0.35) var(--gk), rgb(37 99 235 / 0.35)); animation: pfi-spin 40s linear infinite; }
 .pfi__orbit span { position: absolute; inset: 0; transform: rotate(calc(var(--i) * 72deg)); }
-.pfi__orbit b { position: absolute; top: -1.4rem; left: calc(50% - 1.4rem); display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border: 1px solid rgb(52 211 153 / 0.4); border-radius: 50%; background: #0f1b2d; color: #e2e8f0; rotate: calc(var(--i) * -72deg); animation: pfi-back 40s linear infinite; }
-.pfi__sweep { background: conic-gradient(from 0deg, rgb(52 211 153 / 0.28), transparent 28%); animation: pfi-spin 5s linear infinite reverse; }
-.pfi__ring { width: 52%; transform: rotate(-90deg); border-radius: 50%; background: #0b1424; }
-.pfi__ring circle { fill: none; stroke: rgb(148 163 184 / 0.2); stroke-width: 9; }
-.pfi__ring .fill { stroke: #34d399; stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 13; animation: pfi-fill 6s linear infinite; }
+.pfi__orbit b { position: absolute; top: -1.4rem; left: calc(50% - 1.4rem); display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.4) var(--gk), rgb(37 99 235 / 0.4)); border-radius: 50%; background: color-mix(in srgb, #0f1b2d var(--dk), #fff); color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a); rotate: calc(var(--i) * -72deg); animation: pfi-back 40s linear infinite; }
+.pfi__sweep { background: conic-gradient(from 0deg, color-mix(in srgb, rgb(52 211 153 / 0.28) var(--gk), rgb(37 99 235 / 0.28)), transparent 28%); animation: pfi-spin 5s linear infinite reverse; }
+.pfi__ring { width: 52%; transform: rotate(-90deg); border-radius: 50%; background: color-mix(in srgb, #0b1424 var(--dk), #fff); }
+.pfi__ring circle { fill: none; stroke: color-mix(in oklab, rgb(148 163 184 / 0.2) var(--tk), rgb(11 18 32 / 0.4)); stroke-width: 9; }
+.pfi__ring .fill { stroke: color-mix(in oklab, #34d399 var(--gk), var(--gt)); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 13; animation: pfi-fill 6s linear infinite; }
 .pfi__core { position: relative; width: 41%; aspect-ratio: 1; overflow: hidden; border-radius: 50%; }
 .pfi__core canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
 .pfi__game { position: absolute; inset: 0; display: grid; grid-template: 100% / 100%; place-items: center; }
@@ -166,8 +166,8 @@ onBeforeUnmount(() => {
 .pfi__game.on .pfi__glow, .pfi__game.on .pfi__cover { opacity: 1; }
 .pfi__game.on .pfi__cover { clip-path: inset(0 0 0 0); transition: clip-path 0.7s cubic-bezier(0.4, 0, 0.2, 1); }
 .pfi__chips { position: absolute; right: -0.5rem; top: calc(100% + 0.6rem); left: -0.5rem; display: flex; flex-wrap: wrap; justify-content: center; gap: 0.35rem; }
-.pfi__chips li { padding: 0.25rem 0.7rem; border-radius: 99px; background: #14233a; color: #cbd5e1; font-size: 0.76rem; font-weight: 700; transition: background 0.4s ease, color 0.4s ease; }
-.pfi__chips li.on { background: #34d399; color: #04150e; }
+.pfi__chips li { padding: 0.25rem 0.7rem; border-radius: 99px; background: color-mix(in srgb, #14233a var(--dk), #fff); color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a); font-size: 0.76rem; font-weight: 700; transition: background 0.4s ease, color 0.4s ease; }
+.pfi__chips li.on { background: color-mix(in srgb, #34d399 var(--gk), var(--gb)); color: color-mix(in srgb, #04150e var(--gk), #fff); }
 
 @keyframes pfi-spin { to { transform: rotate(360deg); } }
 @keyframes pfi-back { to { transform: rotate(-360deg); } }

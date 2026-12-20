@@ -162,7 +162,7 @@ function pick(kind: "excel" | "pdf") {
 
 .pem__icon--pdf {
   background: rgb(244 63 94 / 0.12);
-  color: #fb7185;
+  color: color-mix(in oklab, #fb7185 var(--ck), #ab2443);
 }
 
 .pem__icon--excel {
@@ -184,6 +184,6 @@ function pick(kind: "excel" | "pdf") {
 
 .pem__item-text small {
   font-size: 0.7rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 </style>

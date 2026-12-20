@@ -144,11 +144,11 @@ const pageItems = computed(() => {
   border-radius: 16px;
   background: linear-gradient(
     180deg,
-    rgba(255, 255, 255, 0.04) 0%,
-    rgba(255, 255, 255, 0.02) 100%
+    rgb(var(--ink) / 0.04) 0%,
+    rgb(var(--ink) / 0.02) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.25);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  box-shadow: 0 8px 28px rgb(0 0 0 / calc(0.25 * var(--sh)));
 }
 
 .discover-pager__nav {
@@ -158,9 +158,9 @@ const pageItems = computed(() => {
   min-height: 2.25rem;
   padding: 0 0.85rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(0, 0, 0, 0.28);
-  color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--shade) / calc(0.28 * var(--sh)));
+  color: rgb(var(--ink) / calc(0.88 + var(--ia)));
   font-size: 0.8rem;
   letter-spacing: 0.04em;
   cursor: pointer;
@@ -172,9 +172,9 @@ const pageItems = computed(() => {
 }
 
 .discover-pager__nav:hover:not(:disabled) {
-  border-color: rgba(105, 240, 174, 0.45);
-  background: rgba(105, 240, 174, 0.1);
-  color: #fff;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   transform: translateY(-1px);
 }
 
@@ -198,7 +198,7 @@ const pageItems = computed(() => {
   border-radius: 10px;
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgb(var(--ink) / calc(0.72 + var(--ia)));
   font-size: 0.85rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -211,23 +211,23 @@ const pageItems = computed(() => {
 }
 
 .discover-pager__page:hover:not(:disabled):not(.discover-pager__page--active) {
-  background: rgba(255, 255, 255, 0.06);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #fff;
+  background: rgb(var(--ink) / 0.06);
+  border-color: rgb(var(--ink) / 0.1);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .discover-pager__page--active {
-  background: rgba(105, 240, 174, 0.18);
-  border-color: rgba(105, 240, 174, 0.55);
-  color: #69f0ae;
-  box-shadow: 0 0 0 1px rgba(105, 240, 174, 0.15), 0 6px 16px rgba(105, 240, 174, 0.12);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.55) var(--gk), rgb(37 99 235 / 0.55));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
+  box-shadow: 0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15)), 0 6px 16px color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
   cursor: default;
 }
 
 .discover-pager__ellipsis {
   min-width: 1.25rem;
   text-align: center;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgb(var(--ink) / calc(0.35 + var(--ia)));
   font-weight: 600;
   user-select: none;
 }
@@ -236,7 +236,7 @@ const pageItems = computed(() => {
   flex-basis: 100%;
   text-align: center;
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgb(var(--ink) / calc(0.42 + var(--ia)));
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -244,7 +244,7 @@ const pageItems = computed(() => {
 
 .discover-pager__count {
   margin-left: 0.25rem;
-  color: rgba(255, 255, 255, 0.32);
+  color: rgb(var(--ink) / calc(0.32 + var(--ia)));
 }
 
 @media (max-width: 599px) {

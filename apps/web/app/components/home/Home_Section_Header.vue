@@ -76,12 +76,12 @@ const onClick = () => {
 }
 
 .home-section-header--clickable:hover .home-section-title {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .home-section-header--clickable:hover .home-section-arrow {
   transform: translateX(4px);
-  color: #69f0ae !important;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt)) !important;
 }
 
 .home-section-header-inner {
@@ -98,8 +98,8 @@ const onClick = () => {
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: rgba(105, 240, 174, 0.1);
-  border: 1px solid rgba(105, 240, 174, 0.28);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 
 .home-section-text {
@@ -111,14 +111,14 @@ const onClick = () => {
   font-size: clamp(1.1rem, 2.5vw, 1.45rem);
   font-weight: 700;
   margin: 0;
-  color: #eceff1;
+  color: color-mix(in oklab, #eceff1 var(--tn), #0f172a);
   transition: color 0.25s ease;
 }
 
 .home-section-subtitle {
   margin: 0.35rem 0 0;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
   line-height: 1.45;
 }
 
@@ -127,8 +127,8 @@ const onClick = () => {
   margin-top: 1rem;
   background: linear-gradient(
     90deg,
-    rgba(105, 240, 174, 0.45) 0%,
-    rgba(255, 255, 255, 0.06) 55%,
+    color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45)) 0%,
+    rgb(var(--ink) / 0.06) 55%,
     transparent 100%
   );
 }

@@ -1,5 +1,5 @@
 <template>
-  <section class="home-current-midhero" :class="{ 'home-current-midhero--loading': loading }">
+  <section class="home-current-midhero k-dark" :class="{ 'home-current-midhero--loading': loading }">
     <template v-if="loading">
       <v-skeleton-loader type="image" class="home-current-midhero__loader" />
     </template>

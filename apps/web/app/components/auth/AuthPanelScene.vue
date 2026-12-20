@@ -208,7 +208,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: 9.6rem 84px minmax(0, 1fr);
   align-items: center;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .aps__nodes {
   display: grid;
@@ -225,17 +225,17 @@ onBeforeUnmount(() => {
   height: 68px;
   padding: 0 0.85rem;
   border-radius: 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(2 6 23 / 0.7);
-  color: rgb(203 213 225 / 0.75);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgb(2 6 23 / 0.7) var(--dk), rgb(255 255 255 / 0.7));
+  color: color-mix(in oklab, rgb(203 213 225 / 0.75) var(--tn), rgb(11 18 32 / 0.95));
   font-size: 0.84rem;
   font-weight: 750;
   transition: color 0.4s ease, border-color 0.4s ease, background-color 0.4s ease, transform 0.4s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 .aps__node--on {
-  color: #fff;
-  border-color: rgb(52 211 153 / 0.45);
-  background: rgb(6 40 32 / 0.8);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  border-color: color-mix(in srgb, rgb(52 211 153 / 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgb(6 40 32 / 0.8) var(--dk), rgb(255 255 255 / 0.8));
 }
 .aps__node--now {
   transform: translateX(6px);
@@ -245,8 +245,8 @@ onBeforeUnmount(() => {
   top: -5px;
   right: -5px;
   border-radius: 50%;
-  background: #04130d;
-  color: #34d399;
+  background: color-mix(in srgb, #04130d var(--dk), #fff);
+  color: color-mix(in oklab, #34d399 var(--gk), var(--gt));
   transform: scale(0);
   transition: transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.2);
 }
@@ -263,17 +263,17 @@ onBeforeUnmount(() => {
   display: none;
 }
 .aps__wire {
-  stroke: rgb(148 163 184 / 0.35);
+  stroke: color-mix(in oklab, rgb(148 163 184 / 0.35) var(--tk), rgb(11 18 32 / 0.55));
   stroke-width: 1.5;
   stroke-dasharray: 4 5;
   transition: stroke 0.5s ease;
 }
 .on .aps__wire {
-  stroke: rgb(52 211 153 / 0.75);
+  stroke: color-mix(in oklab, rgb(52 211 153 / 0.75) var(--gk), color-mix(in srgb, var(--gt) 95%, transparent));
   animation: aps-flow 1.1s linear infinite;
 }
 .aps__pulse {
-  stroke: #a7f3d0;
+  stroke: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
   stroke-width: 4;
   stroke-linecap: round;
   stroke-dasharray: 16 200;
@@ -292,15 +292,15 @@ onBeforeUnmount(() => {
   min-width: 0;
   padding: 1rem 1.15rem 1.1rem;
   border-radius: 1.2rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(2 6 23 / 0.82);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: color-mix(in srgb, rgb(2 6 23 / 0.82) var(--dk), rgb(255 255 255 / 0.82));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   transition: border-color 0.6s ease, box-shadow 0.6s ease;
 }
 .aps__panel--full {
-  border-color: rgb(52 211 153 / 0.5);
-  box-shadow: 0 18px 50px rgb(16 185 129 / 0.18);
+  border-color: color-mix(in srgb, rgb(52 211 153 / 0.5) var(--gk), rgb(37 99 235 / 0.5));
+  box-shadow: 0 18px 50px color-mix(in srgb, rgb(16 185 129 / 0.18) var(--gk), rgb(37 99 235 / 0.18));
 }
 .aps__head {
   display: flex;
@@ -312,7 +312,7 @@ onBeforeUnmount(() => {
 .aps__status {
   font-size: 0.86rem;
   font-weight: 750;
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 .aps__status > span {
   display: inline-block;
@@ -323,7 +323,7 @@ onBeforeUnmount(() => {
 .aps__value span {
   display: block;
   font-size: 0.8rem;
-  color: rgb(203 213 225 / 0.9);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.9) var(--tn), rgb(11 18 32 / 1));
 }
 .aps__value strong {
   display: block;
@@ -339,11 +339,11 @@ onBeforeUnmount(() => {
   gap: 0.5rem;
   margin: 0.8rem 0 0;
   padding: 0.75rem 0;
-  border-block: 1px solid rgb(255 255 255 / 0.1);
+  border-block: 1px solid rgb(var(--ink) / 0.1);
 }
 .aps__stats dt {
   font-size: 0.74rem;
-  color: rgb(203 213 225 / 0.85);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.85) var(--tn), rgb(11 18 32 / 1));
 }
 .aps__stats dd {
   margin: 0.1rem 0 0;
@@ -352,7 +352,7 @@ onBeforeUnmount(() => {
   font-variant-numeric: tabular-nums;
 }
 .aps__rank {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .aps__foot {
   position: relative;
@@ -369,7 +369,7 @@ onBeforeUnmount(() => {
 .aps__badges > span:first-child {
   margin-right: auto;
   font-size: 0.8rem;
-  color: rgb(203 213 225 / 0.9);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.9) var(--tn), rgb(11 18 32 / 1));
 }
 .aps__badges--away {
   opacity: 0;
@@ -393,7 +393,7 @@ onBeforeUnmount(() => {
   gap: 0.65rem;
   padding: 0 0.85rem;
   border-radius: 0.8rem;
-  background: rgb(16 185 129 / 0.16);
+  background: color-mix(in srgb, rgb(16 185 129 / 0.16) var(--gk), rgb(37 99 235 / 0.16));
   font-size: 0.84rem;
   line-height: 1.3;
 }

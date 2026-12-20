@@ -447,8 +447,8 @@ const brokenCover = reactive<Record<string, boolean>>({});
 .gb {
   --gb-accent: var(--land-accent, #34d399);
   --gb-muted: var(--land-muted, rgba(232, 238, 247, 0.68));
-  --gb-line: rgba(255, 255, 255, 0.1);
-  --gb-card: rgba(255, 255, 255, 0.04);
+  --gb-line: rgb(var(--ink) / 0.1);
+  --gb-card: rgb(var(--ink) / 0.04);
   margin-top: 0.25rem;
 }
 
@@ -482,7 +482,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 750;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--ck), #057251);
   background: rgba(52, 211, 153, 0.1);
   border: 1px solid rgba(52, 211, 153, 0.3);
 }
@@ -530,8 +530,8 @@ const brokenCover = reactive<Record<string, boolean>>({});
   border-radius: 1rem;
   background: linear-gradient(
     180deg,
-    rgba(7, 11, 20, 0.35),
-    rgba(7, 11, 20, 0.82)
+    color-mix(in srgb, rgba(7, 11, 20, 0.35) var(--dk), rgb(255 255 255 / 0.6)),
+    color-mix(in srgb, rgba(7, 11, 20, 0.82) var(--dk), rgb(255 255 255 / 0.94))
   );
 }
 
@@ -542,8 +542,8 @@ const brokenCover = reactive<Record<string, boolean>>({});
   height: 3.1rem;
   border-radius: 999px;
   color: var(--gb-accent);
-  background: rgba(52, 211, 153, 0.14);
-  border: 1px solid rgba(52, 211, 153, 0.35);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
 }
 
 .gb__gate h3 {
@@ -622,7 +622,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
 
 .gb__seg-btn--on {
   color: var(--gb-accent);
-  background: rgba(52, 211, 153, 0.14);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14));
 }
 
 .gb__btn {
@@ -648,8 +648,8 @@ const brokenCover = reactive<Record<string, boolean>>({});
 }
 
 .gb__btn:hover:not(:disabled) {
-  border-color: rgba(52, 211, 153, 0.5);
-  background: rgba(52, 211, 153, 0.1);
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.5) var(--gk), rgb(37 99 235 / 0.5));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 
 .gb__btn:disabled {
@@ -658,18 +658,18 @@ const brokenCover = reactive<Record<string, boolean>>({});
 }
 
 .gb__btn--primary {
-  color: #062014;
+  color: color-mix(in srgb, #062014 var(--gk), #fff);
   border-color: transparent;
-  background: linear-gradient(135deg, #6ee7b7, #34d399);
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)), color-mix(in srgb, #34d399 var(--gk), var(--gb)));
 }
 
 .gb__btn--primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #86efc4, #4ade9f);
+  background: linear-gradient(135deg, color-mix(in srgb, #86efc4 var(--gk), #1d4ed8), color-mix(in srgb, #4ade9f var(--gk), #1d4ed8));
   border-color: transparent;
 }
 
 .gb__btn--danger {
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   border-color: rgba(248, 113, 113, 0.35);
 }
 
@@ -710,7 +710,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
   padding: 0.6rem 0.75rem;
   border-radius: 0.7rem;
   border: 1px solid var(--gb-line);
-  background: rgba(0, 0, 0, 0.3);
+  background: rgb(var(--shade) / calc(0.3 * var(--sh)));
   color: var(--land-ink, #e8eef7);
   font: inherit;
   font-size: 0.9rem;
@@ -720,7 +720,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
 .gb__field input:focus,
 .gb__field textarea:focus {
   outline: none;
-  border-color: rgba(52, 211, 153, 0.6);
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.6) var(--gk), rgb(37 99 235 / 0.6));
 }
 
 .gb__chips {
@@ -747,8 +747,8 @@ const brokenCover = reactive<Record<string, boolean>>({});
 
 .gb__chip--on {
   color: var(--gb-accent);
-  border-color: rgba(52, 211, 153, 0.55);
-  background: rgba(52, 211, 153, 0.12);
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.55) var(--gk), rgb(37 99 235 / 0.55));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .gb__form-actions {
@@ -765,7 +765,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
 
 .gb__err {
   margin: 0;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -778,9 +778,9 @@ const brokenCover = reactive<Record<string, boolean>>({});
   padding: 0.55rem 0.8rem;
   border-radius: 0.8rem;
   font-size: 0.84rem;
-  color: #a7f3d0;
-  background: rgba(52, 211, 153, 0.08);
-  border: 1px dashed rgba(52, 211, 153, 0.35);
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  border: 1px dashed color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
 }
 
 .gb__state {
@@ -814,14 +814,14 @@ const brokenCover = reactive<Record<string, boolean>>({});
   height: 2.75rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
 }
 
 .gb__av--fb {
   display: grid;
   place-items: center;
-  background: rgba(52, 211, 153, 0.16);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -881,9 +881,9 @@ const brokenCover = reactive<Record<string, boolean>>({});
   border-radius: 999px;
   font-size: 0.7rem;
   font-weight: 700;
-  color: #a7f3d0;
-  background: rgba(52, 211, 153, 0.1);
-  border: 1px solid rgba(52, 211, 153, 0.25);
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25));
 }
 
 .gb__side {
@@ -901,20 +901,20 @@ const brokenCover = reactive<Record<string, boolean>>({});
 }
 
 .gb__match--high {
-  color: #6ee7b7;
-  background: rgba(52, 211, 153, 0.16);
-  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.4) var(--gk), rgb(37 99 235 / 0.4));
 }
 
 .gb__match--mid {
-  color: #fcd34d;
+  color: color-mix(in oklab, #fcd34d var(--ck), #755e01);
   background: rgba(251, 191, 36, 0.12);
   border: 1px solid rgba(251, 191, 36, 0.35);
 }
 
 .gb__match--low {
   color: var(--gb-muted);
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.06);
   border: 1px solid var(--gb-line);
 }
 
@@ -954,7 +954,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
   height: 6.25rem;
   border-radius: 0.75rem;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
   color: var(--gb-muted);
 }
 
@@ -1004,8 +1004,8 @@ const brokenCover = reactive<Record<string, boolean>>({});
 .gb__face--fb {
   display: grid;
   place-items: center;
-  background: rgba(52, 211, 153, 0.25);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-size: 0.65rem;
   font-weight: 800;
   text-transform: uppercase;

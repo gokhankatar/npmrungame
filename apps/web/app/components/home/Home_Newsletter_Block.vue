@@ -82,14 +82,14 @@ const smAndDown = computed(() => display.smAndDown.value);
 
 <style scoped>
 .home-newsletter-block {
-  background: rgba(0, 0, 0, 0.35) !important;
-  border: 1px solid rgba(105, 240, 174, 0.2) !important;
+  background: rgb(var(--shade) / calc(0.35 * var(--sh))) !important;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.2) var(--gk), rgb(37 99 235 / 0.2)) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
 }
 
 .home-newsletter-block--compact {
-  border-color: rgba(105, 240, 174, 0.15) !important;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15)) !important;
 }
 
 .home-newsletter-inner {
@@ -129,7 +129,7 @@ const smAndDown = computed(() => display.smAndDown.value);
   font-size: 1rem;
   font-weight: 700;
   margin: 0 0 0.25rem;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .home-newsletter-block--compact .home-newsletter-title {

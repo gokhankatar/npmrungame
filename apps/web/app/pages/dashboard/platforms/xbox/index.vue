@@ -661,7 +661,7 @@ watch(
 
 .xb-sub {
   margin: -0.35rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.92rem;
   line-height: 1.45;
 }
@@ -673,9 +673,9 @@ watch(
   min-height: 2.4rem;
   padding: 0.45rem 0.95rem;
   border-radius: 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
   background: transparent;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
@@ -695,7 +695,7 @@ watch(
 
 .xb-btn--ghost:hover:not(:disabled) {
   border-color: rgb(16 124 16 / 0.45);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .xb-hero {
@@ -709,7 +709,7 @@ watch(
   border: 1px solid rgb(16 124 16 / 0.28);
   background:
     linear-gradient(135deg, rgb(16 124 16 / 0.18), transparent 55%),
-    rgb(12 18 28 / 0.85);
+    color-mix(in srgb, rgb(12 18 28 / 0.85) var(--dk), rgb(255 255 255 / 0.85));
 }
 
 .xb-hero__identity {
@@ -724,14 +724,14 @@ watch(
   height: 3.5rem;
   border-radius: 0.85rem;
   object-fit: cover;
-  border: 1px solid rgb(255 255 255 / 0.16);
+  border: 1px solid rgb(var(--ink) / 0.16);
 }
 
 .xb-hero__av--fallback {
   display: grid;
   place-items: center;
   background: rgb(16 124 16 / 0.28);
-  color: #c8f7c8;
+  color: color-mix(in oklab, #c8f7c8 var(--ck), #386f3b);
   font-weight: 800;
   font-size: 1.25rem;
 }
@@ -740,7 +740,7 @@ watch(
   margin: 0;
   font-size: 1.2rem;
   font-weight: 800;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .xb-hero__meta {
@@ -749,12 +749,12 @@ watch(
   flex-wrap: wrap;
   align-items: center;
   gap: 0.35rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.82rem;
 }
 
 .xb-hero__meta strong {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .xb-hero__dot {
@@ -764,7 +764,7 @@ watch(
 .xb-hero__note {
   margin: 0.35rem 0 0;
   font-size: 0.72rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   line-height: 1.35;
 }
 
@@ -791,13 +791,13 @@ watch(
       135deg,
       rgba(16, 124, 16, 0.3),
       rgba(61, 220, 132, 0.1) 55%,
-      rgba(7, 16, 28, 0.95)
+      color-mix(in srgb, rgba(7, 16, 28, 0.95) var(--dk), rgb(255 255 255 / 0.95))
     ),
-    #071018;
-  color: #e8ffe8;
+    color-mix(in srgb, #071018 var(--dk), #fff);
+  color: color-mix(in oklab, #e8ffe8 var(--tn), #0f172a);
   box-shadow:
     0 0 0 1px rgba(16, 124, 16, 0.1) inset,
-    0 12px 28px rgba(0, 0, 0, 0.28);
+    0 12px 28px rgb(0 0 0 / calc(0.28 * var(--sh)));
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -811,7 +811,7 @@ watch(
   transform: translateY(-1px);
   box-shadow:
     0 0 0 1px rgba(16, 124, 16, 0.16) inset,
-    0 16px 34px rgba(0, 0, 0, 0.34),
+    0 16px 34px rgb(0 0 0 / calc(0.34 * var(--sh))),
     0 0 28px rgba(16, 124, 16, 0.22);
 }
 
@@ -863,7 +863,7 @@ watch(
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(154, 230, 154, 0.85);
+  color: color-mix(in oklab, rgba(154, 230, 154, 0.85) var(--tk), rgb(11 18 32 / 1));
 }
 
 .xb-share-btn__copy strong {
@@ -877,7 +877,7 @@ watch(
 .xb-share-btn__chev {
   position: relative;
   z-index: 1;
-  color: rgba(154, 230, 154, 0.9);
+  color: color-mix(in oklab, rgba(154, 230, 154, 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 
 .xb-share-menu {
@@ -887,8 +887,8 @@ watch(
   border-radius: 0.95rem !important;
   background:
     linear-gradient(180deg, rgba(16, 124, 16, 0.12), transparent 40%),
-    #071018 !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+    color-mix(in srgb, #071018 var(--dk), #fff) !important;
+  box-shadow: 0 18px 40px rgb(0 0 0 / calc(0.45 * var(--sh))) !important;
 }
 
 .xb-share-item {
@@ -908,27 +908,27 @@ watch(
   height: 1.85rem;
   margin-inline-end: 0.55rem;
   border-radius: 0.55rem;
-  color: #e8ffe8;
+  color: color-mix(in oklab, #e8ffe8 var(--tn), #0f172a);
 }
 
 .xb-share-ico--dl {
   background: rgba(16, 124, 16, 0.22);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .xb-share-ico--x {
   background: rgba(148, 163, 184, 0.18);
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 
 .xb-share-ico--wa {
   background: rgba(37, 211, 102, 0.18);
-  color: #25d366;
+  color: color-mix(in oklab, #25d366 var(--ck), #027433);
 }
 
 .xb-share-ico--ig {
   background: rgba(225, 48, 108, 0.18);
-  color: #f77737;
+  color: color-mix(in oklab, #f77737 var(--ck), #9e3f02);
 }
 
 @keyframes xb-share-glow {
@@ -954,7 +954,7 @@ watch(
 
 .xb-error {
   margin: 0;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
   font-size: 0.88rem;
 }
 
@@ -969,9 +969,9 @@ watch(
   width: min(100%, 22rem);
   padding: 0.45rem 0.75rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.04);
-  color: #94a3b8;
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.04);
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .xb-search input {
@@ -980,7 +980,7 @@ watch(
   border: 0;
   outline: 0;
   background: transparent;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.9rem;
 }
 
@@ -990,7 +990,7 @@ watch(
   align-items: center;
   gap: 0.65rem;
   margin: 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.9rem;
 }
 
@@ -1008,8 +1008,8 @@ watch(
   flex-direction: column;
   height: 100%;
   border-radius: 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(10 14 22 / 0.72);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgb(10 14 22 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
   overflow: hidden;
   text-decoration: none;
   color: inherit;
@@ -1023,7 +1023,7 @@ watch(
 
 .xb-card__media {
   aspect-ratio: 1 / 1;
-  background: rgb(255 255 255 / 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 
 .xb-card__media img {
@@ -1037,7 +1037,7 @@ watch(
   height: 100%;
   display: grid;
   place-items: center;
-  color: #4b7a4b;
+  color: color-mix(in oklab, #4b7a4b var(--ck), #386f39);
 }
 
 .xb-card__body {
@@ -1050,7 +1050,7 @@ watch(
 .xb-card__title {
   font-size: 0.86rem;
   line-height: 1.25;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1072,7 +1072,7 @@ watch(
   border-radius: 999px;
   border: 1px solid rgb(16 124 16 / 0.32);
   background: rgb(16 124 16 / 0.12);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   font-size: 0.68rem;
   font-weight: 750;
   line-height: 1.2;
@@ -1082,7 +1082,7 @@ watch(
 .xb-chip--played {
   border-color: rgb(148 163 184 / 0.28);
   background: rgb(148 163 184 / 0.1);
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .xb-card__ach {
@@ -1090,13 +1090,13 @@ watch(
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.7rem;
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .xb-card__bar {
   height: 0.28rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -1117,6 +1117,6 @@ watch(
   padding: 0.12rem 0.35rem;
   border-radius: 999px;
   background: rgb(16 124 16 / 0.16);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 </style>

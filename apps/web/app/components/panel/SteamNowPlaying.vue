@@ -480,7 +480,7 @@ watch(
     <!-- Hero: Steam canlı veya tek elle eklenen oyun -->
     <article
       v-if="heroMode === 'steam' && nowPlaying"
-      class="snp-hero snp-hero--live"
+      class="snp-hero snp-hero--live k-dark"
     >
       <div class="snp-hero__media">
         <img
@@ -547,7 +547,7 @@ watch(
 
     <article
       v-else-if="heroMode === 'fallback' && fallbackGame"
-      class="snp-hero snp-hero--list"
+      class="snp-hero snp-hero--list k-dark"
       role="button"
       tabindex="0"
       @click="emit('openFallback', fallbackGame)"
@@ -781,17 +781,17 @@ watch(
   height: clamp(18rem, 36vw, 24rem);
   border-radius: 1rem;
   overflow: hidden;
-  border: 1px solid rgba(105, 240, 174, 0.28);
-  background: #0a101c;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
+  background: color-mix(in srgb, #0a101c var(--dk), #fff);
 }
 
 .snp-hero--list {
   cursor: pointer;
-  border-color: rgba(105, 240, 174, 0.35);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
 }
 
 .snp-hero--list:hover {
-  border-color: rgba(105, 240, 174, 0.55);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.55) var(--gk), rgb(37 99 235 / 0.55));
 }
 
 .snp-hero--list:hover .snp-hero__media img {
@@ -806,7 +806,7 @@ watch(
   position: absolute;
   inset: 0;
   z-index: 0;
-  background: #111827;
+  background: color-mix(in srgb, #111827 var(--dk), #fff);
 }
 
 .snp-hero__media img {
@@ -844,7 +844,7 @@ watch(
   height: 100%;
   display: grid;
   place-items: center;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .snp-hero__body {
@@ -886,10 +886,10 @@ watch(
   min-height: 2.2rem;
   padding: 0.4rem 0.75rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgb(8 12 20 / 0.72);
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: color-mix(in srgb, rgb(8 12 20 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
   backdrop-filter: blur(8px);
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.8rem;
   font-weight: 750;
@@ -898,14 +898,14 @@ watch(
 
 .snp-hero__btn--ok {
   border-color: rgba(105, 240, 174, 0.45);
-  background: rgb(16 40 28 / 0.78);
-  color: #b9f6ca;
+  background: color-mix(in srgb, rgb(16 40 28 / 0.78) var(--dk), rgb(255 255 255 / 0.78));
+  color: color-mix(in oklab, #b9f6ca var(--ck), #2a7044);
 }
 
 .snp-hero__btn--danger {
   border-color: rgba(239, 154, 154, 0.4);
-  background: rgb(40 16 16 / 0.78);
-  color: #ef9a9a;
+  background: color-mix(in srgb, rgb(40 16 16 / 0.78) var(--dk), rgb(255 255 255 / 0.78));
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
 }
 
 .snp-hero__eyebrow {
@@ -913,7 +913,7 @@ watch(
   align-items: center;
   gap: 0.4rem;
   margin: 0;
-  color: #9ad8f5;
+  color: color-mix(in oklab, #9ad8f5 var(--ck), #056a8b);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -921,33 +921,33 @@ watch(
 }
 
 .snp-hero--list .snp-hero__eyebrow {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .snp-hero__dot {
   width: 0.45rem;
   height: 0.45rem;
   border-radius: 50%;
-  background: #34d399;
-  box-shadow: 0 0 0 0 rgb(52 211 153 / 0.5);
+  background: color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  box-shadow: 0 0 0 0 color-mix(in srgb, rgb(52 211 153 / 0.5) var(--gk), rgb(37 99 235 / 0.5));
   animation: snp-pulse 1.8s ease-out infinite;
 }
 
 .snp-hero__title {
   margin: 0;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   font-size: clamp(1.2rem, 2.4vw, 1.55rem);
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1.15;
-  text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
+  text-shadow: 0 2px 18px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .snp-hero__sub {
   margin: 0;
-  color: rgb(226 232 240 / 0.88);
+  color: color-mix(in oklab, rgb(226 232 240 / 0.88) var(--tn), rgb(11 18 32 / 1));
   font-size: 0.8rem;
-  text-shadow: 0 1px 10px rgb(0 0 0 / 0.4);
+  text-shadow: 0 1px 10px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .snp-hero__cta-row {
@@ -966,7 +966,7 @@ watch(
   border-radius: 0.7rem;
   border: 1px solid rgba(102, 192, 244, 0.35);
   background: rgba(102, 192, 244, 0.12);
-  color: #c7e8f8;
+  color: color-mix(in oklab, #c7e8f8 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.8rem;
   font-weight: 750;
@@ -975,9 +975,9 @@ watch(
 }
 
 .snp-hero__link--add {
-  border-color: rgba(105, 240, 174, 0.45);
-  background: rgba(105, 240, 174, 0.16);
-  color: #b9f6ca;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .snp-hero__link:disabled {
@@ -993,9 +993,9 @@ watch(
   min-height: 1.9rem;
   padding: 0.28rem 0.6rem;
   border-radius: 0.55rem;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(105, 240, 174, 0.1);
-  color: #b9f6ca;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
   font: inherit;
   font-size: 0.72rem;
   font-weight: 750;
@@ -1015,15 +1015,15 @@ watch(
   gap: 0.5rem;
   padding: 0.65rem 0.85rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
-  color: #94a3b8;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 
 .snp-err {
   margin: 0;
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   font-size: 0.82rem;
 }
 
@@ -1031,7 +1031,7 @@ watch(
   padding: 0.9rem 1rem;
   border-radius: 1rem;
   border: 1px solid rgba(102, 192, 244, 0.22);
-  background: rgba(12, 18, 32, 0.72);
+  background: color-mix(in srgb, rgba(12, 18, 32, 0.72) var(--dk), rgb(255 255 255 / 0.72));
 }
 
 .snp-recent__head {
@@ -1044,7 +1044,7 @@ watch(
 
 .snp-recent__eyebrow {
   margin: 0;
-  color: #9ad8f5;
+  color: color-mix(in oklab, #9ad8f5 var(--ck), #056a8b);
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -1053,7 +1053,7 @@ watch(
 
 .snp-recent__lead {
   margin: 0.2rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.8rem;
 }
 
@@ -1064,9 +1064,9 @@ watch(
   align-items: center;
   justify-content: center;
   border-radius: 0.65rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5e1;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.04);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   cursor: pointer;
 }
 
@@ -1079,7 +1079,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 0.55rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 
@@ -1124,15 +1124,15 @@ watch(
   aspect-ratio: 2 / 3;
   border-radius: 0.7rem;
   overflow: hidden;
-  background: #0a0c10;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 8px 20px rgb(0 0 0 / 0.28);
+  background: color-mix(in srgb, #0a0c10 var(--dk), #fff);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  box-shadow: 0 8px 20px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .snp-recent__art--btn {
   width: 100%;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   cursor: pointer;
 }
 
@@ -1149,7 +1149,7 @@ watch(
   height: 100%;
   display: grid;
   place-items: center;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .snp-recent__meta {
@@ -1162,7 +1162,7 @@ watch(
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.82rem;
   font-weight: 800;
   line-height: 1.3;
@@ -1171,7 +1171,7 @@ watch(
 .snp-recent__meta span {
   display: block;
   margin-top: 0.22rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.72rem;
   font-weight: 650;
 }

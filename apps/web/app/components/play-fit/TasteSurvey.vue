@@ -338,7 +338,7 @@ const setHabit = (key: "play" | "length" | "challenge", v: string) => Object.ass
 </template>
 
 <style scoped>
-.ts { --c: 16 185 129; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.5rem; border: 1px solid rgb(var(--c) / 0.4); border-radius: 1.4rem; background: radial-gradient(40rem 18rem at 100% 0%, rgb(var(--c) / 0.14), transparent 70%), var(--panel-card); scroll-margin-top: 5.5rem; transition: border-color 0.3s ease; }
+.ts { --c: var(--brand-16); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; padding: 1.5rem; border: 1px solid rgb(var(--c) / 0.4); border-radius: 1.4rem; background: radial-gradient(40rem 18rem at 100% 0%, rgb(var(--c) / 0.14), transparent 70%), var(--panel-card); scroll-margin-top: 5.5rem; transition: border-color 0.3s ease; }
 .ts[data-step="avoid"] { --c: 244 63 94; }
 .ts[data-step="worlds"] { --c: 139 92 246; }
 .ts[data-step="favs"] { --c: 245 158 11; }
@@ -375,12 +375,12 @@ button[aria-pressed="true"] .ts__cico { background: rgb(var(--c)); color: #07120
 .ts__art { position: relative; display: block; overflow: hidden; aspect-ratio: 16 / 9; background: rgb(148 163 184 / 0.15); }
 .ts__art img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1), filter 0.2s ease; }
 .ts__cards--art button:hover img { transform: scale(1.06); }
-.ts__art em { position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 3.4rem); padding: 0.15rem 0.65rem; border-radius: 99px; background: rgb(8 13 24 / 0.82); color: #fff; font-size: 0.74rem; font-style: normal; font-weight: 700; }
-.ts__cards--art .ts__cico { position: relative; width: 2.6rem; height: 2.6rem; margin: -1.6rem 0 0.15rem 0.9rem; border: 3px solid #0f1626; background: #1b263b; box-sizing: content-box; }
+.ts__art em { position: absolute; top: 0.6rem; left: 0.6rem; max-width: calc(100% - 3.4rem); padding: 0.15rem 0.65rem; border-radius: 99px; background: color-mix(in srgb, rgb(8 13 24 / 0.82) var(--dk), rgb(255 255 255 / 0.82)); color: color-mix(in oklab, #fff var(--tn), #0f172a); font-size: 0.74rem; font-style: normal; font-weight: 700; }
+.ts__cards--art .ts__cico { position: relative; width: 2.6rem; height: 2.6rem; margin: -1.6rem 0 0.15rem 0.9rem; border: 3px solid #0f1626; background: color-mix(in srgb, #1b263b var(--dk), #fff); box-sizing: content-box; }
 .ts__cards--art button[aria-pressed="true"] .ts__cico { background: rgb(var(--c)); }
 .ts__cards--art strong { padding: 0 0.95rem; font-size: 1.02rem; }
 .ts__cards--art small { padding: 0 0.95rem; font-size: 0.85rem; line-height: 1.45; }
-.ts__cards--art .ts__tick { padding: 1px; border-radius: 50%; background: #0b1020; }
+.ts__cards--art .ts__tick { padding: 1px; border-radius: 50%; background: color-mix(in srgb, #0b1020 var(--dk), #fff); }
 .ts[data-step="avoid"] button[aria-pressed="true"] .ts__art img { filter: grayscale(1) brightness(0.6); }
 .ts__who { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.9rem; }
 .ts__who li { animation: ts-in 0.4s ease-out backwards; animation-delay: calc(var(--i) * 70ms); }
@@ -388,7 +388,7 @@ button[aria-pressed="true"] .ts__cico { background: rgb(var(--c)); color: #07120
 .ts__who img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 .ts__who button:hover img { transform: scale(1.05); }
 .ts__who button:hover, .ts__who button[aria-pressed="true"] { border-color: rgb(var(--c)); }
-.ts__who strong { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 0.6rem; padding: 3.5rem 1.1rem 1.1rem; background: linear-gradient(transparent, rgb(5 9 18 / 0.92)); color: #fff; font-size: 1.15rem; font-weight: 800; line-height: 1.25; }
+.ts__who strong { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 0.6rem; padding: 3.5rem 1.1rem 1.1rem; background: linear-gradient(transparent, rgb(5 9 18 / 0.92)); color: color-mix(in oklab, #fff var(--tn), #0f172a); font-size: 1.15rem; font-weight: 800; line-height: 1.25; }
 .ts__cards--big { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .ts__cards--big button { align-content: center; justify-items: center; text-align: center; }
 .ts__cards--big .ts__cico { width: 3.4rem; height: 3.4rem; }
@@ -404,7 +404,7 @@ button[aria-pressed="true"] .ts__cico { background: rgb(var(--c)); color: #07120
 .ts__games button:not(:disabled):hover img { border-color: rgb(var(--c) / 0.6); }
 .ts__games button[aria-pressed="true"] img { border-color: rgb(var(--c)); }
 .ts__games span { font-size: 0.84rem; font-weight: 700; line-height: 1.3; }
-.ts__games .ts__tick { border-radius: 50%; background: #0b1020; }
+.ts__games .ts__tick { border-radius: 50%; background: color-mix(in srgb, #0b1020 var(--dk), #fff); }
 .ts__habits { display: grid; gap: 1.3rem; }
 .ts__habits fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
 .ts__habits legend { margin-bottom: 0.6rem; font-size: 1.02rem; font-weight: 800; }
@@ -445,8 +445,8 @@ button[aria-pressed="true"] .ts__cico { background: rgb(var(--c)); color: #07120
   .ts__head { align-items: flex-start; }
   .ts__ico { width: 2.8rem; height: 2.8rem; }
   .ts__btn { padding: 0 1rem; }
-  .ts__foot .ts__count { color: #cbd5e1 !important; }
-  .ts__foot { gap: 0.5rem; position: sticky; bottom: 0.5rem; z-index: 2; margin: 0 -0.3rem; padding: 0.5rem; border-radius: 99px; background: #0f1626; color: #f8fafc; box-shadow: 0 6px 24px rgb(0 0 0 / 0.35); }
+  .ts__foot .ts__count { color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a) !important; }
+  .ts__foot { gap: 0.5rem; position: sticky; bottom: 0.5rem; z-index: 2; margin: 0 -0.3rem; padding: 0.5rem; border-radius: 99px; background: color-mix(in srgb, #0f1626 var(--dk), #fff); color: color-mix(in oklab, #f8fafc var(--tn), #0f172a); box-shadow: 0 6px 24px rgb(0 0 0 / calc(0.35 * var(--sh))); }
 }
 @media (prefers-reduced-motion: reduce) {
   .ts__cards li, .ts__tick { animation: none; }

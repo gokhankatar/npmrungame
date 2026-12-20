@@ -13,7 +13,7 @@
       <v-card
         v-for="item in game_genres"
         :key="item.slug"
-        class="game-genre-card cursor-pointer"
+        class="game-genre-card k-dark cursor-pointer"
         :ripple="false"
         @click="handleRouteGameGenre(item)"
       >

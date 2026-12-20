@@ -144,8 +144,8 @@ function pick(mode: PanelSortMode) {
 }
 .panel-sort:hover,
 .panel-sort--open {
-  border-color: rgb(105 240 174 / 0.4);
-  box-shadow: 0 0 0 3px rgb(105 240 174 / 0.08);
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  box-shadow: 0 0 0 3px color-mix(in srgb, rgb(105 240 174 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
 }
 .panel-sort:focus-visible {
   outline: 2px solid var(--panel-accent, #69f0ae);
@@ -157,7 +157,7 @@ function pick(mode: PanelSortMode) {
   width: 1.85rem;
   height: 1.85rem;
   border-radius: 0.6rem;
-  background: rgb(105 240 174 / 0.12);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
   color: var(--panel-accent, #69f0ae);
 }
 .panel-sort__text {
@@ -188,15 +188,15 @@ function pick(mode: PanelSortMode) {
 .panel-sort__menu {
   min-width: 15rem;
   padding: 0.4rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
   border-radius: 0.95rem;
-  background: rgb(14 19 28 / 0.97);
+  background: color-mix(in srgb, rgb(14 19 28 / 0.97) var(--dk), rgb(255 255 255 / 0.97));
   backdrop-filter: blur(12px);
-  box-shadow: 0 18px 40px rgb(0 0 0 / 0.5);
+  box-shadow: 0 18px 40px rgb(0 0 0 / calc(0.5 * var(--sh)));
 }
 .panel-sort__head {
   margin: 0.2rem 0.55rem 0.35rem;
-  color: rgb(203 213 225 / 0.55);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.55) var(--tn), rgb(11 18 32 / 0.75));
   font-size: 0.62rem;
   font-weight: 800;
   letter-spacing: 0.1em;
@@ -211,14 +211,14 @@ function pick(mode: PanelSortMode) {
   border: 0;
   border-radius: 0.7rem;
   background: transparent;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease;
 }
 .panel-sort__item:hover {
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 .panel-sort__item:focus-visible {
   outline: 2px solid var(--panel-accent, #69f0ae);
@@ -231,8 +231,8 @@ function pick(mode: PanelSortMode) {
   width: 2rem;
   height: 2rem;
   border-radius: 0.6rem;
-  background: rgb(255 255 255 / 0.06);
-  color: rgb(203 213 225 / 0.85);
+  background: rgb(var(--ink) / 0.06);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.85) var(--tn), rgb(11 18 32 / 1));
 }
 .panel-sort__item-text {
   display: flex;
@@ -250,13 +250,13 @@ function pick(mode: PanelSortMode) {
   opacity: 0.55;
 }
 .panel-sort__item--active {
-  background: rgb(105 240 174 / 0.1);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 .panel-sort__item--active:hover {
-  background: rgb(105 240 174 / 0.14);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.14) var(--gk), rgb(37 99 235 / 0.14));
 }
 .panel-sort__item--active .panel-sort__item-icon {
-  background: rgb(105 240 174 / 0.18);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.18) var(--gk), rgb(37 99 235 / 0.18));
   color: var(--panel-accent, #69f0ae);
 }
 .panel-sort__item--active .panel-sort__item-title {

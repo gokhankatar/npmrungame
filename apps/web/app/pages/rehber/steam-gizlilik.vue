@@ -190,9 +190,9 @@ const checklist = [
 
 <style scoped>
 .guide {
-  --g-text: #e8eef7;
-  --g-muted: #94a3b8;
-  --g-accent: #66c0f4;
+  --g-text: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --g-muted: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
+  --g-accent: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   position: relative;
   min-height: 100vh;
   color: var(--g-text);
@@ -218,7 +218,7 @@ const checklist = [
   inset: 0;
   background:
     radial-gradient(ellipse 70% 50% at 20% 0%, rgba(102, 192, 244, 0.18), transparent 55%),
-    linear-gradient(180deg, rgba(8, 12, 22, 0.55), rgba(8, 12, 22, 0.92));
+    linear-gradient(180deg, color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(245 247 250 / 0.65)), color-mix(in srgb, rgba(8, 12, 22, 0.92) var(--dk), rgb(245 247 250 / 1)));
 }
 
 .guide__nav,
@@ -271,7 +271,7 @@ const checklist = [
   padding: 0.4rem 0.75rem;
   border-radius: 999px;
   background: rgba(102, 192, 244, 0.16);
-  color: #d7eefc !important;
+  color: color-mix(in oklab, #d7eefc var(--tn), #0f172a) !important;
 }
 
 .guide__main {
@@ -306,7 +306,7 @@ const checklist = [
 .guide__lead {
   margin: 0.85rem 0 0;
   max-width: 40rem;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   line-height: 1.6;
   font-size: 1.02rem;
 }
@@ -331,14 +331,14 @@ const checklist = [
 }
 
 .guide__btn {
-  background: #1b2838;
+  background: color-mix(in srgb, #1b2838 var(--dk), #fff);
   border: 1px solid rgba(102, 192, 244, 0.45);
-  color: #c7d5e0;
+  color: color-mix(in oklab, #c7d5e0 var(--tn), #0f172a);
 }
 
 .guide__btn-ghost {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #cbd5e1;
+  border: 1px solid rgb(var(--ink) / 0.14);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .guide__answer,
@@ -353,13 +353,13 @@ const checklist = [
   padding: 1.1rem 1.2rem;
   border-radius: 1rem;
   border: 1px solid rgba(102, 192, 244, 0.28);
-  background: rgba(27, 40, 56, 0.72);
+  background: color-mix(in srgb, rgba(27, 40, 56, 0.72) var(--dk), rgb(255 255 255 / 0.72));
 }
 
 .guide__answer ul {
   margin: 0.75rem 0 0;
   padding-left: 1.15rem;
-  color: #dbe7f3;
+  color: color-mix(in oklab, #dbe7f3 var(--tn), #0f172a);
   line-height: 1.65;
 }
 
@@ -378,8 +378,8 @@ const checklist = [
   gap: 0.85rem;
   padding: 1rem 1.05rem;
   border-radius: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .guide__step-n {
@@ -390,7 +390,7 @@ const checklist = [
   justify-content: center;
   border-radius: 999px;
   background: rgba(102, 192, 244, 0.18);
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   font-weight: 900;
 }
 
@@ -412,7 +412,7 @@ const checklist = [
   align-items: center;
   gap: 0.25rem;
   margin-top: 0.45rem;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   font-size: 0.86rem;
   font-weight: 750;
   text-decoration: none;
@@ -435,8 +435,8 @@ const checklist = [
 .guide__check-card {
   padding: 0.95rem 1rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .guide__check-card h3 {
@@ -447,7 +447,7 @@ const checklist = [
 
 .guide__check-card p {
   margin: 0.35rem 0 0;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.88rem;
   font-weight: 750;
 }

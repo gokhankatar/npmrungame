@@ -70,9 +70,9 @@ onMounted(() => {
 .dav--loading {
   background: linear-gradient(
     100deg,
-    rgba(255, 255, 255, 0.06) 20%,
-    rgba(255, 255, 255, 0.16) 45%,
-    rgba(255, 255, 255, 0.06) 70%
+    rgb(var(--ink) / 0.06) 20%,
+    rgb(var(--ink) / 0.16) 45%,
+    rgb(var(--ink) / 0.06) 70%
   );
   background-size: 220% 100%;
   animation: dav-shimmer 1.15s ease-in-out infinite;
@@ -93,7 +93,7 @@ onMounted(() => {
 }
 
 .dav--error {
-  background: rgba(52, 211, 153, 0.16);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
   color: var(--disc-accent-soft, #6ee7b7);
   font-weight: 850;
   text-transform: uppercase;

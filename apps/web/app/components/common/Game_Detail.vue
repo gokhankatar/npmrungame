@@ -1,6 +1,6 @@
 <template>
   <div class="game-detail-page">
-    <header class="gd-hero">
+    <header class="gd-hero k-dark">
       <div class="gd-hero__media" aria-hidden="true">
         <img v-if="atmosphereImage" :src="atmosphereImage" alt="" class="gd-hero__bg" />
         <div class="gd-hero__veil" />

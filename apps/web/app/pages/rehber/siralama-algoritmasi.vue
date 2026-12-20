@@ -325,9 +325,9 @@ const faq = [
 
 <style scoped>
 .guide {
-  --g-text: #e8eef7;
-  --g-muted: #94a3b8;
-  --g-accent: #69f0ae;
+  --g-text: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --g-muted: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
+  --g-accent: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
   position: relative;
   min-height: 100vh;
   color: var(--g-text);
@@ -352,8 +352,8 @@ const faq = [
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(ellipse 70% 50% at 20% 0%, rgba(105, 240, 174, 0.16), transparent 55%),
-    linear-gradient(180deg, rgba(8, 12, 22, 0.55), rgba(8, 12, 22, 0.92));
+    radial-gradient(ellipse 70% 50% at 20% 0%, color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16)), transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(245 247 250 / 0.65)), color-mix(in srgb, rgba(8, 12, 22, 0.92) var(--dk), rgb(245 247 250 / 1)));
 }
 
 .guide__nav,
@@ -405,8 +405,8 @@ const faq = [
   gap: 0.3rem;
   padding: 0.4rem 0.75rem;
   border-radius: 999px;
-  background: rgba(105, 240, 174, 0.16);
-  color: #d1fae5 !important;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #d1fae5 var(--gk), var(--gt)) !important;
 }
 
 .guide__main {
@@ -440,7 +440,7 @@ const faq = [
 .guide__lead {
   margin: 0.85rem 0 0;
   max-width: 42rem;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   line-height: 1.6;
   font-size: 1.02rem;
 }
@@ -465,14 +465,14 @@ const faq = [
 }
 
 .guide__btn {
-  background: rgba(105, 240, 174, 0.14);
-  border: 1px solid rgba(105, 240, 174, 0.45);
-  color: #d1fae5;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  color: color-mix(in oklab, #d1fae5 var(--gk), var(--gt));
 }
 
 .guide__btn-ghost {
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #cbd5e1;
+  border: 1px solid rgb(var(--ink) / 0.14);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .guide__answer,
@@ -485,14 +485,14 @@ const faq = [
 .guide__note {
   padding: 1.1rem 1.2rem;
   border-radius: 1rem;
-  border: 1px solid rgba(105, 240, 174, 0.28);
-  background: rgba(8, 28, 22, 0.66);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
+  background: color-mix(in srgb, rgba(8, 28, 22, 0.66) var(--dk), rgb(255 255 255 / 0.66));
 }
 
 .guide__answer ul {
   margin: 0.75rem 0 0;
   padding-left: 1.15rem;
-  color: #dbe7f3;
+  color: color-mix(in oklab, #dbe7f3 var(--tn), #0f172a);
   line-height: 1.65;
 }
 
@@ -508,15 +508,15 @@ const faq = [
 .guide__formula span {
   padding: 0.4rem 0.7rem;
   border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ink) / 0.06);
+  border: 1px solid rgb(var(--ink) / 0.1);
   font-size: 0.9rem;
 }
 
 .guide__formula .guide__formula-mult {
   border-color: rgba(251, 191, 36, 0.5);
   background: rgba(251, 191, 36, 0.12);
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
 }
 
 .guide__formula b {
@@ -544,15 +544,15 @@ const faq = [
   gap: 0.85rem;
   padding: 0.85rem 1rem;
   border-radius: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
   color: var(--g-accent);
 }
 
 .guide__weight--gold {
   border-color: rgba(251, 191, 36, 0.45);
   background: rgba(251, 191, 36, 0.08);
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .guide__weight h3 {
@@ -587,8 +587,8 @@ const faq = [
   gap: 0.2rem;
   padding: 0.95rem 1rem;
   border-radius: 0.95rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
   text-align: center;
 }
 
@@ -601,7 +601,7 @@ const faq = [
 .guide__mult-card b {
   font-size: 1.9rem;
   font-weight: 950;
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
 }
 
 .guide__mult-card small {
@@ -622,8 +622,8 @@ const faq = [
   flex-direction: column;
   padding: 1rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.035);
 }
 
 .guide__ex h3 {
@@ -669,7 +669,7 @@ const faq = [
   align-items: baseline;
   margin-top: 0.8rem;
   padding-top: 0.7rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
+  border-top: 1px solid rgb(var(--ink) / 0.1);
 }
 
 .guide__ex footer span {
@@ -696,8 +696,8 @@ const faq = [
 .guide__faq-item {
   padding: 0.8rem 1rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .guide__faq-item summary {

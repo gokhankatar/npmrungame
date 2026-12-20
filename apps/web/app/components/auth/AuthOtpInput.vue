@@ -157,21 +157,21 @@ onMounted(() => {
 }
 
 .auth-screen[data-theme="dark"] .auth-otp__cell {
-  border-color: rgb(255 255 255 / 0.14);
-  background: rgb(30 41 59 / 0.85);
-  color: #fff;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  border-color: rgb(var(--ink) / 0.14);
+  background: color-mix(in srgb, rgb(30 41 59 / 0.85) var(--dk), rgb(255 255 255 / 0.85));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  box-shadow: 0 1px 2px rgb(0 0 0 / calc(0.18 * var(--sh)));
 }
 
 .auth-otp__cell:focus {
-  border-color: #10b981;
-  box-shadow: 0 0 0 3px rgb(16 185 129 / 0.28);
+  border-color: color-mix(in srgb, #10b981 var(--gk), var(--gb));
+  box-shadow: 0 0 0 3px color-mix(in srgb, rgb(16 185 129 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
   transform: translateY(-1px);
 }
 
 .auth-screen[data-theme="dark"] .auth-otp__cell:focus {
-  border-color: #69f0ae;
-  box-shadow: 0 0 0 3px rgb(105 240 174 / 0.28);
+  border-color: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
+  box-shadow: 0 0 0 3px color-mix(in srgb, rgb(105 240 174 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 
 .auth-otp__cell:disabled {

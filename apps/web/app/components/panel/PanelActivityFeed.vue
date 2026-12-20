@@ -137,7 +137,7 @@ defineExpose({ reload: load });
 }
 
 .paf__privacy {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   text-decoration: none;
   font-weight: 650;
 }
@@ -149,9 +149,9 @@ defineExpose({ reload: load });
   align-items: center;
   justify-content: center;
   border-radius: 0.6rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
   background: transparent;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   cursor: pointer;
 }
 
@@ -175,7 +175,7 @@ defineExpose({ reload: load });
   gap: 0.65rem;
   padding: 0.5rem 0.55rem;
   border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .paf__icon {
@@ -184,8 +184,8 @@ defineExpose({ reload: load });
   width: 2rem;
   height: 2rem;
   border-radius: 0.55rem;
-  background: rgba(105, 240, 174, 0.1);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   flex-shrink: 0;
 }
 

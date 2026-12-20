@@ -399,7 +399,7 @@ const platformIcons = (item: any) =>
   background: linear-gradient(
     110deg,
     var(--panel-card, #0c1220) 25%,
-    rgb(255 255 255 / 0.06) 45%,
+    rgb(var(--ink) / 0.06) 45%,
     var(--panel-card, #0c1220) 65%
   );
   background-size: 200% 100%;
@@ -455,10 +455,10 @@ const platformIcons = (item: any) =>
 }
 
 .panel-radar__card:hover {
-  border-color: rgb(105 240 174 / 0.35);
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
   box-shadow:
-    0 14px 36px rgb(0 0 0 / 0.28),
-    0 0 0 1px rgb(105 240 174 / 0.12);
+    0 14px 36px rgb(0 0 0 / calc(0.28 * var(--sh))),
+    0 0 0 1px color-mix(in srgb, rgb(105 240 174 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .panel-radar__card--selectable {
@@ -466,10 +466,10 @@ const platformIcons = (item: any) =>
 }
 
 .panel-radar__card--selected {
-  border-color: rgba(105, 240, 174, 0.85);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.85) var(--gk), rgb(37 99 235 / 0.85));
   box-shadow:
-    0 0 0 1px rgba(105, 240, 174, 0.35),
-    0 14px 36px rgb(0 0 0 / 0.28);
+    0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35)),
+    0 14px 36px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .panel-radar__check {
@@ -483,8 +483,8 @@ const platformIcons = (item: any) =>
   width: 1.85rem;
   height: 1.85rem;
   border-radius: 0.45rem;
-  background: rgba(8, 12, 18, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 18, 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  border: 1px solid rgb(var(--ink) / 0.12);
   backdrop-filter: blur(6px);
 }
 
@@ -493,7 +493,7 @@ const platformIcons = (item: any) =>
   align-self: stretch;
   min-height: 10.5rem;
   overflow: hidden;
-  background: #0a0e14;
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
 }
 
 .panel-radar__img {
@@ -542,7 +542,7 @@ const platformIcons = (item: any) =>
   padding: 1rem 0.85rem;
   text-align: center;
   line-height: 1;
-  background: rgb(255 255 255 / 0.04);
+  background: rgb(var(--ink) / 0.04);
   border-left: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
 }
 
@@ -569,16 +569,16 @@ const platformIcons = (item: any) =>
 }
 
 .panel-radar__eta--soon .panel-radar__eta-value {
-  color: #ffb74d;
+  color: color-mix(in oklab, #ffb74d var(--ck), #835605);
 }
 
 .panel-radar__eta--soon .panel-radar__eta-unit {
-  color: #ffcc80;
+  color: color-mix(in oklab, #ffcc80 var(--ck), #815703);
 }
 
 .panel-radar__eta--mid {
-  background: rgb(105 240 174 / 0.1);
-  border-color: rgb(105 240 174 / 0.32);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.32) var(--gk), rgb(37 99 235 / 0.32));
 }
 
 .panel-radar__eta--mid .panel-radar__eta-value {
@@ -586,11 +586,11 @@ const platformIcons = (item: any) =>
 }
 
 .panel-radar__eta--mid .panel-radar__eta-unit {
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 
 .panel-radar__eta--far .panel-radar__eta-value {
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .panel-radar__eta--past {
@@ -607,12 +607,12 @@ const platformIcons = (item: any) =>
   font-weight: 900;
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
-  color: #ffb74d;
+  color: color-mix(in oklab, #ffb74d var(--ck), #835605);
   white-space: nowrap;
 }
 
 .panel-radar__eta--live .panel-radar__eta-unit {
-  color: #ffcc80;
+  color: color-mix(in oklab, #ffcc80 var(--ck), #815703);
 }
 
 .panel-radar__pill {
@@ -623,8 +623,8 @@ const platformIcons = (item: any) =>
   min-width: 3.1rem;
   padding: 0.3rem 0.45rem;
   border-radius: 0.65rem;
-  background: rgb(105 240 174 / 0.12);
-  border: 1px solid rgb(105 240 174 / 0.28);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  border: 1px solid color-mix(in srgb, rgb(105 240 174 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
   color: var(--panel-accent, #69f0ae);
   line-height: 1.05;
 }
@@ -668,7 +668,7 @@ const platformIcons = (item: any) =>
   width: 2.2rem;
   height: 2.2rem;
   border-radius: 0.65rem;
-  border: 1px solid rgb(255 255 255 / 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
   background: rgb(0 0 0 / 0.55);
   color: #fff;
   cursor: pointer;
@@ -750,7 +750,7 @@ const platformIcons = (item: any) =>
   border-radius: 50%;
   color: #fff;
   background: linear-gradient(145deg, #fb923c, #ef4444);
-  box-shadow: 0 2px 6px rgb(0 0 0 / 0.35);
+  box-shadow: 0 2px 6px rgb(0 0 0 / calc(0.35 * var(--sh)));
   pointer-events: none;
 }
 

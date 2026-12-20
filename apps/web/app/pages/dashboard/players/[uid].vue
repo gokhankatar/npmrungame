@@ -889,7 +889,7 @@ watch(activeTab, (tab) => {
   justify-content: center;
   gap: 0.65rem;
   min-height: 12rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
   font-size: 0.88rem;
 }
 
@@ -906,7 +906,7 @@ watch(activeTab, (tab) => {
   padding: 1.1rem 1.15rem;
   margin-bottom: 1rem;
   border-radius: 1.1rem;
-  border: 1px solid rgba(105, 240, 174, 0.28);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   background: linear-gradient(
     135deg,
     rgba(105, 240, 174, 0.1) 0%,
@@ -944,8 +944,8 @@ watch(activeTab, (tab) => {
   font-size: 0.7rem;
   font-weight: 800;
   text-align: center;
-  color: #69f0ae;
-  background: rgba(105, 240, 174, 0.12);
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .player-detail__plats-grid {
@@ -1237,7 +1237,7 @@ a.player-detail__plat:hover {
 .player-detail__role-dd--manager .player-detail__role-btn {
   border-color: color-mix(in srgb, #60a5fa 42%, transparent);
   background: color-mix(in srgb, #60a5fa 12%, var(--panel-soft, #1a2333));
-  color: #60a5fa;
+  color: color-mix(in oklab, #60a5fa var(--ck), #005fb8);
 }
 
 /* Etiket kalan alanı kaplar → ok simgesi sağ kenara yaslanır, yazıya yapışmaz */
@@ -1311,7 +1311,7 @@ a.player-detail__plat:hover {
   height: 4.25rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 2px solid rgba(105, 240, 174, 0.35);
+  border: 2px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   flex-shrink: 0;
 }
 
@@ -1319,8 +1319,8 @@ a.player-detail__plat:hover {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(105, 240, 174, 0.15);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-weight: 800;
   font-size: 1.4rem;
 }
@@ -1335,14 +1335,14 @@ a.player-detail__plat:hover {
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .player-detail__owner {
   margin-left: 0.35rem;
   padding: 0.1rem 0.4rem;
   border-radius: 999px;
-  background: rgba(105, 240, 174, 0.18);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
   font-size: 0.62rem;
 }
 
@@ -1352,19 +1352,19 @@ a.player-detail__plat:hover {
   gap: 0.35rem 0.45rem;
   margin-top: 0.35rem;
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
 }
 .player-detail__steam-pill {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .player-detail__playing {
   margin-top: 0.35rem;
   font-size: 0.8rem;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .player-detail__hero-stats {
@@ -1374,7 +1374,7 @@ a.player-detail__plat:hover {
 }
 
 .player-detail__chip {
-  --cc: 52 211 153;
+  --cc: var(--brand-52);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -1428,9 +1428,9 @@ a.player-detail__plat:hover {
   min-height: 2.15rem;
   padding: 0.3rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   background: transparent;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
   font: inherit;
   font-size: 0.76rem;
   font-weight: 700;
@@ -1438,14 +1438,14 @@ a.player-detail__plat:hover {
 }
 
 .player-detail__tab:hover:not(:disabled) {
-  border-color: rgba(105, 240, 174, 0.35);
-  color: #e8eef7;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .player-detail__tab--active {
-  border-color: rgba(105, 240, 174, 0.45);
-  background: rgba(105, 240, 174, 0.12);
-  color: #69f0ae;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .player-detail__tab--disabled {
@@ -1457,7 +1457,7 @@ a.player-detail__plat:hover {
   min-width: 1.2rem;
   padding: 0 0.3rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   font-size: 0.68rem;
   text-align: center;
 }
@@ -1465,14 +1465,14 @@ a.player-detail__plat:hover {
 .player-detail__panel {
   padding: 0.85rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(12, 18, 32, 0.9);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: color-mix(in srgb, rgba(12, 18, 32, 0.9) var(--dk), rgb(255 255 255 / 0.9));
 }
 
 .player-detail__empty {
   text-align: center;
   padding: 2rem 1rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgb(var(--ink) / calc(0.4 + var(--ia)));
   font-size: 0.86rem;
 }
 
@@ -1513,7 +1513,7 @@ a.player-detail__plat:hover {
   padding: 0 0.9rem;
   border-radius: 999px;
   background: rgb(245 158 11 / 0.16);
-  color: #fcd34d;
+  color: color-mix(in oklab, #fcd34d var(--ck), #755e01);
   font-size: 0.8rem;
   font-weight: 700;
   text-decoration: none;
@@ -1535,8 +1535,8 @@ a.player-detail__plat:hover {
   gap: 0.65rem;
   padding: 0.45rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(0, 0, 0, 0.25);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--shade) / calc(0.25 * var(--sh)));
   min-height: 4.5rem;
 }
 
@@ -1546,27 +1546,27 @@ a.player-detail__plat:hover {
   object-fit: cover;
   border-radius: 0.4rem;
   flex-shrink: 0;
-  background: #111;
+  background: color-mix(in srgb, #111 var(--dk), #fff);
 }
 
 .player-detail__cover--none {
   display: grid;
   place-items: center;
-  color: rgba(255, 255, 255, 0.3);
+  color: rgb(var(--ink) / calc(0.3 + var(--ia)));
 }
 
 .player-detail__game-name {
   margin: 0;
   font-size: 0.82rem;
   font-weight: 750;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   line-height: 1.25;
 }
 
 .player-detail__game-sub {
   margin-top: 0.25rem;
   font-size: 0.7rem;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgb(var(--ink) / calc(0.42 + var(--ia)));
 }
 
 .player-detail__steam-head {
@@ -1576,7 +1576,7 @@ a.player-detail__plat:hover {
   gap: 1rem;
   margin-bottom: 1.15rem;
   padding-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .player-detail__steam-label {
@@ -1584,13 +1584,13 @@ a.player-detail__plat:hover {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .player-detail__steam-name {
   font-size: 1.15rem;
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .player-detail__steam-counts {
@@ -1610,12 +1610,12 @@ a.player-detail__plat:hover {
 
 .player-detail__steam-counts span {
   font-size: 0.62rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
 }
 
 .player-detail__steam-counts strong {
   font-size: 1.05rem;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .player-detail__steam-link {
@@ -1624,7 +1624,7 @@ a.player-detail__plat:hover {
   gap: 0.3rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   text-decoration: none;
 }
 
@@ -1632,7 +1632,7 @@ a.player-detail__plat:hover {
   margin: 0 0 0.65rem;
   font-size: 0.88rem;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.85);
+  color: rgb(var(--ink) / calc(0.85 + var(--ia)));
 }
 
 .player-detail__steam-row {
@@ -1648,8 +1648,8 @@ a.player-detail__plat:hover {
   gap: 0.65rem;
   padding: 0.45rem 0.55rem;
   border-radius: 0.65rem;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(0, 0, 0, 0.22);
+  border: 1px solid rgb(var(--ink) / 0.07);
+  background: rgb(var(--shade) / calc(0.22 * var(--sh)));
 }
 
 .player-detail__steam-img {
@@ -1657,14 +1657,14 @@ a.player-detail__plat:hover {
   height: 2.5rem;
   border-radius: 0.4rem;
   object-fit: cover;
-  background: #111;
+  background: color-mix(in srgb, #111 var(--dk), #fff);
   flex-shrink: 0;
 }
 
 .player-detail__steam-game {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1672,23 +1672,23 @@ a.player-detail__plat:hover {
 
 .player-detail__steam-card small {
   font-size: 0.68rem;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgb(var(--ink) / calc(0.42 + var(--ia)));
 }
 
 .player-detail__ach-link {
   margin-left: auto;
   display: inline-flex;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgb(var(--ink) / calc(0.35 + var(--ia)));
 }
 
 .player-detail__ach-link:hover {
-  color: #ffc448;
+  color: color-mix(in oklab, #ffc448 var(--ck), #7c5a02);
 }
 
 .player-detail__hint {
   margin: 0;
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.38);
+  color: rgb(var(--ink) / calc(0.38 + var(--ia)));
   line-height: 1.4;
 }
 
@@ -1697,7 +1697,7 @@ a.player-detail__plat:hover {
   padding: 0.65rem 0.85rem;
   border-radius: 0.65rem;
   background: rgba(239, 83, 80, 0.12);
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
   font-size: 0.84rem;
 }
 </style>

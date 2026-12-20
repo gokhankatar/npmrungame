@@ -137,10 +137,10 @@ const quickLinks = computed(() => [
 
 <style scoped>
 .err {
-  --err-ink: #eef3f8;
-  --err-muted: rgba(238, 243, 248, 0.68);
-  --err-accent: #34d399;
-  --err-accent-2: #10b981;
+  --err-ink: color-mix(in oklab, #eef3f8 var(--tn), #0f172a);
+  --err-muted: rgb(var(--ink) / 0.68);
+  --err-accent: color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  --err-accent-2: color-mix(in srgb, #10b981 var(--gk), var(--gb));
   --err-warm: #fbbf24;
   position: relative;
   box-sizing: border-box;
@@ -178,13 +178,13 @@ const quickLinks = computed(() => [
   background:
     linear-gradient(
       115deg,
-      rgb(6 10 18 / 0.92) 0%,
-      rgb(6 10 18 / 0.78) 42%,
-      rgb(6 10 18 / 0.88) 100%
+      color-mix(in srgb, rgb(6 10 18 / 0.92) var(--dk), rgb(245 247 250 / 1)) 0%,
+      color-mix(in srgb, rgb(6 10 18 / 0.78) var(--dk), rgb(245 247 250 / 0.88)) 42%,
+      color-mix(in srgb, rgb(6 10 18 / 0.88) var(--dk), rgb(245 247 250 / 0.98)) 100%
     ),
     radial-gradient(
       ellipse 70% 55% at 78% 35%,
-      rgb(16 185 129 / 0.22),
+      color-mix(in srgb, rgb(16 185 129 / 0.22) var(--gk), rgb(37 99 235 / 0.22)),
       transparent 58%
     ),
     radial-gradient(
@@ -206,7 +206,7 @@ const quickLinks = computed(() => [
   height: min(42vw, 28rem);
   right: 8%;
   top: 18%;
-  background: rgb(52 211 153 / 0.28);
+  background: color-mix(in srgb, rgb(52 211 153 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
   animation: err-glow 8s ease-in-out infinite;
 }
 
@@ -225,7 +225,7 @@ const quickLinks = computed(() => [
   background: repeating-linear-gradient(
     180deg,
     transparent 0 3px,
-    rgb(255 255 255 / 0.015) 3px 4px
+    rgb(var(--ink) / 0.015) 3px 4px
   );
   opacity: 0.35;
   mask-image: linear-gradient(180deg, transparent, #000 20%, #000 80%, transparent);
@@ -277,21 +277,21 @@ const quickLinks = computed(() => [
   letter-spacing: -0.08em;
   background: linear-gradient(
     180deg,
-    #fff 10%,
-    rgb(185 246 202 / 0.92) 48%,
-    rgb(52 211 153 / 0.55) 100%
+    color-mix(in oklab, #fff var(--tn), #0f172a) 10%,
+    color-mix(in oklab, rgb(185 246 202 / 0.92) var(--tk), rgb(11 18 32 / 1)) 48%,
+    color-mix(in oklab, rgb(52 211 153 / 0.55) var(--gk), color-mix(in srgb, var(--gt) 75%, transparent)) 100%
   );
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  text-shadow: 0 18px 50px rgb(16 185 129 / 0.18);
+  text-shadow: 0 18px 50px color-mix(in srgb, rgb(16 185 129 / 0.18) var(--gk), rgb(37 99 235 / 0.18));
   animation: err-code-in 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .err__ring {
   position: absolute;
   border-radius: 50%;
-  border: 1px solid rgb(52 211 153 / 0.28);
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
   pointer-events: none;
 }
 
@@ -300,7 +300,7 @@ const quickLinks = computed(() => [
   aspect-ratio: 1;
   animation: err-spin 28s linear infinite;
   border-style: dashed;
-  border-color: rgb(52 211 153 / 0.35);
+  border-color: color-mix(in srgb, rgb(52 211 153 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
 }
 
 .err__ring--inner {
@@ -317,7 +317,7 @@ const quickLinks = computed(() => [
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgb(52 211 153 / 0.35),
+    color-mix(in srgb, rgb(52 211 153 / 0.35) var(--gk), rgb(37 99 235 / 0.35)),
     transparent 70%
   );
   animation: err-pulse 2.8s ease-in-out infinite;
@@ -341,9 +341,9 @@ const quickLinks = computed(() => [
   margin: 0;
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgb(52 211 153 / 0.35);
-  background: rgb(52 211 153 / 0.1);
-  color: #a7f3d0;
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
   font-size: 0.72rem;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -355,7 +355,7 @@ const quickLinks = computed(() => [
   height: 0.45rem;
   border-radius: 50%;
   background: var(--err-accent);
-  box-shadow: 0 0 0 0 rgb(52 211 153 / 0.55);
+  box-shadow: 0 0 0 0 color-mix(in srgb, rgb(52 211 153 / 0.55) var(--gk), rgb(37 99 235 / 0.55));
   animation: err-dot 1.8s ease-out infinite;
 }
 
@@ -379,7 +379,7 @@ const quickLinks = computed(() => [
 
 .err__detail {
   margin: 0.55rem 0 0;
-  color: rgb(252 165 165 / 0.85);
+  color: color-mix(in oklab, rgb(252 165 165 / 0.85) var(--tk), rgb(11 18 32 / 1));
   font-size: 0.82rem;
   word-break: break-word;
 }
@@ -416,32 +416,32 @@ const quickLinks = computed(() => [
 }
 
 .err__btn--primary {
-  color: #062816;
-  background: linear-gradient(135deg, #6ee7b7, #34d399 55%, #10b981);
+  color: color-mix(in srgb, #062816 var(--gk), #fff);
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)), color-mix(in srgb, #34d399 var(--gk), var(--gb)) 55%, color-mix(in srgb, #10b981 var(--gk), var(--gb)));
   box-shadow:
-    0 10px 28px rgb(16 185 129 / 0.28),
-    inset 0 1px 0 rgb(255 255 255 / 0.35);
+    0 10px 28px color-mix(in srgb, rgb(16 185 129 / 0.28) var(--gk), rgb(37 99 235 / 0.28)),
+    inset 0 1px 0 rgb(var(--ink) / 0.35);
 }
 
 .err__btn--primary:hover {
-  box-shadow: 0 14px 34px rgb(16 185 129 / 0.38);
+  box-shadow: 0 14px 34px color-mix(in srgb, rgb(16 185 129 / 0.38) var(--gk), rgb(37 99 235 / 0.38));
 }
 
 .err__btn--soft {
-  color: #e8f4fc;
+  color: color-mix(in oklab, #e8f4fc var(--tn), #0f172a);
   background: rgb(102 192 244 / 0.12);
   border-color: rgb(102 192 244 / 0.32);
 }
 
 .err__btn--ghost {
-  color: rgb(238 243 248 / 0.88);
-  background: rgb(255 255 255 / 0.04);
-  border-color: rgb(255 255 255 / 0.12);
+  color: color-mix(in oklab, rgb(238 243 248 / 0.88) var(--tn), rgb(11 18 32 / 1));
+  background: rgb(var(--ink) / 0.04);
+  border-color: rgb(var(--ink) / 0.12);
 }
 
 .err__btn--ghost:hover,
 .err__btn--soft:hover {
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
 }
 
 .err__quick {
@@ -458,9 +458,9 @@ const quickLinks = computed(() => [
   gap: 0.35rem;
   padding: 0.45rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(255 255 255 / 0.04);
-  color: rgb(238 243 248 / 0.82);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.04);
+  color: color-mix(in oklab, rgb(238 243 248 / 0.82) var(--tn), rgb(11 18 32 / 1));
   font: inherit;
   font-size: 0.8rem;
   font-weight: 700;
@@ -472,9 +472,9 @@ const quickLinks = computed(() => [
 }
 
 .err__chip:hover {
-  border-color: rgb(52 211 153 / 0.4);
-  background: rgb(52 211 153 / 0.1);
-  color: #fff;
+  border-color: color-mix(in srgb, rgb(52 211 153 / 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .err__foot {
@@ -487,7 +487,7 @@ const quickLinks = computed(() => [
   justify-content: center;
   gap: 0.45rem;
   padding: 0 1.25rem 1.4rem;
-  color: rgb(238 243 248 / 0.38);
+  color: color-mix(in oklab, rgb(238 243 248 / 0.38) var(--tn), rgb(11 18 32 / 0.58));
   font-size: 0.78rem;
   font-weight: 650;
   pointer-events: none;

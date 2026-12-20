@@ -15,8 +15,8 @@ const { theme } = useAppTheme();
 .bare-layout {
   min-height: 100vh;
   min-height: 100dvh;
-  background: #070b14;
-  color: #e8eef7;
+  background: color-mix(in srgb, #070b14 var(--dk), #fff);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .bare-layout[data-theme="light"] {

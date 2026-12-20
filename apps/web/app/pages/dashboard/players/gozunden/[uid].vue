@@ -146,8 +146,8 @@ const name = computed(() => profile.value?.displayName || profile.value?.usernam
 .gz__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.9rem; padding: 0.75rem 1rem; border-radius: 1rem; background: #f59e0b; color: #1c1300; }
 .gz__bar p { flex: 1 1 16rem; margin: 0; line-height: 1.4; }
 .gz__link { display: inline-flex; align-items: center; min-height: 2.5rem; padding: 0 1rem; border-radius: 99px; color: #1c1300; font-size: 0.88rem; font-weight: 700; text-decoration: none; }
-.gz__link:hover { background: rgb(28 19 0 / 0.12); }
-.gz__link--main, .gz__link--main:hover { background: #1c1300; color: #fde68a; }
+.gz__link:hover { background: color-mix(in srgb, rgb(28 19 0 / 0.12) var(--dk), rgb(255 255 255 / 0.12)); }
+.gz__link--main, .gz__link--main:hover { background: color-mix(in srgb, #1c1300 var(--dk), #fff); color: color-mix(in oklab, #fde68a var(--ck), #715f09); }
 .gz__nav { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .gz__nav button { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 2.6rem; padding: 0 1rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.25)); border-radius: 99px; color: var(--panel-muted, #94a3b8); font-size: 0.88rem; font-weight: 700; }
 .gz__nav button[aria-current] { border-color: #f59e0b; color: var(--panel-text, #e8eef7); background: rgb(245 158 11 / 0.14); }

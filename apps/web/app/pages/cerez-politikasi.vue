@@ -17,7 +17,7 @@ useSeoMeta({
     eyebrow="Yasal"
     title="Çerez politikası"
     lead="Siteyi çalıştırmak için gerekli oturum ve tercih verilerini tutarız. Reklam ağı için üçüncü taraf takip çerezi satmıyoruz."
-    updated="11 Aralık 2026"
+    updated="20 Aralık 2026"
   >
     <h2>1. Ne kullanırız?</h2>
     <p>
@@ -38,6 +38,14 @@ useSeoMeta({
       <li>
         <strong>Tema:</strong> açık / koyu / sistem görünümü.
       </li>
+      <li>
+        <strong>Para birimi:</strong> fiyatların gösterildiği birim. Elle
+        seçmediysen, IP adresinden bulunan ülkeye göre seçilir. Bu işlem kendi
+        sunucumuzda yapılır; IP adresin bunun için kaydedilmez ve kimseye
+        gönderilmez. Ülke bilgisi
+        <a href="https://lite.ip2location.com" target="_blank" rel="noopener">IP2Location LITE</a>
+        verisinden gelir.
+      </li>
     </ul>
 
     <h2>3. Analitik ve güvenlik</h2>
@@ -54,15 +62,17 @@ useSeoMeta({
       </button>
     </p>
     <p>
-      Hata izleme (ör. Sentry) yapılandırılmışsa performans ve hata raporları
-      için sınırlı teknik veri toplanabilir. Amaç hizmeti düzeltmektir; reklam
-      profili oluşturmak değildir.
+      <strong>Sentry:</strong> hata ve performans raporları için teknik veri
+      toplar. Bir hata oluştuğunda o andaki ekranın kısa bir kaydı da
+      gönderilebilir; bu kayıtta yazılar ve görseller gizlenir. Amaç hizmeti
+      düzeltmektir; reklam profili oluşturmak
+      değildir.
     </p>
 
     <h2>4. Üçüncü taraflar</h2>
     <p>
-      Google (Firebase / giriş), Steam, PlayStation, YouTube, Supabase gibi
-      servislere bağlandığında o servislerin kendi çerez / gizlilik kuralları
+      Google (Firebase / giriş), Supabase, Steam, PlayStation, Xbox, Epic Games,
+      Nintendo ve YouTube gibi servislere bağlandığında o servislerin kendi çerez / gizlilik kuralları
       geçerli olabilir. Bunları ilgili platform ayarlarından yönetirsin.
     </p>
 

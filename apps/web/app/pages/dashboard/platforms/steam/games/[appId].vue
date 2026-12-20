@@ -312,7 +312,7 @@ watch(
     <PanelBreadcrumb :items="crumbs" />
 
     <section
-      class="sg-hero"
+      class="sg-hero k-dark"
       :class="{ 'sg-hero--plat': achData?.isComplete }"
       :style="
         headerUrl ? { backgroundImage: `url(${headerUrl})` } : undefined
@@ -544,10 +544,10 @@ watch(
   overflow: hidden;
   border-radius: 20px;
   min-height: 300px;
-  background: #0d1f18 center / cover no-repeat;
+  background: color-mix(in srgb, #0d1f18 var(--dk), #fff) center / cover no-repeat;
   /* Kenar çizgisi yok: çizginin altında kapak karartılmadan kalıp ince şerit gibi görünüyordu */
   border: 0;
-  box-shadow: 0 18px 40px rgba(8, 24, 18, 0.16);
+  box-shadow: 0 18px 40px rgb(8 24 18 / calc(0.16 * var(--sh)));
 }
 /* Platin: altın halka karartmanın üstünde dursun diye perdeye çizilir */
 .sg-hero--plat .sg-hero__veil {
@@ -602,7 +602,7 @@ watch(
   gap: 0.75rem;
   padding: 0.3rem 1.1rem 0.3rem 0.3rem;
   border-radius: 999px;
-  background: rgba(6, 12, 10, 0.82);
+  background: color-mix(in srgb, rgba(6, 12, 10, 0.82) var(--dk), rgb(255 255 255 / 0.82));
 }
 @media (max-width: 640px) {
   .sg-hero__inner {
@@ -625,7 +625,7 @@ watch(
   align-items: center;
   gap: 0.3rem;
   width: fit-content;
-  color: #9ff5c0;
+  color: color-mix(in oklab, #9ff5c0 var(--ck), #007343);
   font-size: 0.82rem;
   font-weight: 700;
   text-decoration: none;
@@ -633,7 +633,7 @@ watch(
 .sg-hero h1 {
   margin: 0;
   font-size: clamp(1.4rem, 3vw, 2rem);
-  color: #f3fff8;
+  color: color-mix(in oklab, #f3fff8 var(--tn), #0f172a);
   line-height: 1.15;
 }
 .sg-hero__hours {
@@ -641,7 +641,7 @@ watch(
   align-items: center;
   gap: 0.3rem;
   margin: 0;
-  color: rgba(200, 255, 224, 0.7);
+  color: color-mix(in oklab, rgba(200, 255, 224, 0.7) var(--tk), rgb(11 18 32 / 0.9));
   font-size: 0.88rem;
 }
 /* Canlı oyuncu çipi (kırmızı, nabız animasyonlu) */
@@ -665,7 +665,7 @@ watch(
   align-items: center;
   gap: 0.35rem;
   padding-right: 0.5rem;
-  border-right: 1px solid rgb(255 255 255 / 0.4);
+  border-right: 1px solid rgb(var(--ink) / 0.4);
   font-size: 0.68rem;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -713,24 +713,24 @@ watch(
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #0b1612;
-  color: #eafff2;
+  background: color-mix(in srgb, #0b1612 var(--dk), #fff);
+  color: color-mix(in oklab, #eafff2 var(--tn), #0f172a);
   font-weight: 800;
 }
 .sg-score strong {
   display: block;
-  color: #eafff2;
+  color: color-mix(in oklab, #eafff2 var(--tn), #0f172a);
 }
 .sg-score p {
   margin: 0.2rem 0 0;
-  color: rgba(200, 255, 224, 0.6);
+  color: color-mix(in oklab, rgba(200, 255, 224, 0.6) var(--tk), rgb(11 18 32 / 0.8));
   font-size: 0.85rem;
 }
 .sg-plat {
   display: inline-flex !important;
   align-items: center;
   gap: 0.3rem;
-  color: #f5d76e !important;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06) !important;
   font-weight: 700;
 }
 .sg-loading {
@@ -788,13 +788,13 @@ watch(
 }
 /* .x[attr] .y  → Vue scoped .y’yi düşürüp stilleri panel-shell’e basıyordu */
 :global(.panel-shell[data-theme="light"] .sg-chip) {
-  background: #c2cad6;
+  background: #f1f4f8;
   color: #334155;
 }
 :global(.panel-shell[data-theme="light"] .sg-chip--on) {
-  color: #047857;
-  background: rgb(4 120 87 / 0.1);
-  border-color: #047857;
+  color: #2563eb;
+  background: rgb(37 99 235 / 0.1);
+  border-color: #2563eb;
 }
 .sg-list {
   list-style: none;
@@ -866,20 +866,20 @@ watch(
   min-height: 100%;
   padding: 0.8rem 0.9rem;
   border-radius: 0.35rem;
-  background: linear-gradient(90deg, #1b2838 0%, #171a21 55%, #1b2838 100%);
+  background: linear-gradient(90deg, color-mix(in srgb, #1b2838 var(--dk), #fff) 0%, color-mix(in srgb, #171a21 var(--dk), #fff) 55%, color-mix(in srgb, #1b2838 var(--dk), #fff) 100%);
   border: 1px solid rgba(102, 192, 244, 0.22);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / calc(0.25 * var(--sh)));
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  color: #c7d0db;
+  color: color-mix(in oklab, #c7d0db var(--tn), #0f172a);
   animation: sg-rise 0.35s ease both;
   animation-delay: calc(var(--i, 0) * 0.018s);
 }
 .sg-steam--rare {
   border-color: rgba(245, 215, 110, 0.5);
   box-shadow:
-    inset 0 0 0 1px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 1px rgb(0 0 0 / calc(0.25 * var(--sh))),
     0 0 0 1px rgba(245, 215, 110, 0.12);
 }
 .sg-steam--off {
@@ -891,7 +891,7 @@ watch(
   right: -0.55rem;
   bottom: -1.05rem;
   z-index: 0;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   opacity: 0.2;
   transform: rotate(-12deg);
   pointer-events: none;
@@ -923,8 +923,8 @@ watch(
 .sg-steam__icon--fb {
   display: grid;
   place-items: center;
-  color: #c4b550;
-  background: #0e141c;
+  color: color-mix(in oklab, #c4b550 var(--ck), #6d6102);
+  background: color-mix(in srgb, #0e141c var(--dk), #fff);
 }
 .sg-steam__rate {
   position: absolute;
@@ -933,9 +933,9 @@ watch(
   transform: translateX(-50%);
   padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  background: rgba(8, 14, 20, 0.92);
+  background: color-mix(in srgb, rgba(8, 14, 20, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid rgba(102, 192, 244, 0.45);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
   font-size: 0.6rem;
   font-weight: 850;
   white-space: nowrap;
@@ -949,17 +949,17 @@ watch(
   font-size: 0.8rem;
   font-weight: 650;
   line-height: 1.35;
-  color: #c7d0db;
+  color: color-mix(in oklab, #c7d0db var(--tn), #0f172a);
 }
 .sg-steam__line b {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .sg-steam__desc {
   margin: 0.28rem 0 0;
   font-size: 0.74rem;
   font-weight: 600;
-  color: #acb2b8;
+  color: color-mix(in oklab, #acb2b8 var(--tk), #0b1220);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -970,10 +970,10 @@ watch(
   margin-top: 0.22rem;
   font-size: 0.66rem;
   font-weight: 700;
-  color: #7a8490;
+  color: color-mix(in oklab, #7a8490 var(--tk), #0b1220);
 }
 .sg-steam__check {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   align-self: center;
   flex-shrink: 0;
 }
@@ -997,14 +997,14 @@ watch(
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
   background: color-mix(in srgb, #ff0033 10%, transparent);
-  color: #ff8a9b;
+  color: color-mix(in oklab, #ff8a9b var(--ck), #a82848);
   font-size: 0.7rem;
   font-weight: 750;
   text-decoration: none;
   line-height: 1.2;
 }
 .sg-yt:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
 }

@@ -576,7 +576,7 @@ onBeforeUnmount(() => {
   align-items: flex-start;
   justify-content: center;
   padding: 11vh 1rem 1rem;
-  background: rgb(3 6 12 / 0.62);
+  background: color-mix(in srgb, rgb(3 6 12 / 0.62) var(--dk), rgb(255 255 255 / 0.62));
   backdrop-filter: blur(5px);
   -webkit-backdrop-filter: blur(5px);
 }
@@ -592,7 +592,7 @@ onBeforeUnmount(() => {
   border-radius: 1.1rem;
   background: var(--panel-card);
   color: var(--panel-text);
-  box-shadow: 0 30px 80px rgb(0 0 0 / 0.5);
+  box-shadow: 0 30px 80px rgb(0 0 0 / calc(0.5 * var(--sh)));
 }
 
 .psearch__top {

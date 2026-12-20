@@ -249,7 +249,7 @@ onBeforeUnmount(() => {
         rgba(251, 191, 36, 0.22),
         transparent 55%
       ),
-      rgba(6, 40, 30, 0.35);
+      color-mix(in srgb, rgba(6, 40, 30, 0.35) var(--dk), rgb(255 255 255 / 0.35));
   }
 }
 </style>

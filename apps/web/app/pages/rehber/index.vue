@@ -80,7 +80,7 @@ const guides = [
 .guides {
   position: relative;
   min-height: 100vh;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -101,7 +101,7 @@ const guides = [
 .guides__veil {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(8, 12, 22, 0.55), rgba(8, 12, 22, 0.92));
+  background: linear-gradient(180deg, color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(245 247 250 / 0.65)), color-mix(in srgb, rgba(8, 12, 22, 0.92) var(--dk), rgb(245 247 250 / 1)));
 }
 
 .guides__nav,
@@ -141,21 +141,21 @@ const guides = [
 }
 
 .guides__nav-links a {
-  color: rgba(232, 238, 247, 0.78);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98));
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 650;
 }
 
 .guides__nav-links a:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .guides__cta {
   padding: 0.4rem 0.85rem;
   border-radius: 999px;
   background: rgba(102, 192, 244, 0.16);
-  color: #d7eefc;
+  color: color-mix(in oklab, #d7eefc var(--tn), #0f172a);
   text-decoration: none;
   font-weight: 800;
   font-size: 0.88rem;
@@ -167,7 +167,7 @@ const guides = [
   font-weight: 850;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .guides__main h1 {
@@ -178,7 +178,7 @@ const guides = [
 
 .guides__lead {
   margin: 0.7rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   max-width: 36rem;
   line-height: 1.55;
 }
@@ -196,8 +196,8 @@ const guides = [
   align-items: center;
   padding: 1rem 1.1rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.04);
   color: inherit;
   text-decoration: none;
 }
@@ -211,12 +211,12 @@ const guides = [
 .guides__card span {
   display: block;
   margin-top: 0.25rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.88rem;
   line-height: 1.45;
 }
 
 .guides__arrow {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 </style>

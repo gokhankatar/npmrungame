@@ -55,7 +55,7 @@ const FEATS = computed(() => [
       </p>
     </header>
 
-    <section class="ni__card">
+    <section class="ni__card k-dark">
       <span class="ni__beam" aria-hidden="true" />
       <div class="ni__copy">
         <span class="ni__soon"><i aria-hidden="true" />{{ L("Çok yakında", "Coming soon") }}</span>
@@ -97,7 +97,7 @@ const FEATS = computed(() => [
   display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); align-items: center; gap: 2rem;
   padding: clamp(1.4rem, 3.5vw, 3rem);
   border-radius: 1.6rem; border: 1px solid rgb(248 113 113 / 0.25);
-  background: radial-gradient(80% 120% at 85% 110%, rgb(127 29 29 / 0.6), transparent 65%), #12090d;
+  background: radial-gradient(80% 120% at 85% 110%, rgb(127 29 29 / 0.6), transparent 65%), color-mix(in srgb, #12090d var(--dk), #fff);
   color: #f8ecec;
 }
 .ni__beam {
@@ -112,11 +112,11 @@ const FEATS = computed(() => [
 }
 .ni__soon i { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #b91c1c; animation: ni-rec 1.4s ease-in-out infinite; }
 .ni__copy { position: relative; z-index: 2; }
-.ni__copy h2 { margin: 1rem 0 0.6rem; font-size: clamp(1.6rem, 3.2vw, 2.4rem); font-weight: 800; line-height: 1.15; text-wrap: balance; color: #fff; }
-.ni__copy > p { margin: 0; color: #dcc6c8; line-height: 1.6; max-width: 32rem; }
+.ni__copy h2 { margin: 1rem 0 0.6rem; font-size: clamp(1.6rem, 3.2vw, 2.4rem); font-weight: 800; line-height: 1.15; text-wrap: balance; color: color-mix(in oklab, #fff var(--tn), #0f172a); }
+.ni__copy > p { margin: 0; color: color-mix(in oklab, #dcc6c8 var(--tn), #0f172a); line-height: 1.6; max-width: 32rem; }
 .ni__copy ul { list-style: none; margin: 1.3rem 0 1.6rem; padding: 0; display: grid; gap: 0.75rem; }
 .ni__copy li { display: flex; gap: 0.7rem; align-items: flex-start; line-height: 1.45; font-size: 0.95rem; }
-.ni__copy li .v-icon { color: #fbbf24; flex: none; margin-top: 0.1rem; }
+.ni__copy li .v-icon { color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01); flex: none; margin-top: 0.1rem; }
 .ni__cta {
   display: inline-flex; align-items: center; gap: 0.55rem; padding: 0.8rem 1.3rem; border-radius: 999px;
   background: #f8ecec; color: #2a0d12 !important; font-weight: 700; text-decoration: none; transition: transform 0.2s ease, background 0.2s ease;
@@ -127,8 +127,8 @@ const FEATS = computed(() => [
 .ni__stage { position: relative; min-height: 25rem; display: grid; place-items: center; }
 .ni__deck { position: relative; width: 12.5rem; aspect-ratio: 2 / 3; margin-bottom: 2.6rem; perspective: 900px; }
 .ni__poster {
-  position: absolute; inset: 0; border-radius: 1rem; overflow: hidden; background: #2a1418;
-  box-shadow: 0 1.4rem 2.6rem rgb(0 0 0 / 0.55); opacity: 0; transform: scale(0.6);
+  position: absolute; inset: 0; border-radius: 1rem; overflow: hidden; background: color-mix(in srgb, #2a1418 var(--dk), #fff);
+  box-shadow: 0 1.4rem 2.6rem rgb(0 0 0 / calc(0.55 * var(--sh))); opacity: 0; transform: scale(0.6);
   transition: transform 0.8s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.6s ease, filter 0.6s ease;
 }
 .ni__poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -143,7 +143,7 @@ const FEATS = computed(() => [
   background: rgb(0 0 0 / 0.65); color: #fff; font-weight: 700; font-size: 0.88rem;
 }
 .ni__now span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ni__pop { position: absolute !important; right: 4%; bottom: 2.4rem; z-index: 5; color: #fbbf24; animation: ni-pop 2.4s ease-in-out infinite; }
+.ni__pop { position: absolute !important; right: 4%; bottom: 2.4rem; z-index: 5; color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01); animation: ni-pop 2.4s ease-in-out infinite; }
 .ni__corn {
   position: absolute; z-index: 5; bottom: 6rem; right: calc(4% + 0.5rem + var(--k) * 0.42rem);
   width: 0.55rem; height: 0.5rem; border-radius: 55% 45% 60% 40%; background: #fff3c4; opacity: 0;

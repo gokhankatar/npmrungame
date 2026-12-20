@@ -204,9 +204,9 @@ const cheer = computed(() => {
   grid-template-columns: 12rem minmax(0, 1fr);
   gap: 1.25rem;
   padding: 1rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   border-radius: 1rem;
-  background: rgb(15 23 42 / 0.6);
+  background: color-mix(in srgb, rgb(15 23 42 / 0.6) var(--dk), rgb(255 255 255 / 0.6));
   overflow: hidden;
   cursor: pointer;
   isolation: isolate;
@@ -215,7 +215,7 @@ const cheer = computed(() => {
 }
 .pwc:hover,
 .pwc:focus-visible {
-  border-color: rgb(110 231 183 / 0.35);
+  border-color: color-mix(in srgb, rgb(110 231 183 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
   outline: none;
 }
 .pwc--other {
@@ -246,8 +246,8 @@ const cheer = computed(() => {
   min-height: 12.5rem;
   border-radius: 0.75rem;
   overflow: hidden;
-  background: rgb(255 255 255 / 0.05);
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.35);
+  background: rgb(var(--ink) / 0.05);
+  box-shadow: 0 10px 30px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 .pwc__poster img {
   width: 100%;
@@ -261,7 +261,7 @@ const cheer = computed(() => {
   height: 100%;
   font-size: 2.5rem;
   font-weight: 800;
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
 }
 .pwc__body {
   display: flex;
@@ -283,12 +283,12 @@ const cheer = computed(() => {
   font-size: 1.35rem;
   font-weight: 800;
   line-height: 1.2;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
 }
 .pwc__meta {
   margin: 0.2rem 0 0;
   font-size: 0.82rem;
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
 }
 .pwc__actions {
   display: flex;
@@ -301,28 +301,28 @@ const cheer = computed(() => {
   gap: 0.35rem;
   min-height: 2.25rem;
   padding: 0 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   border-radius: 0.6rem;
-  background: rgb(255 255 255 / 0.05);
-  color: #e2e8f0;
+  background: rgb(var(--ink) / 0.05);
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font-size: 0.82rem;
   font-weight: 700;
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .pwc__btn:hover {
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(var(--ink) / 0.1);
 }
 .pwc__btn--done {
   border-color: rgb(52 211 153 / 0.4);
   background: rgb(52 211 153 / 0.14);
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--ck), #0d7252);
 }
 .pwc__btn--done:hover {
   background: rgb(52 211 153 / 0.24);
 }
 .pwc__btn--remove {
   padding: 0 0.6rem;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 .pwc__btn--remove:hover {
   border-color: rgb(248 113 113 / 0.4);
@@ -359,14 +359,14 @@ const cheer = computed(() => {
   cursor: default;
 }
 .pwc__idle-icon {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .pwc__idle-text {
   flex: 1 1 14rem;
   margin: 0;
   font-size: 0.85rem;
   font-weight: 600;
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
 }
 .pwc__idle-actions {
   display: flex;
@@ -375,7 +375,7 @@ const cheer = computed(() => {
 }
 .pwc__btn--remove-text {
   border-color: rgb(248 113 113 / 0.35);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 .pwc__btn--remove-text:hover {
   background: rgb(248 113 113 / 0.12);
@@ -408,13 +408,13 @@ const cheer = computed(() => {
 .pwc__count {
   padding: 0 0.35rem;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(var(--ink) / 0.12);
   font-size: 0.7rem;
 }
 .pwc__empty {
   margin: 0.9rem 0 0;
   font-size: 0.85rem;
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
 }
 @keyframes pwc-in {
   from {

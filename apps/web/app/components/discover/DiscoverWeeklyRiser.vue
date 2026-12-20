@@ -59,7 +59,7 @@ onMounted(async () => {
   <NuxtLink
     v-else-if="game"
     to="/en-cok-oynananlar#dunyada"
-    class="dwr"
+    class="dwr k-dark"
     :aria-label="`Haftanın yükseleni: ${game.name}`"
   >
     <span
@@ -118,17 +118,17 @@ onMounted(async () => {
   min-height: clamp(260px, 34vw, 380px);
   padding: clamp(1.2rem, 3vw, 2.2rem);
   border-radius: 1.6rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  color: #fff;
+  border: 1px solid rgb(var(--ink) / 0.12);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   text-decoration: none;
   margin: 0 0 1.35rem;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 20px 50px rgb(0 0 0 / calc(0.35 * var(--sh)));
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 .dwr:hover {
   transform: translateY(-2px);
-  border-color: rgba(52, 211, 153, 0.5);
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.4);
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.5) var(--gk), rgb(37 99 235 / 0.5));
+  box-shadow: 0 16px 40px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 .dwr__bg {
   position: absolute;
@@ -180,17 +180,17 @@ onMounted(async () => {
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #fdba74;
+  color: color-mix(in oklab, #fdba74 var(--ck), #895200);
 }
 .dwr__fire {
-  color: #fb923c;
+  color: color-mix(in oklab, #fb923c var(--ck), #924b00);
 }
 .dwr__title {
   margin: 0 0 0.6rem;
   font-size: clamp(1.8rem, 4.4vw, 3.2rem);
   font-weight: 900;
   line-height: 1.1;
-  text-shadow: 0 3px 14px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 3px 14px rgb(0 0 0 / calc(0.6 * var(--sh)));
 }
 .dwr__meta {
   display: flex;
@@ -215,12 +215,12 @@ onMounted(async () => {
   font-weight: 600;
   padding: 0.25rem 0.6rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   backdrop-filter: blur(8px);
-  color: rgba(232, 238, 247, 0.9);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.9) var(--tn), rgb(11 18 32 / 1));
 }
 .dwr__site {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 .dwr__side {
   flex: 0 0 auto;
@@ -254,10 +254,10 @@ onMounted(async () => {
   gap: 0.25rem;
   font-size: 0.8rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgb(var(--ink) / calc(0.8 + var(--ia)));
 }
 .dwr:hover .dwr__more {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 @keyframes dwr-pulse {
   0% { box-shadow: 0 0 0 0 rgba(255, 255, 255, 0.85); }
@@ -271,13 +271,13 @@ onMounted(async () => {
   align-items: flex-start;
   justify-content: flex-end;
   gap: 0.55rem;
-  border-color: rgba(255, 255, 255, 0.08);
-  background: linear-gradient(135deg, #131c2b, #0c121d);
+  border-color: rgb(var(--ink) / 0.08);
+  background: linear-gradient(135deg, color-mix(in srgb, #131c2b var(--dk), #fff), color-mix(in srgb, #0c121d var(--dk), #fff));
 }
 .dwr__sk {
   display: block;
   border-radius: 8px;
-  background: linear-gradient(100deg, rgba(255,255,255,0.05) 30%, rgba(251,146,60,0.16) 50%, rgba(255,255,255,0.05) 70%);
+  background: linear-gradient(100deg, rgb(var(--ink) / 0.05) 30%, rgba(251,146,60,0.16) 50%, rgb(var(--ink) / 0.05) 70%);
   background-size: 200% 100%;
   animation: dwr-shimmer 1.4s linear infinite;
 }

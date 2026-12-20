@@ -26,11 +26,11 @@
   margin-top: 1.5rem;
   padding: 1.1rem 1.2rem;
   border-radius: 1rem;
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(8, 12, 18, 0.7));
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.3) var(--gk), rgb(37 99 235 / 0.3));
+  background: linear-gradient(135deg, color-mix(in srgb, rgba(16, 185, 129, 0.16) var(--gk), rgb(37 99 235 / 0.1)), color-mix(in srgb, rgba(8, 12, 18, 0.7) var(--dk), #fff));
 }
 .gcta__ico {
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 .gcta__text {
   flex: 1;
@@ -43,7 +43,7 @@
 }
 .gcta__text p {
   margin: 0.2rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.88rem;
   line-height: 1.45;
 }
@@ -54,8 +54,8 @@
   gap: 0.4rem;
   padding: 0.65rem 1.15rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, #34d399, #10b981);
-  color: #04130d;
+  background: linear-gradient(135deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
+  color: color-mix(in srgb, #04130d var(--gk), #fff);
   font-weight: 850;
   font-size: 0.92rem;
   text-decoration: none;

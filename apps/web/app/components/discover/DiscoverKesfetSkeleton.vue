@@ -118,8 +118,8 @@ withDefaults(
   align-items: center;
   padding: 0.8rem 0.9rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  background: rgba(8, 12, 20, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.07);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   animation: dsk-rise 0.45s ease both;
   animation-delay: calc(var(--i, 0) * 0.04s);
 }
@@ -134,7 +134,7 @@ withDefaults(
   width: 2.6rem;
   height: 2.6rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   position: relative;
   overflow: hidden;
 }
@@ -148,7 +148,7 @@ withDefaults(
   width: 6.1rem;
   height: 3.45rem;
   border-radius: 0.55rem;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   position: relative;
   overflow: hidden;
 }
@@ -157,7 +157,7 @@ withDefaults(
   display: block;
   height: 0.7rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   position: relative;
   overflow: hidden;
 }
@@ -219,10 +219,10 @@ withDefaults(
   gap: 0.75rem;
   padding: 1rem;
   border-radius: 1.2rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   background:
-    radial-gradient(120% 80% at 0% 0%, rgba(52, 211, 153, 0.08), transparent 55%),
-    rgba(8, 12, 20, 0.62);
+    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, rgba(52, 211, 153, 0.08) var(--gk), rgb(37 99 235 / 0.08)), transparent 55%),
+    color-mix(in srgb, rgba(8, 12, 20, 0.62) var(--dk), rgb(255 255 255 / 0.62));
   animation: dsk-rise 0.45s ease both;
   animation-delay: calc(0.15s + var(--i, 0) * 0.05s);
 }
@@ -249,7 +249,7 @@ withDefaults(
 .dsk__mini {
   aspect-ratio: 16 / 9;
   border-radius: 0.4rem;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   position: relative;
   overflow: hidden;
 }
@@ -264,9 +264,9 @@ withDefaults(
   background: linear-gradient(
     100deg,
     transparent 0%,
-    rgba(255, 255, 255, 0.07) 45%,
-    rgba(110, 231, 183, 0.1) 50%,
-    rgba(255, 255, 255, 0.07) 55%,
+    rgb(var(--ink) / 0.07) 45%,
+    color-mix(in srgb, rgba(110, 231, 183, 0.1) var(--gk), rgb(37 99 235 / 0.1)) 50%,
+    rgb(var(--ink) / 0.07) 55%,
     transparent 100%
   );
   transform: translateX(-120%);

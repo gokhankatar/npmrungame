@@ -39,9 +39,9 @@ const { theme } = useAppTheme();
   position: relative;
   min-height: 100vh;
   min-height: 100dvh;
-  background: #020617;
+  background: color-mix(in srgb, #020617 var(--dk), #fff);
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .auth-bg {
@@ -82,6 +82,23 @@ const { theme } = useAppTheme();
   );
 }
 
+/* Açık tema: görsel hafif bir doku, zemin açık (diğer sayfalarla aynı) */
+.auth-screen[data-theme="light"] {
+  background: var(--app-bg, #f5f7fa);
+}
+
+.auth-screen[data-theme="light"] .auth-bg__img {
+  opacity: 0.1;
+}
+
+.auth-screen[data-theme="light"] .auth-bg__grad--t {
+  background: radial-gradient(60rem 40rem at 85% 10%, rgb(37 99 235 / 0.12), transparent 70%);
+}
+
+.auth-screen[data-theme="light"] .auth-bg__grad--r {
+  background: none;
+}
+
 .auth-shell {
   position: relative;
   z-index: 10;
@@ -106,14 +123,14 @@ const { theme } = useAppTheme();
   display: inline-flex;
   align-items: center;
   gap: 0.35rem;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgb(var(--ink) / calc(0.72 + var(--ia)));
   text-decoration: none;
   font-size: 0.88rem;
   font-weight: 650;
 }
 
 .auth-home:hover {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .auth-main {
@@ -139,20 +156,18 @@ const { theme } = useAppTheme();
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
   /* Dark default — data-theme ile light override */
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(15 23 42 / 0.72);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgb(15 23 42 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
   box-shadow:
-    0 25px 50px -12px rgb(0 0 0 / 0.45),
-    0 0 0 1px rgb(255 255 255 / 0.08);
-  color: #fff;
+    0 25px 50px -12px rgb(0 0 0 / calc(0.45 * var(--sh))),
+    0 0 0 1px rgb(var(--ink) / 0.08);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .auth-screen[data-theme="light"] .auth-card {
-  border: 1px solid rgb(255 255 255 / 0.7);
-  background: rgb(255 255 255 / 0.78);
-  box-shadow:
-    0 25px 50px -12px rgb(15 23 42 / 0.28),
-    0 0 0 1px rgb(255 255 255 / 0.45);
+  border: 1px solid rgb(15 23 42 / 0.08);
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 25px 50px -20px rgb(15 23 42 / 0.2);
   color: #0f172a;
 }
 

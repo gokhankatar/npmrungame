@@ -352,7 +352,7 @@ watch(
       <li
         v-for="(a, i) in visible"
         :key="a.id"
-        class="xb-toast"
+        class="xb-toast k-dark"
         :class="{ 'xb-toast--off': !a.unlocked }"
         :style="{ '--i': i }"
       >
@@ -445,7 +445,7 @@ watch(
   align-items: center;
   gap: 0.15rem;
   margin-bottom: 0.75rem;
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
@@ -469,7 +469,7 @@ watch(
   display: grid;
   place-items: center;
   background: rgba(16, 124, 16, 0.16);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 .xb-game__err-box {
   display: flex;
@@ -480,13 +480,13 @@ watch(
 }
 .xb-game__err {
   margin: 0;
-  color: #fda4af;
+  color: color-mix(in oklab, #fda4af var(--ck), #983e4e);
   font-size: 0.88rem;
   font-weight: 700;
 }
 .xb-game__stale {
   margin: 0.65rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.8rem;
   font-weight: 650;
 }
@@ -498,7 +498,7 @@ watch(
   border-radius: 999px;
   padding: 0.35rem 0.85rem;
   background: rgba(16, 124, 16, 0.2);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   font: inherit;
   font-size: 0.78rem;
   font-weight: 800;
@@ -533,7 +533,7 @@ watch(
   border-radius: 999px;
   border: 1px solid rgba(16, 124, 16, 0.4);
   background: rgba(16, 124, 16, 0.14);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   font-size: 0.74rem;
   font-weight: 750;
 }
@@ -551,11 +551,11 @@ watch(
   margin-bottom: 0.3rem;
   font-size: 0.78rem;
   font-weight: 750;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .xb-game__ach-row strong {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   font-weight: 900;
 }
 
@@ -563,7 +563,7 @@ watch(
   height: 0.5rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ink) / 0.1);
 }
 
 .xb-game__ach-bar > span {
@@ -588,8 +588,8 @@ watch(
   min-height: 1.85rem;
   padding: 0.28rem 0.7rem 0.28rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   font-size: 0.74rem;
   font-weight: 750;
 }
@@ -611,13 +611,13 @@ watch(
 }
 
 .xb-tchip--gs {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   border-color: rgba(16, 124, 16, 0.4);
   background: rgba(16, 124, 16, 0.1);
 }
 
 .xb-tchip--ach {
-  color: #c8f7c8;
+  color: color-mix(in oklab, #c8f7c8 var(--ck), #386f3b);
   border-color: rgba(105, 240, 174, 0.28);
 }
 
@@ -646,8 +646,8 @@ watch(
   padding: 0.35rem 0.75rem 0.35rem 0.65rem;
   border-radius: 999px;
   border: 1px solid rgba(16, 124, 16, 0.35);
-  background: rgba(8, 12, 22, 0.65);
-  color: #9ae69a;
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.65) var(--dk), rgb(255 255 255 / 0.65));
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .xb-game__search input {
@@ -656,14 +656,14 @@ watch(
   border: 0;
   outline: 0;
   background: transparent;
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
 }
 
 .xb-game__search input::placeholder {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .xb-game__filters button {
@@ -673,8 +673,8 @@ watch(
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 999px;
   padding: 0.4rem 0.85rem;
-  background: rgba(15, 23, 42, 0.45);
-  color: #94a3b8;
+  background: color-mix(in srgb, rgba(15, 23, 42, 0.45) var(--dk), rgb(255 255 255 / 0.45));
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font: inherit;
   font-size: 0.78rem;
   font-weight: 750;
@@ -703,7 +703,7 @@ watch(
 
 .xb-game__empty {
   margin: 0.5rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.9rem;
 }
 
@@ -740,11 +740,11 @@ watch(
   );
   box-shadow:
     0 0 0 1px rgba(16, 124, 16, 0.18),
-    0 10px 28px rgba(0, 0, 0, 0.35);
+    0 10px 28px rgb(0 0 0 / calc(0.35 * var(--sh)));
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  color: rgba(226, 232, 240, 0.9);
+  color: color-mix(in oklab, rgba(226, 232, 240, 0.9) var(--tn), rgb(11 18 32 / 1));
   animation: xb-rise 0.35s ease both;
   animation-delay: calc(var(--i, 0) * 0.018s);
 }
@@ -757,7 +757,7 @@ watch(
   right: -0.55rem;
   bottom: -1.05rem;
   z-index: 0;
-  color: #52b043;
+  color: color-mix(in oklab, #52b043 var(--ck), #197502);
   opacity: 0.22;
   transform: rotate(-12deg);
   pointer-events: none;
@@ -779,9 +779,9 @@ watch(
   border-radius: 0.7rem;
   object-fit: cover;
   border: 1px solid rgba(82, 176, 67, 0.35);
-  background: #0a120c;
+  background: color-mix(in srgb, #0a120c var(--dk), #fff);
   display: block;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 .xb-toast__glyph {
   width: 4.25rem;
@@ -789,7 +789,7 @@ watch(
   border-radius: 0.7rem;
   display: grid;
   place-items: center;
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   background: radial-gradient(
     circle at 50% 40%,
     rgba(82, 176, 67, 0.28),
@@ -804,9 +804,9 @@ watch(
   transform: translateX(-50%);
   padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  background: rgba(8, 20, 12, 0.92);
+  background: color-mix(in srgb, rgba(8, 20, 12, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid rgba(82, 176, 67, 0.45);
-  color: #bbf7d0;
+  color: color-mix(in oklab, #bbf7d0 var(--ck), #247148);
   font-size: 0.6rem;
   font-weight: 850;
   white-space: nowrap;
@@ -823,13 +823,13 @@ watch(
 }
 .xb-toast__line b {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .xb-toast__desc {
   margin: 0.2rem 0 0;
   font-size: 0.74rem;
   font-weight: 600;
-  color: rgba(203, 213, 225, 0.88);
+  color: color-mix(in oklab, rgba(203, 213, 225, 0.88) var(--tn), rgb(11 18 32 / 1));
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -840,7 +840,7 @@ watch(
   margin-top: 0.2rem;
   font-size: 0.66rem;
   font-weight: 700;
-  color: rgba(148, 163, 184, 0.9);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 .xb-toast__gs {
   display: inline-flex;
@@ -850,7 +850,7 @@ watch(
   line-height: 1;
   font-size: 0.95rem;
   font-weight: 850;
-  color: #bbf7d0;
+  color: color-mix(in oklab, #bbf7d0 var(--ck), #247148);
   white-space: nowrap;
 }
 .xb-toast__gs-ico {
@@ -889,7 +889,7 @@ watch(
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
   background: color-mix(in srgb, #ff0033 10%, transparent);
-  color: #ff8a9b;
+  color: color-mix(in oklab, #ff8a9b var(--ck), #a82848);
   font-size: 0.7rem;
   font-weight: 750;
   text-decoration: none;
@@ -897,7 +897,7 @@ watch(
 }
 
 .xb-ach__yt:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
 }

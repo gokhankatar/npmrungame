@@ -1082,7 +1082,7 @@ watch(
   padding: 0.35rem 0.7rem;
   border-radius: 999px;
   border: 1px solid var(--panel-border, rgb(15 23 42 / 0.14));
-  background: var(--panel-soft, #c2cad6);
+  background: var(--panel-soft, #f1f4f8);
   color: var(--panel-muted, #334155);
   font-size: 0.74rem;
   font-weight: 700;
@@ -1106,7 +1106,7 @@ watch(
 }
 .si-card__icon--gold {
   background: rgb(245 215 110 / 0.18);
-  color: #ca8a04;
+  color: color-mix(in oklab, #ca8a04 var(--ck), #825700);
   border-color: rgb(202 138 4 / 0.35);
 }
 .si-card__hint,
@@ -1154,7 +1154,7 @@ watch(
   margin: 0.75rem 0 0.35rem;
   padding: 0.85rem 0.35rem;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--panel-accent, #047857) 6%, var(--panel-soft, #c2cad6));
+  background: color-mix(in srgb, var(--panel-accent, #047857) 6%, var(--panel-soft, #f1f4f8));
   border: 1px solid color-mix(in srgb, var(--panel-accent, #047857) 16%, transparent);
 }
 .si-year__stat {
@@ -1180,10 +1180,10 @@ watch(
   font-variant-numeric: tabular-nums;
 }
 .si-year__stat--plat strong {
-  color: #ca8a04;
+  color: color-mix(in oklab, #ca8a04 var(--ck), #825700);
 }
 :global(.panel-shell[data-theme="dark"] .si-year__stat--plat strong) {
-  color: #f5d76e;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06);
 }
 .si-year__stat span {
   font-size: 0.72rem;
@@ -1237,7 +1237,7 @@ watch(
 .si-year__cover {
   width: 100%;
   aspect-ratio: 460 / 215;
-  background: #0a1210;
+  background: color-mix(in srgb, #0a1210 var(--dk), #fff);
   line-height: 0;
 }
 .si-year__cover img {
@@ -1567,7 +1567,7 @@ watch(
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
-  color: #f472b6;
+  color: color-mix(in oklab, #f472b6 var(--ck), #a1286e);
   border-color: color-mix(in srgb, #f472b6 35%, transparent);
   background: color-mix(in srgb, #f472b6 10%, transparent);
 }
@@ -1618,12 +1618,12 @@ watch(
   border-radius: 999px;
   font-size: 0.78rem;
   font-weight: 800;
-  color: #ca8a04;
+  color: color-mix(in oklab, #ca8a04 var(--ck), #825700);
   background: rgb(245 215 110 / 0.14);
   border: 1px solid rgb(202 138 4 / 0.35);
 }
 :global(.panel-shell[data-theme="dark"] .si-near__plat) {
-  color: #f5d76e;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06);
 }
 .si-near__list {
   list-style: none;
@@ -1654,7 +1654,7 @@ watch(
   aspect-ratio: 460 / 215;
   border-radius: 8px;
   overflow: hidden;
-  background: #0a1210;
+  background: color-mix(in srgb, #0a1210 var(--dk), #fff);
   line-height: 0;
 }
 .si-near__cover img,
@@ -1687,11 +1687,11 @@ watch(
   flex-shrink: 0;
   font-size: 0.85rem;
   font-weight: 900;
-  color: #ca8a04;
+  color: color-mix(in oklab, #ca8a04 var(--ck), #825700);
   font-variant-numeric: tabular-nums;
 }
 :global(.panel-shell[data-theme="dark"] .si-near__pct) {
-  color: #f5d76e;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06);
 }
 .si-near__bar {
   height: 6px;
@@ -1768,7 +1768,7 @@ button.si-card__link {
 .si-shelf__seg-btn--on {
   background: var(--panel-card, #0c1220);
   color: var(--panel-text);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.2);
+  box-shadow: 0 1px 3px rgb(0 0 0 / calc(0.2 * var(--sh)));
 }
 .si-shelf__seg-btn--on span {
   background: var(--panel-icon-bg);
@@ -1807,7 +1807,7 @@ button.si-card__link {
   height: auto;
   aspect-ratio: 460 / 215;
   border-radius: 6px;
-  background: #0a1210;
+  background: color-mix(in srgb, #0a1210 var(--dk), #fff);
 }
 .si-shelf__meta {
   flex: 1;
@@ -1900,7 +1900,7 @@ button.si-card__link {
 }
 .si-sales__pct {
   font-weight: 800;
-  color: #059669;
+  color: color-mix(in oklab, #059669 var(--gk), var(--gt));
   font-size: 0.95rem;
 }
 .si-sales__link {

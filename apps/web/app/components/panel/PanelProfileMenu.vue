@@ -139,7 +139,7 @@ const links = computed(() => [
   padding: 0.2rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.03);
+  background: rgb(var(--ink) / 0.03);
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -156,8 +156,8 @@ const links = computed(() => [
 }
 
 .ppm__trigger:hover {
-  background: rgb(105 240 174 / 0.08);
-  border-color: rgb(105 240 174 / 0.28);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 
 .ppm__trigger-meta {
@@ -259,19 +259,19 @@ const links = computed(() => [
   padding: 0.7rem 0.75rem;
   border: none;
   border-radius: 0.8rem;
-  background: rgb(52 211 153 / 0.12);
+  background: color-mix(in srgb, rgb(52 211 153 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
   color: inherit;
   font: inherit;
   text-align: left;
   cursor: pointer;
   transition: background 0.15s ease;
 }
-.ppm__level:hover { background: rgb(52 211 153 / 0.2); }
+.ppm__level:hover { background: color-mix(in srgb, rgb(52 211 153 / 0.2) var(--gk), rgb(37 99 235 / 0.2)); }
 .ppm__level-top { display: flex; align-items: baseline; justify-content: space-between; gap: 0.5rem; }
 .ppm__level strong { font-size: 0.95rem; font-weight: 800; }
 .ppm__level small { color: var(--panel-muted, #94a3b8); font-size: 0.74rem; font-variant-numeric: tabular-nums; }
 .ppm__level-bar { height: 0.45rem; overflow: hidden; border-radius: 99px; background: rgb(148 163 184 / 0.25); }
-.ppm__level-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #34d399, #22d3ee); transform-origin: left; }
+.ppm__level-bar span { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), #22d3ee); transform-origin: left; }
 
 .ppm__divider {
   height: 1px;
@@ -298,7 +298,7 @@ const links = computed(() => [
 }
 
 .ppm__item:hover {
-  background: rgb(105 240 174 / 0.1);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 
 .ppm__count {
@@ -314,7 +314,7 @@ const links = computed(() => [
 }
 
 .ppm__item--danger {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
 }
 
 .ppm__item--danger:hover {

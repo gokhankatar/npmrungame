@@ -90,14 +90,14 @@ defineProps<{
   padding: 1.5rem 1rem 1.6rem;
   text-align: center;
   border-radius: 1.1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   background:
     radial-gradient(
       60% 55% at 50% 0%,
-      rgba(52, 211, 153, 0.09),
+      color-mix(in srgb, rgba(52, 211, 153, 0.09) var(--gk), rgb(37 99 235 / 0.09)),
       transparent 70%
     ),
-    rgba(255, 255, 255, 0.02);
+    rgb(var(--ink) / 0.02);
 }
 
 .be__art {

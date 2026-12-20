@@ -679,18 +679,18 @@ onMounted(() => {
 .ncenter__btn--ok {
   border-color: rgba(52, 211, 153, 0.45);
   background: rgba(52, 211, 153, 0.14);
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--ck), #0d7252);
 }
 
 .ncenter__btn--danger {
   border-color: rgba(248, 113, 113, 0.4);
   background: rgba(248, 113, 113, 0.12);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 
 .ncenter__btn--danger-ghost {
   border-color: rgba(248, 113, 113, 0.28);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 
 .ncenter__count {
@@ -699,14 +699,14 @@ onMounted(() => {
   justify-content: center;
   padding: 0 0.28rem;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.22);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.22) var(--gk), rgb(37 99 235 / 0.22));
   font-size: 0.7rem;
   font-weight: 900;
 }
 
 .ncenter__err {
   margin: 0 0 0.85rem;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   font-weight: 650;
 }
 
@@ -908,7 +908,7 @@ onMounted(() => {
 }
 
 .ncenter__ibtn--danger:hover:not(:disabled) {
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   background: rgba(248, 113, 113, 0.1);
   border-color: rgba(248, 113, 113, 0.3);
 }
@@ -990,8 +990,8 @@ onMounted(() => {
   font-weight: 850;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #fecaca;
-  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
+  text-shadow: 0 1px 6px rgb(0 0 0 / calc(0.7 * var(--sh)));
 }
 
 .ncenter__live:hover strong {
@@ -999,7 +999,7 @@ onMounted(() => {
 }
 
 .ncenter__live-plat {
-  color: rgba(255, 255, 255, 0.75);
+  color: rgb(var(--ink) / calc(0.75 + var(--ia)));
 }
 
 .ncenter__live-badge {
@@ -1043,14 +1043,14 @@ onMounted(() => {
   height: 3rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
 }
 
 .ncenter__av--fb {
   display: grid;
   place-items: center;
-  background: rgba(52, 211, 153, 0.16);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-weight: 800;
   text-transform: uppercase;
 }
@@ -1077,7 +1077,7 @@ onMounted(() => {
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
   font-weight: 800;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.35);
   text-decoration: none;
@@ -1131,16 +1131,16 @@ onMounted(() => {
 .ncenter__row time {
   position: relative;
   z-index: 2;
-  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 1px 4px rgb(0 0 0 / calc(0.8 * var(--sh)));
 }
 
 .ncenter__item[data-type="friend_live"] .ncenter__row time {
-  color: rgba(255, 255, 255, 0.85);
+  color: rgb(var(--ink) / calc(0.85 + var(--ia)));
 }
 
 .ncenter__item[data-type="friend_live"] .ncenter__ibtn {
-  color: rgba(255, 255, 255, 0.85);
-  background: rgba(0, 0, 0, 0.45);
+  color: rgb(var(--ink) / calc(0.85 + var(--ia)));
+  background: rgb(var(--shade) / calc(0.45 * var(--sh)));
 }
 
 .ncenter__item {

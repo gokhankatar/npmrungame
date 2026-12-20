@@ -1,7 +1,7 @@
 <template>
   <div
     ref="cardRef"
-    class="top10-share-card"
+    class="top10-share-card k-dark"
     :class="[
       `top10-share-card--${displayMode}`,
       { 'top10-share-card--compact': compact },
@@ -23,7 +23,7 @@
     </header>
 
     <!-- Wallpaper / ekran görünümü — 3×3 poster duvar -->
-    <div v-if="displayMode === 'wallpaper'" class="top10-wallpaper">
+    <div v-if="displayMode === 'wallpaper'" class="top10-wallpaper k-dark">
       <div class="top10-wallpaper__wall">
         <article
           v-for="game in displayGames"

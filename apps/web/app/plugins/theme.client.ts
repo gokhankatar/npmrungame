@@ -26,7 +26,8 @@ export default defineNuxtPlugin((nuxtApp) => {
    * Bu 1–2sn sonra light surface’i yeniden basıp “aşırı parlak katman” flaşı yapıyordu.
    * İlk tema: app.vue `<v-app :theme="theme">` + FOUC --app-bg.
    */
-  nuxtApp.hook("app:mounted", () => {
+  // app:mounted erken: layout/sayfa o an hâlâ hydrate oluyor, tema değişirse eski temada kalıyorlardı
+  nuxtApp.hooks.hookOnce("app:suspense:resolve", () => {
     initTheme();
     initLocale();
     _store.setResolvedTheme(theme.value);

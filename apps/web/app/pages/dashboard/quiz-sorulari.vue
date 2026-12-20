@@ -760,7 +760,7 @@ onMounted(async () => {
   gap: 0.75rem;
   padding: 0.45rem 0.6rem;
   border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.035);
+  background: rgb(var(--ink) / 0.035);
 }
 .qa__play img,
 .qa__play-img {
@@ -773,7 +773,7 @@ onMounted(async () => {
 .qa__play-img {
   display: grid;
   place-items: center;
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 .qa__play .qa__pts strong {
   font-size: 1.05rem;
@@ -882,21 +882,21 @@ onMounted(async () => {
   gap: 0.3rem;
 }
 .qa .qa__ok {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 .qa__jobbar {
   display: block;
   height: 5px;
   margin-top: 0.45rem;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 .qa__jobbar span {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #a78bfa, #34d399);
+  background: linear-gradient(90deg, #a78bfa, color-mix(in srgb, #34d399 var(--gk), var(--gb)));
   transition: width 1s linear;
 }
 .qa__jobacts {
@@ -945,7 +945,7 @@ onMounted(async () => {
   vertical-align: 1px;
 }
 .qa .qa__err {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
 }
 .qa__acts {
   display: flex;
@@ -1012,7 +1012,7 @@ onMounted(async () => {
   aspect-ratio: 2 / 3;
   border-radius: 0.7rem;
   object-fit: cover;
-  background: #1a2338;
+  background: color-mix(in srgb, #1a2338 var(--dk), #fff);
   outline: 3px solid transparent;
   outline-offset: -3px;
 }
@@ -1032,8 +1032,8 @@ onMounted(async () => {
   top: 0.5rem;
   right: 0.5rem;
   border-radius: 50%;
-  background: #140c2e;
-  color: #c4b5fd;
+  background: color-mix(in srgb, #140c2e var(--dk), #fff);
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 /* Seçilenler altta sabit durur; panel zemini iki temada da gelir */
 .qa__tray {
@@ -1100,7 +1100,7 @@ onMounted(async () => {
 .qa__tab[aria-pressed="true"] {
   border-color: #a78bfa;
   background: rgb(167 139 250 / 0.16);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 /* Üst satır sayfa sekmesi (altı çizili), alt satır içerik türü (birleşik düğme) */
 .qa__nav { gap: 0 0.4rem; border-bottom: 1px solid var(--panel-border, rgb(255 255 255 / 0.14)); }
@@ -1109,7 +1109,7 @@ onMounted(async () => {
 .qa__kinds { display: inline-flex; gap: 0.25rem; padding: 0.3rem; border: 1px solid var(--panel-border, rgb(255 255 255 / 0.14)); border-radius: 1rem; background: var(--panel-card); }
 .qa__kinds .qa__tab { border: 0; border-radius: 0.75rem; }
 .qa__wait { min-width: 1.35rem; padding: 0.1rem 0.4rem; border-radius: 99px; background: #fbbf24; color: #1c1300; font-size: 0.72rem; font-weight: 800; line-height: 1.3; text-align: center; }
-.qa__kinds .qa__tab[aria-pressed="true"], :global(.panel-shell[data-theme="light"] .qa .qa__kinds .qa__tab[aria-pressed="true"]) { background: #34d399; color: #04150e; }
+.qa__kinds .qa__tab[aria-pressed="true"], :global(.panel-shell[data-theme="light"] .qa .qa__kinds .qa__tab[aria-pressed="true"]) { background: #60a5fa; color: #04150e; }
 .qa__kinds .qa__tab[aria-pressed="false"]:hover { background: rgb(148 163 184 / 0.14); }
 @media (max-width: 600px) { .qa__nav { flex-wrap: nowrap; justify-content: space-between; gap: 0; } .qa__nav .qa__tab { padding: 0 0.35rem; font-size: 0.82rem; } .qa__nav .qa__tab .v-icon { display: none; } .qa__kinds { display: flex; flex-wrap: nowrap; } .qa__kinds .qa__tab { flex: 1; min-width: 0; gap: 0.3rem; padding: 0 0.3rem; font-size: 0.85rem; } .qa__kinds .qa__tab .v-icon { display: none; } }
 .qa__btn[data-tone] {
@@ -1121,7 +1121,7 @@ onMounted(async () => {
 .qa__btn[data-tone]:not(:disabled):hover {
   background: rgb(var(--t) / 0.2);
 }
-[data-tone="green"] { --t: 52 211 153; }
+[data-tone="green"] { --t: var(--brand-52); }
 [data-tone="blue"] { --t: 96 165 250; }
 [data-tone="violet"] { --t: 167 139 250; }
 [data-tone="amber"] { --t: 251 191 36; }
@@ -1146,7 +1146,7 @@ onMounted(async () => {
   min-width: 1.4rem;
   padding: 0 0.4rem;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   font-size: 0.75rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
@@ -1190,7 +1190,7 @@ onMounted(async () => {
   padding: 1rem 1.1rem;
   border-radius: 1rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
-  background: rgb(255 255 255 / 0.02);
+  background: rgb(var(--ink) / 0.02);
 }
 .qa__qhead {
   display: flex;
@@ -1208,7 +1208,7 @@ onMounted(async () => {
   height: 1.7rem;
   border-radius: 999px;
   background: rgb(167 139 250 / 0.16);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   font-size: 0.8rem;
   font-weight: 800;
 }
@@ -1246,7 +1246,7 @@ onMounted(async () => {
   width: 1.6rem;
   height: 1.6rem;
   border-radius: 0.45rem;
-  background: rgb(255 255 255 / 0.07);
+  background: rgb(var(--ink) / 0.07);
   font-size: 0.78rem;
 }
 .qa__opts .qa__right {
@@ -1259,7 +1259,7 @@ onMounted(async () => {
   color: #052e1c;
 }
 .qa__opts .qa__right .v-icon {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 .qa__quote {
   margin: 0.8rem 0 0;
@@ -1288,7 +1288,7 @@ onMounted(async () => {
   align-items: center;
   gap: 0.25rem;
   font-size: 0.8rem;
-  color: #a78bfa;
+  color: color-mix(in oklab, #a78bfa var(--ck), #6845b5);
 }
 .qa__foot {
   display: flex;

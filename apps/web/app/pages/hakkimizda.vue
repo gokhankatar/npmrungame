@@ -232,9 +232,9 @@ const features = [
 
 <style scoped>
 .about {
-  --ink: #e8eef7;
-  --muted: rgba(232, 238, 247, 0.68);
-  --accent: #34d399;
+  --ink: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --muted: rgb(var(--ink) / 0.68);
+  --accent: color-mix(in srgb, #34d399 var(--gk), var(--gb));
   position: relative;
   min-height: 100vh;
   color: var(--ink);
@@ -260,8 +260,8 @@ const features = [
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgb(7 11 20 / 0.78) 0%, rgb(7 11 20 / 0.9) 50%, #070b14 100%),
-    radial-gradient(ellipse 70% 45% at 15% 0%, rgb(16 185 129 / 0.22), transparent 55%);
+    linear-gradient(180deg, color-mix(in srgb, rgb(7 11 20 / 0.78) var(--dk), rgb(245 247 250 / 0.88)) 0%, color-mix(in srgb, rgb(7 11 20 / 0.9) var(--dk), rgb(245 247 250 / 1)) 50%, color-mix(in srgb, #070b14 var(--dk), rgb(245 247 250 / 1)) 100%),
+    radial-gradient(ellipse 70% 45% at 15% 0%, color-mix(in srgb, rgb(16 185 129 / 0.22) var(--gk), rgb(37 99 235 / 0.22)), transparent 55%);
 }
 
 .about__nav,
@@ -284,7 +284,7 @@ const features = [
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   text-decoration: none;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -295,7 +295,7 @@ const features = [
   height: 2.35rem;
   border-radius: 0.65rem;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
 }
 
 .about__menu-btn {
@@ -306,9 +306,9 @@ const features = [
   height: 2.5rem;
   margin-left: auto;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 12, 20, 0.72);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   cursor: pointer;
   position: relative;
   z-index: 60;
@@ -329,7 +329,7 @@ const features = [
 }
 
 .about__nav-links a:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .about__nav-sheet {
@@ -360,7 +360,7 @@ const features = [
     min-height: 100dvh;
     z-index: 50;
     padding: 1.15rem 1.25rem 2rem;
-    background: #070b14;
+    background: color-mix(in srgb, #070b14 var(--dk), #fff);
     box-sizing: border-box;
   }
 
@@ -384,12 +384,12 @@ const features = [
     align-items: center;
     padding: 1rem 1rem;
     border-radius: 0.9rem;
-    color: #e8eef7;
+    color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
     text-decoration: none;
     font-size: 1.15rem;
     font-weight: 750;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgb(var(--ink) / 0.08);
+    background: rgb(var(--ink) / 0.03);
   }
 
   .about__nav-sheet__links .about__cta-sm {
@@ -397,17 +397,17 @@ const features = [
     margin-top: 0.75rem;
     min-height: 3rem;
     border-radius: 0.9rem;
-    color: #04150e !important;
+    color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
     background: linear-gradient(
       135deg,
-      #6ee7b7 0%,
-      #34d399 45%,
-      #10b981 100%
+      color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%,
+      color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%,
+      color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%
     ) !important;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid rgb(var(--ink) / 0.22);
     box-shadow:
-      0 0 0 1px rgba(52, 211, 153, 0.25),
-      0 8px 20px rgba(16, 185, 129, 0.28);
+      0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
+      0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   }
 
   .about__nav-sheet__links .about__cta-sm :deep(.v-icon) {
@@ -429,12 +429,12 @@ const features = [
   border-radius: 999px;
   font-weight: 800 !important;
   letter-spacing: -0.02em;
-  color: #04150e !important;
-  background: linear-gradient(135deg, #6ee7b7 0%, #34d399 45%, #10b981 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%, color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%);
+  border: 1px solid rgb(var(--ink) / 0.22);
   box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.25),
-    0 8px 20px rgba(16, 185, 129, 0.28);
+    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
+    0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   transition:
     transform 0.15s ease,
     filter 0.15s ease,
@@ -489,7 +489,7 @@ const features = [
   font-weight: 900;
   letter-spacing: -0.045em;
   line-height: 1.05;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .about__lead {
@@ -519,11 +519,11 @@ const features = [
   border-radius: 999px;
   text-decoration: none;
   font-weight: 800;
-  color: #04150e;
-  background: linear-gradient(135deg, #6ee7b7 0%, #34d399 42%, #059669 100%);
+  color: color-mix(in srgb, #04150e var(--gk), #fff);
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 42%, color-mix(in srgb, #059669 var(--gk), var(--gb)) 100%);
   box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.35),
-    0 14px 36px rgba(16, 185, 129, 0.35);
+    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35)),
+    0 14px 36px color-mix(in srgb, rgba(16, 185, 129, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   transition:
     transform 0.2s ease,
     filter 0.2s ease;
@@ -562,15 +562,15 @@ const features = [
   border-radius: 999px;
   text-decoration: none;
   font-weight: 700;
-  color: #fff;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.05);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  border: 1px solid rgb(var(--ink) / 0.2);
+  background: rgb(var(--ink) / 0.05);
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
 .about__btn-ghost:hover {
-  border-color: rgba(255, 255, 255, 0.4);
-  background: rgba(255, 255, 255, 0.08);
+  border-color: rgb(var(--ink) / 0.4);
+  background: rgb(var(--ink) / 0.08);
 }
 
 .about__portrait {
@@ -585,10 +585,10 @@ const features = [
   aspect-ratio: 1;
   object-fit: cover;
   border-radius: 1.4rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
   box-shadow:
-    0 24px 60px rgba(0, 0, 0, 0.45),
-    0 0 0 1px rgba(52, 211, 153, 0.12);
+    0 24px 60px rgb(0 0 0 / calc(0.45 * var(--sh))),
+    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .about__portrait-meta {
@@ -601,9 +601,9 @@ const features = [
   gap: 0.1rem;
   padding: 0.7rem 0.85rem;
   border-radius: 0.85rem;
-  background: rgba(7, 11, 20, 0.72);
+  background: color-mix(in srgb, rgba(7, 11, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
   backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
 }
 
 .about__portrait-meta strong {
@@ -651,16 +651,16 @@ const features = [
 .about__feat {
   padding: 1.15rem 1.2rem;
   border-radius: 1rem;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.04);
+  border: 1px solid rgb(var(--ink) / 0.08);
   transition:
     border-color 0.15s ease,
     background 0.15s ease;
 }
 
 .about__feat:hover {
-  background: rgba(52, 211, 153, 0.07);
-  border-color: rgba(52, 211, 153, 0.32);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.07) var(--gk), rgb(37 99 235 / 0.07));
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.32) var(--gk), rgb(37 99 235 / 0.32));
 }
 
 .about__feat-ico {
@@ -670,7 +670,7 @@ const features = [
   width: 2.4rem;
   height: 2.4rem;
   border-radius: 0.7rem;
-  background: rgba(52, 211, 153, 0.12);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.12) var(--gk), rgb(37 99 235 / 0.12));
   color: var(--accent);
   margin-bottom: 0.7rem;
 }
@@ -692,14 +692,14 @@ const features = [
   list-style: none;
   margin: 1.1rem 0 0;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   border-radius: 1rem;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .about__sitelinks li + li {
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .about__sitelinks a {
@@ -712,12 +712,12 @@ const features = [
 }
 
 .about__sitelinks a:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 
 .about__sl-name {
   font-weight: 750;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .about__sl-desc {

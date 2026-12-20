@@ -3,7 +3,7 @@
 .recommend-page {
   position: relative;
   min-height: 100vh;
-  background: #08080c;
+  background: color-mix(in srgb, #08080c var(--dk), #fff);
   overflow-x: hidden;
 }
 
@@ -19,7 +19,7 @@
 
 .recommend-hero--loading {
   align-items: stretch;
-  background: #0c0c12;
+  background: color-mix(in srgb, #0c0c12 var(--dk), #fff);
 }
 
 .recommend-hero__loader {
@@ -40,8 +40,8 @@
   background: linear-gradient(
     135deg,
     rgb(33, 20, 105) 0%,
-    rgb(18, 12, 36) 45%,
-    rgb(8, 8, 12) 100%
+    color-mix(in srgb, rgb(18, 12, 36) var(--dk), #fff) 45%,
+    color-mix(in srgb, rgb(8, 8, 12) var(--dk), #fff) 100%
   );
 }
 
@@ -111,7 +111,7 @@
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: rgba(206, 147, 216, 0.85);
+  color: color-mix(in oklab, rgba(206, 147, 216, 0.85) var(--tk), rgb(11 18 32 / 1));
 }
 
 .recommend-hero__body {
@@ -165,14 +165,14 @@
   font-size: clamp(1.85rem, 6vw, 3.35rem);
   font-weight: 800;
   line-height: 1.05;
-  color: #fff;
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.85);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  text-shadow: 0 2px 28px rgb(0 0 0 / calc(0.85 * var(--sh)));
 }
 
 .recommend-hero__lead {
   margin: 0.75rem 0 0;
   font-size: clamp(0.88rem, 2vw, 1.05rem);
-  color: rgba(255, 255, 255, 0.62);
+  color: rgb(var(--ink) / calc(0.62 + var(--ia)));
   line-height: 1.55;
   max-width: 32rem;
 }
@@ -181,7 +181,7 @@
   margin: 0.85rem 0 0;
   font-size: clamp(0.82rem, 2vw, 0.95rem);
   font-style: italic;
-  color: rgba(255, 255, 255, 0.72);
+  color: rgb(var(--ink) / calc(0.72 + var(--ia)));
   line-height: 1.5;
   max-width: 36rem;
   display: -webkit-box;
@@ -206,7 +206,7 @@
 
 .recommend-hero__date {
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
 }
 
 .recommend-hero__actions {
@@ -228,13 +228,13 @@
 
 .recommend-hero__actions :deep(.recommend-hero__btn--primary) {
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.2) inset,
+    0 1px 0 rgb(var(--ink) / 0.2) inset,
     0 8px 28px rgba(94, 53, 177, 0.55) !important;
 }
 
 .recommend-hero__actions :deep(.recommend-hero__btn--secondary) {
   border-width: 2px !important;
-  background: rgba(0, 0, 0, 0.35) !important;
+  background: rgb(var(--shade) / calc(0.35 * var(--sh))) !important;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -266,7 +266,7 @@
 .recommend-pill {
   padding: 0.55rem 0.9rem;
   border-radius: 12px;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--ink) / 0.05);
   border: 1px solid rgba(179, 136, 255, 0.18);
 }
 
@@ -274,7 +274,7 @@
   display: block;
   font-size: 1.15rem;
   font-weight: 800;
-  color: #b39ddb;
+  color: color-mix(in oklab, #b39ddb var(--ck), #6a5192);
   line-height: 1;
 }
 
@@ -282,7 +282,7 @@
   display: block;
   margin-top: 0.2rem;
   font-size: 0.62rem;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgb(var(--ink) / calc(0.42 + var(--ia)));
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
@@ -300,13 +300,13 @@
   margin: 0;
   font-size: clamp(1.05rem, 2.5vw, 1.35rem);
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.95);
+  color: rgb(var(--ink) / calc(0.95 + var(--ia)));
 }
 
 .recommend-catalog__count {
   margin-top: 0.25rem;
   font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgb(var(--ink) / calc(0.42 + var(--ia)));
 }
 
 .recommend-catalog__track {
@@ -363,7 +363,7 @@
   border-radius: 10px;
   overflow: hidden;
   background: rgba(0, 0, 0, 0.5);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 8px 24px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .recommend-poster__img {
@@ -417,7 +417,7 @@
   margin: 0.5rem 0 0;
   font-size: 0.82rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.92);
+  color: rgb(var(--ink) / calc(0.92 + var(--ia)));
   line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -428,22 +428,22 @@
 .recommend-poster__who {
   margin-top: 0.2rem;
   font-size: 0.68rem;
-  color: rgba(179, 136, 255, 0.75);
+  color: color-mix(in oklab, rgba(179, 136, 255, 0.75) var(--tk), rgb(11 18 32 / 0.95));
 }
 
 /* —— How it works —— */
 .recommend-how {
   padding: 1.35rem 1.2rem;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .recommend-how__title {
   margin: 0 0 1rem;
   font-size: 1rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgb(var(--ink) / calc(0.88 + var(--ia)));
 }
 
 .recommend-how__steps {
@@ -460,7 +460,7 @@
   align-items: flex-start;
   gap: 0.75rem;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
   line-height: 1.45;
 }
 
@@ -474,7 +474,7 @@
   border-radius: 50%;
   font-size: 0.75rem;
   font-weight: 800;
-  color: #e1bee7;
+  color: color-mix(in oklab, #e1bee7 var(--ck), #7a4c82);
   background: rgba(94, 53, 177, 0.35);
   border: 1px solid rgba(179, 136, 255, 0.35);
 }
@@ -495,7 +495,7 @@
 }
 
 .recommend-dialog-card {
-  background: linear-gradient(165deg, rgba(30, 22, 48, 0.98) 0%, rgba(8, 8, 12, 0.98) 100%);
+  background: linear-gradient(165deg, color-mix(in srgb, rgba(30, 22, 48, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 0%, color-mix(in srgb, rgba(8, 8, 12, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 100%);
   border: 1px solid rgba(179, 136, 255, 0.25);
 }
 
@@ -505,20 +505,20 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 1.35rem clamp(1.25rem, 5vw, 2rem) 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  border-bottom: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .recommend-dialog-title {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .recommend-dialog-sub {
   margin: 0.35rem 0 0;
   font-size: 0.8rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
 }
 
 .recommend-dialog-body {
@@ -531,7 +531,7 @@
 
 .recommend-dialog-body :deep(.v-field) {
   border-radius: 14px !important;
-  background: rgba(0, 0, 0, 0.35) !important;
+  background: rgb(var(--shade) / calc(0.35 * var(--sh))) !important;
 }
 
 .recommend-dialog-body :deep(.v-field__outline) {
@@ -539,13 +539,13 @@
 }
 
 .recommend-dialog-body :deep(.v-field--focused .v-field__outline) {
-  color: #b39ddb;
+  color: color-mix(in oklab, #b39ddb var(--ck), #6a5192);
 }
 
 .recommend-search-block {
   padding: 1rem;
   border-radius: 16px;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
   border: 1px solid rgba(179, 136, 255, 0.15);
 }
 
@@ -563,8 +563,8 @@
   padding: 0.55rem 0.65rem;
   margin-bottom: 0.4rem;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
   cursor: pointer;
   text-align: left;
   transition:
@@ -600,7 +600,7 @@
   flex-wrap: wrap;
   gap: 0.5rem;
   padding: 1rem clamp(1.25rem, 5vw, 2rem) 1.35rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .recommend-dialog-actions .v-btn {
@@ -612,7 +612,7 @@
   position: relative;
   padding: 2rem 1.5rem;
   text-align: center;
-  background: rgba(12, 12, 18, 0.95);
+  background: color-mix(in srgb, rgba(12, 12, 18, 0.95) var(--dk), rgb(255 255 255 / 0.95));
   border: 1px solid rgba(179, 136, 255, 0.2);
   border-radius: 16px;
 }

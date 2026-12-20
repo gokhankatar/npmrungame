@@ -292,12 +292,12 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   gap: clamp(1rem, 3vw, 2.2rem);
   padding: clamp(1.1rem, 3vw, 1.8rem);
   border-radius: 1.5rem;
-  border: 1px solid rgb(110 231 183 / 0.2);
+  border: 1px solid color-mix(in srgb, rgb(110 231 183 / 0.2) var(--gk), rgb(37 99 235 / 0.2));
   background:
-    radial-gradient(70% 120% at 0% 0%, rgb(52 211 153 / 0.16), transparent 60%),
+    radial-gradient(70% 120% at 0% 0%, color-mix(in srgb, rgb(52 211 153 / 0.16) var(--gk), rgb(37 99 235 / 0.16)), transparent 60%),
     radial-gradient(60% 100% at 100% 100%, rgb(167 139 250 / 0.14), transparent 60%),
-    linear-gradient(135deg, #0e1726, #0a0f1a);
-  box-shadow: 0 20px 50px rgb(0 0 0 / 0.35), inset 0 1px 0 rgb(255 255 255 / 0.05);
+    linear-gradient(135deg, color-mix(in srgb, #0e1726 var(--dk), #fff), color-mix(in srgb, #0a0f1a var(--dk), #fff));
+  box-shadow: 0 20px 50px rgb(0 0 0 / calc(0.35 * var(--sh))), inset 0 1px 0 rgb(var(--ink) / 0.05);
   overflow: hidden;
 }
 
@@ -316,7 +316,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 
 .rz__ring-bg {
   fill: none;
-  stroke: rgb(255 255 255 / 0.08);
+  stroke: rgb(var(--ink) / calc(0.08 + var(--ia)));
   stroke-width: 10;
 }
 
@@ -341,14 +341,14 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   font-size: 0.62rem;
   font-weight: 900;
   letter-spacing: 0.14em;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .rz__ring-in strong {
   font-size: clamp(2.2rem, 5vw, 2.9rem);
   font-weight: 950;
   line-height: 1;
-  background: linear-gradient(135deg, #6ee7b7, #38bdf8, #a78bfa);
+  background: linear-gradient(135deg, color-mix(in oklab, #6ee7b7 var(--gk), var(--gt)), color-mix(in oklab, #38bdf8 var(--ck), #03698f), color-mix(in oklab, #a78bfa var(--ck), #6845b5));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -368,14 +368,14 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   font-weight: 900;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 
 .rz__title {
   margin: 0.15rem 0 0.7rem;
   font-size: clamp(1.6rem, 4vw, 2.3rem);
   font-weight: 950;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
 }
 
 .rz__xp {
@@ -388,7 +388,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 .rz__xp-bar {
   height: 10px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -404,7 +404,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 .rz__xp small {
   font-size: 0.75rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .rz__stats {
@@ -416,8 +416,8 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   width: min(300px, 34%);
   padding: 0.9rem 1rem;
   border-radius: 1.1rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  background: rgb(6 10 18 / 0.55);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: color-mix(in srgb, rgb(6 10 18 / 0.55) var(--dk), rgb(255 255 255 / 0.55));
   backdrop-filter: blur(10px);
 }
 
@@ -425,8 +425,8 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
-  --sc1: #34d399;
-  --sc2: #6ee7b7;
+  --sc1: color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  --sc2: color-mix(in srgb, #6ee7b7 var(--gk), var(--gb));
 }
 
 .rz__stat[data-k="tiers"] { --sc1: #0ea5e9; --sc2: #7dd3fc; }
@@ -439,7 +439,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 }
 
 .rz__stat-ico {
-  color: var(--sc2);
+  color: color-mix(in oklab, var(--sc2) var(--tk), #0b1220);
 }
 
 .rz__stat-top small {
@@ -447,26 +447,26 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .rz__stat-top strong {
   margin-left: auto;
   font-size: 0.95rem;
   font-weight: 900;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
 }
 
 .rz__stat-top em {
   font-style: normal;
   font-size: 0.75rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .rz__stat-bar {
   height: 6px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.07);
+  background: rgb(var(--ink) / 0.07);
   overflow: hidden;
 }
 
@@ -485,7 +485,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   gap: 0.3rem;
   margin: 0.1rem 0 0;
   font-size: 0.74rem;
-  color: #f0abfc;
+  color: color-mix(in oklab, #f0abfc var(--ck), #863c93);
 }
 
 .rz__rare b {
@@ -512,9 +512,9 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   gap: 0.35rem;
   padding: 0.4rem 0.95rem 0.4rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(255 255 255 / 0.03);
-  color: #cbd5e1;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.03);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.8rem;
   font-weight: 800;
   cursor: pointer;
@@ -522,9 +522,9 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 }
 
 .rz__chip--on {
-  border-color: rgb(110 231 183 / 0.5);
-  background: rgb(52 211 153 / 0.14);
-  color: #6ee7b7;
+  border-color: color-mix(in srgb, rgb(110 231 183 / 0.5) var(--gk), rgb(37 99 235 / 0.5));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 
 .rz__note {
@@ -533,7 +533,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   gap: 0.3rem;
   margin: 0;
   font-size: 0.74rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .rz__sec {
@@ -549,7 +549,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   font-weight: 900;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .rz__grid {
@@ -562,14 +562,14 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   display: block;
   height: 300px;
   border-radius: 1.25rem;
-  background: linear-gradient(100deg, rgb(255 255 255 / 0.04) 30%, rgb(255 255 255 / 0.09) 50%, rgb(255 255 255 / 0.04) 70%);
+  background: linear-gradient(100deg, rgb(var(--ink) / 0.04) 30%, rgb(var(--ink) / 0.09) 50%, rgb(var(--ink) / 0.04) 70%);
   background-size: 200% 100%;
   animation: rz-sk 1.3s linear infinite;
 }
 
 .rz__empty {
   margin-top: 1.5rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 @keyframes rz-sk {

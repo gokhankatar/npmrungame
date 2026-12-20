@@ -298,7 +298,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   height: 0.94rem;
   flex-shrink: 0;
   border-radius: 3px;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.2);
+  box-shadow: 0 0 0 1px rgb(var(--ink) / 0.2);
 }
 
 .prefs-dd[data-theme="light"] .prefs-flag,
@@ -331,8 +331,8 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   gap: 0.4rem;
   padding: 0.3rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(15 23 42 / 0.65);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgb(15 23 42 / 0.65) var(--dk), rgb(255 255 255 / 0.65));
 }
 
 .prefs-inline[data-theme="light"] {
@@ -348,11 +348,11 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   min-width: 0;
   padding: 0.15rem;
   border-radius: 0.5rem;
-  background: #1e293b;
+  background: color-mix(in srgb, #1e293b var(--dk), #fff);
 }
 
 .prefs-inline[data-theme="light"] .prefs-inline__seg {
-  background: #c2cad6;
+  background: #f1f4f8;
 }
 
 .prefs-inline__divider {
@@ -375,7 +375,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   border: none;
   border-radius: 0.4rem;
   background: transparent;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font: inherit;
   font-size: 0.75rem;
   font-weight: 700;
@@ -397,7 +397,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 
 .prefs-inline__btn:hover,
 .prefs-inline__icon:hover {
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 
 .prefs-inline[data-theme="light"] .prefs-inline__btn,
@@ -419,8 +419,8 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 
 .prefs-inline[data-theme="light"] .prefs-inline__btn--on,
 .prefs-inline[data-theme="light"] .prefs-inline__icon--on {
-  background: #ced5e0;
-  color: #047857;
+  background: #ffffff;
+  color: #2563eb;
   box-shadow: 0 1px 3px rgb(15 23 42 / 0.1);
 }
 
@@ -445,9 +445,9 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   min-width: 2.05rem;
   padding: 0 0.45rem;
   border-radius: 0.55rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(15 23 42 / 0.55);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: color-mix(in srgb, rgb(15 23 42 / 0.55) var(--dk), rgb(255 255 255 / 0.55));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.8rem;
   font-weight: 600;
@@ -472,9 +472,9 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 }
 
 .prefs-dd__trigger:hover {
-  border-color: rgb(105 240 174 / 0.4);
-  background: rgb(30 41 59 / 0.85);
-  color: #69f0ae;
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  background: color-mix(in srgb, rgb(30 41 59 / 0.85) var(--dk), rgb(255 255 255 / 0.85));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .prefs-dd[data-theme="light"] .prefs-dd__trigger {
@@ -484,8 +484,8 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 }
 
 .prefs-dd[data-theme="light"] .prefs-dd__trigger:hover {
-  border-color: rgb(16 185 129 / 0.45);
-  color: #047857;
+  border-color: rgb(37 99 235 / 0.45);
+  color: #2563eb;
 }
 
 .prefs-dd__label {
@@ -507,9 +507,9 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   padding: 0.35rem;
   overflow: hidden;
   border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: #0c1220;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.45);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, #0c1220 var(--dk), #fff);
+  box-shadow: 0 18px 48px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .prefs-dd__menu--theme {
@@ -518,7 +518,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 
 .prefs-dd[data-theme="light"] .prefs-dd__menu {
   border-color: rgb(15 23 42 / 0.1);
-  background: #ced5e0;
+  background: #ffffff;
   box-shadow: 0 16px 40px rgb(15 23 42 / 0.14);
 }
 
@@ -531,7 +531,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   border: none;
   border-radius: 0.55rem;
   background: transparent;
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.875rem;
   text-align: left;
@@ -540,7 +540,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 }
 
 .prefs-dd__item:hover {
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 
 .prefs-dd[data-theme="light"] .prefs-dd__item {
@@ -548,24 +548,24 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
 }
 
 .prefs-dd[data-theme="light"] .prefs-dd__item:hover {
-  background: #c2cad6;
+  background: #f1f4f8;
 }
 
 .prefs-dd__item--on {
   font-weight: 700;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .prefs-dd[data-theme="light"] .prefs-dd__item--on {
-  color: #047857;
+  color: #2563eb;
 }
 
 .prefs-skel--inline {
   height: 2.5rem;
   width: 12rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  background: rgb(255 255 255 / 0.05);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.05);
 }
 
 .prefs-skel--dd {
@@ -578,7 +578,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   height: 2.25rem;
   width: 5.5rem;
   border-radius: 0.55rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(0 0 0 / 0.2);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: rgb(var(--shade) / calc(0.2 * var(--sh)));
 }
 </style>

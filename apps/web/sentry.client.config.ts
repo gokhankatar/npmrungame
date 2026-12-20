@@ -9,8 +9,10 @@ Sentry.init({
 
   integrations: [
     Sentry.replayIntegration({
-      maskAllText: false,
-      blockAllMedia: false,
+      // Mesaj, e-posta, ad gibi bilgiler hata kaydına girmesin
+      maskAllText: true,
+      maskAllInputs: true,
+      blockAllMedia: true,
     }),
   ],
 

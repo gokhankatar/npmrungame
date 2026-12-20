@@ -49,14 +49,15 @@ const items = [
   position: relative;
   overflow: hidden;
   max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
+  width: calc(100% - 2.5rem);
   margin: 0 auto 3rem;
   padding: clamp(1.6rem, 4vw, 2.4rem) clamp(1rem, 3vw, 2rem) 1.1rem;
   border-radius: 1.25rem;
-  border: 1px solid rgb(52 211 153 / 0.28);
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
   background:
-    radial-gradient(ellipse 60% 90% at 50% 0%, rgb(16 185 129 / 0.22), transparent 70%),
-    linear-gradient(180deg, rgb(10 16 26 / 0.92), rgb(7 11 20 / 0.96));
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.4);
+    radial-gradient(ellipse 60% 90% at 50% 0%, color-mix(in srgb, rgb(16 185 129 / 0.22) var(--gk), rgb(37 99 235 / 0.1)), transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, rgb(10 16 26 / 0.92) var(--dk), #fff), color-mix(in srgb, rgb(7 11 20 / 0.96) var(--dk), #fff));
+  box-shadow: 0 24px 60px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .ban__stripes {
@@ -67,17 +68,17 @@ const items = [
     linear-gradient(
       115deg,
       transparent 0 8%,
-      rgb(52 211 153 / 0.5) 8% 8.4%,
+      color-mix(in srgb, rgb(52 211 153 / 0.5) var(--gk), rgb(37 99 235 / 0.5)) 8% 8.4%,
       transparent 8.4% 10%,
-      rgb(52 211 153 / 0.25) 10% 10.3%,
+      color-mix(in srgb, rgb(52 211 153 / 0.25) var(--gk), rgb(37 99 235 / 0.25)) 10% 10.3%,
       transparent 10.3%
     ),
     linear-gradient(
       -115deg,
       transparent 0 8%,
-      rgb(52 211 153 / 0.5) 8% 8.4%,
+      color-mix(in srgb, rgb(52 211 153 / 0.5) var(--gk), rgb(37 99 235 / 0.5)) 8% 8.4%,
       transparent 8.4% 10%,
-      rgb(52 211 153 / 0.25) 10% 10.3%,
+      color-mix(in srgb, rgb(52 211 153 / 0.25) var(--gk), rgb(37 99 235 / 0.25)) 10% 10.3%,
       transparent 10.3%
     );
   mask-image: linear-gradient(180deg, #000, transparent 85%);
@@ -91,7 +92,7 @@ const items = [
   height: 22rem;
   translate: -50% -50%;
   border-radius: 50%;
-  background: radial-gradient(circle, rgb(52 211 153 / 0.2), transparent 65%);
+  background: radial-gradient(circle, color-mix(in srgb, rgb(52 211 153 / 0.2) var(--gk), rgb(37 99 235 / 0.2)), transparent 65%);
   animation: ban-pulse 4s ease-in-out infinite;
   pointer-events: none;
 }
@@ -118,7 +119,7 @@ const items = [
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgb(232 238 247 / 0.6);
+  color: color-mix(in oklab, rgb(232 238 247 / 0.6) var(--tn), rgb(11 18 32 / 0.8));
 }
 
 .ban__bar {
@@ -130,7 +131,7 @@ const items = [
   gap: 0.75rem 1.25rem;
   margin-top: 1.6rem;
   padding-top: 0.9rem;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .ban__items {
@@ -148,11 +149,11 @@ const items = [
   gap: 0.4rem;
   font-size: 0.85rem;
   font-weight: 700;
-  color: rgb(232 238 247 / 0.9);
+  color: color-mix(in oklab, rgb(232 238 247 / 0.9) var(--tn), rgb(11 18 32 / 1));
 }
 
 .ban__items .v-icon {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--gk), var(--gt));
 }
 
 .ban__cta {
@@ -161,9 +162,9 @@ const items = [
   gap: 0.45rem;
   padding: 0.5rem 1rem;
   border-radius: 0.8rem;
-  border: 1px solid rgb(52 211 153 / 0.55);
-  background: rgb(52 211 153 / 0.1);
-  color: #d1fae5;
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.55) var(--gk), rgb(37 99 235 / 0.55));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #d1fae5 var(--gk), var(--gt));
   font-size: 0.85rem;
   font-weight: 800;
   text-decoration: none;
@@ -173,7 +174,7 @@ const items = [
 }
 
 .ban__cta:hover {
-  background: rgb(52 211 153 / 0.22);
+  background: color-mix(in srgb, rgb(52 211 153 / 0.22) var(--gk), rgb(37 99 235 / 0.22));
   transform: translateY(-1px);
 }
 

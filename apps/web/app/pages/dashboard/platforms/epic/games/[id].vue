@@ -291,7 +291,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   align-items: center;
   gap: 0.15rem;
   margin-bottom: 0.75rem;
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
@@ -327,7 +327,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   border-radius: 999px;
   border: 1px solid rgb(38 187 255 / 0.4);
   background: rgb(38 187 255 / 0.14);
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   font-size: 0.74rem;
   font-weight: 750;
 }
@@ -343,17 +343,17 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   margin-bottom: 0.3rem;
   font-size: 0.78rem;
   font-weight: 750;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 .eg-prog__row strong {
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   font-weight: 900;
 }
 .eg-prog__bar {
   height: 0.5rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(var(--ink) / 0.1);
 }
 .eg-prog__bar > span {
   display: block;
@@ -375,8 +375,8 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   min-height: 1.85rem;
   padding: 0.28rem 0.7rem 0.28rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(8 12 22 / 0.55);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgb(8 12 22 / 0.55) var(--dk), rgb(255 255 255 / 0.55));
   font-size: 0.74rem;
   font-weight: 750;
 }
@@ -394,12 +394,12 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   font-weight: 700;
 }
 .eg-tchip--xp {
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   border-color: rgb(38 187 255 / 0.4);
   background: rgb(38 187 255 / 0.1);
 }
 .eg-tchip--ach {
-  color: #d6f2ff;
+  color: color-mix(in oklab, #d6f2ff var(--tn), #0f172a);
   border-color: rgb(127 214 255 / 0.28);
 }
 .eg-toolbar {
@@ -422,8 +422,8 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   border: 1px solid rgb(148 163 184 / 0.28);
   border-radius: 999px;
   padding: 0.4rem 0.85rem;
-  background: rgb(15 23 42 / 0.45);
-  color: #94a3b8;
+  background: color-mix(in srgb, rgb(15 23 42 / 0.45) var(--dk), rgb(255 255 255 / 0.45));
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font: inherit;
   font-size: 0.78rem;
   font-weight: 750;
@@ -434,7 +434,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   border-color: #0a9be0;
   background: linear-gradient(180deg, #26bbff 0%, #0378b8 100%);
   color: #fff;
-  box-shadow: 0 0 0 2px rgb(110 231 183 / 0.28), 0 6px 14px rgb(5 150 105 / 0.28);
+  box-shadow: 0 0 0 2px color-mix(in srgb, rgb(110 231 183 / 0.28) var(--gk), rgb(37 99 235 / 0.28)), 0 6px 14px color-mix(in srgb, rgb(5 150 105 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 .eg-search {
   display: inline-flex;
@@ -446,8 +446,8 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   padding: 0.35rem 0.75rem 0.35rem 0.65rem;
   border-radius: 999px;
   border: 1px solid rgb(38 187 255 / 0.35);
-  background: rgb(8 12 22 / 0.65);
-  color: #7fd6ff;
+  background: color-mix(in srgb, rgb(8 12 22 / 0.65) var(--dk), rgb(255 255 255 / 0.65));
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
 }
 .eg-search input {
   flex: 1;
@@ -455,17 +455,17 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   border: 0;
   outline: 0;
   background: transparent;
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
 }
 .eg-search input::placeholder {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 .eg-empty {
   margin: 0.5rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.9rem;
 }
 .eg-list {
@@ -493,16 +493,16 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   border-radius: 0.55rem;
   background: linear-gradient(
     105deg,
-    #121212 0%,
-    #16141c 55%,
-    #1a1524 100%
+    color-mix(in srgb, #121212 var(--dk), #fff) 0%,
+    color-mix(in srgb, #16141c var(--dk), #fff) 55%,
+    color-mix(in srgb, #1a1524 var(--dk), #fff) 100%
   );
   border: 1px solid rgba(167, 139, 250, 0.22);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.35 * var(--sh)));
   position: relative;
   overflow: hidden;
   isolation: isolate;
-  color: rgba(226, 232, 240, 0.88);
+  color: color-mix(in oklab, rgba(226, 232, 240, 0.88) var(--tn), rgb(11 18 32 / 1));
   animation: eg-rise 0.35s ease both;
   animation-delay: calc(var(--i, 0) * 0.018s);
 }
@@ -515,7 +515,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   right: -0.55rem;
   bottom: -1.05rem;
   z-index: 0;
-  color: #a78bfa;
+  color: color-mix(in oklab, #a78bfa var(--ck), #6845b5);
   opacity: 0.2;
   transform: rotate(-12deg);
   pointer-events: none;
@@ -537,7 +537,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   border-radius: 0.7rem;
   object-fit: cover;
   border: 1px solid rgba(167, 139, 250, 0.35);
-  background: #0a0a0a;
+  background: color-mix(in srgb, #0a0a0a var(--dk), #fff);
   display: block;
 }
 .eg-epic__glyph {
@@ -549,7 +549,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   color: #fff;
   background:
     radial-gradient(circle at 50% 30%, rgba(96, 165, 250, 0.55), transparent 55%),
-    radial-gradient(circle at 50% 70%, rgba(109, 40, 217, 0.35), #1a1a1a 70%);
+    radial-gradient(circle at 50% 70%, rgba(109, 40, 217, 0.35), color-mix(in srgb, #1a1a1a var(--dk), #fff) 70%);
   border: 1px solid rgba(167, 139, 250, 0.35);
 }
 .eg-epic__rate {
@@ -559,9 +559,9 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   transform: translateX(-50%);
   padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  background: rgba(12, 8, 20, 0.92);
+  background: color-mix(in srgb, rgba(12, 8, 20, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid rgba(167, 139, 250, 0.45);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   font-size: 0.6rem;
   font-weight: 850;
   white-space: nowrap;
@@ -578,13 +578,13 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
 }
 .eg-epic__line b {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .eg-epic__desc {
   margin: 0.15rem 0 0;
   font-size: 0.74rem;
   font-weight: 600;
-  color: rgba(203, 213, 225, 0.85);
+  color: color-mix(in oklab, rgba(203, 213, 225, 0.85) var(--tn), rgb(11 18 32 / 1));
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -595,7 +595,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   margin-top: 0.18rem;
   font-size: 0.66rem;
   font-weight: 700;
-  color: rgba(148, 163, 184, 0.85);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.85) var(--tk), rgb(11 18 32 / 1));
 }
 .eg-epic__xp {
   display: inline-flex;
@@ -604,7 +604,7 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   align-self: center;
   font-size: 0.92rem;
   font-weight: 850;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   white-space: nowrap;
 }
 @keyframes eg-rise {
@@ -626,14 +626,14 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
   background: color-mix(in srgb, #ff0033 10%, transparent);
-  color: #ff8a9b;
+  color: color-mix(in oklab, #ff8a9b var(--ck), #a82848);
   font-size: 0.7rem;
   font-weight: 750;
   text-decoration: none;
   line-height: 1.2;
 }
 .eg-ach__yt:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
 }
@@ -647,10 +647,10 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
 .eg-skel__lines i,
 .eg-skel__grid li {
   display: block;
-  background: linear-gradient(110deg, rgb(255 255 255 / 0.04) 20%, rgb(255 255 255 / 0.09) 45%, rgb(255 255 255 / 0.04) 70%);
+  background: linear-gradient(110deg, rgb(var(--ink) / 0.04) 20%, rgb(var(--ink) / 0.09) 45%, rgb(var(--ink) / 0.04) 70%);
   background-size: 220% 100%;
   animation: eg-shine 1.4s ease-in-out infinite;
-  border: 1px solid rgb(255 255 255 / 0.06);
+  border: 1px solid rgb(var(--ink) / 0.06);
 }
 .eg-skel__cover {
   width: 5rem;

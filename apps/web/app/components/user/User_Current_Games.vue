@@ -555,15 +555,15 @@ onMounted(() => {
   gap: 0.6rem 1rem;
   margin-top: 1.25rem;
   padding: 0.85rem 1rem;
-  border: 1px dashed rgb(255 255 255 / 0.12);
+  border: 1px dashed rgb(var(--ink) / 0.12);
   border-radius: 1rem;
-  background: rgb(255 255 255 / 0.02);
+  background: rgb(var(--ink) / 0.02);
 }
 .playing-help__text {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 .playing-help__btn {
@@ -571,16 +571,16 @@ onMounted(() => {
   align-items: center;
   gap: 0.35rem;
   padding: 0.45rem 0.9rem;
-  border: 1px solid rgb(105 240 174 / 0.35);
+  border: 1px solid color-mix(in srgb, rgb(105 240 174 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
   border-radius: 999px;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.82rem;
   font-weight: 700;
   text-decoration: none;
   transition: background 0.15s ease;
 }
 .playing-help__btn:hover {
-  background: rgb(105 240 174 / 0.1);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 .v-theme--light .playing-help {
   border-color: rgb(15 23 42 / 0.15);
@@ -601,7 +601,7 @@ onMounted(() => {
 .playing-wide-skel {
   height: 13rem;
   border-radius: 1rem;
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04));
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.04), rgb(var(--ink) / 0.09), rgb(var(--ink) / 0.04));
   background-size: 200% 100%;
   animation: playing-skel 1.2s linear infinite;
 }
@@ -614,19 +614,19 @@ onMounted(() => {
   border-radius: 1.15rem;
   background: linear-gradient(
     168deg,
-    rgba(36, 40, 48, 0.98) 0%,
-    rgba(20, 22, 28, 0.99) 45%,
-    rgba(12, 14, 18, 1) 100%
+    color-mix(in srgb, rgba(36, 40, 48, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 0%,
+    color-mix(in srgb, rgba(20, 22, 28, 0.99) var(--dk), rgb(255 255 255 / 0.99)) 45%,
+    color-mix(in srgb, rgba(12, 14, 18, 1) var(--dk), #fff) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
   box-shadow:
-    0 28px 72px rgba(0, 0, 0, 0.75),
-    0 0 0 1px rgba(255, 255, 255, 0.06) inset;
+    0 28px 72px rgb(0 0 0 / calc(0.75 * var(--sh))),
+    0 0 0 1px rgb(var(--ink) / 0.06) inset;
 }
 
 .panel-feedback-cover {
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   overflow: hidden;
 }
 
@@ -636,24 +636,24 @@ onMounted(() => {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .panel-feedback-eyebrow--warn {
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .panel-feedback-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.92);
+  color: rgb(var(--ink) / calc(0.92 + var(--ia)));
   line-height: 1.25;
 }
 
 .panel-feedback-body {
   font-size: 0.9rem;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgb(var(--ink) / calc(0.62 + var(--ia)));
 }
 
 .panel-toast {
@@ -668,15 +668,15 @@ onMounted(() => {
   border-radius: 1.4rem;
   background: linear-gradient(
     165deg,
-    rgb(28 36 44 / 0.98) 0%,
-    rgb(12 18 24 / 0.99) 48%,
-    rgb(8 12 16 / 1) 100%
+    color-mix(in srgb, rgb(28 36 44 / 0.98) var(--dk), rgb(255 255 255 / 0.98)) 0%,
+    color-mix(in srgb, rgb(12 18 24 / 0.99) var(--dk), rgb(255 255 255 / 0.99)) 48%,
+    color-mix(in srgb, rgb(8 12 16 / 1) var(--dk), #fff) 100%
   );
-  border: 1px solid rgb(105 240 174 / 0.28);
+  border: 1px solid color-mix(in srgb, rgb(105 240 174 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
   box-shadow:
-    0 32px 80px rgb(0 0 0 / 0.72),
-    0 0 0 1px rgb(255 255 255 / 0.05) inset,
-    0 0 48px rgb(105 240 174 / 0.12);
+    0 32px 80px rgb(0 0 0 / calc(0.72 * var(--sh))),
+    0 0 0 1px rgb(var(--ink) / 0.05) inset,
+    0 0 48px color-mix(in srgb, rgb(105 240 174 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .panel-toast__glow {
@@ -688,7 +688,7 @@ onMounted(() => {
   transform: translateX(-50%);
   background: radial-gradient(
     circle,
-    rgb(105 240 174 / 0.28) 0%,
+    color-mix(in srgb, rgb(105 240 174 / 0.28) var(--gk), rgb(37 99 235 / 0.28)) 0%,
     transparent 70%
   );
   pointer-events: none;
@@ -714,8 +714,8 @@ onMounted(() => {
   height: 100%;
   object-fit: cover;
   border-radius: 1.15rem;
-  border: 2px solid rgb(105 240 174 / 0.35);
-  box-shadow: 0 14px 28px rgb(0 0 0 / 0.45);
+  border: 2px solid color-mix(in srgb, rgb(105 240 174 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  box-shadow: 0 14px 28px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .panel-toast__check {
@@ -727,9 +727,9 @@ onMounted(() => {
   width: 3.1rem;
   height: 3.1rem;
   border-radius: 999px;
-  background: rgb(8 14 12 / 0.92);
-  border: 2px solid rgb(105 240 174 / 0.55);
-  box-shadow: 0 8px 18px rgb(0 0 0 / 0.4);
+  background: color-mix(in srgb, rgb(8 14 12 / 0.92) var(--dk), rgb(255 255 255 / 0.92));
+  border: 2px solid color-mix(in srgb, rgb(105 240 174 / 0.55) var(--gk), rgb(37 99 235 / 0.55));
+  box-shadow: 0 8px 18px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .panel-toast__anim {
@@ -746,7 +746,7 @@ onMounted(() => {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .panel-toast__title {
@@ -756,7 +756,7 @@ onMounted(() => {
   font-size: clamp(1.55rem, 3.5vw, 1.95rem);
   font-weight: 900;
   letter-spacing: -0.02em;
-  color: #e8fff0;
+  color: color-mix(in oklab, #e8fff0 var(--tn), #0f172a);
 }
 
 .panel-toast__game {
@@ -767,7 +767,7 @@ onMounted(() => {
   font-size: 1.05rem;
   font-weight: 750;
   line-height: 1.3;
-  color: #9ff5c0;
+  color: color-mix(in oklab, #9ff5c0 var(--ck), #007343);
 }
 
 .panel-toast__msg {
@@ -778,7 +778,7 @@ onMounted(() => {
   font-size: 0.9rem;
   font-weight: 550;
   line-height: 1.45;
-  color: rgb(226 232 240 / 0.72);
+  color: color-mix(in oklab, rgb(226 232 240 / 0.72) var(--tn), rgb(11 18 32 / 0.92));
 }
 
 .panel-toast__actions {

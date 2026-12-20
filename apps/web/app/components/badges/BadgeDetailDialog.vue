@@ -150,11 +150,11 @@ const tierLabel = (t: number) => {
   position: relative;
   padding: 1.4rem;
   border-radius: 1.4rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
   background:
-    radial-gradient(80% 60% at 0% 0%, rgb(52 211 153 / 0.1), transparent 60%),
-    linear-gradient(180deg, #0f1726, #090e18);
-  color: #e8eef7;
+    radial-gradient(80% 60% at 0% 0%, color-mix(in srgb, rgb(52 211 153 / 0.1) var(--gk), rgb(37 99 235 / 0.1)), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, #0f1726 var(--dk), #fff), color-mix(in srgb, #090e18 var(--dk), #fff));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-family: inherit;
   overflow-y: auto;
   max-height: 88vh;
@@ -172,13 +172,13 @@ const tierLabel = (t: number) => {
   padding: 0;
   border: 0;
   background: none;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   cursor: pointer;
   transition: color 0.15s ease;
 }
 .bdd__x:hover,
 .bdd__x:focus-visible {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .bdd__grid {
@@ -198,7 +198,7 @@ const tierLabel = (t: number) => {
   font-weight: 800;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .bdd__h {
@@ -210,7 +210,7 @@ const tierLabel = (t: number) => {
   font-weight: 900;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .bdd__h:not(:first-child) {
@@ -220,7 +220,7 @@ const tierLabel = (t: number) => {
 .bdd__count {
   padding: 0.05rem 0.5rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   font-size: 0.72rem;
 }
 
@@ -239,13 +239,13 @@ const tierLabel = (t: number) => {
   gap: 0.7rem;
   padding: 0.55rem 0.75rem;
   border-radius: 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.06);
-  background: rgb(255 255 255 / 0.03);
+  border: 1px solid rgb(var(--ink) / 0.06);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .bdd__step--mine {
-  border-color: rgb(52 211 153 / 0.35);
-  background: rgb(52 211 153 / 0.07);
+  border-color: color-mix(in srgb, rgb(52 211 153 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.07) var(--gk), rgb(37 99 235 / 0.07));
 }
 
 .bdd__step-main {
@@ -262,7 +262,7 @@ const tierLabel = (t: number) => {
 .bdd__step-main small,
 .bdd__step-pct small {
   font-size: 0.72rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .bdd__step-pct {
@@ -274,13 +274,13 @@ const tierLabel = (t: number) => {
 }
 
 .bdd__step-ok {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 
 .bdd__empty {
   margin: 0;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .bdd__holders {
@@ -298,14 +298,14 @@ const tierLabel = (t: number) => {
   gap: 0.55rem;
   padding: 0.45rem 0.6rem;
   border-radius: 0.8rem;
-  background: rgb(255 255 255 / 0.03);
+  background: rgb(var(--ink) / 0.03);
   color: inherit;
   text-decoration: none;
   transition: background 0.2s ease;
 }
 
 .bdd__holder:hover {
-  background: rgb(255 255 255 / 0.07);
+  background: rgb(var(--ink) / 0.07);
 }
 
 .bdd__av {
@@ -324,22 +324,22 @@ const tierLabel = (t: number) => {
 }
 
 .bdd__crown {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .bdd__holder-tier {
   font-size: 0.68rem;
   font-weight: 800;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .bdd__more {
   margin-top: 0.6rem;
   padding: 0.4rem 0.9rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   background: transparent;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;

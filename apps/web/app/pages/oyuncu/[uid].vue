@@ -1850,14 +1850,14 @@ watch(
 
 <style scoped>
 .oprof {
-  --ink: #e8eef7;
-  --muted: #8b97a8;
+  --ink: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --muted: color-mix(in oklab, #8b97a8 var(--tk), #0b1220);
   --line: rgba(148, 163, 184, 0.16);
-  --accent: #34d399;
+  --accent: color-mix(in srgb, #34d399 var(--gk), var(--gb));
   position: relative;
   min-height: 100vh;
   color: var(--ink);
-  background: #04070d;
+  background: color-mix(in srgb, #04070d var(--dk), #fff);
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -1881,8 +1881,8 @@ watch(
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(60% 50% at 20% 0%, rgba(52, 211, 153, 0.12), transparent 60%),
-    linear-gradient(180deg, rgba(4, 7, 13, 0.55), #04070d 70%);
+    radial-gradient(60% 50% at 20% 0%, color-mix(in srgb, rgba(52, 211, 153, 0.12) var(--gk), rgb(37 99 235 / 0.12)), transparent 60%),
+    linear-gradient(180deg, color-mix(in srgb, rgba(4, 7, 13, 0.55) var(--dk), rgb(245 247 250 / 0.65)), color-mix(in srgb, #04070d var(--dk), rgb(245 247 250 / 1)) 70%);
 }
 
 .oprof__nav,
@@ -1939,7 +1939,7 @@ watch(
   overflow: hidden;
   border-radius: 1.4rem;
   border: 1px solid var(--line);
-  background: #080c14;
+  background: color-mix(in srgb, #080c14 var(--dk), #fff);
 }
 
 .oprof__head {
@@ -1958,7 +1958,7 @@ watch(
   object-fit: cover;
   border: 4px solid #080c14;
   --ring: #64748b;
-  box-shadow: 0 0 0 2px var(--ring), 0 12px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 0 2px var(--ring), 0 12px 30px rgb(0 0 0 / calc(0.5 * var(--sh)));
   flex-shrink: 0;
 }
 .oprof__av[data-live="online"] {
@@ -1976,14 +1976,14 @@ watch(
   .oprof__av[data-live="playing"] { animation: none; }
 }
 .oprof__now {
-  color: #ff8a8a;
+  color: color-mix(in oklab, #ff8a8a var(--ck), #a92a35);
   font-weight: 700;
 }
 
 .oprof__av--fb {
   display: grid;
   place-items: center;
-  background: #0f2a24;
+  background: color-mix(in srgb, #0f2a24 var(--dk), #fff);
   color: var(--accent);
   font-size: 2.6rem;
   font-weight: 850;
@@ -1996,17 +1996,17 @@ watch(
 
 .oprof__who h1 {
   margin: 0;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   font-size: 2rem;
   font-weight: 800;
   letter-spacing: -0.02em;
   line-height: 1.15;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 2px 12px rgb(0 0 0 / calc(0.7 * var(--sh)));
 }
 
 .oprof__who p {
   margin: 0.2rem 0 0;
-  color: #b6c0cf;
+  color: color-mix(in oklab, #b6c0cf var(--tk), #0b1220);
   font-size: 0.9rem;
 }
 
@@ -2026,14 +2026,14 @@ watch(
   height: 2.1rem;
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 0.65rem;
-  background: rgba(8, 12, 20, 0.7);
-  color: #e2e8f0;
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.7) var(--dk), rgb(255 255 255 / 0.7));
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
-.oprof__plats li[data-p="steam"] { color: #8fd0f8; }
-.oprof__plats li[data-p="psn"] { color: #74b6ff; }
-.oprof__plats li[data-p="xbox"] { color: #7fdc70; }
-.oprof__plats li[data-p="nintendo"] { color: #ff8585; }
-.oprof__plats li[data-p="youtube"] { color: #ff6b6b; }
+.oprof__plats li[data-p="steam"] { color: color-mix(in oklab, #8fd0f8 var(--ck), #116891); }
+.oprof__plats li[data-p="psn"] { color: color-mix(in oklab, #74b6ff var(--ck), #0561af); }
+.oprof__plats li[data-p="xbox"] { color: color-mix(in oklab, #7fdc70 var(--ck), #197502); }
+.oprof__plats li[data-p="nintendo"] { color: color-mix(in oklab, #ff8585 var(--ck), #ac2533); }
+.oprof__plats li[data-p="youtube"] { color: color-mix(in oklab, #ff6b6b var(--ck), #ac252f); }
 
 .oprof__rank {
   display: flex;
@@ -2044,13 +2044,13 @@ watch(
   border-top: 1px solid var(--line);
 }
 .oprof__rank-lv { display: grid; gap: 0.35rem; width: 8.25rem; }
-.oprof__rank-lv strong { color: #a7f3d0; font-size: 1rem; font-weight: 800; }
+.oprof__rank-lv strong { color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt)); font-size: 1rem; font-weight: 800; }
 .oprof__rank-lv i { overflow: hidden; height: 6px; border-radius: 99px; background: rgba(148, 163, 184, 0.22); }
 .oprof__rank-lv u { display: block; height: 100%; border-radius: inherit; background: var(--accent); }
 .oprof__rank-set { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .oprof__rank-set button { display: grid; border-radius: 0.6rem; transition: transform 0.15s ease; }
 .oprof__rank-set button:hover { transform: translateY(-2px); }
-.oprof__rank-set > span { margin-left: 0.2rem; color: #b6c0cf; font-size: 0.9rem; font-weight: 700; }
+.oprof__rank-set > span { margin-left: 0.2rem; color: color-mix(in oklab, #b6c0cf var(--tk), #0b1220); font-size: 0.9rem; font-weight: 700; }
 .oprof__rank .oprof__btn { margin-left: auto; }
 .oprof__shelf-all {
   display: grid;
@@ -2093,7 +2093,7 @@ watch(
 .oprof__platlist--on .oprof__platrow--drag {
   z-index: 2;
   border-radius: 1.1rem;
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.6);
+  box-shadow: 0 16px 40px rgb(0 0 0 / calc(0.6 * var(--sh)));
   transition: none;
 }
 .oprof__grip {
@@ -2106,13 +2106,13 @@ watch(
   width: 2.3rem;
   height: 7.25rem;
   border-radius: 1.1rem 0 0 1.1rem;
-  color: rgb(255 255 255 / 0.6);
+  color: rgb(var(--ink) / calc(0.6 + var(--ia)));
   cursor: grab;
   touch-action: none;
 }
 .oprof__grip:hover,
 .oprof__platrow--drag .oprof__grip {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .oprof__platrow--drag .oprof__grip {
   cursor: grabbing;
@@ -2199,7 +2199,7 @@ watch(
   padding: 0.28rem 0.55rem;
   border-radius: 999px;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
   font-size: 0.78rem;
   font-weight: 750;
   color: var(--ink);
@@ -2207,19 +2207,19 @@ watch(
 
 .oprof__act-chip--psn {
   border-color: rgba(0, 112, 209, 0.4);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .oprof__act-chip--xbox {
   border-color: rgba(16, 124, 16, 0.45);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .oprof__xb-bar {
   margin-top: 0.35rem;
   height: 0.28rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -2232,7 +2232,7 @@ watch(
 
 .oprof__act-chip--yt {
   border-color: rgba(255, 0, 0, 0.35);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 
 .oprof__now {
@@ -2241,8 +2241,8 @@ watch(
   align-items: stretch;
   padding: 0.65rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(52, 211, 153, 0.35);
-  background: rgba(52, 211, 153, 0.08);
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.08) var(--gk), rgb(37 99 235 / 0.08));
   overflow: hidden;
 }
 
@@ -2268,7 +2268,7 @@ watch(
   font-weight: 800;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
 }
 
 .oprof__now strong {
@@ -2296,7 +2296,7 @@ watch(
   padding: 0.45rem;
   border-radius: 0.75rem;
   border: 1px solid var(--line);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
   min-width: 0;
 }
 
@@ -2312,11 +2312,11 @@ watch(
 .oprof__cover-ph {
   display: grid;
   place-items: center;
-  color: rgba(102, 192, 244, 0.55);
+  color: color-mix(in oklab, rgba(102, 192, 244, 0.55) var(--tk), rgb(11 18 32 / 0.75));
   background:
     radial-gradient(circle at 30% 20%, rgba(102, 192, 244, 0.22), transparent 60%),
-    linear-gradient(135deg, #0f1a2b, #0a0f18);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+    linear-gradient(135deg, color-mix(in srgb, #0f1a2b var(--dk), #fff), color-mix(in srgb, #0a0f18 var(--dk), #fff));
+  border: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .oprof__cover-ph--lg {
@@ -2353,19 +2353,19 @@ watch(
   gap: 0.3rem;
   padding: 0.35rem 0.65rem;
   border-radius: 999px;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(4, 7, 13, 0.65);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(4, 7, 13, 0.65) var(--dk), rgb(255 255 255 / 0.65));
 }
 
 .oprof__score strong {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 1.05rem;
   font-weight: 900;
 }
 
 .oprof__score span {
   white-space: nowrap;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
   font-size: 0.75rem;
   font-weight: 800;
 }
@@ -2411,7 +2411,7 @@ watch(
 }
 
 .oprof__ach-progress[data-plat="psn"] .oprof__ach-progress-label {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .oprof__ach-progress[data-plat="psn"] .oprof__ach-progress-bar > i {
@@ -2424,7 +2424,7 @@ watch(
 }
 
 .oprof__ach-progress[data-plat="xbox"] .oprof__ach-progress-label {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .oprof__ach-progress[data-plat="xbox"] .oprof__ach-progress-bar > i {
@@ -2448,7 +2448,7 @@ watch(
   font-weight: 850;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .oprof__ach-progress-body strong {
@@ -2488,7 +2488,7 @@ watch(
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #1b2838, #66c0f4);
+  background: linear-gradient(90deg, color-mix(in srgb, #1b2838 var(--dk), #fff), #66c0f4);
 }
 
 .oprof__btn {
@@ -2499,7 +2499,7 @@ watch(
   padding: 0.4rem 0.85rem;
   border-radius: 0.75rem;
   border: 1px solid var(--line);
-  background: rgba(8, 12, 20, 0.75);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.75) var(--dk), rgb(255 255 255 / 0.75));
   color: var(--ink);
   font: inherit;
   font-size: 0.84rem;
@@ -2516,13 +2516,13 @@ watch(
 .oprof__btn--ok {
   border-color: rgba(52, 211, 153, 0.4);
   background: rgba(52, 211, 153, 0.14);
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--ck), #0d7252);
 }
 
 .oprof__btn--danger {
   border-color: rgba(252, 165, 165, 0.4);
   background: rgba(252, 165, 165, 0.08);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 
 .oprof__friends-pill {
@@ -2534,14 +2534,14 @@ watch(
   border-radius: 0.75rem;
   border: 1px solid rgba(96, 165, 250, 0.35);
   background: rgba(96, 165, 250, 0.1);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   font-size: 0.84rem;
   font-weight: 750;
 }
 
 .oprof__section-lead {
   margin: -0.35rem 0 0.85rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.82rem;
   line-height: 1.45;
 }
@@ -2628,7 +2628,7 @@ watch(
   padding: 0.75rem;
   border-radius: 0.95rem;
   border: 1px solid var(--line);
-  background: rgba(8, 12, 20, 0.72);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
   overflow: hidden;
 }
 
@@ -2665,14 +2665,14 @@ watch(
   border-color: rgba(96, 165, 250, 0.35);
   background:
     radial-gradient(120% 80% at 0% 0%, rgba(96, 165, 250, 0.12), transparent 55%),
-    rgba(8, 12, 20, 0.72);
+    color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
 }
 
 .oprof__ach[data-kind="steam"] {
   border-color: rgba(102, 192, 244, 0.35);
   background:
     radial-gradient(120% 80% at 0% 0%, rgba(102, 192, 244, 0.12), transparent 55%),
-    rgba(8, 12, 20, 0.72);
+    color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
 }
 
 .oprof__ach-cover {
@@ -2682,7 +2682,7 @@ watch(
   height: 3.5rem;
   object-fit: cover;
   border-radius: 0.55rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
   flex-shrink: 0;
 }
 
@@ -2713,19 +2713,19 @@ watch(
   font-size: 0.62rem;
   font-weight: 850;
   letter-spacing: 0.03em;
-  color: #a7f3d0;
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  background: rgba(52, 211, 153, 0.1);
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.3) var(--gk), rgb(37 99 235 / 0.3));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 
 .oprof__ach[data-kind="psn"] .oprof__ach-tag {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   border-color: rgba(96, 165, 250, 0.35);
   background: rgba(96, 165, 250, 0.1);
 }
 
 .oprof__ach[data-kind="steam"] .oprof__ach-tag {
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
   border-color: rgba(102, 192, 244, 0.4);
   background: rgba(102, 192, 244, 0.12);
 }
@@ -2768,7 +2768,7 @@ watch(
   padding: 0.16rem 0.45rem 0.16rem 0.28rem;
   border-radius: 999px;
   background: linear-gradient(135deg, #7dffc0, #22d38a);
-  box-shadow: 0 0 14px rgba(52, 211, 153, 0.7), 0 2px 8px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 0 14px color-mix(in srgb, rgba(52, 211, 153, 0.7) var(--gk), rgb(37 99 235 / 0.7)), 0 2px 8px rgb(0 0 0 / calc(0.5 * var(--sh)));
   color: #03150d;
   font-size: 0.7rem;
   font-style: normal;
@@ -2779,7 +2779,7 @@ watch(
 
 .oprof__game .oprof__hours--done {
   background: #cbd5e1;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 2px 8px rgb(0 0 0 / calc(0.5 * var(--sh)));
   color: #0f172a;
 }
 
@@ -2811,9 +2811,9 @@ watch(
   margin: 0;
   padding: 0.65rem 1rem;
   border-radius: 999px;
-  border: 1px solid rgba(52, 211, 153, 0.35);
-  background: rgba(8, 12, 20, 0.92);
-  color: #a7f3d0;
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.92) var(--dk), rgb(255 255 255 / 0.92));
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
   font-size: 0.84rem;
   font-weight: 750;
   white-space: nowrap;
@@ -2830,15 +2830,15 @@ watch(
   font-size: 0.72rem;
   font-weight: 900;
   letter-spacing: 0.04em;
-  background: linear-gradient(135deg, rgb(52 211 153 / 0.2), rgb(167 139 250 / 0.2));
-  border: 1px solid rgb(110 231 183 / 0.35);
-  color: #a7f3d0;
+  background: linear-gradient(135deg, color-mix(in srgb, rgb(52 211 153 / 0.2) var(--gk), rgb(37 99 235 / 0.2)), rgb(167 139 250 / 0.2));
+  border: 1px solid color-mix(in srgb, rgb(110 231 183 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 .oprof__lv-n {
   margin-left: auto;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .oprof__shelf {
   display: flex;
@@ -2846,10 +2846,10 @@ watch(
   gap: 0.6rem;
   padding: 0.9rem 1rem;
   border-radius: 1.1rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   background:
-    radial-gradient(80% 120% at 0% 0%, rgb(52 211 153 / 0.08), transparent 60%),
-    rgb(255 255 255 / 0.02);
+    radial-gradient(80% 120% at 0% 0%, color-mix(in srgb, rgb(52 211 153 / 0.08) var(--gk), rgb(37 99 235 / 0.08)), transparent 60%),
+    rgb(var(--ink) / 0.02);
 }
 .oprof__shelf-item {
   display: grid;
@@ -2874,8 +2874,8 @@ watch(
   height: 1.2rem;
   border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 999px;
-  background: #0b111b;
-  color: #b6c0cf;
+  background: color-mix(in srgb, #0b111b var(--dk), #fff);
+  color: color-mix(in oklab, #b6c0cf var(--tk), #0b1220);
 }
 
 .oprof__shelf-item:hover {
@@ -2903,7 +2903,7 @@ watch(
   border-radius: 1.1rem;
   overflow: hidden;
   border: 1px solid rgb(239 68 68 / 0.3);
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   text-decoration: none;
 }
 .oprof__yt-top img {
@@ -2957,19 +2957,19 @@ watch(
   font-weight: 900;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 .oprof__yt-top-body strong {
   font-size: clamp(1rem, 2.4vw, 1.3rem);
   font-weight: 900;
   line-height: 1.25;
-  text-shadow: 0 2px 10px rgb(0 0 0 / 0.6);
+  text-shadow: 0 2px 10px rgb(0 0 0 / calc(0.6 * var(--sh)));
 }
 .oprof__yt-top-body small,
 .oprof__yt-card small,
 .oprof__yt-short small {
   font-size: 0.74rem;
-  color: rgb(203 213 225 / 0.85);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.85) var(--tn), rgb(11 18 32 / 1));
 }
 .oprof__yt-h {
   display: flex;
@@ -2996,7 +2996,7 @@ watch(
   aspect-ratio: 16 / 9;
   border-radius: 0.8rem;
   overflow: hidden;
-  background: rgb(255 255 255 / 0.05);
+  background: rgb(var(--ink) / 0.05);
 }
 .oprof__yt-thumb img {
   width: 100%;
@@ -3030,10 +3030,10 @@ watch(
   aspect-ratio: 9 / 16;
   border-radius: 0.9rem;
   overflow: hidden;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   text-decoration: none;
   scroll-snap-align: start;
-  background: rgb(255 255 255 / 0.05);
+  background: rgb(var(--ink) / 0.05);
 }
 .oprof__yt-short img {
   position: absolute;
@@ -3066,7 +3066,7 @@ watch(
   line-height: 1.25;
 }
 .oprof__yt-err {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .oprof__yt-sk {
   display: grid;
@@ -3084,7 +3084,7 @@ watch(
 .oprof__yt-sk-card {
   display: block;
   border-radius: 0.9rem;
-  background: linear-gradient(100deg, rgb(255 255 255 / 0.04) 30%, rgb(255 255 255 / 0.09) 50%, rgb(255 255 255 / 0.04) 70%);
+  background: linear-gradient(100deg, rgb(var(--ink) / 0.04) 30%, rgb(var(--ink) / 0.09) 50%, rgb(var(--ink) / 0.04) 70%);
   background-size: 200% 100%;
   animation: oprof-yt-sk 1.3s linear infinite;
 }

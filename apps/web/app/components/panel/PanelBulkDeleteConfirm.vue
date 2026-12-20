@@ -67,9 +67,9 @@ const emit = defineEmits<{
 <style scoped>
 .pbc {
   border-radius: 1rem;
-  background: #12161d;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, #12161d var(--dk), #fff);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  box-shadow: 0 24px 60px rgb(0 0 0 / calc(0.55 * var(--sh)));
 }
 
 .pbc__icon {
@@ -80,20 +80,20 @@ const emit = defineEmits<{
   height: 2.6rem;
   border-radius: 0.75rem;
   background: rgba(239, 83, 80, 0.14);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   flex-shrink: 0;
 }
 
 .pbc__title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .pbc__sub {
   margin-top: 0.25rem;
   font-size: 0.88rem;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgb(var(--ink) / calc(0.62 + var(--ia)));
   line-height: 1.4;
 }
 </style>

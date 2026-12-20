@@ -153,14 +153,14 @@ const steps = computed<Step[]>(() => {
   gap: 0.8rem;
   padding: 0.6rem 1.25rem 0.6rem 0.65rem;
   border-radius: 999px;
-  border: 1px solid rgba(52, 211, 153, 0.35);
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   background:
-    linear-gradient(135deg, rgba(52, 211, 153, 0.14), rgba(59, 130, 246, 0.1)),
-    rgba(8, 14, 24, 0.6);
-  color: #e8eef7;
+    linear-gradient(135deg, color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14)), rgba(59, 130, 246, 0.1)),
+    color-mix(in srgb, rgba(8, 14, 24, 0.6) var(--dk), rgb(255 255 255 / 0.6));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   text-align: left;
   cursor: pointer;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.28 * var(--sh)));
   transition:
     transform 0.2s ease,
     border-color 0.2s ease,
@@ -169,10 +169,10 @@ const steps = computed<Step[]>(() => {
 
 .pib__btn:hover {
   transform: translateY(-2px);
-  border-color: rgba(110, 231, 183, 0.65);
+  border-color: color-mix(in srgb, rgba(110, 231, 183, 0.65) var(--gk), rgb(37 99 235 / 0.65));
   box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.25),
-    0 14px 34px rgba(16, 185, 129, 0.25);
+    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
+    0 14px 34px color-mix(in srgb, rgba(16, 185, 129, 0.25) var(--gk), rgb(37 99 235 / 0.25));
 }
 
 .pib__btn:disabled {
@@ -186,8 +186,8 @@ const steps = computed<Step[]>(() => {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, #6ee7b7, #059669);
-  color: #04150e;
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)), color-mix(in srgb, #059669 var(--gk), var(--gb)));
+  color: color-mix(in srgb, #04150e var(--gk), #fff);
   flex-shrink: 0;
 }
 
@@ -206,15 +206,15 @@ const steps = computed<Step[]>(() => {
 .pib__copy small {
   font-size: 0.72rem;
   font-weight: 650;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pib-dlg {
   padding: 1.25rem 1.25rem 1.1rem;
   border-radius: 1.1rem;
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  background: #0a1019;
-  color: #e8eef7;
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.3) var(--gk), rgb(37 99 235 / 0.3));
+  background: color-mix(in srgb, #0a1019 var(--dk), #fff);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .pib-dlg__head {
@@ -237,7 +237,7 @@ const steps = computed<Step[]>(() => {
 .pib-dlg__head p {
   margin: 0.15rem 0 0;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pib-dlg__steps {
@@ -255,7 +255,7 @@ const steps = computed<Step[]>(() => {
   padding: 0.7rem 0.8rem;
   border-radius: 0.85rem;
   border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
   font-size: 0.86rem;
   line-height: 1.4;
 }
@@ -267,8 +267,8 @@ const steps = computed<Step[]>(() => {
   height: 2rem;
   flex-shrink: 0;
   border-radius: 0.6rem;
-  background: rgba(52, 211, 153, 0.14);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 
 .pib-dlg__close {
@@ -276,9 +276,9 @@ const steps = computed<Step[]>(() => {
   margin-top: 1rem;
   min-height: 2.6rem;
   border-radius: 0.8rem;
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  background: rgba(52, 211, 153, 0.14);
-  color: #6ee7b7;
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-weight: 800;
   cursor: pointer;
 }

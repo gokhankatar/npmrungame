@@ -432,7 +432,7 @@ useHead(() => ({
         class="mp__world"
         aria-labelledby="mp-world-title"
       >
-        <header class="mp__world-hero" >
+        <header class="mp__world-hero k-dark">
           <div class="mp__world-art" aria-hidden="true">
             <span
               v-for="(src, i) in worldShots"
@@ -499,7 +499,7 @@ useHead(() => ({
             Yükselenler
           </h3>
           <div class="mp__risers-rail">
-            <article v-for="g in trendRisers" :key="`r-${g.appId}`" class="mp__riser">
+            <article v-for="g in trendRisers" :key="`r-${g.appId}`" class="mp__riser k-dark">
               <img
                 v-if="(trendImgStage[g.appId] || 0) < 3"
                 :key="`ri-${g.appId}-${trendImgStage[g.appId] || 0}`"
@@ -617,7 +617,7 @@ useHead(() => ({
 
       <a
         v-if="liveTop"
-        class="mp__live"
+        class="mp__live k-dark"
         :href="`https://store.steampowered.com/app/${liveTop.appId}/`"
         target="_blank"
         rel="noopener"
@@ -835,12 +835,12 @@ useHead(() => ({
 
 <style scoped>
 .mp {
-  --mp-accent: #34d399;
-  --mp-muted: #a3b1c2;
-  --mp-line: rgba(255, 255, 255, 0.1);
+  --mp-accent: color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  --mp-muted: color-mix(in oklab, #a3b1c2 var(--tk), #0b1220);
+  --mp-line: rgb(var(--ink) / 0.1);
   position: relative;
   min-height: 100vh;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -857,7 +857,7 @@ useHead(() => ({
 .mp__veil {
   position: absolute;
   inset: 0;
-  background: rgba(5, 9, 16, 0.9);
+  background: color-mix(in srgb, rgba(5, 9, 16, 0.9) var(--dk), rgb(245 247 250 / 1));
 }
 
 .mp__nav {
@@ -897,7 +897,7 @@ useHead(() => ({
 }
 .mp__nav-links a:hover,
 .mp__nav-links a.mp__active {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .mp__cta-sm {
   display: inline-flex;
@@ -905,8 +905,8 @@ useHead(() => ({
   gap: 0.35rem;
   padding: 0.45rem 0.9rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, #34d399, #10b981);
-  color: #04130d !important;
+  background: linear-gradient(135deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
+  color: color-mix(in srgb, #04130d var(--gk), #fff) !important;
 }
 @media (max-width: 640px) {
   .mp__hide-sm {
@@ -936,10 +936,10 @@ useHead(() => ({
   min-height: 11rem;
   border-radius: 1.4rem;
   border: 1px solid rgba(239, 68, 68, 0.35);
-  background: #0b0d14;
-  color: #fff;
+  background: color-mix(in srgb, #0b0d14 var(--dk), #fff);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   text-decoration: none;
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 18px 44px rgb(0 0 0 / calc(0.35 * var(--sh)));
   transition:
     transform 0.2s ease,
     border-color 0.2s ease;
@@ -985,7 +985,7 @@ useHead(() => ({
   font-weight: 800;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 .mp__live-title {
   margin: 0;
@@ -1019,7 +1019,7 @@ useHead(() => ({
   align-items: center;
   gap: 0.35rem;
   padding-right: 0.55rem;
-  border-right: 1px solid rgb(255 255 255 / 0.4);
+  border-right: 1px solid rgb(var(--ink) / 0.4);
   font-size: 0.7rem;
   font-weight: 900;
   letter-spacing: 0.08em;
@@ -1047,7 +1047,7 @@ useHead(() => ({
   gap: 0.3rem;
   font-size: 0.82rem;
   font-weight: 700;
-  color: rgba(226, 232, 240, 0.8);
+  color: color-mix(in oklab, rgba(226, 232, 240, 0.8) var(--tn), rgb(11 18 32 / 1));
 }
 .mp__live-cover {
   flex-shrink: 0;
@@ -1055,7 +1055,7 @@ useHead(() => ({
   aspect-ratio: 460 / 215;
   object-fit: cover;
   border-radius: 0.9rem;
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 12px 30px rgb(0 0 0 / calc(0.5 * var(--sh)));
 }
 @media (max-width: 640px) {
   .mp__live {
@@ -1092,9 +1092,9 @@ useHead(() => ({
   min-height: 15rem;
   padding: 2.2rem 1.75rem 2.1rem;
   border-radius: 1.6rem;
-  border: 1px solid rgba(52, 211, 153, 0.25);
-  background: #060b12;
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.4);
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25));
+  background: color-mix(in srgb, #060b12 var(--dk), #fff);
+  box-shadow: 0 20px 50px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 .mp__hero-art {
   position: absolute;
@@ -1156,7 +1156,7 @@ useHead(() => ({
   font-weight: 900;
   letter-spacing: -0.05em;
   line-height: 0.98;
-  background: linear-gradient(180deg, #fff 20%, #a7f3d0 100%);
+  background: linear-gradient(180deg, color-mix(in oklab, #fff var(--tn), #0f172a) 20%, color-mix(in oklab, #a7f3d0 var(--gk), var(--gt)) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -1180,16 +1180,16 @@ useHead(() => ({
   gap: 0.35rem;
   padding: 0.4rem 0.8rem;
   border-radius: 999px;
-  border: 1px solid rgba(52, 211, 153, 0.32);
-  background: rgba(5, 12, 12, 0.6);
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.32) var(--gk), rgb(37 99 235 / 0.32));
+  background: color-mix(in srgb, rgba(5, 12, 12, 0.6) var(--dk), rgb(255 255 255 / 0.6));
   backdrop-filter: blur(8px);
   font-size: 0.8rem;
   font-weight: 700;
-  color: #d1fae5;
+  color: color-mix(in oklab, #d1fae5 var(--gk), var(--gt));
 }
 .mp__stat b {
   font-weight: 900;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .mp__state {
@@ -1224,9 +1224,9 @@ useHead(() => ({
   border-radius: 0.6rem;
   background: linear-gradient(
     100deg,
-    rgba(255, 255, 255, 0.05) 30%,
-    rgba(52, 211, 153, 0.14) 50%,
-    rgba(255, 255, 255, 0.05) 70%
+    rgb(var(--ink) / 0.05) 30%,
+    color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14)) 50%,
+    rgb(var(--ink) / 0.05) 70%
   );
   background-size: 220% 100%;
   animation: mp-shimmer 1.4s linear infinite;
@@ -1259,7 +1259,7 @@ useHead(() => ({
   padding: 1.4rem 1.4rem 1.2rem;
   border-radius: 1.4rem;
   border: 1px solid rgba(251, 191, 36, 0.35);
-  background: #0b1018;
+  background: color-mix(in srgb, #0b1018 var(--dk), #fff);
 }
 .mp__top-bg {
   position: absolute;
@@ -1305,7 +1305,7 @@ useHead(() => ({
 }
 .mp__top-sub b,
 .mp__card-sub b {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   font-size: 1.25em;
   font-weight: 900;
 }
@@ -1317,7 +1317,7 @@ useHead(() => ({
   height: 2.1rem;
   padding: 0 0.4rem;
   border-radius: 0.7rem;
-  background: rgba(5, 12, 12, 0.82);
+  background: color-mix(in srgb, rgba(5, 12, 12, 0.82) var(--dk), rgb(255 255 255 / 0.82));
   border: 1px solid var(--mp-line);
   font-weight: 900;
   font-size: 1rem;
@@ -1326,7 +1326,7 @@ useHead(() => ({
   min-width: 3.2rem;
   height: 3.2rem;
   font-size: 1.7rem;
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   border-color: rgba(251, 191, 36, 0.5);
 }
 
@@ -1349,20 +1349,20 @@ useHead(() => ({
   text-decoration: none;
 }
 .mp__player-link:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 .mp__av {
   width: 1.7rem;
   height: 1.7rem;
   border-radius: 50%;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgb(var(--ink) / 0.16);
 }
 .mp__av--fb {
   display: inline-grid;
   place-items: center;
-  background: rgba(52, 211, 153, 0.2);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.2) var(--gk), rgb(37 99 235 / 0.2));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-size: 0.75rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -1377,21 +1377,21 @@ useHead(() => ({
 .mp__bar {
   height: 0.5rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 .mp__bar i {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #10b981, #34d399);
+  background: linear-gradient(90deg, color-mix(in srgb, #10b981 var(--gk), var(--gb)), color-mix(in srgb, #34d399 var(--gk), var(--gb)));
 }
 .mp__player-hours {
   min-width: 4rem;
   text-align: right;
   font-size: 0.85rem;
   font-weight: 850;
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-variant-numeric: tabular-nums;
 }
 
@@ -1413,13 +1413,13 @@ useHead(() => ({
   overflow: hidden;
   border-radius: 1.2rem;
   border: 1px solid var(--mp-line);
-  background: rgba(12, 18, 32, 0.82);
+  background: color-mix(in srgb, rgba(12, 18, 32, 0.82) var(--dk), rgb(255 255 255 / 0.82));
   backdrop-filter: blur(8px);
 }
 .mp__card-cover {
   position: relative;
   aspect-ratio: 460 / 215;
-  background: #0a0f18;
+  background: color-mix(in srgb, #0a0f18 var(--dk), #fff);
 }
 .mp__card-cover img {
   width: 100%;
@@ -1432,10 +1432,10 @@ useHead(() => ({
   height: 100%;
   display: grid;
   place-items: center;
-  color: rgba(52, 211, 153, 0.5);
+  color: color-mix(in oklab, rgba(52, 211, 153, 0.5) var(--gk), color-mix(in srgb, var(--gt) 70%, transparent));
   background:
-    radial-gradient(circle at 30% 20%, rgba(16, 185, 129, 0.25), transparent 60%),
-    linear-gradient(135deg, #0f1a2b, #0a0f18);
+    radial-gradient(circle at 30% 20%, color-mix(in srgb, rgba(16, 185, 129, 0.25) var(--gk), rgb(37 99 235 / 0.25)), transparent 60%),
+    linear-gradient(135deg, color-mix(in srgb, #0f1a2b var(--dk), #fff), color-mix(in srgb, #0a0f18 var(--dk), #fff));
 }
 .mp__card-cover::after {
   content: "";
@@ -1480,7 +1480,7 @@ useHead(() => ({
   border: 1px solid var(--mp-line);
   padding: clamp(1.4rem, 3vw, 2.2rem);
   margin-bottom: 0.4rem;
-  background: linear-gradient(135deg, #0d1626, #080d17);
+  background: linear-gradient(135deg, color-mix(in srgb, #0d1626 var(--dk), #fff), color-mix(in srgb, #080d17 var(--dk), #fff));
 }
 .mp__world-art {
   position: absolute;
@@ -1532,13 +1532,13 @@ useHead(() => ({
   font-size: 0.8rem;
   padding: 0.4rem 0.75rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.07);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgb(var(--ink) / 0.07);
+  border: 1px solid rgb(var(--ink) / 0.12);
   backdrop-filter: blur(8px);
-  color: rgba(232, 238, 247, 0.8);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.8) var(--tn), rgb(11 18 32 / 1));
 }
 .mp__world-pill b {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .mp__world-pill em {
   display: inline-flex;
@@ -1546,7 +1546,7 @@ useHead(() => ({
   gap: 0.3rem;
   font-style: normal;
   font-weight: 700;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 @media (max-width: 480px) {
   .mp__world-pill {
@@ -1563,10 +1563,10 @@ useHead(() => ({
   }
 }
 .mp__world-pill-up {
-  color: #6ee7b7 !important;
+  color: color-mix(in oklab, #6ee7b7 var(--ck), #0d7252) !important;
 }
 .mp__world-pill-ico--gold {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .mp__sk--pill {
   width: 14rem;
@@ -1616,7 +1616,7 @@ useHead(() => ({
   margin: 1.4rem 0 0.8rem;
 }
 .mp__fire {
-  color: #fb923c;
+  color: color-mix(in oklab, #fb923c var(--ck), #924b00);
 }
 .mp__risers-rail {
   display: grid;
@@ -1630,7 +1630,7 @@ useHead(() => ({
   min-height: 168px;
   border-radius: 14px;
   border: 1px solid var(--mp-line);
-  background: #111827;
+  background: color-mix(in srgb, #111827 var(--dk), #fff);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
@@ -1664,7 +1664,7 @@ useHead(() => ({
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 2px 8px rgb(0 0 0 / calc(0.6 * var(--sh)));
 }
 .mp__riser-foot {
   display: flex;
@@ -1675,7 +1675,7 @@ useHead(() => ({
 .mp__riser-rank {
   font-size: 0.78rem;
   font-weight: 600;
-  color: rgba(232, 238, 247, 0.85);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.85) var(--tn), rgb(11 18 32 / 1));
   white-space: nowrap;
 }
 .mp__riser-body {
@@ -1717,7 +1717,7 @@ useHead(() => ({
 }
 .mp__riser--sk {
   justify-content: space-between;
-  background: linear-gradient(135deg, #131c2b, #0c121d);
+  background: linear-gradient(135deg, color-mix(in srgb, #131c2b var(--dk), #fff), color-mix(in srgb, #0c121d var(--dk), #fff));
 }
 .mp__sk--chip {
   width: 7.5rem;
@@ -1747,7 +1747,7 @@ useHead(() => ({
 }
 .mp__riser-body span {
   font-size: 0.78rem;
-  color: rgba(232, 238, 247, 0.8);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.8) var(--tn), rgb(11 18 32 / 1));
 }
 .mp__delta--big {
   position: absolute;
@@ -1769,19 +1769,19 @@ useHead(() => ({
 }
 .mp__delta--up {
   background: rgba(52, 211, 153, 0.18);
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--ck), #0d7252);
 }
 .mp__delta--down {
   background: rgba(248, 113, 113, 0.15);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 .mp__delta--same {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.06);
   color: var(--mp-muted);
 }
 .mp__delta--new {
   background: rgba(251, 146, 60, 0.2);
-  color: #fdba74;
+  color: color-mix(in oklab, #fdba74 var(--ck), #895200);
 }
 .mp__delta--big.mp__delta--up {
   background: rgba(6, 78, 59, 0.85);
@@ -1794,7 +1794,7 @@ useHead(() => ({
   border: 1px solid var(--mp-line);
   border-radius: 14px;
   overflow: hidden;
-  background: rgba(13, 20, 33, 0.7);
+  background: color-mix(in srgb, rgba(13, 20, 33, 0.7) var(--dk), rgb(255 255 255 / 0.7));
 }
 .mp__wrow {
   display: grid;
@@ -1811,7 +1811,7 @@ useHead(() => ({
   border-top: 0;
 }
 .mp__wrow:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
 }
 .mp__wrank {
   font-weight: 800;
@@ -1819,14 +1819,14 @@ useHead(() => ({
   text-align: center;
 }
 .mp__wrank--top {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .mp__wcover {
   width: 92px;
   height: 43px;
   border-radius: 6px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.05);
+  background: rgb(var(--ink) / 0.05);
 }
 .mp__wcover img,
 .mp__riser-bg {
@@ -1865,12 +1865,12 @@ useHead(() => ({
   border-radius: 999px;
 }
 .mp__tag--own {
-  background: rgba(52, 211, 153, 0.15);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.15) var(--gk), rgb(37 99 235 / 0.15));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 .mp__tag--site {
   background: rgba(96, 165, 250, 0.14);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 .mp__wstat {
   display: flex;
@@ -1886,7 +1886,7 @@ useHead(() => ({
 .mp__wstat b {
   font-size: 1rem;
   font-variant-numeric: tabular-nums;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 .mp__wstat small {
   font-size: 0.68rem;
@@ -1900,10 +1900,10 @@ useHead(() => ({
   box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.2);
 }
 b.mp__wpeak {
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 .mp__wpeak-ico {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .mp__wnum {
   display: flex;
@@ -1913,7 +1913,7 @@ b.mp__wpeak {
 }
 .mp__wnum b {
   font-variant-numeric: tabular-nums;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 .mp__wnum small {
   font-size: 0.68rem;
@@ -1931,14 +1931,14 @@ b.mp__wpeak {
   font-weight: 700;
   padding: 0.3rem 0.6rem;
   border-radius: 8px;
-  border: 1px solid rgba(52, 211, 153, 0.4);
-  color: #6ee7b7;
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   background: transparent;
   cursor: pointer;
   transition: background 0.15s ease;
 }
 .mp__radar-btn:hover:not(:disabled) {
-  background: rgba(52, 211, 153, 0.12);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 .mp__radar-btn--done {
   border-color: var(--mp-line);
@@ -1961,11 +1961,11 @@ b.mp__wpeak {
   gap: 0.4rem;
   padding: 0.6rem 1rem;
   border-radius: 999px;
-  background: #064e3b;
+  background: color-mix(in srgb, #064e3b var(--gk), var(--gb));
   color: #d1fae5;
   font-size: 0.85rem;
   font-weight: 600;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 10px 30px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 .mp-toast-enter-active,
 .mp-toast-leave-active {
@@ -2038,8 +2038,8 @@ b.mp__wpeak {
   margin-top: 1.5rem;
   padding: 1.3rem 1.4rem;
   border-radius: 1.2rem;
-  border: 1px solid rgba(52, 211, 153, 0.3);
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(8, 12, 18, 0.7));
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.3) var(--gk), rgb(37 99 235 / 0.3));
+  background: linear-gradient(135deg, color-mix(in srgb, rgba(16, 185, 129, 0.16) var(--gk), rgb(37 99 235 / 0.12)), color-mix(in srgb, rgba(8, 12, 18, 0.7) var(--dk), #fff));
 }
 .mp__join h2 {
   margin: 0;
@@ -2058,8 +2058,8 @@ b.mp__wpeak {
   gap: 0.45rem;
   padding: 0.65rem 1.2rem;
   border-radius: 999px;
-  background: linear-gradient(135deg, #34d399, #10b981);
-  color: #04130d;
+  background: linear-gradient(135deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
+  color: color-mix(in srgb, #04130d var(--gk), #fff);
   font-weight: 850;
   text-decoration: none;
 }

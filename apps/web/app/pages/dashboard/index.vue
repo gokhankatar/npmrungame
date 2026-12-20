@@ -529,7 +529,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   height: 42px;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   flex-shrink: 0;
 }
 
@@ -538,7 +538,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   align-items: center;
   justify-content: center;
   background: rgba(255, 82, 82, 0.18);
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .dash-yt__body {
@@ -552,7 +552,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .dash-yt__body strong {
@@ -586,7 +586,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   gap: 0.15rem;
   font-size: 0.82rem;
   font-weight: 700;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
   flex-shrink: 0;
 }
 
@@ -611,7 +611,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   height: 42px;
   border-radius: 0.65rem;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   flex-shrink: 0;
 }
 
@@ -620,7 +620,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   align-items: center;
   justify-content: center;
   background: rgba(16, 124, 16, 0.2);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .dash-xbox__body {
@@ -634,7 +634,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   font-weight: 700;
   letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .dash-xbox__body strong {
@@ -668,7 +668,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   gap: 0.15rem;
   font-size: 0.82rem;
   font-weight: 700;
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   flex-shrink: 0;
 }
 
@@ -703,7 +703,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 }
 
 .dash-card:hover {
-  border-color: rgb(105 240 174 / 0.35);
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
   transform: translateY(-1px);
 }
 
@@ -733,7 +733,7 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 .dash-card__body p {
   margin: 0;
   font-size: 0.8rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .dash-card__meta {
@@ -760,6 +760,6 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 }
 
 .dash-card__chevron {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 </style>

@@ -257,7 +257,7 @@ watch(
                       variant="tonal"
                       :prepend-icon="statusIcon(item.status)"
                       :style="{
-                        color: statusColor(item.status),
+                        color: `color-mix(in oklab, ${statusColor(item.status)} var(--tk), #0b1220)`,
                         borderColor: statusColor(item.status),
                       }"
                       :disabled="saving"
@@ -298,7 +298,7 @@ watch(
                   variant="tonal"
                   :prepend-icon="statusIcon(item.status)"
                   :style="{
-                    color: statusColor(item.status),
+                    color: `color-mix(in oklab, ${statusColor(item.status)} var(--tk), #0b1220)`,
                     borderColor: statusColor(item.status),
                   }"
                   :title="tx('panel.roadmap.ownerOnlyStatus')"
@@ -364,7 +364,7 @@ watch(
                       variant="tonal"
                       :prepend-icon="statusIcon('done')"
                       :style="{
-                        color: statusColor('done'),
+                        color: `color-mix(in oklab, ${statusColor('done')} var(--tk), #0b1220)`,
                         borderColor: statusColor('done'),
                       }"
                       :disabled="saving"
@@ -400,7 +400,7 @@ watch(
                   variant="tonal"
                   prepend-icon="mdi-check-circle"
                   :style="{
-                    color: statusColor('done'),
+                    color: `color-mix(in oklab, ${statusColor('done')} var(--tk), #0b1220)`,
                     borderColor: statusColor('done'),
                   }"
                 >
@@ -481,7 +481,7 @@ watch(
   border-radius: 0.75rem;
   border: 1px solid rgba(248, 113, 113, 0.35);
   background: rgba(248, 113, 113, 0.1);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   font-size: 0.84rem;
   font-weight: 650;
 }
@@ -629,7 +629,7 @@ watch(
       rgba(105, 240, 174, 0.1),
       transparent 55%
     ),
-    rgba(8, 16, 14, 0.72);
+    color-mix(in srgb, rgba(8, 16, 14, 0.72) var(--dk), rgb(255 255 255 / 0.72));
 }
 
 .rm__done-head {
@@ -646,7 +646,7 @@ watch(
   border-radius: 0.7rem;
   border: 1px solid rgba(105, 240, 174, 0.35);
   background: rgba(105, 240, 174, 0.12);
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
 }
 
 .rm__done-title {
@@ -655,7 +655,7 @@ watch(
   min-width: 0;
   font-size: 1rem;
   font-weight: 850;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   letter-spacing: 0.01em;
 }
 
@@ -669,7 +669,7 @@ watch(
   border-radius: 999px;
   border: 1px solid rgba(105, 240, 174, 0.3);
   background: rgba(105, 240, 174, 0.1);
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
   font-size: 0.75rem;
   font-weight: 850;
 }
@@ -681,7 +681,7 @@ watch(
       rgba(105, 240, 174, 0.06),
       transparent 55%
     ),
-    rgba(10, 18, 16, 0.9) !important;
+    color-mix(in srgb, rgba(10, 18, 16, 0.9) var(--dk), rgb(255 255 255 / 0.9)) !important;
   border-color: rgba(105, 240, 174, 0.16) !important;
 }
 
@@ -742,7 +742,7 @@ watch(
 }
 
 .rm__icon--done {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
   border-color: rgba(105, 240, 174, 0.28);
   background: rgba(105, 240, 174, 0.08);
 }
@@ -779,7 +779,7 @@ watch(
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   border: 1px solid rgba(167, 139, 250, 0.35);
   background: rgba(167, 139, 250, 0.12);
 }
@@ -798,7 +798,7 @@ watch(
 
 .rm__status-menu {
   min-width: 11rem;
-  background: #0f172a !important;
+  background: color-mix(in srgb, #0f172a var(--dk), #fff) !important;
   border: 1px solid rgba(148, 163, 184, 0.2);
 }
 
@@ -818,7 +818,7 @@ watch(
   border-radius: 0.55rem;
   border: 1px solid rgba(248, 113, 113, 0.3);
   background: rgba(248, 113, 113, 0.08);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   font: inherit;
   font-size: 0.74rem;
   font-weight: 750;

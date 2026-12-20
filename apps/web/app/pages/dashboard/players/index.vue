@@ -1288,14 +1288,14 @@ async function confirmBanBulkDelete() {
 }
 
 .owner-players__edit:hover:not(:disabled) {
-  border-color: rgba(105, 240, 174, 0.45);
-  color: #69f0ae;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .owner-players__edit--active {
   border-color: rgba(239, 83, 80, 0.55);
   background: rgba(239, 83, 80, 0.12);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
 }
 
 .owner-players__edit:disabled,
@@ -1329,7 +1329,7 @@ async function confirmBanBulkDelete() {
   position: relative;
   overflow: hidden;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   background: var(--panel-card, #0c1220);
 }
 
@@ -1342,7 +1342,7 @@ async function confirmBanBulkDelete() {
       rgba(255, 196, 72, 0.16) 0%,
       transparent 55%
     ),
-    linear-gradient(145deg, rgba(255, 196, 72, 0.08), #0a0f18 62%);
+    linear-gradient(145deg, rgba(255, 196, 72, 0.08), color-mix(in srgb, #0a0f18 var(--dk), #fff) 62%);
 }
 
 .op-stat__glow {
@@ -1373,7 +1373,7 @@ async function confirmBanBulkDelete() {
   border-radius: 999px;
   background: rgba(255, 196, 72, 0.14);
   border: 1px solid rgba(255, 196, 72, 0.4);
-  color: #ffc448;
+  color: color-mix(in oklab, #ffc448 var(--ck), #7c5a02);
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -1384,7 +1384,7 @@ async function confirmBanBulkDelete() {
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: rgba(255, 196, 72, 0.65);
+  color: color-mix(in oklab, rgba(255, 196, 72, 0.65) var(--tk), rgb(11 18 32 / 0.85));
 }
 
 .op-stat__year-main {
@@ -1404,7 +1404,7 @@ async function confirmBanBulkDelete() {
   font-size: 0.74rem;
   font-weight: 700;
   letter-spacing: 0.03em;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
 }
 
 .op-stat__value {
@@ -1413,14 +1413,14 @@ async function confirmBanBulkDelete() {
   font-size: 1.35rem;
   font-weight: 800;
   line-height: 1.05;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .op-stat__value--xl {
   margin-top: 0.35rem;
   font-size: clamp(2.4rem, 5vw, 3.25rem);
   letter-spacing: -0.03em;
-  color: #ffe08a;
+  color: color-mix(in oklab, #ffe08a var(--ck), #765d07);
   text-shadow: 0 0 28px rgba(255, 196, 72, 0.25);
 }
 
@@ -1429,7 +1429,7 @@ async function confirmBanBulkDelete() {
   font-size: 0.42em;
   font-weight: 700;
   letter-spacing: 0;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgb(var(--ink) / calc(0.4 + var(--ia)));
   text-shadow: none;
   vertical-align: baseline;
 }
@@ -1438,11 +1438,11 @@ async function confirmBanBulkDelete() {
   margin: 0.45rem 0 0;
   font-size: 0.78rem;
   line-height: 1.4;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgb(var(--ink) / calc(0.48 + var(--ia)));
 }
 
 .op-stat__sub strong {
-  color: #ffc448;
+  color: color-mix(in oklab, #ffc448 var(--ck), #7c5a02);
   font-weight: 800;
 }
 
@@ -1455,7 +1455,7 @@ async function confirmBanBulkDelete() {
   border-radius: 1rem;
   background: rgba(255, 196, 72, 0.12);
   border: 1px solid rgba(255, 196, 72, 0.35);
-  color: #ffc448;
+  color: color-mix(in oklab, #ffc448 var(--ck), #7c5a02);
   flex-shrink: 0;
 }
 
@@ -1463,7 +1463,7 @@ async function confirmBanBulkDelete() {
   margin-top: 1rem;
   height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -1508,16 +1508,16 @@ async function confirmBanBulkDelete() {
   min-height: 9.5rem;
   padding: 1rem 1.05rem 0.95rem;
   border-radius: 1.05rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   background: var(--panel-card, #0c1220);
 }
 
 .op-insight--community {
-  border-color: color-mix(in srgb, #69f0ae 28%, transparent);
+  border-color: color-mix(in srgb, color-mix(in srgb, #69f0ae var(--gk), var(--gb)) 28%, transparent);
   background:
     radial-gradient(
       110% 90% at 100% 0%,
-      color-mix(in srgb, #69f0ae 14%, transparent),
+      color-mix(in srgb, color-mix(in srgb, #69f0ae var(--gk), var(--gb)) 14%, transparent),
       transparent 55%
     ),
     var(--panel-card, #0c1220);
@@ -1581,9 +1581,9 @@ async function confirmBanBulkDelete() {
   gap: 0.3rem;
   padding: 0.18rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.22);
-  color: rgba(232, 238, 247, 0.72);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--shade) / calc(0.22 * var(--sh)));
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.72) var(--tn), rgb(11 18 32 / 0.92));
   font-size: 0.68rem;
   font-weight: 800;
   letter-spacing: 0.04em;
@@ -1591,31 +1591,31 @@ async function confirmBanBulkDelete() {
 }
 
 .op-insight--community .op-insight__chip {
-  color: #69f0ae;
-  border-color: color-mix(in srgb, #69f0ae 35%, transparent);
-  background: color-mix(in srgb, #69f0ae 10%, transparent);
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
+  border-color: color-mix(in srgb, color-mix(in srgb, #69f0ae var(--gk), var(--gb)) 35%, transparent);
+  background: color-mix(in srgb, color-mix(in srgb, #69f0ae var(--gk), var(--gb)) 10%, transparent);
 }
 
 .op-insight--platforms .op-insight__chip {
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   border-color: color-mix(in srgb, #a78bfa 35%, transparent);
   background: color-mix(in srgb, #a78bfa 10%, transparent);
 }
 
 .op-insight--play .op-insight__chip {
-  color: #fdba74;
+  color: color-mix(in oklab, #fdba74 var(--ck), #895200);
   border-color: color-mix(in srgb, #fb923c 35%, transparent);
   background: color-mix(in srgb, #fb923c 10%, transparent);
 }
 
 .op-insight--yearlist .op-insight__chip {
-  color: #f9a8d4;
+  color: color-mix(in oklab, #f9a8d4 var(--ck), #913e6f);
   border-color: color-mix(in srgb, #f472b6 35%, transparent);
   background: color-mix(in srgb, #f472b6 10%, transparent);
 }
 
 .op-insight--radar .op-insight__chip {
-  color: #67e8f9;
+  color: color-mix(in oklab, #67e8f9 var(--ck), #066d78);
   border-color: color-mix(in srgb, #26c6da 35%, transparent);
   background: color-mix(in srgb, #26c6da 10%, transparent);
 }
@@ -1623,14 +1623,14 @@ async function confirmBanBulkDelete() {
 .op-insight__live {
   font-size: 0.7rem;
   font-weight: 750;
-  color: rgba(232, 238, 247, 0.55);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.55) var(--tn), rgb(11 18 32 / 0.75));
 }
 
 .op-insight__live--on {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
 }
 
 .op-insight__live--on i {
@@ -1660,37 +1660,37 @@ async function confirmBanBulkDelete() {
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .op-insight__value small {
   margin-left: 0.15rem;
   font-size: 0.45em;
   font-weight: 750;
-  color: rgba(232, 238, 247, 0.42);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.42) var(--tn), rgb(11 18 32 / 0.62));
   letter-spacing: 0;
 }
 
 .op-insight__value--soft {
-  color: rgba(232, 238, 247, 0.82);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.82) var(--tn), rgb(11 18 32 / 1));
 }
 
 .op-insight__label {
   margin: 0.35rem 0 0;
   font-size: 0.78rem;
   font-weight: 750;
-  color: rgba(232, 238, 247, 0.58);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.58) var(--tn), rgb(11 18 32 / 0.78));
 }
 
 .op-insight__hint {
   margin: 0.55rem 0 0;
   font-size: 0.74rem;
   line-height: 1.4;
-  color: rgba(148, 163, 184, 0.9);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 
 .op-insight__hint strong {
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-weight: 800;
 }
 
@@ -1698,7 +1698,7 @@ async function confirmBanBulkDelete() {
   margin-top: 0.65rem;
   height: 5px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -1727,9 +1727,9 @@ async function confirmBanBulkDelete() {
   gap: 0.25rem;
   padding: 0.2rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(0 0 0 / 0.22);
-  color: #cbd5e1;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--shade) / calc(0.22 * var(--sh)));
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.7rem;
   font-weight: 750;
 }
@@ -1748,9 +1748,9 @@ async function confirmBanBulkDelete() {
   min-height: 2.2rem;
   padding: 0.35rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   background: transparent;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
   font: inherit;
   font-size: 0.78rem;
   font-weight: 700;
@@ -1758,14 +1758,14 @@ async function confirmBanBulkDelete() {
 }
 
 .owner-players__tab:hover {
-  border-color: rgba(105, 240, 174, 0.35);
-  color: #e8eef7;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .owner-players__tab--active {
-  border-color: rgba(105, 240, 174, 0.45);
-  background: rgba(105, 240, 174, 0.12);
-  color: #69f0ae;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .owner-players__tab-count {
@@ -1776,14 +1776,14 @@ async function confirmBanBulkDelete() {
   height: 1.35rem;
   padding: 0 0.35rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   font-size: 0.68rem;
   font-weight: 800;
 }
 
 .owner-players__tab--active .owner-players__tab-count {
-  background: rgba(105, 240, 174, 0.2);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.2) var(--gk), rgb(37 99 235 / 0.2));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .owner-players__toolbar {
@@ -1792,12 +1792,12 @@ async function confirmBanBulkDelete() {
 
 .owner-players__badge--banned {
   background: rgba(239, 83, 80, 0.18);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
 }
 
 .owner-players__uid {
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
 }
 
 .owner-players__search :deep(.v-field) {
@@ -1809,7 +1809,7 @@ async function confirmBanBulkDelete() {
   padding: 0.75rem 0.9rem;
   border-radius: 0.75rem;
   background: rgb(239 68 68 / 0.12);
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
   font-size: 0.85rem;
 }
 
@@ -1858,7 +1858,7 @@ async function confirmBanBulkDelete() {
 }
 
 .owner-players__table tbody tr:hover {
-  background: rgb(105 240 174 / 0.04);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.04) var(--gk), rgb(37 99 235 / 0.04));
 }
 
 .owner-players__row--selectable,
@@ -1867,11 +1867,11 @@ async function confirmBanBulkDelete() {
 }
 
 .owner-players__row--clickable:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .owner-players__row--selected {
-  background: rgb(105 240 174 / 0.08) !important;
+  background: color-mix(in srgb, rgb(105 240 174 / 0.08) var(--gk), rgb(37 99 235 / 0.08)) !important;
 }
 
 .owner-players__th-check,
@@ -1905,7 +1905,7 @@ async function confirmBanBulkDelete() {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgb(105 240 174 / 0.15);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.15) var(--gk), rgb(37 99 235 / 0.15));
   color: var(--panel-accent, #69f0ae);
   font-weight: 800;
 }
@@ -1937,14 +1937,14 @@ async function confirmBanBulkDelete() {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  background: rgb(105 240 174 / 0.18);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.18) var(--gk), rgb(37 99 235 / 0.18));
   color: var(--panel-accent, #69f0ae);
   vertical-align: middle;
 }
 
 .owner-players__badge--mgr {
   background: rgba(96, 165, 250, 0.18);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .owner-players__td-role {
@@ -1974,7 +1974,7 @@ async function confirmBanBulkDelete() {
 .owner-players__role-pill[data-role="senior"] {
   border-color: color-mix(in srgb, #60a5fa 40%, transparent);
   background: color-mix(in srgb, #60a5fa 12%, transparent);
-  color: #60a5fa;
+  color: color-mix(in oklab, #60a5fa var(--ck), #005fb8);
 }
 
 .owner-players__total {
@@ -1998,7 +1998,7 @@ async function confirmBanBulkDelete() {
 }
 
 .owner-players__fit {
-  --tone: #10b981;
+  --tone: color-mix(in srgb, #10b981 var(--gk), var(--gb));
   display: inline-grid;
   gap: 0.35rem;
   min-width: 4.6rem;
@@ -2009,7 +2009,7 @@ async function confirmBanBulkDelete() {
 .owner-players__fit[data-tone="low"] { --tone: #f59e0b; }
 .owner-players__fit[data-tone="empty"] { --tone: #ef4444; }
 .owner-players__fit b {
-  color: var(--tone);
+  color: color-mix(in oklab, var(--tone) var(--tk), #0b1220);
   font-size: 1.1rem;
   font-weight: 800;
 }
@@ -2030,14 +2030,14 @@ async function confirmBanBulkDelete() {
 .owner-players__date-chip--login {
   border-color: color-mix(in srgb, #60a5fa 35%, transparent);
   background: color-mix(in srgb, #60a5fa 10%, transparent);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 /* Son 15 dakikada panelde */
 .owner-players__date-chip--login[data-fresh="true"] {
   border-color: color-mix(in srgb, #34d399 45%, transparent);
   background: color-mix(in srgb, #34d399 14%, transparent);
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 
 .owner-players__steam {
@@ -2061,8 +2061,8 @@ async function confirmBanBulkDelete() {
   height: 1.7rem;
   border-radius: 0.45rem;
   border: 1px solid rgb(148 163 184 / 0.22);
-  background: rgb(15 23 42 / 0.45);
-  color: #e2e8f0;
+  background: color-mix(in srgb, rgb(15 23 42 / 0.45) var(--dk), rgb(255 255 255 / 0.45));
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 
 .owner-players__steam-badge {
@@ -2074,9 +2074,9 @@ async function confirmBanBulkDelete() {
   border-radius: 999px;
   font-size: 0.72rem;
   font-weight: 750;
-  background: rgb(27 40 56 / 0.95);
+  background: color-mix(in srgb, rgb(27 40 56 / 0.95) var(--dk), rgb(255 255 255 / 0.95));
   border: 1px solid rgb(102 192 244 / 0.35);
-  color: #c7d5e0;
+  color: color-mix(in oklab, #c7d5e0 var(--tn), #0f172a);
 }
 
 .owner-players__steam-game {
@@ -2109,7 +2109,7 @@ async function confirmBanBulkDelete() {
   border: 1px solid rgba(64, 196, 255, 0.4);
   border-radius: 0.55rem;
   background: rgba(64, 196, 255, 0.1);
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -2135,7 +2135,7 @@ async function confirmBanBulkDelete() {
   border: 1px solid rgba(239, 83, 80, 0.35);
   border-radius: 0.55rem;
   background: rgba(239, 83, 80, 0.1);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   cursor: pointer;
   transition:
     background 0.15s ease,
@@ -2159,9 +2159,9 @@ async function confirmBanBulkDelete() {
 
 .owner-players__confirm {
   border-radius: 1rem;
-  background: #12161d;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+  background: color-mix(in srgb, #12161d var(--dk), #fff);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  box-shadow: 0 24px 60px rgb(0 0 0 / calc(0.55 * var(--sh)));
 }
 
 .owner-players__confirm-icon {
@@ -2172,20 +2172,20 @@ async function confirmBanBulkDelete() {
   height: 2.6rem;
   border-radius: 0.75rem;
   background: rgba(239, 83, 80, 0.14);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   flex-shrink: 0;
 }
 
 .owner-players__confirm-title {
   font-size: 1.05rem;
   font-weight: 700;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .owner-players__confirm-sub {
   margin-top: 0.25rem;
   font-size: 0.88rem;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgb(var(--ink) / calc(0.62 + var(--ia)));
   line-height: 1.4;
   white-space: normal;
 }
@@ -2194,11 +2194,11 @@ async function confirmBanBulkDelete() {
   margin: 0.15rem 0 0;
   padding: 0.75rem 0.9rem 0.75rem 1.35rem;
   border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.04);
+  border: 1px solid rgb(var(--ink) / 0.06);
   list-style: disc;
   font-size: 0.84rem;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgb(var(--ink) / calc(0.68 + var(--ia)));
   line-height: 1.45;
 }
 
@@ -2207,7 +2207,7 @@ async function confirmBanBulkDelete() {
 }
 
 .owner-players__confirm-opts strong {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   font-weight: 600;
 }
 

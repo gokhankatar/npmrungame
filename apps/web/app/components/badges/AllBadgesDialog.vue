@@ -49,20 +49,20 @@ const sub = (d: BadgeDef) => {
 </template>
 
 <style scoped>
-.abd { display: flex; flex-direction: column; overflow: hidden; max-height: 86vh; border: 1px solid rgb(148 163 184 / 0.25); border-radius: 1.1rem; background: #0a0f18; color: #e8eef7; font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif; }
+.abd { display: flex; flex-direction: column; overflow: hidden; max-height: 86vh; border: 1px solid rgb(148 163 184 / 0.25); border-radius: 1.1rem; background: color-mix(in srgb, #0a0f18 var(--dk), #fff); color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a); font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif; }
 .abd header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 1.1rem 1.25rem; border-bottom: 1px solid rgb(148 163 184 / 0.16); }
 .abd h2 { margin: 0; font-size: 1.15rem; font-weight: 800; }
-.abd header p { margin: 0.15rem 0 0; color: #a7b2c2; font-size: 0.86rem; }
+.abd header p { margin: 0.15rem 0 0; color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220); font-size: 0.86rem; }
 .abd header button { display: grid; flex: none; place-items: center; width: 2.5rem; height: 2.5rem; border-radius: 0.65rem; }
 .abd header button:hover { background: rgb(148 163 184 / 0.16); }
 .abd__body { display: grid; gap: 1.4rem; overflow-y: auto; padding: 1.1rem 1.25rem 1.4rem; }
-.abd h3 { margin: 0 0 0.6rem; color: #a7b2c2; font-size: 0.86rem; font-weight: 700; }
+.abd h3 { margin: 0 0 0.6rem; color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220); font-size: 0.86rem; font-weight: 700; }
 .abd ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
 .abd li button { display: flex; align-items: center; gap: 0.75rem; width: 100%; height: 100%; padding: 0.6rem 0.75rem; border-radius: 0.8rem; background: rgb(148 163 184 / 0.1); text-align: left; transition: background 0.15s ease; }
 .abd li button:hover { background: rgb(148 163 184 / 0.2); }
-.abd li button.off { background: rgb(148 163 184 / 0.05); color: #a7b2c2; }
+.abd li button.off { background: rgb(148 163 184 / 0.05); color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220); }
 .abd li span:not(.bmd) { flex: 1; min-width: 0; }
 .abd b { display: block; font-size: 0.9rem; font-weight: 700; }
-.abd small { display: block; color: #a7b2c2; font-size: 0.78rem; line-height: 1.35; }
-.abd button:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+.abd small { display: block; color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220); font-size: 0.78rem; line-height: 1.35; }
+.abd button:focus-visible { outline: 2px solid color-mix(in srgb, #34d399 var(--gk), var(--gb)); outline-offset: 2px; }
 </style>

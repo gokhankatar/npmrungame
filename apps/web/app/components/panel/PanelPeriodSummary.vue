@@ -1400,7 +1400,7 @@ async function shareCard() {
     </header>
 
     <!-- Sayfa önizleme (poster hissi, responsive) -->
-    <div ref="previewRef" class="pps-poster">
+    <div ref="previewRef" class="pps-poster k-dark">
       <div class="pps-poster__bg" aria-hidden="true">
         <img v-if="heroCover" :src="heroCover" alt="" />
         <div class="pps-poster__veil" />
@@ -1751,7 +1751,7 @@ async function shareCard() {
 
     <!-- Export: sabit 720×900 poster (ekranda gizli) -->
     <div class="pps-export-wrap" aria-hidden="true">
-      <div ref="exportRef" class="pps-export">
+      <div ref="exportRef" class="pps-export k-dark">
         <div class="pps-export__bg">
           <img v-if="exportCovers[0] || heroCover" :src="exportCovers[0] || heroCover" alt="" />
           <div class="pps-export__veil" />
@@ -1865,7 +1865,7 @@ async function shareCard() {
   gap: 0.3rem;
   padding: 0.2rem;
   border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 
 .pps__tabs button {
@@ -1873,7 +1873,7 @@ async function shareCard() {
   border-radius: 0.55rem;
   padding: 0.35rem 0.7rem;
   background: transparent;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font: inherit;
   font-size: 0.78rem;
   font-weight: 750;
@@ -1881,8 +1881,8 @@ async function shareCard() {
 }
 
 .pps__tab--on {
-  background: rgba(105, 240, 174, 0.16) !important;
-  color: #b9f6ca !important;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16)) !important;
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt)) !important;
 }
 
 /* —— Sayfa poster önizleme —— */
@@ -1890,9 +1890,9 @@ async function shareCard() {
   position: relative;
   overflow: hidden;
   border-radius: 1.25rem;
-  border: 1px solid rgba(105, 240, 174, 0.28);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   min-height: 22rem;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
   isolation: isolate;
 }
 
@@ -1922,7 +1922,7 @@ async function shareCard() {
     ),
     radial-gradient(
       ellipse 70% 55% at 90% 10%,
-      rgba(105, 240, 174, 0.22),
+      color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22)),
       transparent 55%
     );
 }
@@ -1949,7 +1949,7 @@ async function shareCard() {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.72rem;
   font-weight: 850;
   letter-spacing: 0.16em;
@@ -1975,7 +1975,7 @@ async function shareCard() {
   height: 2.75rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 2px solid rgba(105, 240, 174, 0.45);
+  border: 2px solid color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
 }
 
 .pps-poster__identity strong {
@@ -1988,13 +1988,13 @@ async function shareCard() {
 
 .pps-poster__identity p {
   margin: 0.2rem 0 0;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.84rem;
   font-weight: 600;
 }
 
 .pps-poster__loading {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pps-poster__stats {
@@ -2012,8 +2012,8 @@ async function shareCard() {
 .pps-stat {
   padding: 0.7rem 0.55rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   backdrop-filter: blur(8px);
 }
 
@@ -2023,22 +2023,22 @@ async function shareCard() {
   font-size: 1.55rem;
   font-weight: 950;
   line-height: 1;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   letter-spacing: -0.03em;
 }
 
 .pps-stat--fire em {
-  color: #ffb74d;
+  color: color-mix(in oklab, #ffb74d var(--ck), #835605);
 }
 
 .pps-stat--plat em {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .pps-stat span {
   display: block;
   margin-top: 0.35rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.68rem;
   font-weight: 700;
 }
@@ -2054,17 +2054,17 @@ async function shareCard() {
   gap: 0.5rem;
   margin-bottom: 0.3rem;
   font-size: 0.78rem;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .pps-poster__goal-row strong {
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 
 .pps-bar {
   height: 0.38rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ink) / 0.1);
   overflow: hidden;
 }
 
@@ -2072,7 +2072,7 @@ async function shareCard() {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #34d399, #69f0ae);
+  background: linear-gradient(90deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #69f0ae var(--gk), var(--gb)));
 }
 
 .pps-platform {
@@ -2080,13 +2080,13 @@ async function shareCard() {
   gap: 0.7rem;
   padding: 0.85rem 0.85rem 0.8rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(5, 8, 15, 0.5);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(5, 8, 15, 0.5) var(--dk), rgb(255 255 255 / 0.5));
 }
 
 .pps-platform--steam {
   border-color: rgba(102, 192, 244, 0.35);
-  background: rgba(27, 40, 56, 0.55);
+  background: color-mix(in srgb, rgba(27, 40, 56, 0.55) var(--dk), rgb(255 255 255 / 0.55));
 }
 
 .pps-platform--psn {
@@ -2096,7 +2096,7 @@ async function shareCard() {
 
 .pps-platform--xbox {
   border-color: rgba(16, 124, 16, 0.45);
-  background: rgba(8, 40, 16, 0.4);
+  background: color-mix(in srgb, rgba(8, 40, 16, 0.4) var(--dk), rgb(255 255 255 / 0.4));
 }
 
 .pps-platform--epic {
@@ -2106,7 +2106,7 @@ async function shareCard() {
 
 .pps-platform--nintendo {
   border-color: rgba(230, 0, 18, 0.45);
-  background: rgba(50, 10, 16, 0.4);
+  background: color-mix(in srgb, rgba(50, 10, 16, 0.4) var(--dk), rgb(255 255 255 / 0.4));
 }
 
 .pps-platform__top {
@@ -2119,7 +2119,7 @@ async function shareCard() {
   display: block;
   font-size: 0.78rem;
   font-weight: 800;
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 
 .pps-platform__top p {
@@ -2127,7 +2127,7 @@ async function shareCard() {
   font-size: 1rem;
   font-weight: 850;
   letter-spacing: -0.01em;
-  color: #b9f6ca;
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .pps-platform__grid {
@@ -2141,21 +2141,21 @@ async function shareCard() {
   gap: 0.2rem;
   padding: 0.75rem 0.7rem 0.7rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
 }
 
 .pps-plat--lead {
-  border-color: rgba(105, 240, 174, 0.4);
-  background: rgba(105, 240, 174, 0.08);
-  box-shadow: 0 0 0 1px rgba(105, 240, 174, 0.12);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  box-shadow: 0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .pps-plat__name {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.8rem;
   font-weight: 750;
 }
@@ -2169,13 +2169,13 @@ async function shareCard() {
   font-weight: 900;
   letter-spacing: -0.03em;
   line-height: 1.05;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
 }
 
 .pps-plat__hours small {
   font-size: 0.82rem;
   font-weight: 800;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pps-platform__share-total {
@@ -2188,7 +2188,7 @@ async function shareCard() {
   font-style: normal;
   font-size: 0.72rem;
   font-weight: 700;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pps-platform__share {
@@ -2202,11 +2202,11 @@ async function shareCard() {
   gap: 0.5rem;
   font-size: 0.72rem;
   font-weight: 750;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pps-platform__share-head strong {
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font-weight: 850;
 }
 
@@ -2215,7 +2215,7 @@ async function shareCard() {
   height: 0.72rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
 }
 
 .pps-platform__bar i {
@@ -2225,7 +2225,7 @@ async function shareCard() {
 }
 
 .pps-platform__bar-steam {
-  background: linear-gradient(90deg, #1b2838, #66c0f4);
+  background: linear-gradient(90deg, color-mix(in srgb, #1b2838 var(--dk), #fff), #66c0f4);
 }
 
 .pps-platform__bar-psn {
@@ -2266,38 +2266,38 @@ async function shareCard() {
 }
 
 .pps-platform__share-legend .steam {
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
 }
 .pps-platform__share-legend .steam i {
   background: #66c0f4;
 }
 .pps-platform__share-legend .psn {
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
 }
 .pps-platform__share-legend .psn i {
   background: #0070d1;
 }
 .pps-platform__share-legend .xbox {
-  color: #9ae6a0;
+  color: color-mix(in oklab, #9ae6a0 var(--ck), #127429);
 }
 .pps-platform__share-legend .xbox i {
   background: #107c10;
 }
 .pps-platform__share-legend .epic {
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 .pps-platform__share-legend .epic i {
   background: #a78bfa;
 }
 .pps-platform__share-legend .nintendo {
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
 }
 .pps-platform__share-legend .nintendo i {
   background: #e60012;
 }
 
 .pps-platform__hint {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.65rem;
   line-height: 1.35;
 }
@@ -2315,8 +2315,8 @@ async function shareCard() {
   height: 6.35rem;
   object-fit: cover;
   border-radius: 0.65rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 10px 24px rgb(0 0 0 / 0.4);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  box-shadow: 0 10px 24px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .pps-poster__foot {
@@ -2325,8 +2325,8 @@ async function shareCard() {
   gap: 0.75rem;
   margin-top: 0.25rem;
   padding-top: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: #64748b;
+  border-top: 1px solid rgb(var(--ink) / 0.08);
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.04em;
@@ -2347,9 +2347,9 @@ async function shareCard() {
   min-height: 2.35rem;
   padding: 0.45rem 0.9rem;
   border-radius: 0.8rem;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(105, 240, 174, 0.1);
-  color: #b9f6ca;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
   font: inherit;
   font-size: 0.84rem;
   font-weight: 750;
@@ -2359,7 +2359,7 @@ async function shareCard() {
 .pps__share--year {
   border-color: rgba(0, 112, 209, 0.45);
   background: rgba(0, 112, 209, 0.14);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
 }
 
 .pps__share:disabled {
@@ -2370,11 +2370,11 @@ async function shareCard() {
 .pps-year-loader {
   padding: 1.75rem 1.5rem 1.55rem;
   border-radius: 1.15rem;
-  border: 1px solid rgba(105, 240, 174, 0.22);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22));
   background:
-    radial-gradient(ellipse 90% 70% at 50% 0%, rgba(105, 240, 174, 0.14), transparent 55%),
-    linear-gradient(165deg, #0b1424 0%, #070d18 100%);
-  box-shadow: 0 24px 60px rgb(0 0 0 / 0.55);
+    radial-gradient(ellipse 90% 70% at 50% 0%, color-mix(in srgb, rgba(105, 240, 174, 0.14) var(--gk), rgb(37 99 235 / 0.14)), transparent 55%),
+    linear-gradient(165deg, color-mix(in srgb, #0b1424 var(--dk), #fff) 0%, color-mix(in srgb, #070d18 var(--dk), #fff) 100%);
+  box-shadow: 0 24px 60px rgb(0 0 0 / calc(0.55 * var(--sh)));
   text-align: center;
 }
 
@@ -2393,8 +2393,8 @@ async function shareCard() {
 }
 
 .pps-year-loader__ring--a {
-  border-top-color: #69f0ae;
-  border-right-color: rgba(105, 240, 174, 0.35);
+  border-top-color: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
+  border-right-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   animation: pps-year-spin 1.1s linear infinite;
 }
 
@@ -2410,10 +2410,10 @@ async function shareCard() {
   inset: 1.35rem;
   border-radius: 999px;
   background:
-    radial-gradient(circle at 35% 30%, #d7ffe9, #69f0ae 45%, #1b5e20 100%);
+    radial-gradient(circle at 35% 30%, #d7ffe9, color-mix(in srgb, #69f0ae var(--gk), var(--gb)) 45%, #1b5e20 100%);
   box-shadow:
-    0 0 0 4px rgba(105, 240, 174, 0.12),
-    0 0 28px rgba(105, 240, 174, 0.45);
+    0 0 0 4px color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12)),
+    0 0 28px color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
   animation: pps-year-pulse 1.4s ease-in-out infinite;
 }
 
@@ -2422,14 +2422,14 @@ async function shareCard() {
   font-size: 1.05rem;
   font-weight: 800;
   letter-spacing: -0.01em;
-  color: #ecfdf5;
+  color: color-mix(in oklab, #ecfdf5 var(--tn), #0f172a);
 }
 
 .pps-year-loader__lead {
   margin: 0.45rem 0 0;
   font-size: 0.84rem;
   line-height: 1.45;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pps-year-loader__meta {
@@ -2440,11 +2440,11 @@ async function shareCard() {
   margin: 1rem auto 0;
   width: min(100%, 14rem);
   font-size: 0.78rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .pps-year-loader__meta strong {
-  color: #b9f6ca;
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
   font-variant-numeric: tabular-nums;
 }
 
@@ -2461,7 +2461,7 @@ async function shareCard() {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #69f0ae, #4fc3f7);
+  background: linear-gradient(90deg, color-mix(in srgb, #69f0ae var(--gk), var(--gb)), #4fc3f7);
   transition: width 0.25s ease;
 }
 
@@ -2500,8 +2500,8 @@ async function shareCard() {
   position: relative;
   width: 720px;
   overflow: hidden;
-  color: #f8fafc;
-  background: #05080f;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
+  background: color-mix(in srgb, #05080f var(--dk), #fff);
   font-family:
     "Segoe UI",
     system-ui,
@@ -2549,7 +2549,7 @@ async function shareCard() {
   gap: 0.5rem;
   font-size: 0.88rem;
   font-weight: 800;
-  color: #b9f6ca;
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .pps-year-card__brand img {
@@ -2571,15 +2571,15 @@ async function shareCard() {
   height: 3.8rem;
   border-radius: 0.9rem;
   object-fit: cover;
-  border: 2px solid rgba(105, 240, 174, 0.35);
+  border: 2px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   flex-shrink: 0;
 }
 
 .pps-year-card__avfb {
   display: grid;
   place-items: center;
-  background: rgba(105, 240, 174, 0.12);
-  color: #b9f6ca;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
   font-weight: 900;
 }
 
@@ -2591,7 +2591,7 @@ async function shareCard() {
 
 .pps-year-card__who p {
   margin: 0.15rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.84rem;
   font-weight: 650;
 }
@@ -2601,8 +2601,8 @@ async function shareCard() {
   gap: 0.28rem;
   padding: 0.85rem 0.95rem;
   border-radius: 0.95rem;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(8, 20, 16, 0.55);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(8, 20, 16, 0.55) var(--dk), rgb(255 255 255 / 0.55));
 }
 
 .pps-year-card__score-row {
@@ -2622,12 +2622,12 @@ async function shareCard() {
   font-style: normal;
   font-size: 2.4rem;
   font-weight: 900;
-  color: #b9f6ca;
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
   line-height: 1;
 }
 
 .pps-year-card__score-num span {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-weight: 800;
 }
 
@@ -2636,24 +2636,24 @@ async function shareCard() {
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 900;
-  background: rgba(105, 240, 174, 0.16);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .pps-year-card__grade[data-grade="S"] {
   background: rgba(251, 191, 36, 0.2);
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .pps-year-card__score p {
   margin: 0;
   font-size: 0.82rem;
   font-weight: 750;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .pps-year-card__score small {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.7rem;
   line-height: 1.35;
 }
@@ -2669,8 +2669,8 @@ async function shareCard() {
 .pps-year-card__lines li {
   padding: 0.65rem 0.8rem;
   border-radius: 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   font-size: 0.88rem;
   font-weight: 750;
 }
@@ -2686,15 +2686,15 @@ async function shareCard() {
   gap: 0.2rem;
   padding: 0.65rem 0.7rem;
   border-radius: 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.5);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.5) var(--dk), rgb(255 255 255 / 0.5));
 }
 
 .pps-year-card__split span {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.74rem;
   font-weight: 750;
 }
@@ -2714,12 +2714,12 @@ async function shareCard() {
 
 .pps-year-card__badge--steam {
   background: rgba(102, 192, 244, 0.2);
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .pps-year-card__badge--psn {
   background: rgba(0, 112, 209, 0.28);
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
 }
 
 .pps-year-card__split strong {
@@ -2736,28 +2736,28 @@ async function shareCard() {
 .pps-year-card__cups span {
   padding: 0.35rem 0.65rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 22, 0.5);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.5) var(--dk), rgb(255 255 255 / 0.5));
   font-size: 0.74rem;
   font-weight: 800;
 }
 
 .pps-year-card__cups .pt {
-  color: #e8e8e8;
+  color: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
 }
 .pps-year-card__cups .g {
-  color: #ffd700;
+  color: color-mix(in oklab, #ffd700 var(--ck), #725f02);
 }
 .pps-year-card__cups .s {
-  color: #c0c0c0;
+  color: color-mix(in oklab, #c0c0c0 var(--tk), #0b1220);
 }
 .pps-year-card__cups .b {
-  color: #cd7f32;
+  color: color-mix(in oklab, #cd7f32 var(--ck), #8c4f05);
 }
 
 .pps-year-card__hint {
   margin: 0;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.68rem;
   line-height: 1.35;
 }
@@ -2767,8 +2767,8 @@ async function shareCard() {
   justify-content: space-between;
   gap: 0.5rem;
   padding-top: 0.45rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: #64748b;
+  border-top: 1px solid rgb(var(--ink) / 0.08);
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.7rem;
   font-weight: 700;
 }
@@ -2789,8 +2789,8 @@ async function shareCard() {
   width: 720px;
   height: 900px;
   overflow: hidden;
-  background: #05080f;
-  color: #f8fafc;
+  background: color-mix(in srgb, #05080f var(--dk), #fff);
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -2837,7 +2837,7 @@ async function shareCard() {
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
   font-size: 18px;
   font-weight: 800;
   letter-spacing: 0.18em;
@@ -2876,7 +2876,7 @@ async function shareCard() {
 
 .pps-export__who p {
   margin: 8px 0 0;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 20px;
   font-weight: 600;
 }
@@ -2891,8 +2891,8 @@ async function shareCard() {
 .pps-export__stats div {
   padding: 22px 18px;
   border-radius: 22px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.58);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.58) var(--dk), rgb(255 255 255 / 0.58));
 }
 
 .pps-export__stats em {
@@ -2901,14 +2901,14 @@ async function shareCard() {
   font-size: 48px;
   font-weight: 950;
   line-height: 1;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
   letter-spacing: -0.04em;
 }
 
 .pps-export__stats span {
   display: block;
   margin-top: 10px;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 15px;
   font-weight: 700;
 }
@@ -2923,20 +2923,20 @@ async function shareCard() {
   display: flex;
   justify-content: space-between;
   margin-bottom: 8px;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 16px;
   font-weight: 650;
 }
 
 .pps-export__goal-lab b {
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
   font-weight: 850;
 }
 
 .pps-export__bar {
   height: 10px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--ink) / 0.12);
   overflow: hidden;
 }
 
@@ -2958,8 +2958,8 @@ async function shareCard() {
   height: 172px;
   object-fit: cover;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 14px 32px rgb(0 0 0 / 0.45);
+  border: 1px solid rgb(var(--ink) / 0.16);
+  box-shadow: 0 14px 32px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .pps-export__foot {
@@ -2967,8 +2967,8 @@ async function shareCard() {
   justify-content: space-between;
   margin-top: 28px;
   padding-top: 18px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  color: #64748b;
+  border-top: 1px solid rgb(var(--ink) / 0.1);
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 14px;
   font-weight: 750;
   letter-spacing: 0.08em;

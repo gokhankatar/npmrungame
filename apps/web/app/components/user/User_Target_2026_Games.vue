@@ -436,7 +436,7 @@ onMounted(() => {
       rgba(255, 196, 72, 0.14) 0%,
       transparent 55%
     ),
-    linear-gradient(145deg, rgba(255, 196, 72, 0.07), rgba(0, 0, 0, 0.35) 70%);
+    linear-gradient(145deg, rgba(255, 196, 72, 0.07), color-mix(in srgb, rgba(0, 0, 0, 0.35) var(--dk), #fff) 70%);
 }
 
 .year-goal-card__main {
@@ -452,38 +452,38 @@ onMounted(() => {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #ffc448;
+  color: color-mix(in oklab, #ffc448 var(--ck), #7c5a02);
 }
 
 .year-goal-card__value {
   font-size: 1.7rem;
   font-weight: 800;
-  color: #ffe08a;
+  color: color-mix(in oklab, #ffe08a var(--ck), #765d07);
   line-height: 1.1;
 }
 
 .year-goal-card__value span {
   margin-left: 0.15rem;
   font-size: 1.05rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
   font-weight: 700;
 }
 
 .year-goal-card__sub {
   margin-top: 0.35rem;
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
 }
 
 .year-goal-card__sub strong {
-  color: #ffc448;
+  color: color-mix(in oklab, #ffc448 var(--ck), #7c5a02);
 }
 
 .year-goal-card__bar {
   margin-top: 0.85rem;
   height: 6px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -497,8 +497,8 @@ onMounted(() => {
 }
 
 .year-goal-dialog {
-  background: #141416 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, #141416 var(--dk), #fff) !important;
+  border: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .year-goal-dialog__head {
@@ -514,13 +514,13 @@ onMounted(() => {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #ffc448;
+  color: color-mix(in oklab, #ffc448 var(--ck), #7c5a02);
 }
 
 .year-goal-dialog__title {
   font-size: 1.15rem;
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .year-goal-dialog__body {
@@ -530,7 +530,7 @@ onMounted(() => {
 .year-goal-dialog__hint {
   margin: 0 0 0.85rem;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
   line-height: 1.4;
 }
 

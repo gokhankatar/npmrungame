@@ -44,7 +44,7 @@ function point(i: number) {
 </script>
 
 <template>
-  <div ref="root" class="phr" @mouseleave="hovering = false">
+  <div ref="root" class="phr k-dark" @mouseleave="hovering = false">
     <div v-if="pending" class="phr__row" aria-hidden="true"><span v-for="n in 5" :key="n" class="phr__sk" :style="{ '--i': n }" /></div>
     <img v-else-if="!panels.length && fallback" class="phr__one" :src="fallback" alt="" />
     <ol v-else-if="panels.length" class="phr__row" aria-label="En çok oynadığı oyunlar">
@@ -62,10 +62,10 @@ function point(i: number) {
 </template>
 
 <style scoped>
-.phr { --sk: 14deg; position: relative; height: 21rem; overflow: hidden; background: linear-gradient(120deg, #0f3b30, #0a1526 70%); }
+.phr { --sk: 14deg; position: relative; height: 21rem; overflow: hidden; background: linear-gradient(120deg, #0f3b30, color-mix(in srgb, #0a1526 var(--dk), #fff) 70%); }
 .phr::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgb(8 12 20 / 0.3), transparent 25%, transparent 60%, rgb(8 12 20 / 0.72) 82%, #080c14); }
 .phr__row { position: absolute; inset: 0 -3.2rem; display: flex; gap: 3px; margin: 0; padding: 0; list-style: none; }
-.phr li { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; background: #0a0f18; cursor: pointer; transform: skewX(calc(var(--sk) * -1)); transition: flex-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1); animation: phr-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 90ms); }
+.phr li { position: relative; flex: 1 1 0; min-width: 0; overflow: hidden; background: color-mix(in srgb, #0a0f18 var(--dk), #fff); cursor: pointer; transform: skewX(calc(var(--sk) * -1)); transition: flex-grow 0.8s cubic-bezier(0.22, 1, 0.36, 1); animation: phr-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) backwards; animation-delay: calc(var(--i) * 90ms); }
 .phr li.on { flex-grow: 3.2; }
 /* Paneller sırayla yukarıdan ve aşağıdan kayar */
 @keyframes phr-in { from { opacity: 0; transform: skewX(calc(var(--sk) * -1)) translateY(-100%); } }
@@ -82,13 +82,13 @@ function point(i: number) {
 /* Ad, aktif panelin içinde; arkası karartılır ki görseldeki logoyla karışmasın */
 .phr__flat::after { content: ""; position: absolute; inset: 30% 0 0; background: linear-gradient(0deg, rgb(8 12 20 / 0.92) 35%, transparent); opacity: 0; transition: opacity 0.5s ease; }
 .phr li.on .phr__flat::after { opacity: 1; }
-.phr p { position: absolute; z-index: 1; bottom: 7.5rem; left: 4rem; right: 4.4rem; display: grid; gap: 0.25rem; margin: 0; color: #fff; opacity: 0; transform: translateY(0.5rem); transition: opacity 0.2s ease, transform 0.4s ease; }
+.phr p { position: absolute; z-index: 1; bottom: 7.5rem; left: 4rem; right: 4.4rem; display: grid; gap: 0.25rem; margin: 0; color: color-mix(in oklab, #fff var(--tn), #0f172a); opacity: 0; transform: translateY(0.5rem); transition: opacity 0.2s ease, transform 0.4s ease; }
 .phr li:first-child p { left: 7.2rem; }
 .phr li:last-child p { right: 7.4rem; }
 .phr li.on p { opacity: 1; transform: none; transition: opacity 0.4s ease 0.4s, transform 0.4s ease 0.4s; }
 .phr b { display: -webkit-box; overflow: hidden; font-size: 1.1rem; font-weight: 800; line-height: 1.2; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
-.phr p span { display: flex; align-items: center; gap: 0.4rem; color: #86f5c3; font-size: 0.9rem; font-weight: 700; white-space: nowrap; }
-.phr p .v-icon { color: #fff; }
+.phr p span { display: flex; align-items: center; gap: 0.4rem; color: color-mix(in oklab, #86f5c3 var(--ck), #07724f); font-size: 0.9rem; font-weight: 700; white-space: nowrap; }
+.phr p .v-icon { color: color-mix(in oklab, #fff var(--tn), #0f172a); }
 .phr__one { position: absolute; inset: 0; }
 .phr__sk { flex: 1; background: rgb(148 163 184 / 0.18); transform: skewX(calc(var(--sk) * -1)); animation: phr-sk 1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * 130ms); }
 @keyframes phr-sk { to { opacity: 0.35; } }

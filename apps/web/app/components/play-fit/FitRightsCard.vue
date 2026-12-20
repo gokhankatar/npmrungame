@@ -79,14 +79,14 @@ async function give(n: number) {
 .frc__copy { flex: 1 1 15rem; min-width: 0; }
 .frc h2 { margin: 0; font-size: 1rem; font-weight: 800; }
 .frc p { margin: 0.25rem 0 0; color: var(--panel-muted, #94a3b8); font-size: 0.86rem; line-height: 1.5; }
-.frc .frc__msg { color: #10b981; font-weight: 600; }
+.frc .frc__msg { color: color-mix(in oklab, #10b981 var(--gk), var(--gt)); font-weight: 600; }
 .frc__link { color: inherit; font-weight: 700; text-decoration: underline; }
 .frc__left { display: flex; align-items: baseline; gap: 0.35rem; }
 .frc__left strong { font-size: 1.9rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .frc__left span { color: var(--panel-muted, #94a3b8); font-size: 0.86rem; }
 .frc__btns { display: flex; gap: 0.4rem; }
 .frc__btns button { min-width: 2.9rem; min-height: 2.6rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.35)); border-radius: 99px; font-weight: 800; }
-.frc__btns .add { border-color: transparent; background: #34d399; color: #04150e; }
+.frc__btns .add { border-color: transparent; background: color-mix(in srgb, #34d399 var(--gk), var(--gb)); color: color-mix(in srgb, #04150e var(--gk), #fff); }
 .frc__btns button:hover:not(:disabled) { filter: brightness(1.12); }
 .frc__btns button:disabled { opacity: 0.4; }
 </style>

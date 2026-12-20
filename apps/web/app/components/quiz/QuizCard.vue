@@ -70,7 +70,7 @@ const ctaIcon = computed(() => {
   <component
     :is="game.state === 'soon' ? 'div' : NuxtLink"
     :to="game.state === 'soon' ? undefined : to"
-    class="qcard"
+    class="qcard k-dark"
     :class="`qcard--${game.state}`"
   >
     <img
@@ -121,15 +121,15 @@ const ctaIcon = computed(() => {
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 0.9rem;
-  background: #0f1626;
-  color: #f8fafc;
+  background: color-mix(in srgb, #0f1626 var(--dk), #fff);
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   text-decoration: none;
 }
 .qcard::after {
   content: "";
   position: absolute;
   inset: 0;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   border-radius: inherit;
   pointer-events: none;
   transition: border-color 0.2s ease;
@@ -157,8 +157,8 @@ a.qcard:hover .qcard__img {
   display: grid;
   place-items: center;
   padding-bottom: 35%;
-  background: #1a2338;
-  color: #64748b;
+  background: color-mix(in srgb, #1a2338 var(--dk), #fff);
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 .qcard__points {
   position: absolute;
@@ -169,20 +169,20 @@ a.qcard:hover .qcard__img {
   gap: 0.3rem;
   padding: 0.28rem 0.6rem;
   border-radius: 99px;
-  background: rgb(8 11 22 / 0.82);
-  color: #ddd6fe;
+  background: color-mix(in srgb, rgb(8 11 22 / 0.82) var(--dk), rgb(255 255 255 / 0.82));
+  color: color-mix(in oklab, #ddd6fe var(--ck), #635494);
   font-size: 0.78rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 .qcard__points--1 {
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 .qcard__points--2 {
-  color: #fcd34d;
+  color: color-mix(in oklab, #fcd34d var(--ck), #755e01);
 }
 .qcard__points--3 {
-  color: #fda4af;
+  color: color-mix(in oklab, #fda4af var(--ck), #983e4e);
 }
 .qcard__body {
   position: relative;
@@ -201,7 +201,7 @@ a.qcard:hover .qcard__img {
 }
 .qcard__body small {
   margin-top: 0.35rem;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.82rem;
 }
 .qcard__meta {
@@ -217,8 +217,8 @@ a.qcard:hover .qcard__img {
   gap: 0.3rem;
   padding: 0.16rem 0.55rem 0.16rem 0.4rem;
   border-radius: 99px;
-  background: rgb(52 211 153 / 0.18);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgb(52 211 153 / 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-size: 0.78rem;
   font-weight: 700;
   white-space: nowrap;
@@ -254,7 +254,7 @@ a.qcard:hover .qcard__img {
   height: 0.3rem;
   overflow: hidden;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.16);
+  background: rgb(var(--ink) / 0.16);
 }
 .qcard__bar span {
   display: block;
@@ -286,10 +286,10 @@ a.qcard:hover .qcard__cta {
 .qcard--done .qcard__cta,
 a.qcard--done:hover .qcard__cta,
 .qcard--soon .qcard__cta {
-  background: rgb(255 255 255 / 0.14);
+  background: rgb(var(--ink) / 0.14);
 }
 .qcard--soon .qcard__cta {
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 /* Başla: simge sağa göz kırpar, kartın üstüne gelince butondan ışık geçer */
 .qcard--ready .qcard__cta .v-icon,
@@ -301,7 +301,7 @@ a.qcard--done:hover .qcard__cta,
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.35) 50%, transparent 65%);
+  background: linear-gradient(105deg, transparent 35%, rgb(var(--ink) / 0.35) 50%, transparent 65%);
   transform: translateX(-100%);
 }
 a.qcard:hover .qcard__cta::after {
@@ -310,7 +310,7 @@ a.qcard:hover .qcard__cta::after {
 }
 /* Çok yakında: kum saati ara ara ters döner, kum akarmış gibi bekler */
 .qcard--soon .qcard__cta .v-icon {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   animation: qc-sand 5s cubic-bezier(0.6, 0, 0.3, 1) infinite;
 }
 @keyframes qc-nudge {

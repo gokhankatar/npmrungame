@@ -418,9 +418,9 @@ onBeforeUnmount(stopTimer);
 .qp__card {
   overflow: hidden;
   border-radius: 1.1rem;
-  border: 1px solid rgb(255 255 255 / 0.09);
-  background: #0f1626;
-  color: #f8fafc;
+  border: 1px solid rgb(var(--ink) / 0.09);
+  background: color-mix(in srgb, #0f1626 var(--dk), #fff);
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
 }
 .qp__banner {
   position: relative;
@@ -428,7 +428,7 @@ onBeforeUnmount(stopTimer);
   align-items: flex-end;
   min-height: 11rem;
   padding: 1rem 1.4rem;
-  background: #1a2338;
+  background: color-mix(in srgb, #1a2338 var(--dk), #fff);
   transition: min-height 0.25s ease;
 }
 .qp__banner--slim {
@@ -496,7 +496,7 @@ onBeforeUnmount(stopTimer);
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: rgb(11 16 30 / 0.84);
+  background: color-mix(in srgb, rgb(11 16 30 / 0.84) var(--dk), rgb(255 255 255 / 0.94));
 }
 .qi__poster {
   grid-row: 1 / -1;
@@ -504,7 +504,7 @@ onBeforeUnmount(stopTimer);
   aspect-ratio: 2 / 3;
   border-radius: 1rem;
   object-fit: cover;
-  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
+  box-shadow: 0 18px 40px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 .qi__head {
   align-self: end;
@@ -518,7 +518,7 @@ onBeforeUnmount(stopTimer);
 }
 .qi__head p {
   margin: 0.5rem 0 0;
-  color: #dbe3ee;
+  color: color-mix(in oklab, #dbe3ee var(--tn), #0f172a);
   line-height: 1.5;
 }
 .qi__main {
@@ -533,10 +533,10 @@ onBeforeUnmount(stopTimer);
 }
 .qi__facts > div + div {
   padding-left: 1rem;
-  border-left: 1px solid rgb(255 255 255 / 0.14);
+  border-left: 1px solid rgb(var(--ink) / 0.14);
 }
 .qi__facts dt {
-  color: #b6c2d3;
+  color: color-mix(in oklab, #b6c2d3 var(--tk), #0b1220);
   font-size: 0.8rem;
 }
 .qi__facts dd {
@@ -551,7 +551,7 @@ onBeforeUnmount(stopTimer);
 }
 .qi__note {
   margin: 1.1rem 0 1.2rem;
-  color: #b6c2d3;
+  color: color-mix(in oklab, #b6c2d3 var(--tk), #0b1220);
   font-size: 0.88rem;
   line-height: 1.5;
 }
@@ -586,7 +586,7 @@ onBeforeUnmount(stopTimer);
   flex-wrap: wrap;
   gap: 0.25rem 1rem;
   font-size: 0.85rem;
-  color: #a3b0c4;
+  color: color-mix(in oklab, #a3b0c4 var(--tk), #0b1220);
 }
 .qp__step {
   display: inline-flex;
@@ -603,10 +603,10 @@ onBeforeUnmount(stopTimer);
   stroke-width: 4.5;
 }
 .qp__gauge-bg {
-  stroke: rgb(255 255 255 / 0.14);
+  stroke: rgb(var(--ink) / calc(0.14 + var(--ia)));
 }
 .qp__gauge-fg {
-  stroke: #34d399;
+  stroke: color-mix(in oklab, #34d399 var(--gk), var(--gt));
   stroke-linecap: round;
   transition: stroke-dasharray 0.5s ease;
 }
@@ -617,18 +617,18 @@ onBeforeUnmount(stopTimer);
 }
 .qp__meta strong {
   margin-left: auto;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   font-variant-numeric: tabular-nums;
 }
 .qp__meta .qp__time--low {
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 .qp__bar {
   height: 4px;
   margin: 0.6rem 0 1.3rem;
   overflow: hidden;
   border-radius: 4px;
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(var(--ink) / 0.1);
 }
 .qp__bar span {
   display: block;
@@ -658,8 +658,8 @@ onBeforeUnmount(stopTimer);
   min-height: 3.1rem;
   padding: 0.6rem 0.85rem;
   border-radius: 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(255 255 255 / 0.03);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: rgb(var(--ink) / 0.03);
   color: inherit;
   text-align: left;
   overflow-wrap: anywhere;
@@ -678,7 +678,7 @@ onBeforeUnmount(stopTimer);
   background: rgb(167 139 250 / 0.16);
 }
 .qp__opt--wait .qp__letter {
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 .qp__opt--dim {
   opacity: 0.5;
@@ -695,16 +695,16 @@ onBeforeUnmount(stopTimer);
   flex: 0 0 auto;
   width: 1.2rem;
   font-weight: 800;
-  color: #a3b0c4;
+  color: color-mix(in oklab, #a3b0c4 var(--tk), #0b1220);
 }
 .qp__mark {
   margin-left: auto;
 }
 .qp__opt--ok .qp__mark {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 .qp__opt--bad .qp__mark {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
 }
 .qp__foot {
   display: flex;
@@ -734,18 +734,18 @@ onBeforeUnmount(stopTimer);
   line-height: 1.35;
 }
 .qp__say small {
-  color: #b6c2d3;
+  color: color-mix(in oklab, #b6c2d3 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 .qp__foot .qp__checking {
   display: flex;
   align-items: center;
   gap: 0.6rem;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   font-weight: 600;
 }
 .qp__src a {
-  color: #a3b0c4;
+  color: color-mix(in oklab, #a3b0c4 var(--tk), #0b1220);
   font-size: 0.8rem;
 }
 .qp__result {
@@ -755,13 +755,13 @@ onBeforeUnmount(stopTimer);
 }
 .qp__score {
   margin: 0;
-  color: #a3b0c4;
+  color: color-mix(in oklab, #a3b0c4 var(--tk), #0b1220);
 }
 .qp__score strong {
   font-size: 3.2rem;
   font-weight: 900;
   line-height: 1;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   font-variant-numeric: tabular-nums;
 }
 .qp__result h2 {
@@ -771,7 +771,7 @@ onBeforeUnmount(stopTimer);
 }
 .qp__sub {
   margin: 0;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 .qp__marks {
   display: flex;
@@ -789,11 +789,11 @@ onBeforeUnmount(stopTimer);
   height: 1.75rem;
   border-radius: 0.5rem;
   background: rgb(248 113 113 / 0.18);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 .qp__marks .qp__marks--ok {
   background: rgb(52 211 153 / 0.18);
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--ck), #0d7252);
 }
 .qp__badges {
   display: grid;
@@ -804,7 +804,7 @@ onBeforeUnmount(stopTimer);
   display: inline-flex;
   align-items: center;
   gap: 0.6rem;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   font-weight: 700;
 }
 .qp__src {
@@ -812,7 +812,7 @@ onBeforeUnmount(stopTimer);
   margin: 1.4rem 0 0;
   font-size: 0.8rem;
   line-height: 1.5;
-  color: #a3b0c4;
+  color: color-mix(in oklab, #a3b0c4 var(--tk), #0b1220);
 }
 @media (max-width: 700px) {
   .qi {

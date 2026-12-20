@@ -62,7 +62,7 @@ const steps = computed(() => [
 .pfi h2 { font-size: 1.4rem; font-weight: 800; line-height: 1.3; text-wrap: balance; }
 .pfi__body ol { display: grid; gap: 1.05rem; margin-top: 1.25rem; }
 .pfi__body li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.9rem; }
-.pfi__body li > .v-icon { margin-top: 0.1rem; color: #10b981; }
+.pfi__body li > .v-icon { margin-top: 0.1rem; color: color-mix(in oklab, #10b981 var(--gk), var(--gt)); }
 .pfi h3 { font-size: 1rem; font-weight: 800; }
 .pfi__body li p { margin-top: 0.15rem; color: var(--panel-muted, #94a3b8); font-size: 0.9rem; line-height: 1.5; }
 .pfi .pfi__out { margin-top: 1.35rem; padding-top: 1.1rem; border-top: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.2)); font-size: 0.94rem; font-weight: 600; line-height: 1.55; }

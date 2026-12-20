@@ -82,7 +82,7 @@ async function run() {
   cursor: wait;
 }
 .pcb__err {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   font-size: 0.78rem;
 }
 .pcb__off {
@@ -93,7 +93,7 @@ async function run() {
   pointer-events: none;
 }
 .panel-shell[data-theme="light"] .pcb__btn {
-  color: #047857;
-  border-color: rgb(4 120 87 / 0.45);
+  color: #2563eb;
+  border-color: rgb(37 99 235 / 0.45);
 }
 </style>

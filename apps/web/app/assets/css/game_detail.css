@@ -1,13 +1,13 @@
 /* Oyun detay ? IGDB verisine g?re cinematic layout */
 
 .game-detail-page {
-  --gd-accent: #69f0ae;
+  --gd-accent: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
   --gd-accent-rgb: 105, 240, 174;
-  --gd-ink: #e8eef7;
-  --gd-muted: #94a3b8;
-  --gd-page: #060910;
-  --gd-card: rgb(12 18 32 / 0.88);
-  --gd-border: rgb(255 255 255 / 0.1);
+  --gd-ink: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --gd-muted: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
+  --gd-page: color-mix(in srgb, #060910 var(--dk), #fff);
+  --gd-card: color-mix(in srgb, rgb(12 18 32 / 0.88) var(--dk), rgb(255 255 255 / 0.88));
+  --gd-border: rgb(var(--ink) / 0.1);
   position: relative;
   min-height: 100vh;
   overflow-x: hidden;
@@ -42,7 +42,7 @@ html:not(.dark) .game-detail-page,
   inset: 0;
   z-index: 0;
   overflow: hidden;
-  background: #05080f;
+  background: color-mix(in srgb, #05080f var(--dk), #fff);
 }
 
 .gd-hero__bg {
@@ -68,8 +68,8 @@ html:not(.dark) .game-detail-page,
   inset: 0;
   opacity: 0.22;
   background-image:
-    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+    linear-gradient(rgb(var(--ink) / 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--ink) / 0.04) 1px, transparent 1px);
   background-size: 36px 36px;
   mask-image: radial-gradient(ellipse 70% 55% at 50% 40%, #000 10%, transparent 75%);
   pointer-events: none;
@@ -99,7 +99,7 @@ html:not(.dark) .game-detail-page,
   flex-direction: column;
   align-items: flex-start;
   gap: 0.55rem;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   max-width: 28rem;
 }
 
@@ -113,9 +113,9 @@ html:not(.dark) .game-detail-page,
   gap: 0.45rem;
   padding: 0.5rem 0.95rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(0 0 0 / 0.35);
-  color: rgb(255 255 255 / 0.9);
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
+  color: rgb(var(--ink) / calc(0.9 + var(--ia)));
   text-decoration: none;
   font-size: 0.78rem;
   font-weight: 600;
@@ -131,7 +131,7 @@ html:not(.dark) .game-detail-page,
 }
 
 .gd-back--soft {
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 
 .gd-back--soft:hover {
@@ -180,13 +180,13 @@ html:not(.dark) .game-detail-page,
   width: min(230px, 48vw);
   aspect-ratio: 2 / 3;
   padding: 0;
-  border: 1px solid rgb(255 255 255 / 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
   border-radius: 1.15rem;
   overflow: hidden;
   cursor: pointer;
-  background: #0a0e14;
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
   box-shadow:
-    0 28px 64px rgb(0 0 0 / 0.55),
+    0 28px 64px rgb(0 0 0 / calc(0.55 * var(--sh))),
     0 0 0 1px rgb(var(--gd-accent-rgb) / 0.1);
   transition: transform 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
 }
@@ -201,7 +201,7 @@ html:not(.dark) .game-detail-page,
   transform: translateY(-5px) scale(1.015);
   border-color: rgb(var(--gd-accent-rgb) / 0.5);
   box-shadow:
-    0 32px 72px rgb(0 0 0 / 0.6),
+    0 32px 72px rgb(0 0 0 / calc(0.6 * var(--sh))),
     0 0 48px rgb(var(--gd-accent-rgb) / 0.14);
 }
 
@@ -224,7 +224,7 @@ html:not(.dark) .game-detail-page,
   border-radius: 999px;
   color: #fff;
   background: rgb(0 0 0 / 0.55);
-  border: 1px solid rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
   opacity: 0;
   transition: opacity 0.2s ease;
 }
@@ -250,9 +250,9 @@ html:not(.dark) .game-detail-page,
   display: inline-flex;
   padding: 0.28rem 0.7rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.16);
-  background: rgb(0 0 0 / 0.3);
-  color: rgb(255 255 255 / 0.88);
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: rgb(var(--shade) / calc(0.3 * var(--sh)));
+  color: rgb(var(--ink) / calc(0.88 + var(--ia)));
   font-size: 0.72rem;
   font-weight: 700;
   backdrop-filter: blur(8px);
@@ -271,8 +271,8 @@ html:not(.dark) .game-detail-page,
   font-weight: 800;
   line-height: 1.02;
   letter-spacing: -0.03em;
-  color: #fff;
-  text-shadow: 0 4px 32px rgb(0 0 0 / 0.55);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  text-shadow: 0 4px 32px rgb(0 0 0 / calc(0.55 * var(--sh)));
 }
 
 .gd-byline {
@@ -283,7 +283,7 @@ html:not(.dark) .game-detail-page,
   margin: 0 0 1.15rem;
   font-size: 0.86rem;
   font-weight: 500;
-  color: rgb(255 255 255 / 0.58);
+  color: rgb(var(--ink) / calc(0.58 + var(--ia)));
 }
 
 .gd-byline__dot {
@@ -307,9 +307,9 @@ html:not(.dark) .game-detail-page,
   min-height: 4.1rem;
   padding: 0.55rem 0.8rem;
   border-radius: 1rem;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(0 0 0 / 0.38);
-  color: #fff;
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: rgb(var(--shade) / calc(0.38 * var(--sh)));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   backdrop-filter: blur(12px);
   cursor: default;
   transition: transform 0.2s ease, border-color 0.2s ease;
@@ -337,7 +337,7 @@ button.gd-meter:hover {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: rgb(255 255 255 / 0.62);
+  color: rgb(var(--ink) / calc(0.62 + var(--ia)));
 }
 
 .gd-meter__fire {
@@ -473,7 +473,7 @@ button.gd-meter:hover {
   border: 1px solid var(--gd-border);
   border-radius: 0.9rem;
   overflow: hidden;
-  background: #0a0e14;
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
   cursor: pointer;
   transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
@@ -488,7 +488,7 @@ button.gd-meter:hover {
 .gd-bento__cell:hover {
   transform: translateY(-3px);
   border-color: rgb(var(--gd-accent-rgb) / 0.4);
-  box-shadow: 0 14px 32px rgb(0 0 0 / 0.35);
+  box-shadow: 0 14px 32px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .gd-bento__cell img {
@@ -535,7 +535,7 @@ button.gd-meter:hover {
   border-radius: 1.15rem;
   border: 1px solid var(--gd-border);
   background: var(--gd-card);
-  box-shadow: 0 16px 40px rgb(0 0 0 / 0.2);
+  box-shadow: 0 16px 40px rgb(0 0 0 / calc(0.2 * var(--sh)));
 }
 
 html:not(.dark) .gd-card,
@@ -606,7 +606,7 @@ html:not(.dark) .gd-card,
   border-radius: 0.55rem;
   font-weight: 800;
   background: var(--gd-accent);
-  color: #07140f;
+  color: color-mix(in srgb, #07140f var(--gk), #fff);
 }
 
 .gd-mc--hot {
@@ -634,7 +634,7 @@ html:not(.dark) .gd-card,
   padding: 0.22rem 0.55rem;
   border-radius: 0.5rem;
   border: 1px solid var(--gd-border);
-  background: rgb(255 255 255 / 0.04);
+  background: rgb(var(--ink) / 0.04);
   font-size: 0.75rem;
   font-weight: 600;
   color: inherit;
@@ -761,7 +761,7 @@ html:not(.dark) .gd-card,
 .gd-collection__cta--primary {
   border: none;
   background: var(--gd-accent);
-  color: #07140f;
+  color: color-mix(in srgb, #07140f var(--gk), #fff);
 }
 
 .gd-collection__cta--primary:hover {
@@ -807,8 +807,8 @@ html:not(.dark) .gd-card,
   border-radius: 1.15rem;
   overflow: hidden;
   border: 1px solid rgb(var(--gd-accent-rgb) / 0.28);
-  box-shadow: 0 32px 64px rgb(0 0 0 / 0.55);
-  background: #05080f;
+  box-shadow: 0 32px 64px rgb(0 0 0 / calc(0.55 * var(--sh)));
+  background: color-mix(in srgb, #05080f var(--dk), #fff);
 }
 
 .img-detail-nav {
@@ -817,7 +817,7 @@ html:not(.dark) .gd-card,
   z-index: 2;
   transform: translateY(-50%);
   backdrop-filter: blur(8px);
-  background: rgb(0 0 0 / 0.45) !important;
+  background: rgb(var(--shade) / calc(0.45 * var(--sh))) !important;
 }
 
 .img-detail-nav--prev {
@@ -841,7 +841,7 @@ html:not(.dark) .gd-card,
   font-weight: 600;
   color: rgb(255 255 255 / 0.88);
   background: rgb(0 0 0 / 0.55);
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
 }
 
 .close-icon-in-img-detail-container {
@@ -856,16 +856,16 @@ html:not(.dark) .gd-card,
   padding: 2rem 1.5rem 1.75rem;
   text-align: center;
   border-radius: 1.15rem;
-  background: linear-gradient(160deg, #141c28 0%, #08080c 100%);
+  background: linear-gradient(160deg, color-mix(in srgb, #141c28 var(--dk), #fff) 0%, color-mix(in srgb, #08080c var(--dk), #fff) 100%);
   border: 1px solid rgb(var(--gd-accent-rgb) / 0.25);
-  box-shadow: 0 32px 64px rgb(0 0 0 / 0.55);
+  box-shadow: 0 32px 64px rgb(0 0 0 / calc(0.55 * var(--sh)));
 }
 
 .successfully-done-container__msg {
   margin: 0;
   font-size: 0.95rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 0.85);
+  color: rgb(var(--ink) / calc(0.85 + var(--ia)));
 }
 
 .close-icon-in-successfully-done-container {

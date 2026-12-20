@@ -48,14 +48,14 @@ withDefaults(
 .sgs__card {
   border-radius: 14px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0a0e14;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 .sgs__media {
   position: relative;
   aspect-ratio: 2 / 3;
-  background: linear-gradient(145deg, #1a222c 0%, #0e1319 100%);
+  background: linear-gradient(145deg, color-mix(in srgb, #1a222c var(--dk), #fff) 0%, color-mix(in srgb, #0e1319 var(--dk), #fff) 100%);
   overflow: hidden;
 }
 .sgs__shine {
@@ -64,7 +64,7 @@ withDefaults(
   background: linear-gradient(
     110deg,
     transparent 22%,
-    rgba(105, 240, 174, 0.08) 45%,
+    color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08)) 45%,
     transparent 68%
   );
   background-size: 220% 100%;
@@ -76,7 +76,7 @@ withDefaults(
   z-index: 1;
   height: 1.35rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--ink) / 0.12);
 }
 .sgs__pill--l {
   left: 0.55rem;
@@ -101,7 +101,7 @@ withDefaults(
 .sgs__line {
   display: block;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--ink) / 0.14);
   height: 0.72rem;
 }
 .sgs__line--title {

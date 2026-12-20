@@ -164,13 +164,13 @@ const rangeLabel = computed(() => {
 
 .panel-pager__chip:hover {
   color: var(--panel-text, #e8eef7);
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 
 .panel-pager__chip--on {
   background: var(--panel-accent, #69f0ae);
   color: var(--panel-accent-ink, #07140f);
-  box-shadow: 0 4px 12px rgb(105 240 174 / 0.28);
+  box-shadow: 0 4px 12px color-mix(in srgb, rgb(105 240 174 / 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 
 .panel-pager__chip--on:hover {

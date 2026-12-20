@@ -193,8 +193,8 @@ onMounted(async () => {
   max-width: 26rem;
   padding: 2rem 1.5rem;
   border-radius: 1.15rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(12 18 32 / 0.92);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgb(12 18 32 / 0.92) var(--dk), rgb(255 255 255 / 0.92));
   text-align: center;
 }
 
@@ -202,13 +202,13 @@ onMounted(async () => {
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .xb-cb__sub {
   margin: 0;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .xb-cb__actions {
@@ -225,8 +225,8 @@ onMounted(async () => {
   min-height: 2.35rem;
   padding: 0.45rem 0.95rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  color: #cbd5e1;
+  border: 1px solid rgb(var(--ink) / 0.14);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;

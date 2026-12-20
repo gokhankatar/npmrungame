@@ -121,8 +121,8 @@ const features = computed(() => {
   z-index: 0;
   opacity: 0.22;
   background-image:
-    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+    linear-gradient(rgb(var(--ink) / 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--ink) / 0.04) 1px, transparent 1px);
   background-size: 28px 28px;
   mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%);
   pointer-events: none;
@@ -153,17 +153,17 @@ const features = computed(() => {
   display: grid;
   place-items: center;
   border-radius: 24px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(0 0 0 / 0.28);
-  color: #e8eef7;
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.25);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--shade) / calc(0.28 * var(--sh)));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  box-shadow: 0 12px 28px rgb(0 0 0 / calc(0.25 * var(--sh)));
 }
 .pcs--epic .pcs-card__icon-wrap {
-  background: linear-gradient(160deg, #0b1c33, #071018);
-  color: #4da3ff;
+  background: linear-gradient(160deg, color-mix(in srgb, #0b1c33 var(--dk), #fff), color-mix(in srgb, #071018 var(--dk), #fff));
+  color: color-mix(in oklab, #4da3ff var(--ck), #0661af);
 }
 .pcs--playstation .pcs-card__icon-wrap {
-  background: linear-gradient(160deg, #001a3d, #06101c);
+  background: linear-gradient(160deg, #001a3d, color-mix(in srgb, #06101c var(--dk), #fff));
   color: #5eb1ff;
 }
 .pcs-card__title {
@@ -176,10 +176,10 @@ const features = computed(() => {
   letter-spacing: -0.02em;
 }
 .panel-shell[data-theme="light"] .pcs-card__title {
-  color: #065f46;
+  color: #1e40af;
 }
 .panel-shell[data-theme="light"] .pcs-card__badge {
-  color: #047857;
+  color: #2563eb;
 }
 .pcs-card__lead {
   position: relative;

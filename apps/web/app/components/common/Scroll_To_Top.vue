@@ -69,12 +69,12 @@ watch(
   width: 2.35rem;
   height: 2.35rem;
   padding: 0;
-  border: 1px solid rgb(105 240 174 / 0.55);
+  border: 1px solid color-mix(in srgb, rgb(105 240 174 / 0.55) var(--gk), rgb(37 99 235 / 0.55));
   border-radius: 999px;
   cursor: pointer;
-  color: #07140f;
-  background: #69f0ae;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+  color: color-mix(in srgb, #07140f var(--gk), #fff);
+  background: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.28 * var(--sh)));
   transition:
     background 0.18s ease,
     transform 0.18s ease,
@@ -92,13 +92,13 @@ watch(
 
 .panel-shell[data-theme="light"] .scroll-top-btn {
   color: #ffffff;
-  background: #047857;
-  border-color: #065f46;
+  background: #2563eb;
+  border-color: #1e40af;
   box-shadow: 0 6px 16px rgb(15 23 42 / 0.16);
 }
 
 .panel-shell[data-theme="light"] .scroll-top-btn:hover {
-  background: #059669;
+  background: #2563eb;
 }
 
 .scroll-icon {

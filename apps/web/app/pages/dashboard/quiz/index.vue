@@ -272,8 +272,8 @@ const DEMO = ["A", "B", "C", "D"];
   border-radius: 1.4rem;
   background:
     radial-gradient(38rem 20rem at 92% 0%, rgb(124 58 237 / 0.38), transparent 70%),
-    #0c1122;
-  color: #f8fafc;
+    color-mix(in srgb, #0c1122 var(--dk), #fff);
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
 }
 .qh__top {
   display: flex;
@@ -284,7 +284,7 @@ const DEMO = ["A", "B", "C", "D"];
 .qh__text p {
   max-width: 52ch;
   margin: 0.5rem 0 0;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   line-height: 1.5;
 }
 .qh__admin {
@@ -294,9 +294,9 @@ const DEMO = ["A", "B", "C", "D"];
   min-height: 2.6rem;
   margin-top: 0.8rem;
   padding: 0 1rem;
-  border: 1px solid rgb(255 255 255 / 0.2);
+  border: 1px solid rgb(var(--ink) / 0.2);
   border-radius: 99px;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   font-size: 0.86rem;
   font-weight: 700;
   text-decoration: none;
@@ -308,13 +308,13 @@ const DEMO = ["A", "B", "C", "D"];
   flex-shrink: 0;
   margin: 0;
   text-align: right;
-  color: #ddd6fe;
+  color: color-mix(in oklab, #ddd6fe var(--ck), #635494);
   font-size: 0.9rem;
   font-weight: 600;
 }
 .qh__score strong {
   display: block;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   font-size: clamp(2.6rem, 2rem + 2.4vw, 3.8rem);
   font-weight: 900;
   line-height: 1;
@@ -335,13 +335,13 @@ const DEMO = ["A", "B", "C", "D"];
   height: 100%;
   padding: 0.75rem 0.9rem;
   border-radius: 1rem;
-  background: rgb(255 255 255 / 0.06);
-  color: #f8fafc;
+  background: rgb(var(--ink) / 0.06);
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   text-decoration: none;
   transition: background-color 0.2s ease;
 }
 .qh__goal:hover {
-  background: rgb(255 255 255 / 0.11);
+  background: rgb(var(--ink) / 0.11);
 }
 .qh__goal-text {
   display: grid;
@@ -350,12 +350,12 @@ const DEMO = ["A", "B", "C", "D"];
   line-height: 1.3;
 }
 .qh__goal small {
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.8rem;
 }
 .qh__goal b {
   align-self: flex-start;
-  color: #ddd6fe;
+  color: color-mix(in oklab, #ddd6fe var(--ck), #635494);
   font-size: 0.82rem;
   font-variant-numeric: tabular-nums;
 }
@@ -364,7 +364,7 @@ const DEMO = ["A", "B", "C", "D"];
   margin-top: 0.45rem;
   overflow: hidden;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.14);
+  background: rgb(var(--ink) / 0.14);
 }
 .qh__bar span {
   display: block;
@@ -478,15 +478,15 @@ const DEMO = ["A", "B", "C", "D"];
   padding: 1.25rem;
   border: 1px solid rgb(167 139 250 / 0.35);
   border-radius: 1.2rem;
-  background: #131a2e;
-  box-shadow: 0 24px 50px rgb(10 5 35 / 0.45);
+  background: color-mix(in srgb, #131a2e var(--dk), #fff);
+  box-shadow: 0 24px 50px rgb(10 5 35 / calc(0.45 * var(--sh)));
   transform: rotate(2.5deg);
 }
 .qe__bar {
   height: 0.35rem;
   overflow: hidden;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.1);
+  background: rgb(var(--ink) / 0.1);
 }
 .qe__bar span {
   display: block;
@@ -499,14 +499,14 @@ const DEMO = ["A", "B", "C", "D"];
 .qe__mark {
   display: flex;
   margin: 1.1rem auto 0.9rem;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 .qe__line {
   height: 0.6rem;
   margin: 0 auto 0.5rem;
   width: 82%;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.2);
+  background: rgb(var(--ink) / 0.2);
 }
 .qe__line--short {
   width: 54%;
@@ -522,15 +522,15 @@ const DEMO = ["A", "B", "C", "D"];
   gap: 0.7rem;
   height: 2.5rem;
   padding: 0 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   border-radius: 0.7rem;
-  color: #a3b0c4;
+  color: color-mix(in oklab, #a3b0c4 var(--tk), #0b1220);
   font-size: 0.82rem;
 }
 .qe__opt i {
   height: 0.45rem;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.16);
+  background: rgb(var(--ink) / 0.16);
 }
 .qe__opt .v-icon {
   margin-left: auto;
@@ -538,7 +538,7 @@ const DEMO = ["A", "B", "C", "D"];
 .qe__opt--ok {
   border-color: #34d399;
   background: rgb(52 211 153 / 0.14);
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--ck), #0d7252);
 }
 .qe__opt--ok i {
   background: rgb(110 231 183 / 0.5);
@@ -612,11 +612,11 @@ const DEMO = ["A", "B", "C", "D"];
 .qz__back { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.75rem; color: var(--panel-muted, #94a3b8); font-weight: 700; text-decoration: none; }
 .qz__back:hover { color: var(--panel-text); }
 .qz__alldone { display: flex; align-items: center; justify-content: center; gap: 0.7rem; margin: 0; padding: 2.2rem 1rem; border: 1px solid var(--panel-card-border); border-radius: 1.1rem; background: var(--panel-card); font-weight: 600; }
-.qz__alldone .v-icon { color: #10b981; }
+.qz__alldone .v-icon { color: color-mix(in oklab, #10b981 var(--ck), #06724e); }
 /* ---- Tamamlananlar ---- */
 .qz__done { margin-top: 1.5rem; border: 1px solid var(--panel-card-border); border-radius: 1.1rem; background: var(--panel-card); }
 .qz__done > button { display: flex; align-items: center; gap: 0.9rem; width: 100%; min-height: 4rem; padding: 0.6rem 1.1rem; border-radius: 1.1rem; text-align: left; }
-.qz__done > button > .v-icon:first-child { color: #10b981; }
+.qz__done > button > .v-icon:first-child { color: color-mix(in oklab, #10b981 var(--ck), #06724e); }
 .qz__done > button span { display: grid; flex: 1; line-height: 1.35; }
 .qz__done > button small { color: var(--panel-muted, #94a3b8); font-size: 0.84rem; }
 .qz__done > button b { min-width: 2rem; padding: 0.15rem 0.6rem; border-radius: 99px; background: rgb(16 185 129 / 0.16); text-align: center; font-variant-numeric: tabular-nums; }

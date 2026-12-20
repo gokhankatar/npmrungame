@@ -281,8 +281,8 @@ watch([totalPages, page], ([tp, p]) => {
 }
 
 .akis {
-  --akis-ink: #e8eef7;
-  --akis-muted: rgba(232, 238, 247, 0.68);
+  --akis-ink: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --akis-muted: rgb(var(--ink) / 0.68);
   position: relative;
   min-height: 100vh;
   color: var(--akis-ink);
@@ -307,8 +307,8 @@ watch([totalPages, page], ([tp, p]) => {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(60% 50% at 20% 0%, rgba(52, 211, 153, 0.14), transparent 55%),
-    linear-gradient(180deg, rgba(4, 7, 13, 0.55), #04070d 72%);
+    radial-gradient(60% 50% at 20% 0%, color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14)), transparent 55%),
+    linear-gradient(180deg, color-mix(in srgb, rgba(4, 7, 13, 0.55) var(--dk), rgb(245 247 250 / 0.65)), color-mix(in srgb, #04070d var(--dk), rgb(245 247 250 / 1)) 72%);
 }
 
 .akis__nav,
@@ -348,7 +348,7 @@ watch([totalPages, page], ([tp, p]) => {
   height: 2.4rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.16);
+  border: 1px solid rgb(var(--ink) / 0.16);
 }
 
 .akis__brand-text {
@@ -367,7 +367,7 @@ watch([totalPages, page], ([tp, p]) => {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(110, 231, 183, 0.85);
+  color: color-mix(in oklab, rgba(110, 231, 183, 0.85) var(--gk), color-mix(in srgb, var(--gt) 100%, transparent));
 }
 
 .akis__nav-links {
@@ -377,7 +377,7 @@ watch([totalPages, page], ([tp, p]) => {
 }
 
 .akis__nav-links a {
-  color: rgba(232, 238, 247, 0.78);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98));
   text-decoration: none;
   font-size: 0.86rem;
   font-weight: 700;
@@ -385,15 +385,15 @@ watch([totalPages, page], ([tp, p]) => {
 
 .akis__nav-links a:hover,
 .akis__nav-links a.router-link-active {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .akis__cta {
   padding: 0.45rem 0.85rem;
   border-radius: 999px;
-  background: rgba(52, 211, 153, 0.16);
-  border: 1px solid rgba(52, 211, 153, 0.35);
-  color: #6ee7b7 !important;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt)) !important;
 }
 
 .akis__menu-btn {
@@ -403,9 +403,9 @@ watch([totalPages, page], ([tp, p]) => {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 12, 20, 0.72);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   cursor: pointer;
 }
 
@@ -417,7 +417,7 @@ watch([totalPages, page], ([tp, p]) => {
   align-content: start;
   gap: 1rem;
   padding: 5.5rem 1.25rem 1.5rem;
-  background: rgba(4, 7, 13, 0.96);
+  background: color-mix(in srgb, rgba(4, 7, 13, 0.96) var(--dk), rgb(255 255 255 / 0.96));
 }
 
 .akis__sheet-links {
@@ -429,9 +429,9 @@ watch([totalPages, page], ([tp, p]) => {
   display: block;
   padding: 0.85rem 1rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 20, 0.8);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.8) var(--dk), rgb(255 255 255 / 0.8));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   text-decoration: none;
   font-weight: 750;
 }
@@ -463,7 +463,7 @@ watch([totalPages, page], ([tp, p]) => {
   align-items: center;
   gap: 0.3rem;
   flex-shrink: 0;
-  color: rgba(110, 231, 183, 0.9);
+  color: color-mix(in oklab, rgba(110, 231, 183, 0.9) var(--gk), color-mix(in srgb, var(--gt) 100%, transparent));
   text-decoration: none;
   font-size: 0.82rem;
   font-weight: 750;
@@ -480,19 +480,19 @@ watch([totalPages, page], ([tp, p]) => {
 }
 
 .akis__title-ico {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   filter: drop-shadow(0 0 12px rgba(105, 240, 174, 0.4));
 }
 
 .akis__title-shine {
   background: linear-gradient(
     105deg,
-    #ffffff 0%,
-    #a7f3d0 28%,
-    #69f0ae 48%,
-    #e8fff5 62%,
-    #86efac 82%,
-    #ffffff 100%
+    color-mix(in oklab, #ffffff var(--tn), #0f172a) 0%,
+    color-mix(in oklab, #a7f3d0 var(--gk), var(--gt)) 28%,
+    color-mix(in oklab, #69f0ae var(--gk), var(--gt)) 48%,
+    color-mix(in oklab, #e8fff5 var(--tn), #0f172a) 62%,
+    color-mix(in oklab, #86efac var(--ck), #02743f) 82%,
+    color-mix(in oklab, #ffffff var(--tn), #0f172a) 100%
   );
   background-size: 220% 100%;
   -webkit-background-clip: text;
@@ -514,7 +514,7 @@ watch([totalPages, page], ([tp, p]) => {
 @media (prefers-reduced-motion: reduce) {
   .akis__title-shine {
     animation: none;
-    background: linear-gradient(180deg, #fff 20%, #a7f3d0 100%);
+    background: linear-gradient(180deg, #fff 20%, color-mix(in srgb, #a7f3d0 var(--gk), var(--gb)) 100%);
     background-size: 100% 100%;
   }
 }
@@ -540,9 +540,9 @@ watch([totalPages, page], ([tp, p]) => {
   gap: 0.4rem;
   padding: 0.45rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 20, 0.7);
-  color: rgba(232, 238, 247, 0.78);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.7) var(--dk), rgb(255 255 255 / 0.7));
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98));
   font-size: 0.8rem;
   font-weight: 750;
   cursor: pointer;
@@ -551,17 +551,17 @@ watch([totalPages, page], ([tp, p]) => {
 .akis__filter small {
   font-size: 0.7rem;
   font-weight: 800;
-  color: rgba(148, 163, 184, 0.95);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.95) var(--tk), rgb(11 18 32 / 1));
 }
 
 .akis__filter[data-active="1"] {
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(52, 211, 153, 0.12);
-  color: #fff;
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .akis__filter[data-active="1"] small {
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 
 .akis__filter[data-type="completed"][data-active="1"] {
@@ -570,7 +570,7 @@ watch([totalPages, page], ([tp, p]) => {
 }
 
 .akis__filter[data-type="completed"][data-active="1"] small {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .akis__filter[data-type="achievement"][data-active="1"] {
@@ -579,7 +579,7 @@ watch([totalPages, page], ([tp, p]) => {
 }
 
 .akis__filter[data-type="achievement"][data-active="1"] small {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .akis__feed {
@@ -609,18 +609,18 @@ watch([totalPages, page], ([tp, p]) => {
   padding: 2.5rem 1rem;
   text-align: center;
   color: var(--akis-muted);
-  border: 1px dashed rgba(255, 255, 255, 0.12);
+  border: 1px dashed rgb(var(--ink) / 0.12);
   border-radius: 1rem;
-  background: rgba(8, 12, 20, 0.45);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.45) var(--dk), rgb(255 255 255 / 0.45));
 }
 
 .akis__state--err {
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 
 .akis__empty strong,
 .akis__state strong {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   font-size: 1rem;
 }
 

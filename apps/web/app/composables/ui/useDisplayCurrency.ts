@@ -2,6 +2,8 @@
  * Panel genelinde tek para birimi seçimi (TRY / USD / EUR).
  * Tutarlar TRY kuruş olarak tutulur; gösterimde `convertTry` ile seçili birime çevrilir.
  *
+ * Kullanıcı elle seçmediyse konuma göre: Türkiye → TRY, euro ülkeleri → EUR, diğerleri → USD.
+ *
  * Cookie kullanırız ki SSR + client aynı değeri görsün (localStorage hydration mismatch olmasın).
  */
 export type DisplayCurrency = "TRY" | "USD" | "EUR";
@@ -9,9 +11,26 @@ export type DisplayCurrency = "TRY" | "USD" | "EUR";
 export const DISPLAY_CURRENCIES: DisplayCurrency[] = ["TRY", "USD", "EUR"];
 
 const STORAGE_KEY = "npmrungame.currency";
+/** Elle seçildiyse "manual"; yoksa her girişte konumdan bulunur */
+const MODE_KEY = "npmrungame.currencyMode";
+
+const EURO_COUNTRIES = new Set(
+  "AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK".split(" ")
+);
+/** Euro kullanmayan Avrupa saat dilimleri (IP'den ülke bulunamazsa saat dilimine bakılır) */
+const NON_EURO_ZONES =
+  /London|Belfast|Jersey|Guernsey|Isle_of_Man|Zurich|Vaduz|Busingen|Oslo|Stockholm|Copenhagen|Warsaw|Prague|Budapest|Bucharest|Belgrade|Sarajevo|Skopje|Tirane|Chisinau|Kiev|Kyiv|Uzhgorod|Zaporozhye|Simferopol|Minsk|Moscow|Kaliningrad|Samara|Saratov|Ulyanovsk|Volgograd|Astrakhan|Kirov/;
+
+function currencyFor(country: string | null | undefined): DisplayCurrency {
+  if (country) return country === "TR" ? "TRY" : EURO_COUNTRIES.has(country) ? "EUR" : "USD";
+  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+  if (!zone || /Istanbul|^Turkey$/.test(zone)) return "TRY";
+  return zone.startsWith("Europe/") && !NON_EURO_ZONES.test(zone) ? "EUR" : "USD";
+}
 
 let migratedLs = false;
 let ratesPromise: Promise<void> | null = null;
+let regionPromise: Promise<void> | null = null;
 
 function isCurrency(v: unknown): v is DisplayCurrency {
   return v === "TRY" || v === "USD" || v === "EUR";
@@ -23,6 +42,19 @@ export function useDisplayCurrency() {
     sameSite: "lax",
     maxAge: 60 * 60 * 24 * 365,
   });
+
+  const modeCookie = useCookie<string | null>(MODE_KEY, {
+    default: () => null,
+    sameSite: "lax",
+    maxAge: 60 * 60 * 24 * 365,
+  });
+  // Eskiden TRY herkese kendiliğinden yazılıyordu; USD / EUR ise ancak elle seçilebiliyordu
+  const isAuto = useState<boolean>(
+    "display-currency-auto",
+    () =>
+      modeCookie.value !== "manual" &&
+      !(modeCookie.value == null && (currencyCookie.value === "USD" || currencyCookie.value === "EUR"))
+  );
 
   const currency = useState<DisplayCurrency>("display-currency", () =>
     isCurrency(currencyCookie.value) ? currencyCookie.value : "TRY"
@@ -43,6 +75,10 @@ export function useDisplayCurrency() {
         if (isCurrency(saved) && saved !== currency.value) {
           currency.value = saved;
           currencyCookie.value = saved;
+          if (saved !== "TRY") {
+            isAuto.value = false;
+            modeCookie.value = "manual";
+          }
         }
         if (isCurrency(saved)) localStorage.removeItem(STORAGE_KEY);
       } catch {
@@ -78,8 +114,32 @@ export function useDisplayCurrency() {
 
   if (import.meta.client) void loadRates();
 
+  async function detectRegion() {
+    if (!import.meta.client || !isAuto.value) return;
+    modeCookie.value = "auto";
+    regionPromise ||= $fetch<{ country?: string | null }>("/api/fx/region")
+      .catch(() => ({ country: null }))
+      .then((res) => {
+        if (!isAuto.value) return;
+        currency.value = currencyFor(res?.country);
+        currencyCookie.value = currency.value;
+      });
+    await regionPromise;
+  }
+
+  if (import.meta.client) void detectRegion();
+
+  /** Konuma göre otomatik seçime dön */
+  function setAuto() {
+    isAuto.value = true;
+    regionPromise = null;
+    return detectRegion();
+  }
+
   function setCurrency(next: DisplayCurrency) {
     if (!DISPLAY_CURRENCIES.includes(next)) return;
+    isAuto.value = false;
+    modeCookie.value = "manual";
     currency.value = next;
     currencyCookie.value = next;
     try {
@@ -115,5 +175,5 @@ export function useDisplayCurrency() {
     return { cents: Math.round(tryCents), currency: cur };
   }
 
-  return { currency, rates, ready, setCurrency, convertTry, loadRates };
+  return { currency, isAuto, rates, ready, setCurrency, setAuto, convertTry, loadRates };
 }

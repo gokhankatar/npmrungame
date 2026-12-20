@@ -927,7 +927,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     />
 
     <template v-else>
-      <section class="psn-banner">
+      <section class="psn-banner k-dark">
         <div class="psn-banner__bg" aria-hidden="true">
           <img v-if="bannerCover" :src="bannerCover" alt="" />
           <div class="psn-banner__veil" />
@@ -1293,7 +1293,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 0.75rem;
   border: 1px solid rgba(0, 112, 209, 0.4);
   background: rgba(0, 112, 209, 0.12);
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 750;
@@ -1321,13 +1321,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       135deg,
       rgba(0, 112, 209, 0.28),
       rgba(94, 179, 255, 0.1) 55%,
-      rgba(7, 16, 28, 0.95)
+      color-mix(in srgb, rgba(7, 16, 28, 0.95) var(--dk), rgb(255 255 255 / 0.95))
     ),
-    #071018;
-  color: #e8f4ff;
+    color-mix(in srgb, #071018 var(--dk), #fff);
+  color: color-mix(in oklab, #e8f4ff var(--tn), #0f172a);
   box-shadow:
     0 0 0 1px rgba(94, 179, 255, 0.08) inset,
-    0 12px 28px rgba(0, 0, 0, 0.28);
+    0 12px 28px rgb(0 0 0 / calc(0.28 * var(--sh)));
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -1340,7 +1340,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   transform: translateY(-1px);
   box-shadow:
     0 0 0 1px rgba(94, 179, 255, 0.14) inset,
-    0 16px 34px rgba(0, 0, 0, 0.34),
+    0 16px 34px rgb(0 0 0 / calc(0.34 * var(--sh))),
     0 0 28px rgba(0, 112, 209, 0.22);
 }
 .psn-share-btn:disabled {
@@ -1387,7 +1387,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(158, 210, 255, 0.82);
+  color: color-mix(in oklab, rgba(158, 210, 255, 0.82) var(--tk), rgb(11 18 32 / 1));
 }
 .psn-share-btn__copy strong {
   font-size: 0.86rem;
@@ -1399,7 +1399,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .psn-share-btn__chev {
   position: relative;
   z-index: 1;
-  color: rgba(158, 210, 255, 0.9);
+  color: color-mix(in oklab, rgba(158, 210, 255, 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 .psn-share-menu {
   margin-top: 0.15rem;
@@ -1408,8 +1408,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 0.95rem !important;
   background:
     linear-gradient(180deg, rgba(0, 112, 209, 0.1), transparent 40%),
-    #071018 !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+    color-mix(in srgb, #071018 var(--dk), #fff) !important;
+  box-shadow: 0 18px 40px rgb(0 0 0 / calc(0.45 * var(--sh))) !important;
 }
 .psn-share-item {
   border-radius: 0.7rem !important;
@@ -1426,23 +1426,23 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   height: 1.85rem;
   margin-inline-end: 0.55rem;
   border-radius: 0.55rem;
-  color: #e8f4ff;
+  color: color-mix(in oklab, #e8f4ff var(--tn), #0f172a);
 }
 .psn-share-ico--dl {
   background: rgba(94, 179, 255, 0.18);
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
 }
 .psn-share-ico--x {
   background: rgba(148, 163, 184, 0.18);
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 .psn-share-ico--wa {
   background: rgba(37, 211, 102, 0.18);
-  color: #25d366;
+  color: color-mix(in oklab, #25d366 var(--ck), #027433);
 }
 .psn-share-ico--ig {
   background: rgba(225, 48, 108, 0.18);
-  color: #f77737;
+  color: color-mix(in oklab, #f77737 var(--ck), #9e3f02);
 }
 @keyframes psn-share-glow {
   0%,
@@ -1471,9 +1471,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   height: auto;
   min-height: 0;
   overflow: hidden;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
   isolation: isolate;
-  background: #050a14;
+  background: color-mix(in srgb, #050a14 var(--dk), #fff);
   font-family:
     "Segoe UI",
     system-ui,
@@ -1534,7 +1534,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: lowercase;
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
 }
 
 .psn-year-card__brand img {
@@ -1564,7 +1564,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: grid;
   place-items: center;
   background: rgba(0, 112, 209, 0.25);
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
 }
 
 .psn-year-card__who strong {
@@ -1576,7 +1576,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 .psn-year-card__who p {
   margin: 0.2rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.88rem;
   font-weight: 650;
 }
@@ -1587,8 +1587,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.3rem;
   padding: 0.9rem 1rem;
   border-radius: 1rem;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(8, 20, 16, 0.55);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(8, 20, 16, 0.55) var(--dk), rgb(255 255 255 / 0.55));
 }
 
 .psn-year-card__score-row {
@@ -1610,13 +1610,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.04em;
-  color: #b9f6ca;
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .psn-year-card__score-num span {
   font-size: 1rem;
   font-weight: 800;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .psn-year-card__grade {
@@ -1627,34 +1627,34 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 900;
-  background: rgba(105, 240, 174, 0.18);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .psn-year-card__grade[data-grade="S"] {
   background: rgba(251, 191, 36, 0.2);
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .psn-year-card__grade[data-grade="A"] {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 .psn-year-card__grade[data-grade="B"] {
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
 }
 .psn-year-card__grade[data-grade="C"],
 .psn-year-card__grade[data-grade="D"] {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .psn-year-card__score p {
   margin: 0;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.84rem;
   font-weight: 750;
 }
 
 .psn-year-card__score small {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.72rem;
   line-height: 1.35;
 }
@@ -1670,9 +1670,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .psn-year-card__lines li {
   padding: 0.7rem 0.85rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.55);
-  color: #e2e8f0;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font-size: 0.92rem;
   font-weight: 750;
   line-height: 1.35;
@@ -1690,8 +1690,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.35rem;
   padding: 0.4rem 0.7rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 22, 0.5);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.5) var(--dk), rgb(255 255 255 / 0.5));
   font-size: 0.78rem;
   font-weight: 800;
 }
@@ -1704,21 +1704,21 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 
 .psn-year-card__cups .pt {
-  color: #e8e8e8;
+  color: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
 }
 .psn-year-card__cups .g {
-  color: #ffd700;
+  color: color-mix(in oklab, #ffd700 var(--ck), #725f02);
 }
 .psn-year-card__cups .s {
-  color: #c0c0c0;
+  color: color-mix(in oklab, #c0c0c0 var(--tk), #0b1220);
 }
 .psn-year-card__cups .b {
-  color: #cd7f32;
+  color: color-mix(in oklab, #cd7f32 var(--ck), #8c4f05);
 }
 
 .psn-year-card__hint {
   margin: 0;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.72rem;
   line-height: 1.4;
 }
@@ -1729,8 +1729,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.75rem;
   margin-top: 0.15rem;
   padding-top: 0.55rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: #64748b;
+  border-top: 1px solid rgb(var(--ink) / 0.08);
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -1800,7 +1800,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 1.05rem;
   object-fit: cover;
   border: 2px solid rgba(126, 200, 255, 0.45);
-  box-shadow: 0 12px 28px rgb(0 0 0 / 0.4);
+  box-shadow: 0 12px 28px rgb(0 0 0 / calc(0.4 * var(--sh)));
   flex-shrink: 0;
 }
 
@@ -1808,7 +1808,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: grid;
   place-items: center;
   background: rgba(0, 112, 209, 0.25);
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
 }
 
 .psn-banner__name-row {
@@ -1824,7 +1824,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.15;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
 }
 
 .psn-banner__plus {
@@ -1843,7 +1843,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 .psn-banner__who p {
   margin: 0.25rem 0 0;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.84rem;
   font-weight: 600;
 }
@@ -1869,8 +1869,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.45rem;
   padding: 0.55rem 0.65rem 0.55rem 0.55rem;
   border-radius: 0.8rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   backdrop-filter: blur(8px);
   text-align: left;
 }
@@ -1904,33 +1904,33 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 .psn-tstat--pt,
 .psn-tstat--pt .psn-tstat__ico {
-  color: #e8e8e8;
+  color: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
 }
 .psn-tstat--g,
 .psn-tstat--g .psn-tstat__ico {
-  color: #ffd700;
+  color: color-mix(in oklab, #ffd700 var(--ck), #725f02);
 }
 .psn-tstat--s,
 .psn-tstat--s .psn-tstat__ico {
-  color: #c0c0c0;
+  color: color-mix(in oklab, #c0c0c0 var(--tk), #0b1220);
 }
 .psn-tstat--b,
 .psn-tstat--b .psn-tstat__ico {
-  color: #cd7f32;
+  color: color-mix(in oklab, #cd7f32 var(--ck), #8c4f05);
 }
 
 .psn-banner__stats div {
   padding: 0.65rem 0.7rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   backdrop-filter: blur(8px);
 }
 
 .psn-banner__stat-ico {
   display: block;
   margin-bottom: 0.3rem;
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   opacity: 0.9;
 }
 
@@ -1939,7 +1939,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-style: normal;
   font-size: 1.2rem;
   font-weight: 900;
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   letter-spacing: -0.02em;
   line-height: 1.1;
 }
@@ -1947,7 +1947,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .psn-banner__stats span {
   display: block;
   margin-top: 0.25rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.68rem;
   font-weight: 700;
 }
@@ -2010,7 +2010,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 
 .psn-err {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   font-size: 0.85rem;
   font-weight: 650;
 }
@@ -2021,7 +2021,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   margin: 0.75rem 0 0.45rem;
   padding: 0.2rem;
   border-radius: 0.8rem;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 
 .psn-tabs button {
@@ -2032,7 +2032,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 0.6rem;
   padding: 0.4rem 0.8rem;
   background: transparent;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 750;
@@ -2041,7 +2041,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 .psn-tabs__btn--on {
   background: rgba(0, 112, 209, 0.2) !important;
-  color: #9fd4ff !important;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694) !important;
 }
 
 .psn-tabs em {
@@ -2079,8 +2079,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   padding: 0.42rem 0.8rem;
   border-radius: 999px;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(15, 23, 42, 0.55);
-  color: #94a3b8;
+  background: color-mix(in srgb, rgba(15, 23, 42, 0.55) var(--dk), rgb(255 255 255 / 0.55));
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.76rem;
   font-weight: 750;
   line-height: 1.2;
@@ -2100,12 +2100,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   transform: translateY(-1px);
   opacity: 1;
   border-color: rgba(148, 163, 184, 0.45);
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .psn-chip--hours:not(.psn-chip--on) {
   border-color: rgba(251, 191, 36, 0.22);
-  color: #d6b56a;
+  color: color-mix(in oklab, #d6b56a var(--ck), #785c09);
 }
 
 .psn-chip--on {
@@ -2130,14 +2130,14 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .psn-chip--clear {
   border-color: rgba(248, 113, 113, 0.4);
   background: rgba(127, 29, 29, 0.28);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   opacity: 1;
 }
 
 .psn-chip--clear:hover {
   border-color: rgba(248, 113, 113, 0.65);
   background: rgba(153, 27, 27, 0.4);
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
 }
 
 .psn-toolbar {
@@ -2157,7 +2157,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 0.8rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
   background: var(--panel-card, #0c1220);
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .psn-search input {
@@ -2185,7 +2185,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 0.8rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.1));
   background: var(--panel-card, #0c1220);
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 750;
@@ -2210,7 +2210,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 0.85rem;
   border: 1px solid var(--panel-border, rgb(255 255 255 / 0.12));
   background: var(--panel-card, #0c1220);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 12px 28px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .psn-sort__opt {
@@ -2222,7 +2222,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border: 0;
   border-radius: 0.6rem;
   background: transparent;
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
@@ -2231,17 +2231,17 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 
 .psn-sort__opt:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 
 .psn-sort__opt--on {
   background: rgba(0, 112, 209, 0.18);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
 }
 
 .psn-sort__check {
   margin-left: auto;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 @media (max-width: 640px) {
@@ -2258,7 +2258,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: flex;
   align-items: center;
   gap: 0.65rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 
@@ -2279,7 +2279,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 .psn-empty {
   grid-column: 1 / -1;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.88rem;
 }
 
@@ -2312,7 +2312,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   flex: 0 0 5rem;
   align-self: stretch;
   overflow: hidden;
-  background: #05080c;
+  background: color-mix(in srgb, #05080c var(--dk), #fff);
   line-height: 0;
 }
 
@@ -2337,7 +2337,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   flex: 0 0 6.5rem;
 }
 .psn-card__media--wide {
-  background: #05080c;
+  background: color-mix(in srgb, #05080c var(--dk), #fff);
 }
 
 @media (max-width: 640px) {
@@ -2375,8 +2375,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   transform: translate(-50%, -50%);
   border-radius: 6px;
   box-shadow:
-    0 8px 20px rgba(0, 0, 0, 0.5),
-    0 0 0 1px rgba(255, 255, 255, 0.08);
+    0 8px 20px rgb(0 0 0 / calc(0.5 * var(--sh))),
+    0 0 0 1px rgb(var(--ink) / 0.08);
   filter: brightness(0.95) contrast(1.04);
   z-index: 1;
 }
@@ -2387,7 +2387,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: grid;
   place-items: center;
   background: rgba(0, 112, 209, 0.12);
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
 }
 
 .psn-card__body {
@@ -2412,7 +2412,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .psn-card__body small {
   display: block;
   margin-top: 0.2rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.72rem;
 }
 
@@ -2434,7 +2434,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 999px;
   border: 1px solid rgba(126, 200, 255, 0.35);
   background: rgba(0, 112, 209, 0.16);
-  color: #9fd4ff !important;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694) !important;
   font-size: 0.72rem !important;
   font-weight: 750;
 }
@@ -2443,7 +2443,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   margin-top: 0.45rem;
   height: 0.28rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 

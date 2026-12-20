@@ -59,14 +59,14 @@ defineProps<{
 
 <style scoped>
 .legal {
-  --legal-ink: #e8eef7;
-  --legal-muted: #94a3b8;
-  --legal-accent: #34d399;
+  --legal-ink: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --legal-muted: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
+  --legal-accent: color-mix(in srgb, #34d399 var(--gk), var(--gb));
   position: relative;
   min-height: 100vh;
   color: var(--legal-ink);
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
-  background: #04070d;
+  background: color-mix(in srgb, #04070d var(--dk), #fff);
 }
 
 .legal__bg {
@@ -89,8 +89,8 @@ defineProps<{
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgba(4, 7, 13, 0.4) 0%, #04070d 72%),
-    radial-gradient(70% 40% at 10% -5%, rgba(52, 211, 153, 0.16), transparent 55%);
+    linear-gradient(180deg, color-mix(in srgb, rgba(4, 7, 13, 0.4) var(--dk), rgb(245 247 250 / 0.5)) 0%, color-mix(in srgb, #04070d var(--dk), rgb(245 247 250 / 1)) 72%),
+    radial-gradient(70% 40% at 10% -5%, color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16)), transparent 55%);
 }
 
 .legal__nav,
@@ -120,7 +120,7 @@ defineProps<{
 
 .legal__brand img {
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
 }
 
 .legal__nav-links {
@@ -145,9 +145,9 @@ defineProps<{
 .legal__cta-sm {
   padding: 0.3rem 0.65rem !important;
   border-radius: 999px;
-  border: 1px solid rgba(52, 211, 153, 0.35);
-  background: rgba(52, 211, 153, 0.1);
-  color: #6ee7b7 !important;
+  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt)) !important;
 }
 
 .legal__main {
@@ -189,14 +189,14 @@ defineProps<{
   margin: 0.65rem 0 0;
   font-size: 0.75rem;
   font-weight: 700;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .legal__body {
   padding: 1.15rem 1.2rem 1.25rem;
   border-radius: 1.15rem;
   border: 1px solid rgba(148, 163, 184, 0.16);
-  background: rgba(8, 12, 20, 0.78);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.78) var(--dk), rgb(255 255 255 / 0.78));
 }
 
 .legal__body :deep(h2) {
@@ -213,7 +213,7 @@ defineProps<{
 .legal__body :deep(p),
 .legal__body :deep(li) {
   margin: 0.35rem 0 0;
-  color: #b6c2d2;
+  color: color-mix(in oklab, #b6c2d2 var(--tk), #0b1220);
   font-size: 0.88rem;
   line-height: 1.6;
 }
@@ -234,7 +234,7 @@ defineProps<{
 }
 
 .legal__body :deep(strong) {
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-weight: 800;
 }
 
@@ -246,7 +246,7 @@ defineProps<{
 }
 
 .legal__more a {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.78rem;
   font-weight: 700;
   text-decoration: none;

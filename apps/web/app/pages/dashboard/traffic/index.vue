@@ -519,7 +519,7 @@ const stamp = computed(() => {
   width: 2.8rem;
   height: 2.8rem;
   border-radius: 12px;
-  color: #60a5fa;
+  color: color-mix(in oklab, #60a5fa var(--ck), #005fb8);
   background: rgb(96 165 250 / 0.14);
 }
 .tr-guests__text {
@@ -544,7 +544,7 @@ const stamp = computed(() => {
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
   font-size: 1.6rem;
   font-weight: 900;
-  color: #60a5fa;
+  color: color-mix(in oklab, #60a5fa var(--ck), #005fb8);
   font-variant-numeric: tabular-nums;
 }
 .tr-guests__hint {
@@ -560,15 +560,15 @@ const stamp = computed(() => {
   border-radius: 999px;
   font-size: 0.8rem;
   font-weight: 800;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   background: rgb(148 163 184 / 0.12);
 }
 .tr-guests__trend[data-dir="up"] {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
   background: rgb(52 211 153 / 0.12);
 }
 .tr-guests__trend[data-dir="down"] {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   background: rgb(248 113 113 / 0.12);
 }
 @media (max-width: 600px) {
@@ -713,7 +713,7 @@ const stamp = computed(() => {
 }
 /* Aydınlık modda parlak yeşil/sarı okunmuyor → koyu tonlar */
 :global(.panel-shell[data-theme="light"] .tr__card) {
-  --tone: var(--tone-light, var(--panel-accent, #059669));
+  --tone: var(--tone-light, var(--panel-accent, #2563eb));
 }
 :global(.panel-shell[data-theme="light"] .tr__card .tr__chip) {
   background: color-mix(in srgb, var(--tone) 14%, transparent);
@@ -819,12 +819,12 @@ const stamp = computed(() => {
   padding: 0.6rem 0.8rem;
   border-radius: 0.7rem;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(10, 16, 28, 0.97) !important;
-  color: #e2e8f0 !important;
+  background: color-mix(in srgb, rgba(10, 16, 28, 0.97) var(--dk), rgb(255 255 255 / 0.97)) !important;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a) !important;
   font-size: 0.78rem;
   font-weight: 600;
   line-height: 1.45;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 /* Skeleton */

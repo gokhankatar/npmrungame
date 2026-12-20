@@ -978,7 +978,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     <template v-else>
       <section
         v-if="summary || gameCount"
-        class="steam-banner"
+        class="steam-banner k-dark"
         :class="{ 'steam-banner--bg': !!bannerBg }"
       >
         <div
@@ -1490,7 +1490,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.7rem;
   min-height: 3.05rem;
   padding: 0.45rem 0.85rem 0.45rem 0.5rem;
-  border: 1px solid rgba(105, 240, 174, 0.42);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.42) var(--gk), rgb(37 99 235 / 0.42));
   border-radius: 1rem;
   background:
     linear-gradient(
@@ -1499,11 +1499,11 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       rgba(79, 195, 247, 0.08) 55%,
       rgba(12, 18, 32, 0.92)
     ),
-    #0a1220;
-  color: #ecfdf5;
+    color-mix(in srgb, #0a1220 var(--dk), #fff);
+  color: color-mix(in oklab, #ecfdf5 var(--tn), #0f172a);
   box-shadow:
-    0 0 0 1px rgba(105, 240, 174, 0.08) inset,
-    0 12px 28px rgba(0, 0, 0, 0.28);
+    0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08)) inset,
+    0 12px 28px rgb(0 0 0 / calc(0.28 * var(--sh)));
   cursor: pointer;
   overflow: hidden;
   transition:
@@ -1512,12 +1512,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     box-shadow 0.2s ease;
 }
 .steam-share-btn:hover:not(:disabled) {
-  border-color: rgba(105, 240, 174, 0.72);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.72) var(--gk), rgb(37 99 235 / 0.72));
   transform: translateY(-1px);
   box-shadow:
-    0 0 0 1px rgba(105, 240, 174, 0.14) inset,
-    0 16px 34px rgba(0, 0, 0, 0.34),
-    0 0 28px rgba(105, 240, 174, 0.16);
+    0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.14) var(--gk), rgb(37 99 235 / 0.14)) inset,
+    0 16px 34px rgb(0 0 0 / calc(0.34 * var(--sh))),
+    0 0 28px color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
 }
 .steam-share-btn:disabled {
   opacity: 0.7;
@@ -1529,7 +1529,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   height: 70%;
   background: radial-gradient(
     ellipse at center,
-    rgba(105, 240, 174, 0.28),
+    color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28)),
     transparent 70%
   );
   pointer-events: none;
@@ -1544,9 +1544,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   width: 2.15rem;
   height: 2.15rem;
   border-radius: 0.75rem;
-  background: linear-gradient(160deg, #69f0ae, #1de9b6 55%, #00bfa5);
-  color: #04120a;
-  box-shadow: 0 6px 16px rgba(105, 240, 174, 0.35);
+  background: linear-gradient(160deg, color-mix(in srgb, #69f0ae var(--gk), var(--gb)), color-mix(in srgb, #1de9b6 var(--gk), var(--gb)) 55%, color-mix(in srgb, #00bfa5 var(--gk), var(--gb)));
+  color: color-mix(in srgb, #04120a var(--gk), #fff);
+  box-shadow: 0 6px 16px color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
 }
 .steam-share-btn__copy {
   position: relative;
@@ -1563,7 +1563,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 800;
   letter-spacing: 0.14em;
   text-transform: uppercase;
-  color: rgba(185, 246, 202, 0.78);
+  color: color-mix(in oklab, rgba(185, 246, 202, 0.78) var(--tk), rgb(11 18 32 / 0.98));
 }
 .steam-share-btn__copy strong {
   font-size: 0.86rem;
@@ -1575,17 +1575,17 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .steam-share-btn__chev {
   position: relative;
   z-index: 1;
-  color: rgba(185, 246, 202, 0.85);
+  color: color-mix(in oklab, rgba(185, 246, 202, 0.85) var(--tk), rgb(11 18 32 / 1));
 }
 .steam-share-menu {
   margin-top: 0.15rem;
   padding: 0.35rem !important;
-  border: 1px solid rgba(105, 240, 174, 0.18) !important;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18)) !important;
   border-radius: 0.95rem !important;
   background:
-    linear-gradient(180deg, rgba(105, 240, 174, 0.06), transparent 40%),
-    #0b1220 !important;
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.45) !important;
+    linear-gradient(180deg, color-mix(in srgb, rgba(105, 240, 174, 0.06) var(--gk), rgb(37 99 235 / 0.06)), transparent 40%),
+    color-mix(in srgb, #0b1220 var(--dk), #fff) !important;
+  box-shadow: 0 18px 40px rgb(0 0 0 / calc(0.45 * var(--sh))) !important;
 }
 .steam-share-item {
   border-radius: 0.7rem !important;
@@ -1602,23 +1602,23 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   height: 1.85rem;
   margin-inline-end: 0.55rem;
   border-radius: 0.55rem;
-  color: #ecfdf5;
+  color: color-mix(in oklab, #ecfdf5 var(--tn), #0f172a);
 }
 .steam-share-ico--dl {
-  background: rgba(105, 240, 174, 0.18);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 .steam-share-ico--x {
   background: rgba(148, 163, 184, 0.18);
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 .steam-share-ico--wa {
   background: rgba(37, 211, 102, 0.18);
-  color: #25d366;
+  color: color-mix(in oklab, #25d366 var(--ck), #027433);
 }
 .steam-share-ico--ig {
   background: rgba(225, 48, 108, 0.18);
-  color: #f77737;
+  color: color-mix(in oklab, #f77737 var(--ck), #9e3f02);
 }
 @keyframes steam-share-glow {
   0%,
@@ -1647,7 +1647,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border: 1px dashed var(--panel-border, rgb(15 23 42 / 0.12));
   color: var(--panel-muted, #64748b);
   text-align: center;
-  background: var(--panel-soft, #c2cad6);
+  background: var(--panel-soft, #f1f4f8);
 }
 .steam-empty--inline {
   border-style: solid;
@@ -1659,11 +1659,11 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   overflow: hidden;
   border-radius: 24px;
   min-height: 300px;
-  border: 1px solid rgba(105, 240, 174, 0.18);
-  background: linear-gradient(135deg, #0a1813 0%, #143028 55%, #07140f 100%);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  background: linear-gradient(135deg, color-mix(in srgb, #0a1813 var(--dk), #fff) 0%, color-mix(in srgb, #143028 var(--dk), #fff) 55%, color-mix(in srgb, #07140f var(--dk), #fff) 100%);
   box-shadow:
-    0 22px 48px rgba(4, 16, 12, 0.28),
-    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    0 22px 48px rgb(4 16 12 / calc(0.28 * var(--sh))),
+    inset 0 1px 0 rgb(var(--ink) / 0.06);
 }
 .steam-banner__bg {
   position: absolute;
@@ -1716,11 +1716,11 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   height: 120px;
   border-radius: 28px;
   object-fit: cover;
-  border: 3px solid rgba(105, 240, 174, 0.65);
+  border: 3px solid color-mix(in srgb, rgba(105, 240, 174, 0.65) var(--gk), rgb(37 99 235 / 0.65));
   box-shadow:
-    0 12px 32px rgba(0, 0, 0, 0.5),
-    0 0 0 6px rgba(105, 240, 174, 0.08);
-  background: #0a1612;
+    0 12px 32px rgb(0 0 0 / calc(0.5 * var(--sh))),
+    0 0 0 6px color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  background: color-mix(in srgb, #0a1612 var(--dk), #fff);
 }
 .steam-banner__meta {
   min-width: 0;
@@ -1732,9 +1732,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   margin-bottom: 0.35rem;
   padding: 0.28rem 0.65rem;
   border-radius: 999px;
-  background: rgba(105, 240, 174, 0.16);
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  color: #9ff5c0;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #9ff5c0 var(--ck), #007343);
   font-size: 0.7rem;
   font-weight: 800;
   letter-spacing: 0.08em;
@@ -1746,16 +1746,16 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-size: clamp(1.65rem, 3vw, 2.35rem);
   font-weight: 800;
   letter-spacing: -0.03em;
-  color: #f3fff8;
+  color: color-mix(in oklab, #f3fff8 var(--tn), #0f172a);
   line-height: 1.1;
-  text-shadow: 0 2px 20px rgba(0, 0, 0, 0.55);
+  text-shadow: 0 2px 20px rgb(0 0 0 / calc(0.55 * var(--sh)));
 }
 .steam-banner__playing {
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
   margin: 0.45rem 0 0;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.92rem;
   font-weight: 700;
 }
@@ -1785,9 +1785,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   margin-top: 0.65rem;
   padding: 0.4rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(105, 240, 174, 0.12);
-  color: #9ff5c0;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  color: color-mix(in oklab, #9ff5c0 var(--ck), #007343);
   font-size: 0.82rem;
   font-weight: 700;
   text-decoration: none;
@@ -1795,8 +1795,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   transition: background 0.15s ease, border-color 0.15s ease;
 }
 .steam-banner__profile-link:hover {
-  background: rgba(105, 240, 174, 0.22);
-  border-color: rgba(105, 240, 174, 0.55);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.55) var(--gk), rgb(37 99 235 / 0.55));
 }
 .steam-banner__stats {
   display: flex;
@@ -1808,11 +1808,11 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   min-width: 7rem;
   padding: 1rem 1.2rem 0.9rem;
   border-radius: 16px;
-  background: rgba(0, 0, 0, 0.48);
-  border: 1px solid rgba(105, 240, 174, 0.22);
+  background: rgb(var(--shade) / calc(0.48 * var(--sh)));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22));
   backdrop-filter: blur(14px);
   text-align: center;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow: inset 0 1px 0 rgb(var(--ink) / 0.05);
 }
 .steam-banner__stat-skel {
   width: 1.6rem;
@@ -1846,7 +1846,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-variant-numeric: tabular-nums;
   font-size: 1.7rem;
   font-weight: 800;
-  color: #9ff5c0;
+  color: color-mix(in oklab, #9ff5c0 var(--ck), #007343);
   line-height: 1.05;
   letter-spacing: -0.02em;
 }
@@ -1857,13 +1857,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(210, 255, 230, 0.58);
+  color: color-mix(in oklab, rgba(210, 255, 230, 0.58) var(--tk), rgb(11 18 32 / 0.78));
 }
 .steam-banner__stat-ico {
   position: absolute;
   top: 0.45rem;
   right: 0.5rem;
-  color: rgba(245, 215, 110, 0.85) !important;
+  color: color-mix(in oklab, rgba(245, 215, 110, 0.85) var(--tk), rgb(11 18 32 / 1)) !important;
   opacity: 0.9;
 }
 .steam-banner__stat--plat {
@@ -1879,7 +1879,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     0 8px 22px rgba(120, 90, 20, 0.18);
 }
 .steam-banner__stat--plat .steam-banner__stat-n {
-  color: #f5d76e;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06);
 }
 
 @media (max-width: 720px) {
@@ -1942,7 +1942,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 .steam-msg--err {
   background: color-mix(in srgb, #dc2626 12%, var(--panel-card, #fff));
-  color: #b91c1c;
+  color: color-mix(in oklab, #b91c1c var(--ck), #ac2723);
   border: 1px solid color-mix(in srgb, #dc2626 28%, transparent);
 }
 .steam-privacy-hint {
@@ -1952,15 +1952,15 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   color: var(--panel-muted, #64748b);
 }
 .steam-privacy-hint a {
-  color: #1a9fff;
+  color: color-mix(in oklab, #1a9fff var(--ck), #0264a5);
   font-weight: 750;
   text-decoration: none;
 }
 :global(.panel-shell[data-theme="dark"] .steam-privacy-hint) {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 :global(.panel-shell[data-theme="dark"] .steam-privacy-hint a) {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 .steam-tabs {
   display: flex;
@@ -1991,7 +1991,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   background: transparent;
 }
 .steam-tab--on {
-  background: color-mix(in srgb, var(--panel-accent, #047857) 18%, var(--panel-soft, #c2cad6));
+  background: color-mix(in srgb, var(--panel-accent, #047857) 18%, var(--panel-soft, #f1f4f8));
   border-color: var(--panel-accent, #047857);
   color: var(--panel-accent, #047857);
   box-shadow: none;
@@ -2002,8 +2002,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 /*
  * Banner/başlık tüm sekmelerde aynı — Keşif’te sorun yok.
- * Kütüphane/Başarım: soft kart dolgusu yok → boş #b9c1cf deniz + toolbar
- * (panel-card #ced5e0 zeminden DAHA AÇIK) = “sayfa parladı”.
+ * Kütüphane/Başarım: soft kart dolgusu yok → boş #f5f7fa deniz + toolbar
+ * (panel-card #ffffff zeminden DAHA AÇIK) = “sayfa parladı”.
  */
 .steam-pane {
   display: flex;
@@ -2155,7 +2155,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   padding: 0.55rem 0.9rem;
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #d97706 50%, var(--panel-card-border));
-  background: color-mix(in srgb, #d97706 14%, var(--panel-card, #ced5e0));
+  background: color-mix(in srgb, #d97706 14%, var(--panel-card, #ffffff));
   color: #9a3412;
   font-size: 0.78rem;
   font-weight: 800;
@@ -2177,12 +2177,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 .steam-chip--plat {
   border-color: color-mix(in srgb, #ca8a04 50%, var(--panel-card-border));
-  background: color-mix(in srgb, #ca8a04 16%, var(--panel-card, #ced5e0));
+  background: color-mix(in srgb, #ca8a04 16%, var(--panel-card, #ffffff));
   color: #854d0e;
 }
 .steam-chip--low {
   border-color: var(--panel-card-border);
-  background: var(--panel-soft, #c2cad6);
+  background: var(--panel-soft, #f1f4f8);
   color: var(--panel-muted, #334155);
 }
 .steam-chip--on {
@@ -2199,17 +2199,17 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 :global(.panel-shell[data-theme="dark"] .steam-chip) {
   background: color-mix(in srgb, #f59e0b 18%, var(--panel-card));
   border-color: color-mix(in srgb, #f59e0b 45%, transparent);
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
 }
 :global(.panel-shell[data-theme="dark"] .steam-chip--plat) {
   background: color-mix(in srgb, #f5d76e 22%, var(--panel-card));
   border-color: color-mix(in srgb, #f5d76e 50%, transparent);
-  color: #f5d76e;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06);
 }
 :global(.panel-shell[data-theme="dark"] .steam-chip--low) {
   background: color-mix(in srgb, #94a3b8 14%, var(--panel-card));
   border-color: color-mix(in srgb, #94a3b8 35%, transparent);
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 :global(.panel-shell[data-theme="dark"] .steam-chip--on) {
   background: color-mix(in srgb, var(--panel-accent) 18%, var(--panel-card));
@@ -2218,7 +2218,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 :global(.panel-shell[data-theme="dark"] .steam-msg--err) {
   background: rgba(180, 40, 60, 0.18);
-  color: #ffb4c0;
+  color: color-mix(in oklab, #ffb4c0 var(--ck), #904555);
   border-color: rgba(255, 120, 140, 0.28);
 }
 .steam-skel {
@@ -2231,8 +2231,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   overflow: hidden;
   min-height: 190px;
   border-radius: 22px;
-  border: 1px solid rgba(105, 240, 174, 0.14);
-  background: linear-gradient(135deg, #0a1813, #143028 55%, #07140f);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  background: linear-gradient(135deg, color-mix(in srgb, #0a1813 var(--dk), #fff), color-mix(in srgb, #143028 var(--dk), #fff) 55%, color-mix(in srgb, #07140f var(--dk), #fff));
 }
 .steam-skel__shine {
   position: absolute;
@@ -2240,7 +2240,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   background: linear-gradient(
     110deg,
     transparent 20%,
-    rgba(105, 240, 174, 0.07) 48%,
+    color-mix(in srgb, rgba(105, 240, 174, 0.07) var(--gk), rgb(37 99 235 / 0.07)) 48%,
     transparent 70%
   );
   background-size: 220% 100%;
@@ -2260,7 +2260,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   width: 96px;
   height: 96px;
   border-radius: 22px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ink) / 0.1);
   flex-shrink: 0;
 }
 .steam-skel__banner-meta {
@@ -2273,7 +2273,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: block;
   height: 0.75rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--ink) / 0.12);
 }
 .steam-skel__banner-meta i:nth-child(1) {
   width: 4.5rem;
@@ -2295,8 +2295,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   width: 5.5rem;
   height: 3.6rem;
   border-radius: 14px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(105, 240, 174, 0.12);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 .steam-skel__tabs,
 .steam-skel__toolbar {
@@ -2383,15 +2383,15 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   width: 100%;
   height: 100%;
   padding: 0;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   border-radius: 14px;
   overflow: hidden;
-  background: #0a0e14;
-  color: #e8eef7;
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   text-align: left;
   text-decoration: none !important;
   cursor: pointer;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.28 * var(--sh)));
   transition:
     border-color 0.18s ease,
     transform 0.18s ease,
@@ -2407,9 +2407,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   outline: none;
 }
 .steam-card:hover {
-  border-color: rgba(105, 240, 174, 0.45);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
   transform: translateY(-3px);
-  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 14px 32px rgb(0 0 0 / calc(0.38 * var(--sh)));
 }
 .steam-card:hover .steam-card__img {
   transform: scale(1.04);
@@ -2422,7 +2422,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .steam-card--plat {
   border-color: rgba(245, 215, 110, 0.55);
   box-shadow:
-    0 6px 18px rgba(0, 0, 0, 0.28),
+    0 6px 18px rgb(0 0 0 / calc(0.28 * var(--sh))),
     0 0 0 1px rgba(245, 215, 110, 0.25);
 }
 .steam-card--plat:hover {
@@ -2450,7 +2450,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   overflow: hidden;
   aspect-ratio: 2 / 3;
   width: 100%;
-  background: #0a0e14;
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
   line-height: 0;
   flex: 1 1 auto;
 }
@@ -2471,7 +2471,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 /* Yatay kapak: blur zemin + ortada tam görünen poster */
 .steam-card__media--wide {
-  background: #05080c;
+  background: color-mix(in srgb, #05080c var(--dk), #fff);
 }
 .steam-card__img--bleed {
   inset: -18%;
@@ -2497,8 +2497,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   transform: translate(-50%, -58%);
   border-radius: 8px;
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(255, 255, 255, 0.08);
+    0 10px 28px rgb(0 0 0 / calc(0.55 * var(--sh))),
+    0 0 0 1px rgb(var(--ink) / 0.08);
   filter: brightness(0.92) contrast(1.04) saturate(1.02);
   z-index: 1;
 }
@@ -2554,7 +2554,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   padding: 0.28rem 0.55rem;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.62);
-  border: 1px solid rgba(105, 240, 174, 0.25);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.25) var(--gk), rgb(37 99 235 / 0.25));
   color: #c8ffe0;
   font-size: 0.72rem;
   font-weight: 700;
@@ -2578,12 +2578,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .steam-card__plat {
   background: linear-gradient(135deg, #f5d76e, #c9a227);
   color: #1a1405;
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgb(var(--ink) / 0.35);
   box-shadow: 0 4px 14px rgba(201, 162, 39, 0.45);
 }
 .steam-card__pct {
   background: rgba(0, 0, 0, 0.62);
-  border: 1px solid rgba(105, 240, 174, 0.35);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   color: #9ff5c0;
 }
 .steam-card__cta {
@@ -2596,9 +2596,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.3rem;
   padding: 0.3rem 0.6rem;
   border-radius: 999px;
-  background: rgba(105, 240, 174, 0.18);
-  border: 1px solid rgba(105, 240, 174, 0.4);
-  color: #9ff5c0;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  color: color-mix(in oklab, #9ff5c0 var(--ck), #007343);
   font-size: 0.68rem;
   font-weight: 700;
   letter-spacing: 0.03em;
@@ -2614,9 +2614,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   z-index: 1;
   padding: 0.28rem 0.55rem;
   border-radius: 999px;
-  background: rgba(105, 240, 174, 0.2);
-  border: 1px solid rgba(105, 240, 174, 0.45);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.2) var(--gk), rgb(37 99 235 / 0.2));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.78rem;
   font-weight: 800;
 }
@@ -2635,14 +2635,14 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .steam-card__name {
   font-size: 0.82rem;
   font-weight: 700;
-  color: #f3f7fb;
+  color: color-mix(in oklab, #f3f7fb var(--tn), #0f172a);
   line-height: 1.25;
   max-height: calc(1.25em * 2);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.65);
+  text-shadow: 0 1px 3px rgb(0 0 0 / calc(0.65 * var(--sh)));
 }
 .steam-card__chev {
   display: none;
@@ -2692,7 +2692,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: none !important;
 }
 .steam-card--list .steam-card__media--wide {
-  background: #0a0e14;
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
 }
 .steam-card--list:hover .steam-card__img:not(.steam-card__img--bleed) {
   transform: scale(1.03) !important;
@@ -2702,7 +2702,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   background: linear-gradient(
     90deg,
     transparent 55%,
-    rgba(0, 0, 0, 0.18) 100%
+    rgb(var(--shade) / calc(0.18 * var(--sh))) 100%
   );
 }
 .steam-card--list .steam-card__body {
@@ -2760,7 +2760,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   text-overflow: ellipsis;
 }
 .steam-card__fact-v--plat {
-  color: #ca8a04;
+  color: color-mix(in oklab, #ca8a04 var(--ck), #825700);
 }
 .steam-card--list .steam-card__bar-wrap {
   max-width: 22rem;
@@ -2821,12 +2821,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   background: rgba(148, 163, 184, 0.55);
 }
 .steam-card__bar-wrap--muted em {
-  color: rgba(200, 255, 224, 0.38);
+  color: color-mix(in oklab, rgba(200, 255, 224, 0.38) var(--tk), rgb(11 18 32 / 0.58));
 }
 .steam-card__bar-wrap em {
   font-style: normal;
   font-size: 0.7rem;
-  color: rgba(200, 255, 224, 0.55);
+  color: color-mix(in oklab, rgba(200, 255, 224, 0.55) var(--tk), rgb(11 18 32 / 0.75));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2842,32 +2842,32 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   flex-shrink: 0;
   font-size: 0.72rem;
   font-weight: 800;
-  color: #f5d76e;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06);
   font-variant-numeric: tabular-nums;
 }
 .steam-card--list .steam-card__bar-pct {
-  color: #ca8a04;
+  color: color-mix(in oklab, #ca8a04 var(--ck), #825700);
 }
 :global(.panel-shell[data-theme="dark"] .steam-card--list .steam-card__bar-pct) {
-  color: #f5d76e;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06);
 }
 .steam-card__bar-track {
   display: block;
   height: 4px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 .steam-card__bar {
   display: block;
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #69f0ae, #f5d76e);
+  background: linear-gradient(90deg, color-mix(in srgb, #69f0ae var(--gk), var(--gb)), #f5d76e);
   max-width: 100%;
 }
 .steam-ach {
-  background: #0b1612;
-  border: 1px solid rgba(105, 240, 174, 0.22);
+  background: color-mix(in srgb, #0b1612 var(--dk), #fff);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22));
   border-radius: 18px;
   overflow: hidden;
   max-height: min(86vh, 780px);
@@ -2905,9 +2905,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   width: 34px;
   height: 34px;
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background: rgba(0, 0, 0, 0.45);
-  color: #eafff2;
+  border: 1px solid rgb(var(--ink) / 0.2);
+  background: rgb(var(--shade) / calc(0.45 * var(--sh)));
+  color: color-mix(in oklab, #eafff2 var(--tn), #0f172a);
   cursor: pointer;
 }
 .steam-ach__hero-meta {
@@ -2918,8 +2918,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .steam-ach__hero-meta h2 {
   margin: 0 0 0.75rem;
   font-size: 1.25rem;
-  color: #f3fff8;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.5);
+  color: color-mix(in oklab, #f3fff8 var(--tn), #0f172a);
+  text-shadow: 0 2px 12px rgb(0 0 0 / calc(0.5 * var(--sh)));
 }
 .steam-ach__score {
   display: flex;
@@ -2940,26 +2940,26 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  background: #0b1612;
-  color: #eafff2;
+  background: color-mix(in srgb, #0b1612 var(--dk), #fff);
+  color: color-mix(in oklab, #eafff2 var(--tn), #0f172a);
   font-size: 0.82rem;
   font-weight: 800;
 }
 .steam-ach__score strong {
   display: block;
-  color: #eafff2;
+  color: color-mix(in oklab, #eafff2 var(--tn), #0f172a);
   font-size: 0.95rem;
 }
 .steam-ach__score p {
   margin: 0.2rem 0 0;
   font-size: 0.8rem;
-  color: rgba(200, 255, 224, 0.6);
+  color: color-mix(in oklab, rgba(200, 255, 224, 0.6) var(--tk), rgb(11 18 32 / 0.8));
 }
 .steam-ach__done {
   display: inline-flex;
   align-items: center;
   gap: 0.3rem;
-  color: #f5d76e !important;
+  color: color-mix(in oklab, #f5d76e var(--ck), #735f06) !important;
   font-weight: 700;
 }
 .steam-ach__tools {
@@ -2970,7 +2970,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   align-items: center;
   gap: 0.45rem;
   font-size: 0.82rem;
-  color: rgba(200, 255, 224, 0.7);
+  color: color-mix(in oklab, rgba(200, 255, 224, 0.7) var(--tk), rgb(11 18 32 / 0.9));
   cursor: pointer;
   user-select: none;
 }
@@ -2989,12 +2989,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   align-items: center;
   padding: 0.55rem 0.65rem;
   border-radius: 12px;
-  background: rgba(105, 240, 174, 0.08);
-  border: 1px solid rgba(105, 240, 174, 0.12);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 .steam-ach__row--off {
   opacity: 0.5;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgb(var(--shade) / calc(0.28 * var(--sh)));
   border-color: transparent;
 }
 .steam-ach__row img {
@@ -3008,13 +3008,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 .steam-ach__row strong {
   display: block;
-  color: #eafff2;
+  color: color-mix(in oklab, #eafff2 var(--tn), #0f172a);
   font-size: 0.9rem;
 }
 .steam-ach__row p {
   margin: 0.15rem 0 0;
   font-size: 0.8rem;
-  color: rgba(200, 255, 224, 0.55);
+  color: color-mix(in oklab, rgba(200, 255, 224, 0.55) var(--tk), rgb(11 18 32 / 0.75));
   line-height: 1.35;
 }
 
@@ -3033,9 +3033,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   height: auto;
   min-height: 0;
   overflow: hidden;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
   isolation: isolate;
-  background: #0b141c;
+  background: color-mix(in srgb, #0b141c var(--dk), #fff);
   font-family:
     "Segoe UI",
     system-ui,
@@ -3096,7 +3096,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: lowercase;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .steam-year-card__brand img {
@@ -3118,7 +3118,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   height: 4.5rem;
   border-radius: 1rem;
   object-fit: cover;
-  border: 2px solid rgba(105, 240, 174, 0.45);
+  border: 2px solid color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
   flex-shrink: 0;
 }
 
@@ -3126,7 +3126,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: grid;
   place-items: center;
   background: rgba(102, 192, 244, 0.22);
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   font-weight: 900;
 }
 
@@ -3139,7 +3139,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 .steam-year-card__who p {
   margin: 0.2rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.88rem;
   font-weight: 650;
 }
@@ -3150,8 +3150,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.3rem;
   padding: 0.9rem 1rem;
   border-radius: 1rem;
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  background: rgba(8, 20, 16, 0.55);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(8, 20, 16, 0.55) var(--dk), rgb(255 255 255 / 0.55));
 }
 
 .steam-year-card__score-row {
@@ -3173,13 +3173,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   font-weight: 900;
   line-height: 1;
   letter-spacing: -0.04em;
-  color: #b9f6ca;
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .steam-year-card__score-num span {
   font-size: 1rem;
   font-weight: 800;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .steam-year-card__grade {
@@ -3190,34 +3190,34 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-radius: 999px;
   font-size: 0.82rem;
   font-weight: 900;
-  background: rgba(105, 240, 174, 0.18);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .steam-year-card__grade[data-grade="S"] {
   background: rgba(251, 191, 36, 0.2);
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .steam-year-card__grade[data-grade="A"] {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 .steam-year-card__grade[data-grade="B"] {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 .steam-year-card__grade[data-grade="C"],
 .steam-year-card__grade[data-grade="D"] {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .steam-year-card__score p {
   margin: 0;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.84rem;
   font-weight: 750;
 }
 
 .steam-year-card__score small {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.72rem;
   line-height: 1.35;
 }
@@ -3233,9 +3233,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 .steam-year-card__lines li {
   padding: 0.7rem 0.85rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(8, 12, 22, 0.55);
-  color: #e2e8f0;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font-size: 0.92rem;
   font-weight: 750;
   line-height: 1.35;
@@ -3253,25 +3253,25 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.35rem;
   padding: 0.4rem 0.7rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 22, 0.5);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.5) var(--dk), rgb(255 255 255 / 0.5));
   font-size: 0.78rem;
   font-weight: 800;
 }
 
 .steam-year-card__cups .pt {
-  color: #e8e8e8;
+  color: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
 }
 .steam-year-card__cups .b {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 .steam-year-card__cups .lib {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .steam-year-card__hint {
   margin: 0;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.72rem;
   line-height: 1.4;
 }
@@ -3282,8 +3282,8 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   gap: 0.75rem;
   margin-top: 0.15rem;
   padding-top: 0.55rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
-  color: #64748b;
+  border-top: 1px solid rgb(var(--ink) / 0.08);
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.72rem;
   font-weight: 700;
 }

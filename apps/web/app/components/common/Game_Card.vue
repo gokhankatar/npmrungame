@@ -81,7 +81,7 @@
 
           <div
             v-if="notesCount(item) > 0 && !bulkDeleteMode"
-            class="game-card-notes-badge"
+            class="game-card-notes-badge k-dark"
             :title="`Platin Defter · ${notesCount(item)} not`"
           >
             <v-icon icon="mdi-notebook-outline" size="12" />
@@ -166,7 +166,7 @@
             </div>
           </template>
 
-          <div class="game-card-info">
+          <div class="game-card-info k-dark">
             <div class="game-card-info__top">
               <p
                 class="game-card-title default-title-letter font-weight-medium"
@@ -355,8 +355,8 @@ const handleCardClick = (item: any) => {
   overflow: hidden;
   width: 100%;
   border-radius: 10px !important;
-  background: #0e1218 !important;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, #0e1218 var(--dk), #fff) !important;
+  border: 1px solid rgb(var(--ink) / 0.06);
 }
 
 .game-card::before {
@@ -369,12 +369,12 @@ const handleCardClick = (item: any) => {
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 10px;
-  background: #0a0e14;
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
   line-height: 0;
 }
 
 .game-card-image-wrapper--wide {
-  background: #05080c;
+  background: color-mix(in srgb, #05080c var(--dk), #fff);
 }
 
 .game-card-img-fallback {
@@ -389,8 +389,8 @@ const handleCardClick = (item: any) => {
   padding: 0.85rem;
   text-align: center;
   background:
-    radial-gradient(ellipse 70% 50% at 50% 30%, rgba(105, 240, 174, 0.16), transparent 60%),
-    linear-gradient(160deg, #121a28, #0a0e14 70%);
+    radial-gradient(ellipse 70% 50% at 50% 30%, color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16)), transparent 60%),
+    linear-gradient(160deg, color-mix(in srgb, #121a28 var(--dk), #fff), color-mix(in srgb, #0a0e14 var(--dk), #fff) 70%);
 }
 
 .game-card-img-fallback span {
@@ -400,15 +400,15 @@ const handleCardClick = (item: any) => {
   align-items: center;
   justify-content: center;
   border-radius: 0.85rem;
-  background: rgba(105, 240, 174, 0.14);
-  border: 1px solid rgba(105, 240, 174, 0.28);
-  color: #69f0ae;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 1.25rem;
   font-weight: 900;
 }
 
 .game-card-img-fallback small {
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.78rem;
   font-weight: 700;
   line-height: 1.3;
@@ -478,8 +478,8 @@ const handleCardClick = (item: any) => {
   transform: translate(-50%, -52%) !important;
   border-radius: 8px;
   box-shadow:
-    0 10px 28px rgba(0, 0, 0, 0.45),
-    0 0 0 1px rgba(255, 255, 255, 0.1);
+    0 10px 28px rgb(0 0 0 / calc(0.45 * var(--sh))),
+    0 0 0 1px rgb(var(--ink) / 0.1);
   filter: brightness(1) contrast(1.02) saturate(1.05);
   z-index: 1;
 }
@@ -499,9 +499,9 @@ const handleCardClick = (item: any) => {
   aspect-ratio: 2 / 3;
   border-radius: 10px;
   overflow: hidden;
-  background: linear-gradient(145deg, #1a222c 0%, #12171e 55%, #0e1319 100%);
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.28);
+  background: linear-gradient(145deg, color-mix(in srgb, #1a222c var(--dk), #fff) 0%, color-mix(in srgb, #12171e var(--dk), #fff) 55%, color-mix(in srgb, #0e1319 var(--dk), #fff) 100%);
+  border: 1px solid rgb(var(--ink) / 0.06);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .game-card-skeleton__shine {
@@ -510,7 +510,7 @@ const handleCardClick = (item: any) => {
   background: linear-gradient(
     110deg,
     transparent 25%,
-    rgba(255, 255, 255, 0.07) 45%,
+    rgb(var(--ink) / 0.07) 45%,
     transparent 65%
   );
   background-size: 200% 100%;
@@ -532,7 +532,7 @@ const handleCardClick = (item: any) => {
   display: block;
   height: 0.7rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.14);
+  background: rgb(var(--ink) / 0.14);
 }
 
 .game-card-skeleton__meta i:first-child {
@@ -556,7 +556,7 @@ const handleCardClick = (item: any) => {
 
 html.dark .game-card-skeleton,
 .v-theme--dark .game-card-skeleton {
-  background: linear-gradient(145deg, #1a222c 0%, #12171e 55%, #0e1319 100%);
+  background: linear-gradient(145deg, color-mix(in srgb, #1a222c var(--dk), #fff) 0%, color-mix(in srgb, #12171e var(--dk), #fff) 55%, color-mix(in srgb, #0e1319 var(--dk), #fff) 100%);
 }
 
 html:not(.dark) .game-card-skeleton {
@@ -601,7 +601,7 @@ html:not(.dark) .game-card-skeleton__meta i {
 .game-card-title {
   margin: 0;
   line-height: 1.25;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -644,7 +644,7 @@ html:not(.dark) .game-card-skeleton__meta i {
   gap: 0.55rem;
   padding: 0.85rem;
   border-radius: inherit;
-  background: rgb(7 11 20 / 0.42);
+  background: color-mix(in srgb, rgb(7 11 20 / 0.42) var(--dk), rgb(255 255 255 / 0.42));
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   opacity: 0;
@@ -695,7 +695,7 @@ html:not(.dark) .game-card-skeleton__meta i {
   font-size: 0.7rem;
   white-space: nowrap;
   background: transparent;
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
   border-color: #40c4ff;
   box-shadow: none;
 }
@@ -738,7 +738,7 @@ html:not(.dark) .game-card-skeleton__meta i {
 
 .game-card-actions__btn--notes:hover {
   background: rgba(64, 196, 255, 0.14);
-  color: #7adfff;
+  color: color-mix(in oklab, #7adfff var(--ck), #006b84);
   border-color: #7adfff;
   box-shadow:
     0 10px 24px rgb(64 196 255 / 0.35),
@@ -761,7 +761,7 @@ html:not(.dark) .game-card-skeleton__meta i {
   padding: 0 0.3rem;
   border-radius: 999px;
   background: rgba(64, 196, 255, 0.18);
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
   font-size: 0.65rem;
   font-weight: 800;
 }
@@ -777,15 +777,15 @@ html:not(.dark) .game-card-skeleton__meta i {
 }
 
 .game-card-actions__btn--remove {
-  background: rgb(15 23 42 / 0.72);
-  color: #f8fafc;
-  border-color: rgb(255 255 255 / 0.18);
+  background: color-mix(in srgb, rgb(15 23 42 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
+  border-color: rgb(var(--ink) / 0.18);
 }
 
 .game-card-actions__btn--remove:hover {
   background: rgb(239 68 68 / 0.22);
   border-color: rgb(248 113 113 / 0.55);
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
 }
 
 .game-card-notes-badge {
@@ -799,12 +799,12 @@ html:not(.dark) .game-card-skeleton__meta i {
   min-height: 1.35rem;
   padding: 0.15rem 0.4rem;
   border-radius: 999px;
-  background: rgb(4 16 24 / 0.88);
+  background: color-mix(in srgb, rgb(4 16 24 / 0.88) var(--dk), rgb(255 255 255 / 0.88));
   border: 1px solid rgb(64 196 255 / 0.5);
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
   font-size: 0.65rem;
   font-weight: 800;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.4 * var(--sh)));
   pointer-events: none;
 }
 
@@ -842,14 +842,14 @@ html:not(.dark) .game-card-skeleton__meta i {
   border-radius: 0.7rem;
   background:
     linear-gradient(180deg, color-mix(in srgb, var(--mc) 22%, transparent), color-mix(in srgb, var(--mc) 6%, transparent)),
-    rgb(8 12 18 / 0.78);
+    color-mix(in srgb, rgb(8 12 18 / 0.78) var(--dk), rgb(255 255 255 / 0.78));
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 6px 16px rgb(0 0 0 / 0.45);
+  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.45 * var(--sh)));
   line-height: 1;
 }
 .mc-badge__label {
-  color: rgb(203 213 225 / 0.75);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.75) var(--tn), rgb(11 18 32 / 0.95));
   font-size: 0.5rem;
   font-weight: 800;
   letter-spacing: 0.14em;
@@ -858,7 +858,7 @@ html:not(.dark) .game-card-skeleton__meta i {
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: color-mix(in srgb, var(--mc) 70%, white);
+  color: color-mix(in srgb, var(--mc) 70%, color-mix(in oklab, white var(--tn), #0f172a));
   font-size: 0.95rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
@@ -876,7 +876,7 @@ html:not(.dark) .game-card-skeleton__meta i {
 }
 .mc-badge--hot {
   box-shadow:
-    0 6px 16px rgb(0 0 0 / 0.45),
+    0 6px 16px rgb(0 0 0 / calc(0.45 * var(--sh))),
     0 0 14px color-mix(in srgb, var(--mc) 35%, transparent);
 }
 .mc-badge__fire {
@@ -886,9 +886,9 @@ html:not(.dark) .game-card-skeleton__meta i {
 }
 
 .admin-bulk-card-selected {
-  outline: 2px solid rgba(105, 240, 174, 0.85);
+  outline: 2px solid color-mix(in srgb, rgba(105, 240, 174, 0.85) var(--gk), rgb(37 99 235 / 0.85));
   outline-offset: 2px;
-  box-shadow: 0 0 20px rgba(105, 240, 174, 0.15);
+  box-shadow: 0 0 20px color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15));
 }
 
 .game-card-bulk-check {
@@ -902,8 +902,8 @@ html:not(.dark) .game-card-skeleton__meta i {
   width: 1.85rem;
   height: 1.85rem;
   border-radius: 0.45rem;
-  background: rgba(8, 12, 18, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 18, 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  border: 1px solid rgb(var(--ink) / 0.12);
   backdrop-filter: blur(6px);
 }
 
@@ -915,7 +915,7 @@ html:not(.dark) .game-card-skeleton__meta i {
 
   .game-card:hover {
     transform: none !important;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35) !important;
+    box-shadow: 0 4px 16px rgb(0 0 0 / calc(0.35 * var(--sh))) !important;
   }
 
   .game-card:hover .game-card-img:not(.game-card-img--bleed):not(.game-card-img--fg) {

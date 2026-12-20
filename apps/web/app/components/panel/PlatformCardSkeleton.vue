@@ -50,9 +50,9 @@ withDefaults(
   display: flex;
   overflow: hidden;
   border-radius: 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  background: #0a0e14;
-  box-shadow: 0 6px 18px rgb(0 0 0 / 0.28);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 .pcs--psn .pcs__card {
   min-height: 7.25rem;
@@ -64,7 +64,7 @@ withDefaults(
 .pcs__media {
   position: relative;
   overflow: hidden;
-  background: linear-gradient(145deg, #1a222c 0%, #0e1319 100%);
+  background: linear-gradient(145deg, color-mix(in srgb, #1a222c var(--dk), #fff) 0%, color-mix(in srgb, #0e1319 var(--dk), #fff) 100%);
 }
 .pcs--psn .pcs__media {
   width: 5rem;
@@ -80,7 +80,7 @@ withDefaults(
   background: linear-gradient(
     110deg,
     transparent 22%,
-    rgb(105 240 174 / 0.08) 45%,
+    color-mix(in srgb, rgb(105 240 174 / 0.08) var(--gk), rgb(37 99 235 / 0.08)) 45%,
     transparent 68%
   );
   background-size: 220% 100%;
@@ -101,7 +101,7 @@ withDefaults(
   display: block;
   height: 0.72rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.12);
+  background: rgb(var(--ink) / 0.12);
 }
 .pcs__line--title {
   width: 78%;

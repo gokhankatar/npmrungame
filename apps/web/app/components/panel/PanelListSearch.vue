@@ -59,8 +59,8 @@ withDefaults(
 }
 
 .panel-list-search:focus-within {
-  border-color: rgb(105 240 174 / 0.45);
-  box-shadow: 0 0 0 3px rgb(105 240 174 / 0.12);
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  box-shadow: 0 0 0 3px color-mix(in srgb, rgb(105 240 174 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .panel-list-search__ico {
@@ -99,7 +99,7 @@ withDefaults(
 }
 
 .panel-list-search__clear:hover {
-  background: rgb(255 255 255 / 0.06);
-  color: #fff;
+  background: rgb(var(--ink) / 0.06);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 </style>

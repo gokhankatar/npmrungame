@@ -78,7 +78,7 @@ const goals = computed(() =>
 .ra li { --c: 14 165 233; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1.1rem 1rem; padding: 1.35rem; border: 1px solid rgb(var(--c) / 0.35); border-radius: 1.25rem; background: radial-gradient(24rem 12rem at 0% 0%, rgb(var(--c) / 0.16), transparent 70%), var(--panel-card, #0c1220); }
 .ra li.ra--mobile { --c: 168 85 247; }
 .ra li[data-stage="done"] { --c: 16 185 129; }
-.ra__icon { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1.1rem; background: rgb(var(--c)); color: #fff; }
+.ra__icon { display: grid; place-items: center; width: 4rem; height: 4rem; border-radius: 1.1rem; background: rgb(var(--c)); color: color-mix(in oklab, #fff var(--tn), #0f172a); }
 .ra h3 { margin: 0; color: var(--panel-text, #e8eef7); font-size: 1.15rem; font-weight: 850; line-height: 1.25; }
 .ra__text p { margin: 0.25rem 0 0; color: var(--panel-muted, #94a3b8); font-size: 0.88rem; line-height: 1.5; }
 .ra__goal { grid-column: 1 / -1; align-self: end; }

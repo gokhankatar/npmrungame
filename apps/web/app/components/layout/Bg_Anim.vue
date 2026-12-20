@@ -281,11 +281,11 @@ watch(showFeaturedRadar, (featured) => {
   background: rgb(33, 20, 105);
   background-image:
     radial-gradient(circle at 90% 24%, rgba(209, 209, 209, 0.04) 0%, transparent 50%),
-    linear-gradient(88deg, rgb(33, 20, 105), rgb(10, 10, 14));
+    linear-gradient(88deg, rgb(33, 20, 105), color-mix(in srgb, rgb(10, 10, 14) var(--dk), #fff));
 }
 
 .bg-anim--featured {
-  background: #0a0a0a;
+  background: color-mix(in srgb, #0a0a0a var(--dk), #fff);
   padding-top: 4.75rem;
 }
 
@@ -300,7 +300,7 @@ watch(showFeaturedRadar, (featured) => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #1a1510 0%, #0a0a0a 100%);
+  background: linear-gradient(135deg, color-mix(in srgb, #1a1510 var(--dk), #fff) 0%, color-mix(in srgb, #0a0a0a var(--dk), #fff) 100%);
 }
 
 .bg-anim-featured-shade {
@@ -345,7 +345,7 @@ watch(showFeaturedRadar, (featured) => {
   font-weight: 700;
   letter-spacing: 0.28em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
 }
 
 .home-hero-featured-body {
@@ -396,14 +396,14 @@ watch(showFeaturedRadar, (featured) => {
   font-size: clamp(1.75rem, 6vw, 3.25rem);
   font-weight: 800;
   line-height: 1.06;
-  color: #fff;
-  text-shadow: 0 2px 28px rgba(0, 0, 0, 0.85);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  text-shadow: 0 2px 28px rgb(0 0 0 / calc(0.85 * var(--sh)));
 }
 
 .home-hero-featured-date {
   margin: 0.55rem 0 0;
   font-size: clamp(0.8rem, 2vw, 1rem);
-  color: rgba(255, 255, 255, 0.75);
+  color: rgb(var(--ink) / calc(0.75 + var(--ia)));
 }
 
 .home-hero-featured-countdown {
@@ -417,14 +417,14 @@ watch(showFeaturedRadar, (featured) => {
 .home-hero-featured-countdown-value {
   font-size: clamp(1.6rem, 4.5vw, 2.5rem);
   font-weight: 800;
-  color: #ffb74d;
+  color: color-mix(in oklab, #ffb74d var(--ck), #835605);
   line-height: 1;
 }
 
 .home-hero-featured-countdown-unit {
   font-size: 0.92rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.88);
+  color: rgb(var(--ink) / calc(0.88 + var(--ia)));
 }
 
 .home-hero-featured-actions {
@@ -442,18 +442,18 @@ watch(showFeaturedRadar, (featured) => {
   font-size: 0.95rem !important;
   font-weight: 700 !important;
   letter-spacing: 0.04em;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 22px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .home-hero-featured-actions :deep(.home-hero-featured-btn--primary) {
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.25) inset,
+    0 1px 0 rgb(var(--ink) / 0.25) inset,
     0 8px 28px rgba(255, 183, 77, 0.4);
 }
 
 .home-hero-featured-actions :deep(.home-hero-featured-btn--secondary) {
   border-width: 2px !important;
-  background: rgba(0, 0, 0, 0.35) !important;
+  background: rgb(var(--shade) / calc(0.35 * var(--sh))) !important;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
 }
@@ -517,7 +517,7 @@ watch(showFeaturedRadar, (featured) => {
 }
 
 .title {
-  color: #e8e8e8;
+  color: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
   font-size: clamp(1.75rem, 6vw, 3.5rem);
   font-weight: 700;
   margin: 0 auto 0.75rem;
@@ -567,10 +567,10 @@ watch(showFeaturedRadar, (featured) => {
 }
 
 .hero-cta--discover {
-  color: #061a12;
-  background: linear-gradient(145deg, #7af5b8 0%, #69f0ae 45%, #4dd89a 100%);
-  border-color: rgba(105, 240, 174, 0.65);
-  box-shadow: 0 6px 20px rgba(105, 240, 174, 0.28);
+  color: color-mix(in srgb, #061a12 var(--gk), #fff);
+  background: linear-gradient(145deg, #7af5b8 0%, color-mix(in srgb, #69f0ae var(--gk), var(--gb)) 45%, #4dd89a 100%);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.65) var(--gk), rgb(37 99 235 / 0.65));
+  box-shadow: 0 6px 20px color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 
 .hero-cta--discover:hover:not(:disabled) {
@@ -590,16 +590,16 @@ watch(showFeaturedRadar, (featured) => {
 }
 
 .hero-cta--suggest {
-  color: rgba(255, 255, 255, 0.92);
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.22);
+  color: rgb(var(--ink) / calc(0.92 + var(--ia)));
+  background: rgb(var(--ink) / 0.04);
+  border-color: rgb(var(--ink) / 0.22);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
 }
 
 .hero-cta--suggest:hover:not(:disabled) {
   transform: translateY(-3px);
-  border-color: rgba(105, 240, 174, 0.45);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
 }
 
 .scroll-hint {
@@ -614,13 +614,13 @@ watch(showFeaturedRadar, (featured) => {
   gap: 0.15rem;
   border: none;
   background: transparent;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
   cursor: pointer;
   padding: 0.5rem;
 }
 
 .scroll-hint:hover {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .scroll-hint-text {

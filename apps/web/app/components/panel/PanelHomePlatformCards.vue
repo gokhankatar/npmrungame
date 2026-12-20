@@ -1798,7 +1798,7 @@ onBeforeUnmount(() => {
               <span><v-icon icon="mdi-trophy-outline" size="14" />{{ tx("panel.psn.libTrophies") }}</span>
               <strong>{{ psnTrophyTotal }}</strong>
             </li>
-            <li>
+            <li v-if="psnTrophies.platinum">
               <span><v-icon icon="mdi-trophy-award" size="14" />{{ tx("panel.psn.libPlat") }}</span>
               <strong>{{ psnTrophies.platinum }}</strong>
             </li>
@@ -2561,8 +2561,8 @@ onBeforeUnmount(() => {
 .phpc-card {
   overflow: hidden;
   isolation: isolate;
-  --bg-a: 105 240 174;
-  --bg-b: 52 211 153;
+  --bg-a: var(--brand-105);
+  --bg-b: var(--brand-52);
 }
 
 .phpc-card--steam {
@@ -2605,16 +2605,16 @@ onBeforeUnmount(() => {
       rgb(var(--bg-a) / 0.2),
       transparent 60%
     ),
-    /* sol alt ikincil renk */
+    
     radial-gradient(
       80% 90% at 0% 100%,
       rgb(var(--bg-b) / 0.38),
       transparent 62%
     ),
-    /* ince diyagonal çizgiler */
+    
     repeating-linear-gradient(
       135deg,
-      rgb(255 255 255 / 0.028) 0 1px,
+      rgb(var(--ink) / 0.028) 0 1px,
       transparent 1px 13px
     );
 }
@@ -2662,6 +2662,20 @@ onBeforeUnmount(() => {
 
 .panel-shell[data-theme="light"] .phpc-card__bg .phpc-card__wm {
   opacity: 0.1;
+}
+
+/* Açık temada sade beyaz kart: marka rengi yalnızca köşedeki ışık ve logoda */
+.panel-shell[data-theme="light"] .phpc-card {
+  border-color: var(--panel-card-border);
+  background: var(--panel-card);
+}
+
+.panel-shell[data-theme="light"] .phpc-card__bg {
+  background: radial-gradient(60% 80% at 100% 0%, rgb(var(--bg-a) / 0.12), transparent 65%);
+}
+
+.panel-shell[data-theme="light"] .phpc-card .phpc-card__big {
+  color: var(--panel-text);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2785,19 +2799,19 @@ onBeforeUnmount(() => {
 
 .phpc-card__ico--psn {
   background: rgba(0, 112, 209, 0.18);
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
   border-color: rgba(94, 179, 255, 0.35);
 }
 
 .phpc-card__ico--xbox {
   background: rgba(16, 124, 16, 0.2);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   border-color: rgba(16, 124, 16, 0.4);
 }
 
 .phpc-card__ico--yt {
   background: rgba(255, 82, 82, 0.16);
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
   border-color: rgba(255, 82, 82, 0.3);
 }
 
@@ -2813,7 +2827,7 @@ onBeforeUnmount(() => {
   height: 2.5rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
   flex-shrink: 0;
 }
 
@@ -2828,22 +2842,22 @@ onBeforeUnmount(() => {
 
 .phpc-card__av--fb {
   background: rgba(255, 82, 82, 0.18);
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .phpc-card__av--steam-fb {
   background: rgba(102, 192, 244, 0.18);
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .phpc-card__av--psn-fb {
   background: rgba(94, 179, 255, 0.18);
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
 }
 
 .phpc-card__av--xbox-fb {
   background: rgba(16, 124, 16, 0.2);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .phpc-card__big {
@@ -2868,15 +2882,15 @@ onBeforeUnmount(() => {
 }
 
 .phpc-card__big--psn {
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
 }
 
 .phpc-card__big--xbox {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .phpc-card__big--yt {
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .phpc-card__persona {
@@ -2900,7 +2914,7 @@ onBeforeUnmount(() => {
 
 .phpc-stats li {
   display: inline-flex;
-  align-items: baseline;
+  align-items: center;
   gap: 0.35rem;
   padding: 0.32rem 0.6rem;
   border-radius: 999px;
@@ -2914,6 +2928,7 @@ onBeforeUnmount(() => {
   gap: 0.28rem;
   font-size: 0.62rem;
   font-weight: 750;
+  line-height: 1;
   letter-spacing: 0.03em;
   text-transform: uppercase;
   color: var(--panel-muted, #94a3b8);
@@ -2921,6 +2936,7 @@ onBeforeUnmount(() => {
 
 .phpc-stats strong {
   font-size: 0.82rem;
+  line-height: 1;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
   color: var(--panel-text, #e8eef7);
@@ -2981,8 +2997,8 @@ onBeforeUnmount(() => {
   height: 1.35rem;
   border-radius: 0.3rem;
   object-fit: cover;
-  background: #1a2333;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, #1a2333 var(--dk), #fff);
+  border: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .phpc-yt-recent__list--wide .phpc-yt-recent__thumb {
@@ -3021,7 +3037,7 @@ onBeforeUnmount(() => {
   font-size: 0.72rem;
   font-weight: 800;
   font-variant-numeric: tabular-nums;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .phpc-chips {
@@ -3107,16 +3123,16 @@ onBeforeUnmount(() => {
   margin-top: 0.85rem;
   padding: 1.25rem 1.25rem 1.15rem;
   border-radius: 18px;
-  border: 1px solid color-mix(in srgb, #69f0ae 32%, transparent);
+  border: 1px solid color-mix(in srgb, color-mix(in srgb, #69f0ae var(--gk), var(--gb)) 32%, transparent);
   background:
     radial-gradient(
       90% 70% at 10% 0%,
-      rgba(105, 240, 174, 0.16),
+      color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16)),
       transparent 55%
     ),
     radial-gradient(
       70% 60% at 100% 20%,
-      rgba(52, 211, 153, 0.1),
+      color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1)),
       transparent 50%
     ),
     var(--panel-card, #0c1220);
@@ -3129,7 +3145,7 @@ onBeforeUnmount(() => {
   height: 70%;
   background: radial-gradient(
     closest-side,
-    rgba(105, 240, 174, 0.12),
+    color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12)),
     transparent 70%
   );
 }
@@ -3174,9 +3190,9 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   border-radius: 12px;
-  background: rgba(105, 240, 174, 0.14);
-  color: #69f0ae;
-  border: 1px solid rgba(105, 240, 174, 0.35);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
 }
 
 .phpc-total__big {
@@ -3188,7 +3204,7 @@ onBeforeUnmount(() => {
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .phpc-total__parts {
@@ -3230,15 +3246,15 @@ onBeforeUnmount(() => {
 }
 
 .phpc-total__part[data-plat="steam"] strong {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .phpc-total__part[data-plat="psn"] strong {
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
 }
 
 .phpc-total__part[data-plat="xbox"] strong {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 
 .phpc-total__hint {
@@ -3251,7 +3267,7 @@ onBeforeUnmount(() => {
 }
 
 .phpc-total__part[data-plat="epic"] strong {
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
 }
 
 /* Compact toplam (en üstte) */
@@ -3351,7 +3367,7 @@ onBeforeUnmount(() => {
 
 .phpc-card__ico--epic {
   background: rgba(38, 187, 255, 0.16);
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   border-color: rgba(127, 214, 255, 0.35);
 }
 
@@ -3360,11 +3376,11 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   background: rgba(38, 187, 255, 0.16);
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
 }
 
 .phpc-card__big--epic {
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
 }
 
 /* Nintendo */
@@ -3386,7 +3402,7 @@ onBeforeUnmount(() => {
 }
 .phpc-card__ico--nintendo {
   background: rgba(230, 0, 18, 0.16);
-  color: #ff6b7a;
+  color: color-mix(in oklab, #ff6b7a var(--ck), #ab243c);
   border-color: rgba(230, 0, 18, 0.4);
 }
 .phpc-card__av--nintendo-fb {
@@ -3394,10 +3410,10 @@ onBeforeUnmount(() => {
   align-items: center;
   justify-content: center;
   background: rgba(230, 0, 18, 0.16);
-  color: #ff6b7a;
+  color: color-mix(in oklab, #ff6b7a var(--ck), #ab243c);
 }
 .phpc-card__big--nintendo {
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -3415,7 +3431,7 @@ onBeforeUnmount(() => {
   letter-spacing: 0.06em;
   text-transform: uppercase;
   opacity: 0.7;
-  color: #ffb3bb;
+  color: color-mix(in oklab, #ffb3bb var(--ck), #914551);
 }
 .phpc-card__unit {
   font-size: 0.85rem;
@@ -3445,13 +3461,13 @@ onBeforeUnmount(() => {
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
 }
 .phpc-nintendo-chip__title {
   margin: 0;
   font-size: 0.78rem;
   font-weight: 800;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   line-height: 1.25;
   white-space: nowrap;
   overflow: hidden;
@@ -3479,8 +3495,8 @@ onBeforeUnmount(() => {
   height: 2.35rem;
   border-radius: 0.55rem;
   overflow: hidden;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  background: rgb(0 0 0 / 0.25);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: rgb(var(--shade) / calc(0.25 * var(--sh)));
   flex: none;
 }
 .phpc-nintendo-recent__item img {
@@ -3494,7 +3510,7 @@ onBeforeUnmount(() => {
   height: 100%;
   display: grid;
   place-items: center;
-  color: #ff6b7a;
+  color: color-mix(in oklab, #ff6b7a var(--ck), #ab243c);
 }
 
 .phpc-cmp {
@@ -3555,7 +3571,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   border-radius: 10px;
   background: rgba(167, 139, 250, 0.16);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   border: 1px solid rgba(167, 139, 250, 0.35);
 }
 
@@ -3593,37 +3609,37 @@ onBeforeUnmount(() => {
   letter-spacing: 0.03em;
   text-transform: uppercase;
   border: 1px solid rgba(148, 163, 184, 0.22);
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .phpc-cmp__leader[data-lead="steam"] {
   border-color: rgba(102, 192, 244, 0.45);
   background: rgba(102, 192, 244, 0.12);
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .phpc-cmp__leader[data-lead="psn"] {
   border-color: rgba(94, 179, 255, 0.45);
   background: rgba(0, 112, 209, 0.16);
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
 }
 
 .phpc-cmp__leader[data-lead="xbox"] {
   border-color: rgba(16, 185, 129, 0.5);
   background: rgba(16, 185, 129, 0.14);
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 
 .phpc-cmp__leader[data-lead="nintendo"] {
   border-color: rgba(230, 0, 18, 0.5);
   background: rgba(230, 0, 18, 0.14);
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
 }
 
 .phpc-cmp__leader[data-lead="tie"] {
   border-color: rgba(167, 139, 250, 0.4);
   background: rgba(167, 139, 250, 0.12);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 
 .phpc-cmp__sides {
@@ -3692,11 +3708,11 @@ onBeforeUnmount(() => {
 }
 
 .phpc-cmp__side.phpc-cmp__side--epic strong {
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 
 .phpc-cmp__side.phpc-cmp__side--nintendo strong {
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
 }
 
 .phpc-cmp__bar-epic {
@@ -3752,15 +3768,15 @@ onBeforeUnmount(() => {
 }
 
 .phpc-cmp__side--steam strong {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .phpc-cmp__side--psn strong {
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
 }
 
 .phpc-cmp__side--xbox strong {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 
 .phpc-cmp__bar {
@@ -3768,7 +3784,7 @@ onBeforeUnmount(() => {
   height: 0.78rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
 }
 
 .phpc-cmp__bar i {
@@ -3779,7 +3795,7 @@ onBeforeUnmount(() => {
 }
 
 .phpc-cmp__bar-steam {
-  background: linear-gradient(90deg, #1b2838, #66c0f4);
+  background: linear-gradient(90deg, color-mix(in srgb, #1b2838 var(--dk), #fff), #66c0f4);
 }
 
 .phpc-cmp__bar-psn {

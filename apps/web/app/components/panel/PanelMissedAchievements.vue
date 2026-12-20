@@ -692,11 +692,11 @@ onBeforeUnmount(() => {
 }
 
 .missed--psn .missed__progress {
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
 }
 
 .missed--psn .missed__cta:hover {
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
   border-color: color-mix(in srgb, #0070d1 45%, transparent);
 }
 
@@ -735,11 +735,11 @@ onBeforeUnmount(() => {
 }
 
 .missed__live-ico {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 
 .missed--psn .missed__live-ico {
-  color: #5eb3ff;
+  color: color-mix(in oklab, #5eb3ff var(--ck), #0664a5);
 }
 
 .missed__title {
@@ -814,7 +814,7 @@ onBeforeUnmount(() => {
   padding: 0.65rem 0.7rem;
   border-radius: 0.85rem;
   border: 1px solid var(--panel-card-border, rgb(255 255 255 / 0.08));
-  background: rgb(0 0 0 / 0.22);
+  background: rgb(var(--shade) / calc(0.22 * var(--sh)));
 }
 
 .missed__icon {
@@ -831,7 +831,7 @@ onBeforeUnmount(() => {
 .missed__icon--fb {
   display: grid;
   place-items: center;
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
   color: var(--panel-muted, #94a3b8);
 }
 
@@ -869,7 +869,7 @@ onBeforeUnmount(() => {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
   background: color-mix(in srgb, #ff0033 10%, transparent);
-  color: #ff8a9b;
+  color: color-mix(in oklab, #ff8a9b var(--ck), #a82848);
   font-size: 0.7rem;
   font-weight: 750;
   text-decoration: none;
@@ -877,7 +877,7 @@ onBeforeUnmount(() => {
 }
 
 .missed__yt:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
 }

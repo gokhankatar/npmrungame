@@ -13,8 +13,8 @@
     border-color 0.35s ease;
   background: linear-gradient(
     180deg,
-    rgba(0, 0, 0, 0.72) 0%,
-    rgba(0, 0, 0, 0.35) 55%,
+    color-mix(in srgb, rgba(0, 0, 0, 0.72) var(--dk), rgb(255 255 255 / 0.95)) 0%,
+    color-mix(in srgb, rgba(0, 0, 0, 0.35) var(--dk), rgb(255 255 255 / 0.8)) 55%,
     transparent 100%
   );
   border-bottom: 1px solid transparent;
@@ -25,8 +25,8 @@
   background: rgba(0, 0, 0, 0.82);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border-bottom-color: rgba(255, 255, 255, 0.06);
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  border-bottom-color: rgb(var(--ink) / 0.06);
+  box-shadow: 0 10px 40px rgb(0 0 0 / calc(0.5 * var(--sh)));
 }
 
 .navbar-inner {
@@ -35,13 +35,13 @@
   margin-inline: auto;
   padding: 0.5rem 0.75rem 0.5rem 0.9rem;
   border-radius: 20px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(12, 12, 16, 0.65);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgba(12, 12, 16, 0.65) var(--dk), rgb(255 255 255 / 0.65));
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.06) inset,
-    0 12px 40px rgba(0, 0, 0, 0.35);
+    0 1px 0 rgb(var(--ink) / 0.06) inset,
+    0 12px 40px rgb(0 0 0 / calc(0.35 * var(--sh)));
   transition:
     border-color 0.35s ease,
     background 0.35s ease,
@@ -49,11 +49,11 @@
 }
 
 .navbar--scrolled .navbar-inner {
-  background: rgba(8, 8, 12, 0.88);
-  border-color: rgba(255, 255, 255, 0.12);
+  background: color-mix(in srgb, rgba(8, 8, 12, 0.88) var(--dk), rgb(255 255 255 / 0.88));
+  border-color: rgb(var(--ink) / 0.12);
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.07) inset,
-    0 8px 32px rgba(0, 0, 0, 0.45);
+    0 1px 0 rgb(var(--ink) / 0.07) inset,
+    0 8px 32px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .navbar-brand {
@@ -80,9 +80,9 @@
   font-size: 0.58rem;
   font-weight: 700;
   letter-spacing: 0.08em;
-  color: rgba(105, 240, 174, 0.95);
-  background: rgba(105, 240, 174, 0.1);
-  border: 1px solid rgba(105, 240, 174, 0.28);
+  color: color-mix(in oklab, rgba(105, 240, 174, 0.95) var(--gk), color-mix(in srgb, var(--gt) 100%, transparent));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
 }
 
 .navbar-nav {
@@ -94,8 +94,8 @@
   margin-right: 0;
   padding: 0.28rem;
   border-radius: 16px;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.06);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -112,7 +112,7 @@
   border-radius: 12px;
   border: 1px solid transparent;
   background: transparent;
-  color: rgba(255, 255, 255, 0.68);
+  color: rgb(var(--ink) / calc(0.68 + var(--ia)));
   transition:
     background 0.22s ease,
     border-color 0.22s ease,
@@ -137,8 +137,8 @@
   width: 1.85rem;
   height: 1.85rem;
   border-radius: 10px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.05);
+  border: 1px solid rgb(var(--ink) / 0.06);
   transition:
     background 0.22s ease,
     border-color 0.22s ease,
@@ -152,25 +152,25 @@
 
 /* Hover — ton bazlı */
 .navbar-item--tone-default:hover {
-  background: rgba(105, 240, 174, 0.08);
-  border-color: rgba(105, 240, 174, 0.2);
-  color: rgba(255, 255, 255, 0.95);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.2) var(--gk), rgb(37 99 235 / 0.2));
+  color: rgb(var(--ink) / calc(0.95 + var(--ia)));
 }
 
 .navbar-item--tone-default:hover .navbar-item-icon-wrap {
-  background: rgba(105, 240, 174, 0.15);
-  border-color: rgba(105, 240, 174, 0.3);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
   transform: scale(1.05);
 }
 
 .navbar-item--tone-default:hover .navbar-item-icon {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .navbar-item--tone-recommend:hover {
   background: rgba(179, 136, 255, 0.1);
   border-color: rgba(179, 136, 255, 0.25);
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .navbar-item--tone-recommend:hover .navbar-item-icon-wrap {
@@ -179,13 +179,13 @@
 }
 
 .navbar-item--tone-recommend:hover .navbar-item-icon {
-  color: #ce93d8;
+  color: color-mix(in oklab, #ce93d8 var(--ck), #82428d);
 }
 
 .navbar-item--tone-radar:hover {
   background: rgba(255, 183, 77, 0.1);
   border-color: rgba(255, 183, 77, 0.28);
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .navbar-item--tone-radar:hover .navbar-item-icon-wrap {
@@ -194,30 +194,30 @@
 }
 
 .navbar-item--tone-radar:hover .navbar-item-icon {
-  color: #ffb74d;
+  color: color-mix(in oklab, #ffb74d var(--ck), #835605);
 }
 
 /* Aktif — dolu neon yerine cam vurgu */
 .navbar-item--active {
-  background: rgba(105, 240, 174, 0.12) !important;
-  border-color: rgba(105, 240, 174, 0.38) !important;
-  color: #c8f7d8 !important;
-  box-shadow: 0 0 0 1px rgba(105, 240, 174, 0.12);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12)) !important;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.38) var(--gk), rgb(37 99 235 / 0.38)) !important;
+  color: color-mix(in oklab, #c8f7d8 var(--ck), #247148) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .navbar-item--active .navbar-item-icon-wrap {
-  background: rgba(105, 240, 174, 0.22) !important;
-  border-color: rgba(105, 240, 174, 0.45) !important;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22)) !important;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45)) !important;
 }
 
 .navbar-item--active .navbar-item-icon {
-  color: #69f0ae !important;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt)) !important;
 }
 
 .navbar-item--active-recommend {
   background: rgba(126, 87, 194, 0.18) !important;
   border-color: rgba(179, 136, 255, 0.4) !important;
-  color: #e1bee7 !important;
+  color: color-mix(in oklab, #e1bee7 var(--ck), #7a4c82) !important;
   box-shadow: 0 0 0 1px rgba(179, 136, 255, 0.12);
 }
 
@@ -227,13 +227,13 @@
 }
 
 .navbar-item--active-recommend .navbar-item-icon {
-  color: #ce93d8 !important;
+  color: color-mix(in oklab, #ce93d8 var(--ck), #82428d) !important;
 }
 
 .navbar-item--active-radar {
   background: rgba(255, 183, 77, 0.14) !important;
   border-color: rgba(255, 183, 77, 0.42) !important;
-  color: #ffe0b2 !important;
+  color: color-mix(in oklab, #ffe0b2 var(--ck), #7f5806) !important;
   box-shadow: 0 0 0 1px rgba(255, 183, 77, 0.1);
 }
 
@@ -243,15 +243,15 @@
 }
 
 .navbar-item--active-radar .navbar-item-icon {
-  color: #ffb74d !important;
+  color: color-mix(in oklab, #ffb74d var(--ck), #835605) !important;
 }
 
 .navbar-menu-btn {
   pointer-events: auto;
   flex-shrink: 0;
-  border-color: rgba(255, 255, 255, 0.18) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
-  color: rgba(255, 255, 255, 0.92) !important;
+  border-color: rgb(var(--ink) / 0.18) !important;
+  background: rgb(var(--ink) / 0.05) !important;
+  color: rgb(var(--ink) / calc(0.92 + var(--ia))) !important;
   min-width: 44px;
 }
 
@@ -262,14 +262,14 @@
   z-index: 9999999;
   display: flex;
   flex-direction: column;
-  background: linear-gradient(165deg, rgba(8, 10, 14, 0.97) 0%, rgba(4, 8, 6, 0.98) 100%);
+  background: linear-gradient(165deg, color-mix(in srgb, rgba(8, 10, 14, 0.97) var(--dk), rgb(255 255 255 / 0.97)) 0%, color-mix(in srgb, rgba(4, 8, 6, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 100%);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
 }
 
 .responsive-bar-header {
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--shade) / calc(0.25 * var(--sh)));
 }
 
 .responsive-bar-nav {
@@ -282,9 +282,9 @@
   width: 100%;
   padding: 0.75rem 1rem;
   border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgb(var(--ink) / 0.06);
+  background: rgb(var(--ink) / 0.03);
+  color: rgb(var(--ink) / calc(0.78 + var(--ia)));
   transition:
     background 0.2s ease,
     border-color 0.2s ease,
@@ -293,28 +293,28 @@
 }
 
 .responsive-nav-item:hover {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(255, 255, 255, 0.12);
-  color: #fff;
+  background: rgb(var(--ink) / 0.08);
+  border-color: rgb(var(--ink) / 0.12);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   transform: translateX(4px);
 }
 
 .responsive-nav-item--active {
-  background: rgba(105, 240, 174, 0.12);
-  border-color: rgba(105, 240, 174, 0.35);
-  color: #a5f5c0;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #a5f5c0 var(--ck), #0a7341);
 }
 
 .responsive-nav-item--active-recommend {
   background: rgba(126, 87, 194, 0.18);
   border-color: rgba(179, 136, 255, 0.35);
-  color: #e1bee7;
+  color: color-mix(in oklab, #e1bee7 var(--ck), #7a4c82);
 }
 
 .responsive-nav-item--active-radar {
   background: rgba(255, 183, 77, 0.14);
   border-color: rgba(255, 183, 77, 0.38);
-  color: #ffe0b2;
+  color: color-mix(in oklab, #ffe0b2 var(--ck), #7f5806);
 }
 
 .responsive-nav-item--active .responsive-nav-label,
@@ -332,7 +332,7 @@
 
 .close-icon-in-responsive-bar {
   z-index: 999;
-  color: rgba(255, 255, 255, 0.7) !important;
+  color: rgb(var(--ink) / calc(0.7 + var(--ia))) !important;
 }
 
 .logo-in-responsive-bar {
@@ -350,7 +350,7 @@
   left: 0;
   width: 100%;
   padding-inline: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
   padding-top: 1rem;
   background: linear-gradient(0deg, rgba(0, 0, 0, 0.55) 0%, transparent 100%);
 }
@@ -363,15 +363,15 @@
 
 .menu-toggle-btn:hover {
   transform: scale(1.04);
-  border-color: rgba(105, 240, 174, 0.45) !important;
-  background: rgba(105, 240, 174, 0.1) !important;
-  box-shadow: 0 4px 16px rgba(105, 240, 174, 0.15);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45)) !important;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1)) !important;
+  box-shadow: 0 4px 16px color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15));
 }
 
 .menu-toggle-btn-open {
   transform: rotate(90deg);
-  background: rgba(105, 240, 174, 0.12) !important;
-  border-color: rgba(105, 240, 174, 0.4) !important;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12)) !important;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4)) !important;
 }
 
 .slide-down-enter-active {

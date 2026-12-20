@@ -108,8 +108,8 @@ const { tx } = useAppLocale();
   z-index: 0;
   opacity: 0.22;
   background-image:
-    linear-gradient(rgb(255 255 255 / 0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgb(255 255 255 / 0.04) 1px, transparent 1px);
+    linear-gradient(rgb(var(--ink) / 0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(var(--ink) / 0.04) 1px, transparent 1px);
   background-size: 28px 28px;
   mask-image: radial-gradient(ellipse at center, #000 20%, transparent 75%);
   pointer-events: none;
@@ -127,7 +127,7 @@ const { tx } = useAppLocale();
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #ffb4a8;
+  color: color-mix(in oklab, #ffb4a8 var(--ck), #92473d);
   background: rgba(255, 60, 40, 0.12);
   border: 1px solid rgba(255, 60, 40, 0.35);
 }
@@ -165,14 +165,14 @@ const { tx } = useAppLocale();
     90deg,
     #00c3e3 0%,
     #00c3e3 22%,
-    #1b1f2a 22%,
-    #1b1f2a 78%,
+    color-mix(in srgb, #1b1f2a var(--dk), #fff) 22%,
+    color-mix(in srgb, #1b1f2a var(--dk), #fff) 78%,
     #ff3c28 78%,
     #ff3c28 100%
   );
-  border: 1px solid rgb(255 255 255 / 0.16);
+  border: 1px solid rgb(var(--ink) / 0.16);
   box-shadow:
-    0 14px 30px rgb(0 0 0 / 0.35),
+    0 14px 30px rgb(0 0 0 / calc(0.35 * var(--sh))),
     0 0 28px rgba(0, 195, 227, 0.25),
     0 0 28px rgba(255, 60, 40, 0.2);
   animation: pwip-float 3.2s ease-in-out infinite;
@@ -187,21 +187,21 @@ const { tx } = useAppLocale();
 .pwip-gear--big {
   left: 2px;
   top: 4px;
-  color: #00c3e3;
+  color: color-mix(in oklab, #00c3e3 var(--ck), #0f6c7e);
   animation: pwip-spin 7s linear infinite;
 }
 
 .pwip-gear--mid {
   right: 6px;
   top: 0;
-  color: #ff5a48;
+  color: color-mix(in oklab, #ff5a48 var(--ck), #ac281d);
   animation: pwip-spin 5s linear infinite reverse;
 }
 
 .pwip-gear--small {
   right: 28px;
   bottom: 2px;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   animation: pwip-spin 3.4s linear infinite;
 }
 
@@ -262,7 +262,7 @@ const { tx } = useAppLocale();
   margin: 1.35rem auto 0;
   overflow: hidden;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
 }
 
 .pwip-bar__fill {

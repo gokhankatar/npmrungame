@@ -205,7 +205,7 @@ function onSecondary() {
 .feat-fit { position: relative; display: grid; place-items: center; width: 9rem; height: 9rem; margin: 0 auto 0.75rem; }
 .feat-fit > * { grid-area: 1 / 1; }
 .feat-fit svg { width: 100%; transform: rotate(-90deg); }
-.feat-fit circle { fill: none; stroke: rgb(148 163 184 / 0.2); stroke-width: 8; }
+.feat-fit circle { fill: none; stroke: color-mix(in oklab, rgb(148 163 184 / 0.2) var(--tk), rgb(11 18 32 / 0.4)); stroke-width: 8; }
 .feat-fit .fill { stroke: var(--feat-accent); stroke-linecap: round; stroke-dasharray: 100; stroke-dashoffset: 9; filter: drop-shadow(0 0 6px var(--feat-accent)); animation: feat-fit-fill 1.6s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .feat-fit img { animation: feat-fit-float 3.4s ease-in-out infinite; }
 .feat-fit .spark { position: absolute; top: 0.4rem; right: 0.2rem; animation-delay: -1.4s; }
@@ -225,7 +225,7 @@ function onSecondary() {
   position: absolute;
   inset: 0;
   border: 0;
-  background: rgb(4 8 16 / 0.72);
+  background: color-mix(in srgb, rgb(4 8 16 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
   backdrop-filter: blur(4px);
   cursor: pointer;
 }
@@ -243,8 +243,8 @@ function onSecondary() {
       color-mix(in srgb, var(--feat-accent, #107c10) 18%, transparent),
       transparent 48%
     ),
-    #0c1220;
-  box-shadow: 0 18px 48px rgb(0 0 0 / 0.45);
+    color-mix(in srgb, #0c1220 var(--dk), #fff);
+  box-shadow: 0 18px 48px rgb(0 0 0 / calc(0.45 * var(--sh)));
   font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
   text-align: center;
   animation: feat-in 0.28s ease-out;
@@ -271,8 +271,8 @@ function onSecondary() {
   height: 2rem;
   border: 0;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.06);
-  color: #94a3b8;
+  background: rgb(var(--ink) / 0.06);
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   cursor: pointer;
 }
 
@@ -283,7 +283,7 @@ function onSecondary() {
   height: 3.25rem;
   margin: 0.15rem auto 0.85rem;
   border-radius: 0.95rem;
-  color: #c8f7c8;
+  color: color-mix(in oklab, #c8f7c8 var(--ck), #386f3b);
   background: color-mix(in srgb, var(--feat-accent, #107c10) 22%, transparent);
   border: 1px solid color-mix(in srgb, var(--feat-accent, #107c10) 40%, transparent);
 }
@@ -294,21 +294,21 @@ function onSecondary() {
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: color-mix(in srgb, var(--feat-accent, #107c10) 75%, #e8eef7);
+  color: color-mix(in srgb, var(--feat-accent, #107c10) 75%, color-mix(in oklab, #e8eef7 var(--tn), #0f172a));
 }
 
 .feat-ann__title {
   margin: 0;
   font-size: 1.2rem;
   font-weight: 800;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   line-height: 1.25;
 }
 
 .feat-ann__body {
   margin: 0.55rem 0 0;
   white-space: pre-line;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.9rem;
   line-height: 1.45;
 }
@@ -343,7 +343,7 @@ function onSecondary() {
 .feat-ann__btn--ghost {
   background: transparent;
   border-color: color-mix(in srgb, var(--feat-accent, #107c10) 40%, transparent);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .feat-ann__card--hero {
@@ -448,9 +448,9 @@ function onSecondary() {
   gap: 0.65rem;
   padding: 0.55rem 0.7rem;
   border-radius: 0.8rem;
-  background: rgb(255 255 255 / 0.04);
-  border: 1px solid rgb(255 255 255 / 0.06);
-  color: #cbd5e1;
+  background: rgb(var(--ink) / 0.04);
+  border: 1px solid rgb(var(--ink) / 0.06);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
   font-size: 0.84rem;
   line-height: 1.35;
   opacity: 0;
@@ -476,7 +476,7 @@ function onSecondary() {
 .feat-ann__auto-track {
   height: 4px;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 .feat-ann__auto-fill {
@@ -501,7 +501,7 @@ function onSecondary() {
   align-items: center;
   gap: 0.25rem;
   margin-top: 0.4rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.7rem;
   font-weight: 600;
 }
@@ -517,7 +517,7 @@ function onSecondary() {
 
 .feat-ann__btn--text {
   background: transparent;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-weight: 650;
 }
 </style>

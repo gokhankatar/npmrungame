@@ -1,7 +1,7 @@
 /* Oynayacağım — cyan accent overrides (shared layout: completed_games.css) */
 
 .to-play-page {
-  --page-accent: #4fc3f7;
+  --page-accent: color-mix(in oklab, #4fc3f7 var(--ck), #0b698d);
   --page-accent-soft: rgba(79, 195, 247, 0.15);
   --page-accent-border: rgba(79, 195, 247, 0.35);
 }
@@ -31,7 +31,7 @@
 }
 
 .to-play-page .completed-hero-title {
-  background: linear-gradient(120deg, #ffffff 0%, #4fc3f7 55%, #81d4fa 100%);
+  background: linear-gradient(120deg, color-mix(in oklab, #ffffff var(--tn), #0f172a) 0%, color-mix(in oklab, #4fc3f7 var(--ck), #0b698d) 55%, color-mix(in oklab, #81d4fa var(--ck), #016a8c) 100%);
   -webkit-background-clip: text;
   background-clip: text;
 }
@@ -42,7 +42,7 @@
 
 .to-play-page .stat-card:hover {
   border-color: var(--page-accent-border) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 24px rgba(79, 195, 247, 0.1);
+  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.45 * var(--sh))), 0 0 24px rgba(79, 195, 247, 0.1);
 }
 
 .to-play-page .stat-card-value,
@@ -68,7 +68,7 @@
 .to-play-page .search-box--focused,
 .to-play-page .search-box--active {
   border-color: rgba(79, 195, 247, 0.55);
-  box-shadow: 0 0 0 3px rgba(79, 195, 247, 0.12), 0 4px 20px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 0 0 3px rgba(79, 195, 247, 0.12), 0 4px 20px rgb(0 0 0 / calc(0.3 * var(--sh)));
 }
 
 .to-play-page .search-box-icon,

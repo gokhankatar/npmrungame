@@ -410,7 +410,7 @@ watch(locale, () => {
             <div class="psn-trophy__meta">
               <span
                 class="psn-trophy__medal"
-                :style="{ color: typeColor(t.trophyType) }"
+                :style="{ color: `color-mix(in oklab, ${typeColor(t.trophyType)} var(--tk), #0b1220)` }"
               >
                 <v-icon icon="mdi-trophy" size="14" />
                 {{ typeLabel(t.trophyType) }}
@@ -488,7 +488,7 @@ watch(locale, () => {
   align-items: center;
   gap: 0.15rem;
   margin-bottom: 0.75rem;
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   font-size: 0.85rem;
   font-weight: 700;
   text-decoration: none;
@@ -509,7 +509,7 @@ watch(locale, () => {
   border-radius: 999px;
   border: 1px solid rgba(126, 200, 255, 0.28);
   background: rgba(0, 112, 209, 0.12);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
   font-size: 0.74rem;
   font-weight: 750;
 }
@@ -527,11 +527,11 @@ watch(locale, () => {
   margin-bottom: 0.3rem;
   font-size: 0.78rem;
   font-weight: 750;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .psn-game__ach-row strong {
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   font-weight: 900;
 }
 
@@ -539,7 +539,7 @@ watch(locale, () => {
   height: 0.5rem;
   overflow: hidden;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ink) / 0.1);
 }
 
 .psn-game__ach-bar > span {
@@ -564,8 +564,8 @@ watch(locale, () => {
   min-height: 1.85rem;
   padding: 0.28rem 0.7rem 0.28rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 22, 0.55);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   color: inherit;
   font: inherit;
   font-size: 0.74rem;
@@ -595,26 +595,26 @@ watch(locale, () => {
 }
 
 .psn-tchip--pt {
-  color: #e8e8e8;
+  color: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
   border-color: rgba(232, 232, 232, 0.28);
 }
 .psn-tchip--g {
-  color: #ffd700;
+  color: color-mix(in oklab, #ffd700 var(--ck), #725f02);
   border-color: rgba(255, 215, 0, 0.3);
   background: rgba(255, 215, 0, 0.08);
 }
 .psn-tchip--s {
-  color: #c0c0c0;
+  color: color-mix(in oklab, #c0c0c0 var(--tk), #0b1220);
   border-color: rgba(192, 192, 192, 0.28);
 }
 .psn-tchip--b {
-  color: #cd7f32;
+  color: color-mix(in oklab, #cd7f32 var(--ck), #8c4f05);
   border-color: rgba(205, 127, 50, 0.32);
   background: rgba(205, 127, 50, 0.08);
 }
 
 .psn-tchip.on {
-  box-shadow: 0 0 0 2px rgba(105, 240, 174, 0.35);
+  box-shadow: 0 0 0 2px color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   transform: translateY(-1px);
 }
 
@@ -636,7 +636,7 @@ watch(locale, () => {
 }
 
 .psn-game__err {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   font-weight: 650;
 }
 
@@ -665,8 +665,8 @@ watch(locale, () => {
   padding: 0.35rem 0.75rem 0.35rem 0.65rem;
   border-radius: 999px;
   border: 1px solid rgba(126, 200, 255, 0.28);
-  background: rgba(8, 12, 22, 0.65);
-  color: #9fd4ff;
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.65) var(--dk), rgb(255 255 255 / 0.65));
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
 }
 
 .psn-game__search input {
@@ -675,14 +675,14 @@ watch(locale, () => {
   border: 0;
   outline: 0;
   background: transparent;
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
 }
 
 .psn-game__search input::placeholder {
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .psn-game__filters button {
@@ -692,8 +692,8 @@ watch(locale, () => {
   border: 1px solid rgba(148, 163, 184, 0.28);
   border-radius: 999px;
   padding: 0.4rem 0.85rem;
-  background: rgba(15, 23, 42, 0.45);
-  color: #94a3b8;
+  background: color-mix(in srgb, rgba(15, 23, 42, 0.45) var(--dk), rgb(255 255 255 / 0.45));
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font: inherit;
   font-size: 0.78rem;
   font-weight: 750;
@@ -749,9 +749,9 @@ watch(locale, () => {
   background:
     linear-gradient(
       105deg,
-      rgba(16, 24, 36, 0.98) 0%,
-      rgba(12, 18, 28, 0.95) 55%,
-      color-mix(in srgb, var(--medal) 10%, #0b1018) 100%
+      color-mix(in srgb, rgba(16, 24, 36, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 0%,
+      color-mix(in srgb, rgba(12, 18, 28, 0.95) var(--dk), rgb(255 255 255 / 0.95)) 55%,
+      color-mix(in srgb, var(--medal) 10%, color-mix(in srgb, #0b1018 var(--dk), #fff)) 100%
     );
   opacity: 0.78;
   transition:
@@ -773,8 +773,8 @@ watch(locale, () => {
   --medal-soft: rgba(255, 215, 0, 0.28);
 }
 .psn-trophy--platinum {
-  --medal: #e8e8e8;
-  --medal-soft: rgba(232, 232, 232, 0.24);
+  --medal: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
+  --medal-soft: rgb(var(--ink) / 0.24);
 }
 
 .psn-trophy--earned {
@@ -816,7 +816,7 @@ watch(locale, () => {
   object-fit: contain;
   background: #000;
   display: block;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: 0 0 0 1px rgb(var(--ink) / 0.08);
 }
 
 .psn-trophy__ph {
@@ -830,9 +830,9 @@ watch(locale, () => {
   transform: translateX(-50%);
   padding: 0.1rem 0.35rem;
   border-radius: 999px;
-  background: rgba(8, 12, 20, 0.92);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid rgba(126, 200, 255, 0.35);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
   font-size: 0.62rem;
   font-weight: 850;
   letter-spacing: -0.02em;
@@ -856,7 +856,7 @@ watch(locale, () => {
   font-weight: 850;
   line-height: 1.25;
   letter-spacing: -0.02em;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
 }
 
 .psn-trophy__meta {
@@ -879,7 +879,7 @@ watch(locale, () => {
   flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.72rem;
   font-weight: 700;
   line-height: 1.3;
@@ -890,7 +890,7 @@ watch(locale, () => {
   align-items: center;
   gap: 0.28rem;
   margin-top: 0.4rem;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.72rem;
   font-weight: 750;
   line-height: 1.2;
@@ -905,7 +905,7 @@ watch(locale, () => {
   border-radius: 999px;
   border: 1px solid color-mix(in srgb, #ff0033 35%, transparent);
   background: color-mix(in srgb, #ff0033 10%, transparent);
-  color: #ff8a9b;
+  color: color-mix(in oklab, #ff8a9b var(--ck), #a82848);
   font-size: 0.7rem;
   font-weight: 750;
   text-decoration: none;
@@ -913,7 +913,7 @@ watch(locale, () => {
 }
 
 .psn-trophy__yt:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   border-color: color-mix(in srgb, #ff0033 55%, transparent);
   background: color-mix(in srgb, #ff0033 18%, transparent);
 }
@@ -937,8 +937,8 @@ watch(locale, () => {
     ),
     linear-gradient(
       180deg,
-      color-mix(in srgb, var(--medal) 14%, #0c121a) 0%,
-      rgba(8, 12, 18, 0.55) 100%
+      color-mix(in srgb, var(--medal) 14%, color-mix(in srgb, #0c121a var(--dk), #fff)) 0%,
+      color-mix(in srgb, rgba(8, 12, 18, 0.55) var(--dk), rgb(255 255 255 / 0.55)) 100%
     );
   min-width: 0;
 }
@@ -954,7 +954,7 @@ watch(locale, () => {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--medal);
+  color: color-mix(in oklab, var(--medal) var(--tk), #0b1220);
   font-weight: 900;
   letter-spacing: -0.02em;
 }
@@ -966,7 +966,7 @@ watch(locale, () => {
 
 .psn-trophy__side-desc {
   margin: 0;
-  color: #e2e8f0;
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
   font-size: 0.8rem;
   font-weight: 650;
   line-height: 1.4;

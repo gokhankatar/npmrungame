@@ -1,6 +1,6 @@
 * {
   scrollbar-width: thin;
-  scrollbar-color: #979b9e #121212;
+  scrollbar-color: rgb(var(--ink) / 0.28) transparent;
   scroll-behavior: smooth;
 }
 
@@ -12,24 +12,131 @@ html,
 body {
   background-color: var(--app-bg, #070b14);
 }
+/*
+  Tek kaynak: panel renkleri + koyuya göre yazılmış renkleri açık temaya çeviren katsayılar.
+  --tk / --tn  renkli ve nötr yazılar (color-mix yüzdesi: koyuda rengin kendisi, açıkta koyulaşır)
+  --gk         marka rengi: koyuda yeşil, açıkta mavi (--brand-* üçlüleri de öyle)
+  --gt, --gb   o mavinin yazı ve dolgu tonu; --ck diğer renkli yazılar; --shade gölgeli dolgu
+  --dk         koyu zeminler (açıkta beyaz kart olur)
+  --ink, --ia  yarı saydam çizgi / dolgu ve yazı; --sh gölge gücü
+  .k-dark      görsel üstündeki kartlar: açık temada da koyu kalır
+*/
 html:not(.dark) {
-  --app-bg: #b9c1cf;
+  --app-bg: #f5f7fa;
+  --gk: 0%;
+  --gt: #1d4ed8;
+  --gb: #2563eb;
+  --ck: 0%;
+  --shade: 15 23 42;
+  --brand-52: 37 99 235;
+  --brand-16: 37 99 235;
+  --brand-105: 37 99 235;
+  --tk: 46%;
+  --tn: 14%;
+  --dk: 0%;
+  --ink: 15 23 42;
+  --ia: 0.2;
+  --sh: 0.2;
+  --panel-bg: #f5f7fa;
+  --panel-side: #ffffff;
+  --panel-border: rgb(15 23 42 / 0.08);
+  --panel-text: #0f172a;
+  --panel-muted: #526077;
+  --panel-accent: #2563eb;
+  --panel-accent-ink: #ffffff;
+  --panel-card: #ffffff;
+  --panel-card-border: rgb(15 23 42 / 0.1);
+  --panel-card-shadow: 0 1px 2px rgb(15 23 42 / 0.04), 0 6px 20px rgb(15 23 42 / 0.04);
+  --panel-soft: #f1f4f8;
+  --panel-title-grad: linear-gradient(120deg, #0f172a 0%, #1e40af 55%, #2563eb 100%);
+  --panel-icon-bg: rgb(37 99 235 / 0.08);
+  --panel-icon-border: rgb(37 99 235 / 0.2);
+}
+html.dark,
+html:not(.dark) .k-dark {
+  --gk: 100%;
+  --gt: #93c5fd;
+  --gb: #2563eb;
+  --ck: 100%;
+  --shade: 0 0 0;
+  --brand-52: 52 211 153;
+  --brand-16: 16 185 129;
+  --brand-105: 105 240 174;
+  --tk: 100%;
+  --tn: 100%;
+  --dk: 100%;
+  --ink: 255 255 255;
+  --ia: 0;
+  --sh: 1;
+  --panel-bg: #070b14;
+  --panel-side: #0c1220;
+  --panel-border: rgb(255 255 255 / 0.08);
+  --panel-text: #e8eef7;
+  --panel-muted: #94a3b8;
+  --panel-accent: #69f0ae;
+  --panel-accent-ink: #07140f;
+  --panel-card: #0c1220;
+  --panel-card-border: rgb(255 255 255 / 0.1);
+  --panel-card-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
+  --panel-soft: rgb(0 0 0 / 0.22);
+  --panel-title-grad: linear-gradient(120deg, #ffffff 0%, #69f0ae 52%, #b9f6ca 100%);
+  --panel-icon-bg: rgb(105 240 174 / 0.1);
+  --panel-icon-border: rgb(105 240 174 / 0.28);
 }
 html.dark {
   --app-bg: #070b14;
+}
+html:not(.dark) .k-dark {
+  --gk: 0%;
+  --brand-52: 96 165 250;
+  --brand-16: 59 130 246;
+  --brand-105: 96 165 250;
+  --panel-accent: #60a5fa;
+  --panel-accent-ink: #0b1220;
+  --disc-ink: #e8eef7;
+  --disc-muted: #a5b0c0;
+  --disc-accent: #60a5fa;
+  --disc-accent-soft: #93c5fd;
+  --mp-accent: #60a5fa;
+  --mp-muted: #a3b1c2;
+  color: var(--panel-text);
+  color-scheme: dark;
+}
+/* Açık temada sayfa arkasındaki günlük görsel: yalnızca çok hafif bir doku */
+html:not(.dark) :is(.land__bg-img, .about__bg-img, .mp__bg-img, .guide__bg-img, .guides__bg-img, .legal__bg-img, .disc__bg-img, .akis__bg-img, .oprof__bg-img, .err__bg-img) {
+  opacity: 0.1;
+}
+/* Vuetify'ın koyu zemine göre seçilmiş hazır yazı renkleri */
+html:not(.dark) :is(.text-grey, .text-grey-lighten-1, .text-grey-lighten-2, .text-grey-darken-1, .text-blue-grey-lighten-1, .text-blue-grey-lighten-3):not(.k-dark *) {
+  color: #526077 !important;
+}
+html:not(.dark) .text-grey-lighten-3:not(.k-dark *) {
+  color: #334155 !important;
+}
+html:not(.dark) .text-green-accent-2:not(.k-dark *),
+html:not(.dark) :is(.v-icon, .v-progress-circular):is([style*="105, 240, 174"], [style*="69f0ae" i]):not(.k-dark *) {
+  color: #2563eb !important;
+  caret-color: #2563eb !important;
+}
+html:not(.dark) .v-btn[style*="255, 196, 72"]:not(.k-dark *) {
+  color: #b45309 !important;
+}
+html:not(.dark) .bg-green-accent-2:not(.k-dark *) {
+  background-color: #2563eb !important;
+  color: #fff !important;
 }
 .v-application,
 .v-application__wrap {
   background: var(--app-bg, #070b14) !important;
   background-color: var(--app-bg, #070b14) !important;
 }
-/* Vuetify RGB — beyaz surface yasak, Keşif ile aynı slate */
+/* Vuetify RGB — açık temada zemin açık gri, kartlar beyaz */
 html:not(.dark) .v-theme--light,
 html:not(.dark) .v-application {
-  --v-theme-background: 185, 193, 207 !important;
-  --v-theme-surface: 206, 213, 224 !important;
-  --v-theme-surface-bright: 206, 213, 224 !important;
-  --v-theme-surface-light: 194, 202, 214 !important;
+  --v-theme-background: 245, 247, 250 !important;
+  --v-theme-surface: 255, 255, 255 !important;
+  --v-theme-surface-bright: 255, 255, 255 !important;
+  --v-theme-surface-light: 241, 244, 248 !important;
   --v-theme-on-background: 15, 23, 42 !important;
   --v-theme-on-surface: 15, 23, 42 !important;
 }
@@ -83,7 +190,7 @@ html.dark .v-application {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 255, 255, 0.1);
+  background: rgb(var(--ink) / 0.1);
   border-radius: 3.5rem;
   cursor: pointer;
   transition: border-color 0.3s ease;
@@ -99,7 +206,7 @@ html.dark .v-application {
 }
 
 .subscribe-btn {
-  border: 1px solid rgba(255, 255, 255, 0.25);
+  border: 1px solid rgb(var(--ink) / 0.25);
   display: inline-flex;
   align-items: center;
   border-radius: 3.5rem;
@@ -126,9 +233,9 @@ html.dark .v-application {
   display: inline-block;
   font-weight: 500;
   background: linear-gradient(90deg,
-      rgba(200, 200, 200, 0.15) 25%,
-      rgba(255, 255, 255, 0.3) 50%,
-      rgba(200, 200, 200, 0.15) 75%);
+      color-mix(in oklab, rgba(200, 200, 200, 0.15) var(--tn), rgb(11 18 32 / 0.35)) 25%,
+      rgb(var(--ink) / calc(0.3 + var(--ia))) 50%,
+      color-mix(in oklab, rgba(200, 200, 200, 0.15) var(--tn), rgb(11 18 32 / 0.35)) 75%);
   background-size: 200% 100%;
   background-clip: text;
   -webkit-background-clip: text;
@@ -146,15 +253,15 @@ html.dark .v-application {
   transform: translateY(12px);
   opacity: 0;
   animation: gameCardFadeIn 0.5s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .game-card:hover {
   transform: translateY(-6px) scale(1.03);
   box-shadow:
-    0 16px 36px rgba(0, 0, 0, 0.55),
-    0 0 0 1px rgba(105, 240, 174, 0.35),
-    0 0 28px rgba(105, 240, 174, 0.18);
+    0 16px 36px rgb(0 0 0 / calc(0.55 * var(--sh))),
+    0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35)),
+    0 0 28px color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
 }
 
 .game-card::before {
@@ -255,7 +362,7 @@ html.dark .v-application {
 }
 
 .game-card:hover .game-card-info p {
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 8px rgb(0 0 0 / calc(0.8 * var(--sh)));
 }
 
 .game-card-info .v-chip {
@@ -266,7 +373,7 @@ html.dark .v-application {
 
 .game-card:hover .game-card-info .v-chip {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .game-card-overlay {
@@ -276,7 +383,7 @@ html.dark .v-application {
   right: 0;
   bottom: 0;
   background: radial-gradient(circle at 50% 20%,
-      rgba(105, 240, 174, 0.12) 0%,
+      color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12)) 0%,
       transparent 55%);
   opacity: 0;
   transition: opacity 0.35s ease;
@@ -291,25 +398,25 @@ html.dark .v-application {
 
 /* Enhanced chip styles for game cards */
 .game-card .v-chip {
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
   font-weight: 500;
   letter-spacing: 0.5px;
 }
 
 .game-card:hover .v-chip {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgb(var(--ink) / 0.2);
+  background: rgb(var(--ink) / 0.15) !important;
 }
 
 .game-card .playtime-icon {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 12px rgb(0 0 0 / calc(0.4 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.1);
 }
 
 .game-card:hover .playtime-icon {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6),
-    0 0 15px rgba(105, 240, 174, 0.3);
-  border-color: rgba(105, 240, 174, 0.3);
+  box-shadow: 0 6px 20px rgb(0 0 0 / calc(0.6 * var(--sh))),
+    0 0 15px color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
 }
 
 .game-card .metacritic-point {
@@ -323,7 +430,7 @@ html.dark .v-application {
 }
 
 .category-chip:hover {
-  color: #fff !important;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a) !important;
 }
 
 .active-game-platform-pc {
@@ -386,7 +493,7 @@ html.dark .v-application {
 
 .video-header-element {
   background: #0008;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .feature-card {
@@ -397,15 +504,15 @@ html.dark .v-application {
   transform: translateY(20px);
   opacity: 0;
   animation: featureCardFadeIn 0.6s cubic-bezier(0.4, 0, 0.2, 1) forwards;
-  border: 1px solid rgba(255, 255, 255, 0.05);
+  border: 1px solid rgb(var(--ink) / 0.05);
 }
 
 .feature-card:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: rgb(var(--ink) / 0.08) !important;
   transform: translateY(-8px) scale(1.02);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.4),
-    0 0 20px rgba(105, 240, 174, 0.2);
-  border-color: rgba(105, 240, 174, 0.3);
+  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.4 * var(--sh))),
+    0 0 20px color-mix(in srgb, rgba(105, 240, 174, 0.2) var(--gk), rgb(37 99 235 / 0.2));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
 }
 
 .feature-card-bg-effect {
@@ -415,7 +522,7 @@ html.dark .v-application {
   width: 100%;
   height: 100%;
   background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
-      rgba(105, 240, 174, 0.1) 0%,
+      color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1)) 0%,
       transparent 50%);
   opacity: 0;
   transition: opacity 0.4s ease;
@@ -439,7 +546,7 @@ html.dark .v-application {
 
 .feature-card:hover .feature-card-icon {
   transform: scale(1.2) rotate(5deg);
-  color: #69f0ae !important;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt)) !important;
   filter: drop-shadow(0 4px 12px rgba(105, 240, 174, 0.6));
   animation: iconPulse 1.5s ease-in-out infinite;
 }
@@ -453,9 +560,9 @@ html.dark .v-application {
 }
 
 .feature-card:hover .feature-card-title {
-  color: #69f0ae !important;
-  text-shadow: 0 0 10px rgba(105, 240, 174, 0.5),
-    0 0 20px rgba(105, 240, 174, 0.3);
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt)) !important;
+  text-shadow: 0 0 10px color-mix(in srgb, rgba(105, 240, 174, 0.5) var(--gk), rgb(37 99 235 / 0.5)),
+    0 0 20px color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
   transform: translateX(4px);
 }
 
@@ -472,13 +579,13 @@ html.dark .v-application {
 }
 
 .feature-card:hover .feature-description {
-  color: rgba(255, 255, 255, 0.9) !important;
+  color: rgb(var(--ink) / calc(0.9 + var(--ia))) !important;
   transform: translateX(4px);
 }
 
 .shadowed-text {
-  text-shadow: -2px 0 4px rgba(255, 255, 255, 0.5),
-    2px 0 4px rgba(255, 255, 255, 0.5), 0 0 8px rgba(255, 255, 255, 0.01);
+  text-shadow: -2px 0 4px rgb(var(--ink) / 0.5),
+    2px 0 4px rgb(var(--ink) / 0.5), 0 0 8px rgb(var(--ink) / 0.01);
 }
 
 .scan-dot {
@@ -532,17 +639,17 @@ html.dark .v-application {
 
 .subs-newsletter-card {
   max-width: 56rem;
-  background: rgba(0, 0, 0, 0.35);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.1);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   transition: border-color 0.35s ease, box-shadow 0.35s ease;
 }
 
 .subs-newsletter-card:hover {
-  border-color: rgba(105, 240, 174, 0.3);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45),
-    0 0 28px rgba(105, 240, 174, 0.1);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
+  box-shadow: 0 12px 40px rgb(0 0 0 / calc(0.45 * var(--sh))),
+    0 0 28px color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 
 .subs-newsletter-desc {
@@ -571,21 +678,21 @@ html.dark .v-application {
 }
 
 .subs-email-field :deep(.v-field) {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   transition: border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
 .subs-email-field :deep(.v-field--focused) {
-  border-color: rgba(105, 240, 174, 0.45);
-  box-shadow: 0 0 0 1px rgba(105, 240, 174, 0.15);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  box-shadow: 0 0 0 1px color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15));
 }
 
 .subs-email-field :deep(.v-field__input) {
-  color: rgba(255, 255, 255, 0.92);
+  color: rgb(var(--ink) / calc(0.92 + var(--ia)));
 }
 
 .subs-email-field :deep(.v-field__input::placeholder) {
-  color: rgba(255, 255, 255, 0.35);
+  color: rgb(var(--ink) / calc(0.35 + var(--ia)));
 }
 
 .subs-submit-btn {
@@ -603,7 +710,7 @@ html.dark .v-application {
 
 .subs-submit-btn:not(:disabled):hover {
   transform: translateY(-1px);
-  box-shadow: 0 6px 20px rgba(105, 240, 174, 0.35);
+  box-shadow: 0 6px 20px color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
 }
 
 .extra-xsmall-text {
@@ -624,8 +731,8 @@ html.dark .v-application {
 
 .successful-registered-container {
   position: relative;
-  background: rgba(0, 0, 0, 0.3);
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  background: rgb(var(--shade) / calc(0.3 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.15);
   backdrop-filter: blur(1rem);
   -webkit-backdrop-filter: blur(1rem);
 }

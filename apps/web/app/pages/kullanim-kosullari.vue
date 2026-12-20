@@ -15,13 +15,15 @@ useSeoMeta({
     eyebrow="Yasal"
     title="Kullanım koşulları"
     lead="npmrungame’i kullanarak aşağıdaki basit kuralları kabul etmiş olursun. Amaç: adil kullanım ve herkes için güvenli bir panel."
-    updated="11 Aralık 2026"
+    updated="20 Aralık 2026"
   >
     <h2>1. Hizmet</h2>
     <p>
-      npmrungame; oyun listeleri, Steam / PlayStation / YouTube özetleri, keşfet
-      ve arkadaşlık gibi özellikler sunar. Hizmet “olduğu gibi” sunulur; üçüncü
-      taraf API’ler (Steam, Sony, YouTube, Firebase vb.) kesintiye uğrayabilir.
+      npmrungame; oyun listeleri, Steam, PlayStation, Xbox, Epic Games, Nintendo
+      ve YouTube özetleri, quiz ve rozetler, keşfet, mesajlaşma ve arkadaşlık
+      gibi özellikler sunar. Hizmet “olduğu gibi” sunulur; üçüncü taraf
+      hizmetler (oyun platformları, Google vb.) kesintiye uğrayabilir. Gösterilen
+      fiyat ve kütüphane değerleri tahminîdir.
     </p>
 
     <h2>2. Hesap</h2>
@@ -33,14 +35,14 @@ useSeoMeta({
       </li>
       <li>
         Yönetici / owner hesapları topluluk güvenliği için sınırlı işlem
-        yapabilir (ör. rapor, ban). Bu, senin Steam veya PlayStation hesabını
-        ele geçirmek anlamına gelmez.
+        yapabilir (ör. rapor, ban). Bu yetki, bağladığın platform hesaplarını
+        kapsamaz.
       </li>
     </ul>
 
     <h2>3. Platform bağlantıları</h2>
     <p>
-      Steam, PlayStation veya YouTube bağladığında yalnızca verdiğin izin
+      Bir platform hesabı bağladığında yalnızca verdiğin izin
       kapsamında veri çekeriz. Bağlantıyı hesap ayarlarından kaldırabilirsin.
       Platform kuralları ayrıca geçerlidir.
     </p>

@@ -505,7 +505,7 @@ onUnmounted(() => {
     <!-- Ortak çok oynanan oyun → arkadaş önerisi -->
     <aside
       v-if="suggest && !suggestDismissed"
-      class="friends__suggest"
+      class="friends__suggest k-dark"
       :style="{ '--sg-bg': `url(${suggest.hero})` }"
       aria-label="Arkadaş önerisi"
     >
@@ -770,7 +770,7 @@ onUnmounted(() => {
 }
 
 .friends__err {
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   font-size: 0.85rem;
   font-weight: 650;
 }
@@ -1145,7 +1145,7 @@ onUnmounted(() => {
       rgb(6 10 18 / 0.45) 100%
     ),
     var(--sg-bg) center / cover no-repeat;
-  box-shadow: 0 12px 40px rgb(0 0 0 / 0.28);
+  box-shadow: 0 12px 40px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .friends__suggest-veil {
@@ -1172,8 +1172,8 @@ onUnmounted(() => {
   height: 2rem;
   border: 0;
   border-radius: 999px;
-  background: rgb(0 0 0 / 0.45);
-  color: #e8eef7;
+  background: rgb(var(--shade) / calc(0.45 * var(--sh)));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   cursor: pointer;
 }
 
@@ -1219,7 +1219,7 @@ onUnmounted(() => {
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.25;
-  color: #f4f7fb;
+  color: color-mix(in oklab, #f4f7fb var(--tn), #0f172a);
   text-wrap: balance;
 }
 
@@ -1227,7 +1227,7 @@ onUnmounted(() => {
   margin: 0.4rem 0 0;
   font-size: 0.92rem;
   font-weight: 650;
-  color: rgb(226 232 240 / 0.88);
+  color: color-mix(in oklab, rgb(226 232 240 / 0.88) var(--tn), rgb(11 18 32 / 1));
 }
 
 .friends__suggest-hours {
@@ -1237,7 +1237,7 @@ onUnmounted(() => {
   margin-top: 0.65rem;
   font-size: 0.78rem;
   font-weight: 700;
-  color: rgb(203 213 225 / 0.92);
+  color: color-mix(in oklab, rgb(203 213 225 / 0.92) var(--tn), rgb(11 18 32 / 1));
 }
 
 .friends__suggest-hours b {
@@ -1253,9 +1253,9 @@ onUnmounted(() => {
 }
 
 .friends__suggest .friends__btn--ghost {
-  background: rgb(255 255 255 / 0.08);
-  border-color: rgb(255 255 255 / 0.22);
-  color: #f1f5f9;
+  background: rgb(var(--ink) / 0.08);
+  border-color: rgb(var(--ink) / 0.22);
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
 }
 
 @media (max-width: 560px) {

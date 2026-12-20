@@ -19,7 +19,7 @@
           type="button"
           class="top9-cell"
           :class="{
-            'top9-cell--filled': !!slot.game,
+            'top9-cell--filled k-dark': !!slot.game,
             'top9-cell--empty': !slot.game,
           }"
           role="listitem"

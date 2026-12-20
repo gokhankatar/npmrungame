@@ -30,7 +30,7 @@ onMounted(() => void loadMe().catch(() => {}));
 </script>
 
 <template>
-  <section v-if="game" class="pqc" aria-label="Quiz">
+  <section v-if="game" class="pqc k-dark" aria-label="Quiz">
     <img v-if="game.header" :src="game.header" alt="" class="pqc__bg" loading="lazy" referrerpolicy="no-referrer" />
     <span class="pqc__shade" aria-hidden="true" />
     <div class="pqc__copy">
@@ -67,8 +67,8 @@ onMounted(() => void loadMe().catch(() => {}));
   padding: 1.2rem 1.35rem;
   border-radius: 1.1rem;
   border: 1px solid rgb(167 139 250 / 0.3);
-  background: #0c1220;
-  color: #f8fafc;
+  background: color-mix(in srgb, #0c1220 var(--dk), #fff);
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
 }
 .pqc__bg {
   position: absolute;
@@ -94,7 +94,7 @@ onMounted(() => void loadMe().catch(() => {}));
   margin: 0;
   font-size: 0.78rem;
   font-weight: 700;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 .pqc__title {
   margin: 0.25rem 0 0.15rem;
@@ -106,7 +106,7 @@ onMounted(() => void loadMe().catch(() => {}));
 .pqc__lead {
   margin: 0;
   font-size: 0.9rem;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 .pqc__actions {
   display: flex;
@@ -134,7 +134,7 @@ onMounted(() => void loadMe().catch(() => {}));
 }
 .pqc__all {
   font-size: 0.78rem;
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 @media (max-width: 600px) {
   .pqc {

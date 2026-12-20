@@ -149,7 +149,7 @@ onBeforeUnmount(() => {
         v-for="(p, i) in rows"
         :key="p.uid"
         :to="`/oyuncu/${p.uid}`"
-        class="plive__card"
+        class="plive__card k-dark"
         :class="{ 'plive__card--friend': p.isFriend }"
         :style="{ '--i': i }"
       >
@@ -211,9 +211,9 @@ onBeforeUnmount(() => {
   flex-direction: column;
   justify-content: space-between;
   text-decoration: none;
-  color: #fff;
-  background: linear-gradient(135deg, #1b2333, #111722);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  background: linear-gradient(135deg, color-mix(in srgb, #1b2333 var(--dk), #fff), color-mix(in srgb, #111722 var(--dk), #fff));
+  border: 1px solid rgb(var(--ink) / 0.07);
   transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
   animation: plive-in 0.35s ease both;
   animation-delay: calc(var(--i, 0) * 50ms);
@@ -221,7 +221,7 @@ onBeforeUnmount(() => {
 .plive__card:hover {
   transform: translateY(-2px);
   border-color: rgba(239, 68, 68, 0.45);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 24px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 .plive__card--friend {
   border-color: rgba(74, 222, 128, 0.35);
@@ -291,7 +291,7 @@ onBeforeUnmount(() => {
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.85);
+  border: 2px solid rgb(var(--ink) / 0.85);
 }
 .plive__ring {
   position: absolute;
@@ -314,7 +314,7 @@ onBeforeUnmount(() => {
 }
 .plive__game {
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.78);
+  color: rgb(var(--ink) / calc(0.78 + var(--ia)));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -326,7 +326,7 @@ onBeforeUnmount(() => {
   border-radius: 8px;
   display: grid;
   place-items: center;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgb(var(--ink) / 0.12);
   backdrop-filter: blur(6px);
 }
 
@@ -335,9 +335,9 @@ onBeforeUnmount(() => {
   font-weight: 600;
   padding: 0.18rem 0.5rem;
   border-radius: 999px;
-  background: rgba(0, 0, 0, 0.45);
+  background: rgb(var(--shade) / calc(0.45 * var(--sh)));
   backdrop-filter: blur(6px);
-  color: rgba(255, 255, 255, 0.85);
+  color: rgb(var(--ink) / calc(0.85 + var(--ia)));
 }
 
 @keyframes plive-blink {

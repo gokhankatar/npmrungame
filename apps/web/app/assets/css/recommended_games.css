@@ -1,13 +1,13 @@
 .recommend-game-form-container {
     backdrop-filter: blur(.5rem);
     -webkit-backdrop-filter: blur(.5rem);
-    border: 1px solid rgba(255, 255, 255, .15);
+    border: 1px solid rgb(var(--ink) / 0.15);
 }
 
 .successfull-recommended-pop-up-container {
     position: relative;
-    background: rgba(0, 0, 0, .3);
-    border: 1px solid rgba(255, 255, 255, .15);
+    background: rgb(var(--shade) / calc(0.3 * var(--sh)));
+    border: 1px solid rgb(var(--ink) / 0.15);
 }
 
 .successfull-recommended-pop-up-container-close-btn {

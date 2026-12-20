@@ -799,7 +799,7 @@ watch(
   border-radius: 999px;
   border: 1px solid rgba(102, 192, 244, 0.32);
   background: rgba(102, 192, 244, 0.1);
-  color: #c7e8f8;
+  color: color-mix(in oklab, #c7e8f8 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 750;
@@ -817,7 +817,7 @@ watch(
 .scs-reveal em {
   font-style: normal;
   font-weight: 850;
-  color: #9ad8f5;
+  color: color-mix(in oklab, #9ad8f5 var(--ck), #056a8b);
   margin-left: 0.15rem;
 }
 
@@ -831,7 +831,7 @@ watch(
       rgba(102, 192, 244, 0.12),
       transparent 55%
     ),
-    rgba(12, 18, 32, 0.72);
+    color-mix(in srgb, rgba(12, 18, 32, 0.72) var(--dk), rgb(255 255 255 / 0.72));
 }
 
 .scs__head {
@@ -846,19 +846,19 @@ watch(
   display: flex;
   gap: 0.65rem;
   align-items: flex-start;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .scs__title strong {
   display: block;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.95rem;
   font-weight: 800;
 }
 
 .scs__title p {
   margin: 0.2rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.8rem;
   line-height: 1.4;
   max-width: 36rem;
@@ -891,21 +891,21 @@ watch(
 }
 
 .scs__btn--primary {
-  background: rgba(105, 240, 174, 0.16);
-  border-color: rgba(105, 240, 174, 0.35);
-  color: #b9f6ca;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .scs__btn--ghost {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  background: rgb(var(--ink) / 0.04);
+  border-color: rgb(var(--ink) / 0.1);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .scs__btn--danger {
   background: rgba(239, 154, 154, 0.1);
   border-color: rgba(239, 154, 154, 0.32);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
 }
 
 .scs__btn--danger:hover {
@@ -914,7 +914,7 @@ watch(
 
 .scs__err {
   margin: 0.65rem 0 0;
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   font-size: 0.82rem;
   font-weight: 650;
 }
@@ -924,7 +924,7 @@ watch(
   align-items: center;
   gap: 0.55rem;
   margin-top: 0.75rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.84rem;
 }
 
@@ -943,7 +943,7 @@ watch(
 
 .scs__empty p {
   margin: 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.84rem;
   font-weight: 650;
   line-height: 1.4;
@@ -964,8 +964,8 @@ watch(
   align-items: center;
   padding: 0.55rem 0.6rem;
   border-radius: 0.85rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .scs__cover {
@@ -973,7 +973,7 @@ watch(
   height: 3.5rem;
   object-fit: cover;
   border-radius: 0.4rem;
-  background: #0a0f18;
+  background: color-mix(in srgb, #0a0f18 var(--dk), #fff);
 }
 
 .scs__meta {
@@ -986,7 +986,7 @@ watch(
   gap: 0.35rem;
   font-size: 0.88rem;
   font-weight: 800;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -1001,7 +1001,7 @@ watch(
   display: block;
   margin-top: 0.15rem;
   font-size: 0.78rem;
-  color: #a5b4c8;
+  color: color-mix(in oklab, #a5b4c8 var(--tk), #0b1220);
   line-height: 1.35;
 }
 
@@ -1009,7 +1009,7 @@ watch(
   display: block;
   margin-top: 0.2rem;
   font-size: 0.72rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .scs__item-actions {
@@ -1063,8 +1063,8 @@ watch(
   color: #334155;
 }
 .panel-shell[data-theme="light"] .scs__btn--primary {
-  border-color: #047857;
-  background: #047857;
+  border-color: #2563eb;
+  background: #2563eb;
   color: #fff;
 }
 .panel-shell[data-theme="light"] .scs__btn--danger {

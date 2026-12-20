@@ -52,7 +52,7 @@ const { tx } = useAppLocale();
   flex-direction: column;
   gap: 0.6rem;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .pm-data,
 .pm-devices {
@@ -71,12 +71,12 @@ const { tx } = useAppLocale();
   gap: 0.6rem;
   padding: 0.45rem 0.7rem;
   border-radius: 0.7rem;
-  background: rgb(255 255 255 / 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 .pm-chip {
   padding: 0.12rem 0.55rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
   font-size: 0.72rem;
   font-weight: 700;
 }
@@ -95,18 +95,18 @@ const { tx } = useAppLocale();
   gap: 0.4rem;
   padding: 0.45rem 0.8rem;
   border-radius: 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.16);
+  border: 1px solid rgb(var(--ink) / 0.16);
   background: transparent;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.8rem;
   font-weight: 700;
   cursor: pointer;
 }
 .pm-btn:hover {
-  border-color: #69f0ae;
+  border-color: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
 }
 .pm-btn--danger {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   border-color: rgb(248 113 113 / 0.4);
 }
 </style>

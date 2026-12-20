@@ -30,7 +30,7 @@ const checks = computed(() => passwordChecks(props.password));
 }
 
 .pw-rules .is-ok {
-  color: #22c55e;
+  color: color-mix(in oklab, #22c55e var(--ck), #047432);
   opacity: 1;
 }
 </style>

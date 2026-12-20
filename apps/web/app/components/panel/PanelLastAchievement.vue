@@ -791,7 +791,7 @@ const feedItem = computed(() =>
   background: linear-gradient(
     110deg,
     var(--panel-card, #0c1220) 25%,
-    rgb(255 255 255 / 0.05) 45%,
+    rgb(var(--ink) / 0.05) 45%,
     var(--panel-card, #0c1220) 65%
   );
   background-size: 200% 100%;
@@ -847,6 +847,6 @@ const feedItem = computed(() =>
 .pla__err {
   margin: 0.45rem 0 0;
   font-size: 0.75rem;
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
 }
 </style>

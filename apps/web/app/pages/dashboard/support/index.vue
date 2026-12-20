@@ -486,7 +486,7 @@ watch(
 .sup__err {
   background: rgba(248, 113, 113, 0.12);
   border: 1px solid rgba(248, 113, 113, 0.35);
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
 }
 
 .sup__ok {
@@ -687,26 +687,26 @@ watch(
 }
 
 .sup__badge[data-cat="steam"] {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   border-color: rgba(96, 165, 250, 0.35);
   background: rgba(96, 165, 250, 0.1);
 }
 
 .sup__badge[data-cat="psn"] {
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   border-color: rgba(167, 139, 250, 0.35);
   background: rgba(167, 139, 250, 0.1);
 }
 
 .sup__badge[data-cat="score"] {
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
   border-color: rgba(251, 191, 36, 0.35);
   background: rgba(251, 191, 36, 0.1);
 }
 
 .sup__badge[data-cat="account"],
 .sup__badge[data-cat="other"] {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   border-color: rgba(148, 163, 184, 0.3);
   background: rgba(148, 163, 184, 0.08);
 }
@@ -718,13 +718,13 @@ watch(
 }
 
 .sup__badge[data-status="open"] {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   border-color: rgba(96, 165, 250, 0.35);
   background: rgba(96, 165, 250, 0.1);
 }
 
 .sup__badge[data-status="done"] {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   border-color: rgba(148, 163, 184, 0.3);
   background: rgba(148, 163, 184, 0.08);
 }
@@ -767,7 +767,7 @@ watch(
 
 .sup__del {
   margin-left: auto;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   border-color: rgba(252, 165, 165, 0.35);
   background: rgba(252, 165, 165, 0.08);
 }

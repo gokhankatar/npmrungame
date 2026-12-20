@@ -489,7 +489,7 @@ watch(
   border-radius: 999px;
   border: 1px solid rgba(167, 139, 250, 0.35);
   background: rgba(167, 139, 250, 0.1);
-  color: #ddd6fe;
+  color: color-mix(in oklab, #ddd6fe var(--ck), #635494);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 750;
@@ -499,7 +499,7 @@ watch(
 .frs-reveal em {
   font-style: normal;
   font-weight: 850;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   margin-left: 0.15rem;
 }
 
@@ -513,7 +513,7 @@ watch(
       rgba(167, 139, 250, 0.14),
       transparent 55%
     ),
-    rgba(14, 12, 28, 0.78);
+    color-mix(in srgb, rgba(14, 12, 28, 0.78) var(--dk), rgb(255 255 255 / 0.78));
 }
 
 .frs__head {
@@ -528,12 +528,12 @@ watch(
   display: flex;
   gap: 0.7rem;
   align-items: flex-start;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 
 .frs__title strong {
   display: block;
-  color: #f5f3ff;
+  color: color-mix(in oklab, #f5f3ff var(--tn), #0f172a);
   font-size: 1rem;
   font-weight: 850;
   letter-spacing: -0.02em;
@@ -541,7 +541,7 @@ watch(
 
 .frs__title p {
   margin: 0.25rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.82rem;
   line-height: 1.45;
   max-width: 36rem;
@@ -577,24 +577,24 @@ watch(
 .frs__btn--primary {
   background: rgba(167, 139, 250, 0.18);
   border-color: rgba(167, 139, 250, 0.42);
-  color: #ddd6fe;
+  color: color-mix(in oklab, #ddd6fe var(--ck), #635494);
 }
 
 .frs__btn--ghost {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  background: rgb(var(--ink) / 0.04);
+  border-color: rgb(var(--ink) / 0.1);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .frs__btn--danger {
   background: rgba(239, 68, 68, 0.12);
   border-color: rgba(248, 113, 113, 0.35);
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
 }
 
 .frs__err {
   margin: 0.65rem 0 0;
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   font-size: 0.82rem;
 }
 
@@ -603,7 +603,7 @@ watch(
   align-items: center;
   gap: 0.55rem;
   margin: 0.9rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 
@@ -617,8 +617,8 @@ watch(
 .frs__group {
   padding: 0.75rem 0.8rem 0.85rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .frs__group-head {
@@ -650,14 +650,14 @@ watch(
   display: grid;
   place-items: center;
   background: rgba(167, 139, 250, 0.16);
-  color: #ddd6fe;
+  color: color-mix(in oklab, #ddd6fe var(--ck), #635494);
   font-weight: 850;
   font-size: 0.95rem;
 }
 
 .frs__who strong {
   display: block;
-  color: #f5f3ff;
+  color: color-mix(in oklab, #f5f3ff var(--tn), #0f172a);
   font-size: 0.92rem;
   font-weight: 850;
   line-height: 1.25;
@@ -665,7 +665,7 @@ watch(
 
 .frs__who p {
   margin: 0.15rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.75rem;
   line-height: 1.35;
 }
@@ -686,7 +686,7 @@ watch(
   align-items: center;
   padding: 0.45rem;
   border-radius: 0.75rem;
-  background: rgba(0, 0, 0, 0.18);
+  background: rgb(var(--shade) / calc(0.18 * var(--sh)));
 }
 
 @media (max-width: 720px) {
@@ -709,7 +709,7 @@ watch(
   aspect-ratio: 16 / 10;
   border-radius: 0.55rem;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
 }
 
 .frs__cover {
@@ -724,12 +724,12 @@ watch(
   height: 100%;
   display: grid;
   place-items: center;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .frs__meta strong {
   display: block;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
   font-size: 0.9rem;
   font-weight: 800;
   line-height: 1.25;
@@ -738,7 +738,7 @@ watch(
 .frs__meta span {
   display: block;
   margin-top: 0.2rem;
-  color: #a78bfa;
+  color: color-mix(in oklab, #a78bfa var(--ck), #6845b5);
   font-size: 0.72rem;
   font-weight: 700;
 }

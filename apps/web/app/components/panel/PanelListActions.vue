@@ -116,10 +116,10 @@ async function onPdf() {
   gap: 0.35rem;
   min-height: 2.35rem;
   padding: 0.45rem 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
   border-radius: 0.7rem;
-  background: rgba(255, 255, 255, 0.04);
-  color: rgba(255, 255, 255, 0.88);
+  background: rgb(var(--ink) / 0.04);
+  color: rgb(var(--ink) / calc(0.88 + var(--ia)));
   font: inherit;
   font-size: 0.82rem;
   font-weight: 650;
@@ -132,22 +132,22 @@ async function onPdf() {
 }
 
 .pla__edit:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.08);
-  border-color: rgba(105, 240, 174, 0.45);
-  color: #69f0ae;
+  background: rgb(var(--ink) / 0.08);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   transform: translateY(-1px);
 }
 
 .pla__edit--active {
   border-color: rgba(239, 83, 80, 0.55);
   background: rgba(239, 83, 80, 0.12);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
 }
 
 .pla__edit--active:hover:not(:disabled) {
   border-color: rgba(239, 83, 80, 0.75);
   background: rgba(239, 83, 80, 0.18);
-  color: #ffcdd2;
+  color: color-mix(in oklab, #ffcdd2 var(--ck), #904652);
 }
 
 .pla__edit:disabled {
@@ -158,13 +158,13 @@ async function onPdf() {
 /* Light: beyaz yazı kayboluyordu — dışa aktar ile aynı kontrast */
 .panel-shell[data-theme="light"] .pla__edit {
   border-color: rgb(15 23 42 / 0.18);
-  background: color-mix(in srgb, var(--panel-card, #ced5e0) 88%, #fff);
+  background: color-mix(in srgb, var(--panel-card, #ffffff) 88%, #fff);
   color: var(--panel-text, #0f172a);
 }
 .panel-shell[data-theme="light"] .pla__edit:hover:not(:disabled) {
   background: #fff;
-  border-color: color-mix(in srgb, var(--panel-accent, #047857) 45%, transparent);
-  color: var(--panel-accent, #047857);
+  border-color: color-mix(in srgb, var(--panel-accent, #2563eb) 45%, transparent);
+  color: var(--panel-accent, #2563eb);
 }
 .panel-shell[data-theme="light"] .pla__edit--active {
   border-color: rgb(185 28 28 / 0.45);
@@ -185,8 +185,8 @@ async function onPdf() {
   padding: 0.45rem 0.95rem;
   border: none;
   border-radius: 0.7rem;
-  background: #69f0ae;
-  color: #07140f;
+  background: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
+  color: color-mix(in srgb, #07140f var(--gk), #fff);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 750;

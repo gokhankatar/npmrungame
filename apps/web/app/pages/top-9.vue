@@ -128,9 +128,9 @@ onUnmounted(() => {
 .t9 {
   min-height: 100vh;
   background:
-    radial-gradient(ellipse 60% 45% at 80% 0%, rgb(52 211 153 / 0.2), transparent),
-    linear-gradient(160deg, #0a1220, #070b14 55%);
-  color: #e8eef7;
+    radial-gradient(ellipse 60% 45% at 80% 0%, color-mix(in srgb, rgb(52 211 153 / 0.2) var(--gk), rgb(37 99 235 / 0.2)), transparent),
+    linear-gradient(160deg, color-mix(in srgb, #0a1220 var(--dk), #fff), color-mix(in srgb, #070b14 var(--dk), #fff) 55%);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-family: Montserrat, system-ui, sans-serif;
 }
 
@@ -150,7 +150,7 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 0.55rem;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   text-decoration: none;
   font-weight: 800;
 }
@@ -167,9 +167,9 @@ onUnmounted(() => {
   height: 2.5rem;
   margin-left: auto;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 12, 20, 0.72);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   cursor: pointer;
   position: relative;
   z-index: 60;
@@ -183,7 +183,7 @@ onUnmounted(() => {
 }
 
 .t9__nav-links a {
-  color: rgba(232, 238, 247, 0.7);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.7) var(--tn), rgb(11 18 32 / 0.9));
   text-decoration: none;
   font-weight: 600;
   font-size: 0.9rem;
@@ -197,12 +197,12 @@ onUnmounted(() => {
   border-radius: 999px;
   font-weight: 800 !important;
   letter-spacing: -0.02em;
-  color: #04150e !important;
-  background: linear-gradient(135deg, #6ee7b7 0%, #34d399 45%, #10b981 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%, color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%);
+  border: 1px solid rgb(var(--ink) / 0.22);
   box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.25),
-    0 8px 20px rgba(16, 185, 129, 0.28);
+    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
+    0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   transition:
     transform 0.15s ease,
     filter 0.15s ease;
@@ -238,7 +238,7 @@ onUnmounted(() => {
     min-height: 100dvh;
     z-index: 50;
     padding: 1.15rem 1.25rem 2rem;
-    background: #070b14;
+    background: color-mix(in srgb, #070b14 var(--dk), #fff);
     box-sizing: border-box;
   }
 
@@ -262,13 +262,13 @@ onUnmounted(() => {
     align-items: center;
     padding: 1rem 1rem;
     border-radius: 0.9rem;
-    color: #e8eef7;
+    color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
     text-decoration: none;
     font-size: 1.15rem;
     font-weight: 750;
     letter-spacing: -0.02em;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgb(var(--ink) / 0.08);
+    background: rgb(var(--ink) / 0.03);
   }
 
   .t9__nav-sheet__links .t9__pill {
@@ -276,12 +276,12 @@ onUnmounted(() => {
     margin-top: 0.75rem;
     min-height: 3rem;
     border-radius: 0.9rem;
-    color: #04150e !important;
+    color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
     background: linear-gradient(
       135deg,
-      #6ee7b7 0%,
-      #34d399 45%,
-      #10b981 100%
+      color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%,
+      color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%,
+      color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%
     ) !important;
   }
 
@@ -304,7 +304,7 @@ onUnmounted(() => {
 
 .t9__eyebrow {
   margin: 0;
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--gk), var(--gt));
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -321,7 +321,7 @@ onUnmounted(() => {
 
 .t9__lead {
   margin: 1rem 0 0;
-  color: rgba(232, 238, 247, 0.72);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.72) var(--tn), rgb(11 18 32 / 0.92));
   line-height: 1.6;
   font-size: 1.05rem;
 }
@@ -341,14 +341,14 @@ onUnmounted(() => {
   border-radius: 0.8rem;
   text-decoration: none;
   font-weight: 700;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
+  border: 1px solid rgb(var(--ink) / 0.18);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .t9__btn--primary {
-  background: linear-gradient(135deg, #34d399, #10b981);
+  background: linear-gradient(135deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
   border: none;
-  color: #062016;
+  color: color-mix(in srgb, #062016 var(--gk), #fff);
 }
 
 .t9__main section {
@@ -364,7 +364,7 @@ onUnmounted(() => {
 .t9__main ol {
   margin: 0;
   padding-left: 1.2rem;
-  color: rgba(232, 238, 247, 0.75);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.75) var(--tn), rgb(11 18 32 / 0.95));
   line-height: 1.7;
 }
 </style>

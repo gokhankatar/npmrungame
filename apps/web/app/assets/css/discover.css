@@ -4,7 +4,7 @@
   position: relative;
   min-height: 100vh;
   overflow-x: hidden;
-  background: #08080c;
+  background: color-mix(in srgb, #08080c var(--dk), #fff);
 }
 
 .discover-page-glow {
@@ -21,7 +21,7 @@
 .discover-page-glow--left {
   top: 12%;
   left: -10%;
-  background: radial-gradient(circle, rgba(105, 240, 174, 0.22) 0%, transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22)) 0%, transparent 70%);
 }
 
 .discover-page-glow--right {
@@ -45,7 +45,7 @@
     rgba(0, 0, 0, 0.42) 50%,
     rgba(0, 0, 0, 0.52) 100%
   );
-  border: 1px solid rgba(105, 240, 174, 0.22);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22));
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
 }
@@ -60,9 +60,9 @@
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #69f0ae;
-  background: rgba(105, 240, 174, 0.12);
-  border: 1px solid rgba(105, 240, 174, 0.32);
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.32) var(--gk), rgb(37 99 235 / 0.32));
   margin-bottom: 0.65rem;
 }
 
@@ -70,13 +70,13 @@
   margin: 0;
   font-size: clamp(1.35rem, 4vw, 1.9rem);
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.96);
+  color: rgb(var(--ink) / calc(0.96 + var(--ia)));
 }
 
 .discover-hero-sub {
   margin: 0.4rem 0 0;
   font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(var(--ink) / calc(0.5 + var(--ia)));
   line-height: 1.5;
   max-width: 36rem;
 }
@@ -99,13 +99,13 @@
   margin: 0;
   font-size: clamp(1rem, 2.5vw, 1.25rem);
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.92);
+  color: rgb(var(--ink) / calc(0.92 + var(--ia)));
 }
 
 .discover-genres__hint {
   margin: 0;
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgb(var(--ink) / calc(0.4 + var(--ia)));
 }
 
 .discover-genres__grid {
@@ -126,7 +126,7 @@
   aspect-ratio: 16 / 10;
   overflow: hidden;
   border-radius: 16px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   transition:
     transform 0.28s ease,
     border-color 0.28s ease,
@@ -135,8 +135,8 @@
 
 .game-genre-card:hover {
   transform: translateY(-4px) scale(1.02);
-  border-color: rgba(105, 240, 174, 0.45);
-  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45), 0 0 24px rgba(105, 240, 174, 0.12);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  box-shadow: 0 14px 36px rgb(0 0 0 / calc(0.45 * var(--sh))), 0 0 24px color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .game-genre-card:hover .game-genre-card-img {
@@ -180,7 +180,7 @@
 .game-genre-title p {
   margin: 0;
   font-weight: 700;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  text-shadow: 0 2px 8px rgb(0 0 0 / calc(0.8 * var(--sh)));
 }
 
 .game-genre-card__arrow {
@@ -189,7 +189,7 @@
   transition:
     opacity 0.25s ease,
     transform 0.25s ease;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .game-genre-card:hover .game-genre-card__arrow {
@@ -201,9 +201,9 @@
 .discover-catalog {
   padding: 1.25rem 1.1rem 1.5rem;
   border-radius: 22px;
-  background: rgba(0, 0, 0, 0.38);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+  background: rgb(var(--shade) / calc(0.38 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.08);
+  box-shadow: 0 12px 40px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 @media (min-width: 600px) {
@@ -220,7 +220,7 @@
   gap: 1rem 1.25rem;
   padding-bottom: 1rem;
   margin-bottom: 0.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  border-bottom: 1px solid rgb(var(--ink) / 0.06);
 }
 
 .discover-catalog__info {
@@ -232,19 +232,19 @@
   margin: 0;
   font-size: clamp(1.05rem, 2.5vw, 1.3rem);
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.95);
+  color: rgb(var(--ink) / calc(0.95 + var(--ia)));
   cursor: pointer;
   transition: color 0.2s ease;
 }
 
 .discover-catalog__heading:hover {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .discover-catalog__count {
   margin: 0.35rem 0 0;
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
   line-height: 1.4;
 }
 
@@ -259,13 +259,13 @@
 
 .discover-search-btn {
   letter-spacing: 0.03em;
-  border: 1px solid rgba(105, 240, 174, 0.35) !important;
-  background: rgba(105, 240, 174, 0.08) !important;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35)) !important;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08)) !important;
 }
 
 .discover-search-btn:hover {
-  background: rgba(105, 240, 174, 0.18) !important;
-  box-shadow: 0 6px 20px rgba(105, 240, 174, 0.15);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18)) !important;
+  box-shadow: 0 6px 20px color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15));
 }
 
 .discover-platform-chips {
@@ -276,7 +276,7 @@
 }
 
 .discover-platform-chips :deep(.category-chip) {
-  border-color: rgba(255, 255, 255, 0.15) !important;
+  border-color: rgb(var(--ink) / 0.15) !important;
   transition:
     transform 0.2s ease,
     border-color 0.2s ease,
@@ -285,7 +285,7 @@
 
 .discover-platform-chips :deep(.category-chip:hover) {
   transform: translateY(-1px);
-  border-color: rgba(105, 240, 174, 0.4) !important;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4)) !important;
 }
 
 .discover-pagination {
@@ -295,7 +295,7 @@
 
 .discover-games-grid :deep(.game-card) {
   border-radius: 10px;
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  border: 1px solid rgb(var(--ink) / 0.06);
   transition:
     border-color 0.25s ease,
     box-shadow 0.25s ease,
@@ -303,8 +303,8 @@
 }
 
 .discover-games-grid :deep(.game-card:hover) {
-  border-color: rgba(105, 240, 174, 0.38);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.38) var(--gk), rgb(37 99 235 / 0.38));
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.4 * var(--sh)));
   transform: translateY(-2px);
 }
 
@@ -317,13 +317,13 @@
 .discover-search-card {
   background: linear-gradient(
     165deg,
-    rgba(14, 28, 22, 0.98) 0%,
-    rgba(8, 10, 12, 0.98) 100%
+    color-mix(in srgb, rgba(14, 28, 22, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 0%,
+    color-mix(in srgb, rgba(8, 10, 12, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 100%
   ) !important;
-  border: 1px solid rgba(105, 240, 174, 0.28);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   box-shadow:
-    0 1px 0 rgba(255, 255, 255, 0.06) inset,
-    0 24px 64px rgba(0, 0, 0, 0.55);
+    0 1px 0 rgb(var(--ink) / 0.06) inset,
+    0 24px 64px rgb(0 0 0 / calc(0.55 * var(--sh)));
   overflow: hidden;
 }
 
@@ -333,8 +333,8 @@
   justify-content: space-between;
   gap: 1rem;
   padding: 1.25rem clamp(1.15rem, 4vw, 1.75rem) 1rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
-  background: linear-gradient(180deg, rgba(105, 240, 174, 0.06) 0%, transparent 100%);
+  border-bottom: 1px solid rgb(var(--ink) / 0.08);
+  background: linear-gradient(180deg, color-mix(in srgb, rgba(105, 240, 174, 0.06) var(--gk), rgb(37 99 235 / 0.06)) 0%, transparent 100%);
 }
 
 .discover-search-card__title-block {
@@ -352,22 +352,22 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: 14px;
-  background: rgba(105, 240, 174, 0.12);
-  border: 1px solid rgba(105, 240, 174, 0.35);
-  box-shadow: 0 4px 16px rgba(105, 240, 174, 0.12);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  box-shadow: 0 4px 16px color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12));
 }
 
 .discover-search-card__title {
   margin: 0;
   font-size: 1.15rem;
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .discover-search-card__sub {
   margin-top: 0.3rem;
   font-size: 0.78rem;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgb(var(--ink) / calc(0.48 + var(--ia)));
   line-height: 1.4;
 }
 
@@ -377,7 +377,7 @@
 
 .discover-search-field :deep(.v-field) {
   border-radius: 999px !important;
-  background: rgba(0, 0, 0, 0.4) !important;
+  background: rgb(var(--shade) / calc(0.4 * var(--sh))) !important;
   font-size: 0.95rem;
 }
 
@@ -386,11 +386,11 @@
 }
 
 .discover-search-field :deep(.v-field--focused .v-field__outline) {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .discover-search-field :deep(.v-field--focused) {
-  box-shadow: 0 0 0 3px rgba(105, 240, 174, 0.15);
+  box-shadow: 0 0 0 3px color-mix(in srgb, rgba(105, 240, 174, 0.15) var(--gk), rgb(37 99 235 / 0.15));
 }
 
 .discover-search-hint {
@@ -398,7 +398,7 @@
   align-items: center;
   margin-top: 0.65rem;
   font-size: 0.75rem;
-  color: rgba(255, 183, 77, 0.85);
+  color: color-mix(in oklab, rgba(255, 183, 77, 0.85) var(--tk), rgb(11 18 32 / 1));
 }
 
 .discover-search-results {
@@ -415,7 +415,7 @@
 }
 
 .discover-search-results::-webkit-scrollbar-thumb {
-  background: rgba(105, 240, 174, 0.35);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   border-radius: 999px;
 }
 
@@ -428,25 +428,25 @@
   padding: 2.5rem 1rem;
   text-align: center;
   font-size: 0.85rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
 }
 
 .discover-search-state--idle {
-  border: 1px dashed rgba(105, 240, 174, 0.2);
+  border: 1px dashed color-mix(in srgb, rgba(105, 240, 174, 0.2) var(--gk), rgb(37 99 235 / 0.2));
   border-radius: 16px;
-  background: rgba(0, 0, 0, 0.25);
+  background: rgb(var(--shade) / calc(0.25 * var(--sh)));
 }
 
 .discover-search-state--empty .discover-search-state__sub {
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.32);
+  color: rgb(var(--ink) / calc(0.32 + var(--ia)));
 }
 
 .discover-search-count {
   margin: 0 0 0.6rem;
   font-size: 0.72rem;
   font-weight: 600;
-  color: rgba(105, 240, 174, 0.8);
+  color: color-mix(in oklab, rgba(105, 240, 174, 0.8) var(--gk), color-mix(in srgb, var(--gt) 100%, transparent));
   text-transform: uppercase;
   letter-spacing: 0.06em;
 }
@@ -458,9 +458,9 @@
   width: 100%;
   padding: 0.6rem 0.7rem;
   margin-bottom: 0.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   border-radius: 14px;
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--ink) / 0.03);
   cursor: pointer;
   text-align: left;
   transition:
@@ -470,18 +470,18 @@
 }
 
 .discover-search-pick:hover {
-  background: rgba(105, 240, 174, 0.1);
-  border-color: rgba(105, 240, 174, 0.35);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
   transform: translateX(4px);
 }
 
 .discover-search-pick:hover .discover-search-pick__arrow {
-  color: #69f0ae !important;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt)) !important;
 }
 
 .discover-search-pick__avatar {
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
 }
 
 .discover-search-pick__info {
@@ -494,13 +494,13 @@
 .discover-search-pick__name {
   font-size: 0.92rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.92);
+  color: rgb(var(--ink) / calc(0.92 + var(--ia)));
   width: 100%;
 }
 
 .discover-search-pick__year {
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgb(var(--ink) / calc(0.4 + var(--ia)));
   margin-left: 0.25rem;
 }
 
@@ -511,7 +511,7 @@
 }
 
 .discover-search-pick__na {
-  color: rgba(255, 255, 255, 0.35);
+  color: rgb(var(--ink) / calc(0.35 + var(--ia)));
 }
 
 .discover-search-pick__arrow {
@@ -523,7 +523,7 @@
 .search-game-pop-up {
   position: relative;
   padding: 1.5rem 1.35rem 1.35rem !important;
-  background: linear-gradient(165deg, rgba(12, 20, 16, 0.98) 0%, rgba(8, 8, 12, 0.98) 100%);
+  background: linear-gradient(165deg, color-mix(in srgb, rgba(12, 20, 16, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 0%, color-mix(in srgb, rgba(8, 8, 12, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 100%);
   border: 1px solid rgba(105, 240, 174, 0.22);
 }
 
@@ -535,25 +535,25 @@
 }
 
 .research-game {
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.04);
+  border: 1px solid rgb(var(--ink) / 0.08);
   transition:
     background 0.2s ease,
     border-color 0.2s ease;
 }
 
 .research-game:hover {
-  background: rgba(105, 240, 174, 0.1);
-  border-color: rgba(105, 240, 174, 0.3);
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
 }
 
 .back-to-games-btn {
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(0, 0, 0, 0.2);
+  border: 1px solid rgb(var(--ink) / 0.15);
+  background: rgb(var(--shade) / calc(0.2 * var(--sh)));
 }
 
 .back-to-games-btn:hover {
-  background: rgba(0, 0, 0, 0.4);
+  background: rgb(var(--shade) / calc(0.4 * var(--sh)));
   border-color: transparent;
 }
 
@@ -568,8 +568,8 @@
   border-radius: 22px;
   overflow: hidden;
   min-height: clamp(180px, 28vw, 240px);
-  border: 1px solid rgba(105, 240, 174, 0.18);
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  box-shadow: 0 20px 48px rgb(0 0 0 / calc(0.45 * var(--sh)));
   animation: discoverGenreHeroIn 0.55s ease backwards;
 }
 
@@ -602,7 +602,7 @@
   inset: 0;
   background: radial-gradient(
     ellipse 80% 120% at 20% 50%,
-    rgba(105, 240, 174, 0.12) 0%,
+    color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12)) 0%,
     transparent 55%
   );
   pointer-events: none;
@@ -632,9 +632,9 @@
   width: fit-content;
   padding: 0.45rem 0.85rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  background: rgba(0, 0, 0, 0.45);
-  color: rgba(255, 255, 255, 0.82);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: rgb(var(--shade) / calc(0.45 * var(--sh)));
+  color: rgb(var(--ink) / calc(0.82 + var(--ia)));
   font-size: 0.78rem;
   font-weight: 600;
   cursor: pointer;
@@ -648,9 +648,9 @@
 }
 
 .discover-genre-back:hover {
-  background: rgba(105, 240, 174, 0.14);
-  border-color: rgba(105, 240, 174, 0.35);
-  color: #fff;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.14) var(--gk), rgb(37 99 235 / 0.14));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   transform: translateX(-2px);
 }
 
@@ -663,8 +663,8 @@
   font-size: clamp(1.45rem, 4.5vw, 2rem);
   font-weight: 800;
   line-height: 1.15;
-  color: rgba(255, 255, 255, 0.98);
-  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.5);
+  color: rgb(var(--ink) / calc(0.98 + var(--ia)));
+  text-shadow: 0 2px 24px rgb(0 0 0 / calc(0.5 * var(--sh)));
 }
 
 .discover-genre-hero__meta {
@@ -674,7 +674,7 @@
   gap: 0.35rem 0.5rem;
   margin: 0;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.58);
+  color: rgb(var(--ink) / calc(0.58 + var(--ia)));
 }
 
 .discover-genre-hero__stat {
@@ -694,7 +694,7 @@
 .discover-catalog__toolbar--compact {
   margin-bottom: 1rem;
   padding-bottom: 0.85rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  border-bottom: 1px solid rgb(var(--ink) / 0.07);
 }
 
 @keyframes discoverGenreHeroIn {

@@ -258,7 +258,7 @@ export default defineNuxtConfig({
         {
           // FOUC + cookie: SSR ile aynı temayı paylaş (hydration mismatch önler)
           // FOUC: html.dark + --app-bg hemen (Vuetify/Vue gelmeden soft light bg; 1sn parlama önler)
-          innerHTML: `(function(){try{var k='npmrungame-theme',rk='npmrungame-theme-resolved';var p=localStorage.getItem(k)||'system';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=d?'dark':'light';var bg=d?'#070b14':'#b9c1cf';var root=document.documentElement;root.classList.toggle('dark',d);root.classList.toggle('wide',localStorage.getItem('npmrungame-wide')==='1');root.style.colorScheme=r;root.style.backgroundColor=bg;root.style.setProperty('--app-bg',bg);document.cookie=k+'='+encodeURIComponent(p)+';path=/;max-age=31536000;samesite=lax';document.cookie=rk+'='+r+';path=/;max-age=31536000;samesite=lax';var l=localStorage.getItem('npmrungame-locale');if(l==='tr'||l==='en')root.lang=l;}catch(e){}})();`,
+          innerHTML: `(function(){try{var k='npmrungame-theme',rk='npmrungame-theme-resolved';var p=localStorage.getItem(k)||'system';var d=p==='dark'||(p==='system'&&window.matchMedia('(prefers-color-scheme: dark)').matches);var r=d?'dark':'light';var bg=d?'#070b14':'#f5f7fa';var root=document.documentElement;root.classList.toggle('dark',d);root.classList.toggle('wide',localStorage.getItem('npmrungame-wide')==='1');root.style.colorScheme=r;root.style.backgroundColor=bg;root.style.setProperty('--app-bg',bg);document.cookie=k+'='+encodeURIComponent(p)+';path=/;max-age=31536000;samesite=lax';document.cookie=rk+'='+r+';path=/;max-age=31536000;samesite=lax';var l=localStorage.getItem('npmrungame-locale');if(l==='tr'||l==='en')root.lang=l;}catch(e){}})();`,
           tagPosition: "head",
         },
       ],
@@ -284,15 +284,15 @@ export default defineNuxtConfig({
           light: {
             dark: false,
             colors: {
-              background: "#B9C1CF",
-              surface: "#CED5E0",
-              surfaceBright: "#CED5E0",
-              surfaceLight: "#C2CAD6",
-              primary: "#059669",
+              background: "#f5f7fa",
+              surface: "#ffffff",
+              surfaceBright: "#ffffff",
+              surfaceLight: "#f1f4f8",
+              primary: "#2563EB",
               secondary: "#64748B",
               error: "#DC2626",
-              info: "#2563EB",
-              success: "#16A34A",
+              info: "#0284C7",
+              success: "#2563EB",
               warning: "#D97706",
             },
           },

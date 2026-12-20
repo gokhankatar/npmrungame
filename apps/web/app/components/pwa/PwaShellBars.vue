@@ -125,11 +125,11 @@ async function closeOfflineReady() {
   flex-wrap: wrap;
   padding: 0.85rem 1rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(8, 12, 20, 0.94);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.94) var(--dk), rgb(255 255 255 / 0.94));
   backdrop-filter: blur(12px);
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
-  color: #e8eef7;
+  box-shadow: 0 12px 36px rgb(0 0 0 / calc(0.45 * var(--sh)));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-family: Montserrat, system-ui, sans-serif;
 }
 
@@ -156,7 +156,7 @@ async function closeOfflineReady() {
 .pwa-bar__copy span {
   font-size: 0.78rem;
   font-weight: 600;
-  color: rgba(232, 238, 247, 0.68);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.68) var(--tn), rgb(11 18 32 / 0.88));
 }
 
 .pwa-bar__actions {
@@ -170,21 +170,21 @@ async function closeOfflineReady() {
   min-height: 2.15rem;
   padding: 0 0.85rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
   background: transparent;
-  color: rgba(232, 238, 247, 0.88);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.88) var(--tn), rgb(11 18 32 / 1));
   font-size: 0.8rem;
   font-weight: 750;
   cursor: pointer;
 }
 
 .pwa-bar__btn--primary {
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(52, 211, 153, 0.16);
-  color: #6ee7b7;
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 
 .pwa-bar__btn:hover {
-  border-color: rgba(255, 255, 255, 0.28);
+  border-color: rgb(var(--ink) / 0.28);
 }
 </style>

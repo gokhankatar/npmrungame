@@ -1053,6 +1053,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
     </template>
 
     <template v-else-if="tab === 'settings'">
+    <PanelPreferencesCard class="account-card" />
     <section class="account-card">
       <h2 class="account-card__title">{{ tx("panel.account.privacy") }}</h2>
       <label class="account-steam-auto">
@@ -2033,7 +2034,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   justify-content: center;
   gap: 0.35rem;
   border-radius: inherit;
-  background: rgb(4 7 13 / 0.62);
+  background: color-mix(in srgb, rgb(4 7 13 / 0.62) var(--dk), rgb(255 255 255 / 0.62));
   opacity: 0;
   transition: opacity 0.15s ease;
   pointer-events: none;
@@ -2050,7 +2051,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   .account-avatar-overlay {
     opacity: 1;
     pointer-events: auto;
-    background: rgb(4 7 13 / 0.45);
+    background: color-mix(in srgb, rgb(4 7 13 / 0.45) var(--dk), rgb(255 255 255 / 0.45));
   }
 }
 
@@ -2060,9 +2061,9 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   width: 2.15rem;
   height: 2.15rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.22);
-  background: rgb(12 18 32 / 0.9);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.22);
+  background: color-mix(in srgb, rgb(12 18 32 / 0.9) var(--dk), rgb(255 255 255 / 0.9));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   cursor: pointer;
 }
 
@@ -2073,7 +2074,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-avatar-tool--danger:hover:not(:disabled) {
   border-color: rgba(252, 165, 165, 0.55);
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 
 .account-avatar-tool:disabled {
@@ -2109,7 +2110,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 .account-avatar-copy > p {
   margin: 0.2rem 0 0;
   font-size: 0.82rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2153,7 +2154,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 .account-hint {
   margin: 0.65rem 0 0;
   font-size: 0.72rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .account-form {
@@ -2357,7 +2358,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 }
 
 .account-msg--err {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
 }
 
 .account-platforms__lead {
@@ -2378,11 +2379,11 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   margin: 0 0 1rem;
   font-size: 0.8rem;
   line-height: 1.45;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .account-platforms__guide a {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   font-weight: 750;
   text-decoration: none;
 }
@@ -2410,8 +2411,8 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   width: 2.5rem;
   height: 2.5rem;
   border-radius: 0.7rem;
-  background: rgb(27 40 56 / 0.9);
-  color: #c7d5e0;
+  background: color-mix(in srgb, rgb(27 40 56 / 0.9) var(--dk), rgb(255 255 255 / 0.9));
+  color: color-mix(in oklab, #c7d5e0 var(--tn), #0f172a);
   border: 1px solid rgb(102 192 244 / 0.35);
 }
 
@@ -2434,11 +2435,11 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   font-weight: 750;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .account-platform__badge--on {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .account-platform__facts {
@@ -2457,7 +2458,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   font-weight: 750;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .account-platform__facts dd {
@@ -2475,8 +2476,8 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   margin-top: 0.85rem;
   padding: 0.7rem 0.8rem;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
   cursor: pointer;
 }
 
@@ -2511,7 +2512,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-platform__icon--yt {
   background: rgba(255, 82, 82, 0.14) !important;
-  color: #ff8a80 !important;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29) !important;
 }
 
 .account-yt-row {
@@ -2525,7 +2526,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   height: 2.75rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgb(var(--ink) / 0.15);
 }
 
 .account-yt-row strong {
@@ -2534,14 +2535,14 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 }
 
 .account-yt-row small {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.8rem;
 }
 
 .account-btn--steam {
-  background: #1b2838;
+  background: color-mix(in srgb, #1b2838 var(--dk), #fff);
   border-color: rgb(102 192 244 / 0.45);
-  color: #c7d5e0;
+  color: color-mix(in oklab, #c7d5e0 var(--tn), #0f172a);
 }
 
 .account-btn--steam:hover:not(:disabled) {
@@ -2551,7 +2552,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-btn--youtube {
   background: #ff5252;
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgb(var(--ink) / 0.2);
   color: #fff;
 }
 
@@ -2565,7 +2566,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   text-decoration: none;
   background: rgba(255, 82, 82, 0.14);
   border: 1px solid rgba(255, 82, 82, 0.35);
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
   font-weight: 700;
@@ -2578,13 +2579,13 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-platform__icon--xbox {
   background: rgba(16, 124, 16, 0.16) !important;
-  color: #9ae69a !important;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420) !important;
   border-color: rgba(16, 124, 16, 0.42) !important;
 }
 
 .account-btn--xbox {
   background: #107c10;
-  border-color: rgba(255, 255, 255, 0.18);
+  border-color: rgb(var(--ink) / 0.18);
   color: #fff;
 }
 
@@ -2598,7 +2599,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   text-decoration: none;
   background: rgba(16, 124, 16, 0.14);
   border: 1px solid rgba(16, 124, 16, 0.4);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
   font-weight: 700;
@@ -2615,7 +2616,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-platform__icon--epic {
   background: rgba(167, 139, 250, 0.16) !important;
-  color: #c4b5fd !important;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c) !important;
   border-color: rgba(167, 139, 250, 0.42) !important;
 }
 
@@ -2625,7 +2626,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   gap: 0.4rem;
   text-decoration: none;
   background: #6d28d9;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
   color: #fff;
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
@@ -2643,7 +2644,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   text-decoration: none;
   background: rgba(167, 139, 250, 0.14);
   border: 1px solid rgba(167, 139, 250, 0.4);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
   font-weight: 700;
@@ -2656,7 +2657,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-platform__icon--nintendo {
   background: rgba(230, 0, 18, 0.16) !important;
-  color: #ff8a95 !important;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941) !important;
   border-color: rgba(230, 0, 18, 0.42) !important;
 }
 
@@ -2666,7 +2667,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   gap: 0.4rem;
   text-decoration: none;
   background: #e60012;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
   color: #fff;
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
@@ -2684,7 +2685,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   text-decoration: none;
   background: rgba(230, 0, 18, 0.14);
   border: 1px solid rgba(230, 0, 18, 0.4);
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
   font-weight: 700;
@@ -2693,20 +2694,20 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-platform__icon--psn {
   background: rgba(0, 112, 209, 0.16) !important;
-  color: #7ec8ff !important;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b) !important;
   border-color: rgba(0, 112, 209, 0.4) !important;
 }
 
 .account-psn-steps {
   margin: 0 0 0.75rem;
   padding-left: 1.15rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.8rem;
   line-height: 1.5;
 }
 
 .account-psn-steps a {
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   font-weight: 750;
   word-break: break-all;
 }
@@ -2725,7 +2726,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-psn-wizard__step {
   margin: 0;
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   font-size: 0.75rem;
   font-weight: 800;
   letter-spacing: 0.06em;
@@ -2748,7 +2749,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 
 .account-btn--psn {
   background: #0070d1;
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgb(var(--ink) / 0.2);
   color: #fff;
 }
 
@@ -2762,7 +2763,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
   text-decoration: none;
   background: rgba(0, 112, 209, 0.14);
   border: 1px solid rgba(0, 112, 209, 0.4);
-  color: #7ec8ff;
+  color: color-mix(in oklab, #7ec8ff var(--ck), #07669b);
   padding: 0.5rem 0.9rem;
   border-radius: 0.65rem;
   font-weight: 700;
@@ -2784,22 +2785,22 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
 /* —— Aydınlık mod: pastel / açık mürekkep kontrastı —— */
 .panel-shell[data-theme="light"] .account-username-chip,
 html:not(.dark) .account-username-chip {
-  color: #065f46;
-  border-color: rgba(4, 120, 87, 0.4);
-  background: rgba(4, 120, 87, 0.12);
+  color: #1e40af;
+  border-color: rgba(37, 99, 235, 0.4);
+  background: rgba(37, 99, 235, 0.12);
 }
 
 .panel-shell[data-theme="light"] .account-username-chip--on,
 html:not(.dark) .account-username-chip--on {
-  color: #064e3b;
-  border-color: rgba(4, 120, 87, 0.55);
-  background: rgba(4, 120, 87, 0.18);
-  box-shadow: 0 0 0 2px rgba(4, 120, 87, 0.16);
+  color: #1e3a8a;
+  border-color: rgba(37, 99, 235, 0.55);
+  background: rgba(37, 99, 235, 0.18);
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
 }
 
 .panel-shell[data-theme="light"] .account-platform__badge--on,
 html:not(.dark) .account-platform__badge--on {
-  color: #047857;
+  color: #2563eb;
   font-weight: 800;
 }
 

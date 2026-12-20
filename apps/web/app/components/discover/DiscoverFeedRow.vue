@@ -541,7 +541,7 @@ const achTitle = computed(
   );
   box-shadow:
     0 0 0 1px rgba(16, 124, 16, 0.18),
-    0 10px 28px rgba(0, 0, 0, 0.35);
+    0 10px 28px rgb(0 0 0 / calc(0.35 * var(--sh)));
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -556,7 +556,7 @@ const achTitle = computed(
   right: -0.65rem;
   bottom: -1.15rem;
   z-index: 0;
-  color: #52b043;
+  color: color-mix(in oklab, #52b043 var(--ck), #197502);
   opacity: 0.22;
   transform: rotate(-12deg);
   pointer-events: none;
@@ -576,7 +576,7 @@ const achTitle = computed(
   border-radius: 0.7rem;
   display: grid;
   place-items: center;
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   background: radial-gradient(
     circle at 50% 40%,
     rgba(82, 176, 67, 0.28),
@@ -599,7 +599,7 @@ const achTitle = computed(
   font-size: 0.8rem;
   font-weight: 650;
   line-height: 1.4;
-  color: rgba(226, 232, 240, 0.9);
+  color: color-mix(in oklab, rgba(226, 232, 240, 0.9) var(--tn), rgb(11 18 32 / 1));
 }
 
 .dff-toast__av {
@@ -617,7 +617,7 @@ const achTitle = computed(
   display: grid;
   place-items: center;
   background: rgba(82, 176, 67, 0.22);
-  color: #bbf7d0;
+  color: color-mix(in oklab, #bbf7d0 var(--ck), #247148);
   font-size: 0.72rem;
   font-weight: 850;
 }
@@ -633,25 +633,25 @@ const achTitle = computed(
 
 .dff-toast__line strong {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-toast__line em {
   font-style: normal;
   font-weight: 800;
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .dff-toast__line b {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-toast__desc {
   margin: 0.2rem 0 0;
   font-size: 0.74rem;
   font-weight: 600;
-  color: rgba(203, 213, 225, 0.88);
+  color: color-mix(in oklab, rgba(203, 213, 225, 0.88) var(--tn), rgb(11 18 32 / 1));
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -663,7 +663,7 @@ const achTitle = computed(
   margin-top: 0.2rem;
   font-size: 0.66rem;
   font-weight: 700;
-  color: rgba(148, 163, 184, 0.9);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 
 .dff-toast__gs {
@@ -674,7 +674,7 @@ const achTitle = computed(
   line-height: 1;
   font-size: 0.95rem;
   font-weight: 850;
-  color: #bbf7d0;
+  color: color-mix(in oklab, #bbf7d0 var(--ck), #247148);
   white-space: nowrap;
   z-index: 1;
 }
@@ -717,9 +717,9 @@ const achTitle = computed(
   border-radius: 0.7rem;
   object-fit: cover;
   border: 1px solid rgba(82, 176, 67, 0.35);
-  background: #0a120c;
+  background: color-mix(in srgb, #0a120c var(--dk), #fff);
   display: block;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .dff-toast__rate {
@@ -729,9 +729,9 @@ const achTitle = computed(
   transform: translateX(-50%);
   padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  background: rgba(8, 20, 12, 0.92);
+  background: color-mix(in srgb, rgba(8, 20, 12, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid rgba(82, 176, 67, 0.45);
-  color: #bbf7d0;
+  color: color-mix(in oklab, #bbf7d0 var(--ck), #247148);
   font-size: 0.6rem;
   font-weight: 850;
   white-space: nowrap;
@@ -745,9 +745,9 @@ const achTitle = computed(
   align-items: center;
   padding: 0.8rem 0.9rem;
   border-radius: 0.35rem;
-  background: linear-gradient(90deg, #1b2838 0%, #171a21 55%, #1b2838 100%);
+  background: linear-gradient(90deg, color-mix(in srgb, #1b2838 var(--dk), #fff) 0%, color-mix(in srgb, #171a21 var(--dk), #fff) 55%, color-mix(in srgb, #1b2838 var(--dk), #fff) 100%);
   border: 1px solid rgba(102, 192, 244, 0.22);
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / calc(0.25 * var(--sh)));
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -762,7 +762,7 @@ const achTitle = computed(
   right: -0.65rem;
   bottom: -1.15rem;
   z-index: 0;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   opacity: 0.2;
   transform: rotate(-12deg);
   pointer-events: none;
@@ -798,9 +798,9 @@ const achTitle = computed(
   transform: translateX(-50%);
   padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  background: rgba(8, 14, 20, 0.92);
+  background: color-mix(in srgb, rgba(8, 14, 20, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid rgba(102, 192, 244, 0.45);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
   font-size: 0.6rem;
   font-weight: 850;
   white-space: nowrap;
@@ -809,8 +809,8 @@ const achTitle = computed(
 .dff-steam__icon--fb {
   display: grid;
   place-items: center;
-  color: #c4b550;
-  background: #0e141c;
+  color: color-mix(in oklab, #c4b550 var(--ck), #6d6102);
+  background: color-mix(in srgb, #0e141c var(--dk), #fff);
 }
 
 .dff-steam__body {
@@ -826,7 +826,7 @@ const achTitle = computed(
   font-size: 0.78rem;
   font-weight: 650;
   line-height: 1.4;
-  color: #c7d0db;
+  color: color-mix(in oklab, #c7d0db var(--tn), #0f172a);
 }
 
 .dff-steam__av {
@@ -844,7 +844,7 @@ const achTitle = computed(
   display: grid;
   place-items: center;
   background: rgba(102, 192, 244, 0.18);
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
   font-size: 0.72rem;
   font-weight: 850;
 }
@@ -861,25 +861,25 @@ const achTitle = computed(
 .dff-steam__line strong {
   display: inline;
   font-size: inherit;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-steam__line em {
   font-style: normal;
   font-weight: 800;
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 
 .dff-steam__line b {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-steam__desc {
   margin: 0.28rem 0 0;
   font-size: 0.74rem;
   font-weight: 600;
-  color: #acb2b8;
+  color: color-mix(in oklab, #acb2b8 var(--tk), #0b1220);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -891,7 +891,7 @@ const achTitle = computed(
   margin-top: 0.2rem;
   font-size: 0.66rem;
   font-weight: 700;
-  color: #7a8490;
+  color: color-mix(in oklab, #7a8490 var(--tk), #0b1220);
 }
 
 /* —— Epic toast (tek yüzey + wm) —— */
@@ -904,12 +904,12 @@ const achTitle = computed(
   border-radius: 0.55rem;
   background: linear-gradient(
     105deg,
-    #121212 0%,
-    #16141c 55%,
-    #1a1524 100%
+    color-mix(in srgb, #121212 var(--dk), #fff) 0%,
+    color-mix(in srgb, #16141c var(--dk), #fff) 55%,
+    color-mix(in srgb, #1a1524 var(--dk), #fff) 100%
   );
   border: 1px solid rgba(167, 139, 250, 0.22);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.35 * var(--sh)));
   position: relative;
   overflow: hidden;
   isolation: isolate;
@@ -924,7 +924,7 @@ const achTitle = computed(
   right: -0.65rem;
   bottom: -1.15rem;
   z-index: 0;
-  color: #a78bfa;
+  color: color-mix(in oklab, #a78bfa var(--ck), #6845b5);
   opacity: 0.2;
   transform: rotate(-12deg);
   pointer-events: none;
@@ -949,7 +949,7 @@ const achTitle = computed(
   border-radius: 0.7rem;
   object-fit: cover;
   border: 1px solid rgba(167, 139, 250, 0.35);
-  background: #0a0a0a;
+  background: color-mix(in srgb, #0a0a0a var(--dk), #fff);
   display: block;
 }
 
@@ -960,9 +960,9 @@ const achTitle = computed(
   transform: translateX(-50%);
   padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  background: rgba(12, 8, 20, 0.92);
+  background: color-mix(in srgb, rgba(12, 8, 20, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid rgba(167, 139, 250, 0.45);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   font-size: 0.6rem;
   font-weight: 850;
   white-space: nowrap;
@@ -977,7 +977,7 @@ const achTitle = computed(
   color: #fff;
   background:
     radial-gradient(circle at 50% 30%, rgba(96, 165, 250, 0.55), transparent 55%),
-    radial-gradient(circle at 50% 70%, rgba(109, 40, 217, 0.35), #1a1a1a 70%);
+    radial-gradient(circle at 50% 70%, rgba(109, 40, 217, 0.35), color-mix(in srgb, #1a1a1a var(--dk), #fff) 70%);
   border: 1px solid rgba(167, 139, 250, 0.35);
   flex-shrink: 0;
 }
@@ -995,7 +995,7 @@ const achTitle = computed(
   font-size: 0.78rem;
   font-weight: 650;
   line-height: 1.4;
-  color: rgba(226, 232, 240, 0.88);
+  color: color-mix(in oklab, rgba(226, 232, 240, 0.88) var(--tn), rgb(11 18 32 / 1));
 }
 
 .dff-epic__av {
@@ -1013,7 +1013,7 @@ const achTitle = computed(
   display: grid;
   place-items: center;
   background: rgba(167, 139, 250, 0.2);
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   font-size: 0.72rem;
   font-weight: 850;
 }
@@ -1030,25 +1030,25 @@ const achTitle = computed(
 .dff-epic__line strong {
   display: inline;
   font-size: inherit;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-epic__line b {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-epic__line em {
   font-style: normal;
   font-weight: 800;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
 }
 
 .dff-epic__desc {
   margin: 0.15rem 0 0;
   font-size: 0.74rem;
   font-weight: 600;
-  color: rgba(203, 213, 225, 0.85);
+  color: color-mix(in oklab, rgba(203, 213, 225, 0.85) var(--tn), rgb(11 18 32 / 1));
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1059,7 +1059,7 @@ const achTitle = computed(
   margin-top: 0.18rem;
   font-size: 0.66rem;
   font-weight: 700;
-  color: rgba(148, 163, 184, 0.85);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.85) var(--tk), rgb(11 18 32 / 1));
 }
 
 .dff-epic__xp {
@@ -1068,7 +1068,7 @@ const achTitle = computed(
   gap: 0.28rem;
   font-size: 0.92rem;
   font-weight: 850;
-  color: #c4b5fd;
+  color: color-mix(in oklab, #c4b5fd var(--ck), #64519c);
   white-space: nowrap;
 }
 
@@ -1085,7 +1085,7 @@ const achTitle = computed(
   border: 1px solid color-mix(in srgb, var(--medal) 35%, rgba(148, 163, 184, 0.2));
   background: linear-gradient(
     105deg,
-    rgba(16, 24, 36, 0.98) 0%,
+    color-mix(in srgb, rgba(16, 24, 36, 0.98) var(--dk), rgb(255 255 255 / 0.98)) 0%,
     color-mix(in srgb, var(--medal) 8%, transparent) 100%
   );
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--medal) 12%, transparent);
@@ -1106,7 +1106,7 @@ const achTitle = computed(
   right: 28%;
   bottom: -1.35rem;
   z-index: 0;
-  color: var(--medal);
+  color: color-mix(in oklab, var(--medal) var(--tk), #0b1220);
   opacity: 0.12;
   transform: rotate(-12deg);
   pointer-events: none;
@@ -1130,7 +1130,7 @@ const achTitle = computed(
   --medal: #ffd700;
 }
 .dff-psn[data-medal="platinum"] {
-  --medal: #e8e8e8;
+  --medal: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);
 }
 
 .dff-psn__main {
@@ -1153,15 +1153,15 @@ const achTitle = computed(
   border-radius: 0.8rem;
   object-fit: cover;
   display: block;
-  background: #0a0f18;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  background: color-mix(in srgb, #0a0f18 var(--dk), #fff);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .dff-psn__icon--fb {
   display: grid;
   place-items: center;
-  color: var(--medal);
+  color: color-mix(in oklab, var(--medal) var(--tk), #0b1220);
   background: color-mix(in srgb, var(--medal) 14%, transparent);
 }
 
@@ -1172,9 +1172,9 @@ const achTitle = computed(
   transform: translateX(-50%);
   padding: 0.08rem 0.35rem;
   border-radius: 999px;
-  background: rgba(8, 12, 20, 0.92);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.92) var(--dk), rgb(255 255 255 / 0.92));
   border: 1px solid color-mix(in srgb, var(--medal) 40%, transparent);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
   font-size: 0.6rem;
   font-weight: 850;
   white-space: nowrap;
@@ -1192,7 +1192,7 @@ const achTitle = computed(
   font-size: 0.76rem;
   font-weight: 650;
   line-height: 1.4;
-  color: rgba(226, 232, 240, 0.88);
+  color: color-mix(in oklab, rgba(226, 232, 240, 0.88) var(--tn), rgb(11 18 32 / 1));
 }
 
 .dff-psn__av {
@@ -1201,32 +1201,32 @@ const achTitle = computed(
   border-radius: 999px;
   object-fit: cover;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
 }
 
 .dff-psn__av--fb {
   display: grid;
   place-items: center;
   background: rgba(94, 179, 255, 0.18);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   font-size: 0.72rem;
   font-weight: 850;
 }
 
 .dff-psn__line strong {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-psn__line em {
   font-style: normal;
   font-weight: 800;
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .dff-psn__medal-inline {
   font-weight: 850;
-  color: var(--medal);
+  color: color-mix(in oklab, var(--medal) var(--tk), #0b1220);
 }
 
 .dff-psn__title-row {
@@ -1243,7 +1243,7 @@ const achTitle = computed(
   font-weight: 850;
   letter-spacing: -0.02em;
   line-height: 1.25;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-psn__meta {
@@ -1254,7 +1254,7 @@ const achTitle = computed(
   margin-top: 0.45rem;
   font-size: 0.72rem;
   font-weight: 750;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .dff-psn__medal {
@@ -1262,7 +1262,7 @@ const achTitle = computed(
   align-items: center;
   gap: 0.22rem;
   font-weight: 850;
-  color: var(--medal);
+  color: color-mix(in oklab, var(--medal) var(--tk), #0b1220);
 }
 
 .dff-psn__plat {
@@ -1272,7 +1272,7 @@ const achTitle = computed(
 }
 
 .dff-psn__meta time {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .dff-psn__side {
@@ -1281,7 +1281,7 @@ const achTitle = computed(
   justify-content: center;
   gap: 0.45rem;
   padding: 0.9rem 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
   background:
     repeating-linear-gradient(
       -32deg,
@@ -1293,7 +1293,7 @@ const achTitle = computed(
     linear-gradient(
       180deg,
       color-mix(in srgb, var(--medal) 14%, transparent) 0%,
-      rgba(12, 18, 26, 0.55) 100%
+      color-mix(in srgb, rgba(12, 18, 26, 0.55) var(--dk), rgb(255 255 255 / 0.55)) 100%
     );
   min-width: 0;
 }
@@ -1301,7 +1301,7 @@ const achTitle = computed(
 @media (min-width: 560px) {
   .dff-psn__side {
     border-top: 0;
-    border-left: 1px solid rgba(255, 255, 255, 0.1);
+    border-left: 1px solid rgb(var(--ink) / 0.1);
   }
 
   .dff-psn__wm {
@@ -1313,7 +1313,7 @@ const achTitle = computed(
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--medal);
+  color: color-mix(in oklab, var(--medal) var(--tk), #0b1220);
   font-weight: 900;
   letter-spacing: -0.02em;
 }
@@ -1325,7 +1325,7 @@ const achTitle = computed(
 
 .dff-psn__side-desc {
   margin: 0;
-  color: rgba(226, 232, 240, 0.9);
+  color: color-mix(in oklab, rgba(226, 232, 240, 0.9) var(--tn), rgb(11 18 32 / 1));
   font-size: 0.8rem;
   font-weight: 650;
   line-height: 1.4;
@@ -1343,8 +1343,8 @@ const achTitle = computed(
   align-items: center;
   padding: 0.8rem 0.9rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(8, 12, 20, 0.72);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
   text-decoration: none;
   color: inherit;
   transition:
@@ -1355,8 +1355,8 @@ const achTitle = computed(
 }
 
 .dff-row:hover {
-  border-color: rgba(52, 211, 153, 0.35);
-  background: rgba(12, 18, 28, 0.92);
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgba(12, 18, 28, 0.92) var(--dk), rgb(255 255 255 / 0.92));
 }
 
 .dff-row[data-type="steam_live"] {
@@ -1376,14 +1376,14 @@ const achTitle = computed(
   height: 2.6rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
 }
 
 .dff-row__av--fb {
   display: grid;
   place-items: center;
-  background: rgba(52, 211, 153, 0.16);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-size: 0.9rem;
   font-weight: 800;
 }
@@ -1399,26 +1399,26 @@ const achTitle = computed(
   font-size: 0.92rem;
   font-weight: 650;
   line-height: 1.35;
-  color: rgba(232, 238, 247, 0.88);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.88) var(--tn), rgb(11 18 32 / 1));
 }
 
 .dff-row__line strong {
   font-weight: 850;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .dff-row__line em {
   font-style: normal;
   font-weight: 800;
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 
 .dff-row[data-type="completed"] .dff-row__line em {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .dff-row[data-type="radar"] .dff-row__line em {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .dff-row__sub {
@@ -1429,7 +1429,7 @@ const achTitle = computed(
   gap: 0.35rem;
   font-size: 0.74rem;
   font-weight: 700;
-  color: rgba(148, 163, 184, 0.95);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.95) var(--tk), rgb(11 18 32 / 1));
 }
 
 .dff-row__plat {
@@ -1441,29 +1441,29 @@ const achTitle = computed(
   font-size: 0.65rem;
   font-weight: 850;
   border: 1px solid rgba(148, 163, 184, 0.28);
-  background: rgba(255, 255, 255, 0.04);
-  color: #cbd5e1;
+  background: rgb(var(--ink) / 0.04);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .dff-row__plat[data-plat="steam"] {
   border-color: rgba(102, 192, 244, 0.4);
-  color: #9fd4ff;
+  color: color-mix(in oklab, #9fd4ff var(--ck), #236694);
 }
 
 .dff-row__plat[data-plat="psn"] {
   border-color: rgba(94, 179, 255, 0.45);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .dff-row__plat[data-plat="xbox"] {
   border-color: rgba(52, 211, 153, 0.4);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .dff-row__time {
   font-size: 0.72rem;
   font-weight: 700;
-  color: rgba(148, 163, 184, 0.9);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.9) var(--tk), rgb(11 18 32 / 1));
 }
 
 .dff-row__thumb {
@@ -1471,15 +1471,15 @@ const achTitle = computed(
   height: 3.45rem;
   border-radius: 0.55rem;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: #0a1018;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, #0a1018 var(--dk), #fff);
+  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .dff-row__thumb--fb {
   display: grid;
   place-items: center;
-  color: rgba(148, 163, 184, 0.85);
+  color: color-mix(in oklab, rgba(148, 163, 184, 0.85) var(--tk), rgb(11 18 32 / 1));
 }
 
 @keyframes dff-rise {

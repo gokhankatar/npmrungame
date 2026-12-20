@@ -8,7 +8,6 @@ import { useQuickAccess } from "~/composables/panel/useQuickAccess";
 import PanelProfileMenu from "~/components/panel/PanelProfileMenu.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import PanelSearch from "~/components/panel/PanelSearch.vue";
-import PanelCurrencyTab from "~/components/panel/PanelCurrencyTab.vue";
 import { useChatInbox } from "~/composables/social/useChatInbox";
 import { useConnectorSync } from "~/composables/platforms/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
@@ -234,14 +233,9 @@ watch(rail, (isRail) => {
           <v-icon icon="mdi-home-outline" size="20" />
         </NuxtLink>
         <PanelNotifyBell />
-        <div class="panel-appbar__prefs">
-          <CommonAppPreferences variant="dropdown" />
-        </div>
         <PanelProfileMenu />
       </div>
     </header>
-
-    <PanelCurrencyTab />
 
     <div
       v-if="mobileOpen"
@@ -389,20 +383,6 @@ watch(rail, (isRail) => {
 
 <style scoped>
 .panel-shell {
-  --panel-bg: #070b14;
-  --panel-side: #0c1220;
-  --panel-border: rgb(255 255 255 / 0.08);
-  --panel-text: #e8eef7;
-  --panel-muted: #94a3b8;
-  --panel-accent: #69f0ae;
-  --panel-accent-ink: #07140f;
-  --panel-card: #0c1220;
-  --panel-card-border: rgb(255 255 255 / 0.1);
-  --panel-card-shadow: 0 8px 28px rgb(0 0 0 / 0.22);
-  --panel-soft: rgb(0 0 0 / 0.22);
-  --panel-title-grad: linear-gradient(120deg, #ffffff 0%, #69f0ae 52%, #b9f6ca 100%);
-  --panel-icon-bg: rgb(105 240 174 / 0.1);
-  --panel-icon-border: rgb(105 240 174 / 0.28);
   --panel-side-w: 16.5rem;
   --panel-rail-w: 4.5rem;
   --panel-appbar-h: 3.65rem;
@@ -418,23 +398,7 @@ watch(rail, (isRail) => {
 }
 
 .panel-shell[data-theme="light"] {
-  /* Keşif’te sorun yok — aynı orta slate palet */
-  --panel-bg: #b9c1cf;
-  --panel-side: #c8d0dc;
-  --panel-border: rgb(15 23 42 / 0.14);
-  --panel-text: #0f172a;
-  --panel-muted: #334155;
-  --panel-accent: #047857;
-  --panel-accent-ink: #ffffff;
-  --panel-card: #ced5e0;
-  --panel-card-border: rgb(15 23 42 / 0.16);
-  --panel-card-shadow: 0 1px 2px rgb(15 23 42 / 0.06);
-  --panel-soft: #c2cad6;
-  --panel-title-grad: linear-gradient(120deg, #0f172a 0%, #065f46 55%, #047857 100%);
-  --panel-icon-bg: rgb(4 120 87 / 0.14);
-  --panel-icon-border: rgb(4 120 87 / 0.38);
   color-scheme: light;
-  background: var(--panel-bg);
 }
 
 .panel-appbar {
@@ -454,7 +418,7 @@ watch(rail, (isRail) => {
   box-sizing: border-box;
   padding: 0 0.65rem 0 0.55rem;
   border-bottom: 1px solid var(--panel-border);
-  background: rgb(12 18 32 / 0.92);
+  background: color-mix(in srgb, rgb(12 18 32 / 0.92) var(--dk), rgb(255 255 255 / 0.92));
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   /* overflow:hidden dropdown menüleri (TR / Sistem / profil) kesiyordu */
@@ -462,7 +426,7 @@ watch(rail, (isRail) => {
 }
 
 .panel-shell[data-theme="light"] .panel-appbar {
-  background: #c8d0dc;
+  background: #ffffff;
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }
@@ -586,8 +550,7 @@ watch(rail, (isRail) => {
 }
 
 @media (max-width: 1023px) {
-  /* Telefon ve tablet: dil/tema açılır menüde, ana sayfa profil menüsünde */
-  .panel-appbar__prefs,
+  /* Telefon ve tablet: ana sayfa bağlantısı profil menüsünde */
   .panel-icon-btn--home {
     display: none;
   }
@@ -678,7 +641,7 @@ watch(rail, (isRail) => {
   position: fixed;
   inset: 0;
   z-index: 45;
-  background: rgb(0 0 0 / 0.45);
+  background: rgb(var(--shade) / calc(0.45 * var(--sh)));
 }
 
 @media (min-width: 1024px) {
@@ -747,7 +710,7 @@ watch(rail, (isRail) => {
 
 .panel-rail-btn:hover {
   color: var(--panel-text);
-  background: rgb(105 240 174 / 0.08);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
 }
 
 @media (min-width: 1024px) {
@@ -786,12 +749,12 @@ watch(rail, (isRail) => {
 }
 
 .panel-nav__link:hover {
-  background: rgb(105 240 174 / 0.08);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
   color: var(--panel-text);
 }
 
 .panel-nav__link--active {
-  background: rgb(105 240 174 / 0.14);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.14) var(--gk), rgb(37 99 235 / 0.14));
   color: var(--panel-accent);
 }
 
@@ -899,7 +862,7 @@ watch(rail, (isRail) => {
   gap: 0.15rem;
   padding: 0.15rem 0 0.35rem 0.55rem;
   margin-left: 0.55rem;
-  border-left: 1px solid rgb(105 240 174 / 0.22);
+  border-left: 1px solid color-mix(in srgb, rgb(105 240 174 / 0.22) var(--gk), rgb(37 99 235 / 0.22));
 }
 
 .panel-nav__link--child {
@@ -908,8 +871,8 @@ watch(rail, (isRail) => {
 }
 
 .panel-shell[data-theme="light"] .panel-nav__link--active {
-  color: #065f46;
-  background: rgb(4 120 87 / 0.14);
+  color: #1e40af;
+  background: rgb(37 99 235 / 0.14);
   font-weight: 800;
 }
 
@@ -918,8 +881,8 @@ watch(rail, (isRail) => {
   background: none;
   -webkit-background-clip: unset;
   background-clip: unset;
-  -webkit-text-fill-color: #065f46;
-  color: #065f46;
+  -webkit-text-fill-color: #1e40af;
+  color: #1e40af;
 }
 
 .panel-sidebar__foot {

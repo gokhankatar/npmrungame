@@ -653,14 +653,14 @@ watch(gameId, loadGame, { immediate: true });
   height: 96px;
   border-radius: 12px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
 }
 
 .play-notes-hero__cover--empty {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
 }
 
 .play-notes-hero__copy {
@@ -672,7 +672,7 @@ watch(gameId, loadGame, { immediate: true });
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgba(64, 196, 255, 0.9);
+  color: color-mix(in oklab, rgba(64, 196, 255, 0.9) var(--tk), rgb(11 18 32 / 1));
   display: flex;
   align-items: center;
 }
@@ -681,14 +681,14 @@ watch(gameId, loadGame, { immediate: true });
   margin: 0;
   font-size: clamp(1.15rem, 2.5vw, 1.55rem);
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   line-height: 1.2;
 }
 
 .play-notes-hero__sub {
   margin-top: 0.35rem;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.48);
+  color: rgb(var(--ink) / calc(0.48 + var(--ia)));
 }
 
 .play-notes-hero__add {
@@ -698,7 +698,7 @@ watch(gameId, loadGame, { immediate: true });
 .play-notes-saving {
   align-items: center;
   font-size: 0.72rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
 }
 
 .play-notes-save-msg {
@@ -707,11 +707,11 @@ watch(gameId, loadGame, { immediate: true });
 }
 
 .play-notes-save-msg--ok {
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
 }
 
 .play-notes-save-msg--err {
-  color: #ef5350;
+  color: color-mix(in oklab, #ef5350 var(--ck), #ac2629);
 }
 
 .notes-empty-card {
@@ -748,13 +748,13 @@ watch(gameId, loadGame, { immediate: true });
 .notes-empty-card__title {
   font-size: 1.05rem;
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .notes-empty-card__sub {
   max-width: 360px;
   font-size: 0.82rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
   line-height: 1.45;
 }
 
@@ -788,7 +788,7 @@ watch(gameId, loadGame, { immediate: true });
   aspect-ratio: 16 / 9;
   border-radius: 8px;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
   background: #000;
 }
 
@@ -824,7 +824,7 @@ watch(gameId, loadGame, { immediate: true });
   border-radius: 999px;
   border: 1px dashed rgba(64, 196, 255, 0.45);
   background: transparent;
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
   font-size: 0.75rem;
   font-weight: 700;
   cursor: pointer;
@@ -848,7 +848,7 @@ watch(gameId, loadGame, { immediate: true });
 .play-notes-yt__colon {
   font-size: 0.95rem;
   font-weight: 800;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgb(var(--ink) / calc(0.4 + var(--ia)));
 }
 
 .play-notes-yt__clear {
@@ -859,14 +859,14 @@ watch(gameId, loadGame, { immediate: true });
   height: 28px;
   border: none;
   border-radius: 8px;
-  background: rgba(255, 255, 255, 0.06);
-  color: rgba(255, 255, 255, 0.55);
+  background: rgb(var(--ink) / 0.06);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
   cursor: pointer;
 }
 
 .play-notes-yt__clear:hover {
   background: rgba(239, 83, 80, 0.15);
-  color: #ef5350;
+  color: color-mix(in oklab, #ef5350 var(--ck), #ac2629);
 }
 
 .note-card {
@@ -896,8 +896,8 @@ watch(gameId, loadGame, { immediate: true });
   min-height: 72px;
   border-radius: 10px;
   overflow: hidden;
-  background: #111;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, #111 var(--dk), #fff);
+  border: 1px solid rgb(var(--ink) / 0.08);
   text-decoration: none;
 }
 
@@ -905,7 +905,7 @@ watch(gameId, loadGame, { immediate: true });
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
 }
 
 .note-card__cover-img {
@@ -921,8 +921,8 @@ watch(gameId, loadGame, { immediate: true });
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.28);
-  color: #fff;
+  background: rgb(var(--shade) / calc(0.28 * var(--sh)));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -972,12 +972,12 @@ watch(gameId, loadGame, { immediate: true });
 
 .note-card__status--todo {
   background: rgba(64, 196, 255, 0.14);
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
 }
 
 .note-card__status--done {
   background: rgba(105, 240, 174, 0.14);
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
 }
 
 .note-card__actions {
@@ -999,7 +999,7 @@ watch(gameId, loadGame, { immediate: true });
 }
 
 .note-card__action:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 
 .note-card__action--danger:hover {
@@ -1008,14 +1008,14 @@ watch(gameId, loadGame, { immediate: true });
 
 .note-card__text {
   font-size: 0.86rem;
-  color: rgba(255, 255, 255, 0.92);
+  color: rgb(var(--ink) / calc(0.92 + var(--ia)));
   line-height: 1.4;
   white-space: pre-wrap;
   word-break: break-word;
 }
 
 .note-card--done .note-card__text {
-  color: rgba(255, 255, 255, 0.48);
+  color: rgb(var(--ink) / calc(0.48 + var(--ia)));
   text-decoration: line-through;
 }
 
@@ -1026,17 +1026,17 @@ watch(gameId, loadGame, { immediate: true });
   margin-top: auto;
   font-size: 0.72rem;
   font-weight: 700;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
   text-decoration: none;
 }
 
 .note-card__link:hover {
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
 }
 
 .add-note-dialog {
-  background: #141416 !important;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: color-mix(in srgb, #141416 var(--dk), #fff) !important;
+  border: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .add-note-dialog__head {
@@ -1052,13 +1052,13 @@ watch(gameId, loadGame, { immediate: true });
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #40c4ff;
+  color: color-mix(in oklab, #40c4ff var(--ck), #01698f);
 }
 
 .add-note-dialog__title {
   font-size: 1.15rem;
   font-weight: 800;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .add-note-dialog__body {
@@ -1075,7 +1075,7 @@ watch(gameId, loadGame, { immediate: true });
 .play-notes-page__empty {
   text-align: center;
   padding: 4rem 1rem;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgb(var(--ink) / calc(0.7 + var(--ia)));
 }
 
 @media (max-width: 600px) {

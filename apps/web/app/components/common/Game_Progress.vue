@@ -330,7 +330,7 @@ const note = computed(() => {
   gap: 0.4rem;
   margin-top: 0.55rem;
   padding-top: 0.55rem;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
   font-size: 0.72rem;
   cursor: default;
 }
@@ -344,26 +344,26 @@ const note = computed(() => {
 .gprog__insight {
   display: block;
   margin: 0.1rem 0 0;
-  color: rgb(226 232 240);
+  color: color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a);
   font-size: 0.88rem;
   font-weight: 600;
 }
 /* Parlama rengi aşamaya göre: ana hikâye yeşil, yan içerik mavi, eksiksiz mor, bitmiş altın */
-.gprog__insight[data-phase="main"] { --shine: #6ee7b7; --shine-light: #059669; }
+.gprog__insight[data-phase="main"] { --shine: color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)); --shine-light: color-mix(in srgb, #059669 var(--gk), var(--gb)); }
 .gprog__insight[data-phase="extra"] { --shine: #93c5fd; --shine-light: #2563eb; }
 .gprog__insight[data-phase="full"] { --shine: #d8b4fe; --shine-light: #9333ea; }
 .gprog__insight[data-phase="done"] { --shine: #fde68a; --shine-light: #b45309; }
-.gprog__insight[data-phase="extra"] .v-icon { color: #93c5fd; }
-.gprog__insight[data-phase="full"] .v-icon { color: #d8b4fe; }
-.gprog__insight[data-phase="done"] .v-icon { color: #fde68a; }
+.gprog__insight[data-phase="extra"] .v-icon { color: color-mix(in oklab, #93c5fd var(--ck), #2b639c); }
+.gprog__insight[data-phase="full"] .v-icon { color: color-mix(in oklab, #d8b4fe var(--ck), #724b97); }
+.gprog__insight[data-phase="done"] .v-icon { color: color-mix(in oklab, #fde68a var(--ck), #715f09); }
 .gprog__shine-text {
   background: linear-gradient(
     100deg,
-    rgb(226 232 240) 0%,
-    rgb(226 232 240) 40%,
+    color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a) 0%,
+    color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a) 40%,
     var(--shine, #a7f3d0) 50%,
-    rgb(226 232 240) 60%,
-    rgb(226 232 240) 100%
+    color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a) 60%,
+    color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a) 100%
   );
   background-size: 250% 100%;
   -webkit-background-clip: text;
@@ -376,21 +376,21 @@ const note = computed(() => {
   to { background-position: -125% 0; }
 }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__shine-text) {
-  background-image: linear-gradient(100deg, #1e293b 0%, #1e293b 40%, var(--shine-light, #059669) 50%, #1e293b 60%, #1e293b 100%);
+  background-image: linear-gradient(100deg, #1e293b 0%, #1e293b 40%, var(--shine-light, #2563eb) 50%, #1e293b 60%, #1e293b 100%);
 }
 .gprog__insight-icon {
   margin-left: 0.3rem;
   vertical-align: -0.15em;
 }
 .gprog__insight .v-icon {
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 .gprog__low {
   display: flex;
   align-items: center;
   gap: 0.35rem;
   margin: 0;
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
   font-size: 0.74rem;
 }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__low) { color: #475569; }
@@ -420,10 +420,10 @@ const note = computed(() => {
   background: rgb(148 163 184 / 0.07);
 }
 .gprog__tile[data-over] .gprog__tile-pct {
-  color: rgb(203 213 225);
+  color: color-mix(in oklab, rgb(203 213 225) var(--tn), #0f172a);
 }
 .gprog__tile[data-over] .gprog__tile-check {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--gk), var(--gt));
 }
 .gprog__tile[data-over] .gprog__fill {
   background: rgb(148 163 184 / 0.55);
@@ -437,14 +437,14 @@ const note = computed(() => {
   background: rgb(100 116 139 / 0.07);
 }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__tile[data-over] .gprog__tile-pct) { color: #475569; }
-:global(.panel-shell[data-theme="light"] .gprog .gprog__tile[data-over] .gprog__tile-check) { color: #059669; }
+:global(.panel-shell[data-theme="light"] .gprog .gprog__tile[data-over] .gprog__tile-check) { color: #2563eb; }
 .gprog__tile-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 .gprog__tile-name {
-  color: rgb(203 213 225);
+  color: color-mix(in oklab, rgb(203 213 225) var(--tn), #0f172a);
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.01em;
@@ -462,7 +462,7 @@ const note = computed(() => {
 .gprog__tile-track {
   height: 6px;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 .gprog__tile-track .gprog__fill {
@@ -487,12 +487,12 @@ const note = computed(() => {
   box-shadow: 0 0 10px rgb(var(--c) / 0.55);
 }
 .gprog__tile-hours {
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
   font-size: 0.75rem;
   font-variant-numeric: tabular-nums;
 }
 .gprog__tile-hours b {
-  color: rgb(226 232 240);
+  color: color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a);
   font-weight: 700;
 }
 .gprog__tile-hours small {
@@ -500,7 +500,7 @@ const note = computed(() => {
   opacity: 0.8;
 }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__insight) { color: #1e293b; }
-:global(.panel-shell[data-theme="light"] .gprog .gprog__insight .v-icon) { color: #047857; }
+:global(.panel-shell[data-theme="light"] .gprog .gprog__insight .v-icon) { color: #2563eb; }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__tile) { --c: 4 120 87; }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__tile--extra) { --c: 29 78 216; }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__tile--full) { --c: 126 34 206; }
@@ -558,10 +558,10 @@ const note = computed(() => {
   stroke-width: 4;
 }
 .gprog__ring-bg {
-  stroke: rgb(255 255 255 / 0.1);
+  stroke: rgb(var(--ink) / calc(0.1 + var(--ia)));
 }
 .gprog__ring-fill {
-  stroke: #fbbf24;
+  stroke: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   stroke-linecap: round;
   transition: stroke-dashoffset 0.6s ease;
 }
@@ -575,7 +575,7 @@ const note = computed(() => {
   line-height: 1.05;
   font-size: 0.78rem;
   font-weight: 800;
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
   font-variant-numeric: tabular-nums;
 }
 .gprog__ring-pct[data-long] {
@@ -631,12 +631,12 @@ const note = computed(() => {
   text-align: right;
 }
 .gprog__ring-text strong {
-  color: rgb(226 232 240);
+  color: color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a);
   font-size: 0.9rem;
   font-variant-numeric: tabular-nums;
 }
 .gprog__ring-text span {
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
   font-size: 0.72rem;
 }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__ring-bg) { stroke: rgb(15 23 42 / 0.1); }
@@ -650,8 +650,8 @@ const note = computed(() => {
   gap: 0.35rem;
 }
 .gprog__chip--platform {
-  background: rgb(255 255 255 / 0.07) !important;
-  color: rgb(226 232 240) !important;
+  background: rgb(var(--ink) / 0.07) !important;
+  color: color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a) !important;
 }
 :global(.panel-shell[data-theme="light"] .gprog .gprog__chip--platform) {
   background: rgb(15 23 42 / 0.06) !important;
@@ -669,7 +669,7 @@ const note = computed(() => {
   white-space: nowrap;
 }
 .gprog__played {
-  color: rgb(203 213 225);
+  color: color-mix(in oklab, rgb(203 213 225) var(--tn), #0f172a);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
@@ -688,14 +688,14 @@ const note = computed(() => {
 }
 .gprog__name {
   overflow: hidden;
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 .gprog__track {
   height: 5px;
   border-radius: 99px;
-  background: rgb(255 255 255 / 0.09);
+  background: rgb(var(--ink) / 0.09);
   overflow: hidden;
 }
 .gprog__fill {
@@ -705,7 +705,7 @@ const note = computed(() => {
   transition: width 0.6s ease;
 }
 .gprog__fill--main {
-  background: linear-gradient(90deg, #34d399, #6ee7b7);
+  background: linear-gradient(90deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)));
 }
 .gprog__fill--extra {
   background: linear-gradient(90deg, #60a5fa, #93c5fd);
@@ -718,7 +718,7 @@ const note = computed(() => {
   align-items: center;
   justify-content: flex-end;
   gap: 0.1rem;
-  color: rgb(226 232 240);
+  color: color-mix(in oklab, rgb(226 232 240) var(--tn), #0f172a);
   font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
@@ -726,7 +726,7 @@ const note = computed(() => {
 .gprog__ach,
 .gprog__src {
   margin: 0;
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
 }
 .gprog__ach {
   display: flex;
@@ -743,7 +743,7 @@ const note = computed(() => {
 .gprog__shimmer {
   height: 0.55rem;
   border-radius: 99px;
-  background: linear-gradient(90deg, rgb(255 255 255 / 0.05), rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.05));
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.05), rgb(var(--ink) / 0.12), rgb(var(--ink) / 0.05));
   background-size: 200% 100%;
   animation: gprog-shine 1.2s linear infinite;
 }
@@ -755,7 +755,7 @@ const note = computed(() => {
     background-position: -200% 0;
   }
 }
-[data-tone="green"] { --t: 52 211 153; }
+[data-tone="green"] { --t: var(--brand-52); }
 [data-tone="gold"] { --t: 251 191 36; }
 [data-tone="teal"] { --t: 45 212 191; }
 [data-tone="violet"] { --t: 167 139 250; }
@@ -803,7 +803,7 @@ const note = computed(() => {
   gap: 0.3rem;
 }
 .gprog__ref {
-  color: rgb(148 163 184);
+  color: color-mix(in oklab, rgb(148 163 184) var(--tk), #0b1220);
   font-size: 0.75rem;
   font-weight: 600;
 }

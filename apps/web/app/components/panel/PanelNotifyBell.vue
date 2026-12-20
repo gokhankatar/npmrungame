@@ -418,7 +418,7 @@ const whenFull = (ms: number) =>
 
 .pnb--bar .pnb__trigger {
   border-color: rgba(148, 163, 184, 0.28);
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 
 .pnb__trigger--open,
@@ -456,7 +456,7 @@ const whenFull = (ms: number) =>
   padding: 0 0.25rem;
   border-radius: 999px;
   background: var(--panel-accent, #69f0ae);
-  color: #052e1c;
+  color: color-mix(in srgb, #052e1c var(--gk), #fff);
   font-size: 0.62rem;
   font-weight: 900;
   line-height: 1.05rem;
@@ -570,7 +570,7 @@ const whenFull = (ms: number) =>
 
 .pnb__err {
   margin: 0.55rem 0 0;
-  color: #dc2626;
+  color: color-mix(in oklab, #dc2626 var(--ck), #ac2723);
   font-size: 0.78rem;
 }
 
@@ -672,7 +672,7 @@ const whenFull = (ms: number) =>
   overflow: hidden;
   border-radius: 0.9rem;
   border: 1px solid rgba(239, 68, 68, 0.35);
-  background: #0b111c;
+  background: color-mix(in srgb, #0b111c var(--dk), #fff);
   color: inherit;
   text-decoration: none;
   transition: border-color 0.15s ease, transform 0.15s ease;
@@ -687,7 +687,7 @@ const whenFull = (ms: number) =>
   position: relative;
   height: 5.4rem;
   overflow: hidden;
-  background: radial-gradient(120% 120% at 0% 0%, rgba(239, 68, 68, 0.25), #0b111c 70%);
+  background: radial-gradient(120% 120% at 0% 0%, rgba(239, 68, 68, 0.25), color-mix(in srgb, #0b111c var(--dk), #fff) 70%);
 }
 
 .pnb__lcard-media img {
@@ -701,14 +701,14 @@ const whenFull = (ms: number) =>
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(11, 17, 28, 0) 35%, #0b111c 100%);
+  background: linear-gradient(180deg, color-mix(in srgb, rgba(11, 17, 28, 0) var(--dk), rgb(255 255 255 / 0)) 35%, color-mix(in srgb, #0b111c var(--dk), #fff) 100%);
 }
 
 .pnb__lcard-ph {
   display: grid;
   place-items: center;
   height: 100%;
-  color: rgba(255, 255, 255, 0.35);
+  color: rgb(var(--ink) / calc(0.35 + var(--ia)));
 }
 
 .pnb__lcard-live {
@@ -738,7 +738,7 @@ const whenFull = (ms: number) =>
   z-index: 1;
   top: 0.5rem;
   right: 0.55rem;
-  color: rgba(255, 255, 255, 0.85);
+  color: rgb(var(--ink) / calc(0.85 + var(--ia)));
   filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.6));
 }
 
@@ -775,11 +775,11 @@ const whenFull = (ms: number) =>
 .pnb__lcard-copy p {
   margin: 0;
   font-size: 0.74rem;
-  color: rgba(255, 255, 255, 0.7);
+  color: rgb(var(--ink) / calc(0.7 + var(--ia)));
 }
 
 .pnb__lcard-copy p strong {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .pnb__lcard-game {
@@ -788,12 +788,12 @@ const whenFull = (ms: number) =>
   font-weight: 850;
   white-space: nowrap;
   text-overflow: ellipsis;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
 }
 
 .pnb__lcard-copy small {
   font-size: 0.66rem;
-  color: rgba(255, 255, 255, 0.45);
+  color: rgb(var(--ink) / calc(0.45 + var(--ia)));
 }
 
 .pnb__live-game {
@@ -804,7 +804,7 @@ const whenFull = (ms: number) =>
   padding: 0.05rem 0.45rem;
   border-radius: 999px;
   font-weight: 800;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   background: rgba(239, 68, 68, 0.12);
   border: 1px solid rgba(239, 68, 68, 0.35);
   text-decoration: none;
@@ -1015,10 +1015,10 @@ const whenFull = (ms: number) =>
   margin: 0.25rem 0 0;
   padding: 0.4rem 0.6rem;
   border-radius: 0.6rem;
-  background: rgb(52 211 153 / 0.1);
-  border: 1px solid rgb(52 211 153 / 0.25);
+  background: color-mix(in srgb, rgb(52 211 153 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.25) var(--gk), rgb(37 99 235 / 0.25));
   font-size: 0.8rem;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 .pnb__sug-snip {
   display: block;

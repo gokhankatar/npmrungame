@@ -1,5 +1,5 @@
 <template>
-  <section class="home-discover-featured" :class="{ 'home-discover-featured--loading': loading }">
+  <section class="home-discover-featured k-dark" :class="{ 'home-discover-featured--loading': loading }">
     <template v-if="loading">
       <v-skeleton-loader type="image" class="home-discover-featured__loader" />
       <div class="home-discover-featured__rail-skel">
@@ -211,9 +211,9 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
   overflow: hidden;
   border-radius: 18px;
   min-height: clamp(280px, 40vh, 400px);
-  border: 1px solid rgba(105, 240, 174, 0.22);
-  box-shadow: 0 14px 40px rgba(0, 0, 0, 0.45);
-  background: #0a0f16;
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22));
+  box-shadow: 0 14px 40px rgb(0 0 0 / calc(0.45 * var(--sh)));
+  background: color-mix(in srgb, #0a0f16 var(--dk), #fff);
 }
 
 .home-discover-featured__media {
@@ -293,7 +293,7 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .home-discover-featured__title {
@@ -301,12 +301,12 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
   font-size: clamp(1.35rem, 3.2vw, 2.1rem);
   font-weight: 800;
   line-height: 1.15;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .home-discover-featured__sub {
   font-size: 0.86rem;
-  color: rgba(255, 255, 255, 0.58);
+  color: rgb(var(--ink) / calc(0.58 + var(--ia)));
   text-transform: lowercase;
 }
 
@@ -328,14 +328,14 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
   font-size: 0.9rem;
   font-weight: 800;
   line-height: 1;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.35 * var(--sh)));
   flex-shrink: 0;
 }
 
 .home-discover-featured__year {
   font-size: 0.85rem;
   font-weight: 600;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgb(var(--ink) / calc(0.62 + var(--ia)));
   line-height: 1;
 }
 
@@ -369,8 +369,8 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
   aspect-ratio: 2 / 3;
   overflow: hidden;
   border-radius: 12px;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0a0e14;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: color-mix(in srgb, #0a0e14 var(--dk), #fff);
   transition:
     border-color 0.22s ease,
     transform 0.22s ease,
@@ -399,9 +399,9 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
 }
 
 .home-discover-featured__pick:hover .home-discover-featured__pick-art {
-  border-color: rgba(105, 240, 174, 0.4);
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4));
   transform: translateY(-3px);
-  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 10px 24px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .home-discover-featured__pick-score {
@@ -419,7 +419,7 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
   font-size: 0.7rem;
   font-weight: 800;
   line-height: 1;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 10px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .home-discover-featured__pick-info {
@@ -438,7 +438,7 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
 .home-discover-featured__pick-name {
   font-size: 0.74rem;
   font-weight: 650;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   line-height: 1.25;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -448,7 +448,7 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
 
 .home-discover-featured__pick-year {
   font-size: 0.66rem;
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--ink) / calc(0.55 + var(--ia)));
 }
 
 .home-discover-featured__genres {
@@ -460,9 +460,9 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
 .home-discover-featured__genre {
   padding: 0.35rem 0.75rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.03);
-  color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.03);
+  color: rgb(var(--ink) / calc(0.72 + var(--ia)));
   font-size: 0.72rem;
   cursor: pointer;
   transition:
@@ -472,9 +472,9 @@ const goGenre = (genre: (typeof game_genres)[number]) => {
 }
 
 .home-discover-featured__genre:hover {
-  border-color: rgba(105, 240, 174, 0.4);
-  background: rgba(105, 240, 174, 0.08);
-  color: #69f0ae;
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 @media (max-width: 959px) {

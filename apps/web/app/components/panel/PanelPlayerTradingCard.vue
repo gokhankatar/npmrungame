@@ -91,7 +91,7 @@ function formatStatValue(raw: string | number) {
 </script>
 
 <template>
-  <div class="ptc" :data-platform="platform">
+  <div class="ptc k-dark" :data-platform="platform">
     <div class="ptc__shine" aria-hidden="true" />
 
     <div class="ptc__hero">
@@ -319,9 +319,9 @@ function formatStatValue(raw: string | number) {
   min-height: 760px;
   overflow: hidden;
   border-radius: 1.5rem;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   isolation: isolate;
-  background: #071018;
+  background: color-mix(in srgb, #071018 var(--dk), #fff);
   font-family:
     "Segoe UI",
     system-ui,
@@ -332,7 +332,7 @@ function formatStatValue(raw: string | number) {
     sans-serif;
   box-shadow:
     0 0 0 3px rgba(102, 192, 244, 0.55),
-    0 18px 40px rgba(0, 0, 0, 0.45);
+    0 18px 40px rgb(0 0 0 / calc(0.45 * var(--sh)));
   display: flex;
   flex-direction: column;
   box-sizing: border-box;
@@ -342,13 +342,13 @@ function formatStatValue(raw: string | number) {
 .ptc[data-platform="psn"] {
   box-shadow:
     0 0 0 3px rgba(0, 112, 209, 0.65),
-    0 18px 40px rgba(0, 0, 0, 0.45);
+    0 18px 40px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .ptc[data-platform="xbox"] {
   box-shadow:
     0 0 0 3px rgba(16, 124, 16, 0.7),
-    0 18px 40px rgba(0, 0, 0, 0.45);
+    0 18px 40px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .ptc__shine {
@@ -359,7 +359,7 @@ function formatStatValue(raw: string | number) {
   background: linear-gradient(
     118deg,
     transparent 42%,
-    rgba(255, 255, 255, 0.1) 49%,
+    rgb(var(--ink) / 0.1) 49%,
     transparent 56%
   );
 }
@@ -373,15 +373,15 @@ function formatStatValue(raw: string | number) {
   z-index: 0;
   overflow: hidden;
   border-radius: 1.5rem 1.5rem 0 0;
-  background: linear-gradient(160deg, #0b1a28, #071018);
+  background: linear-gradient(160deg, color-mix(in srgb, #0b1a28 var(--dk), #fff), color-mix(in srgb, #071018 var(--dk), #fff));
 }
 
 .ptc[data-platform="psn"] .ptc__hero {
-  background: linear-gradient(160deg, #0a1630, #071018);
+  background: linear-gradient(160deg, color-mix(in srgb, #0a1630 var(--dk), #fff), color-mix(in srgb, #071018 var(--dk), #fff));
 }
 
 .ptc[data-platform="xbox"] .ptc__hero {
-  background: linear-gradient(160deg, #0a1f0c, #071018);
+  background: linear-gradient(160deg, color-mix(in srgb, #0a1f0c var(--dk), #fff), color-mix(in srgb, #071018 var(--dk), #fff));
 }
 
 .ptc__hero-img {
@@ -397,36 +397,36 @@ function formatStatValue(raw: string | number) {
   height: 100%;
   display: grid;
   place-items: center;
-  color: rgba(125, 211, 252, 0.35);
+  color: color-mix(in oklab, rgba(125, 211, 252, 0.35) var(--tk), rgb(11 18 32 / 0.55));
   background:
     radial-gradient(
       ellipse 70% 55% at 50% 40%,
       rgba(56, 189, 248, 0.2),
       transparent 65%
     ),
-    linear-gradient(160deg, #0b1a28, #071018);
+    linear-gradient(160deg, color-mix(in srgb, #0b1a28 var(--dk), #fff), color-mix(in srgb, #071018 var(--dk), #fff));
 }
 
 .ptc[data-platform="psn"] .ptc__hero-fb {
-  color: rgba(147, 197, 253, 0.35);
+  color: color-mix(in oklab, rgba(147, 197, 253, 0.35) var(--tk), rgb(11 18 32 / 0.55));
   background:
     radial-gradient(
       ellipse 70% 55% at 50% 40%,
       rgba(37, 99, 235, 0.25),
       transparent 65%
     ),
-    linear-gradient(160deg, #0a1630, #071018);
+    linear-gradient(160deg, color-mix(in srgb, #0a1630 var(--dk), #fff), color-mix(in srgb, #071018 var(--dk), #fff));
 }
 
 .ptc[data-platform="xbox"] .ptc__hero-fb {
-  color: rgba(154, 230, 154, 0.4);
+  color: color-mix(in oklab, rgba(154, 230, 154, 0.4) var(--tk), rgb(11 18 32 / 0.6));
   background:
     radial-gradient(
       ellipse 70% 55% at 50% 40%,
       rgba(16, 124, 16, 0.3),
       transparent 65%
     ),
-    linear-gradient(160deg, #0a1f0c, #071018);
+    linear-gradient(160deg, color-mix(in srgb, #0a1f0c var(--dk), #fff), color-mix(in srgb, #071018 var(--dk), #fff));
 }
 
 .ptc__hero-logo {
@@ -458,10 +458,10 @@ function formatStatValue(raw: string | number) {
   max-width: 7.5rem;
   padding: 0.55rem 0.65rem 0.6rem;
   border-radius: 0.9rem;
-  background: rgba(7, 16, 24, 0.78);
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: color-mix(in srgb, rgba(7, 16, 24, 0.78) var(--dk), rgb(255 255 255 / 0.78));
+  border: 1px solid rgb(var(--ink) / 0.18);
   backdrop-filter: blur(6px);
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  text-shadow: 0 2px 8px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .ptc__rating em {
@@ -470,7 +470,7 @@ function formatStatValue(raw: string | number) {
   font-weight: 900;
   line-height: 0.9;
   letter-spacing: -0.05em;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .ptc__rating span {
@@ -479,15 +479,15 @@ function formatStatValue(raw: string | number) {
   letter-spacing: 0.02em;
   line-height: 1.2;
   text-align: center;
-  color: #7dd3fc;
+  color: color-mix(in oklab, #7dd3fc var(--ck), #056a8c);
 }
 
 .ptc[data-platform="psn"] .ptc__rating span {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .ptc[data-platform="xbox"] .ptc__rating span {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .ptc__plat {
@@ -500,20 +500,20 @@ function formatStatValue(raw: string | number) {
   width: 3.35rem;
   height: 3.35rem;
   border-radius: 1rem;
-  background: rgba(7, 16, 24, 0.82);
+  background: color-mix(in srgb, rgba(7, 16, 24, 0.82) var(--dk), rgb(255 255 255 / 0.82));
   border: 1px solid rgba(125, 211, 252, 0.45);
-  color: #7dd3fc;
+  color: color-mix(in oklab, #7dd3fc var(--ck), #056a8c);
   overflow: visible;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 18px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .ptc[data-platform="psn"] .ptc__plat {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   border-color: rgba(147, 197, 253, 0.5);
 }
 
 .ptc[data-platform="xbox"] .ptc__plat {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
   border-color: rgba(16, 124, 16, 0.55);
 }
 
@@ -529,7 +529,7 @@ function formatStatValue(raw: string | number) {
   z-index: 2;
   margin-top: auto;
   text-align: center;
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+  text-shadow: 0 2px 12px rgb(0 0 0 / calc(0.7 * var(--sh)));
 }
 
 .ptc__brand {
@@ -538,18 +538,18 @@ function formatStatValue(raw: string | number) {
   align-items: center;
   justify-content: center;
   gap: 0.4rem;
-  color: #7dd3fc;
+  color: color-mix(in oklab, #7dd3fc var(--ck), #056a8c);
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.04em;
 }
 
 .ptc[data-platform="psn"] .ptc__brand {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .ptc[data-platform="xbox"] .ptc__brand {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .ptc__brand svg {
@@ -561,7 +561,7 @@ function formatStatValue(raw: string | number) {
 
 .ptc__brand em {
   font-style: normal;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-weight: 700;
 }
 
@@ -581,7 +581,7 @@ function formatStatValue(raw: string | number) {
   border-radius: 999px;
   background: rgba(102, 192, 244, 0.14);
   border: 1px solid rgba(102, 192, 244, 0.35);
-  color: #7dd3fc;
+  color: color-mix(in oklab, #7dd3fc var(--ck), #056a8c);
   font-size: 0.9rem;
   font-weight: 800;
   letter-spacing: 0.02em;
@@ -590,13 +590,13 @@ function formatStatValue(raw: string | number) {
 .ptc[data-platform="psn"] .ptc__title {
   background: rgba(0, 112, 209, 0.2);
   border-color: rgba(94, 179, 255, 0.4);
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .ptc[data-platform="xbox"] .ptc__title {
   background: rgba(16, 124, 16, 0.22);
   border-color: rgba(16, 124, 16, 0.45);
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .ptc__stats {
@@ -607,7 +607,7 @@ function formatStatValue(raw: string | number) {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.55rem;
   padding-top: 0.9rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-top: 1px solid rgb(var(--ink) / 0.14);
 }
 
 .ptc__stat {
@@ -617,8 +617,8 @@ function formatStatValue(raw: string | number) {
   min-width: 0;
   padding: 0.7rem 0.4rem 0.75rem;
   border-radius: 0.85rem;
-  background: rgba(8, 12, 22, 0.62);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: color-mix(in srgb, rgba(8, 12, 22, 0.62) var(--dk), rgb(255 255 255 / 0.62));
+  border: 1px solid rgb(var(--ink) / 0.1);
 }
 
 .ptc__stat-ico {
@@ -626,15 +626,15 @@ function formatStatValue(raw: string | number) {
   place-items: center;
   width: 1.55rem;
   height: 1.55rem;
-  color: #7dd3fc;
+  color: color-mix(in oklab, #7dd3fc var(--ck), #056a8c);
 }
 
 .ptc[data-platform="psn"] .ptc__stat-ico {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .ptc[data-platform="xbox"] .ptc__stat-ico {
-  color: #9ae69a;
+  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
 }
 
 .ptc__stat-ico svg {
@@ -649,7 +649,7 @@ function formatStatValue(raw: string | number) {
   letter-spacing: 0.01em;
   line-height: 1.2;
   text-align: center;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   max-width: 100%;
 }
 
@@ -657,7 +657,7 @@ function formatStatValue(raw: string | number) {
   font-size: 1.28rem;
   font-weight: 900;
   letter-spacing: -0.03em;
-  color: #f8fafc;
+  color: color-mix(in oklab, #f8fafc var(--tn), #0f172a);
   line-height: 1;
   font-variant-numeric: tabular-nums;
 }
@@ -669,7 +669,7 @@ function formatStatValue(raw: string | number) {
   display: flex;
   justify-content: space-between;
   gap: 0.75rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   font-size: 0.7rem;
   font-weight: 750;
 }

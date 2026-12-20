@@ -756,8 +756,8 @@ async function syncNow(p: LinkedInfo) {
   transition: left 0.45s linear;
 }
 .sy-card--active::after {
-  border-left: 2px solid #34d399;
-  box-shadow: -10px 0 22px rgb(52 211 153 / 0.45);
+  border-left: 2px solid color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  box-shadow: -10px 0 22px color-mix(in srgb, rgb(52 211 153 / 0.45) var(--gk), rgb(37 99 235 / 0.45));
 }
 @media (prefers-reduced-motion: reduce) {
   .sy-card--fill::after {
@@ -765,7 +765,7 @@ async function syncNow(p: LinkedInfo) {
   }
 }
 .sy-card[data-plat="epic"] {
-  --plat: #e2e8f0;
+  --plat: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
 }
 .sy-card[data-plat="nintendo"] {
   --plat: #e60012;
@@ -816,19 +816,19 @@ async function syncNow(p: LinkedInfo) {
   border: 1px solid currentColor;
 }
 .sy-badge[data-health="ok"] {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
   background: rgb(52 211 153 / 0.1);
 }
 .sy-badge[data-health="late"] {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   background: rgb(251 191 36 / 0.1);
 }
 .sy-badge[data-health="error"] {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   background: rgb(248 113 113 / 0.1);
 }
 .sy-badge[data-health="never"] {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .sy-card__main {
   display: flex;
@@ -851,13 +851,13 @@ async function syncNow(p: LinkedInfo) {
   color: var(--panel-text, #e8eef7);
 }
 .sy-card[data-health="ok"] .sy-card__when {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 .sy-card[data-health="late"] .sy-card__when {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .sy-card[data-health="error"] .sy-card__when {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
 }
 .sy-card__abs {
   font-size: 0.8rem;
@@ -875,12 +875,12 @@ async function syncNow(p: LinkedInfo) {
   line-height: 1.4;
 }
 .sy-card__err {
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
   background: rgb(248 113 113 / 0.1);
   border: 1px solid rgb(248 113 113 / 0.3);
 }
 .sy-card__warn {
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
   background: rgb(251 191 36 / 0.08);
   border: 1px solid rgb(251 191 36 / 0.28);
 }
@@ -988,7 +988,7 @@ async function syncNow(p: LinkedInfo) {
   background: color-mix(in srgb, var(--c) 6%, transparent);
 }
 .sy-row[data-status="uploaded"] {
-  --c: #34d399;
+  --c: color-mix(in srgb, #34d399 var(--gk), var(--gb));
 }
 .sy-row[data-status="unchanged"] {
   --c: #60a5fa;
@@ -1046,7 +1046,7 @@ async function syncNow(p: LinkedInfo) {
   margin: 0;
   font-size: 0.8rem;
   line-height: 1.4;
-  color: #fecaca;
+  color: color-mix(in oklab, #fecaca var(--ck), #90474a);
 }
 .sy-update {
   display: flex;
@@ -1054,7 +1054,7 @@ async function syncNow(p: LinkedInfo) {
   gap: 0.75rem;
   padding: 0.75rem 1rem;
   border-radius: 14px;
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   background: rgb(96 165 250 / 0.08);
   border: 1px solid rgb(96 165 250 / 0.3);
 }
@@ -1071,7 +1071,7 @@ async function syncNow(p: LinkedInfo) {
   font-size: 0.9rem;
 }
 .sy-update--warn {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   background: rgb(251 191 36 / 0.07);
   border-color: rgb(251 191 36 / 0.3);
 }
@@ -1111,7 +1111,7 @@ async function syncNow(p: LinkedInfo) {
   color: #b91c1c;
 }
 .panel-shell[data-theme="light"] .sy-row[data-status="uploaded"] {
-  --c: #047857;
+  --c: #2563eb;
 }
 .panel-shell[data-theme="light"] .sy-row[data-status="unchanged"] {
   --c: #1d4ed8;

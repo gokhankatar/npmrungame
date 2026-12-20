@@ -118,7 +118,7 @@ const outX = [17, 50, 83];
   max-width: 440px;
   aspect-ratio: 400 / 590;
   margin-inline: auto;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-family: ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
   animation: flow-in 0.8s ease 0.35s both;
 }
@@ -133,7 +133,7 @@ const outX = [17, 50, 83];
 
 .flow__line {
   fill: none;
-  stroke: rgb(52 211 153 / 0.75);
+  stroke: color-mix(in oklab, rgb(52 211 153 / 0.75) var(--gk), color-mix(in srgb, var(--gt) 95%, transparent));
   stroke-width: 1.6;
   stroke-dasharray: 5 5;
   vector-effect: non-scaling-stroke;
@@ -142,7 +142,7 @@ const outX = [17, 50, 83];
 }
 
 .flow__line--out {
-  stroke: rgb(110 231 183 / 0.85);
+  stroke: color-mix(in oklab, rgb(110 231 183 / 0.85) var(--gk), color-mix(in srgb, var(--gt) 100%, transparent));
 }
 
 .flow__chip,
@@ -155,8 +155,8 @@ const outX = [17, 50, 83];
   gap: 0.3rem;
   padding: 0.4rem 0.5rem;
   border-radius: 0.6rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(18 24 34 / 0.82);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgb(18 24 34 / 0.82) var(--dk), rgb(255 255 255 / 0.82));
   backdrop-filter: blur(8px);
   font-size: 0.74rem;
   font-weight: 600;
@@ -175,11 +175,11 @@ const outX = [17, 50, 83];
   gap: 0.15rem;
   min-width: 4.2rem;
   padding: 0.55rem 0.5rem;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 
 .flow__chip span {
-  color: rgb(232 238 247 / 0.78);
+  color: color-mix(in oklab, rgb(232 238 247 / 0.78) var(--tn), rgb(11 18 32 / 0.98));
   font-size: 0.7rem;
 }
 
@@ -189,14 +189,14 @@ const outX = [17, 50, 83];
   gap: 0.2rem;
   min-width: 5.4rem;
   padding: 0.5rem 0.55rem;
-  color: #6ee7b7;
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   animation-delay:
     calc(1.1s + var(--i) * 0.12s),
     calc(1.8s + var(--i) * 0.3s);
 }
 
 .flow__out span {
-  color: rgb(232 238 247 / 0.85);
+  color: color-mix(in oklab, rgb(232 238 247 / 0.85) var(--tn), rgb(11 18 32 / 1));
   font-size: 0.7rem;
 }
 
@@ -210,9 +210,9 @@ const outX = [17, 50, 83];
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: rgb(14 20 30 / 0.95);
-  border: 1px solid rgb(52 211 153 / 0.45);
-  box-shadow: 0 0 32px rgb(52 211 153 / 0.25);
+  background: color-mix(in srgb, rgb(14 20 30 / 0.95) var(--dk), rgb(255 255 255 / 0.95));
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.45) var(--gk), rgb(37 99 235 / 0.45));
+  box-shadow: 0 0 32px color-mix(in srgb, rgb(52 211 153 / 0.25) var(--gk), rgb(37 99 235 / 0.25));
   animation: flow-pop 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.2) 0.3s both;
 }
 
@@ -227,7 +227,7 @@ const outX = [17, 50, 83];
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 1.5px solid rgb(52 211 153 / 0.55);
+  border: 1.5px solid color-mix(in srgb, rgb(52 211 153 / 0.55) var(--gk), rgb(37 99 235 / 0.55));
   animation: flow-ring 2.8s ease-out infinite;
 }
 
@@ -241,12 +241,12 @@ const outX = [17, 50, 83];
   translate: -50% 0;
   padding: 0.15rem 0.5rem;
   border-radius: 999px;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(18 24 34 / 0.9);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: color-mix(in srgb, rgb(18 24 34 / 0.9) var(--dk), rgb(255 255 255 / 0.9));
   font-size: 0.7rem;
   font-weight: 700;
   white-space: nowrap;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 
 .flow__tag--hub {
@@ -263,9 +263,9 @@ const outX = [17, 50, 83];
   gap: 0.7rem;
   padding: 0.8rem 0.8rem 0.85rem;
   border-radius: 0.9rem;
-  border: 1px solid rgb(52 211 153 / 0.3);
-  background: rgb(14 20 30 / 0.85);
-  box-shadow: 0 0 0 4px rgb(52 211 153 / 0.05);
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.3) var(--gk), rgb(37 99 235 / 0.3));
+  background: color-mix(in srgb, rgb(14 20 30 / 0.85) var(--dk), rgb(255 255 255 / 0.85));
+  box-shadow: 0 0 0 4px color-mix(in srgb, rgb(52 211 153 / 0.05) var(--gk), rgb(37 99 235 / 0.05));
   animation: flow-in 0.7s ease 1.3s both;
 }
 
@@ -290,7 +290,7 @@ const outX = [17, 50, 83];
 }
 
 .flow__stats .v-icon {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .flow__dot {
@@ -301,18 +301,18 @@ const outX = [17, 50, 83];
 }
 
 .flow__who {
-  color: rgb(232 238 247 / 0.7);
+  color: color-mix(in oklab, rgb(232 238 247 / 0.7) var(--tn), rgb(11 18 32 / 0.9));
 }
 
 .flow__row b {
   font-weight: 700;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .flow__bar {
   height: 0.42rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -326,7 +326,7 @@ const outX = [17, 50, 83];
 
 .flow__fill--me {
   width: 92%;
-  background: linear-gradient(90deg, #10b981, #6ee7b7);
+  background: linear-gradient(90deg, color-mix(in srgb, #10b981 var(--gk), var(--gb)), color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)));
 }
 
 .flow__fill--vs {

@@ -93,7 +93,7 @@ onBeforeUnmount(() => {
     </div>
 
     <!-- Featured -->
-    <div v-else-if="game" class="spotlight__card">
+    <div v-else-if="game" class="spotlight__card k-dark">
       <div class="spotlight__media" aria-hidden="true">
         <img
           v-if="game.background_image"
@@ -189,11 +189,11 @@ onBeforeUnmount(() => {
   overflow: hidden;
   min-height: clamp(220px, 38vw, 340px);
   border-radius: 1.35rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
 }
 
 .spotlight__skel {
-  background: linear-gradient(135deg, #0c1220, #121a2b 55%, #0a1a14);
+  background: linear-gradient(135deg, color-mix(in srgb, #0c1220 var(--dk), #fff), color-mix(in srgb, #121a2b var(--dk), #fff) 55%, color-mix(in srgb, #0a1a14 var(--dk), #fff));
 }
 
 .spotlight__skel-shine {
@@ -202,7 +202,7 @@ onBeforeUnmount(() => {
   background: linear-gradient(
     110deg,
     transparent 30%,
-    rgb(255 255 255 / 0.06) 45%,
+    rgb(var(--ink) / 0.06) 45%,
     transparent 60%
   );
   animation: spotlight-shine 1.6s ease-in-out infinite;
@@ -224,7 +224,7 @@ onBeforeUnmount(() => {
 .spotlight__skel-count {
   display: block;
   border-radius: 9999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
 }
 
 .spotlight__skel-pill {
@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
 }
 
 .spotlight__card {
-  background: #070b14;
+  background: color-mix(in srgb, #070b14 var(--dk), #fff);
 }
 
 .spotlight__media {
@@ -267,7 +267,7 @@ onBeforeUnmount(() => {
 }
 
 .spotlight__bg--empty {
-  background: radial-gradient(circle at 30% 40%, #1a3d30, #070b14 70%);
+  background: radial-gradient(circle at 30% 40%, #1a3d30, color-mix(in srgb, #070b14 var(--dk), #fff) 70%);
 }
 
 .spotlight__shade {
@@ -327,9 +327,9 @@ onBeforeUnmount(() => {
   gap: 0.35rem;
   padding: 0.3rem 0.7rem;
   border-radius: 9999px;
-  border: 1px solid rgb(105 240 174 / 0.35);
-  background: rgb(105 240 174 / 0.12);
-  color: #69f0ae;
+  border: 1px solid color-mix(in srgb, rgb(105 240 174 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgb(105 240 174 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.7rem;
   font-weight: 700;
   letter-spacing: 0.12em;
@@ -342,14 +342,14 @@ onBeforeUnmount(() => {
   font-weight: 800;
   letter-spacing: -0.03em;
   line-height: 1.15;
-  color: #fff;
-  text-shadow: 0 2px 18px rgb(0 0 0 / 0.45);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
+  text-shadow: 0 2px 18px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .spotlight__date {
   margin: 0.55rem 0 0;
   font-size: 0.9rem;
-  color: rgb(226 232 240 / 0.85);
+  color: color-mix(in oklab, rgb(226 232 240 / 0.85) var(--tn), rgb(11 18 32 / 1));
 }
 
 .spotlight__countdown {
@@ -359,8 +359,8 @@ onBeforeUnmount(() => {
   margin-top: 1rem;
   padding: 0.55rem 0.9rem;
   border-radius: 0.9rem;
-  background: rgb(0 0 0 / 0.35);
-  border: 1px solid rgb(255 255 255 / 0.12);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.12);
   backdrop-filter: blur(8px);
   width: fit-content;
 }
@@ -368,14 +368,14 @@ onBeforeUnmount(() => {
 .spotlight__countdown-value {
   font-size: clamp(1.6rem, 3.5vw, 2.2rem);
   font-weight: 800;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
   line-height: 1;
 }
 
 .spotlight__countdown-unit {
   font-size: 0.85rem;
   font-weight: 600;
-  color: rgb(226 232 240 / 0.9);
+  color: color-mix(in oklab, rgb(226 232 240 / 0.9) var(--tn), rgb(11 18 32 / 1));
 }
 
 .spotlight__live {
@@ -386,11 +386,11 @@ onBeforeUnmount(() => {
   margin-left: auto;
   padding: 0.9rem 1.15rem 1rem;
   border-radius: 1.1rem;
-  background: rgb(6 18 14 / 0.72);
+  background: color-mix(in srgb, rgb(6 18 14 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
   border: 1px solid rgb(105 240 174 / 0.55);
   box-shadow:
-    0 0 0 1px rgb(0 0 0 / 0.35),
-    0 10px 28px rgb(0 0 0 / 0.45),
+    0 0 0 1px rgb(0 0 0 / calc(0.35 * var(--sh))),
+    0 10px 28px rgb(0 0 0 / calc(0.45 * var(--sh))),
     0 0 24px rgb(105 240 174 / 0.18);
   backdrop-filter: blur(12px);
   width: fit-content;
@@ -425,7 +425,7 @@ onBeforeUnmount(() => {
   line-height: 1;
   letter-spacing: -0.03em;
   font-variant-numeric: tabular-nums;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
   text-shadow: 0 0 18px rgb(105 240 174 / 0.45);
 }
 
@@ -435,14 +435,14 @@ onBeforeUnmount(() => {
   font-weight: 800;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: rgb(185 255 214 / 0.95);
+  color: color-mix(in oklab, rgb(185 255 214 / 0.95) var(--tk), rgb(11 18 32 / 1));
 }
 
 .spotlight__live-sep {
   padding-bottom: 0.95rem;
   font-size: 1.35rem;
   font-weight: 800;
-  color: rgb(105 240 174 / 0.7);
+  color: color-mix(in oklab, rgb(105 240 174 / 0.7) var(--tk), rgb(11 18 32 / 0.9));
 }
 
 .spotlight__actions {
@@ -469,14 +469,14 @@ onBeforeUnmount(() => {
 }
 
 .spotlight__btn--primary {
-  background: #69f0ae;
-  color: #07140f;
+  background: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
+  color: color-mix(in srgb, #07140f var(--gk), #fff);
 }
 
 .spotlight__btn--ghost {
-  border: 1px solid rgb(255 255 255 / 0.28);
-  background: rgb(0 0 0 / 0.25);
-  color: #fff;
+  border: 1px solid rgb(var(--ink) / 0.28);
+  background: rgb(var(--shade) / calc(0.25 * var(--sh)));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .spotlight__empty {
@@ -487,7 +487,7 @@ onBeforeUnmount(() => {
   gap: 0.35rem;
   padding: 2.5rem 1.5rem;
   text-align: center;
-  background: rgb(12 18 32 / 0.9);
+  background: color-mix(in srgb, rgb(12 18 32 / 0.9) var(--dk), rgb(255 255 255 / 0.9));
 }
 
 .spotlight__empty-title {
@@ -500,7 +500,7 @@ onBeforeUnmount(() => {
   margin: 0;
   max-width: 26rem;
   font-size: 0.85rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 @keyframes spotlight-shine {

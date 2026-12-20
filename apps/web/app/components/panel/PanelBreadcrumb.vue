@@ -64,7 +64,7 @@ defineProps<{
 }
 
 .panel-shell[data-theme="light"] .pbc__link {
-  color: #047857;
+  color: #2563eb;
 }
 .panel-shell[data-theme="light"] .pbc__current {
   color: #0f172a;

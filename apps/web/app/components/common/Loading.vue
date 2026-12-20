@@ -84,8 +84,8 @@ const dots = Array.from({ length: GRID * GRID }, (_, index) => {
   justify-content: center;
   gap: 2rem;
   overflow: hidden;
-  background: #06080c;
-  color: #fff;
+  background: color-mix(in srgb, #06080c var(--dk), #fff);
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   font-family: "Montserrat", ui-sans-serif, system-ui, sans-serif;
 }
 
@@ -118,7 +118,7 @@ const dots = Array.from({ length: GRID * GRID }, (_, index) => {
   left: 8%;
   background: radial-gradient(
     circle,
-    rgba(105, 240, 174, 0.35) 0%,
+    color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35)) 0%,
     transparent 70%
   );
 }
@@ -149,7 +149,7 @@ const dots = Array.from({ length: GRID * GRID }, (_, index) => {
   border-radius: 50%;
   background: radial-gradient(
     circle,
-    rgba(105, 240, 174, 0.22),
+    color-mix(in srgb, rgba(105, 240, 174, 0.22) var(--gk), rgb(37 99 235 / 0.22)),
     transparent 68%
   );
   filter: blur(12px);
@@ -170,8 +170,8 @@ const dots = Array.from({ length: GRID * GRID }, (_, index) => {
   width: clamp(10px, 1.4vw, 16px);
   height: clamp(10px, 1.4vw, 16px);
   border-radius: 50%;
-  background: #69f0ae;
-  box-shadow: 0 0 14px rgba(105, 240, 174, 0.45);
+  background: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
+  box-shadow: 0 0 14px color-mix(in srgb, rgba(105, 240, 174, 0.45) var(--gk), rgb(37 99 235 / 0.45));
   transform: scale(0.22);
   opacity: 0.08;
   animation: geo-gather 2.2s ease-in-out infinite;
@@ -190,7 +190,7 @@ const dots = Array.from({ length: GRID * GRID }, (_, index) => {
   font-weight: 700;
   letter-spacing: 0.32em;
   text-transform: uppercase;
-  color: rgba(105, 240, 174, 0.9);
+  color: color-mix(in oklab, rgba(105, 240, 174, 0.9) var(--gk), color-mix(in srgb, var(--gt) 100%, transparent));
 }
 
 .geo-loading__title {
@@ -198,14 +198,14 @@ const dots = Array.from({ length: GRID * GRID }, (_, index) => {
   font-size: clamp(1rem, 2.4vw, 1.2rem);
   font-weight: 800;
   letter-spacing: 0.02em;
-  color: rgba(255, 255, 255, 0.95);
+  color: rgb(var(--ink) / calc(0.95 + var(--ia)));
 }
 
 .geo-loading__sub {
   margin: 0.4rem 0 0;
   font-size: 0.8rem;
   font-weight: 500;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgb(var(--ink) / calc(0.42 + var(--ia)));
 }
 
 @keyframes geo-gather {

@@ -39,13 +39,13 @@ const en = computed(() => locale.value === "en");
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 0.3rem;
   padding: 0.3rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   border-radius: 1rem;
-  background: rgb(8 11 22 / 0.6);
-  color: #cbd5e1;
+  background: color-mix(in srgb, rgb(8 11 22 / 0.6) var(--dk), rgb(255 255 255 / 0.6));
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 .qlp__btn {
-  --lv: #34d399;
+  --lv: color-mix(in srgb, #34d399 var(--gk), var(--gb));
   display: grid;
   grid-template-columns: auto auto;
   justify-content: center;
@@ -64,12 +64,12 @@ const en = computed(() => locale.value === "en");
   --lv: #fb7185;
 }
 .qlp__btn:hover:not(:disabled) {
-  background: rgb(255 255 255 / 0.06);
+  background: rgb(var(--ink) / 0.06);
 }
 .qlp__btn[aria-pressed="true"] {
   background: color-mix(in srgb, var(--lv) 20%, transparent);
   box-shadow: inset 0 0 0 1px var(--lv);
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 .qlp__btn:disabled {
   opacity: 0.45;
@@ -97,7 +97,7 @@ const en = computed(() => locale.value === "en");
   width: 4px;
   height: 6px;
   border-radius: 2px;
-  background: rgb(255 255 255 / 0.25);
+  background: rgb(var(--ink) / 0.25);
 }
 .qlp__dots i:nth-child(2) {
   height: 9px;

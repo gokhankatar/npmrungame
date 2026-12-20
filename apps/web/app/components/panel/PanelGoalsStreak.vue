@@ -223,7 +223,7 @@ watch(
   gap: 0.2rem;
   border: 0;
   background: transparent;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font: inherit;
   font-size: 0.75rem;
   font-weight: 700;
@@ -254,7 +254,7 @@ watch(
   margin-top: 0.7rem;
   height: 0.35rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 
@@ -263,10 +263,10 @@ watch(
   height: 100%;
   width: var(--pct, 0%);
   border-radius: inherit;
-  background: linear-gradient(90deg, #69f0ae, #66c0f4);
+  background: linear-gradient(90deg, color-mix(in srgb, #69f0ae var(--gk), var(--gb)), #66c0f4);
 }
 
 .pgs-card--hours strong {
-  color: #66c0f4;
+  color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
 </style>

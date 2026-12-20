@@ -653,7 +653,7 @@ watch(
 
 .sug__err {
   margin: 0 0 0.85rem;
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   font-weight: 650;
 }
 
@@ -738,7 +738,7 @@ watch(
 .sug__chip[data-priority="low"] { --cc: #94a3b8; }
 
 .sug__chip .v-icon {
-  color: var(--cc);
+  color: color-mix(in oklab, var(--cc) var(--tk), #0b1220);
   opacity: 0.85;
 }
 
@@ -749,7 +749,7 @@ watch(
 .sug__chip--on {
   border-color: color-mix(in srgb, var(--cc) 50%, transparent);
   background: color-mix(in srgb, var(--cc) 15%, transparent);
-  color: var(--cc);
+  color: color-mix(in oklab, var(--cc) var(--tk), #0b1220);
 }
 
 .sug__chip--on .v-icon {
@@ -763,7 +763,7 @@ watch(
   font-size: 0.66rem;
   font-weight: 850;
   text-align: center;
-  background: rgba(0, 0, 0, 0.25);
+  background: rgb(var(--shade) / calc(0.25 * var(--sh)));
 }
 
 .sug__item[data-kind="bug"] {
@@ -794,31 +794,31 @@ watch(
 }
 
 .sug__badge[data-kind="bug"] {
-  color: #fca5a5;
+  color: color-mix(in oklab, #fca5a5 var(--ck), #984044);
   border-color: rgba(252, 165, 165, 0.35);
   background: rgba(252, 165, 165, 0.1);
 }
 
 .sug__badge[data-kind="idea"] {
-  color: #fde68a;
+  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
   border-color: rgba(251, 191, 36, 0.35);
   background: rgba(251, 191, 36, 0.1);
 }
 
 .sug__badge[data-priority="high"] {
-  color: #fda4af;
+  color: color-mix(in oklab, #fda4af var(--ck), #983e4e);
   border-color: rgba(251, 113, 133, 0.4);
   background: rgba(251, 113, 133, 0.12);
 }
 
 .sug__badge[data-priority="medium"] {
-  color: #93c5fd;
+  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
   border-color: rgba(96, 165, 250, 0.35);
   background: rgba(96, 165, 250, 0.1);
 }
 
 .sug__badge[data-priority="low"] {
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   border-color: rgba(148, 163, 184, 0.3);
   background: rgba(148, 163, 184, 0.08);
 }
@@ -903,7 +903,7 @@ watch(
   place-items: center;
   width: min(100%, 18rem);
   margin-bottom: 0.35rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .sug__empty-svg {
@@ -1018,12 +1018,12 @@ watch(
 
 .sug__status[data-status="new"] {
   background: rgba(251, 191, 36, 0.16);
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 
 .sug__status[data-status="read"] {
   background: rgba(148, 163, 184, 0.14);
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 
 .sug__text {
@@ -1044,10 +1044,10 @@ watch(
   margin: 0.6rem 0 0;
   padding: 0.55rem 0.75rem;
   border-radius: 0.8rem;
-  background: rgb(52 211 153 / 0.08);
-  border: 1px solid rgb(52 211 153 / 0.25);
+  background: color-mix(in srgb, rgb(52 211 153 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.25) var(--gk), rgb(37 99 235 / 0.25));
   font-size: 0.85rem;
-  color: #a7f3d0;
+  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
 .sug__reply {
   display: flex;
@@ -1077,17 +1077,17 @@ watch(
   transition: all 0.15s ease;
 }
 .sug__rbtn:hover:not(:disabled) {
-  border-color: rgb(52 211 153 / 0.5);
-  background: rgb(52 211 153 / 0.1);
+  border-color: color-mix(in srgb, rgb(52 211 153 / 0.5) var(--gk), rgb(37 99 235 / 0.5));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
 }
 .sug__rbtn:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .sug__rbtn--on {
-  border-color: rgb(52 211 153 / 0.6);
-  background: rgb(52 211 153 / 0.16);
-  color: #6ee7b7;
+  border-color: color-mix(in srgb, rgb(52 211 153 / 0.6) var(--gk), rgb(37 99 235 / 0.6));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 .sug__rbtn[data-k="declined"]:hover:not(:disabled) {
   border-color: rgb(248 113 113 / 0.5);
@@ -1111,7 +1111,7 @@ watch(
   font-size: 0.85rem;
 }
 .sug__rbtn--send {
-  background: linear-gradient(135deg, #10b981, #0ea5e9);
+  background: linear-gradient(135deg, color-mix(in srgb, #10b981 var(--gk), var(--gb)), #0ea5e9);
   border-color: transparent;
   color: #fff;
 }

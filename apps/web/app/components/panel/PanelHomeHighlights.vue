@@ -123,7 +123,7 @@ watch(
         <NuxtLink
           v-if="lastCompleted"
           to="/dashboard/completed"
-          class="phh-card phh-card--cover"
+          class="phh-card phh-card--cover k-dark"
         >
           <img
             :src="resolveGameCardImage(lastCompleted)"
@@ -154,7 +154,7 @@ watch(
         <NuxtLink
           v-if="nowPlaying"
           to="/dashboard/playing"
-          class="phh-card phh-card--cover"
+          class="phh-card phh-card--cover k-dark"
         >
           <img
             :src="resolveGameCardImage(nowPlaying)"
@@ -195,7 +195,7 @@ watch(
   background: linear-gradient(
     110deg,
     var(--panel-card, #0c1220) 25%,
-    rgb(255 255 255 / 0.05) 45%,
+    rgb(var(--ink) / 0.05) 45%,
     var(--panel-card, #0c1220) 65%
   );
   background-size: 200% 100%;
@@ -228,15 +228,15 @@ watch(
 }
 
 .phh-card:hover {
-  border-color: rgb(105 240 174 / 0.38);
+  border-color: color-mix(in srgb, rgb(105 240 174 / 0.38) var(--gk), rgb(37 99 235 / 0.38));
   transform: translateY(-2px);
-  box-shadow: 0 14px 36px rgb(0 0 0 / 0.28);
+  box-shadow: 0 14px 36px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .phh-card--year {
   background: linear-gradient(
     155deg,
-    rgb(105 240 174 / 0.16) 0%,
+    color-mix(in srgb, rgb(105 240 174 / 0.16) var(--gk), rgb(37 99 235 / 0.16)) 0%,
     var(--panel-card, #0c1220) 55%
   );
 }
@@ -292,7 +292,7 @@ watch(
   border-radius: 0.45rem;
   border: 2px solid var(--panel-card, #0c1220);
   margin-left: -0.65rem;
-  box-shadow: 0 6px 14px rgb(0 0 0 / 0.35);
+  box-shadow: 0 6px 14px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .phh-card__stack img:first-child {
@@ -334,14 +334,14 @@ watch(
   font-size: 1.15rem;
   font-weight: 800;
   line-height: 1.25;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .phh-card__meta {
   margin: 0.35rem 0 0;
   font-size: 0.78rem;
   font-weight: 600;
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--ink) / calc(0.72 + var(--ia)));
 }
 
 .phh-card--empty {

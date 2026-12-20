@@ -1282,7 +1282,7 @@ onUnmounted(() => {
 .msg__av--fb {
   display: grid;
   place-items: center;
-  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 18%, #0c1220);
+  background: color-mix(in srgb, var(--panel-accent, #69f0ae) 18%, color-mix(in srgb, #0c1220 var(--dk), #fff));
   color: var(--panel-accent, #69f0ae);
   font-weight: 850;
   text-transform: uppercase;
@@ -1443,7 +1443,7 @@ onUnmounted(() => {
 }
 
 .msg__icon-btn--warn:hover {
-  color: #fb7185;
+  color: color-mix(in oklab, #fb7185 var(--ck), #ab2443);
   border-color: rgb(251 113 133 / 0.5);
 }
 
@@ -1465,7 +1465,7 @@ onUnmounted(() => {
 }
 
 .msg__state--err {
-  color: #fb7185;
+  color: color-mix(in oklab, #fb7185 var(--ck), #ab2443);
 }
 
 /* Boş sohbet */
@@ -1498,7 +1498,7 @@ onUnmounted(() => {
     color-mix(in srgb, var(--panel-accent, #69f0ae) 20%, #6366f1)
   );
   box-shadow: 0 0 0 6px color-mix(in srgb, var(--panel-accent, #69f0ae) 10%, transparent),
-    0 10px 30px rgb(0 0 0 / 0.25);
+    0 10px 30px rgb(0 0 0 / calc(0.25 * var(--sh)));
 }
 .msg__hello-av img,
 .msg__hello-av > span {
@@ -1603,17 +1603,17 @@ onUnmounted(() => {
 }
 
 .msg__bubble--me .msg__meta time {
-  color: rgb(255 255 255 / 0.72);
+  color: rgb(var(--ink) / calc(0.72 + var(--ia)));
 }
 
 .msg__tick {
   display: inline-flex;
-  color: rgb(255 255 255 / 0.6);
+  color: rgb(var(--ink) / calc(0.6 + var(--ia)));
   line-height: 1;
 }
 
 .msg__tick--seen {
-  color: #7dd3fc;
+  color: color-mix(in oklab, #7dd3fc var(--ck), #056a8c);
 }
 
 .msg__bubble {
@@ -1753,10 +1753,10 @@ onUnmounted(() => {
   background: rgb(148 163 184 / 0.34);
 }
 .msg__bubble--me .msg__go {
-  background: rgb(255 255 255 / 0.18);
+  background: rgb(var(--ink) / 0.18);
 }
 .msg__bubble--me .msg__go:hover {
-  background: rgb(255 255 255 / 0.3);
+  background: rgb(var(--ink) / 0.3);
 }
 .msg__go span {
   flex: none;
@@ -1813,7 +1813,7 @@ onUnmounted(() => {
   border: 1px solid var(--panel-card-border, rgb(255 255 255 / 0.12));
   background: var(--panel-card, #0c1220);
   color: var(--panel-text, #e8eef7);
-  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  box-shadow: 0 12px 32px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .msg__ctx-item {
@@ -1836,7 +1836,7 @@ onUnmounted(() => {
 }
 
 .msg__ctx-item--danger {
-  color: #fb7185;
+  color: color-mix(in oklab, #fb7185 var(--ck), #ab2443);
 }
 
 .msg__ctx-item--danger:hover {
@@ -1885,7 +1885,7 @@ onUnmounted(() => {
   border-radius: 0.9rem;
   border: 1px solid var(--panel-card-border, rgb(255 255 255 / 0.14));
   background: var(--panel-card, #0c1220);
-  box-shadow: 0 14px 40px rgb(0 0 0 / 0.45);
+  box-shadow: 0 14px 40px rgb(0 0 0 / calc(0.45 * var(--sh)));
 }
 
 .msg__emoji-tabs {
@@ -1988,7 +1988,7 @@ onUnmounted(() => {
 }
 
 .msg__send-err {
-  color: #fb7185;
+  color: color-mix(in oklab, #fb7185 var(--ck), #ab2443);
 }
 
 .msg__notice {
@@ -2022,9 +2022,9 @@ onUnmounted(() => {
   margin: 0;
   padding: 0.6rem 1rem;
   border-radius: 0.75rem;
-  background: #0f1a2e;
-  border: 1px solid rgb(255 255 255 / 0.14);
-  color: #e8eef7;
+  background: color-mix(in srgb, #0f1a2e var(--dk), #fff);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.85rem;
   font-weight: 650;
 }

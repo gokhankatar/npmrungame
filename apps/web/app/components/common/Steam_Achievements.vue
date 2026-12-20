@@ -97,15 +97,15 @@ const formatDate = (timestamp: number) => {
 @import "~/assets/css/main.css";
 
 .achievement-card {
-  background: rgba(0, 0, 0, 0.2);
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgb(var(--shade) / calc(0.2 * var(--sh)));
+  border: 1px solid rgb(var(--ink) / 0.1);
   backdrop-filter: blur(0.5rem);
   -webkit-backdrop-filter: blur(0.5rem);
   transition: all 0.3s ease;
 }
 
 .achievement-card:hover {
-  border-color: rgba(255, 255, 255, 0.2);
+  border-color: rgb(var(--ink) / 0.2);
   transform: translateY(-2px);
 }
 

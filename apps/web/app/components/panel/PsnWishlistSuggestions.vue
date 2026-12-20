@@ -408,7 +408,7 @@ watch(
   border-radius: 999px;
   border: 1px solid rgba(0, 112, 209, 0.4);
   background: rgba(0, 112, 209, 0.12);
-  color: #c7e0f8;
+  color: color-mix(in oklab, #c7e0f8 var(--tn), #0f172a);
   font: inherit;
   font-size: 0.82rem;
   font-weight: 750;
@@ -418,7 +418,7 @@ watch(
 .pws-reveal em {
   font-style: normal;
   font-weight: 850;
-  color: #9ec5f0;
+  color: color-mix(in oklab, #9ec5f0 var(--ck), #316397);
   margin-left: 0.15rem;
 }
 
@@ -432,7 +432,7 @@ watch(
       rgba(0, 112, 209, 0.14),
       transparent 55%
     ),
-    rgba(12, 18, 32, 0.72);
+    color-mix(in srgb, rgba(12, 18, 32, 0.72) var(--dk), rgb(255 255 255 / 0.72));
 }
 
 .pws__head {
@@ -447,19 +447,19 @@ watch(
   display: flex;
   gap: 0.65rem;
   align-items: flex-start;
-  color: #4ea1e8;
+  color: color-mix(in oklab, #4ea1e8 var(--ck), #0464a4);
 }
 
 .pws__title strong {
   display: block;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.95rem;
   font-weight: 800;
 }
 
 .pws__title p {
   margin: 0.2rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.8rem;
   line-height: 1.4;
   max-width: 36rem;
@@ -492,26 +492,26 @@ watch(
 }
 
 .pws__btn--primary {
-  background: rgba(105, 240, 174, 0.16);
-  border-color: rgba(105, 240, 174, 0.35);
-  color: #b9f6ca;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .pws__btn--ghost {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  background: rgb(var(--ink) / 0.04);
+  border-color: rgb(var(--ink) / 0.1);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .pws__btn--danger {
   background: rgba(239, 154, 154, 0.1);
   border-color: rgba(239, 154, 154, 0.32);
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
 }
 
 .pws__err {
   margin: 0.65rem 0 0;
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   font-size: 0.82rem;
 }
 
@@ -522,7 +522,7 @@ watch(
   align-items: center;
   gap: 0.65rem;
   margin-top: 0.85rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 
@@ -542,8 +542,8 @@ watch(
   gap: 0.75rem;
   padding: 0.55rem 0.65rem;
   border-radius: 0.75rem;
-  background: rgba(255, 255, 255, 0.03);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: rgb(var(--ink) / 0.03);
+  border: 1px solid rgb(var(--ink) / 0.06);
 }
 
 .pws__cover-wrap {
@@ -552,7 +552,7 @@ watch(
   flex-shrink: 0;
   border-radius: 0.45rem;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 
 .pws__cover {
@@ -567,7 +567,7 @@ watch(
   height: 100%;
   display: grid;
   place-items: center;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .pws__meta {
@@ -577,14 +577,14 @@ watch(
 
 .pws__meta strong {
   display: block;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.88rem;
 }
 
 .pws__meta span,
 .pws__meta small {
   display: block;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.75rem;
   margin-top: 0.15rem;
 }

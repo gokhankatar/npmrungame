@@ -909,7 +909,7 @@ watch(
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .ythub__title {
@@ -934,8 +934,8 @@ watch(
   min-height: 2.4rem;
   padding: 0.45rem 0.85rem;
   border-radius: 0.7rem;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.04);
   color: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -947,8 +947,8 @@ watch(
   margin: 0 0 1.15rem;
   padding: 0.25rem;
   border-radius: 999px;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.04);
 }
 
 .ythub__hub-tabs button {
@@ -967,7 +967,7 @@ watch(
 
 .ythub__hub-tab--on {
   background: rgba(255, 82, 82, 0.22) !important;
-  color: #fff !important;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a) !important;
 }
 
 .ythub__live-pill {
@@ -1001,15 +1001,15 @@ watch(
   align-items: center;
   padding: 0.85rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .ythub__follow--live {
   border-color: rgba(239, 83, 80, 0.45);
   background:
     radial-gradient(ellipse 70% 120% at 0% 0%, rgba(239, 83, 80, 0.16), transparent 55%),
-    rgba(255, 255, 255, 0.03);
+    rgb(var(--ink) / 0.03);
 }
 
 @media (max-width: 800px) {
@@ -1032,7 +1032,7 @@ watch(
   height: 3rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid rgb(var(--ink) / 0.15);
   flex-shrink: 0;
 }
 
@@ -1077,7 +1077,7 @@ watch(
   height: 0.45rem;
   border-radius: 999px;
   background: #fff;
-  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.25);
+  box-shadow: 0 0 0 3px rgb(var(--ink) / 0.25);
 }
 
 .ythub__follow-video {
@@ -1108,8 +1108,8 @@ watch(
   padding: 2.5rem 1rem;
   text-align: center;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .ythub__empty h2 {
@@ -1145,7 +1145,7 @@ watch(
 }
 
 .ythub__error {
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   padding: 0.85rem 1rem;
   border-radius: 0.75rem;
   background: rgba(239, 83, 80, 0.12);
@@ -1161,7 +1161,7 @@ watch(
   border: 1px solid rgba(255, 82, 82, 0.25);
   background:
     radial-gradient(ellipse 80% 120% at 0% 0%, rgba(255, 82, 82, 0.18), transparent 55%),
-    rgba(255, 255, 255, 0.03);
+    rgb(var(--ink) / 0.03);
   margin-bottom: 1rem;
 }
 
@@ -1170,7 +1170,7 @@ watch(
   height: 4.5rem;
   border-radius: 999px;
   object-fit: cover;
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid rgb(var(--ink) / 0.2);
   flex-shrink: 0;
   background: rgba(255, 82, 82, 0.2);
 }
@@ -1181,7 +1181,7 @@ watch(
   justify-content: center;
   font-size: 1.35rem;
   font-weight: 900;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .ythub__banner-meta h2 {
@@ -1201,7 +1201,7 @@ watch(
   align-items: center;
   gap: 0.3rem;
   margin-top: 0.45rem;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
   text-decoration: none;
   font-weight: 700;
   font-size: 0.86rem;
@@ -1226,8 +1226,8 @@ watch(
   align-items: center;
   padding: 0.95rem 1rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .ythub__stat-ico {
@@ -1238,7 +1238,7 @@ watch(
   justify-content: center;
   border-radius: 0.7rem;
   background: rgba(255, 82, 82, 0.14);
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
 }
 
 .ythub__stat small {
@@ -1276,8 +1276,8 @@ watch(
   gap: 0.3rem;
   padding: 0.2rem;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgb(var(--ink) / 0.05);
+  border: 1px solid rgb(var(--ink) / 0.08);
 }
 
 .ythub__tabs button {
@@ -1293,7 +1293,7 @@ watch(
 
 .ythub__tab--on {
   background: rgba(255, 82, 82, 0.2) !important;
-  color: #fff !important;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a) !important;
 }
 
 .ythub__videos {
@@ -1327,7 +1327,7 @@ watch(
   aspect-ratio: 16 / 9;
   border-radius: 0.75rem;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
   background: #000;
 }
 
@@ -1355,8 +1355,8 @@ watch(
   margin: 0 0 1.35rem;
   padding: 1rem 1.05rem 1.15rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .ythub__age {
@@ -1386,10 +1386,10 @@ watch(
   gap: 0.45rem;
   padding: 1rem 0.7rem 0.85rem;
   border-radius: 1rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgb(var(--ink) / 0.08);
   background:
     radial-gradient(ellipse 80% 60% at 50% 0%, color-mix(in srgb, var(--gauge) 18%, transparent), transparent 70%),
-    rgba(0, 0, 0, 0.22);
+    rgb(var(--shade) / calc(0.22 * var(--sh)));
   text-align: center;
 }
 
@@ -1402,7 +1402,7 @@ watch(
 }
 
 .ythub__gauge--high {
-  --gauge: #69f0ae;
+  --gauge: color-mix(in srgb, #69f0ae var(--gk), var(--gb));
 }
 
 .ythub__gauge-ring {
@@ -1425,7 +1425,7 @@ watch(
 }
 
 .ythub__gauge-track {
-  stroke: rgba(255, 255, 255, 0.08);
+  stroke: rgb(var(--ink) / calc(0.08 + var(--ia)));
 }
 
 .ythub__gauge-arc {
@@ -1455,7 +1455,7 @@ watch(
   font-size: 1.05rem;
   font-weight: 900;
   letter-spacing: -0.03em;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   line-height: 1.1;
 }
 
@@ -1464,7 +1464,7 @@ watch(
   font-weight: 850;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #ffcdd2;
+  color: color-mix(in oklab, #ffcdd2 var(--ck), #904652);
 }
 
 .ythub__gauge span {
@@ -1485,7 +1485,7 @@ watch(
 .ythub__growth {
   margin-top: 0.35rem;
   padding-top: 0.85rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgb(var(--ink) / 0.06);
 }
 
 .ythub__growth-head {
@@ -1536,11 +1536,11 @@ watch(
 }
 
 .ythub__delta--up {
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
 }
 
 .ythub__delta--down {
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
 }
 
 .ythub__spark {
@@ -1562,7 +1562,7 @@ watch(
 .ythub__recent-perf {
   margin-top: 1rem;
   padding-top: 0.85rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgb(var(--ink) / 0.06);
 }
 
 .ythub__recent-perf-list {
@@ -1583,7 +1583,7 @@ watch(
 }
 
 .ythub__recent-perf-row:hover {
-  background: rgba(255, 255, 255, 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 
 .ythub__recent-perf-row img {
@@ -1591,13 +1591,13 @@ watch(
   aspect-ratio: 16 / 9;
   object-fit: cover;
   border-radius: 0.45rem;
-  border: 1px solid rgba(255, 255, 255, 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
 }
 
 .ythub__recent-perf-row strong {
   font-size: 0.86rem;
   font-weight: 850;
-  color: #ff8a80;
+  color: color-mix(in oklab, #ff8a80 var(--ck), #aa2a29);
   white-space: nowrap;
 }
 </style>

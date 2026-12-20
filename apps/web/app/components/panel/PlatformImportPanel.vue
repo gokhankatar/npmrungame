@@ -946,7 +946,7 @@ const dateTime = (ms: number) =>
   background: var(--panel-soft, rgb(255 255 255 / 0.05));
 }
 .pip-badge--warn {
-  color: #f59e0b;
+  color: color-mix(in oklab, #f59e0b var(--ck), #865403);
   border-color: rgb(245 158 11 / 0.4);
   background: rgb(245 158 11 / 0.1);
 }
@@ -992,8 +992,8 @@ const dateTime = (ms: number) =>
   margin: 0;
   padding: 0.7rem 0.9rem;
   border-radius: 12px;
-  background: rgb(105 240 174 / 0.1);
-  border: 1px solid rgb(105 240 174 / 0.3);
+  background: color-mix(in srgb, rgb(105 240 174 / 0.1) var(--gk), rgb(37 99 235 / 0.1));
+  border: 1px solid color-mix(in srgb, rgb(105 240 174 / 0.3) var(--gk), rgb(37 99 235 / 0.3));
   color: var(--panel-accent, #69f0ae);
   font-weight: 700;
   font-size: 0.88rem;
@@ -1004,7 +1004,7 @@ const dateTime = (ms: number) =>
   border-radius: 12px;
   background: rgb(248 113 113 / 0.1);
   border: 1px solid rgb(248 113 113 / 0.35);
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   font-size: 0.88rem;
 }
 .pip-actions {
@@ -1040,7 +1040,7 @@ const dateTime = (ms: number) =>
   border-color: transparent;
 }
 .pip-btn--danger {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
   border-color: rgb(248 113 113 / 0.4);
 }
 .pip-file {
@@ -1077,7 +1077,7 @@ const dateTime = (ms: number) =>
   margin: 0 0 0.7rem;
   padding-left: 1.1rem;
   font-size: 0.82rem;
-  color: #f59e0b;
+  color: color-mix(in oklab, #f59e0b var(--ck), #865403);
 }
 .pip-table-wrap {
   overflow-x: auto;
@@ -1117,7 +1117,7 @@ const dateTime = (ms: number) =>
   text-align: center;
 }
 .pip-hero__icon {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--gk), var(--gt));
 }
 .pip-hero__title {
   margin: 0;
@@ -1156,7 +1156,7 @@ const dateTime = (ms: number) =>
   gap: 1rem;
   padding: 0.4rem 0.6rem;
   border-radius: 8px;
-  background: rgb(255 255 255 / 0.03);
+  background: rgb(var(--ink) / 0.03);
   font-size: 0.88rem;
 }
 .pip-more {
@@ -1180,8 +1180,8 @@ const dateTime = (ms: number) =>
   position: relative;
   overflow: hidden;
   border-radius: 1.1rem;
-  border: 1px solid rgb(255 255 255 / 0.06);
-  background: rgb(255 255 255 / 0.04);
+  border: 1px solid rgb(var(--ink) / 0.06);
+  background: rgb(var(--ink) / 0.04);
 }
 .pip-skel__banner {
   height: 8.2rem;
@@ -1215,7 +1215,7 @@ const dateTime = (ms: number) =>
 .pip-skel__shine {
   position: absolute;
   inset: 0;
-  background: linear-gradient(110deg, transparent 20%, rgb(255 255 255 / 0.07) 45%, transparent 70%);
+  background: linear-gradient(110deg, transparent 20%, rgb(var(--ink) / 0.07) 45%, transparent 70%);
   background-size: 220% 100%;
   animation: pip-skel-shine 1.4s ease-in-out infinite;
 }
@@ -1229,7 +1229,7 @@ const dateTime = (ms: number) =>
 }
 .pip-manage {
   margin: 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 .pip-manage summary {
@@ -1368,7 +1368,7 @@ const dateTime = (ms: number) =>
   gap: 0.6rem;
 }
 .pip-risk {
-  color: #fbbf24;
+  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
 }
 .pip-chip-btn {
   cursor: pointer;
@@ -1382,7 +1382,7 @@ const dateTime = (ms: number) =>
   overflow: auto;
 }
 .pip-ach-on strong {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--gk), var(--gt));
 }
 .pip-td-act {
   text-align: right;
@@ -1395,7 +1395,7 @@ const dateTime = (ms: number) =>
   cursor: pointer;
 }
 .pip-icon-btn:hover {
-  color: #f87171;
+  color: color-mix(in oklab, #f87171 var(--ck), #ac2530);
 }
 .pip-lib-head {
   display: flex;

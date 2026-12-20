@@ -283,11 +283,11 @@ watch(
   margin: 0 0 1.15rem;
   padding: 1rem 1.05rem 1.1rem;
   border-radius: 1.05rem;
-  border: 1px solid rgba(105, 240, 174, 0.28);
+  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   background:
     radial-gradient(
       ellipse 70% 80% at 100% 0%,
-      rgba(105, 240, 174, 0.12),
+      color-mix(in srgb, rgba(105, 240, 174, 0.12) var(--gk), rgb(37 99 235 / 0.12)),
       transparent 55%
     ),
     radial-gradient(
@@ -295,7 +295,7 @@ watch(
       rgba(102, 192, 244, 0.08),
       transparent 50%
     ),
-    rgba(10, 16, 28, 0.85);
+    color-mix(in srgb, rgba(10, 16, 28, 0.85) var(--dk), rgb(255 255 255 / 0.85));
 }
 
 .ors__head {
@@ -310,12 +310,12 @@ watch(
   display: flex;
   gap: 0.7rem;
   align-items: flex-start;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
 }
 
 .ors__title strong {
   display: block;
-  color: #eef7f1;
+  color: color-mix(in oklab, #eef7f1 var(--tn), #0f172a);
   font-size: 1rem;
   font-weight: 850;
   letter-spacing: -0.02em;
@@ -323,7 +323,7 @@ watch(
 
 .ors__title p {
   margin: 0.25rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.82rem;
   line-height: 1.45;
   max-width: 34rem;
@@ -355,20 +355,20 @@ watch(
 }
 
 .ors__btn--primary {
-  background: rgba(105, 240, 174, 0.16);
-  border-color: rgba(105, 240, 174, 0.4);
-  color: #b9f6ca;
+  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
+  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4));
+  color: color-mix(in oklab, #b9f6ca var(--gk), var(--gt));
 }
 
 .ors__btn--ghost {
-  background: rgba(255, 255, 255, 0.04);
-  border-color: rgba(255, 255, 255, 0.1);
-  color: #cbd5e1;
+  background: rgb(var(--ink) / 0.04);
+  border-color: rgb(var(--ink) / 0.1);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 
 .ors__err {
   margin: 0.65rem 0 0;
-  color: #ef9a9a;
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
   font-size: 0.82rem;
 }
 
@@ -378,7 +378,7 @@ watch(
   align-items: center;
   gap: 0.55rem;
   margin: 0.9rem 0 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.85rem;
 }
 
@@ -403,8 +403,8 @@ watch(
   gap: 0.65rem;
   padding: 0.65rem;
   border-radius: 0.9rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
 }
 
 .ors__art {
@@ -412,7 +412,7 @@ watch(
   aspect-ratio: 16 / 9;
   border-radius: 0.65rem;
   overflow: hidden;
-  background: rgba(0, 0, 0, 0.35);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
 }
 
 .ors__art img {
@@ -427,12 +427,12 @@ watch(
   height: 100%;
   display: grid;
   place-items: center;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 
 .ors__meta strong {
   display: block;
-  color: #f1f5f9;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
   font-size: 0.92rem;
   font-weight: 800;
   line-height: 1.25;
@@ -441,7 +441,7 @@ watch(
 .ors__meta span {
   display: block;
   margin-top: 0.25rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.75rem;
 }
 
@@ -449,7 +449,7 @@ watch(
   display: block;
   margin-top: 0.2rem;
   font-style: normal;
-  color: #69f0ae;
+  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
   font-size: 0.78rem;
   font-weight: 750;
 }

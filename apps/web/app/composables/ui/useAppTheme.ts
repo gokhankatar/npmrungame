@@ -6,6 +6,12 @@ export type ThemeMode = "light" | "dark";
 const THEME_KEY = "npmrungame-theme";
 const RESOLVED_KEY = "npmrungame-theme-resolved";
 
+/**
+ * İlk yükleme bitene kadar (initTheme) state sunucunun temasıdır; ekrandaki doğru temayı
+ * nuxt.config'teki satır içi script basar. O arada <html> sınıfına dokunulmaz.
+ */
+let settled = false;
+
 let mediaQuery: MediaQueryList | null = null;
 let mediaListener: (() => void) | null = null;
 
@@ -54,7 +60,7 @@ export function useAppTheme() {
 
   function paintRoot(resolved: ThemeMode) {
     if (!import.meta.client) return;
-    const bg = resolved === "dark" ? "#070b14" : "#b9c1cf";
+    const bg = resolved === "dark" ? "#070b14" : "#f5f7fa";
     const root = document.documentElement;
     root.classList.toggle("dark", resolved === "dark");
     root.style.colorScheme = resolved;
@@ -70,15 +76,22 @@ export function useAppTheme() {
     paintRoot(resolved);
   }
 
+  function rootMode(): ThemeMode {
+    const mode = theme.value;
+    if (import.meta.server || settled) return mode;
+    return document.documentElement.classList.contains("dark") ? "dark" : "light";
+  }
+
   // SSR + client: html.dark + --app-bg Nuxt useHead ile senkron
   useHead({
     htmlAttrs: {
-      class: computed(() => ({ dark: theme.value === "dark" })),
+      class: computed(() => ({ dark: rootMode() === "dark" })),
       style: computed(
-        () =>
-          `color-scheme:${theme.value};background-color:${
-            theme.value === "dark" ? "#070b14" : "#b9c1cf"
-          };--app-bg:${theme.value === "dark" ? "#070b14" : "#b9c1cf"}`
+        () => {
+          const mode = rootMode();
+          const bg = mode === "dark" ? "#070b14" : "#f5f7fa";
+          return `color-scheme:${mode};background-color:${bg};--app-bg:${bg}`;
+        }
       ),
     },
   });
@@ -87,9 +100,8 @@ export function useAppTheme() {
     watch(
       theme,
       (resolved) => {
-        paintRoot(resolved);
-      },
-      { immediate: true }
+        if (settled) paintRoot(resolved);
+      }
     );
   }
 
@@ -105,6 +117,7 @@ export function useAppTheme() {
   function setTheme(pref: ThemePreference) {
     preference.value = pref;
     if (import.meta.client) {
+      settled = true;
       localStorage.setItem(THEME_KEY, pref);
     }
     watchSystem();
@@ -117,6 +130,7 @@ export function useAppTheme() {
 
   function initTheme() {
     if (!import.meta.client) return;
+    settled = true;
     const stored = localStorage.getItem(THEME_KEY);
     const pref = isPreference(stored)
       ? stored

@@ -509,10 +509,10 @@ onMounted(async () => {
 
 <style scoped>
 .land {
-  --land-ink: #e8eef7;
-  --land-muted: rgba(232, 238, 247, 0.68);
-  --land-accent: #34d399;
-  --land-accent-2: #10b981;
+  --land-ink: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  --land-muted: rgb(var(--ink) / 0.68);
+  --land-accent: color-mix(in srgb, #34d399 var(--gk), var(--gb));
+  --land-accent-2: color-mix(in srgb, #10b981 var(--gk), var(--gb));
   position: relative;
   min-height: 100vh;
   color: var(--land-ink);
@@ -538,8 +538,8 @@ onMounted(async () => {
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(180deg, rgb(7 11 20 / 0.72) 0%, rgb(7 11 20 / 0.88) 45%, #070b14 100%),
-    radial-gradient(ellipse 80% 50% at 70% 10%, rgb(16 185 129 / 0.22), transparent 55%);
+    linear-gradient(180deg, color-mix(in srgb, rgb(7 11 20 / 0.72) var(--dk), rgb(245 247 250 / 0.82)) 0%, color-mix(in srgb, rgb(7 11 20 / 0.88) var(--dk), rgb(245 247 250 / 0.98)) 45%, color-mix(in srgb, #070b14 var(--dk), rgb(245 247 250 / 1)) 100%),
+    radial-gradient(ellipse 80% 50% at 70% 10%, color-mix(in srgb, rgb(16 185 129 / 0.22) var(--gk), rgb(37 99 235 / 0.22)), transparent 55%);
 }
 
 .land__nav,
@@ -569,9 +569,9 @@ main,
   height: 2.5rem;
   margin-left: auto;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  background: rgba(8, 12, 20, 0.72);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.16);
+  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   cursor: pointer;
   position: relative;
   z-index: 60;
@@ -581,7 +581,7 @@ main,
   display: inline-flex;
   align-items: center;
   gap: 0.65rem;
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   text-decoration: none;
   font-weight: 800;
   letter-spacing: -0.03em;
@@ -632,7 +632,7 @@ main,
 }
 
 .land__nav-links a:hover {
-  color: #fff;
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
 }
 
 .land__nav-sheet {
@@ -658,7 +658,7 @@ main,
     min-height: 100dvh;
     z-index: 50;
     padding: 1.15rem 1.25rem 2rem;
-    background: #070b14;
+    background: color-mix(in srgb, #070b14 var(--dk), #fff);
     box-sizing: border-box;
   }
 
@@ -682,17 +682,17 @@ main,
     align-items: center;
     padding: 1rem 1rem;
     border-radius: 0.9rem;
-    color: #e8eef7;
+    color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
     text-decoration: none;
     font-size: 1.15rem;
     font-weight: 750;
     letter-spacing: -0.02em;
-    border: 1px solid rgba(255, 255, 255, 0.08);
-    background: rgba(255, 255, 255, 0.03);
+    border: 1px solid rgb(var(--ink) / 0.08);
+    background: rgb(var(--ink) / 0.03);
   }
 
   .land__nav-sheet__links a:hover {
-    background: rgba(255, 255, 255, 0.06);
+    background: rgb(var(--ink) / 0.06);
   }
 
   .land__nav-sheet__links .land__cta-sm {
@@ -700,17 +700,17 @@ main,
     margin-top: 0.75rem;
     min-height: 3rem;
     border-radius: 0.9rem;
-    color: #04150e !important;
+    color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
     background: linear-gradient(
       135deg,
-      #6ee7b7 0%,
-      #34d399 45%,
-      #10b981 100%
+      color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%,
+      color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%,
+      color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%
     ) !important;
-    border: 1px solid rgba(255, 255, 255, 0.22);
+    border: 1px solid rgb(var(--ink) / 0.22);
     box-shadow:
-      0 0 0 1px rgba(52, 211, 153, 0.25),
-      0 8px 20px rgba(16, 185, 129, 0.28);
+      0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
+      0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   }
 
   .land__nav-sheet__links .land__cta-sm :deep(.v-icon) {
@@ -732,12 +732,12 @@ main,
   border-radius: 999px;
   font-weight: 800 !important;
   letter-spacing: -0.02em;
-  color: #04150e !important;
-  background: linear-gradient(135deg, #6ee7b7 0%, #34d399 45%, #10b981 100%);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
+  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%, color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%);
+  border: 1px solid rgb(var(--ink) / 0.22);
   box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.25),
-    0 8px 20px rgba(16, 185, 129, 0.28);
+    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
+    0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
   transition:
     transform 0.15s ease,
     filter 0.15s ease,
@@ -749,8 +749,8 @@ main,
   filter: brightness(1.06);
   transform: translateY(-1px);
   box-shadow:
-    0 0 0 1px rgba(110, 231, 183, 0.45),
-    0 10px 24px rgba(16, 185, 129, 0.38);
+    0 0 0 1px color-mix(in srgb, rgba(110, 231, 183, 0.45) var(--gk), rgb(37 99 235 / 0.45)),
+    0 10px 24px color-mix(in srgb, rgba(16, 185, 129, 0.38) var(--gk), rgb(37 99 235 / 0.38));
 }
 
 .land__hero {
@@ -816,11 +816,11 @@ main,
     linear-gradient(
       105deg,
       transparent 38%,
-      rgb(255 255 255 / 0.95) 50%,
+      rgb(var(--ink) / calc(0.95 + var(--ia))) 50%,
       transparent 62%
     )
       -150% 0 / 250% 100% no-repeat,
-    linear-gradient(180deg, #fff 18%, #a7f3d0 78%, #34d399 100%);
+    linear-gradient(180deg, color-mix(in oklab, #fff var(--tn), #0f172a) 18%, color-mix(in oklab, #a7f3d0 var(--gk), var(--gt)) 78%, color-mix(in oklab, #34d399 var(--gk), var(--gt)) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -886,9 +886,9 @@ main,
   margin: 0.12rem 0;
   padding: 0.12rem 0.6rem 0.12rem 0.45rem;
   border-radius: 999px;
-  border: 1px solid rgb(52 211 153 / 0.35);
-  background: rgb(52 211 153 / 0.12);
-  color: #d1fae5;
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
+  color: color-mix(in oklab, #d1fae5 var(--gk), var(--gt));
   font-size: 0.92em;
   font-weight: 700;
   line-height: 1.5;
@@ -923,7 +923,7 @@ main,
   font-size: 1.02rem;
   letter-spacing: -0.02em;
   text-decoration: none;
-  border: 1px solid rgba(255, 255, 255, 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
   transition:
     transform 0.2s ease,
     box-shadow 0.2s ease,
@@ -939,34 +939,34 @@ main,
 }
 
 .land__btn--primary {
-  color: #04150e;
+  color: color-mix(in srgb, #04150e var(--gk), #fff);
   background:
-    linear-gradient(135deg, #6ee7b7 0%, #34d399 42%, #059669 100%);
+    linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 42%, color-mix(in srgb, #059669 var(--gk), var(--gb)) 100%);
   box-shadow:
-    0 0 0 1px rgba(52, 211, 153, 0.35),
-    0 14px 36px rgba(16, 185, 129, 0.38),
-    0 4px 12px rgba(0, 0, 0, 0.35);
+    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35)),
+    0 14px 36px color-mix(in srgb, rgba(16, 185, 129, 0.38) var(--gk), rgb(37 99 235 / 0.38)),
+    0 4px 12px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .land__btn--primary:hover {
   filter: brightness(1.06);
   box-shadow:
-    0 0 0 1px rgba(110, 231, 183, 0.55),
-    0 18px 44px rgba(16, 185, 129, 0.48),
-    0 6px 14px rgba(0, 0, 0, 0.4);
+    0 0 0 1px color-mix(in srgb, rgba(110, 231, 183, 0.55) var(--gk), rgb(37 99 235 / 0.55)),
+    0 18px 44px color-mix(in srgb, rgba(16, 185, 129, 0.48) var(--gk), rgb(37 99 235 / 0.48)),
+    0 6px 14px rgb(0 0 0 / calc(0.4 * var(--sh)));
 }
 
 .land__btn--ghost {
   gap: 0.45rem;
-  color: #e8eef7;
-  background: rgba(8, 14, 24, 0.55);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
+  background: color-mix(in srgb, rgba(8, 14, 24, 0.55) var(--dk), rgb(255 255 255 / 0.55));
   border-color: rgba(148, 163, 184, 0.35);
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+  box-shadow: 0 10px 28px rgb(0 0 0 / calc(0.28 * var(--sh)));
 }
 
 .land__btn--ghost:hover {
-  border-color: rgba(52, 211, 153, 0.5);
-  color: #6ee7b7;
+  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.5) var(--gk), rgb(37 99 235 / 0.5));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
 }
 
 .land__btn-glow {
@@ -1095,8 +1095,8 @@ main,
   aspect-ratio: 16 / 9;
   border-radius: 0.85rem;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
 }
 
 .land__video-thumb img {
@@ -1111,8 +1111,8 @@ main,
   display: flex;
   align-items: center;
   justify-content: center;
-  background: rgba(0, 0, 0, 0.28);
-  color: #fff;
+  background: rgb(var(--shade) / calc(0.28 * var(--sh)));
+  color: color-mix(in oklab, #fff var(--tn), #0f172a);
   opacity: 0;
   transition: opacity 0.15s ease;
 }
@@ -1125,7 +1125,7 @@ main,
   font-size: 0.88rem;
   font-weight: 650;
   line-height: 1.35;
-  color: rgba(255, 255, 255, 0.9);
+  color: rgb(var(--ink) / calc(0.9 + var(--ia)));
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1160,14 +1160,14 @@ main,
   border-radius: 999px;
   object-fit: cover;
   flex-shrink: 0;
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid rgb(var(--ink) / 0.14);
 }
 
 .land__video-channel-av--fb {
   display: inline-grid;
   place-items: center;
-  background: rgba(52, 211, 153, 0.18);
-  color: #6ee7b7;
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.18) var(--gk), rgb(37 99 235 / 0.18));
+  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
   font-size: 0.65rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -1230,8 +1230,8 @@ main,
   aspect-ratio: 9 / 16;
   border-radius: 0.85rem;
   overflow: hidden;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(0, 0, 0, 0.35);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--shade) / calc(0.35 * var(--sh)));
 }
 
 .land__short-thumb img {
@@ -1256,9 +1256,9 @@ main,
 
 .land__foot {
   margin-top: 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
   background:
-    linear-gradient(180deg, transparent, rgba(5, 10, 18, 0.55) 30%),
+    linear-gradient(180deg, transparent, color-mix(in srgb, rgba(5, 10, 18, 0.55) var(--dk), rgb(255 255 255 / 0.8)) 30%),
     radial-gradient(
       ellipse 70% 80% at 15% 100%,
       rgba(16, 185, 129, 0.12),
@@ -1308,8 +1308,8 @@ main,
   height: 2.5rem;
   border-radius: 0.7rem;
   object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  border: 1px solid rgb(var(--ink) / 0.14);
+  box-shadow: 0 8px 20px rgb(0 0 0 / calc(0.35 * var(--sh)));
 }
 
 .land__foot-brand > p {
@@ -1347,11 +1347,11 @@ main,
   font-weight: 800;
   letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: rgba(232, 238, 247, 0.45);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.45) var(--tn), rgb(11 18 32 / 0.65));
 }
 
 .land__foot-col a {
-  color: rgba(232, 238, 247, 0.82);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.82) var(--tn), rgb(11 18 32 / 1));
   text-decoration: none;
   font-size: 0.92rem;
   font-weight: 600;
@@ -1375,8 +1375,8 @@ main,
   align-items: center;
   justify-content: space-between;
   gap: 0.65rem 1rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
-  color: rgba(232, 238, 247, 0.42);
+  border-top: 1px solid rgb(var(--ink) / 0.06);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.42) var(--tn), rgb(11 18 32 / 0.62));
   font-size: 0.8rem;
 }
 
@@ -1402,7 +1402,7 @@ main,
   width: 4px;
   height: 4px;
   border-radius: 50%;
-  background: rgba(52, 211, 153, 0.55);
+  background: color-mix(in srgb, rgba(52, 211, 153, 0.55) var(--gk), rgb(37 99 235 / 0.55));
 }
 
 .land__foot-legal {
@@ -1414,7 +1414,7 @@ main,
 }
 
 .land__foot-legal a {
-  color: rgba(232, 238, 247, 0.38);
+  color: color-mix(in oklab, rgba(232, 238, 247, 0.38) var(--tn), rgb(11 18 32 / 0.58));
   text-decoration: none;
   font-size: 0.72rem;
   font-weight: 650;

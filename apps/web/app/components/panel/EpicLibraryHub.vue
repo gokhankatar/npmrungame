@@ -349,13 +349,13 @@ watch(
   border: 1px solid rgb(38 187 255 / 0.22);
   background:
     radial-gradient(120% 140% at 0% 0%, rgb(38 187 255 / 0.14), transparent 55%),
-    rgb(10 14 22 / 0.78);
+    color-mix(in srgb, rgb(10 14 22 / 0.78) var(--dk), rgb(255 255 255 / 0.78));
 }
 .ep-hub[data-platform="nintendo"] .ep-banner {
   border-color: rgb(230 0 18 / 0.28);
   background:
     radial-gradient(120% 140% at 0% 0%, rgb(230 0 18 / 0.16), transparent 55%),
-    rgb(10 14 22 / 0.78);
+    color-mix(in srgb, rgb(10 14 22 / 0.78) var(--dk), rgb(255 255 255 / 0.78));
 }
 .ep-banner__top {
   display: flex;
@@ -369,12 +369,12 @@ watch(
   height: 2.6rem;
   flex: none;
   border-radius: 0.8rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.05);
-  color: #e8eef7;
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.05);
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 .ep-hub[data-platform="nintendo"] .ep-banner__logo {
-  color: #ff6b7a;
+  color: color-mix(in oklab, #ff6b7a var(--ck), #ab243c);
   border-color: rgb(230 0 18 / 0.35);
   background: rgb(230 0 18 / 0.12);
 }
@@ -387,7 +387,7 @@ watch(
 }
 .ep-banner__id > strong {
   font-size: 1.02rem;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 .ep-banner__sync {
   display: flex;
@@ -395,17 +395,17 @@ watch(
   align-items: center;
   gap: 0.2rem 0.55rem;
   font-size: 0.76rem;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .ep-banner__hint {
   margin: 0.2rem 0 0;
   font-size: 0.72rem;
   line-height: 1.35;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
   max-width: 36rem;
 }
 .ep-banner__hint--live {
-  color: #34d399;
+  color: color-mix(in oklab, #34d399 var(--ck), #02724f);
 }
 .ep-banner__ok {
   display: inline-flex;
@@ -415,7 +415,7 @@ watch(
   border-radius: 999px;
   background: rgb(38 187 255 / 0.14);
   border: 1px solid rgb(38 187 255 / 0.32);
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   font-size: 0.68rem;
   font-weight: 800;
   text-transform: uppercase;
@@ -424,7 +424,7 @@ watch(
 .ep-hub[data-platform="nintendo"] .ep-banner__ok {
   background: rgb(230 0 18 / 0.14);
   border-color: rgb(230 0 18 / 0.35);
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
 }
 .ep-banner__gear {
   display: grid;
@@ -432,32 +432,32 @@ watch(
   width: 2.2rem;
   height: 2.2rem;
   border-radius: 0.7rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(var(--ink) / 0.12);
   background: transparent;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   cursor: pointer;
 }
 .ep-banner__gear:hover,
 .ep-banner__gear.on {
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   border-color: rgb(38 187 255 / 0.45);
 }
 .ep-hub[data-platform="nintendo"] .ep-banner__gear:hover,
 .ep-hub[data-platform="nintendo"] .ep-banner__gear.on {
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
   border-color: rgb(230 0 18 / 0.45);
 }
 .ep-banner__manage {
   padding: 0.8rem;
   border-radius: 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.08);
-  background: rgb(0 0 0 / 0.22);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--shade) / calc(0.22 * var(--sh)));
 }
 .ep-stats {
   list-style: none;
   margin: 0;
   padding: 0.7rem 0 0;
-  border-top: 1px solid rgb(255 255 255 / 0.08);
+  border-top: 1px solid rgb(var(--ink) / 0.08);
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
   gap: 0.6rem 0.4rem;
@@ -477,12 +477,12 @@ watch(
   font-weight: 750;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .ep-stats strong {
   font-size: 1.25rem;
   line-height: 1.2;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
 .ep-toolbar {
   display: flex;
@@ -498,9 +498,9 @@ watch(
   width: min(100%, 22rem);
   padding: 0.45rem 0.75rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.12);
-  background: rgb(255 255 255 / 0.04);
-  color: #94a3b8;
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.04);
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
 }
 .ep-search input {
   flex: 1;
@@ -508,7 +508,7 @@ watch(
   border: 0;
   outline: 0;
   background: transparent;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   font-size: 0.9rem;
 }
 .ep-sort {
@@ -516,29 +516,29 @@ watch(
   gap: 0.25rem;
   padding: 0.2rem;
   border-radius: 0.75rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
+  border: 1px solid rgb(var(--ink) / 0.1);
 }
 .ep-sort button {
   padding: 0.3rem 0.7rem;
   border: 0;
   border-radius: 0.55rem;
   background: transparent;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.78rem;
   font-weight: 700;
   cursor: pointer;
 }
 .ep-sort button.on {
   background: rgb(38 187 255 / 0.16);
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
 }
 .ep-hub[data-platform="nintendo"] .ep-sort button.on {
   background: rgb(230 0 18 / 0.16);
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
 }
 .ep-empty {
   margin: 0;
-  color: #94a3b8;
+  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
   font-size: 0.9rem;
 }
 .ep-grid {
@@ -554,8 +554,8 @@ watch(
   flex-direction: column;
   height: 100%;
   border-radius: 0.9rem;
-  border: 1px solid rgb(255 255 255 / 0.1);
-  background: rgb(10 14 22 / 0.72);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: color-mix(in srgb, rgb(10 14 22 / 0.72) var(--dk), rgb(255 255 255 / 0.72));
   overflow: hidden;
   text-decoration: none;
   color: inherit;
@@ -577,7 +577,7 @@ watch(
 .ep-card__media {
   position: relative;
   aspect-ratio: 3 / 4;
-  background: rgb(255 255 255 / 0.04);
+  background: rgb(var(--ink) / 0.04);
 }
 .ep-card__media img {
   width: 100%;
@@ -589,7 +589,7 @@ watch(
   height: 100%;
   display: grid;
   place-items: center;
-  color: #4b7396;
+  color: color-mix(in oklab, #4b7396 var(--ck), #286595);
 }
 .ep-hub[data-platform="nintendo"] .ep-card__ph {
   color: #8a4a52;
@@ -601,7 +601,7 @@ watch(
   padding: 0.15rem 0.45rem;
   border-radius: 999px;
   background: rgb(0 0 0 / 0.65);
-  border: 1px solid rgb(255 255 255 / 0.18);
+  border: 1px solid rgb(var(--ink) / 0.18);
   color: #f8fafc;
   font-size: 0.62rem;
   font-weight: 800;
@@ -617,7 +617,7 @@ watch(
 .ep-card__title {
   font-size: 0.86rem;
   line-height: 1.25;
-  color: #e8eef7;
+  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -636,7 +636,7 @@ watch(
   border-radius: 999px;
   border: 1px solid rgb(38 187 255 / 0.32);
   background: rgb(38 187 255 / 0.12);
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   font-size: 0.68rem;
   font-weight: 750;
   white-space: nowrap;
@@ -644,7 +644,7 @@ watch(
 .ep-hub[data-platform="nintendo"] .ep-chip {
   border-color: rgb(230 0 18 / 0.35);
   background: rgb(230 0 18 / 0.12);
-  color: #ff8a95;
+  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
 }
 .ep-chip em {
   font-style: normal;
@@ -653,19 +653,19 @@ watch(
 .ep-chip--muted {
   border-color: rgb(148 163 184 / 0.28);
   background: rgb(148 163 184 / 0.1);
-  color: #cbd5e1;
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a);
 }
 .ep-card__ach {
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
   font-size: 0.7rem;
-  color: #7fd6ff;
+  color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
 }
 .ep-card__bar {
   height: 0.28rem;
   border-radius: 999px;
-  background: rgb(255 255 255 / 0.08);
+  background: rgb(var(--ink) / 0.08);
   overflow: hidden;
 }
 .ep-card__bar > span {
@@ -675,6 +675,6 @@ watch(
 }
 .ep-card__noach {
   font-size: 0.7rem;
-  color: #64748b;
+  color: color-mix(in oklab, #64748b var(--tk), #0b1220);
 }
 </style>
