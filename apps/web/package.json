@@ -20,6 +20,7 @@
     "html-to-image": "^1.11.13",
     "ioredis": "^5.11.1",
     "ip3country": "^5.0.0",
+    "mp4-muxer": "^5.2.2",
     "nodemailer": "^7.0.11",
     "nuxt": "^4.2.0",
     "nuxt-swiper": "^2.0.1",
@@ -30,7 +31,8 @@
     "vanta": "^0.5.24",
     "vue": "^3.5.22",
     "vue-router": "^4.6.3",
-    "vuetify-nuxt-module": "^0.18.8"
+    "vuetify-nuxt-module": "^0.18.8",
+    "webm-muxer": "^5.1.4"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",

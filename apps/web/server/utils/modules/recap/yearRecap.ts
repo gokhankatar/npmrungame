@@ -17,6 +17,7 @@ import { readGameList } from "../library/gameLists";
 import { summary, SUMMARY_KEY } from "../library/playerPlatform";
 import { portraitCovers } from "../library/portraitCovers";
 import { nameToIgdb, normName } from "../library/timeToBeat";
+import { gameKey, sameGame } from "~/utils/games/sameGame";
 
 const YEAR_LIST = "target_2026_games" as const;
 const PLATFORMS: FriendPlatform[] = ["steam", "psn", "xbox", "epic", "nintendo"];
@@ -66,26 +67,35 @@ async function build(uid: string): Promise<RecapData> {
   if (level < RECAP_MIN_LEVEL || uniq.length < RECAP_MIN_GAMES) return { ...base, eligible: false, games: [], totals: null };
 
   const libs = await Promise.all(PLATFORMS.map((p) => libraryOf(uid, d, p)));
-  const best = new Map<string, { m: number; full: boolean }>();
-  for (const g of libs.flat()) {
-    const k = normName(g.name);
-    if (k.length < 2) continue;
-    const cur = best.get(k);
-    best.set(k, { m: Math.max(cur?.m || 0, g.minutes || 0), full: !!cur?.full || !!g.full });
-  }
+  // Aynı oyun birden çok platformda olabilir: en uzun süre, en yüksek başarım yüzdesi alınır
+  const lib = libs.flat().filter((g) => gameKey(g.name).length > 1);
   const games: RecapGame[] = uniq.map((r) => {
-    const p = best.get(normName(r.name));
+    const me = { name: r.name, igdbId: ids.get(normName(r.name)) || undefined };
+    let m = 0;
+    let full = false;
+    let pct: number | null = null;
+    for (const g of lib) {
+      if (!sameGame(me, g)) continue;
+      m = Math.max(m, g.minutes || 0);
+      full ||= !!g.full;
+      const p = g.full ? 100 : g.pct != null ? g.pct : g.total ? (g.got / g.total) * 100 : null;
+      if (p != null && Number.isFinite(p)) pct = Math.max(pct ?? 0, Math.min(100, p));
+    }
     return {
       name: r.name,
       month: r.at ? new Date(r.at).getMonth() : 11,
       cover: covers.get(r.name) || igdbCover(r.cover) || igdbCover(r.wide),
       wide: smaller(r.wide),
-      minutes: Math.round(p?.m || 0),
-      full: !!p?.full,
+      minutes: Math.round(m),
+      full,
+      pct: pct == null ? null : Math.round(pct),
     };
   });
   const perMonth = Array.from({ length: 12 }, (_, m) => games.filter((g) => g.month === m).length);
-  const top = [...games].sort((a, b) => b.minutes - a.minutes)[0];
+  // Yılın oyunu: başarım yüzdesi ve oynama süresi birlikte (ikisi de yarı ağırlık). Yüzdesi bilinmeyen 0 sayılır.
+  const maxMin = Math.max(1, ...games.map((g) => g.minutes));
+  const score = (g: RecapGame) => 0.5 * ((g.pct ?? 0) / 100) + 0.5 * (g.minutes / maxMin);
+  const top = games.filter((g) => g.minutes > 0 || (g.pct ?? 0) > 0).sort((a, b) => score(b) - score(a) || b.minutes - a.minutes)[0];
   return {
     ...base,
     eligible: true,
@@ -95,7 +105,7 @@ async function build(uid: string): Promise<RecapData> {
       hours: Math.round(games.reduce((s, g) => s + g.minutes, 0) / 60),
       full: games.filter((g) => g.full).length,
       topMonth: perMonth.indexOf(Math.max(...perMonth)),
-      topGame: top && top.minutes > 0 ? top.name : null,
+      topGame: top ? top.name : null,
     },
   };
 }
@@ -103,7 +113,7 @@ async function build(uid: string): Promise<RecapData> {
 /** 10 dakika saklanır; fresh ile yeniden (oyun ekleyince video güncellensin) */
 export async function yearRecap(uid: string, fresh = false): Promise<RecapData | null> {
   if (!recapOpen()) return null;
-  const { data } = await cached(`recap:year:v2:${RECAP_YEAR}:${uid}`, 600, () => build(uid), { fresh });
+  const { data } = await cached(`recap:year:v3:${RECAP_YEAR}:${uid}`, 600, () => build(uid), { fresh });
   if (data.eligible) await notifyOnce(uid, data).catch(() => {});
   return data;
 }

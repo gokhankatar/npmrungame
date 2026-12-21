@@ -33,3 +33,6 @@ docs/screenshots/
 
 # Prisma üretilen istemci
 packages/db/src/generated
+
+# Yıl özeti müziği (Pixabay lisansı: tek başına dağıtılamaz, açık repoya girmez; imaja yerelden girer)
+apps/web/public/recap/*.mp3

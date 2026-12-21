@@ -22,6 +22,8 @@ export type RecapGame = {
   minutes: number;
   /** Bütün başarımlar / platin */
   full: boolean;
+  /** Başarım yüzdesi (0–100); platform bildirmiyorsa null */
+  pct: number | null;
 };
 
 export type RecapData = {

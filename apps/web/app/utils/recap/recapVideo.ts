@@ -19,7 +19,12 @@ export type RecapLabels = {
   full: string;
   topMonth: string;
   gameOfYear: string;
+  /** Son vuruştan önceki yazı: "Ve senin için yılın oyunu…" */
+  teaser: string;
   playedHours: (h: number) => string;
+  /** Başarım halkasının yanındaki yazı */
+  achieved: string;
+  allAchieved: string;
   outro: (n: number) => string;
   level: (l: number) => string;
 };
@@ -28,6 +33,7 @@ type Scene =
   | { kind: "intro"; d: number }
   | { kind: "month"; d: number; month: number; games: RecapGame[]; accent: string }
   | { kind: "stats"; d: number }
+  | { kind: "teaser"; d: number; game: RecapGame }
   | { kind: "top"; d: number; game: RecapGame }
   | { kind: "outro"; d: number };
 
@@ -57,7 +63,11 @@ function loadImage(url: string | null): Promise<HTMLImageElement | null> {
   });
 }
 
-export type RecapVideo = { duration: number; draw: (t: number) => void };
+import type { MusicCue } from "~/utils/recap/recapMusic";
+import { planTimeline, type TrackSegment } from "~/utils/recap/recapTrack";
+
+/** cues: sahne başlangıçları (üretilen müzik için); segments: parçanın hangi bölümü videonun neresinde çalar */
+export type RecapVideo = { duration: number; draw: (t: number) => void; cues: MusicCue[]; segments: TrackSegment[] };
 
 export async function createRecapVideo(canvas: HTMLCanvasElement, data: RecapData, L: RecapLabels): Promise<RecapVideo> {
   canvas.width = RECAP_W;
@@ -73,17 +83,19 @@ export async function createRecapVideo(canvas: HTMLCanvasElement, data: RecapDat
   ]);
   const imgOf = (g: RecapGame) => imgs.get(g) || null;
 
-  /* ---- sahne listesi ---- */
-  const scenes: Scene[] = [{ kind: "intro", d: 4.6 }];
-  for (let m = 0; m < 12; m++) {
-    const list = games.filter((g) => g.month === m);
-    if (list.length) scenes.push({ kind: "month", d: 2.5, month: m, games: list, accent: ACCENTS[m]! });
-  }
-  scenes.push({ kind: "stats", d: 5.4 });
+  /* ---- sahne listesi: süreler müziğin vuruşlarından (recapTrack) ---- */
+  const activeMonths = Array.from({ length: 12 }, (_, m) => m).filter((m) => games.some((g) => g.month === m));
   const topName = data.totals?.topGame;
   const top = topName ? games.find((g) => g.name === topName) : null;
-  if (top) scenes.push({ kind: "top", d: 4.6, game: top });
-  scenes.push({ kind: "outro", d: 6.2 });
+  const plan = planTimeline(activeMonths.length, !!top);
+  const scenes: Scene[] = [{ kind: "intro", d: plan.intro }];
+  activeMonths.forEach((m, i) => scenes.push({ kind: "month", d: plan.months[i]!, month: m, games: games.filter((g) => g.month === m), accent: ACCENTS[m]! }));
+  scenes.push({ kind: "stats", d: plan.stats });
+  if (top) {
+    scenes.push({ kind: "teaser", d: plan.teaser, game: top });
+    scenes.push({ kind: "top", d: plan.top, game: top });
+  }
+  scenes.push({ kind: "outro", d: plan.outro });
   const starts: number[] = [];
   let acc = 0;
   for (const s of scenes) {
@@ -315,25 +327,26 @@ export async function createRecapVideo(canvas: HTMLCanvasElement, data: RecapDat
     ctx.translate(RECAP_W / 2, y0 + h / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-RECAP_W / 2, -(y0 + h / 2));
+    // Kapaklar vuruşla ekrana çarpar: büyükten oturur
     shown.forEach((g, i) => {
-      const p = prog(t, 0.25 + i * 0.12, 0.6);
+      const p = prog(t, i * 0.06, 0.32);
       if (p <= 0) return;
       const x = x0 + i * (w + gap);
       const float = Math.sin(t * 1.6 + i) * 6;
       ctx.save();
-      ctx.globalAlpha = easeOut(p);
-      const s = 0.85 + 0.15 * easeBack(p);
-      ctx.translate(x + w / 2, y0 + h / 2 + (1 - easeOut(p)) * 90 + float);
+      ctx.globalAlpha = easeOut(Math.min(1, p * 1.8));
+      const s = 1.28 - 0.28 * easeOut(p);
+      ctx.translate(x + w / 2, y0 + h / 2 + float);
       ctx.scale(s, s);
       card(g, -w / 2, -h / 2, w, h, sc.accent);
       ctx.restore();
       ctx.save();
-      ctx.globalAlpha = easeOut(prog(t, 0.55 + i * 0.12, 0.5));
+      ctx.globalAlpha = easeOut(prog(t, 0.3 + i * 0.06, 0.4));
       text(g.name, x + w / 2, y0 + h + 48 + float, 700, Math.max(20, Math.min(28, w / 11)), "rgba(255,255,255,0.9)", "center", w + 20);
       ctx.restore();
     });
     if (extra) {
-      const p = prog(t, 0.25 + shown.length * 0.12, 0.6);
+      const p = prog(t, shown.length * 0.06, 0.32);
       const x = x0 + shown.length * (w + gap);
       ctx.save();
       ctx.globalAlpha = easeOut(p);
@@ -432,7 +445,64 @@ export async function createRecapVideo(canvas: HTMLCanvasElement, data: RecapDat
     lines.slice(0, 2).forEach((l, i) => text(i === 1 && lines.length > 2 ? `${l}…` : l, tx0, 490 + i * 110, 900, 96, "#ffffff", "left", maxW));
     const after = 490 + Math.min(2, lines.length) * 110 + 20;
     ctx.globalAlpha = easeOut(prog(t, 1.2, 0.6));
-    text(L.playedHours(Math.round(sc.game.minutes / 60)), tx0, after, 700, 48, "rgba(255,255,255,0.85)");
+    let fy = after;
+    if (sc.game.minutes > 0) {
+      ctx.globalAlpha = easeOut(prog(t, 1.2, 0.6));
+      text(L.playedHours(Math.round(sc.game.minutes / 60)), tx0, fy, 700, 48, "rgba(255,255,255,0.85)");
+      fy += 70;
+    }
+    ctx.restore();
+    if (sc.game.pct != null) gauge(t, sc.game.pct, tx0, fy + 70);
+  }
+
+  /** Başarım halkası: 0'dan yüzdeye dolar, ortasında sayı */
+  function gauge(t: number, pct: number, x: number, cy: number) {
+    const r = 62, lw = 16;
+    const cx = x + r + lw / 2;
+    const show = easeOut(prog(t, 1.5, 0.5));
+    const fill = easeOut(prog(t, 1.6, 1.4)) * (pct / 100);
+    const gold = pct >= 100;
+    ctx.save();
+    ctx.globalAlpha = show;
+    ctx.lineCap = "round";
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = "rgba(255,255,255,0.12)";
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    if (fill > 0.001) {
+      const g = ctx.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+      g.addColorStop(0, gold ? "#fde68a" : "#fbbf24");
+      g.addColorStop(1, gold ? "#f59e0b" : "#f97316");
+      ctx.strokeStyle = g;
+      ctx.shadowColor = "rgba(251,191,36,0.6)";
+      ctx.shadowBlur = 24;
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * fill);
+      ctx.stroke();
+      ctx.shadowBlur = 0;
+    }
+    text(`%${Math.round(fill * 100)}`, cx, cy + 2, 900, 40, "#ffffff", "center");
+    text(gold ? L.allAchieved : L.achieved, cx + r + lw + 28, cy, 800, 46, "#fbbf24");
+    ctx.restore();
+  }
+
+  /** Son vuruştan önceki sessizlik: "Ve senin için yılın oyunu…"; kapak bulanık ve karanlık, yavaşça yaklaşır */
+  function teaser(t: number, d: number, sc: Extract<Scene, { kind: "teaser" }>) {
+    background(t, "#fbbf24", imgOf(sc.game), 0.18 + 0.2 * prog(t, 0, d));
+    const a = easeOut(prog(t, 0.2, 1.0));
+    const z = 1 + 0.06 * prog(t, 0, d);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(RECAP_W / 2, RECAP_H / 2);
+    ctx.scale(z, z);
+    ctx.shadowColor = "#fbbf24";
+    ctx.shadowBlur = 50;
+    text(L.teaser, 0, -30, 900, 92, "#ffffff", "center", RECAP_W - 260);
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = easeOut(prog(t, 1.3, 0.8)) * (0.6 + 0.4 * Math.sin(t * 5) ** 2);
+    text("• • •", RECAP_W / 2, RECAP_H / 2 + 90, 900, 60, "#fbbf24", "center", 0, 12);
     ctx.restore();
   }
 
@@ -502,12 +572,19 @@ export async function createRecapVideo(canvas: HTMLCanvasElement, data: RecapDat
     if (sc.kind === "intro") intro(local);
     else if (sc.kind === "month") month(local, sc);
     else if (sc.kind === "stats") stats(local);
+    else if (sc.kind === "teaser") teaser(local, sc.d, sc);
     else if (sc.kind === "top") topGame(local, sc);
     else outro(local, sc.d);
     ctx.restore();
     // Sahne geçişi: siyaha kısa kararma
     const edge = Math.min(local, sc.kind === "outro" ? FADE : sc.d - local);
-    const fadeIn = i > 0 && local < FADE ? 1 - local / FADE : 0;
+    // Vuruşla gelen sahneler (aylar, yılın oyunu) kararmadan, flaşla açılır
+    const onHit = sc.kind === "month" || sc.kind === "top";
+    const fadeIn = i > 0 && !onHit && local < FADE ? 1 - local / FADE : 0;
+    if (onHit && local < 0.3) {
+      ctx.fillStyle = `rgba(255,255,255,${0.42 * (1 - local / 0.3) ** 2})`;
+      ctx.fillRect(0, 0, RECAP_W, RECAP_H);
+    }
     const fadeOut = sc.kind !== "outro" && sc.d - local < FADE ? 1 - (sc.d - local) / FADE : 0;
     const k = Math.max(fadeIn, fadeOut) * 0.85;
     if (k > 0 && edge >= 0) {
@@ -516,7 +593,8 @@ export async function createRecapVideo(canvas: HTMLCanvasElement, data: RecapDat
     }
   }
 
-  return { duration, draw };
+  const cues: MusicCue[] = scenes.map((s, i) => ({ at: starts[i]!, kind: s.kind }));
+  return { duration, draw, cues, segments: plan.segments };
 }
 
 /* ------------------------------------------------------------------ dikey (9:16) */
