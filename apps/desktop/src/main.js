@@ -128,6 +128,7 @@ async function installDownloadedUpdate() {
   quitting = true;
   // isSilent: kurulum penceresi yok · isForceRunAfter: kurulunca yeniden aç
   // Pencere açıksa "kapanıp yeniden açılacak" yazısı okunabilsin
+  void session.defaultSession.cookies.flushStore().catch(() => {});
   setTimeout(() => u.quitAndInstall(true, true), site.window().isVisible() ? 2500 : 300);
 }
 
@@ -709,6 +710,20 @@ function handleDeepLink(argv) {
   }
 }
 
+/**
+ * Site oturumu (giriş çerezi) Chromium'da bir süre bellekte bekler, diske sonra yazılır. Uygulama o arada
+ * kapanırsa (güncelleme, Windows kapanışı, görev yöneticisi) çerez kaybolur ve açılışta giriş sayfası gelir.
+ * Çerez değişince kısa bir beklemeyle hemen diske yazılır.
+ */
+function keepCookies() {
+  const store = session.defaultSession.cookies;
+  let t = null;
+  store.on("changed", () => {
+    clearTimeout(t);
+    t = setTimeout(() => void store.flushStore().catch(() => {}), 1500);
+  });
+}
+
 if (process.env.NPMRUNGAME_DATA_DIR) {
   // Deneme: bilgisayardaki kurulu uygulamanın bağlantı kaydına dokunma
 } else if (process.defaultApp && process.argv.length >= 2) {
@@ -732,6 +747,7 @@ if (!app.requestSingleInstanceLock()) {
   });
 
   app.whenReady().then(async () => {
+    keepCookies();
     initCore();
     await refreshLogin();
     ipcMain.handle("state:get", () => snapshot());
@@ -821,6 +837,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("before-quit", () => {
     quitting = true;
+    void session.defaultSession.cookies.flushStore().catch(() => {});
   });
   app.on("window-all-closed", () => {
     /* tepside çalışmaya devam eder */
