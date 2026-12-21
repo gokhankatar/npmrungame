@@ -244,8 +244,6 @@ watch(youtubeChannelId, () => loadYoutubeDash());
 
     <PanelRecapCard />
 
-    <PanelLiveNow />
-
     <PanelFinishedSync />
 
     <PanelHomePlatformCards />
