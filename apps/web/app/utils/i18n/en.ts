@@ -1305,6 +1305,7 @@ export const EN: Record<string, string> = {
   "Son bitirdiğin oyun önce": "Most recently finished first",
   "Video": "Video",
   "Bitiş çizgisi": "Finish line",
+  "{0} oyunu platinledin! Platin kartlarını paylaşmak ister misin?": "You platinumed {0} games! Want to share your platinum cards?",
   "Kart panoya kopyalandı: açılan pencerede sohbete ya da gönderiye Ctrl+V ile yapıştır.": "Card copied to clipboard: paste it into the chat or post with Ctrl+V.",
   "PLATİN": "PLATINUM",
   "%100 TAMAMLANDI": "100% COMPLETE",

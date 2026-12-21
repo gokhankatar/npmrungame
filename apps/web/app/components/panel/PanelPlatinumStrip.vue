@@ -29,6 +29,17 @@ async function load() {
     data.value = null;
   }
 }
+/** Kullanıcı şeridi kapatabilir; seçim tarayıcıda saklanır */
+const COLLAPSE_KEY = "pps:collapsed";
+const collapsed = ref(false);
+onMounted(() => {
+  collapsed.value = localStorage.getItem(COLLAPSE_KEY) === "1";
+});
+function toggle() {
+  collapsed.value = !collapsed.value;
+  localStorage.setItem(COLLAPSE_KEY, collapsed.value ? "1" : "0");
+}
+
 watch(
   () => _store.user?.uid,
   (uid) => uid && void load(),
@@ -119,14 +130,16 @@ const ratio = computed(() => `${CARD_SIZE[format.value].w} / ${CARD_SIZE[format.
 </script>
 
 <template>
-  <section v-if="data?.games.length" class="pps" :aria-label="tt('Platin kartların')">
-    <header class="pps__head">
+  <section v-if="data?.games.length" class="pps" :class="{ 'is-collapsed': collapsed }" :aria-label="tt('Platin kartların')">
+    <button type="button" class="pps__head" :aria-expanded="!collapsed" @click="toggle">
       <div>
-        <h2><v-icon icon="mdi-trophy-award" size="20" /> {{ tt("Platin kartların") }} <span v-if="data?.games.length">{{ data.games.length }}</span></h2>
-        <p>{{ tt("Platinlediğin oyun için paylaşılacak bir kart hazırla.") }}</p>
+        <h2><v-icon icon="mdi-trophy-award" size="20" /> {{ tt("Platin kartların") }} <span>{{ data.games.length }}</span></h2>
+        <p v-if="collapsed">{{ tt("{0} oyunu platinledin! Platin kartlarını paylaşmak ister misin?", [data.games.length]) }}</p>
+        <p v-else>{{ tt("Platinlediğin oyun için paylaşılacak bir kart hazırla.") }}</p>
       </div>
-    </header>
-    <div v-if="data?.games.length" class="pps__row">
+      <v-icon class="pps__chev" :icon="collapsed ? 'mdi-chevron-down' : 'mdi-chevron-up'" size="22" />
+    </button>
+    <div v-if="!collapsed" class="pps__row">
       <button v-for="g in data.games" :key="`${g.platform}:${g.name}`" type="button" class="pps__item" :title="g.name" @click="show(g)">
         <span class="pps__cover">
           <img v-if="g.cover || g.art" :src="(g.cover || g.art)!" alt="" loading="lazy" referrerpolicy="no-referrer" />
@@ -180,7 +193,10 @@ const ratio = computed(() => `${CARD_SIZE[format.value].w} / ${CARD_SIZE[format.
 
 <style scoped>
 .pps { margin: 0 0 1.2rem; padding: 1rem 1.1rem; border-radius: 18px; border: 1px solid rgb(200 220 255 / 0.18); background: radial-gradient(90% 140% at 0% 0%, rgb(200 220 255 / 0.12), transparent 60%), rgb(255 255 255 / 0.02); }
-.pps__head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; }
+.pps__head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; width: 100%; text-align: left; color: inherit; cursor: pointer; }
+.pps__chev { flex: none; opacity: 0.7; transition: opacity 0.15s; }
+.pps__head:hover .pps__chev { opacity: 1; }
+.pps.is-collapsed { padding-block: 0.75rem; }
 .pps__head h2 { display: flex; align-items: center; gap: 0.4rem; font-size: 1rem; font-weight: 800; }
 .pps__head h2 span { padding: 0 0.45rem; border-radius: 99px; font-size: 0.75rem; color: #0b1222; background: linear-gradient(135deg, #f8fbff, #9fb7d9); }
 .pps__head p { font-size: 0.8rem; opacity: 0.65; }
