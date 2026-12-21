@@ -507,7 +507,9 @@ const dateTime = (ms: number) =>
 
 <template>
   <div class="pip" :class="`pip--${platform}`">
-    <header class="pip__head">
+    <!-- Kütüphane bannerı varken büyük başlık gereksiz (banner'da platform adı ve logosu var) -->
+    <h1 v-if="showLibraryHub && imp.games.value.length" class="sr-only">{{ title }}</h1>
+    <header v-else class="pip__head">
       <PanelPageTitle :text="title" />
       <p v-if="!booting && !status?.companion?.enabled" class="pip__sub">
         {{ tx(`panel.import.${platform}.blurb`) }}

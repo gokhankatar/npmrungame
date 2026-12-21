@@ -4,6 +4,7 @@ import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
+import PlatformHeroSkeleton from "~/components/panel/PlatformHeroSkeleton.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
@@ -68,6 +69,19 @@ function gameHref(t: TitleRow) {
 }
 
 const loading = ref(false);
+/** Cihaz çipi: platform ikonu + kısa ad (PC, Series X|S, One…) */
+function deviceChip(d: string) {
+  const k = String(d || "").toLowerCase();
+  if (k === "pc" || k === "win32") return { icon: "mdi-microsoft-windows", label: "PC" };
+  if (k === "xboxseries") return { icon: "mdi-microsoft-xbox", label: "Series X|S" };
+  if (k === "xboxone") return { icon: "mdi-microsoft-xbox", label: "One" };
+  if (k === "xbox360") return { icon: "mdi-microsoft-xbox", label: "360" };
+  if (k === "mobile" || k === "ios" || k === "android") return { icon: "mdi-cellphone", label: tx("panel.xbox.mobile") };
+  return { icon: "mdi-gamepad-variant-outline", label: d };
+}
+/** İlk yükleme bitene kadar banner iskeleti (eski düz kart görünmesin) */
+const firstLoad = ref(true);
+const heroSkel = computed(() => linked.value && !titles.value.length && (firstLoad.value || loading.value));
 const errorMsg = ref("");
 const titles = ref<TitleRow[]>([]);
 const search = ref("");
@@ -150,6 +164,7 @@ async function loadTitles() {
   const body = authBody();
   if (!body.accessToken) {
     errorMsg.value = tx("panel.xbox.needReconnect");
+    firstLoad.value = false;
     return;
   }
 
@@ -180,6 +195,7 @@ async function loadTitles() {
       err?.data?.message || err?.message || tx("panel.xbox.loadFail");
   } finally {
     loading.value = false;
+    firstLoad.value = false;
   }
 }
 
@@ -500,7 +516,7 @@ watch(
 
 <template>
   <div class="xb-hub">
-    <template v-if="!(linked && lastPlayed)">
+    <template v-if="!(linked && (lastPlayed || heroSkel))">
       <PanelPageTitle :text="tx('panel.xbox.title')" />
       <p class="xb-sub">{{ tx("panel.xbox.subtitle") }}</p>
     </template>
@@ -517,7 +533,8 @@ watch(
     />
 
     <template v-else>
-      <header class="xb-hero" :class="{ 'xb-hero--art k-dark': lastPlayed }">
+      <PlatformHeroSkeleton v-if="heroSkel" />
+      <header v-else class="xb-hero" :class="{ 'xb-hero--art k-dark': lastPlayed }">
         <PlatformHeroArt :game="lastPlayed?.name" :fallback="lastPlayed?.displayImage" tint="#3cdb3c" logo="mdi-microsoft-xbox" fade />
         <div class="xb-hero__identity">
           <img
@@ -565,7 +582,7 @@ watch(
             :disabled="loading || cardBuilding"
             @click="loadTitles"
           >
-            <v-icon icon="mdi-refresh" size="18" />
+            <v-icon icon="mdi-refresh" size="18" :class="{ 'xb-spin': loading }" />
             {{ tx("panel.xbox.refresh") }}
           </button>
         </div>
@@ -585,7 +602,7 @@ watch(
       </div>
 
       <PlatformCardSkeleton
-        v-if="loading && !titles.length"
+        v-if="loading"
         variant="xbox"
         :count="12"
       />
@@ -653,7 +670,10 @@ watch(
                 </span>
               </div>
               <div v-if="t.devices?.length" class="xb-card__devices">
-                <span v-for="d in t.devices.slice(0, 3)" :key="d">{{ d }}</span>
+                <span v-for="d in t.devices.slice(0, 3)" :key="d" :title="d">
+                  <v-icon :icon="deviceChip(d).icon" size="12" />
+                  {{ deviceChip(d).label }}
+                </span>
               </div>
             </div>
           </NuxtLink>
@@ -1042,6 +1062,15 @@ watch(
   font-size: 0.9rem;
 }
 
+.xb-spin {
+  animation: xb-spin 0.9s linear infinite;
+}
+@keyframes xb-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .xb-loading,
 .xb-empty {
   display: flex;
@@ -1171,10 +1200,15 @@ watch(
 }
 
 .xb-card__devices span {
-  font-size: 0.65rem;
-  padding: 0.12rem 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.66rem;
+  font-weight: 650;
+  padding: 0.14rem 0.45rem 0.14rem 0.35rem;
   border-radius: 999px;
-  background: rgb(16 124 16 / 0.16);
-  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.05);
+  color: color-mix(in oklab, #cbd5e1 var(--tn), #334155);
 }
 </style>

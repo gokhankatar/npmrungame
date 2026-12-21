@@ -12,7 +12,7 @@ import { docBatchGet, docGet } from "../../infra/docStore";
 import { getUser } from "../users/privateFields";
 import { connectorRows, type LibraryRow, psnRows, steamRows, xboxRows } from "../play-fit/playFitLibrary";
 import { igdbImageUrl } from "../../integrations/igdb/igdb";
-import { steamHeaderUrl } from "../../integrations/steam/steamApi";
+import { steamGet, steamHeaderUrl } from "../../integrations/steam/steamApi";
 import { gameFacts, igdbQueued, nameToIgdb, normName, steamToIgdb } from "./timeToBeat";
 
 const TTL_SEC = 3 * 3600;
@@ -89,6 +89,32 @@ async function addStoryProgress(list: PlayerPlatformGame[], appIds: Map<PlayerPl
   }
 }
 
+/** Steam oyununun toplam başarım sayısı (anahtarsız uç, 14 gün saklanır). Bulunamazsa null */
+function steamAchTotal(appId: number) {
+  return cached(`steam:achtotal:v1:${appId}`, 14 * 86400, async () => {
+    const r = await steamGet<{ achievementpercentages?: { achievements?: unknown[] } }>(
+      "/ISteamUserStats/GetGlobalAchievementPercentagesForApp/v0002/",
+      { gameid: appId }
+    ).catch(() => null);
+    // Hata saklanmasın (bir dahaki sefere yeniden denensin)
+    if (!r) throw new Error("steam_ach_total");
+    return r.achievementpercentages?.achievements?.length || 0;
+  }).then((x) => x.data || null);
+}
+
+/** Steam satırlarında yalnızca açılan sayı var: toplamı ekle ki ilerleme çubuğu çıksın */
+async function addSteamTotals(list: PlayerPlatformGame[], appIds: Map<PlayerPlatformGame, number>) {
+  const need = list.filter((g) => g.got > 0 && !g.total && appIds.get(g)).slice(0, 150);
+  for (let i = 0; i < need.length; i += 8) {
+    await Promise.all(
+      need.slice(i, i + 8).map(async (g) => {
+        const t = await steamAchTotal(appIds.get(g)!).catch(() => null);
+        if (t && t >= g.got) g.total = t;
+      })
+    );
+  }
+}
+
 async function build(uid: string, d: Record<string, any>, platform: FriendPlatform): Promise<PlayerPlatform> {
   const rows = await nameShared((await readRows(uid, d, platform)).filter((r) => r.name && (r.minutes > 0 || r.got > 0)));
   // Manuel ve senkron kaydı olan aynı oyun bir kez sayılır
@@ -110,7 +136,10 @@ async function build(uid: string, d: Record<string, any>, platform: FriendPlatfo
     if (!cur || g.minutes > cur.minutes) best.set(key, g);
   }
   const list = [...best.values()].sort((a, b) => b.minutes - a.minutes || b.got - a.got);
-  await addStoryProgress(list, appIds).catch(() => {});
+  await Promise.all([
+    addStoryProgress(list, appIds).catch(() => {}),
+    platform === "steam" ? addSteamTotals(list, appIds).catch(() => {}) : null,
+  ]);
   return {
     platform,
     games: list.length,
@@ -125,7 +154,7 @@ async function build(uid: string, d: Record<string, any>, platform: FriendPlatfo
 /** Aynı sayfanın istekleri aynı anda gelir: platform bir kez okunur */
 const running = new Map<string, Promise<PlayerPlatform>>();
 function summary(uid: string, d: Record<string, any>, platform: FriendPlatform) {
-  const key = `player:platform:v3:${uid}:${platform}`;
+  const key = `player:platform:v4:${uid}:${platform}`;
   const job = running.get(key) || cached(key, TTL_SEC, () => build(uid, d, platform)).then((r) => r.data).finally(() => running.delete(key));
   running.set(key, job);
   return job;

@@ -4,6 +4,7 @@ import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PsnLinkWizard from "~/components/platforms/PsnLinkWizard.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
@@ -150,6 +151,15 @@ function onPsnCoverError(e: Event) {
 
 const totalPlayHours = computed(() =>
   played.value.reduce((sum, g) => sum + playDurationHours(g.playDuration), 0)
+);
+
+/** Son oynanan oyun (banner görseli için) */
+const lastPlayedGame = computed(() =>
+  [...played.value]
+    .filter((g) => g.lastPlayedDateTime)
+    .sort((a, b) => String(b.lastPlayedDateTime).localeCompare(String(a.lastPlayedDateTime)))[0] ||
+  played.value[0] ||
+  null
 );
 
 const bannerCover = computed(
@@ -900,11 +910,12 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 
 <template>
   <div class="psn-hub">
-    <header class="psn-hub__head">
-      <div>
+    <header class="psn-hub__head" :class="{ 'psn-hub__head--over': linked }">
+      <div v-if="!linked">
         <PanelPageTitle :text="tx('panel.psn.title')" />
         <p class="psn-hub__sub">{{ tx("panel.psn.subtitle") }}</p>
       </div>
+      <h1 v-else class="sr-only">{{ tx("panel.psn.title") }}</h1>
       <div v-if="linked" class="psn-hub__actions">
         <button
           type="button"
@@ -912,7 +923,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           :disabled="loading || cardBuilding"
           @click="loadHub"
         >
-          <v-icon icon="mdi-refresh" size="18" />
+          <v-icon icon="mdi-refresh" size="18" :class="{ 'psn-spin': loading }" />
           {{ tx("panel.psn.refresh") }}
         </button>
       </div>
@@ -928,11 +939,14 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     </PanelEmptyState>
 
     <template v-else>
-      <section class="psn-banner k-dark">
-        <div class="psn-banner__bg" aria-hidden="true">
-          <img v-if="bannerCover" :src="bannerCover" alt="" />
-          <div class="psn-banner__veil" />
-        </div>
+      <section class="psn-banner psn-banner--art k-dark">
+        <PlatformHeroArt
+          :game="lastPlayedGame?.name"
+          :fallback="lastPlayedGame?.imageUrl || bannerCover || null"
+          tint="#2f8fff"
+          logo="mdi-sony-playstation"
+          fade
+        />
 
         <div class="psn-banner__body">
           <div class="psn-banner__identity">
@@ -956,27 +970,6 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
               <p v-if="trophyLevel">
                 {{ tx("panel.psn.trophyLevel") }} · {{ trophyLevel }}
               </p>
-            </div>
-          </div>
-
-          <div class="psn-banner__stats">
-            <div>
-              <v-icon icon="mdi-clock-outline" size="16" class="psn-banner__stat-ico" />
-              <em>{{
-                formatHours(totalPlayHours) ||
-                (loading ? "…" : "—")
-              }}</em>
-              <span>{{ tx("panel.psn.totalHours") }}</span>
-            </div>
-            <div>
-              <v-icon icon="mdi-gamepad-variant-outline" size="16" class="psn-banner__stat-ico" />
-              <em>{{ played.length || trophyTitles.length || 0 }}</em>
-              <span>{{ tx("panel.psn.gamesLabel") }}</span>
-            </div>
-            <div>
-              <v-icon icon="mdi-trophy-outline" size="16" class="psn-banner__stat-ico" />
-              <em>{{ trophyLevel || "—" }}</em>
-              <span>{{ tx("panel.psn.trophyLevel") }}</span>
             </div>
           </div>
 
@@ -1007,6 +1000,38 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
               <div class="psn-tstat__txt">
                 <em>{{ trophiesEarned.bronze }}</em>
                 <span>{{ tx("panel.psn.trophyBronze") }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Genel sayılar: kupa kartlarının altında aynı düzende (4 sütun) -->
+          <div class="psn-banner__trophies psn-banner__trophies--stats">
+            <div class="psn-tstat psn-tstat--info">
+              <v-icon icon="mdi-clock-outline" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ formatHours(totalPlayHours) || (loading ? "…" : "—") }}</em>
+                <span>{{ tx("panel.psn.totalHours") }}</span>
+              </div>
+            </div>
+            <div class="psn-tstat psn-tstat--info">
+              <v-icon icon="mdi-gamepad-variant-outline" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ played.length || trophyTitles.length || 0 }}</em>
+                <span>{{ tx("panel.psn.gamesLabel") }}</span>
+              </div>
+            </div>
+            <div class="psn-tstat psn-tstat--info">
+              <v-icon icon="mdi-trophy-outline" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ trophyLevel || "—" }}</em>
+                <span>{{ tx("panel.psn.trophyLevel") }}</span>
+              </div>
+            </div>
+            <div class="psn-tstat psn-tstat--info">
+              <v-icon icon="mdi-trophy-variant-outline" size="18" class="psn-tstat__ico" />
+              <div class="psn-tstat__txt">
+                <em>{{ trophiesEarned.platinum + trophiesEarned.gold + trophiesEarned.silver + trophiesEarned.bronze }}</em>
+                <span>{{ tt("Toplam kupa") }}</span>
               </div>
             </div>
           </div>
@@ -1746,6 +1771,47 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   isolation: isolate;
 }
 
+/* Büyük banner: son oynanan oyunun görseli, alt kenarı sayfaya karışır (Xbox'takiyle aynı) */
+.psn-banner--art {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: clamp(15rem, 30vw, 21rem);
+  margin-bottom: 0.6rem;
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+}
+.psn-banner--art .psn-banner__body {
+  padding: 1.4rem 1.5rem 3.2rem;
+}
+.psn-banner--art .psn-banner__who strong {
+  font-size: clamp(1.4rem, 2.8vw, 2rem);
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.6);
+}
+/* Bağlıyken yenile düğmesi bannerın sol üstünde durur */
+.psn-hub {
+  position: relative;
+}
+.psn-hub__head--over {
+  position: absolute;
+  top: 1.4rem;
+  left: 1.4rem;
+  z-index: 3;
+  margin: 0;
+}
+.psn-spin {
+  animation: psn-spin 0.9s linear infinite;
+}
+@keyframes psn-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (max-width: 640px) {
+  .psn-banner--art .psn-banner__body {
+    padding: 4rem 0.9rem 2.4rem;
+  }
+}
 .psn-banner__bg {
   position: absolute;
   inset: 0;
@@ -1903,6 +1969,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   opacity: 0.9;
 }
 
+.psn-banner__trophies--stats {
+  margin-top: -0.5rem;
+}
+.psn-tstat--info,
+.psn-tstat--info .psn-tstat__ico {
+  color: color-mix(in oklab, #6cb6ff var(--ck), #0b4f9c);
+}
 .psn-tstat--pt,
 .psn-tstat--pt .psn-tstat__ico {
   color: color-mix(in oklab, #e8e8e8 var(--tn), #0f172a);

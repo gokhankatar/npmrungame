@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import AchievementCardSkeleton from "~/components/panel/AchievementCardSkeleton.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 
@@ -361,9 +362,7 @@ watch(locale, () => {
       </label>
     </div>
 
-    <div v-if="loading" class="psn-game__loading">
-      <v-progress-circular indeterminate size="28" width="2" color="#0070d1" />
-    </div>
+    <AchievementCardSkeleton v-if="loading" />
 
     <ul v-else class="psn-trophy-list">
       <li

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
+import AchievementCardSkeleton from "~/components/panel/AchievementCardSkeleton.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
 
@@ -36,7 +36,6 @@ type AchRow = {
 const loading = ref(true);
 const errorMsg = ref("");
 const staleHint = ref(false);
-const coverBroken = ref(false);
 const filter = ref<"all" | "earned" | "locked">("all");
 const achSearch = ref("");
 const achievements = ref<AchRow[]>([]);
@@ -200,7 +199,6 @@ function retryLoad() {
 watch(
   () => titleId.value,
   () => {
-    coverBroken.value = false;
     void load();
   },
   { immediate: true }
@@ -217,24 +215,8 @@ watch(
     <header class="xb-game__head xb-game__head--art k-dark">
       <PlatformHeroArt :game="gameName" :fallback="cover || null" tint="#3cdb3c" fade />
       <div class="xb-game__title-row">
-        <img
-          v-if="cover && !coverBroken"
-          :src="cover"
-          :alt="gameName"
-          class="xb-game__cover"
-          referrerpolicy="no-referrer"
-          loading="lazy"
-          @error="coverBroken = true"
-        />
-        <span
-          v-else
-          class="xb-game__cover xb-game__cover--fb"
-          aria-hidden="true"
-        >
-          <v-icon icon="mdi-microsoft-xbox" size="28" />
-        </span>
         <div class="xb-game__title-block">
-          <PanelPageTitle :text="gameName" />
+          <h1 class="xb-game__name">{{ gameName }}</h1>
           <div class="xb-game__meta">
             <span class="xb-meta-chip">
               <v-icon icon="mdi-microsoft-xbox" size="15" />
@@ -342,9 +324,7 @@ watch(
       </label>
     </div>
 
-    <div v-if="loading" class="xb-game__loading">
-      <v-progress-circular indeterminate size="28" width="2" color="#107c10" />
-    </div>
+    <AchievementCardSkeleton v-if="loading" />
 
     <p v-else-if="!errorMsg && !visible.length" class="xb-game__empty">
       {{ tx("panel.xbox.achEmpty") }}
@@ -354,7 +334,7 @@ watch(
       <li
         v-for="(a, i) in visible"
         :key="a.id"
-        class="xb-toast k-dark"
+        class="xb-toast"
         :class="{ 'xb-toast--off': !a.unlocked }"
         :style="{ '--i': i }"
       >
@@ -447,8 +427,16 @@ watch(
   position: relative;
   z-index: 1;
 }
-.xb-game__head--art .xb-game__cover {
-  box-shadow: 0 10px 30px rgb(0 0 0 / 0.55);
+/* Oyun adı: olduğu gibi (büyük harfe çevirmeden), sakin bir boyutta */
+.xb-game__name {
+  margin: 0;
+  font-family: "Montserrat", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.3rem, 2.6vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f8fafc;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.6);
+  overflow-wrap: anywhere;
 }
 @media (max-width: 640px) {
   .xb-game__head--art {
@@ -479,20 +467,6 @@ watch(
   align-items: flex-start;
 }
 
-.xb-game__cover {
-  width: 4.5rem;
-  height: 4.5rem;
-  border-radius: 0.75rem;
-  object-fit: cover;
-  flex-shrink: 0;
-  border: 1px solid rgb(16 124 16 / 0.35);
-}
-.xb-game__cover--fb {
-  display: grid;
-  place-items: center;
-  background: rgba(16, 124, 16, 0.16);
-  color: color-mix(in oklab, #9ae69a var(--ck), #137420);
-}
 .xb-game__err-box {
   display: flex;
   flex-wrap: wrap;
@@ -754,11 +728,12 @@ watch(
   padding: 0.85rem 1rem;
   border-radius: 0.55rem;
   border: 1px solid rgba(82, 176, 67, 0.55);
+  /* Açık temada beyaz kart, koyu temada koyu yeşil (Epic başarım kartlarıyla aynı mantık) */
   background: linear-gradient(
     105deg,
-    rgba(18, 22, 18, 0.96) 0%,
-    rgba(12, 28, 14, 0.92) 55%,
-    rgba(10, 32, 14, 0.95) 100%
+    color-mix(in srgb, rgba(18, 22, 18, 0.96) var(--dk), #fff) 0%,
+    color-mix(in srgb, rgba(12, 28, 14, 0.92) var(--dk), #f4fbf4) 55%,
+    color-mix(in srgb, rgba(10, 32, 14, 0.95) var(--dk), #eaf7ea) 100%
   );
   box-shadow:
     0 0 0 1px rgba(16, 124, 16, 0.18),

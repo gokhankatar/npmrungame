@@ -974,6 +974,27 @@ async function onModAction(
         </section>
 
         <section
+          class="disc__section disc__section--ach"
+          aria-labelledby="disc-ach"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-ach" class="disc__h2">
+              <v-icon icon="mdi-flag-checkered" size="22" />
+              {{ tt("Jeneriği görenler") }}
+            </h2>
+            <p class="disc__section-lead">{{ tt("Son bitirilen oyunlar, en çok başarım toplayan önde. Kartın üstünde biraz bekle, oyun canlansın.") }}</p>
+          </div>
+          <DiscoverFinishes v-if="finishes.length" :items="finishes" />
+          <div v-else class="disc__empty-card">
+            <v-icon icon="mdi-trophy-outline" size="36" />
+            <strong>{{ tt("Başarım henüz yok") }}</strong>
+            <span
+              >{{ tt("PSN bağlayanlar veya bitirme ekleyenler burada görünür.") }}</span
+            >
+          </div>
+        </section>
+
+        <section
           class="disc__section disc__section--feed"
           aria-labelledby="disc-feed"
         >
@@ -1008,27 +1029,6 @@ async function onModAction(
             <span>
               {{ tt("Bağlı platformların taranıyor olabilir — az sonra dolacak. Bitirmeler için Tümünü gör.") }}
             </span>
-          </div>
-        </section>
-
-        <section
-          class="disc__section disc__section--ach"
-          aria-labelledby="disc-ach"
-        >
-          <div class="disc__section-head">
-            <h2 id="disc-ach" class="disc__h2">
-              <v-icon icon="mdi-flag-checkered" size="22" />
-              {{ tt("Jeneriği görenler") }}
-            </h2>
-            <p class="disc__section-lead">{{ tt("Son bitirilen oyunlar, en çok başarım toplayan önde. Kartın üstünde biraz bekle, oyun canlansın.") }}</p>
-          </div>
-          <DiscoverFinishes v-if="finishes.length" :items="finishes" />
-          <div v-else class="disc__empty-card">
-            <v-icon icon="mdi-trophy-outline" size="36" />
-            <strong>{{ tt("Başarım henüz yok") }}</strong>
-            <span
-              >{{ tt("PSN bağlayanlar veya bitirme ekleyenler burada görünür.") }}</span
-            >
           </div>
         </section>
 

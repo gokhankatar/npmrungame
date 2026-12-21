@@ -178,7 +178,7 @@ watch(
 <template>
   <div class="ep-hub" :data-platform="platform">
     <section class="ep-banner" :class="{ 'ep-banner--art k-dark': lastRow }">
-      <PlatformHeroArt :game="lastRow?.title" :fallback="lastRow?.img" :tint="isNintendo ? '#e60012' : '#26bbff'" :logo="brandIcon" />
+      <PlatformHeroArt :game="lastRow?.title" :fallback="lastRow?.img" :tint="isNintendo ? '#e60012' : '#26bbff'" :logo="brandIcon" fade />
       <div class="ep-banner__top">
         <span class="ep-banner__logo"><v-icon :icon="brandIcon" size="26" /></span>
         <div class="ep-banner__id">
@@ -345,10 +345,33 @@ watch(
   flex-direction: column;
   gap: 1rem;
 }
+/* Büyük banner: son oynanan oyunun görseli, alt kenarı sayfaya karışır (Xbox'takiyle aynı) */
 .ep-banner--art {
   position: relative;
   overflow: hidden;
-  background: #070b12 !important;
+  justify-content: flex-end;
+  min-height: clamp(15rem, 30vw, 21rem);
+  margin-bottom: -0.5rem;
+  padding: 1.4rem 1.5rem 3.2rem;
+  border: 0 !important;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: transparent !important;
+}
+.ep-banner--art .ep-banner__logo {
+  display: none;
+}
+.ep-banner--art .ep-banner__id > strong {
+  font-size: clamp(1.4rem, 2.8vw, 1.9rem);
+  color: #f8fafc;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.6);
+}
+.ep-banner--art .ep-stats {
+  border-top-color: rgb(255 255 255 / 0.12);
+}
+@media (max-width: 640px) {
+  .ep-banner--art {
+    padding: 4rem 0.9rem 2.4rem;
+  }
 }
 .ep-banner--art > :not(.pha) {
   position: relative;

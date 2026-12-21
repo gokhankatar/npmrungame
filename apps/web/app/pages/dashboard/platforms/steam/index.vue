@@ -3,6 +3,7 @@ import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
 import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import SteamGameSkeleton from "~/components/panel/SteamGameSkeleton.vue";
 import SteamInsightsPanel from "~/components/panel/SteamInsightsPanel.vue";
@@ -395,6 +396,20 @@ const bannerBg = computed(() => {
       (a, b) => b.playtimeForeverMin - a.playtimeForeverMin
     )[0];
   return top?.headerUrl || "";
+});
+
+/** Banner için oyun adı: şu an oynanan, yoksa en son oynanan */
+const bannerGameName = computed(() => {
+  const playing = String(summary.value?.gameextrainfo || "").trim();
+  if (playing) return playing;
+  const last = [...library.value]
+    .filter((g) => (g.lastPlayed || 0) > 0)
+    .sort((a, b) => (b.lastPlayed || 0) - (a.lastPlayed || 0))[0];
+  return last?.name || playedLibrary.value[0]?.name || "";
+});
+const bannerGameImg = computed(() => {
+  const n = bannerGameName.value;
+  return library.value.find((g) => g.name === n)?.headerUrl || bannerBg.value || null;
 });
 
 const bannerPlaying = computed(() =>
@@ -950,8 +965,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         tab === 'library' || tab === 'recent',
     }"
   >
-    <header class="steam-hub__head">
-      <div>
+    <header class="steam-hub__head" :class="{ 'steam-hub__head--over': steamLinked && (summary || gameCount) }">
+      <h1 v-if="steamLinked && (summary || gameCount)" class="sr-only">{{ tx("panel.steam.title") }}</h1>
+      <div v-else>
         <PanelPageTitle :text="tx('panel.steam.title')" />
         <p class="steam-hub__sub">{{ tx("panel.steam.subtitle") }}</p>
       </div>
@@ -962,7 +978,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           :disabled="loading || cardBuilding"
           @click="loadAll"
         >
-          <v-icon icon="mdi-refresh" size="18" />
+          <v-icon icon="mdi-refresh" size="18" :class="{ 'steam-spin': loading }" />
           {{ tx("panel.steam.refresh") }}
         </button>
       </div>
@@ -981,16 +997,15 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     <template v-else>
       <section
         v-if="summary || gameCount"
-        class="steam-banner k-dark"
-        :class="{ 'steam-banner--bg': !!bannerBg }"
+        class="steam-banner steam-banner--art k-dark"
       >
-        <div
-          v-if="bannerBg"
-          class="steam-banner__bg"
-          :style="{ backgroundImage: `url(${bannerBg})` }"
-          aria-hidden="true"
+        <PlatformHeroArt
+          :game="bannerGameName"
+          :fallback="bannerGameImg"
+          tint="#66c0f4"
+          logo="mdi-steam"
+          fade
         />
-        <div class="steam-banner__veil" aria-hidden="true" />
         <div class="steam-banner__inner">
           <div class="steam-banner__profile">
             <img
@@ -1645,6 +1660,38 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   box-shadow:
     0 22px 48px rgb(4 16 12 / calc(0.28 * var(--sh))),
     inset 0 1px 0 rgb(var(--ink) / 0.06);
+}
+/* Büyük banner: son oynanan oyunun görseli, alt kenarı sayfaya karışır (Xbox'takiyle aynı) */
+.steam-banner--art {
+  border: 0;
+  border-radius: 1.25rem 1.25rem 0 0;
+  background: transparent;
+  box-shadow: none;
+}
+.steam-banner--art .steam-banner__inner {
+  padding-bottom: 3.2rem;
+}
+@media (max-width: 640px) {
+  .steam-banner--art .steam-banner__inner {
+    padding-top: 4.4rem;
+  }
+}
+.steam-hub {
+  position: relative;
+}
+.steam-hub__head--over {
+  position: absolute;
+  top: 1.4rem;
+  left: 1.4rem;
+  z-index: 3;
+}
+.steam-spin {
+  animation: steam-spin 0.9s linear infinite;
+}
+@keyframes steam-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 .steam-banner__bg {
   position: absolute;

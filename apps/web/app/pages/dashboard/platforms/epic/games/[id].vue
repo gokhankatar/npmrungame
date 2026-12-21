@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
+import AchievementCardSkeleton from "~/components/panel/AchievementCardSkeleton.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
@@ -136,21 +137,15 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
         <span class="eg-skel__cover" />
         <div class="eg-skel__lines"><i /><i /><i /></div>
       </div>
-      <ul class="eg-skel__grid"><li v-for="n in 9" :key="n" /></ul>
+      <AchievementCardSkeleton />
     </div>
     <p v-else-if="!game" class="eg-empty">{{ tx("panel.epic.notFound") }}</p>
 
     <template v-if="game">
-      <header class="eg-head">
-        <img
-          v-if="game.imageUrl"
-          :src="game.imageUrl"
-          :alt="game.title"
-          class="eg-cover"
-          referrerpolicy="no-referrer"
-        />
+      <header class="eg-head eg-head--art k-dark">
+        <PlatformHeroArt :game="game.title" :fallback="game.imageUrl || null" tint="#26bbff" fade />
         <div class="eg-head__main">
-          <PanelPageTitle :text="game.title" />
+          <h1 class="eg-name">{{ game.title }}</h1>
           <div class="eg-meta">
             <span class="eg-chip">
               <v-icon :icon="EPIC_GAMES_ICON" size="15" />
@@ -301,13 +296,32 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
   gap: 0.85rem;
   align-items: flex-start;
 }
-.eg-cover {
-  width: 5rem;
-  aspect-ratio: 3 / 4;
-  border-radius: 0.75rem;
-  object-fit: cover;
-  flex-shrink: 0;
-  border: 1px solid rgb(38 187 255 / 0.35);
+/* Kompakt banner: oyunun geniş görseli, alt kenarı sayfaya karışır (Xbox oyun sayfasıyla aynı) */
+.eg-head--art {
+  position: relative;
+  overflow: hidden;
+  min-height: 12.5rem;
+  padding: 1.6rem 1.4rem 2.6rem;
+  border-radius: 1.2rem 1.2rem 0 0;
+}
+.eg-head--art > :not(.pha) {
+  position: relative;
+  z-index: 1;
+}
+.eg-name {
+  margin: 0;
+  font-family: "Montserrat", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.3rem, 2.6vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f8fafc;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.6);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .eg-head--art {
+    padding: 1rem 0.9rem 2.2rem;
+  }
 }
 .eg-head__main {
   min-width: 0;
