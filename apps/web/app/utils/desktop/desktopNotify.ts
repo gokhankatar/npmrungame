@@ -1,7 +1,7 @@
 /** Masaüstü uygulamasında hangi olaylar Windows bildirimi olur. "Profiline bakıldı" bilerek yok, yalnızca zilde durur. */
 import type { DesktopApp } from "~/utils/desktop/desktopApp";
 
-export const NOTIFY_GROUPS = ["message", "live", "friend", "quiz", "badge", "suggestion"] as const;
+export const NOTIFY_GROUPS = ["message", "live", "friend", "quiz", "badge", "suggestion", "library"] as const;
 export type NotifyGroup = (typeof NOTIFY_GROUPS)[number];
 export type Toast = Parameters<DesktopApp["notify"]>[0];
 
@@ -40,6 +40,15 @@ export function toastFor(n: Record<string, any>, tx: (key: string) => string): (
       return { group: "badge", title, body: tx("panel.notify.badgeEarned"), path: "/dashboard/rozetler" };
     case "suggestion_reply":
       return { group: "suggestion", title, body: `${tx("panel.notify.suggestionReply")} ${n.message || ""}`, path: "/dashboard/notifications" };
+    case "finished_sync":
+      return {
+        group: "library",
+        title: tx("panel.notify.finishedSyncTitle"),
+        body: tx("panel.notify.finishedSyncText").replace("{n}", String(n.count || "")),
+        path: "/dashboard",
+      };
+    case "year_recap":
+      return { group: "library", title: tx("panel.notify.recapTitle"), body: tx("panel.notify.recapText").replace("{n}", String(n.count || "")), path: "/dashboard/yil-ozeti" };
     default:
       return null;
   }

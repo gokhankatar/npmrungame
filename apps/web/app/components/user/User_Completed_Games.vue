@@ -4,7 +4,7 @@
       <div
         class="d-flex align-center justify-start ga-2 ga-lg-5 mt-2 mt-lg-5"
       >
-        <PanelPageTitle :text="tt('Bitirdiğim Oyunlar')" />
+        <PanelPageTitle :text="tt('Bitirdiğim Oyunlar')" compact />
       </div>
 
       <div class="d-flex align-center flex-wrap justify-start justify-sm-end ga-2 w-100 w-sm-auto">
@@ -23,10 +23,7 @@
     </v-col>
 
     <v-col cols="12" lg="10">
-      <SteamCompletedSuggestions
-        :completed-games="games"
-        @added="getGames"
-      />
+      <PanelFinishedSync in-list @added="getGames" />
 
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
@@ -134,7 +131,7 @@ import PanelListSort, {
   type PanelSortMode,
 } from "~/components/panel/PanelListSort.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import SteamCompletedSuggestions from "~/components/panel/SteamCompletedSuggestions.vue";
+import PanelFinishedSync from "~/components/panel/PanelFinishedSync.vue";
 import { openGameDetail } from "~/utils/games/openGameDetail";
 import { normalizeGameName } from "~/utils/platforms/steamMatch";
 import store from "~/store/store";

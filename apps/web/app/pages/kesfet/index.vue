@@ -6,7 +6,6 @@ import { useDiscoverModeration } from "~/composables/social/useDiscoverModeratio
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
-import { isAppManager } from "~/utils/admin/userRoles";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
@@ -15,6 +14,7 @@ import DiscoverRankFireBg from "~/components/discover/DiscoverRankFireBg.vue";
 import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
 import DiscoverActivities from "~/components/discover/DiscoverActivities.vue";
 import DiscoverFinishes from "~/components/discover/DiscoverFinishes.vue";
+import DiscoverPlatinums from "~/components/discover/DiscoverPlatinums.vue";
 import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";
 import {
   DISCOVER_FEED_PREVIEW,
@@ -45,6 +45,7 @@ const {
   liveNow,
   friendRequestsIn,
   finishes,
+  platinums,
   canModerate,
   loadDiscover,
   sendFriendRequest,
@@ -123,10 +124,6 @@ function cardTitle(score: number | null | undefined) {
 }
 const { displayName } = useUserProfile();
 const isOwner = computed(() => isChannelOwner(_store.user?.uid));
-
-const isManager = computed(() =>
-  isAppManager(_store.user?.uid, _store.user?.role)
-);
 
 const busyUid = ref<string | null>(null);
 const toast = ref("");
@@ -750,60 +747,6 @@ async function onModAction(
           </ol>
         </section>
 
-        <DiscoverActivities />
-
-        <section
-          v-if="richBoard.length"
-          class="disc__section disc__section--board disc__section--rich"
-          aria-labelledby="disc-rich"
-        >
-          <div class="disc__section-head disc__section-head--row">
-            <h2 id="disc-rich" class="disc__h2">
-              <v-icon icon="mdi-diamond-stone" size="20" />
-              {{ tt("En Zengin Kütüphane") }}
-            </h2>
-          </div>
-          <ol class="disc__podium disc__podium--list disc__rich-grid">
-            <li
-              v-for="(p, place) in richBoard"
-              :key="`rich-${p.uid}`"
-              class="disc__podium-card"
-              :class="{
-                'disc__podium-card--self': p.isSelf,
-                'disc__podium-card--money k-dark': place === 0,
-              }"
-              :data-place="place + 1"
-              :style="{ '--rich-w': `${richBarPct(place, p.cents)}%` }"
-            >
-              <DiscoverRichMoneyBg v-if="place === 0" />
-              <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
-                <span class="disc__podium-place" aria-hidden="true">
-                  {{ place + 1 }}.
-                </span>
-                <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
-                <div class="disc__podium-meta">
-                  <strong>
-                    {{ p.displayName }}
-                    <em v-if="p.isSelf" class="disc__you-tag">{{ tt("Sen") }}</em>
-                  </strong>
-                  <span class="disc__podium-grade disc__rich-icons">
-                    <v-icon
-                      v-for="ic in p.icons"
-                      :key="ic"
-                      :icon="ic"
-                      size="14"
-                    />
-                  </span>
-                </div>
-                <div class="disc__podium-score">
-                  <em>{{ tt("Değer") }}</em>
-                  <b>{{ formatLibValue(p.cents) }}</b>
-                </div>
-              </NuxtLink>
-            </li>
-          </ol>
-        </section>
-
         <section
           v-if="friendRequestsIn.length"
           class="disc__section disc__section--req"
@@ -974,15 +917,30 @@ async function onModAction(
         </section>
 
         <section
+          v-if="platinums.length"
+          class="disc__section disc__section--plat"
+          aria-labelledby="disc-plat"
+        >
+          <div class="disc__section-head">
+            <h2 id="disc-plat" class="disc__h2">
+              <v-icon icon="mdi-trophy-variant" size="22" />
+              {{ tt("Bu hafta platinleyenler") }}
+            </h2>
+            <p class="disc__section-lead">{{ tt("Son 7 günde bir oyunun bütün kupalarını ya da başarımlarını toplayanlar.") }}</p>
+          </div>
+          <DiscoverPlatinums :items="platinums" />
+        </section>
+
+        <section
           class="disc__section disc__section--ach"
           aria-labelledby="disc-ach"
         >
           <div class="disc__section-head">
             <h2 id="disc-ach" class="disc__h2">
               <v-icon icon="mdi-flag-checkered" size="22" />
-              {{ tt("Jeneriği görenler") }}
+              {{ tt("Bitiş çizgisi") }}
             </h2>
-            <p class="disc__section-lead">{{ tt("Son bitirilen oyunlar, en çok başarım toplayan önde. Kartın üstünde biraz bekle, oyun canlansın.") }}</p>
+            <p class="disc__section-lead">{{ tt("Oyuncuların yeni bitirdiği oyunlar. Taze bitişler ve platinler önde. Kartın üstünde biraz bekle, oyun canlansın.") }}</p>
           </div>
           <DiscoverFinishes v-if="finishes.length" :items="finishes" />
           <div v-else class="disc__empty-card">
@@ -992,6 +950,58 @@ async function onModAction(
               >{{ tt("PSN bağlayanlar veya bitirme ekleyenler burada görünür.") }}</span
             >
           </div>
+        </section>
+
+        <section
+          v-if="richBoard.length"
+          class="disc__section disc__section--board disc__section--rich"
+          aria-labelledby="disc-rich"
+        >
+          <div class="disc__section-head disc__section-head--row">
+            <h2 id="disc-rich" class="disc__h2">
+              <v-icon icon="mdi-diamond-stone" size="20" />
+              {{ tt("En Zengin Kütüphane") }}
+            </h2>
+          </div>
+          <ol class="disc__podium disc__podium--list disc__rich-grid">
+            <li
+              v-for="(p, place) in richBoard"
+              :key="`rich-${p.uid}`"
+              class="disc__podium-card"
+              :class="{
+                'disc__podium-card--self': p.isSelf,
+                'disc__podium-card--money k-dark': place === 0,
+              }"
+              :data-place="place + 1"
+              :style="{ '--rich-w': `${richBarPct(place, p.cents)}%` }"
+            >
+              <DiscoverRichMoneyBg v-if="place === 0" />
+              <NuxtLink :to="`/oyuncu/${p.uid}`" class="disc__podium-link">
+                <span class="disc__podium-place" aria-hidden="true">
+                  {{ place + 1 }}.
+                </span>
+                <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
+                <div class="disc__podium-meta">
+                  <strong>
+                    {{ p.displayName }}
+                    <em v-if="p.isSelf" class="disc__you-tag">{{ tt("Sen") }}</em>
+                  </strong>
+                  <span class="disc__podium-grade disc__rich-icons">
+                    <v-icon
+                      v-for="ic in p.icons"
+                      :key="ic"
+                      :icon="ic"
+                      size="14"
+                    />
+                  </span>
+                </div>
+                <div class="disc__podium-score">
+                  <em>{{ tt("Değer") }}</em>
+                  <b>{{ formatLibValue(p.cents) }}</b>
+                </div>
+              </NuxtLink>
+            </li>
+          </ol>
         </section>
 
         <section
@@ -1074,6 +1084,8 @@ async function onModAction(
             </article>
           </div>
         </section>
+
+        <DiscoverActivities />
 
         <section
           class="disc__section disc__section--players"
@@ -1276,7 +1288,7 @@ async function onModAction(
               </div>
 
               <div
-                v-if="canModerate && (isManager || isOwner)"
+                v-if="canModerate"
                 class="disc__mod"
                 @click.stop
               >
@@ -1372,7 +1384,6 @@ async function onModAction(
             <span>{{ tt("Platform bağlı oyuncular burada görünür.") }}</span>
           </div>
         </section>
-
       </template>
 
     </main>

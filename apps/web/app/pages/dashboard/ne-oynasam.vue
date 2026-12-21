@@ -431,8 +431,8 @@ onMounted(async () => {
         <ul class="no__tiers">
           <li v-for="t in tiers" :key="t.badges" :class="{ on: me.badges >= t.badges }">
             <v-icon :icon="me.badges >= t.badges ? 'mdi-check-circle' : 'mdi-lock-outline'" size="20" />
-            <span>{{ L(`${t.badges} rozet`, `${t.badges} badges`) }}</span>
-            <b>{{ L(`${t.analyses} jeton`, t.analyses === 1 ? "1 token" : `${t.analyses} tokens`) }}</b>
+            <span>{{ t.badges ? L(`${t.badges} rozet`, `${t.badges} badges`) : L("Herkese", "Everyone") }}</span>
+            <b>{{ L(`${t.analyses} jeton`, `${t.analyses} tokens`) }}</b>
           </li>
         </ul>
       </section>

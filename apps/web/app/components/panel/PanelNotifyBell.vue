@@ -80,8 +80,8 @@ async function onDecline(fromUid: string, notifId: string) {
 }
 
 /**
- * Zil açılınca görülen bildirimler okundu sayılır (rozet sıfırlanır). Menü açıkken listede kalırlar,
- * kapanınca zilden düşer. Yanıt bekleyen arkadaşlık istekleri yanıtlanana kadar okunmamış kalır.
+ * Zil açılınca görülen bildirimler okundu sayılır (rozet sıfırlanır); listede kalırlar.
+ * Yanıt bekleyen arkadaşlık istekleri yanıtlanana kadar okunmamış kalır.
  */
 const seenNow = ref(new Set<string>());
 function markSeenOnOpen() {
@@ -102,7 +102,7 @@ async function onOpenToggle() {
   if (open.value) markSeenOnOpen();
 }
 
-/** Zilde yalnızca okunmamışlar; okununca zilden gider ama Bildirim merkezinde kalır */
+/** Okundu işareti; bildirim zilde (son 10) ve Bildirim merkezinde kalır */
 async function onMarkRead(id: string) {
   await markRead(id);
 }
@@ -113,6 +113,12 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     open.value = false;
     if (!n.read) void markRead(n.id);
     void navigateTo("/dashboard/quiz");
+    return;
+  }
+  if (n.type === "finished_sync" || n.type === "year_recap") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo(n.type === "year_recap" ? "/dashboard/yil-ozeti" : "/dashboard");
     return;
   }
   if (n.type === "badge" || n.type === "profile_view") {
@@ -136,8 +142,9 @@ function onLiveOpen(n: (typeof notifications.value)[number]) {
   if (!n.read) void markRead(n.id);
 }
 
-/** Zil listesi: yalnızca okunmamışlar */
-const bellItems = computed(() => notifications.value.filter((n) => !n.read || seenNow.value.has(n.id)));
+/** Zil listesi: son BELL_MAX bildirim, okunmuşlar da (soluk görünür). Yenisi geldikçe en eskisi düşer */
+const BELL_MAX = 10;
+const bellItems = computed(() => [...notifications.value].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)).slice(0, BELL_MAX));
 
 function canRespond(n: (typeof notifications.value)[number]) {
   if (n.type !== "friend_request" || n.resolved) return false;
@@ -294,6 +301,12 @@ const whenFull = (ms: number) =>
               <span v-else-if="n.type === 'quiz_invite'" class="pnb__av pnb__av--quiz">
                 <v-icon icon="mdi-head-question-outline" size="20" />
               </span>
+              <span v-else-if="n.type === 'finished_sync'" class="pnb__av pnb__av--fin">
+                <v-icon icon="mdi-flag-checkered" size="20" />
+              </span>
+              <span v-else-if="n.type === 'year_recap'" class="pnb__av pnb__av--recap">
+                <v-icon icon="mdi-movie-open-star-outline" size="20" />
+              </span>
               <img
                 v-else-if="n.fromPhoto"
                 :src="n.fromPhoto"
@@ -324,6 +337,23 @@ const whenFull = (ms: number) =>
                 <span class="pnb__quiz-cta">
                   {{ tx("panel.notify.quizInviteCta") }}
                   <v-icon icon="mdi-arrow-right" size="15" />
+                </span>
+              </template>
+              <template v-else-if="n.type === 'finished_sync'">
+                <p><strong>{{ tx("panel.notify.finishedSyncTitle") }}</strong></p>
+                <p>{{ tx("panel.notify.finishedSyncText").replace("{n}", String(n.count || "")) }}</p>
+                <small v-if="n.games?.length" class="pnb__sug-snip">{{ n.games.join(" · ") }}</small>
+                <span class="pnb__quiz-cta pnb__fin-cta">
+                  {{ tx("panel.notify.finishedSyncCta") }}
+                  <v-icon icon="mdi-arrow-right" size="15" />
+                </span>
+              </template>
+              <template v-else-if="n.type === 'year_recap'">
+                <p><strong>{{ tx("panel.notify.recapTitle") }}</strong></p>
+                <p>{{ tx("panel.notify.recapText").replace("{n}", String(n.count || "")) }}</p>
+                <span class="pnb__quiz-cta pnb__recap-cta">
+                  {{ tx("panel.notify.recapCta") }}
+                  <v-icon icon="mdi-play" size="15" />
                 </span>
               </template>
               <p v-else-if="n.type === 'profile_view'">
@@ -451,6 +481,24 @@ const whenFull = (ms: number) =>
   place-items: center;
   background: linear-gradient(135deg, #7c3aed, #db2777) !important;
   color: #fff !important;
+}
+.pnb__av--fin {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #16a34a, #0ea5e9) !important;
+  color: #fff !important;
+}
+.pnb__quiz-cta.pnb__fin-cta {
+  background: linear-gradient(135deg, #16a34a, #0ea5e9);
+}
+.pnb__av--recap {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #69f0ae, #22d3ee 50%, #a78bfa) !important;
+  color: #04140c !important;
+}
+.pnb__quiz-cta.pnb__recap-cta {
+  background: linear-gradient(135deg, #10b981, #6366f1);
 }
 .pnb__quiz-cta {
   display: inline-flex;

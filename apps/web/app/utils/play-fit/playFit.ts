@@ -13,12 +13,15 @@ import type { Taste } from "./playFitTaste";
 
 /* ------------------------------------------------------------------ haklar */
 
-/** Kazanılan rozet sayısı → 30 günlük analiz hakkı (büyükten küçüğe) */
+/** Kazanılan rozet sayısı → 30 günlük analiz hakkı (büyükten küçüğe). Herkese 3, 10 rozetle 5 */
 export const FIT_TIERS = [
   { badges: 10, analyses: 5 },
-  { badges: 5, analyses: 3 },
-  { badges: 3, analyses: 1 },
+  { badges: 0, analyses: 3 },
 ] as const;
+/** Yeni üyenin ilk dönemdeki toplam hakkı: yenilenen 3 + bir kerelik hoş geldin hakkı */
+export const FIT_WELCOME_TOTAL = 5;
+/** Hoş geldin hakkı bu tarihten sonra açılan hesaplara (eski üyeler zaten 3'le başlar) */
+export const FIT_WELCOME_FROM = Date.UTC(2026, 11, 22);
 
 export const fitAllowance = (badges: number) => FIT_TIERS.find((t) => badges >= t.badges)?.analyses ?? 0;
 /** Kullanılan rozet hakkı bu kadar gün sonra geri gelir */

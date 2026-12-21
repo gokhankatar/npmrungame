@@ -85,6 +85,8 @@ export function useQuickAccess() {
         if (item.seniorAccess && !senior) return;
         if (item.memberOnly && owner) return;
         if (item.adminAccess && !admin) return;
+        // Yetkiye bağlı yönetim sayfaları hızlı erişimde yok
+        if (item.cap || item.staffAccess) return;
         // Bağlantıya bağlı sayfa: hızlı erişimde gösterme (menüde koşullu)
         if (item.connectorOnly) return;
         // Yönetim grubu hızlı erişimde gösterilmez

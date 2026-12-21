@@ -40,8 +40,9 @@ export class ListsService {
   }
 
   /** Aynı kimlik listede varsa eklenmez (added: false) */
-  add(uid: string, entry: Entry): Promise<{ added: boolean; itemId: string }> {
-    return this.prisma.$transaction((tx) => this.insert(tx, uid, entry));
+  /** at: eklenme anı (yalnızca site, geçmişe dönük ekleme); yoksa şimdi */
+  add(uid: string, entry: Entry, at?: number): Promise<{ added: boolean; itemId: string }> {
+    return this.prisma.$transaction((tx) => this.insert(tx, uid, entry, at));
   }
 
   /** Yalnızca gönderilen alanlar değişir */
@@ -72,11 +73,11 @@ export class ListsService {
     });
   }
 
-  private async insert(tx: Tx, uid: string, { list, itemId = randomUUID(), game }: Entry) {
+  private async insert(tx: Tx, uid: string, { list, itemId = randomUUID(), game }: Entry, at?: number) {
     await ensureUser(tx, uid);
     if ((await tx.listItem.count({ where: { userId: uid, list } })) >= LIST_MAX) throw new ConflictException("list_full");
     const { count } = await tx.listItem.createMany({
-      data: { userId: uid, list, id: itemId, game: game as Prisma.InputJsonObject, createdAt: new Date() },
+      data: { userId: uid, list, id: itemId, game: game as Prisma.InputJsonObject, createdAt: at ? new Date(at) : new Date() },
       skipDuplicates: true,
     });
     return { added: count === 1, itemId };

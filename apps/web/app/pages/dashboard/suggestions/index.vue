@@ -15,6 +15,7 @@ import AppRatingCard from "~/components/panel/AppRatingCard.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import { refreshMyBadges } from "~/utils/badges/refreshBadges";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
@@ -38,7 +39,11 @@ const { displayName } = useUserProfile();
 const _store = store();
 const { $db } = useNuxtApp();
 
-const isOwner = computed(() => isChannelOwner(_store.user?.uid));
+/** Gelen kutusu: owner ya da rol yönetiminde bu sayfası açık rol (veriyi api ayrıca denetler) */
+const roleCaps = useRoleCaps();
+const isOwner = computed(() => isChannelOwner(_store.user?.uid) || roleCaps.can("suggestions.read"));
+/** Cevaplama ve okundu işareti: owner ya da "Önerileri işaretler" açık rol */
+const canWrite = computed(() => roleCaps.can("suggestions.write"));
 
 useSeoMeta({
   title: () =>
@@ -80,7 +85,7 @@ const customOpen = reactive<Record<string, boolean>>({});
 async function sendReply(row: SuggestionRow, key: string, text: string) {
   const me = _store.user?.uid;
   const body = text.trim().slice(0, 300);
-  if (!$db || !me || !row.uid || !body || replyBusy.value) return;
+  if (!$db || !me || !row.uid || !body || replyBusy.value || !canWrite.value) return;
   replyBusy.value = row.id;
   try {
     await updateDoc(doc($db, "dev_suggestions", row.id), {
@@ -216,7 +221,7 @@ async function submitSuggestion() {
 }
 
 async function markRead(row: SuggestionRow) {
-  if (!$db || row.status === "read") return;
+  if (!$db || row.status === "read" || !canWrite.value) return;
   try {
     await updateDoc(doc($db, "dev_suggestions", row.id), {
       status: "read",
@@ -240,9 +245,9 @@ function formatWhen(ms: number | null) {
 }
 
 watch(
-  () => _store.user?.uid,
-  async (uid) => {
-    if (!uid) return;
+  () => [_store.user?.uid, isOwner.value, roleCaps.loaded.value] as const,
+  async ([uid]) => {
+    if (!uid || !roleCaps.loaded.value) return;
     if (isOwner.value) await loadInbox();
     else loading.value = false;
   },
@@ -542,7 +547,7 @@ watch(
               <span><b>{{ tt("Cevabın:") }}</b> {{ row.replyText }}</span>
             </p>
 
-            <div v-if="row.uid" class="sug__reply">
+            <div v-if="row.uid && canWrite" class="sug__reply">
               <span class="sug__reply-h">{{ row.replyText ? "Yeniden cevapla:" : tt("Hazır cevap gönder:") }}</span>
               <button
                 v-for="r in REPLIES"
@@ -577,7 +582,7 @@ watch(
             </div>
 
             <button
-              v-if="row.status === 'new'"
+              v-if="row.status === 'new' && canWrite"
               type="button"
               class="sug__mark"
               @click="markRead(row)"

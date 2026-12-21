@@ -4,7 +4,7 @@
       <div
         class="d-flex align-center justify-start ga-2 ga-lg-5 mt-2 mt-lg-5"
       >
-        <PanelPageTitle :text="tt('Bu yıl bitirdiklerim')" />
+        <PanelPageTitle :text="tt('Bu yıl bitirdiklerim')" compact />
       </div>
 
       <div class="d-flex align-center flex-wrap justify-start justify-sm-end ga-2 w-100 w-sm-auto">

@@ -4,7 +4,7 @@
       <div
         class="d-flex align-center justify-start ga-2 ga-lg-5 mt-2 mt-lg-5"
       >
-        <PanelPageTitle :text="tx('panel.nav.playing')" />
+        <PanelPageTitle :text="tx('panel.nav.playing')" compact />
       </div>
     </v-col>
 

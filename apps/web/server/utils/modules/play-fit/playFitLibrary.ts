@@ -38,10 +38,20 @@ export type LibraryRow = {
   perDay?: number;
   /** Platformun verdiği kapak (Steam'de numaradan üretilir) */
   image?: string | null;
+  /** Son oynama (ms) */
+  lastPlayedAt?: number | null;
+  /** Son başarım / kupa (ms; PlayStation'da kupa listesinin son güncellenmesi) */
+  lastAchAt?: number | null;
 };
 type Raw = LibraryRow;
 
 const num = (v: unknown) => (Number(v) > 0 ? Number(v) : 0);
+/** ISO tarih → ms (geçersiz / gelecek: null) */
+const ms = (v: unknown) => {
+  const t = Date.parse(String(v || ""));
+  return Number.isFinite(t) && t > 0 && t <= Date.now() + 86_400_000 ? t : null;
+};
+const later = (a: number | null | undefined, b: number | null | undefined) => (a && b ? Math.max(a, b) : a || b || null);
 const trophySum = (t: any) => num(t?.bronze) + num(t?.silver) + num(t?.gold) + num(t?.platinum);
 
 function isoMinutes(raw: unknown) {
@@ -56,7 +66,7 @@ export async function saveTokens(uid: string, patch: Record<string, unknown>) {
 
 export async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
   const [owned, recent, scan, track] = await Promise.all([
-    steamGet<{ response?: { games?: { appid: number; name?: string; playtime_forever?: number }[] } }>(
+    steamGet<{ response?: { games?: { appid: number; name?: string; playtime_forever?: number; rtime_last_played?: number }[] } }>(
       "/IPlayerService/GetOwnedGames/v0001/",
       { steamid: steamId, include_appinfo: 1, include_played_free_games: 1 }
     ),
@@ -90,6 +100,7 @@ export async function steamRows(uid: string, steamId: string): Promise<Raw[]> {
       got: num(a?.[1]),
       total: all ? num(a![1]) : null,
       allAch: all,
+      lastPlayedAt: num(g.rtime_last_played) ? num(g.rtime_last_played) * 1000 : null,
     };
   });
 }
@@ -128,6 +139,7 @@ export async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[
       r.got = got;
       r.total = trophySum(t.definedTrophies) || null;
       r.allAch = t.progress >= 100 || num((t.earnedTrophies as any)?.platinum) > 0;
+      r.lastAchAt = got > 0 ? ms(t.lastUpdatedDateTime) : null;
     }
     for (let offset = 0; offset < 600; offset += 200) {
       const res = await fetchPsnPlayed(tokens, { limit: 200, offset });
@@ -139,6 +151,7 @@ export async function psnRows(uid: string, d: Record<string, any>): Promise<Raw[
         const min = isoMinutes(t.playDuration);
         r.minutes += min;
         r.perDay = num(r.perDay) + perDay(min, t.firstPlayedDateTime, t.lastPlayedDateTime);
+        r.lastPlayedAt = later(r.lastPlayedAt, ms(t.lastPlayedDateTime));
       }
       if (page.length < 200) break;
     }
@@ -174,12 +187,13 @@ export async function xboxRows(uid: string, d: Record<string, any>): Promise<Raw
       allAch: got > 0 && num(t.achievement?.progressPercentage) >= 100,
       // Microsoft açılan sayıyı sık sık 0 veriyor; yüzde ise doğru gelir
       pct: Math.min(100, Math.round(num(t.achievement?.progressPercentage))) || null,
+      lastPlayedAt: ms(t.lastPlayed),
     };
   });
 }
 
 export async function connectorRows(uid: string, platform: "epic" | "nintendo"): Promise<Raw[]> {
-  const docs = await docList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements", "firstPlayedAt", "lastPlayedAt", "imageUrl"]);
+  const docs = await docList(`user_platform_games/${uid}/${platform}`, ["title", "playtimeSeconds", "achievements", "firstPlayedAt", "lastPlayedAt", "lastPlayedDate", "imageUrl"]);
   return docs
     .map(({ data: d }) => {
       const total = num(d.achievements?.total) || null;
@@ -190,6 +204,12 @@ export async function connectorRows(uid: string, platform: "epic" | "nintendo"):
         image: String(d.imageUrl || "") || null,
         minutes: num(d.playtimeSeconds) / 60,
         perDay: perDay(num(d.playtimeSeconds) / 60, d.firstPlayedAt, d.lastPlayedAt),
+        lastPlayedAt: ms(d.lastPlayedAt) || ms(d.lastPlayedDate),
+        // Epic başarımları açılış anıyla gelir
+        lastAchAt: (Array.isArray(d.achievements?.items) ? d.achievements.items : []).reduce(
+          (m: number | null, a: any) => (a?.unlocked ? later(m, ms(a.unlockedAt)) : m),
+          null
+        ),
         got,
         total,
         allAch: !!total && got >= total,

@@ -1,5 +1,5 @@
 /**
- * Keşfet "Jeneriği görenler": üyelerin son bitirdiği oyunlar; başarım yüzdesi, geniş görsel ve oynanış videosuyla.
+ * Keşfet "Bitiş çizgisi": üyelerin son bitirdiği oyunlar; başarım yüzdesi, geniş görsel ve oynanış videosuyla.
  * Herkes aynı sonucu görür: bir kez hazırlanır, saklanır; eskiyince eldeki gösterilir, yenisi arkada hazırlanır.
  * Gizlilik: listesini kapatan hiç girmez, platformlarını kapatan yüzdesiz görünür; Epic / Nintendo yüzdesi hiç yazmaz (arkadaşa özel).
  */
@@ -12,7 +12,7 @@ import { gameAchievements, wideArtwork, type ArtGame } from "../library/playerPl
 import { igdbQueued, nameToIgdb, normName } from "../library/timeToBeat";
 import { buildDiscoverHome } from "./discoverHome";
 
-const KEY = "discover:finishes:v4";
+const KEY = "discover:finishes:v5";
 const FRESH_MS = 3600_000;
 const KEEP_SEC = 7 * 24 * 3600;
 const SHOWN = 9;
@@ -24,7 +24,7 @@ const MAX_PLAYERS = 60;
 const AT_ONCE = 4;
 
 type Stored = { at: number; cards: FinishCard[] };
-type Row = Pick<FinishCard, "id" | "uid" | "player" | "photo" | "game" | "progress"> & { cover: string | null };
+type Row = Pick<FinishCard, "id" | "uid" | "player" | "photo" | "game" | "progress"> & { cover: string | null; at: number | null };
 type Game = ArtGame & {
   first_release_date?: number;
   genres?: { id: number; name: string }[];
@@ -40,13 +40,32 @@ async function rowsOf(p: { uid: string; displayName: string; photoURL: string | 
   return done.flatMap(({ id, data }) => {
     const game = String(data.name || "").trim();
     const cover = /^https:\/\//.test(String(data.background_image || "")) ? String(data.background_image) : null;
-    return game ? [{ id: `${p.uid}/${id}`, uid: p.uid, player: p.displayName, photo: p.photoURL, game, progress: find(game), cover }] : [];
+    const at = data.createdAt instanceof Date ? data.createdAt.getTime() : Date.parse(String(data.completed_at || "")) || null;
+    return game ? [{ id: `${p.uid}/${id}`, uid: p.uid, player: p.displayName, photo: p.photoURL, game, progress: find(game), cover, at }] : [];
   });
 }
 
-/** Yüzdesi en yüksekler; aynı oyuncu ve aynı oyun sayfayı doldurmasın, yer kalırsa dolsun */
+/**
+ * Sıra = başarım kalitesi × tazelik.
+ * - Kalite: yüzde (0–1); platin +0,15; 10'dan az başarımlı oyun yarım puan; başarım verisi yoksa 0,35.
+ * - Tazelik: bitirme tarihinden beri her 3 haftada yarıya iner, en fazla %35'e kadar düşer (eski platin kaybolmaz,
+ *   yeni bitirilenin önüne de geçemez). Tarih yoksa en düşük tazelik.
+ */
+const HALF_LIFE_DAYS = 21;
+const FLOOR = 0.35;
+export function rankScore(r: Pick<Row, "progress" | "at">, now = Date.now()): number {
+  const p = r.progress;
+  const quality = p ? (Math.min(1, p.got / Math.max(1, p.total)) + (p.got >= p.total ? 0.15 : 0)) * (p.total < 10 ? 0.5 : 1) : FLOOR;
+  const days = r.at ? Math.max(0, (now - r.at) / 86_400_000) : Infinity;
+  const fresh = FLOOR + (1 - FLOOR) * Math.pow(0.5, days / HALF_LIFE_DAYS);
+  // Eşitlikte alınan başarım sayısı
+  return quality * fresh + finishScore(p) / 1e6;
+}
+
+/** Puanı en yüksekler; aynı oyuncu ve aynı oyun sayfayı doldurmasın, yer kalırsa dolsun */
 function pick(all: Row[]): Row[] {
-  const sorted = [...all].sort((a, b) => finishScore(b.progress) - finishScore(a.progress));
+  const now = Date.now();
+  const sorted = [...all].sort((a, b) => rankScore(b, now) - rankScore(a, now));
   const out: Row[] = [];
   const per = new Map<string, number>(), games = new Set<string>();
   for (const strict of [true, false]) {
@@ -58,7 +77,7 @@ function pick(all: Row[]): Row[] {
       games.add(normName(r.game));
     }
   }
-  return out.sort((a, b) => finishScore(b.progress) - finishScore(a.progress));
+  return out.sort((a, b) => rankScore(b, now) - rankScore(a, now));
 }
 
 function pickVideo(list: Game["videos"]) {
@@ -138,7 +157,7 @@ async function build(): Promise<Stored> {
     details(top).catch(() => new Map<string, Game>()),
     ownVideos(top, channels).catch(() => new Map<string, string>()),
   ]);
-  const cards = top.map(({ cover, ...r }): FinishCard => {
+  const cards = top.map(({ cover, at: _at, ...r }): FinishCard => {
     const g = info.get(normName(r.game));
     const shots = (g?.screenshots || []).flatMap((s) => igdbImageUrl(s.image_id, "1080p") || []).slice(0, 5);
     return {

@@ -1,19 +1,11 @@
-import {
-  ga4BatchReports,
-  ga4Configured,
-  SERVER_OWNER_UID,
-} from "../../utils/integrations/ga4/ga4";
+import { ga4BatchReports, ga4Configured } from "../../utils/integrations/ga4/ga4";
 import { cached, wantsFresh } from "../../utils/infra/cache";
-import { isSeniorUid } from "../../utils/modules/auth/roles";
-import { requireUser } from "../../utils/modules/auth/session";
+import { requireCap } from "../../utils/modules/auth/roles";
 
 /** Owner'a özel site trafiği (GA4 Data API) */
 export default defineEventHandler(async (event) => {
-  const uid = await requireUser(event);
-  // Owner veya "üst yönetici" rolündeki kullanıcılar
-  if (uid !== SERVER_OWNER_UID && !(await isSeniorUid(uid))) {
-    throw createError({ statusCode: 403, statusMessage: "forbidden" });
-  }
+  // Owner ya da rol yönetiminde "Site trafiği" açık rol
+  await requireCap(event, "page.traffic");
 
   if (!ga4Configured()) {
     return { configured: false as const };

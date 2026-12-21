@@ -32,6 +32,10 @@
       "types": "./dist/passwordPolicy.d.ts",
       "default": "./dist/passwordPolicy.js"
     },
+    "./rolePerms": {
+      "types": "./dist/rolePerms.d.ts",
+      "default": "./dist/rolePerms.js"
+    },
     "./session": {
       "types": "./dist/session.d.ts",
       "default": "./dist/session.js"

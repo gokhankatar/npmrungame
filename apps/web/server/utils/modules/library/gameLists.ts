@@ -18,9 +18,10 @@ export async function countGameLists(uid: string, keys: UserGameListKey[]): Prom
 }
 
 /** "Yoksa yaz": aynı kimlik varsa (başka yazıcı önce davrandı) false. extra: yalnızca eklendiyse yazılır */
-export async function createListItem(uid: string, key: UserGameListKey, id: string, data: Record<string, unknown>, extra: WriteOp[] = []): Promise<boolean> {
+/** at: eklenme anı (ms), geçmişe dönük ekleme için; yoksa şimdi */
+export async function createListItem(uid: string, key: UserGameListKey, id: string, data: Record<string, unknown>, extra: WriteOp[] = [], at?: number): Promise<boolean> {
   try {
-    const { added } = await apiFetch<{ added: boolean }>(`/internal/lists/${encodeURIComponent(uid)}/${key}`, { method: "POST", body: { itemId: id, game: data } });
+    const { added } = await apiFetch<{ added: boolean }>(`/internal/lists/${encodeURIComponent(uid)}/${key}`, { method: "POST", body: { itemId: id, game: data, ...(at ? { at: Math.round(at) } : {}) } });
     if (added && extra.length) await docCommit(extra).catch((e) => console.error("[lists] activity failed:", String(e?.message || e).slice(0, 120)));
     return added;
   } catch {

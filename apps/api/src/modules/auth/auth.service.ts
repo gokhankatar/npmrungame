@@ -26,6 +26,9 @@ const tooMany = () => new HttpException("too_many", 429);
 /** Giriş yapıldı: token çereze konur (yalnızca site sunucusu görür), grant tarayıcıya gider */
 export type SignedIn = { token: string; grant: SessionGrant };
 
+/** Uygulamanın sürümü tarayıcı kimliğinde: eski adı "npmrungame/1.0.0", şimdiki "npmrungame-desktop/1.0.2" */
+export const desktopVersion = (ua: string) => ua.match(/npmrungame(?:-desktop|-connector)?\/(\d+\.\d+\.\d+)/)?.[1] ?? null;
+
 @Injectable()
 export class AuthService {
   /** Olmayan hesapta da aynı süre harcansın: kayıtlı e-postalar süreden anlaşılmasın */
@@ -207,7 +210,7 @@ export class AuthService {
     });
     const out = new Map<string, DesktopUserRow>();
     for (const s of rows) {
-      const version = s.userAgent.match(/npmrungame\/(\d+\.\d+\.\d+)/)?.[1] ?? null;
+      const version = desktopVersion(s.userAgent);
       const cur = out.get(s.userId);
       if (cur) {
         cur.firstSeenAtMs = Math.min(cur.firstSeenAtMs, s.createdAt.getTime());

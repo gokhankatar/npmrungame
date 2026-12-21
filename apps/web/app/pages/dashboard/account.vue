@@ -42,6 +42,7 @@ const DESKTOP_NOTIFY: Record<NotifyGroup, string> = {
   quiz: tt("Quiz davetleri"),
   badge: tt("Kazandığım rozetler"),
   suggestion: tt("Önerilerime gelen cevaplar"),
+  library: tt("Listemde olmayan bitirdiğim oyunlar"),
 };
 const desktopNotifyOff = ref(inDesktopApp ? notifyOff() : []);
 function onDesktopNotifyChange(g: NotifyGroup, e: Event) {

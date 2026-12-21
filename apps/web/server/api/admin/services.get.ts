@@ -1,0 +1,41 @@
+/**
+ * GET /api/admin/services — Servisler sayfasındaki kartların sayıları.
+ * Her sayı yalnızca o kartı görmeye yetkili olana gelir (rol yönetimi); quiz ve sonu olmayan oyunlar yalnızca site sahibine.
+ * Her sayı ayrı okunur; biri hata verirse o kart sayısız görünür, sayfa bozulmaz.
+ */
+import { apiFetch } from "../../utils/integrations/api/apiClient";
+import { docCount, docList } from "../../utils/infra/docStore";
+import { userCaps } from "../../utils/modules/auth/roles";
+import { requireUser } from "../../utils/modules/auth/session";
+import { activeEndless, loadEndless } from "../../utils/modules/library/endlessConfig";
+
+const safe = <T>(p: Promise<T>) => p.catch(() => null);
+const skip = Promise.resolve(null);
+
+export default defineEventHandler(async (event) => {
+  const { owner, caps } = await userCaps(await requireUser(event));
+  if (!caps.length) throw createError({ statusCode: 403, statusMessage: "forbidden" });
+  setHeader(event, "Cache-Control", "private, no-store");
+  const has = (c: (typeof caps)[number]) => caps.includes(c);
+
+  const [suggestions, support, quiz, desktop, endless, catalog] = await Promise.all([
+    has("suggestions.read") ? safe(docList("dev_suggestions", ["status"])) : skip,
+    has("support.read") ? safe(docList("support_tickets", ["status"])) : skip,
+    owner ? safe(apiFetch<Array<{ pending?: number; hidden?: boolean }>>("/admin/quiz/games", { event })) : skip,
+    has("page.desktop") ? safe(apiFetch<unknown[]>("/internal/auth/desktop-users")) : skip,
+    owner ? safe(loadEndless().then(() => activeEndless().length)) : skip,
+    owner ? safe(Promise.all(["igdb_ttb", "igdb_name_map", "igdb_steam_map"].map((c) => docCount(c))).then((n) => n.reduce((a, b) => a + b, 0))) : skip,
+  ]);
+
+  return {
+    suggestions: suggestions && { total: suggestions.length, fresh: suggestions.filter((s) => s.data.status !== "read").length },
+    support: support && { total: support.length, open: support.filter((s) => s.data.status !== "done").length },
+    quiz: quiz && {
+      games: quiz.filter((g) => !g.hidden).length,
+      pending: quiz.reduce((n, g) => n + (Number(g.pending) || 0), 0),
+    },
+    desktop: desktop && { users: desktop.length },
+    endless: endless === null ? null : { active: endless },
+    catalog: catalog === null ? null : { total: catalog },
+  };
+});

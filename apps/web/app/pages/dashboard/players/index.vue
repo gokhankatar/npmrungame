@@ -4,7 +4,6 @@ import PanelBulkDeleteConfirm from "~/components/panel/PanelBulkDeleteConfirm.vu
 import PanelCountNumber from "~/components/panel/PanelCountNumber.vue";
 import PanelListPagination from "~/components/panel/PanelListPagination.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import AdminDesktopUsers from "~/components/admin/AdminDesktopUsers.vue";
 import { useAdminBulkDelete } from "~/composables/admin/useAdminBulkDelete";
 import {
   fetchBannedPlayers,
@@ -22,6 +21,7 @@ import { useFitRights } from "~/composables/admin/fitRights";
 import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import { formatDay, formatSeen, isRecentlySeen } from "~/utils/social/formatSeen";
 import type { FitAdminRow } from "~/utils/play-fit/playFit";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
@@ -42,6 +42,7 @@ const _store = store();
 const router = useRouter();
 
 const loading = ref(true);
+/** Yalnızca site sahibine açık bölümler */
 const errorMsg = ref("");
 const players = ref<PlayerOverviewRow[]>([]);
 const bannedPlayers = ref<BannedPlayerRow[]>([]);
@@ -203,8 +204,11 @@ const onVisible = () => document.visibilityState === "visible" && void refreshFi
 onMounted(() => document.addEventListener("visibilitychange", onVisible));
 onUnmounted(() => document.removeEventListener("visibilitychange", onVisible));
 
+/** Owner ya da rol yönetiminde "Dashboard" açık rol; sayfadaki owner araçları (sonu olmayan oyunlar, haklar) yine yalnızca owner */
+const roleCaps = useRoleCaps();
 async function load() {
-  if (!_store.user?.uid || !isChannelOwner(_store.user.uid)) {
+  if (_store.user?.uid) await roleCaps.load();
+  if (!_store.user?.uid || !roleCaps.can("page.players")) {
     await router.replace("/dashboard");
     return;
   }
@@ -506,7 +510,17 @@ async function confirmBanBulkDelete() {
       </div>
     </header>
 
-    <section class="owner-players__stats" aria-label="Platform özeti">
+    <!-- İlk yükleme: rakamlar gelene kadar iskelet; gelince sayarak açılır -->
+    <section v-if="loading && !players.length" class="owner-players__stats" aria-busy="true" aria-label="Yükleniyor">
+      <div class="op-skel op-skel--year"><span /><span /><span /></div>
+      <div class="op-skel-row op-skel-row--3">
+        <div v-for="n in 3" :key="n" class="op-skel"><span /><span /><span /></div>
+      </div>
+      <div class="op-skel-row op-skel-row--2">
+        <div v-for="n in 2" :key="n" class="op-skel"><span /><span /><span /></div>
+      </div>
+    </section>
+    <section v-else class="owner-players__stats" aria-label="Platform özeti">
       <!-- Spotlight: bu yıl -->
       <article class="op-stat op-stat--year">
         <div class="op-stat__glow" aria-hidden="true" />
@@ -664,7 +678,6 @@ async function confirmBanBulkDelete() {
           </p>
         </article>
       </div>
-      <AdminDesktopUsers />
     </section>
 
     <div class="owner-players__tabs" role="tablist">
@@ -1325,6 +1338,85 @@ async function confirmBanBulkDelete() {
   flex-direction: column;
   gap: 0.75rem;
   margin-bottom: 1.15rem;
+}
+
+.op-skel-row {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.op-skel-row--3 {
+  grid-template-columns: repeat(3, 1fr);
+}
+
+.op-skel-row--2 {
+  grid-template-columns: repeat(2, 1fr);
+}
+
+.op-skel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-height: 10.5rem;
+  padding: 1.1rem 1.15rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: var(--panel-card, #0c1220);
+}
+
+.op-skel--year {
+  min-height: 12.5rem;
+}
+
+.op-skel span {
+  display: block;
+  border-radius: 0.5rem;
+  background: linear-gradient(90deg, rgb(var(--ink) / 0.06), rgb(var(--ink) / 0.13), rgb(var(--ink) / 0.06));
+  background-size: 200% 100%;
+  animation: op-skel 1.3s ease-in-out infinite;
+}
+
+.op-skel span:nth-child(1) {
+  width: 6.5rem;
+  height: 1.4rem;
+  border-radius: 999px;
+}
+
+.op-skel span:nth-child(2) {
+  width: 5rem;
+  height: 2.6rem;
+}
+
+.op-skel span:nth-child(3) {
+  width: 55%;
+  height: 0.85rem;
+}
+
+.op-skel--year span:nth-child(2) {
+  width: 9rem;
+  height: 3.4rem;
+}
+
+@keyframes op-skel {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: -100% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .op-skel span {
+    animation: none;
+  }
+}
+
+@media (max-width: 900px) {
+  .op-skel-row--3,
+  .op-skel-row--2 {
+    grid-template-columns: 1fr;
+  }
 }
 
 .op-stat {

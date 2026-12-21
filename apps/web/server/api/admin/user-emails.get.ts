@@ -1,9 +1,9 @@
 import { listUsers } from "../../utils/modules/users/privateFields";
-import { requireStaff } from "../../utils/modules/users/accountHttp";
+import { requireCap } from "../../utils/modules/auth/roles";
 
 /** GET /api/admin/user-emails — yönetim: üye kimliği → e-posta */
 export default defineEventHandler(async (event) => {
-  await requireStaff(event);
+  await requireCap(event, "emails");
   const emails: Record<string, string> = {};
   for (const u of await listUsers(["email"])) if (u.data.email) emails[u.id] = String(u.data.email).trim().toLowerCase();
   return { emails };

@@ -1,4 +1,4 @@
-/** Keşfet "Jeneriği görenler": bitirilen oyun ve o oyunda alınan başarım */
+/** Keşfet "Bitiş çizgisi": bitirilen oyun ve o oyunda alınan başarım */
 export type FinishProgress = { got: number; total: number; platform: "steam" | "psn" | "xbox" };
 
 /** Profildeki gibi yuvarlanır; %100 yalnızca hepsi alınınca yazar */

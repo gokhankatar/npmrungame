@@ -7,7 +7,8 @@ import {
 import { ENV, type Env } from "../../config/env.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import { LiveService } from "../live/live.service.js";
-import { canRead, canWrite, cleanValue, isStaffRole, type Who } from "./docs.rules.js";
+import { canRead, canWrite, cleanValue, type Who } from "./docs.rules.js";
+import { capsFor, normalizeRolePerms, staffKind, type RolePerms } from "@npmrungame/shared/rolePerms";
 
 /** "server": sitenin sunucusu (kurallar uygulanmaz). Üye kimliği ya da null (misafir): kurallar uygulanır */
 export type As = { server: true } | { uid: string | null };
@@ -114,9 +115,20 @@ export class DocsService {
     if ("server" in as) return null;
     const { uid } = as;
     const owner = !!uid && uid === this.env.OWNER_UID;
-    if (!uid || owner) return { uid, owner, staff: owner };
+    if (!uid || owner) return { uid, owner, caps: new Set() };
     const me = await this.prisma.doc.findUnique({ where: { collection_id: { collection: "registered_users", id: uid } }, select: { data: true } });
-    return { uid, owner, staff: isStaffRole((me?.data as DocData | undefined)?.["role"]) };
+    const role = (me?.data as DocData | undefined)?.["role"];
+    return { uid, owner, caps: new Set(staffKind(role) ? capsFor(role, await this.rolePerms()) : []) };
+  }
+
+  /** Site sahibinin yetki tablosu (ops/role_permissions); değişiklik en geç 30 sn'de geçerli olur */
+  private permsCache: { at: number; perms: RolePerms } | null = null;
+  private async rolePerms(): Promise<RolePerms> {
+    if (this.permsCache && Date.now() - this.permsCache.at < 30_000) return this.permsCache.perms;
+    const row = await this.prisma.doc.findUnique({ where: { collection_id: { collection: "ops", id: "role_permissions" } }, select: { data: true } });
+    const perms = normalizeRolePerms(row?.data);
+    this.permsCache = { at: Date.now(), perms };
+    return perms;
   }
 
   private async checkList(as: As, collection: string) {

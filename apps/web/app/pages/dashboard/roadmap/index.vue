@@ -2,7 +2,7 @@
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import RoadmapApps from "~/components/panel/RoadmapApps.vue";
 import store from "~/store/store";
-import { canAccessAdminArea } from "~/utils/admin/userRoles";
+import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useProductRoadmap } from "~/composables/site/useProductRoadmap";
 import {
@@ -97,11 +97,14 @@ async function onRemove(id: string) {
   }
 }
 
+/** Owner ya da rol yönetiminde "Yol haritası" açık rol */
+const roleCaps = useRoleCaps();
 watch(
   () => _store.user?.uid,
   async (uid) => {
     if (!uid) return;
-    if (!canAccessAdminArea(uid, _store.user?.role)) {
+    await roleCaps.load();
+    if (!roleCaps.can("page.roadmap")) {
       await router.replace("/dashboard");
       return;
     }

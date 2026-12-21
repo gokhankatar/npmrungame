@@ -84,6 +84,7 @@ async function addStoryProgress(list: PlayerPlatformGame[], appIds: Map<PlayerPl
   const facts = await gameFacts(ids);
   for (const g of played) {
     const main = facts.get(idOf(g))?.ttb?.main;
+    if (idOf(g)) g.igdbId = idOf(g);
     if (!main || main <= 0 || !g.minutes) continue;
     g.story = { pct: Math.min(100, Math.round((g.minutes / 60 / main) * 100)), mainH: main };
   }
@@ -130,6 +131,9 @@ async function build(uid: string, d: Record<string, any>, platform: FriendPlatfo
       total: r.total,
       ...(r.pct ? { pct: r.pct } : {}),
       full: !!r.allAch,
+      ...(r.appId ? { appId: r.appId } : {}),
+      ...(r.lastPlayedAt ? { lastPlayedAt: r.lastPlayedAt } : {}),
+      ...(r.lastAchAt ? { lastAchAt: r.lastAchAt } : {}),
     };
     const cur = best.get(key);
     if (r.appId) appIds.set(g, r.appId);
@@ -153,8 +157,9 @@ async function build(uid: string, d: Record<string, any>, platform: FriendPlatfo
 
 /** Aynı sayfanın istekleri aynı anda gelir: platform bir kez okunur */
 const running = new Map<string, Promise<PlayerPlatform>>();
-function summary(uid: string, d: Record<string, any>, platform: FriendPlatform) {
-  const key = `player:platform:v4:${uid}:${platform}`;
+export const SUMMARY_KEY = (uid: string, platform: FriendPlatform) => `player:platform:v7:${uid}:${platform}`;
+export function summary(uid: string, d: Record<string, any>, platform: FriendPlatform) {
+  const key = SUMMARY_KEY(uid, platform);
   const job = running.get(key) || cached(key, TTL_SEC, () => build(uid, d, platform)).then((r) => r.data).finally(() => running.delete(key));
   running.set(key, job);
   return job;
@@ -246,7 +251,7 @@ export async function gameBannerArt(name: string): Promise<string | null> {
 export async function gameStory(uid: string, platform: FriendPlatform, name: string) {
   const clean = String(name || "").replace(/[™®©]/g, "").replace(/\s*[–-]\s*Nintendo Switch.*$/i, "").trim().slice(0, 200);
   const key = normName(clean);
-  if (key.length < 2) return { ttb: null, minutes: null };
+  if (key.length < 2) return { ttb: null, minutes: null, igdbId: 0 };
   const [id, list] = await Promise.all([
     nameToIgdb([clean]).then((m) => m.get(key) || 0).catch(() => 0),
     getUser(uid)
@@ -260,6 +265,7 @@ export async function gameStory(uid: string, platform: FriendPlatform, name: str
   return {
     ttb: t && (t.main || t.extra || t.full) ? { main: t.main, extra: t.extra, full: t.full } : null,
     minutes: mine?.minutes || null,
+    igdbId: id,
   };
 }
 

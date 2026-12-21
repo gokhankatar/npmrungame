@@ -1,11 +1,11 @@
 import type { DesktopUserRow } from "../../../../../packages/shared/src/session";
 import { apiFetch } from "../../utils/integrations/api/apiClient";
 import { docGet } from "../../utils/infra/docStore";
-import { requireStaff } from "../../utils/modules/users/accountHttp";
+import { requireCap } from "../../utils/modules/auth/roles";
 
 /** GET /api/admin/desktop-users — yönetim: masaüstü uygulamasını kullanan üyeler ve sürümleri */
 export default defineEventHandler(async (event) => {
-  await requireStaff(event);
+  await requireCap(event, "page.desktop");
   setHeader(event, "Cache-Control", "private, no-store");
   const rows = await apiFetch<DesktopUserRow[]>("/internal/auth/desktop-users");
   const users = await Promise.all(

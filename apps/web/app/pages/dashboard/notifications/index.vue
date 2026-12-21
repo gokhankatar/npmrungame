@@ -88,6 +88,8 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   if (t?.closest("a")) return;
   if (n.type === "badge") void navigateTo("/dashboard/rozetler");
   else if (n.type === "quiz_invite") void navigateTo("/dashboard/quiz");
+  else if (n.type === "finished_sync") void navigateTo("/dashboard");
+  else if (n.type === "year_recap") void navigateTo("/dashboard/yil-ozeti");
   else if (n.type === "profile_view" || n.type === "friend_accepted") void navigateTo(`/oyuncu/${n.fromUid}`);
 }
 
@@ -234,6 +236,10 @@ function notifText(n: (typeof notifications.value)[number]) {
       return tx("panel.notify.profileView");
     case "suggestion_reply":
       return tx("panel.notify.suggestionReply");
+    case "finished_sync":
+      return tx("panel.notify.finishedSyncText").replace("{n}", String(n.count || ""));
+    case "year_recap":
+      return tx("panel.notify.recapText").replace("{n}", String(n.count || ""));
     default:
       return tx("panel.notify.friendAccepted");
   }
@@ -415,6 +421,12 @@ onMounted(() => {
           <span v-else-if="n.type === 'quiz_invite'" class="ncenter__av ncenter__av--quiz">
             <v-icon icon="mdi-head-question-outline" size="22" />
           </span>
+          <span v-else-if="n.type === 'year_recap'" class="ncenter__av ncenter__av--recap">
+            <v-icon icon="mdi-movie-open-star-outline" size="20" />
+          </span>
+          <span v-else-if="n.type === 'finished_sync'" class="ncenter__av ncenter__av--fin">
+            <v-icon icon="mdi-flag-checkered" size="22" />
+          </span>
           <img
             v-else-if="n.fromPhoto"
             :src="n.fromPhoto"
@@ -429,7 +441,7 @@ onMounted(() => {
         <div class="ncenter__body">
           <div class="ncenter__row">
             <p>
-              <strong>{{ n.type === "quiz_invite" ? tx("panel.notify.quizInviteTitle") : n.fromName }}</strong>
+              <strong>{{ n.type === "quiz_invite" ? tx("panel.notify.quizInviteTitle") : n.type === "finished_sync" ? tx("panel.notify.finishedSyncTitle") : n.type === "year_recap" ? tx("panel.notify.recapTitle") : n.fromName }}</strong>
               <span class="ncenter__txt">{{ notifText(n) }}</span>
               <em v-if="n.isTest"> (test)</em>
             </p>
@@ -522,6 +534,18 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.ncenter__av--recap {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #69f0ae, #22d3ee 50%, #a78bfa) !important;
+  color: #04140c !important;
+}
+.ncenter__av--fin {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #16a34a, #0ea5e9) !important;
+  color: #fff !important;
+}
 .ncenter__av--quiz {
   display: grid;
   place-items: center;

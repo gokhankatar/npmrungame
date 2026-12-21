@@ -4,7 +4,7 @@ import { after, before, beforeEach, test } from "node:test";
 import { GameList } from "@npmrungame/db";
 import type { Env } from "../../config/env.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
-import { addBody, listsQuery, patchBody } from "./lists.dto.js";
+import { addBody, internalAddBody, listsQuery, patchBody } from "./lists.dto.js";
 import { ListsService } from "./lists.service.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "";
@@ -33,6 +33,24 @@ test("gelen veri: bilinmeyen liste ve adsız oyun geçmez, istemcinin tarihi at�
   assert.ok(!addBody.safeParse({ itemId: "a/b", game: { name: "x" } }).success);
   assert.deepEqual(addBody.parse({ game: { name: "x", createdAt: 1 } }), { game: { name: "x" } });
   assert.ok(!patchBody.safeParse({ name: "" }).success);
+});
+
+test("iç uç: geçmiş tarih kabul, gelecek ve çok eski reddedilir; tarayıcı ucu tarih almaz", () => {
+  const at = Date.UTC(2024, 4, 1);
+  assert.equal(internalAddBody.parse({ game: { name: "x" }, at }).at, at);
+  assert.equal(internalAddBody.parse({ game: { name: "x" } }).at, undefined);
+  assert.ok(!internalAddBody.safeParse({ game: { name: "x" }, at: Date.now() + 86_400_000 }).success);
+  assert.ok(!internalAddBody.safeParse({ game: { name: "x" }, at: Date.UTC(1999, 0, 1) }).success);
+  assert.ok(!("at" in addBody.parse({ game: { name: "x" }, at } as any)));
+});
+
+dbTest("geçmişe dönük ekleme: liste sırası verilen tarihe göre", async () => {
+  await lists.add("u", { list: "completed_games", itemId: "yeni", game: { name: "Yeni" } });
+  await lists.add("u", { list: "completed_games", itemId: "eski", game: { name: "Eski" } }, Date.UTC(2024, 0, 1));
+  const r = await lists.read("u", ["completed_games"], true);
+  const items = (r as any).completed_games;
+  assert.deepEqual(items.map((i: any) => i.itemId), ["yeni", "eski"]);
+  assert.equal(items[1].createdAtMs, Date.UTC(2024, 0, 1));
 });
 
 dbTest("aynı oyun aynı anda eklense de listede bir kez olur; başka listede olabilir", async () => {

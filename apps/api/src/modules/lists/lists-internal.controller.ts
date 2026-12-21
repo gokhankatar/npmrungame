@@ -4,7 +4,7 @@ import type { z } from "zod";
 import { Public } from "../../common/auth/decorators.js";
 import { InternalGuard } from "../../common/auth/internal.guard.js";
 import { ZodPipe } from "../../common/pipes/zod.pipe.js";
-import { addBody, itemParam, listParam, listsQuery, patchBody } from "./lists.dto.js";
+import { internalAddBody, itemParam, listParam, listsQuery, patchBody } from "./lists.dto.js";
 import { ListsService } from "./lists.service.js";
 
 /** Sitenin henüz taşınmamış görevleri (otomatik oyun takibi, "Ne oynasam") ve yönetim ekranları için; yetkiyi site denetler. Dışarıya kapalı */
@@ -21,8 +21,8 @@ export class ListsInternalController {
 
   @Post(":uid/:list")
   @HttpCode(200)
-  add(@Param("uid") uid: string, @Param("list", new ZodPipe(listParam)) list: GameList, @Body(new ZodPipe(addBody)) body: z.infer<typeof addBody>) {
-    return this.lists.add(uid, { list, ...body });
+  add(@Param("uid") uid: string, @Param("list", new ZodPipe(listParam)) list: GameList, @Body(new ZodPipe(internalAddBody)) { at, ...body }: z.infer<typeof internalAddBody>) {
+    return this.lists.add(uid, { list, ...body }, at);
   }
 
   @Patch(":uid/:list/:itemId")

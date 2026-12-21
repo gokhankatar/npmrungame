@@ -16,6 +16,8 @@ export const SITE_CRONS: Record<string, string> = {
   "discover-achievements": "*/5 * * * *",
   "rank-recompute": "*/15 * * * *",
   "quiz-generate": "0 */6 * * *",
+  "finished-scan": "17 * * * *",
+  "community-ttb": "41 * * * *",
 };
 
 @Processor(SITE_CRON, { concurrency: Object.keys(SITE_CRONS).length, lockDuration: TIMEOUT_MS + 30_000 })

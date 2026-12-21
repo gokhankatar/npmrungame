@@ -8,7 +8,7 @@
       <div
         class="d-flex align-center justify-start ga-2 ga-lg-5 mt-2 mt-lg-5"
       >
-        <PanelPageTitle :text="tt('Radarımdaki oyunlar')" />
+        <PanelPageTitle :text="tt('Radarımdaki oyunlar')" compact />
       </div>
 
       <PanelListActions

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 /**
  * Oyun sayfası bannerının solunda: oynadığın süre, ortalama bitirme sürelerine (ana hikâye, ana + yan, %100) göre.
- * Süre IGDB'den; oynama süresi o platformdaki kaydından gelir. Süre bilinmiyorsa hiç görünmez.
+ * Süre IGDB'den; en az COMMUNITY_MIN kişi bitirdiyse ana hikâye / %100 için kendi oyuncularımızın ortancası öne geçer.
+ * Oynama süresi o platformdaki kaydından gelir. Süre bilinmiyorsa hiç görünmez.
  */
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 
@@ -9,7 +10,14 @@ const props = defineProps<{ name: string | null | undefined; platform: "xbox" | 
 const { tx } = useAppLocale();
 const { authGet } = useQuiz();
 
-type Story = { ttb: { main: number | null; extra: number | null; full: number | null } | null; minutes: number | null };
+type Time = { h: number; n: number };
+type Story = {
+  ttb: { main: number | null; extra: number | null; full: number | null } | null;
+  minutes: number | null;
+  community?: { main: Time | null; full: Time | null } | null;
+};
+/** Sunucudaki COMMUNITY_MIN ile aynı */
+const COMMUNITY_MIN = 5;
 const data = ref<Story | null>(null);
 const shown = ref(false);
 
@@ -30,19 +38,31 @@ watch(
 
 const mins = computed(() => props.minutes ?? data.value?.minutes ?? null);
 const hoursText = (h: number) => (h < 1 ? `${Math.max(1, Math.round(h * 60))} ${tx("panel.story.min")}` : `${h < 10 ? Math.round(h * 10) / 10 : Math.round(h)} ${tx("panel.story.h")}`);
+const community = computed(() => data.value?.community || null);
+/** Yeterli kişi varsa çubukta bizim süremiz */
+const ours = (t: Time | null | undefined) => (t && t.n >= COMMUNITY_MIN ? t : null);
 const rows = computed(() => {
   const t = data.value?.ttb;
-  if (!t) return [];
+  const c = community.value;
+  if (!t && !ours(c?.main) && !ours(c?.full)) return [];
   const played = mins.value ? mins.value / 60 : null;
   return (
     [
-      { key: "main", h: t.main },
-      { key: "extra", h: t.extra },
-      { key: "full", h: t.full },
+      { key: "main", h: ours(c?.main)?.h ?? t?.main ?? null, n: ours(c?.main)?.n ?? 0 },
+      { key: "extra", h: t?.extra ?? null, n: 0 },
+      { key: "full", h: ours(c?.full)?.h ?? t?.full ?? null, n: ours(c?.full)?.n ?? 0 },
     ] as const
   )
     .filter((r) => r.h && r.h > 0)
     .map((r) => ({ ...r, pct: played == null ? null : Math.min(100, Math.round((played / r.h!) * 100)) }));
+});
+/** Az kişide çubuğa geçmez, altta bilgi olarak durur */
+const note = computed(() => {
+  const c = community.value;
+  if (!c) return "";
+  const part = (t: Time | null, key: string) =>
+    t && !ours(t) ? tx(key).replace("{t}", hoursText(t.h)).replace("{n}", String(t.n)) : "";
+  return [part(c.main, "panel.story.ourMain"), part(c.full, "panel.story.ourFull")].filter(Boolean).join(" · ");
 });
 </script>
 
@@ -55,7 +75,12 @@ const rows = computed(() => {
     </p>
     <div v-for="r in rows" :key="r.key" class="gsb__row" :class="{ 'gsb__row--done': r.pct === 100 }">
       <div class="gsb__head">
-        <span>{{ tx(`panel.story.${r.key}`) }} <em>~{{ hoursText(r.h!) }}</em></span>
+        <span>
+          {{ tx(`panel.story.${r.key}`) }} <em>~{{ hoursText(r.h!) }}</em>
+          <small v-if="r.n" class="gsb__ours" :title="tx('panel.story.oursTip')">
+            <v-icon icon="mdi-account-group" size="12" /> {{ r.n }}
+          </small>
+        </span>
         <strong v-if="r.pct != null">
           <v-icon v-if="r.pct === 100" icon="mdi-check-circle" size="14" />
           %{{ r.pct }}
@@ -65,10 +90,35 @@ const rows = computed(() => {
         <span :style="{ width: shown && r.pct != null ? `${r.pct}%` : '0%' }" />
       </div>
     </div>
+    <p v-if="note" class="gsb__note">
+      <v-icon icon="mdi-account-group-outline" size="13" />
+      {{ note }}
+    </p>
   </div>
 </template>
 
 <style scoped>
+.gsb__ours {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.15rem;
+  margin-left: 0.3rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: var(--gsb, #69f0ae);
+  background: color-mix(in srgb, var(--gsb, #69f0ae) 16%, transparent);
+  vertical-align: middle;
+}
+.gsb__note {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  margin: 0;
+  font-size: 0.74rem;
+  color: rgb(241 245 249 / 0.7);
+}
 .gsb {
   display: grid;
   gap: 0.5rem;

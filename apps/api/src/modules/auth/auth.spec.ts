@@ -8,7 +8,7 @@ import type { Env } from "../../config/env.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { RedisService } from "../../infra/redis/redis.service.js";
 import type { LiveEvent, LiveService } from "../live/live.service.js";
-import { AuthService, type SignedIn } from "./auth.service.js";
+import { AuthService, desktopVersion, type SignedIn } from "./auth.service.js";
 import { LegacyFirebaseService } from "./legacy-firebase.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "";
@@ -183,4 +183,12 @@ dbTest("eski Firebase oturumu bizim oturuma çevrilir; sahte ya da tanımsız he
   };
   assert.equal((await auth.legacy(await sign(), dev)).grant.user.uid, "uid_1");
   for (const over of [{ aud: "baska" }, { iss: "baska" }, { sub: "tanimsiz" }, { exp: 1 }]) await assert.rejects(auth.legacy(await sign(over), dev), fails(401));
+});
+
+test("masaüstü sürümü: eski ve yeni uygulama adı, tarayıcıda yok", () => {
+  const ua = (app: string) => `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) ${app} Chrome/156.0 Electron/45.7.0 Safari/537.36`;
+  assert.equal(desktopVersion(ua("npmrungame-desktop/1.0.2")), "1.0.2");
+  assert.equal(desktopVersion(ua("npmrungame/1.0.0")), "1.0.0");
+  assert.equal(desktopVersion(ua("npmrungame-connector/0.2.3")), "0.2.3");
+  assert.equal(desktopVersion("Mozilla/5.0 Chrome/156.0 Safari/537.36"), null);
 });

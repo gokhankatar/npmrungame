@@ -2,7 +2,7 @@
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelChart from "~/components/panel/PanelChart.vue";
 import store from "~/store/store";
-import { canViewSiteTraffic } from "~/utils/admin/userRoles";
+import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 
 definePageMeta({
@@ -52,12 +52,12 @@ const loading = ref(true);
 const error = ref("");
 const data = ref<Overview | null>(null);
 
-/** Owner veya üst yönetici */
-const isOwner = computed(() =>
-  canViewSiteTraffic(_store.user?.uid, _store.user?.role)
-);
+/** Owner ya da rol yönetiminde "Site trafiği" açık rol */
+const roleCaps = useRoleCaps();
+const isOwner = computed(() => roleCaps.can("page.traffic"));
 
 async function load(fresh = false) {
+  await roleCaps.load();
   if (!isOwner.value) {
     await router.replace("/dashboard");
     return;

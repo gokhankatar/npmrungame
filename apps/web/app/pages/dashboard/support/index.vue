@@ -15,6 +15,7 @@ import AppRatingCard from "~/components/panel/AppRatingCard.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import store from "~/store/store";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import { refreshMyBadges } from "~/utils/badges/refreshBadges";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
@@ -37,7 +38,11 @@ const { displayName } = useUserProfile();
 const _store = store();
 const { $db } = useNuxtApp();
 
-const isOwner = computed(() => isChannelOwner(_store.user?.uid));
+/** Gelen kutusu: owner ya da rol yönetiminde bu sayfası açık rol (veriyi api ayrıca denetler) */
+const roleCaps = useRoleCaps();
+const isOwner = computed(() => isChannelOwner(_store.user?.uid) || roleCaps.can("support.read"));
+/** Durum, not ve silme: owner ya da "Destek taleplerini değiştirir" açık rol */
+const canWrite = computed(() => roleCaps.can("support.write"));
 
 useSeoMeta({
   title: () =>
@@ -158,7 +163,7 @@ async function submitTicket() {
 }
 
 async function setStatus(row: TicketRow, status: SupportStatus) {
-  if (!$db || !isOwner.value) return;
+  if (!$db || !canWrite.value) return;
   try {
     await updateDoc(doc($db, "support_tickets", row.id), {
       status,
@@ -171,7 +176,7 @@ async function setStatus(row: TicketRow, status: SupportStatus) {
 }
 
 async function saveNote(row: TicketRow) {
-  if (!$db || !isOwner.value) return;
+  if (!$db || !canWrite.value) return;
   try {
     await updateDoc(doc($db, "support_tickets", row.id), {
       ownerNote: row.ownerNote.trim().slice(0, 2000),
@@ -183,7 +188,7 @@ async function saveNote(row: TicketRow) {
 }
 
 async function removeTicket(row: TicketRow) {
-  if (!$db || !isOwner.value) return;
+  if (!$db || !canWrite.value) return;
   if (!window.confirm(tx("panel.support.deleteConfirm"))) return;
   try {
     await deleteDoc(doc($db, "support_tickets", row.id));
@@ -205,9 +210,9 @@ function formatWhen(ms: number | null) {
 }
 
 watch(
-  () => _store.user?.uid,
-  async (uid) => {
-    if (!uid) return;
+  () => [_store.user?.uid, isOwner.value, roleCaps.loaded.value] as const,
+  async ([uid]) => {
+    if (!uid || !roleCaps.loaded.value) return;
     if (isOwner.value) await loadInbox();
     else loading.value = false;
   },
@@ -365,7 +370,8 @@ watch(
               <time>{{ formatWhen(row.createdAtMs) }}</time>
             </div>
             <p class="sup__text">{{ row.text }}</p>
-            <label class="sup__note-label">
+            <p v-if="!canWrite && row.ownerNote" class="sup__text">{{ row.ownerNote }}</p>
+            <label v-if="canWrite" class="sup__note-label">
               {{ tx("panel.support.noteLabel") }}
               <textarea
                 v-model="row.ownerNote"
@@ -376,7 +382,7 @@ watch(
                 @blur="saveNote(row)"
               />
             </label>
-            <div class="sup__actions">
+            <div v-if="canWrite" class="sup__actions">
               <button
                 v-if="row.status === 'new'"
                 type="button"

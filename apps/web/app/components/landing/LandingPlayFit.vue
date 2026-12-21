@@ -2,7 +2,7 @@
 /** Anasayfa tanıtımı: "Ne oynasam" örnek analizi. Süreler gerçek (IGDB), oyuncu örnektir. */
 import PlayFitOrbit from "~/components/play-fit/PlayFitOrbit.vue";
 import PlayFitResult from "~/components/play-fit/PlayFitResult.vue";
-import { FIT_RENEW_DAYS, FIT_TIERS, type FitResult } from "~/utils/play-fit/playFit";
+import { FIT_RENEW_DAYS, FIT_TIERS, FIT_WELCOME_TOTAL, type FitResult } from "~/utils/play-fit/playFit";
 
 defineProps<{ loggedIn: boolean }>();
 const { locale } = useAppLocale();
@@ -64,8 +64,8 @@ const SAMPLE: FitResult = {
     <p class="lpf__foot">
       {{
         en
-          ? `Earn ${FIT_TIERS[2].badges} badges to get your first token, ${FIT_TIERS[0].badges} badges for ${FIT_TIERS[0].analyses} tokens every ${FIT_RENEW_DAYS} days.`
-          : `${FIT_TIERS[2].badges} rozetle ilk jetonunu alırsın, ${FIT_TIERS[0].badges} rozetle ${FIT_RENEW_DAYS} günde ${FIT_TIERS[0].analyses} jetonun olur.`
+          ? `New members start with ${FIT_WELCOME_TOTAL} tokens. Everyone gets ${FIT_TIERS[1].analyses} tokens every ${FIT_RENEW_DAYS} days, ${FIT_TIERS[0].analyses} with ${FIT_TIERS[0].badges} badges.`
+          : `Yeni üyeler ${FIT_WELCOME_TOTAL} jetonla başlar. Herkese ${FIT_RENEW_DAYS} günde ${FIT_TIERS[1].analyses} jeton, ${FIT_TIERS[0].badges} rozetle ${FIT_TIERS[0].analyses} jeton.`
       }}
     </p>
 

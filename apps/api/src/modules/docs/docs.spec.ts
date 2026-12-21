@@ -7,6 +7,7 @@ import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { LiveEvent, LiveService } from "../live/live.service.js";
 import { commitBody, getBody } from "./docs.dto.js";
 import { canRead, canWrite, cleanValue, type Who } from "./docs.rules.js";
+import { capsFor, DEFAULT_ROLE_PERMS, normalizeRolePerms, ROLE_CAPS, staffKind } from "@npmrungame/shared/rolePerms";
 import { checkClientWrites, DocsService } from "./docs.service.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "";
@@ -33,7 +34,7 @@ const set = (path: string, data: DocData, more: object = {}): DocWrite => ({ typ
 const read = async (path: string) => (await docs.get(SERVER, [path]))[path]?.data;
 
 // ---------------------------------------------------------------- kurallar
-const who = (uid: string | null, role: "" | "staff" | "owner" = ""): Who => ({ uid, staff: role !== "", owner: role === "owner" });
+const who = (uid: string | null, role: "" | "staff" | "owner" = ""): Who => ({ uid, owner: role === "owner", caps: new Set(role === "staff" ? ROLE_CAPS : []) });
 const ali = who("ali"), veli = who("veli"), guest = who(null), staff = who("yon", "staff"), owner = who("sahip", "owner");
 const w = (path: string, before: DocData | null, after: DocData | null) => ({ path: path.split("/"), before, after });
 const ok = (a: Who, path: string, before: DocData | null, after: DocData | null) => canWrite(a, w(path, before, after));
@@ -46,7 +47,9 @@ test("okuma: profil herkese açık; bildirim, arkadaşlık ve platform verisi sa
   }
   assert.deepEqual([ali, veli, staff].map((a) => sees(a, "platform_connections/ali_epic", "get", { uid: "ali" })), [true, false, true]);
   assert.ok(!sees(ali, "platform_connections", "list"));
-  for (const c of ["messages", "support_tickets", "dev_suggestions", "recommended_games", "notifications"]) assert.deepEqual([ali, guest, staff].map((a) => sees(a, c, "list")), [false, false, true], c);
+  for (const c of ["messages", "support_tickets", "dev_suggestions", "notifications"]) assert.deepEqual([ali, guest, staff].map((a) => sees(a, c, "list")), [false, false, true], c);
+  // Eski /admin panelinin kayıtları yalnızca site sahibinin
+  assert.ok(!sees(staff, "recommended_games", "list") && sees(owner, "recommended_games", "list") && !ok(staff, "blogs/x", null, {}));
   assert.ok(sees(guest, "banned_users/x") && !sees(ali, "banned_users", "list") && !sees(guest, "lfg_posts", "list"));
 });
 
@@ -166,7 +169,12 @@ dbTest("sorgu: süzme, sıralama, sınır, alan seçme ve sayma", async () => {
 });
 
 dbTest("kurallar veritabanındaki rolle uygulanır; arkadaşlık iki tarafa anında haber verir", async () => {
-  await docs.commit(SERVER, [set("registered_users/yon", { role: "manager" }), set("registered_users/ali", { role: "user" })]);
+  // Yetki tablosu da veritabanından okunur (varsayılanda yöneticiye mesaj kutusu kapalı; burada açılıyor)
+  await docs.commit(SERVER, [
+    set("registered_users/yon", { role: "manager" }),
+    set("registered_users/ali", { role: "user" }),
+    set("ops/role_permissions", { manager: { "messages.read": true } }),
+  ]);
   await assert.rejects(docs.list({ uid: "ali" }, { collection: "messages" }), status(403));
   assert.deepEqual(await docs.list({ uid: "yon" }, { collection: "messages" }), []);
   await assert.rejects(docs.commit({ uid: "ali" }, [set("registered_users/ali", { role: "manager" }, { mask: ["role"] })]), status(403));
@@ -183,4 +191,44 @@ dbTest("büyük toplu yazma", async () => {
   await docs.commit(SERVER, Array.from({ length: 500 }, (_, i) => set(`user_platform_games/ali/epic/c_${i}`, { title: "t".repeat(500), i })));
   assert.equal(await docs.count(SERVER, { collection: "user_platform_games/ali/epic" }), 500);
   await assert.rejects(docs.commit(SERVER, [set("ops/a", { s: "a".repeat(1_000_001) })]), status(400));
+});
+
+// ---------------------------------------------------------------- rol yetkileri
+test("rol yetkileri: varsayılanlar, okuma/yazma ayrımı ve kapatılan yetki api'de de kapanır", () => {
+  assert.equal(staffKind("yönetici"), "manager");
+  assert.equal(staffKind("senior"), "senior");
+  assert.equal(staffKind("user"), null);
+  assert.equal(staffKind("owner"), null, "owner bir rol değeri değil, sabit kimlik");
+  assert.deepEqual(capsFor("user", DEFAULT_ROLE_PERMS), []);
+  assert.ok(!capsFor("manager", DEFAULT_ROLE_PERMS).includes("page.traffic") && capsFor("senior", DEFAULT_ROLE_PERMS).includes("page.traffic"));
+
+  // Eski tek anahtar okuma ve yazmaya geçer; bilinmeyen anahtar yok sayılır
+  const perms = normalizeRolePerms({ manager: { ban: false, support: true, "suggestions.read": true, "members.write": true, bozuk: true }, senior: "x" });
+  assert.equal(perms.manager.ban, false);
+  assert.ok(perms.manager["support.read"] && perms.manager["support.write"]);
+  assert.ok(perms.manager["suggestions.read"] && !perms.manager["suggestions.write"]);
+  assert.equal(perms.manager.emails, false, "kayıtta olmayan yetki varsayılana döner (kapalı)");
+  // Varsayılan: yalnızca ekranı olan işler açık
+  for (const k of ["manager", "senior"] as const) {
+    const on = capsFor(k, DEFAULT_ROLE_PERMS);
+    assert.ok(on.includes("page.roadmap") && on.includes("discover"), k);
+    for (const c of ["members.read", "members.write", "ban", "emails", "notifications", "messages.read", "support.read", "suggestions.read", "page.players"] as const) assert.ok(!on.includes(c), `${k} ${c}`);
+  }
+  assert.deepEqual(perms.senior, DEFAULT_ROLE_PERMS.senior);
+
+  const mgr: Who = { uid: "yon", owner: false, caps: new Set(capsFor("manager", perms)) };
+  assert.ok(!ok(mgr, "banned_users/x", null, {}) && !sees(mgr, "banned_users", "list"));
+  // Okur ama işaretleyemez
+  assert.ok(sees(mgr, "dev_suggestions", "list") && !ok(mgr, "dev_suggestions/1", { uid: "ali", status: "new" }, { uid: "ali", status: "read" }));
+  assert.ok(sees(mgr, "support_tickets", "list") && ok(mgr, "support_tickets/1", { uid: "ali" }, null));
+  const reader: Who = { uid: "yon", owner: false, caps: new Set(["members.read"]) };
+  assert.ok(sees(reader, "registered_users/ali/notifications", "list") && !ok(reader, "registered_users/ali/notifications/n1", { fromUid: "x" }, null));
+  assert.ok(!ok(reader, "registered_users/ali", { uid: "ali" }, { uid: "ali", username: "x" }));
+  assert.ok(ok(mgr, "registered_users/ali", { uid: "ali" }, { uid: "ali", username: "x" }));
+  // Rol, yetkiden bağımsız: yönetici kimsenin rolünü değiştiremez
+  assert.ok(!ok(mgr, "registered_users/ali", { uid: "ali", role: "user" }, { uid: "ali", role: "senior" }));
+  assert.ok(!ok(mgr, "site_settings/product_roadmap", null, {}) && !ok(mgr, "site_settings/dashboard_spotlight", null, {}) && ok(mgr, "site_settings/discover", null, {}));
+  // Mesaj: okumak ve silmek ayrı
+  const msgReader: Who = { uid: "yon", owner: false, caps: new Set(["messages.read"]) };
+  assert.ok(sees(msgReader, "messages", "list") && !ok(msgReader, "messages/m1", { message: "x" }, null));
 });

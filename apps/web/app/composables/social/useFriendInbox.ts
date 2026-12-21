@@ -31,7 +31,9 @@ export type FriendNotifType =
   | "badge"
   | "quiz_invite"
   | "profile_view"
-  | "suggestion_reply";
+  | "suggestion_reply"
+  | "finished_sync"
+  | "year_recap";
 
 export type FriendNotification = {
   id: string;
@@ -54,6 +56,9 @@ export type FriendNotification = {
   /** suggestion_reply: cevap metni + önerinin başı */
   message?: string;
   snippet?: string;
+  /** finished_sync: listede olmayan bitirilmiş oyun sayısı + ilk birkaç ad · year_recap: yıl özetindeki oyun sayısı */
+  count?: number;
+  games?: string[];
 };
 
 export type FriendSocialRow = {
@@ -298,7 +303,9 @@ export function useFriendInbox() {
             type !== "badge" &&
             type !== "quiz_invite" &&
             type !== "profile_view" &&
-            type !== "suggestion_reply"
+            type !== "suggestion_reply" &&
+            type !== "finished_sync" &&
+            type !== "year_recap"
           ) {
             continue;
           }
@@ -323,6 +330,8 @@ export function useFriendInbox() {
             tier: Number(data.tier) || undefined,
             message: data.message ? String(data.message) : undefined,
             snippet: data.snippet ? String(data.snippet) : undefined,
+            count: Number(data.count) || undefined,
+            games: Array.isArray(data.games) ? data.games.map(String).slice(0, 3) : undefined,
             platform:
               data.platform === "psn" || data.platform === "xbox" || data.platform === "steam"
                 ? data.platform

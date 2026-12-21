@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { desktopApp } from "~/utils/desktop/desktopApp";
-import { panelNavItems } from "~/utils/panel/panelNav";
+import { adminServiceItems, panelNavItems } from "~/utils/panel/panelNav";
+import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useAppTheme } from "~/composables/ui/useAppTheme";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
@@ -53,7 +54,15 @@ const searchHint = ref("");
 const rail = ref(false);
 /** Windows'ta tarayıcıdan bakana uygulamayı öner; mount sonrası bilinir */
 const offerApp = ref(false);
-onMounted(() => (offerApp.value = isWindowsBrowser()));
+/** Uygulamayı zaten kullanan (açık masaüstü oturumu olan) üyeye önerilmez */
+onMounted(async () => {
+  if (!isWindowsBrowser()) return;
+  const token = await (useNuxtApp() as any).$auth?.currentUser?.getIdToken?.().catch(() => null);
+  const r = token
+    ? await $fetch<{ installed: boolean }>("/api/account/desktop-app", { headers: { Authorization: `Bearer ${token}` }, retry: 0 }).catch(() => null)
+    : null;
+  offerApp.value = !r?.installed;
+});
 /** "Uygulama ve senkronizasyon": Epic / Nintendo bağlıysa ya da masaüstü uygulamasının içindeyse menüde görünür */
 const connectorSync = useConnectorSync();
 const inDesktopApp = ref(false);
@@ -66,6 +75,9 @@ watch(
   { immediate: true }
 );
 
+/** Rol yönetimindeki yetkiler (menü görünümü; denetim sunucuda) */
+const roleCaps = useRoleCaps();
+
 const visibleNavItems = computed(() => {
   const uid = _store.user?.uid;
   const connectorLinked = connectorSync.hasLinked.value || inDesktopApp.value;
@@ -74,11 +86,14 @@ const visibleNavItems = computed(() => {
   const admin = owner || manager;
   const senior = canViewSiteTraffic(uid, _store.user?.role);
 
-  function canSee(item: (typeof panelNavItems)[number]) {
+  function canSee(item: (typeof panelNavItems)[number]): boolean {
     if (item.ownerOnly && !owner) return false;
     if (item.seniorAccess && !senior) return false;
     if (item.memberOnly && owner) return false;
     if (item.adminAccess && !admin) return false;
+    if (item.cap && !roleCaps.can(item.cap)) return false;
+    // Servisler: içinde görebileceği en az bir kart varsa
+    if (item.staffAccess && !adminServiceItems.some((s) => canSee(s))) return false;
     if (item.connectorOnly && !connectorLinked) return false;
     return true;
   }
@@ -95,8 +110,13 @@ const visibleNavItems = computed(() => {
     .filter((item) => !item.children || item.children.length > 0);
 });
 
+/** Servisler içindeki sayfalar açıkken menüde "Servisler" seçili görünür */
+const SERVICE_PATHS = adminServiceItems.map((s) => s.to!).filter(Boolean);
+/** Öneri / destek sayfaları üyeler için kendi menü satırlarında (owner için gelen kutusu) */
+const isMemberPage = () => !isChannelOwner(_store.user?.uid) && /^\/dashboard\/(suggestions|support)(\/|$)/.test(route.path);
 function isActive(to?: string) {
   if (!to) return false;
+  if (to === "/dashboard/servisler" && SERVICE_PATHS.some((p) => route.path === p || route.path.startsWith(`${p}/`)) && !isMemberPage()) return true;
   if (to === "/dashboard") return route.path === "/dashboard";
   return route.path === to || route.path.startsWith(`${to}/`);
 }

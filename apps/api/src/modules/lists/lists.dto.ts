@@ -19,6 +19,10 @@ export const listsQuery = z
   .transform((v) => (v ? v.split(",") : Object.values(GameList)))
   .pipe(z.array(list).max(10, "unknown_list"));
 export const addBody = entry.omit({ list: true });
+/** Yalnızca site (iç uç): geçmişe dönük ekleme, ör. eskiden bitirilmiş oyun listenin başına düşmesin. 2000'den bugüne */
+export const internalAddBody = addBody.extend({
+  at: z.number("bad_at").int("bad_at").min(Date.UTC(2000, 0, 1), "bad_at").refine((t) => t <= Date.now() + 60_000, "bad_at").optional(),
+});
 export const patchBody = z
   .record(z.string().max(100), z.unknown(), "bad_game")
   .refine((g) => !("name" in g) || (typeof g["name"] === "string" && g["name"].trim().length > 0), "bad_game")

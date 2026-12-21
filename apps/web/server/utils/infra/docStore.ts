@@ -41,9 +41,9 @@ export async function docGet(path: string): Promise<Data | null> {
 }
 
 /** rev ile birlikte ("okuduğumdan beri değişmediyse yaz" için) */
-export async function docGetMeta(path: string): Promise<{ data: Data; rev: string } | null> {
+export async function docGetMeta(path: string): Promise<{ data: Data; rev: string; createTime?: string } | null> {
   const r = (await call<Record<string, DocRow>>("get", { paths: [path] }))[path];
-  return r ? { data: decode(r), rev: r.rev } : null;
+  return r ? { data: decode(r), rev: r.rev, createTime: r.createdAt } : null;
 }
 
 const query = async (q: DocQuery) => (await call<DocRow[]>("list", q)).map((r) => ({ id: r.id, data: decode(r), createTime: r.createdAt }));

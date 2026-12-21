@@ -19,6 +19,7 @@
  */
 import { cleanTtb, normName as normNameLocal, TTB_MIN_SAMPLES, type GameKind, type TtbTimes } from "~/utils/games/completion";
 export { normName } from "~/utils/games/completion";
+import { isEndless } from "./endlessConfig";
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { docBatchGet, docCommitChunked, type WriteOp } from "../../infra/docStore";
 import { hasIgdbCredentials, igdbFetch } from "../../integrations/igdb/igdb";
@@ -184,7 +185,8 @@ const ENDLESS_MODES = [5, 6];
 const ENDLESS_GENRES = [36];
 
 /** Tek bir bitiş ölçütü olmayan oyun mu (çok oyunculu, servis). Bilinmiyorsa "unknown" */
-export function kindOf(g: { game_modes?: number[]; genres?: number[] } | undefined, ttb: TtbTimes | null): GameKind {
+export function kindOf(g: { game_modes?: number[]; genres?: number[]; name?: string } | undefined, ttb: TtbTimes | null): GameKind {
+  if (g?.name && isEndless(g.name)) return "endless";
   const modes = g?.game_modes || [];
   const genres = g?.genres || [];
   if (modes.length && !modes.includes(SINGLE)) return "endless";
@@ -220,7 +222,7 @@ const toFacts = (s: StoredFacts): GameFacts => {
     igdbId: s.igdbId,
     name: s.name,
     ttb: manual || clean,
-    kind: s.name ? kindOf({ game_modes: s.modes, genres: s.genres }, clean || manual) : "unknown",
+    kind: s.name ? kindOf({ game_modes: s.modes, genres: s.genres, name: s.name }, clean || manual) : "unknown",
   };
 };
 

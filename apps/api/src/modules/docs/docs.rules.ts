@@ -1,16 +1,17 @@
 import { PRIVATE_USER_KEYS } from "@npmrungame/shared/privateFields";
 import { isMap, sameValue, type DocData } from "@npmrungame/shared/docs";
+import type { RoleCap } from "@npmrungame/shared/rolePerms";
 
 /**
  * Tarayıcıdan gelen isteğin neyi okuyup yazabileceği (eski firestore.rules'un karşılığı).
  * Listede olmayan her şey kapalı. Sitenin sunucusu (cron, platform eşitleme) bu denetimden geçmez.
  */
-export type Who = { uid: string | null; staff: boolean; owner: boolean };
+export type Who = { uid: string | null; owner: boolean; /** Rolün açık yetkileri (rolePerms); site sahibi hepsini yapar */ caps: ReadonlySet<RoleCap> };
 export type Read = { kind: "get" | "list"; path: string[]; data: DocData | null };
 export type Write = { path: string[]; before: DocData | null; after: DocData | null };
 
-const STAFF_ROLES = ["manager", "yonetici", "yönetici", "admin", "senior"];
-export const isStaffRole = (role: unknown) => STAFF_ROLES.includes(String(role ?? ""));
+/** Yetki var mı: site sahibi her zaman evet */
+export const can = (who: Who, cap: RoleCap) => who.owner || who.caps.has(cap);
 
 /** Yalnızca sunucunun yazdığı profil alanları */
 const SERVER_KEYS = [
@@ -22,87 +23,106 @@ const SERVER_KEYS = [
 ];
 /** Yönetimin kendi sayfalarından yazdığı herkese açık içerik */
 const OPEN_READ = ["blogs", "user_top10_lists", "site_settings"];
-const STAFF_ONLY = ["messages", "support_tickets", "dev_suggestions", "notifications", "recommended_games"];
+/** Yalnızca yetkili rolün listeleyip okuyabildiği koleksiyonlar */
+/** null: yalnızca site sahibi (eski /admin panelinin kayıtları) */
+const STAFF_ONLY: Record<string, RoleCap | null> = {
+  messages: "messages.read",
+  support_tickets: "support.read",
+  dev_suggestions: "suggestions.read",
+  notifications: "notifications",
+  recommended_games: null,
+};
 
 const str = (d: DocData | null, k: string) => (typeof d?.[k] === "string" ? (d[k] as string) : "");
 const changed = (before: DocData | null, after: DocData) =>
   [...new Set([...Object.keys(before ?? {}), ...Object.keys(after)])].filter((k) => !sameValue(before?.[k], after[k]));
 const onlyKeys = (d: DocData, keys: string[]) => Object.keys(d).every((k) => keys.includes(k));
 
-export function canRead({ uid, staff }: Who, { kind, path, data }: Read): boolean {
+export function canRead(who: Who, { kind, path, data }: Read): boolean {
+  const { uid } = who;
+  const members = can(who, "members.read");
   const [coll, id, sub] = path;
   switch (coll) {
     case "registered_users":
-      return !sub || (!!uid && (id === uid || staff));
+      return !sub || (!!uid && (id === uid || members));
     case "user_platform_games":
-      return !!uid && (id === uid || staff);
+      return !!uid && (id === uid || members);
     case "platform_connections":
       // Henüz bağlantı yoksa "yok" cevabı alınabilsin
-      return !!uid && (staff || (kind === "get" && (!data || data["uid"] === uid)));
+      return !!uid && (members || (kind === "get" && (!data || data["uid"] === uid)));
     case "banned_users":
     case "banned_emails":
-      return kind === "get" || staff;
+      return kind === "get" || can(who, "ban");
     case "lfg_posts":
       return !!uid;
     case "app_ratings":
-      return !!uid && (staff || (kind === "get" && id === uid));
-    default:
-      return OPEN_READ.includes(coll!) || (STAFF_ONLY.includes(coll!) && staff);
+      return !!uid && (members || (kind === "get" && id === uid));
+    default: {
+      if (OPEN_READ.includes(coll!)) return true;
+      if (!(coll! in STAFF_ONLY)) return false;
+      const cap = STAFF_ONLY[coll!];
+      return cap ? can(who, cap) : who.owner;
+    }
   }
 }
 
 export function canWrite(who: Who, w: Write): boolean {
-  const { uid, staff, owner } = who;
+  const { uid, owner } = who;
+  const members = can(who, "members.write");
   const { path, before, after } = w;
   const [coll, id, sub] = path;
   if (path.length === 4 && coll === "registered_users") {
     if (!uid) return false;
-    if (sub === "social") return canWriteSocial(uid, staff, id!, path[3]!, before, after);
-    if (sub === "notifications") return canWriteNotification(uid, staff, owner, id!, before, after);
-    return sub !== "chat_archive" && (id === uid || staff);
+    if (sub === "social") return canWriteSocial(uid, members, id!, path[3]!, before, after);
+    if (sub === "notifications") return canWriteNotification(uid, can(who, "notifications"), owner, id!, before, after);
+    return sub !== "chat_archive" && (id === uid || members);
   }
-  if (path.length === 4 && coll === "user_platform_games") return canWriteGame(uid, staff, w);
+  if (path.length === 4 && coll === "user_platform_games") return canWriteGame(uid, members, w);
   if (path.length !== 2) return false;
 
   switch (coll) {
     case "registered_users":
       return canWriteProfile(who, id!, before, after);
     case "platform_connections":
-      return !after && !!uid && (staff || before?.["uid"] === uid);
+      return !after && !!uid && (members || before?.["uid"] === uid);
     case "recommended_games":
     case "blogs":
-      return staff;
+      return owner;
     case "lfg_posts":
-      return !!uid && (id === uid || (!after && staff));
+      return !!uid && (id === uid || (!after && can(who, "discover")));
     case "user_top10_lists": {
-      if (uid && (id === uid || (staff && before))) return true;
+      if (uid && (id === uid || (members && before))) return true;
       // Başkaları yalnızca görüntülenme sayacını bir artırabilir
       if (!before || !after) return false;
       const keys = changed(before, after);
       return keys.length === 1 && keys[0] === "viewCount" && after["viewCount"] === Number(before["viewCount"] ?? 0) + 1;
     }
     case "site_settings":
-      return id === "feature_announcements" ? owner : staff;
+      // Keşfet ayarı moderasyon yetkisiyle; diğerleri (duyurular, yol haritası, öne çıkan oyun) yalnızca site sahibinin
+      return id === "discover" ? can(who, "discover") : owner;
     case "app_ratings":
       // Uygulama puanı: herkes yalnızca kendi 1–5 yıldızını yazar
       return !!uid && id === uid && !!after && onlyKeys(after, ["uid", "stars", "updatedAt"]) && after["uid"] === uid && [1, 2, 3, 4, 5].includes(after["stars"] as number);
     case "banned_users":
     case "banned_emails":
+      return can(who, "ban");
     case "notifications":
-      return staff;
+      return can(who, "notifications");
     case "messages":
       // İletişim formu: misafir de yollar, yönetim okur ve siler
-      if (staff) return true;
+      if (before) return can(who, "messages.write");
       return !before && !!after && onlyKeys(after, ["name", "email", "message", "createdAt", "updatedAt"]) && typeof after["message"] === "string" && after["message"].length <= 5000 && str(after, "name").length <= 200 && str(after, "email").length <= 320;
     case "support_tickets":
     case "dev_suggestions":
-      return before ? staff : !!uid && !!after && after["uid"] === uid;
+      return before ? can(who, coll === "support_tickets" ? "support.write" : "suggestions.write") : !!uid && !!after && after["uid"] === uid;
     default:
       return false;
   }
 }
 
-function canWriteProfile({ uid, staff, owner }: Who, id: string, before: DocData | null, after: DocData | null): boolean {
+function canWriteProfile(who: Who, id: string, before: DocData | null, after: DocData | null): boolean {
+  const { uid, owner } = who;
+  const staff = can(who, "members.write");
   if (!uid) return false;
   if (!after) return staff || id === uid;
   const keys = changed(before, after);

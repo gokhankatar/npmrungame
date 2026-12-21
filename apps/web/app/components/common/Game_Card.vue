@@ -50,7 +50,7 @@
             alt=""
             loading="lazy"
             decoding="async"
-            @load="onCoverLoad($event)"
+            @load="onCoverLoad(item, $event)"
             @error="onCardImageError(item, $event)"
           />
           <div class="game-card-overlay" aria-hidden="true" />
@@ -235,6 +235,7 @@ import {
   clearPortraitCoverFit,
   syncPortraitCoverFit,
 } from "~/utils/games/portraitCoverFit";
+import { usePortraitCovers } from "~/composables/games/usePortraitCovers";
 
 /** Yatay kapak → dikey kartta blur zemin + ortada poster */
 const gameCardCoverFit = {
@@ -310,14 +311,26 @@ function cardKey(item: any) {
   return String(item?.firestoreId || item?.id || item?.steamAppId || item?.name || "");
 }
 
+/* Yatay görselli oyunda IGDB'nin dikey kapağı öne geçer; yüklenemezse eski sıraya dönülür */
+const portrait = usePortraitCovers();
+const portraitBroken = ref(new Set<string>());
+const portraitOf = (item: any) => {
+  const url = portrait.coverFor(item?.name);
+  return url && !portraitBroken.value.has(cardKey(item)) ? url : null;
+};
+
 function cardImageSrc(item: any) {
+  const p = portraitOf(item);
+  if (p) return p;
   const candidates = resolveGameCardImageCandidates(item);
   const idx = imgFailIndex.value[cardKey(item)] || 0;
   return candidates[Math.min(idx, candidates.length - 1)] || candidates[0] || "";
 }
 
-function onCoverLoad(e: Event) {
-  syncPortraitCoverFit(e.target as HTMLImageElement, gameCardCoverFit);
+function onCoverLoad(item: any, e: Event) {
+  const el = e.target as HTMLImageElement;
+  syncPortraitCoverFit(el, gameCardCoverFit);
+  if (el.naturalWidth / (el.naturalHeight || 1) > 1.15 && !portraitOf(item)) portrait.want(item?.name);
 }
 
 function onCardImageError(item: any, e?: Event) {
@@ -325,6 +338,10 @@ function onCardImageError(item: any, e?: Event) {
     clearPortraitCoverFit(e.target, gameCardCoverFit);
   }
   const key = cardKey(item);
+  if (portraitOf(item)) {
+    portraitBroken.value = new Set([...portraitBroken.value, key]);
+    return;
+  }
   const candidates = resolveGameCardImageCandidates(item);
   const cur = imgFailIndex.value[key] || 0;
   if (cur < candidates.length - 1) {

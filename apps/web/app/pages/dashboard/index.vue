@@ -242,7 +242,11 @@ watch(youtubeChannelId, () => loadYoutubeDash());
   <div class="dash-home">
     <h1 class="sr-only">{{ tx("panel.nav.home") }}</h1>
 
+    <PanelRecapCard />
+
     <PanelLiveNow />
+
+    <PanelFinishedSync />
 
     <PanelHomePlatformCards />
 

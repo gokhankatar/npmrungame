@@ -14,6 +14,13 @@ export type PlayerPlatformGame = {
   story?: { pct: number; mainH: number } | null;
   /** Tüm başarımlar ya da platin */
   full: boolean;
+  /** Steam uygulama numarası */
+  appId?: number;
+  /** Eşleşen IGDB oyunu (yalnızca 30 dk+ oynananlarda bakılır) */
+  igdbId?: number;
+  /** Son oynama / son başarım (ms) */
+  lastPlayedAt?: number;
+  lastAchAt?: number;
 };
 
 /** Profil bannerındaki en çok oynanan oyun */

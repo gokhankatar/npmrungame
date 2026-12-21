@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /**
- * Keşfet "Jeneriği görenler": başarım yüzdesi en yüksek oyun büyük kart, kalanlar yüzdesine göre.
+ * Keşfet "Bitiş çizgisi": puanı en yüksek (başarım × tazelik) oyun büyük kart, kalanlar puana göre.
  * Kart fareyi izleyip eğilir; üstünde beklenince ya da oynat düğmesine basılınca önizleme açılır.
  */
 import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";

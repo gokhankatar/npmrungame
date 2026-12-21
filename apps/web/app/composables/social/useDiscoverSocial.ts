@@ -16,9 +16,10 @@ import {
   resolveGameCardImage,
   resolveGameCardImageCandidates,
 } from "~/composables/data/handleData";
-import { canAccessAdminArea } from "~/utils/admin/userRoles";
+import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import type { DiscoverModSettings } from "~/utils/admin/managerOps";
 import type { FinishCard } from "~/utils/social/finishProgress";
+import type { PlatinumCard } from "~/utils/social/weekPlatinum";
 import { type LivePresencePlatform } from "~/utils/social/livePresence";
 import { type LibraryValueParts } from "~/utils/platforms/libraryValuePublic";
 import {
@@ -266,20 +267,27 @@ export function useDiscoverSocial() {
   const liveNow = ref<DiscoverPlayer[]>([]);
   const feed = ref<DiscoverFeedItem[]>([]);
   const modSettings = ref<DiscoverModSettings | null>(null);
-  const canModerate = computed(() =>
-    canAccessAdminArea(_store.user?.uid, _store.user?.role)
-  );
+  /** Keşfet moderasyonu: owner ya da rol yönetiminde "Keşfet moderasyonu" açık rol */
+  const roleCaps = useRoleCaps();
+  const canModerate = computed(() => roleCaps.can("discover"));
 
   const friendRequestsIn = computed(() =>
     players.value.filter((p) => p.friendStatus === "pending_in")
   );
 
-  /** "Jeneriği görenler": sunucuda hazırlanır, herkese aynı */
+  /** "Bitiş çizgisi": sunucuda hazırlanır, herkese aynı */
   const finishes = ref<FinishCard[]>([]);
   async function loadFinishes() {
     const r = await $fetch<{ cards: FinishCard[] }>("/api/discover/finishes").catch(() => null);
     /* Önbellekte eski sürümün cevabı kalmış olabilir */
     if (Array.isArray(r?.cards)) finishes.value = r.cards;
+  }
+
+  /** "Bu hafta platinleyenler": son 7 gün; boşsa bölüm görünmez */
+  const platinums = ref<PlatinumCard[]>([]);
+  async function loadPlatinums() {
+    const r = await $fetch<{ cards: PlatinumCard[] }>("/api/discover/platinums").catch(() => null);
+    if (Array.isArray(r?.cards)) platinums.value = r.cards;
   }
 
   const completedCount = computed(
@@ -395,6 +403,7 @@ export function useDiscoverSocial() {
       meUid.value = uid;
 
       void loadFinishes();
+      void loadPlatinums();
       const [home, socialMap] = await Promise.all([
         $fetch<{
           success?: boolean;
@@ -642,6 +651,7 @@ export function useDiscoverSocial() {
     liveNow,
     friendRequestsIn,
     finishes,
+    platinums,
     completedCount,
     modSettings,
     canModerate,

@@ -1,7 +1,9 @@
 /**
  * "Ne oynasam" hak sayacı.
  *
- * - Hak = oyuncunun kazandığı rozet sayısına göre; her kullanım 30 gün sonra geri gelir. Rozetleri yalnızca sunucu yazar.
+ * - Hak = herkese 3, 10 rozetle 5; her kullanım 30 gün sonra geri gelir. Rozetleri yalnızca sunucu yazar.
+ * - Hoş geldin: FIT_WELCOME_FROM'dan sonra açılan hesaba bir kerelik ek hak (ilk dönemde toplam 5). Hesabın açılış anı
+ *   profil kaydının sunucu zamanından okunur; üye kendi yazamaz. Ek hak gibi harcanır, yenilenmez.
  * - Kullanılan = play_fit/{uid}.games haritasındaki kayıtlar ve tarihleri. Ayrı bir sayaç yok; analizle sayı ayrışamaz.
  * - Analiz ve haritadaki kaydı TEK commit'te, belge son okunduğu gibi duruyorsa yazılır: aynı anda
  *   gelen istekler fazladan hak kullanamaz. Sonuç, commit başarılı olmadan oyuncuya dönmez.
@@ -11,7 +13,7 @@
  * - `bonus`: kanal sahibinin yönetim panelinden verdiği ek hak (sayı). Yenilenmez; ondan harcanan kayıt `b: true` taşır.
  */
 import { parseBadgeMap } from "~/utils/badges/badges";
-import { fitAllowance, fitNextTier, fitRights, type FitAdminRow, type FitListItem, type FitMe, type FitResult } from "~/utils/play-fit/playFit";
+import { fitAllowance, fitNextTier, fitRights, FIT_TIERS, FIT_WELCOME_FROM, FIT_WELCOME_TOTAL, type FitAdminRow, type FitListItem, type FitMe, type FitResult } from "~/utils/play-fit/playFit";
 import { parseTaste, type Taste } from "~/utils/play-fit/playFitTaste";
 import { docCommit, docGet, docGetMeta, docList, type WriteOp } from "../../infra/docStore";
 import { ownPlatforms } from "./playFitSuggest";
@@ -26,17 +28,22 @@ const gamesOf = (d: Record<string, any> | null | undefined): Record<string, Entr
 
 const countBadges = (raw: unknown) => Object.values(parseBadgeMap(raw)).filter((b) => b.t > 0).length;
 const bonusOf = (d: Record<string, any> | null | undefined) => Math.max(0, Math.floor(Number(d?.bonus) || 0));
-type Who = { badges: number; linked: boolean };
+type Who = { badges: number; linked: boolean; welcome: boolean };
+/** Hesap FIT_WELCOME_FROM'dan sonra açıldıysa bir kerelik ek hak (herkese açık hakkın üstüne, toplam FIT_WELCOME_TOTAL) */
+const WELCOME_EXTRA = FIT_WELCOME_TOTAL - FIT_TIERS[FIT_TIERS.length - 1]!.analyses;
+const isNew = (createTime: unknown) => Date.parse(String(createTime || "")) >= FIT_WELCOME_FROM;
 async function whoIs(uid: string): Promise<Who> {
-  const user = (await docGet(`registered_users/${uid}`)) || {};
-  return { badges: countBadges(user.badges), linked: (await ownPlatforms(uid, user)).size > 0 };
+  const meta = await docGetMeta(`registered_users/${uid}`);
+  const user = meta?.data || {};
+  return { badges: countBadges(user.badges), linked: (await ownPlatforms(uid, user)).size > 0, welcome: isNew(meta?.createTime) };
 }
 const baseOf = (badges: number, d: Record<string, any> | null | undefined) => Math.max(fitAllowance(badges), d?.starter === true ? 1 : 0);
-const rightsOf = (badges: number, d: Record<string, any> | null | undefined) => fitRights(baseOf(badges, d), bonusOf(d), Object.values(gamesOf(d)));
+const rightsOf = (who: Pick<Who, "badges" | "welcome">, d: Record<string, any> | null | undefined) =>
+  fitRights(baseOf(who.badges, d), bonusOf(d) + (who.welcome ? WELCOME_EXTRA : 0), Object.values(gamesOf(d)));
 
-function toMe({ badges, linked }: Who, d: Record<string, any> | null | undefined): FitMe {
+function toMe({ badges, linked, welcome }: Who, d: Record<string, any> | null | undefined): FitMe {
   const games = gamesOf(d);
-  const { allowance, left, renewAt } = rightsOf(badges, d);
+  const { allowance, left, renewAt } = rightsOf({ badges, welcome }, d);
   return {
     badges,
     allowance,
@@ -67,31 +74,32 @@ export async function saveTaste(uid: string, taste: Taste): Promise<FitMe> {
 
 /* ---- yönetim ---- */
 export const FIT_MAX_BONUS = 1000;
-function toAdminRow(badges: number, d: Record<string, any> | null | undefined): FitAdminRow {
-  const { allowance, used, left } = toMe({ badges, linked: true }, d);
+function toAdminRow(badges: number, d: Record<string, any> | null | undefined, welcome = false): FitAdminRow {
+  const { allowance, used, left } = toMe({ badges, linked: true, welcome }, d);
   return { badges, base: baseOf(badges, d), allowance, used, left, bonus: bonusOf(d) };
 }
 
 /** uid verilirse yalnızca o oyuncu, yoksa tüm kayıtlı oyuncular */
 export async function fitAdminRows(uid?: string): Promise<Record<string, FitAdminRow>> {
   if (uid) {
-    const [user, d] = await Promise.all([docGet(`registered_users/${uid}`), docGet(userPath(uid))]);
-    return user ? { [uid]: toAdminRow(countBadges(user.badges), d) } : {};
+    const [user, d] = await Promise.all([docGetMeta(`registered_users/${uid}`), docGet(userPath(uid))]);
+    return user ? { [uid]: toAdminRow(countBadges(user.data.badges), d, isNew(user.createTime)) } : {};
   }
   const [users, fits] = await Promise.all([docList("registered_users", ["badges"]), docList("play_fit", ["games", "bonus"])]);
   const byUid = new Map(fits.map((f) => [f.id, f.data]));
-  return Object.fromEntries(users.map((u) => [u.id, toAdminRow(countBadges(u.data.badges), byUid.get(u.id))]));
+  return Object.fromEntries(users.map((u) => [u.id, toAdminRow(countBadges(u.data.badges), byUid.get(u.id), isNew(u.createTime))]));
 }
 
 /** Ek hakkı `was` değerinden `bonus` değerine çeker; o sırada yapılan analiz kaydı korunur */
 export async function setFitBonus(uid: string, bonus: number, was: number): Promise<FitAdminRow> {
-  const user = await docGet(`registered_users/${uid}`);
-  if (!user) throw createError({ statusCode: 404, statusMessage: "player_not_found" });
-  const badges = countBadges(user.badges);
+  const userMeta = await docGetMeta(`registered_users/${uid}`);
+  if (!userMeta) throw createError({ statusCode: 404, statusMessage: "player_not_found" });
+  const badges = countBadges(userMeta.data.badges);
+  const welcome = isNew(userMeta.createTime);
   for (let attempt = 1; ; attempt++) {
     const meta = await docGetMeta(userPath(uid));
     // İlk denemede yazılmış ama cevabı kaybolmuş commit de buraya düşer
-    if (bonusOf(meta?.data) === bonus) return toAdminRow(badges, meta?.data);
+    if (bonusOf(meta?.data) === bonus) return toAdminRow(badges, meta?.data, welcome);
     if (bonusOf(meta?.data) !== was) throw createError({ statusCode: 409, statusMessage: "bonus_changed" });
     try {
       await docCommit([
@@ -103,7 +111,7 @@ export async function setFitBonus(uid: string, bonus: number, was: number): Prom
           ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
         },
       ]);
-      return toAdminRow(badges, { ...meta?.data, bonus });
+      return toAdminRow(badges, { ...meta?.data, bonus }, welcome);
     } catch (e) {
       if (attempt >= MAX_TRIES) throw e;
       await new Promise((r) => setTimeout(r, 60 * attempt + Math.random() * 60));
@@ -138,7 +146,7 @@ export async function spendFit(uid: string, result: FitResult): Promise<{ result
     const games = gamesOf(meta?.data);
     // Aynı oyun için paralel istek ya da cevabı kaybolmuş commit
     if (games[id]) return { result: (await savedFit(uid, id)) ?? result, me: toMe(who, meta!.data) };
-    const rights = rightsOf(who.badges, meta?.data);
+    const rights = rightsOf(who, meta?.data);
     if (rights.left <= 0) throw createError({ statusCode: 403, statusMessage: "no_rights" });
 
     const next = {

@@ -1,7 +1,7 @@
 import { apiFetch } from "../../utils/integrations/api/apiClient";
 import { requireUser } from "../../utils/modules/auth/session";
 import { rateLimit } from "../../utils/modules/connector/companionHttp";
-import { requireStaff } from "../../utils/modules/users/accountHttp";
+import { requireCap } from "../../utils/modules/auth/roles";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
 
 const KEY = "(?:current|completed|target_2026|upcoming|to_play)_games";
@@ -29,7 +29,8 @@ export default defineEventHandler(async (event) => {
 
   const theirs = method !== "GET" && path.match(THEIRS);
   if (method && theirs) {
-    const staff = await requireStaff(event);
+    // Başkasının listesi: üye verisi yetkisi (hesap silerken de)
+    const staff = await requireCap(event, "members.write");
     rateLimit(`lists:${staff}`, 300, 60_000);
     // Listelerin tamamını silmek yalnızca hesap silinirken; site sahibininki silinmez
     if (path === `u/${theirs[1]}` && (method !== "DELETE" || theirs[1] === CHANNEL_OWNER_UID)) throw createError({ statusCode: 403, statusMessage: "forbidden" });
