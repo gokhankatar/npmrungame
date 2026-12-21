@@ -54,8 +54,13 @@ const label = computed(() =>
       : tx("panel.dock.title"),
 );
 
+/** Satıra tıklayınca açılan küçük menü (mesaj / profil) */
+const menuFor = ref<string | null>(null);
+const toggleMenu = (uid: string) => (menuFor.value = menuFor.value === uid ? null : uid);
+
 function close(focusBack = false) {
   open.value = false;
+  menuFor.value = null;
   if (focusBack) toggle.value?.focus();
 }
 function flip() {
@@ -63,7 +68,8 @@ function flip() {
   if (open.value) void loadStatus();
 }
 function onKey(e: KeyboardEvent) {
-  if (e.key === "Escape" && open.value) close(true);
+  if (e.key === "Escape" && menuFor.value) menuFor.value = null;
+  else if (e.key === "Escape" && open.value) close(true);
 }
 function onDown(e: PointerEvent) {
   if (open.value && root.value && !root.value.contains(e.target as Node)) close();
@@ -118,7 +124,13 @@ onBeforeUnmount(() => {
             </h3>
             <ul v-show="g.key !== 'away' || showAway">
               <li v-for="r in g.list" :key="r.uid" class="fdock__row" :data-state="r.s?.state || 'away'">
-                <NuxtLink :to="`/oyuncu/${r.uid}`" class="fdock__who">
+                <button
+                  type="button"
+                  class="fdock__who"
+                  :aria-expanded="menuFor === r.uid"
+                  :aria-controls="`fdock-menu-${r.uid}`"
+                  @click="toggleMenu(r.uid)"
+                >
                   <span class="fdock__av">
                     <DiscoverAvatar :src="r.photo" :name="r.name" />
                     <i class="fdock__dot" aria-hidden="true" />
@@ -131,11 +143,25 @@ onBeforeUnmount(() => {
                     </span>
                     <small>{{ line(r) }}</small>
                   </span>
-                </NuxtLink>
+                </button>
                 <img v-if="r.s?.state === 'playing' && r.s.image" :src="r.s.image" alt="" class="fdock__cover" referrerpolicy="no-referrer" loading="lazy" @error="($event.target as HTMLImageElement).style.display = 'none'" />
-                <NuxtLink :to="`/dashboard/messages?with=${r.uid}`" class="fdock__msg" :aria-label="tx('panel.dock.message').replace('{name}', r.name)">
-                  <v-icon icon="mdi-message-text-outline" size="18" />
-                </NuxtLink>
+                <v-icon
+                  icon="mdi-chevron-down"
+                  size="18"
+                  class="fdock__caret"
+                  :class="{ 'fdock__caret--on': menuFor === r.uid }"
+                  aria-hidden="true"
+                />
+                <div v-if="menuFor === r.uid" :id="`fdock-menu-${r.uid}`" class="fdock__menu">
+                  <NuxtLink :to="`/dashboard/messages?with=${r.uid}`" class="fdock__act">
+                    <v-icon icon="mdi-message-text-outline" size="17" />
+                    {{ tx("panel.dock.sendMsg") }}
+                  </NuxtLink>
+                  <NuxtLink :to="`/oyuncu/${r.uid}`" class="fdock__act">
+                    <v-icon icon="mdi-account-outline" size="17" />
+                    {{ tx("panel.dock.profile") }}
+                  </NuxtLink>
+                </div>
               </li>
             </ul>
           </section>
@@ -317,9 +343,60 @@ onBeforeUnmount(() => {
 }
 .fdock__row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.25rem;
   border-radius: 0.75rem;
+}
+.fdock__who {
+  border: 0;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.fdock__caret {
+  flex: none;
+  margin-right: 0.45rem;
+  opacity: 0.55;
+  transition: transform 0.2s ease;
+}
+.fdock__caret--on {
+  transform: rotate(180deg);
+}
+/* Satır altında açılan iki düğme */
+.fdock__menu {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.4rem;
+  flex-basis: 100%;
+  padding: 0 0.6rem 0.6rem;
+  animation: fdock-menu 0.16s ease-out;
+}
+.fdock__act {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.6rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.05);
+  color: inherit;
+  font-size: 0.8rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+.fdock__act:hover,
+.fdock__act:focus-visible {
+  background: color-mix(in srgb, var(--panel-accent, #34d399) 16%, transparent);
+  border-color: color-mix(in srgb, var(--panel-accent, #34d399) 40%, transparent);
+}
+@keyframes fdock-menu {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
 }
 .fdock__row:hover {
   background: rgb(148 163 184 / 0.1);
@@ -455,22 +532,8 @@ onBeforeUnmount(() => {
 .fdock__row[data-state="playing"] small {
   color: color-mix(in oklab, #fb7185 var(--ck, 100%), #be123c);
 }
-.fdock__msg {
-  display: grid;
-  flex: none;
-  place-items: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-right: 0.2rem;
-  border-radius: 50%;
-  color: var(--panel-muted, #9fb0c4);
-}
-.fdock__msg:hover {
-  background: rgb(148 163 184 / 0.16);
-  color: var(--panel-accent, #6ee7b7);
-}
 .fdock__who:focus-visible,
-.fdock__msg:focus-visible,
+.fdock__act:focus-visible,
 .fdock__x:focus-visible,
 .fdock__all:focus-visible,
 .fdock__cta:focus-visible {

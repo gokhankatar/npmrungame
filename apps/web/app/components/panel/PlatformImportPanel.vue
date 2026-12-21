@@ -211,8 +211,49 @@ const liveSyncText = computed(() => {
   return tx("panel.import.live.sync");
 });
 
+/** Genel ilerleme (%): kullanıcı her an bir şeyin ilerlediğini görsün */
+const livePct = computed(() => {
+  const l = live.value;
+  if (!l) return 0;
+  if (l.step === "done") return 100;
+  const base = { pair: 4, login: 12, verify: 32, sync: 42 }[l.at] ?? 0;
+  if (l.at !== "sync") return base;
+  const p = l.progress;
+  if (!p) return 44;
+  if (p.phase === "achievements" && p.total) return Math.round(46 + (44 * (p.done || 0)) / p.total);
+  if (p.phase === "wait" || p.phase === "retry") return 90;
+  if (p.phase === "playtime") return 92;
+  if (p.phase === "upload") return 96;
+  return 45;
+});
+/** Geçen süre: ekran donmadı, saat işliyor */
+const liveStartedAt = ref(0);
+const liveNow = ref(Date.now());
+let liveTick: ReturnType<typeof setInterval> | null = null;
+watch(
+  () => live.value && live.value.step !== "done" && live.value.step !== "error",
+  (running) => {
+    if (liveTick) clearInterval(liveTick);
+    liveTick = running ? setInterval(() => (liveNow.value = Date.now()), 1000) : null;
+  }
+);
+onBeforeUnmount(() => liveTick && clearInterval(liveTick));
+const liveElapsed = computed(() => {
+  const s = Math.max(0, Math.floor((liveNow.value - liveStartedAt.value) / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+});
+const liveTitle = computed(() => {
+  const l = live.value;
+  if (!l) return "";
+  if (l.step === "done") return fmt("panel.import.live.done", { n: l.count });
+  if (l.step === "error") return tx(`panel.import.live.${l.at}`);
+  return l.at === "sync" ? liveSyncText.value : tx(`panel.import.live.${l.at}`);
+});
+
 async function startInAppEpic() {
   const app = desktopApp()!;
+  liveStartedAt.value = Date.now();
+  liveNow.value = Date.now();
   live.value = { step: "pair", at: "pair", error: "", count: 0, progress: null };
   wizard.value = true;
   pair.value = await imp.createPairCode();
@@ -231,6 +272,13 @@ async function startInAppEpic() {
       offLive?.();
       offLive = null;
       void imp.loadStatus().then(() => imp.load());
+      // Başarı kısa görünür, sonra kart kapanır ve kütüphane yukarı gelir
+      setTimeout(() => {
+        if (live.value?.step !== "done") return;
+        live.value = null;
+        wizard.value = false;
+        pair.value = null;
+      }, 3000);
     }
     if (s.step === "error") {
       offLive?.();
@@ -557,14 +605,14 @@ const dateTime = (ms: number) =>
           <p class="pip-hero__sub">{{ tx(`panel.import.${platform}.blurbLinked`) }}</p>
         </template>
 
-        <button v-if="!conn" type="button" class="pip-btn pip-btn--primary pip-btn--lg" @click="startConnect">
+        <button v-if="!conn && !(wizard && live)" type="button" class="pip-btn pip-btn--primary pip-btn--lg" @click="startConnect">
           <v-icon icon="mdi-link-variant" size="20" />
           {{ conn ? tx("panel.import.connect.again") : tx("panel.import.connect.go") }}
         </button>
 
         <!-- Uygulamanın içinde: Epic tek adımda, her aşama canlı -->
         <div v-if="wizard && live" class="pip-wizard">
-          <div class="pip-loader" :class="{ 'pip-loader--done': live.step === 'done' }" role="status" aria-live="polite">
+          <div class="pip-loader pip-live" :class="{ 'pip-loader--done': live.step === 'done', 'pip-live--error': live.step === 'error' }" role="status" aria-live="polite">
             <div class="pip-loader__orb" aria-hidden="true">
               <template v-if="live.step !== 'done' && live.step !== 'error'">
                 <span class="pip-loader__ring" />
@@ -572,6 +620,21 @@ const dateTime = (ms: number) =>
               </template>
               <v-icon :icon="live.step === 'done' ? 'mdi-check-bold' : live.step === 'error' ? 'mdi-alert' : EPIC_GAMES_ICON" size="26" />
             </div>
+            <!-- Büyük ilerleme çubuğu: yüzde + geçen süre -->
+            <div class="pip-live__head">
+              <strong class="pip-live__title">{{ liveTitle }}</strong>
+              <span class="pip-live__time"><v-icon icon="mdi-timer-outline" size="14" /> {{ liveElapsed }}</span>
+            </div>
+            <div class="pip-live__bar" role="progressbar" :aria-valuenow="livePct" aria-valuemin="0" aria-valuemax="100">
+              <span class="pip-live__fill" :style="{ width: `${livePct}%` }" />
+            </div>
+            <div class="pip-live__meta">
+              <span>%{{ livePct }}</span>
+              <span v-if="live.step !== 'done' && live.step !== 'error'" class="pip-live__keep">{{ tx("panel.import.live.keepOpen") }}</span>
+            </div>
+            <p v-if="live.progress && (live.progress.phase === 'wait' || live.progress.phase === 'retry') && live.step === 'sync'" class="pip-live__note">
+              <v-icon icon="mdi-coffee-outline" size="16" /> {{ tx("panel.import.live.waitHint") }}
+            </p>
             <ol class="pip-loader__steps">
               <li v-for="s in LIVE_STEPS" :key="s" :class="`is-${liveState(s) === 'todo' ? 'todo' : liveState(s)}`">
                 <v-icon
@@ -1375,6 +1438,111 @@ const dateTime = (ms: number) =>
 }
 .pip-loader__ring--2 {
   animation-delay: 0.9s;
+}
+/* Uygulamanın içindeki Epic bağlama: büyük çubuk, yüzde, süre */
+.pip-live {
+  justify-items: stretch;
+  width: min(30rem, 100%);
+  margin-inline: auto;
+  padding: 1.25rem 1.3rem 1.1rem;
+  border-style: solid;
+}
+.pip-live .pip-loader__orb {
+  justify-self: center;
+}
+.pip-live__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.pip-live__title {
+  font-size: 1rem;
+  font-weight: 800;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
+}
+.pip-live__time {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  flex: none;
+  font-size: 0.8rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.75;
+}
+.pip-live__bar {
+  position: relative;
+  height: 0.7rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(var(--ink) / 0.08);
+}
+.pip-live__fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #26bbff, var(--panel-accent, #34d399));
+  box-shadow: 0 0 14px color-mix(in srgb, #26bbff 55%, transparent);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+  overflow: hidden;
+}
+/* Akan parıltı: çubuk beklerken bile hareket ediyor */
+.pip-live__fill::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 0%, rgb(255 255 255 / 0.45) 50%, transparent 100%);
+  transform: translateX(-100%);
+  animation: pip-live-flow 1.6s ease-in-out infinite;
+}
+.pip-loader--done .pip-live__fill::after,
+.pip-live--error .pip-live__fill::after {
+  animation: none;
+}
+.pip-live--error .pip-live__fill {
+  background: #f43f5e;
+  box-shadow: none;
+}
+@keyframes pip-live-flow {
+  to {
+    transform: translateX(100%);
+  }
+}
+.pip-live__meta {
+  display: flex;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-top: -0.45rem;
+  font-size: 0.78rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.pip-live__keep {
+  font-weight: 600;
+  opacity: 0.7;
+  text-align: right;
+}
+.pip-live__note {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.55rem 0.7rem;
+  border-radius: 0.7rem;
+  background: rgb(250 204 21 / 0.1);
+  color: color-mix(in oklab, #fde68a var(--ck), #854d0e);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.pip-live .pip-loader__steps {
+  padding-top: 0.6rem;
+  border-top: 1px solid rgb(var(--ink) / 0.08);
+}
+@media (prefers-reduced-motion: reduce) {
+  .pip-live__fill::after {
+    animation: none;
+  }
 }
 .pip-loader__steps {
   list-style: none;

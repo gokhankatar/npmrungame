@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
+import AchievementGauge from "~/components/panel/AchievementGauge.vue";
+import GameStoryBars from "~/components/panel/GameStoryBars.vue";
 import AchievementCardSkeleton from "~/components/panel/AchievementCardSkeleton.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
@@ -151,23 +153,11 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
               <v-icon :icon="EPIC_GAMES_ICON" size="15" />
               Epic Games
             </span>
-            <span v-if="known" class="eg-chip">
-              <v-icon icon="mdi-percent-outline" size="15" />
-              {{ pct }}%
-            </span>
             <span v-if="playtimeLabel" class="eg-chip">
               <v-icon icon="mdi-clock-outline" size="15" />
               {{ playtimeLabel }}
               <em v-if="game.playtimeSource === 'playnite_local'">Playnite</em>
             </span>
-          </div>
-
-          <div v-if="known" class="eg-prog" role="progressbar" :aria-valuemin="0" :aria-valuemax="total" :aria-valuenow="unlockedCount">
-            <div class="eg-prog__row">
-              <span>{{ fmt("panel.epic.d.progressShort", { u: unlockedCount, t: total }) }}</span>
-              <strong>{{ pct }}%</strong>
-            </div>
-            <div class="eg-prog__bar"><span :style="{ width: `${pct}%` }" /></div>
           </div>
 
           <div v-if="known" class="eg-tstats">
@@ -184,7 +174,14 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
               <small>/{{ total }}</small>
             </span>
           </div>
+          <GameStoryBars
+            :name="game.title"
+            platform="epic"
+            :minutes="game.playtimeSeconds ? Math.round(game.playtimeSeconds / 60) : null"
+            tint="#26bbff"
+          />
         </div>
+        <AchievementGauge v-if="known" class="eg-gauge" :pct="pct" :done="unlockedCount" :total="total" color="#26bbff" />
       </header>
 
       <p v-if="!known" class="eg-empty">{{ tx("panel.epic.d.noAch") }}</p>
@@ -307,6 +304,26 @@ const canGuide = (i: { unlocked?: boolean | null; hidden?: boolean | null; name?
 .eg-head--art > :not(.pha) {
   position: relative;
   z-index: 1;
+}
+/* Sağ altta yuvarlak başarım göstergesi */
+.eg-head--art > .eg-gauge {
+  position: absolute;
+  right: 1.4rem;
+  top: 1.4rem;
+  z-index: 2;
+}
+.eg-head--art:has(> .eg-gauge) {
+  padding-right: 7.5rem;
+}
+@media (max-width: 640px) {
+  .eg-head--art > .eg-gauge {
+    top: 0.8rem;
+    right: 0.8rem;
+    bottom: auto;
+  }
+  .eg-head--art:has(> .eg-gauge) {
+    padding-right: 5.4rem;
+  }
 }
 .eg-name {
   margin: 0;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import Friend_Hours from "~/components/common/Friend_Hours.vue";
 import PanelBreadcrumb from "~/components/panel/PanelBreadcrumb.vue";
+import GameStoryBars from "~/components/panel/GameStoryBars.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import {
   steamHeaderUrl,
@@ -344,6 +345,7 @@ watch(
             <v-icon icon="mdi-clock-outline" size="16" />
             {{ steamHours(playtimeMin) }} {{ tx("panel.steam.hours") }}
           </p>
+          <GameStoryBars v-if="gameName" :name="gameName" platform="steam" :minutes="playtimeMin || null" tint="#66c0f4" />
         </div>
 
         <div v-if="achData" class="sg-score">

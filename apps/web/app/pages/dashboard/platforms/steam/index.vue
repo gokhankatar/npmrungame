@@ -976,10 +976,11 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           type="button"
           class="steam-btn"
           :disabled="loading || cardBuilding"
+          :title="tx('panel.steam.refresh')"
           @click="loadAll"
         >
           <v-icon icon="mdi-refresh" size="18" :class="{ 'steam-spin': loading }" />
-          {{ tx("panel.steam.refresh") }}
+          <span class="steam-btn__txt">{{ tx("panel.steam.refresh") }}</span>
         </button>
       </div>
     </header>
@@ -1684,6 +1685,35 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   top: 1.4rem;
   left: 1.4rem;
   z-index: 3;
+}
+.steam-hub__head--over {
+  top: 1.1rem;
+  left: 1.2rem;
+}
+/* Banner üstünde yalnızca ikon: yer kaplamasın */
+.steam-hub__head--over .steam-btn {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(8 12 22 / 0.55);
+  color: #f1f5f9;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.steam-hub__head--over .steam-btn:hover:not(:disabled) {
+  background: rgb(8 12 22 / 0.8);
+}
+.steam-hub__head--over .steam-btn__txt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
 }
 .steam-spin {
   animation: steam-spin 0.9s linear infinite;

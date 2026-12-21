@@ -162,7 +162,7 @@ const brandIcon = computed(() =>
 );
 const gameHref = (r: Row) =>
   isNintendo.value
-    ? ""
+    ? `/dashboard/platforms/nintendo/games/${encodeURIComponent(r.id)}`
     : `/dashboard/platforms/epic/games/${encodeURIComponent(r.id)}`;
 
 watch(
@@ -311,7 +311,7 @@ watch(
             <span v-else class="ep-card__noach">{{ tx("panel.epic.noAch") }}</span>
           </div>
         </NuxtLink>
-        <div v-else class="ep-card ep-card--static">
+        <NuxtLink v-else :to="gameHref(r)" class="ep-card">
           <div class="ep-card__media">
             <img v-if="r.img" :src="r.img" :alt="r.title" loading="lazy" referrerpolicy="no-referrer" />
             <div v-else class="ep-card__ph" aria-hidden="true">
@@ -333,7 +333,7 @@ watch(
             </div>
             <span class="ep-card__noach">{{ tx("panel.nintendo.noAch") }}</span>
           </div>
-        </div>
+        </NuxtLink>
       </li>
     </ul>
   </div>
@@ -489,6 +489,14 @@ watch(
   border-radius: 0.9rem;
   border: 1px solid rgb(var(--ink) / 0.08);
   background: rgb(var(--shade) / calc(0.22 * var(--sh)));
+}
+/* Banner görselinin üstünde: koyu buzlu cam, içerik arka plandan ayrışsın */
+.ep-banner--art .ep-banner__manage {
+  border-color: rgb(255 255 255 / 0.12);
+  background: rgb(8 12 22 / 0.86);
+  -webkit-backdrop-filter: blur(14px) saturate(1.1);
+  backdrop-filter: blur(14px) saturate(1.1);
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.45);
 }
 .ep-stats {
   list-style: none;

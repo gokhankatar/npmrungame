@@ -848,6 +848,7 @@ export const EN: Record<string, string> = {
   "Kupa dolabına yer aç!": "Make room in the trophy cabinet!",
   "Kupa sayıları": "Trophy counts",
   "Toplam kupa": "Total trophies",
+  "Kupalar": "Trophies",
   "Kupaların": "Already took",
   "Kur, düzenle, büyüt": "Build, arrange, grow",
   "Kurucu Üye": "Founding Member",

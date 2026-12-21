@@ -153,6 +153,18 @@ const totalPlayHours = computed(() =>
   played.value.reduce((sum, g) => sum + playDurationHours(g.playDuration), 0)
 );
 
+/** Kupa dağılımı (platin yalnızca varsa) */
+const trophyParts = computed(() =>
+  [
+    { key: "pt", n: trophiesEarned.value.platinum, label: tx("panel.psn.trophyPlatinum") },
+    { key: "g", n: trophiesEarned.value.gold, label: tx("panel.psn.trophyGold") },
+    { key: "s", n: trophiesEarned.value.silver, label: tx("panel.psn.trophySilver") },
+    { key: "b", n: trophiesEarned.value.bronze, label: tx("panel.psn.trophyBronze") },
+  ].filter((t) => t.key !== "pt" || t.n > 0)
+);
+const trophyTotal = computed(() => trophyParts.value.reduce((s, t) => s + t.n, 0));
+const nfInt = (n: number) => new Intl.NumberFormat("tr-TR").format(n || 0);
+
 /** Son oynanan oyun (banner görseli için) */
 const lastPlayedGame = computed(() =>
   [...played.value]
@@ -921,10 +933,11 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
           type="button"
           class="psn-btn"
           :disabled="loading || cardBuilding"
+          :title="tx('panel.psn.refresh')"
           @click="loadHub"
         >
           <v-icon icon="mdi-refresh" size="18" :class="{ 'psn-spin': loading }" />
-          {{ tx("panel.psn.refresh") }}
+          <span class="psn-btn__txt">{{ tx("panel.psn.refresh") }}</span>
         </button>
       </div>
     </header>
@@ -973,65 +986,46 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
             </div>
           </div>
 
-          <div class="psn-banner__trophies" :aria-label="tt('Kupa sayıları')">
-            <div class="psn-tstat psn-tstat--pt">
-              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ trophiesEarned.platinum }}</em>
-                <span>{{ tx("panel.psn.trophyPlatinum") }}</span>
+          <!-- İki kart: solda kupa dağılımı, sağda oyun ve süre -->
+          <div class="psn-sum">
+            <div class="psn-sum__card psn-tro" :aria-label="tt('Kupa sayıları')">
+              <div class="psn-tro__head">
+                <span class="psn-badge psn-badge--blue"><v-icon icon="mdi-trophy-variant" size="20" /></span>
+                <div>
+                  <em class="psn-big">{{ nfInt(trophyTotal) }}</em>
+                  <span class="psn-cap">{{ tt("Toplam kupa") }}</span>
+                </div>
               </div>
-            </div>
-            <div class="psn-tstat psn-tstat--g">
-              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ trophiesEarned.gold }}</em>
-                <span>{{ tx("panel.psn.trophyGold") }}</span>
+              <div class="psn-tro__bar" aria-hidden="true">
+                <span
+                  v-for="t in trophyParts"
+                  :key="t.key"
+                  :class="`psn-tro__seg psn-tro__seg--${t.key}`"
+                  :style="{ flexGrow: t.n }"
+                />
               </div>
+              <ul class="psn-tro__legend">
+                <li v-for="t in trophyParts" :key="t.key" :class="`psn-tro__leg--${t.key}`">
+                  <v-icon icon="mdi-trophy" size="16" class="psn-tro__ico" aria-hidden="true" />
+                  <strong>{{ nfInt(t.n) }}</strong>
+                  <span>{{ t.label }}</span>
+                </li>
+              </ul>
             </div>
-            <div class="psn-tstat psn-tstat--s">
-              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ trophiesEarned.silver }}</em>
-                <span>{{ tx("panel.psn.trophySilver") }}</span>
+            <div class="psn-sum__card psn-kpi">
+              <div class="psn-kpi__item">
+                <span class="psn-badge psn-badge--violet"><v-icon icon="mdi-gamepad-variant-outline" size="20" /></span>
+                <div>
+                  <em class="psn-big">{{ played.length || trophyTitles.length || 0 }}</em>
+                  <span class="psn-cap">{{ tx("panel.psn.gamesLabel") }}</span>
+                </div>
               </div>
-            </div>
-            <div class="psn-tstat psn-tstat--b">
-              <v-icon icon="mdi-trophy" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ trophiesEarned.bronze }}</em>
-                <span>{{ tx("panel.psn.trophyBronze") }}</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Genel sayılar: kupa kartlarının altında aynı düzende (4 sütun) -->
-          <div class="psn-banner__trophies psn-banner__trophies--stats">
-            <div class="psn-tstat psn-tstat--info">
-              <v-icon icon="mdi-clock-outline" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ formatHours(totalPlayHours) || (loading ? "…" : "—") }}</em>
-                <span>{{ tx("panel.psn.totalHours") }}</span>
-              </div>
-            </div>
-            <div class="psn-tstat psn-tstat--info">
-              <v-icon icon="mdi-gamepad-variant-outline" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ played.length || trophyTitles.length || 0 }}</em>
-                <span>{{ tx("panel.psn.gamesLabel") }}</span>
-              </div>
-            </div>
-            <div class="psn-tstat psn-tstat--info">
-              <v-icon icon="mdi-trophy-outline" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ trophyLevel || "—" }}</em>
-                <span>{{ tx("panel.psn.trophyLevel") }}</span>
-              </div>
-            </div>
-            <div class="psn-tstat psn-tstat--info">
-              <v-icon icon="mdi-trophy-variant-outline" size="18" class="psn-tstat__ico" />
-              <div class="psn-tstat__txt">
-                <em>{{ trophiesEarned.platinum + trophiesEarned.gold + trophiesEarned.silver + trophiesEarned.bronze }}</em>
-                <span>{{ tt("Toplam kupa") }}</span>
+              <div class="psn-kpi__item">
+                <span class="psn-badge psn-badge--teal"><v-icon icon="mdi-clock-outline" size="20" /></span>
+                <div>
+                  <em class="psn-big">{{ formatHours(totalPlayHours) || (loading ? "…" : "—") }}</em>
+                  <span class="psn-cap">{{ tx("panel.psn.totalHours") }}</span>
+                </div>
               </div>
             </div>
           </div>
@@ -1188,6 +1182,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
                 name: g.name,
                 service: g.npServiceName,
                 platform: g.platform,
+                img: g.iconUrl || undefined,
               },
             }"
           >
@@ -1776,13 +1771,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
-  min-height: clamp(15rem, 30vw, 21rem);
+  min-height: clamp(20rem, 34vw, 26rem);
   margin-bottom: 0.6rem;
   border: 0;
   border-radius: 1.25rem 1.25rem 0 0;
 }
 .psn-banner--art .psn-banner__body {
-  padding: 1.4rem 1.5rem 3.2rem;
+  padding: 5rem 1.5rem 1.6rem;
 }
 .psn-banner--art .psn-banner__who strong {
   font-size: clamp(1.4rem, 2.8vw, 2rem);
@@ -1799,6 +1794,35 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   z-index: 3;
   margin: 0;
 }
+.psn-hub__head--over {
+  top: 1.1rem;
+  left: 1.2rem;
+}
+/* Banner üstünde yalnızca ikon: yer kaplamasın */
+.psn-hub__head--over .psn-btn {
+  display: grid;
+  place-items: center;
+  width: 2.4rem;
+  height: 2.4rem;
+  padding: 0;
+  border-radius: 50%;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  background: rgb(8 12 22 / 0.55);
+  color: #f1f5f9;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.psn-hub__head--over .psn-btn:hover:not(:disabled) {
+  background: rgb(8 12 22 / 0.8);
+}
+.psn-hub__head--over .psn-btn__txt {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
 .psn-spin {
   animation: psn-spin 0.9s linear infinite;
 }
@@ -1809,7 +1833,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 }
 @media (max-width: 640px) {
   .psn-banner--art .psn-banner__body {
-    padding: 4rem 0.9rem 2.4rem;
+    padding: 4rem 0.9rem 1.2rem;
   }
 }
 .psn-banner__bg {
@@ -1969,8 +1993,149 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   opacity: 0.9;
 }
 
-.psn-banner__trophies--stats {
-  margin-top: -0.5rem;
+.psn-sum {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  width: 100%;
+}
+.psn-sum__card {
+  padding: 1rem 1.1rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(255 255 255 / 0.1);
+  background: linear-gradient(160deg, rgb(15 22 38 / 0.72), rgb(8 12 22 / 0.6));
+  backdrop-filter: blur(10px);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+.psn-badge {
+  display: grid;
+  place-items: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex: none;
+  border-radius: 0.75rem;
+}
+.psn-badge--blue {
+  background: rgb(47 143 255 / 0.18);
+  color: #7cc0ff;
+}
+.psn-badge--violet {
+  background: rgb(167 139 250 / 0.18);
+  color: #c4b5fd;
+}
+.psn-badge--teal {
+  background: rgb(45 212 191 / 0.16);
+  color: #5eead4;
+}
+.psn-big {
+  display: block;
+  font-style: normal;
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+.psn-cap {
+  display: block;
+  margin-top: 0.15rem;
+  font-size: 0.72rem;
+  font-weight: 650;
+  color: rgb(203 213 225 / 0.75);
+}
+/* Kupa kartı: toplam + oran çubuğu + açıklama */
+.psn-tro {
+  display: grid;
+  gap: 0.75rem;
+}
+.psn-tro__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.psn-tro__bar {
+  display: flex;
+  gap: 3px;
+  height: 0.5rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.06);
+}
+.psn-tro__seg {
+  min-width: 4px;
+  flex-basis: 0;
+}
+.psn-tro__seg--pt {
+  background: linear-gradient(90deg, #cbd5e1, #f8fafc);
+}
+.psn-tro__seg--g {
+  background: linear-gradient(90deg, #f59e0b, #fcd34d);
+}
+.psn-tro__seg--s {
+  background: linear-gradient(90deg, #94a3b8, #cbd5e1);
+}
+.psn-tro__seg--b {
+  background: linear-gradient(90deg, #b45309, #e0904a);
+}
+.psn-tro__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1.1rem;
+}
+.psn-tro__legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+}
+.psn-tro__leg--pt .psn-tro__ico {
+  color: #e2e8f0;
+}
+.psn-tro__leg--g .psn-tro__ico {
+  color: #fbbf24;
+}
+.psn-tro__leg--s .psn-tro__ico {
+  color: #cbd5e1;
+}
+.psn-tro__leg--b .psn-tro__ico {
+  color: #e0904a;
+}
+.psn-tro__legend strong {
+  font-weight: 850;
+  color: #f1f5f9;
+  font-variant-numeric: tabular-nums;
+}
+.psn-tro__legend span {
+  color: rgb(203 213 225 / 0.7);
+  font-weight: 600;
+}
+/* Sağ kart: iki büyük sayı, arada ince çizgi */
+.psn-kpi {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: center;
+}
+.psn-kpi__item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+.psn-kpi__item + .psn-kpi__item {
+  padding-left: 1.1rem;
+  border-left: 1px solid rgb(255 255 255 / 0.08);
+}
+@media (max-width: 640px) {
+  .psn-sum {
+    grid-template-columns: 1fr;
+  }
+  .psn-big {
+    font-size: 1.3rem;
+  }
 }
 .psn-tstat--info,
 .psn-tstat--info .psn-tstat__ico {

@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
+import AchievementGauge from "~/components/panel/AchievementGauge.vue";
+import GameStoryBars from "~/components/panel/GameStoryBars.vue";
 import AchievementCardSkeleton from "~/components/panel/AchievementCardSkeleton.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useXboxAuth } from "~/composables/platforms/useXboxAuth";
@@ -222,32 +224,6 @@ watch(
               <v-icon icon="mdi-microsoft-xbox" size="15" />
               Xbox
             </span>
-            <span class="xb-meta-chip">
-              <v-icon icon="mdi-percent-outline" size="15" />
-              {{ pct }}%
-            </span>
-          </div>
-          <div
-            v-if="total > 0"
-            class="xb-game__ach"
-            role="progressbar"
-            :aria-valuemin="0"
-            :aria-valuemax="total"
-            :aria-valuenow="unlocked"
-          >
-            <div class="xb-game__ach-row">
-              <span>
-                {{
-                  tx("panel.xbox.achProgress")
-                    .replace("{a}", String(unlocked))
-                    .replace("{t}", String(total))
-                }}
-              </span>
-              <strong>{{ pct }}%</strong>
-            </div>
-            <div class="xb-game__ach-bar">
-              <span :style="{ width: pct + '%' }" />
-            </div>
           </div>
           <div class="xb-game__tstats" role="group">
             <span class="xb-tchip xb-tchip--gs">
@@ -263,8 +239,10 @@ watch(
               <small>/{{ total }}</small>
             </span>
           </div>
+          <GameStoryBars :name="gameName" platform="xbox" tint="#52d44a" />
         </div>
       </div>
+      <AchievementGauge v-if="total > 0" class="xb-gauge" :pct="pct" :done="unlocked" :total="total" color="#52d44a" />
     </header>
 
     <div v-if="errorMsg" class="xb-game__err-box" role="alert">
@@ -426,6 +404,26 @@ watch(
 .xb-game__head--art > :not(.pha) {
   position: relative;
   z-index: 1;
+}
+/* Sağ altta yuvarlak başarım göstergesi */
+.xb-game__head--art > .xb-gauge {
+  position: absolute;
+  right: 1.4rem;
+  top: 1.4rem;
+  z-index: 2;
+}
+.xb-game__head--art:has(> .xb-gauge) {
+  padding-right: 7.5rem;
+}
+@media (max-width: 640px) {
+  .xb-game__head--art > .xb-gauge {
+    top: 0.8rem;
+    right: 0.8rem;
+    bottom: auto;
+  }
+  .xb-game__head--art:has(> .xb-gauge) {
+    padding-right: 5.4rem;
+  }
 }
 /* Oyun adı: olduğu gibi (büyük harfe çevirmeden), sakin bir boyutta */
 .xb-game__name {

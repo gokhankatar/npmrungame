@@ -242,6 +242,27 @@ export async function gameBannerArt(name: string): Promise<string | null> {
   return r?.data.url ?? null;
 }
 
+/** Oyun sayfası: ortalama bitirme süreleri (saat) ve oyuncunun o platformdaki oynama süresi (dk) */
+export async function gameStory(uid: string, platform: FriendPlatform, name: string) {
+  const clean = String(name || "").replace(/[™®©]/g, "").replace(/\s*[–-]\s*Nintendo Switch.*$/i, "").trim().slice(0, 200);
+  const key = normName(clean);
+  if (key.length < 2) return { ttb: null, minutes: null };
+  const [id, list] = await Promise.all([
+    nameToIgdb([clean]).then((m) => m.get(key) || 0).catch(() => 0),
+    getUser(uid)
+      .then((d) => (d ? summary(uid, d, platform) : null))
+      .then((s) => s?.list || [])
+      .catch(() => [] as PlayerPlatformGame[]),
+  ]);
+  const loose = looseName(clean);
+  const mine = list.find((g) => normName(g.name) === key) || list.find((g) => looseName(g.name) === loose);
+  const t = id ? (await gameFacts([id]).catch(() => new Map())).get(id)?.ttb : null;
+  return {
+    ttb: t && (t.main || t.extra || t.full) ? { main: t.main, extra: t.extra, full: t.full } : null,
+    minutes: mine?.minutes || null,
+  };
+}
+
 const SHOWCASE = 5;
 /** Profil bannerı: her platformdan en çok oynadığı hikâyeli oyun, kalan yerlere süreye göre sıradakiler. Online / süresiz oyunlar (CS2, Dota 2, FIFA…) girmez. */
 export async function showcase(me: string, uid: string): Promise<PlayerShowcaseGame[]> {

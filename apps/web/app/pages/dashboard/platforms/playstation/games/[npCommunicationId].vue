@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
+import AchievementGauge from "~/components/panel/AchievementGauge.vue";
+import GameStoryBars from "~/components/panel/GameStoryBars.vue";
 import AchievementCardSkeleton from "~/components/panel/AchievementCardSkeleton.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
@@ -20,6 +22,7 @@ const npCommunicationId = computed(() =>
 const gameName = computed(() => String(route.query.name || npCommunicationId.value));
 const npServiceName = computed(() => String(route.query.service || "") || null);
 const platform = computed(() => String(route.query.platform || ""));
+const coverImg = computed(() => String(route.query.img || "") || null);
 
 useSeoMeta({
   title: () => `${gameName.value} · PSN | npmrungame`,
@@ -236,39 +239,14 @@ watch(locale, () => {
       {{ tx("panel.psn.backHub") }}
     </NuxtLink>
 
-    <header class="psn-game__head">
-      <PanelPageTitle :text="gameName" />
+    <header class="psn-game__head psn-game__head--art k-dark">
+      <PlatformHeroArt :game="gameName" :fallback="coverImg" tint="#2f8fff" fade />
+      <h1 class="psn-game__name">{{ gameName }}</h1>
       <div class="psn-game__meta">
         <span v-if="platform" class="psn-meta-chip">
           <v-icon icon="mdi-sony-playstation" size="15" />
           {{ platform }}
         </span>
-        <span class="psn-meta-chip">
-          <v-icon icon="mdi-percent-outline" size="15" />
-          {{ progressPct }}%
-        </span>
-      </div>
-      <div
-        v-if="totalTrophies > 0"
-        class="psn-game__ach"
-        role="progressbar"
-        :aria-valuemin="0"
-        :aria-valuemax="totalTrophies"
-        :aria-valuenow="earnedTotal"
-      >
-        <div class="psn-game__ach-row">
-          <span>
-            {{
-              tx("panel.psn.achProgress")
-                .replace("{a}", String(earnedTotal))
-                .replace("{t}", String(totalTrophies))
-            }}
-          </span>
-          <strong>{{ achPct }}%</strong>
-        </div>
-        <div class="psn-game__ach-bar">
-          <span :style="{ width: achPct + '%' }" />
-        </div>
       </div>
       <div class="psn-game__tstats" role="group" :aria-label="tx('panel.psn.medalFilters')">
         <button
@@ -320,6 +298,8 @@ watch(locale, () => {
           <small>/{{ typeCounts.bronze }}</small>
         </button>
       </div>
+      <GameStoryBars :name="gameName" platform="psn" tint="#3b9bff" />
+      <AchievementGauge v-if="totalTrophies > 0" class="psn-gauge" :pct="achPct" :done="earnedTotal" :total="totalTrophies" color="#3b9bff" />
     </header>
 
     <p v-if="errorMsg" class="psn-game__err">{{ errorMsg }}</p>
@@ -475,6 +455,53 @@ watch(locale, () => {
 </template>
 
 <style scoped>
+/* Kompakt banner: oyunun geniş görseli, alt kenarı sayfaya karışır (Xbox / Epic oyun sayfasıyla aynı) */
+.psn-game__head--art {
+  position: relative;
+  overflow: hidden;
+  min-height: 12.5rem;
+  padding: 1.6rem 1.4rem 2.6rem;
+  border-radius: 1.2rem 1.2rem 0 0;
+}
+.psn-game__head--art > :not(.pha) {
+  position: relative;
+  z-index: 1;
+}
+/* Sağ altta yuvarlak başarım göstergesi */
+.psn-game__head--art > .psn-gauge {
+  position: absolute;
+  right: 1.4rem;
+  top: 1.4rem;
+  z-index: 2;
+}
+.psn-game__head--art:has(> .psn-gauge) {
+  padding-right: 7.5rem;
+}
+@media (max-width: 640px) {
+  .psn-game__head--art > .psn-gauge {
+    top: 0.8rem;
+    right: 0.8rem;
+    bottom: auto;
+  }
+  .psn-game__head--art:has(> .psn-gauge) {
+    padding-right: 5.4rem;
+  }
+}
+.psn-game__name {
+  margin: 0;
+  font-family: "Montserrat", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.3rem, 2.6vw, 1.75rem);
+  font-weight: 700;
+  line-height: 1.2;
+  color: #f8fafc;
+  text-shadow: 0 2px 14px rgb(0 0 0 / 0.6);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 640px) {
+  .psn-game__head--art {
+    padding: 1rem 0.9rem 2.2rem;
+  }
+}
 .psn-game {
   width: 100%;
   max-width: max(1280px * var(--wide-k, 1), var(--wide-min, 0px));
