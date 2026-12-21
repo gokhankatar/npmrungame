@@ -25,6 +25,8 @@
     <v-col cols="12" lg="10">
       <PanelFinishedSync in-list @added="getGames" />
 
+      <PanelPlatinumStrip />
+
       <Admin_Bulk_Delete_Bar
         :active="bulkDeleteMode"
         :selected-count="selectedCount"
