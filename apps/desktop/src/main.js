@@ -1,9 +1,10 @@
 "use strict";
 const path = require("node:path");
 const fs = require("node:fs");
-const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, safeStorage, shell, nativeImage, session } = require("electron");
+const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, safeStorage, shell, nativeImage, session, Notification, powerMonitor } = require("electron");
+const { pathToFileURL } = require("node:url");
 const { createCore } = require("./core.js");
-const { SCHEME, findDeepLinkArg, extractAuthCode } = require("./pure.js");
+const { SCHEME, findDeepLinkArg, extractAuthCode, updateToastXml } = require("./pure.js");
 const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
 const { startLocalAgent } = require("./localAgent.js");
 const { createSite } = require("./site.js");
@@ -45,7 +46,7 @@ let pendingNintendoAuth = null; // { verifier, state }
 /* ── Güncelleme (electron-updater, GitHub releases) ──
  * Panel "Güncelle" der → indir → bitince sessiz kur + yeniden başlat.
  * Yeniden açılışta hemen senkronlar; pencere güncellemeden önce açıksa yine açılır. */
-const UPDATE_CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
+const UPDATE_CHECK_EVERY_MS = 60 * 60 * 1000;
 const update = { state: "idle", version: "", error: "", percent: 0, installWhenReady: false };
 const updateState = () => ({ state: update.state, version: update.version, percent: Math.round(update.percent || 0), error: update.error });
 let updater = null;
@@ -68,6 +69,34 @@ function consumePostUpdateMarker() {
 /** Kullanıcı güncellemeyi kendisi istediyse ekranda ilerlemeyi göster; arka plandaki indirme sessiz */
 function showUpdate(mode, percent) {
   if (update.installWhenReady) site.updateScreen({ mode, percent, version: update.version });
+}
+
+/**
+ * Yeni sürüm indi: Windows'un sağ altında kart ("Şimdi güncelle" / "Sonra"). Her sürüm için bir kez.
+ * Kullanıcı güncellemeyi zaten panelden istediyse gösterilmez (kurulum hemen başlar).
+ */
+function notifyUpdateReady(version) {
+  if (update.installWhenReady || !Notification.isSupported()) return;
+  const seenFile = path.join(app.getPath("userData"), "update-notified.json");
+  try {
+    if (JSON.parse(fs.readFileSync(seenFile, "utf8")).version === version) return;
+  } catch {}
+  try {
+    fs.writeFileSync(seenFile, JSON.stringify({ version, at: Date.now() }));
+  } catch {}
+  // Windows bildirimi paketin (asar) içindeki dosyayı okuyamaz: logo veri klasörüne kopyalanır
+  let logo = "";
+  try {
+    const out = path.join(app.getPath("userData"), "toast-logo.png");
+    if (!fs.existsSync(out)) fs.writeFileSync(out, fs.readFileSync(ICON));
+    logo = pathToFileURL(out).href;
+  } catch {}
+  const toast =
+    process.platform === "win32"
+      ? new Notification({ toastXml: updateToastXml({ version, logo }) })
+      : new Notification({ title: "Güncelleme var!", body: `npmrungame v${version} seni bekliyor. Kurmak için tıkla.`, icon: ICON });
+  toast.on("click", () => site.show());
+  toast.show();
 }
 
 function getUpdater() {
@@ -108,6 +137,7 @@ function getUpdater() {
     update.state = "downloaded";
     update.version = (info && info.version) || update.version;
     void trayMenu();
+    notifyUpdateReady(update.version);
     if (update.installWhenReady) void installDownloadedUpdate();
   });
   return updater;
@@ -701,6 +731,11 @@ function handleDeepLink(argv) {
     site.loginCode(link.code);
     return;
   }
+  // Bildirimdeki "Şimdi güncelle": güncelleme yoksa yalnızca bakılır
+  if (link.action === "update") {
+    requestUpdate();
+    return;
+  }
   if (link.action === "pair") {
     pendingPair = { code: link.code, server: link.server };
     view.message = "";
@@ -833,6 +868,10 @@ if (!app.requestSingleInstanceLock()) {
     };
     checkUpdates();
     setInterval(checkUpdates, UPDATE_CHECK_EVERY_MS);
+    // Uykudan uyanınca (bilgisayar günlerce kapalı kalmış olabilir)
+    powerMonitor.on("resume", () => setTimeout(checkUpdates, 30_000));
+    // Deneme: NPMRUNGAME_TEST_UPDATE_TOAST=1.2.3 ile bildirim kartı görünür (paketsiz çalıştırmada)
+    if (!app.isPackaged && process.env.NPMRUNGAME_TEST_UPDATE_TOAST) setTimeout(() => notifyUpdateReady(process.env.NPMRUNGAME_TEST_UPDATE_TOAST), 4000);
   });
 
   app.on("before-quit", () => {

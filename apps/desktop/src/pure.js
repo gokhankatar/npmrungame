@@ -52,6 +52,9 @@ function parseDeepLink(raw, opts = {}) {
     return /^[A-Za-z0-9_-]{32,64}$/.test(code) ? { action: "login", code } : null;
   }
 
+  // Güncelleme bildirimindeki "Şimdi güncelle": yalnızca zaten inmiş güncellemeyi kurar
+  if (action === "update") return { action: "update" };
+
   if (action !== "pair") return null;
   const code = String(u.searchParams.get("code") || "").trim().toUpperCase();
   if (!/^[A-Z0-9]{6,16}$/.test(code)) return null;
@@ -90,6 +93,28 @@ function navigationFor(raw, origin) {
 }
 
 /** Komut satırı argümanlarından derin bağlantıyı bul (Windows ikinci örnek / ilk açılış) */
+/** Windows bildirim kartı (toast XML): metinler XML'e kaçışlanır */
+function xmlEscape(s) {
+  return String(s == null ? "" : s).replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;", "'": "&apos;" })[c]);
+}
+function updateToastXml({ version, logo }) {
+  const v = xmlEscape(version);
+  return `<toast activationType="foreground" launch="show" duration="long">
+  <visual>
+    <binding template="ToastGeneric">
+      <text>Güncelleme var!</text>
+      <text>npmrungame${v ? ` v${v}` : ""} seni bekliyor. Şimdi güncelleyebilir ya da uygulamayı kapattığında kendiliğinden kurulmasını bekleyebilirsin.</text>
+      ${logo ? `<image placement="appLogoOverride" hint-crop="circle" src="${xmlEscape(logo)}"/>` : ""}
+      <text placement="attribution">Güncelleme</text>
+    </binding>
+  </visual>
+  <actions>
+    <action content="Şimdi güncelle" activationType="protocol" arguments="${SCHEME}://update"/>
+    <action content="Sonra" activationType="system" arguments="dismiss"/>
+  </actions>
+</toast>`;
+}
+
 function findDeepLinkArg(argv, opts) {
   for (const a of argv || []) {
     if (typeof a === "string" && a.startsWith(`${SCHEME}://`)) return parseDeepLink(a, opts);
@@ -261,4 +286,5 @@ module.exports = {
   slimLibrary,
   fitBody,
   extractAuthCode,
+  updateToastXml,
 };

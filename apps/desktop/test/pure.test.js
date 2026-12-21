@@ -10,7 +10,18 @@ const {
   slimLibrary,
   fitBody,
   extractAuthCode,
+  updateToastXml,
 } = require("../src/pure.js");
+
+test("güncelleme bildirimi: npmrungame://update ve kaçışlanmış kart", () => {
+  assert.deepEqual(parseDeepLink("npmrungame://update"), { action: "update" });
+  const xml = updateToastXml({ version: '1.2.3"<x>', logo: "file:///C:/a&b/logo.png" });
+  assert.ok(xml.includes("v1.2.3&quot;&lt;x&gt;"));
+  assert.ok(xml.includes("Güncelleme var!"));
+  assert.ok(xml.includes("file:///C:/a&amp;b/logo.png"));
+  assert.ok(xml.includes('arguments="npmrungame://update"'));
+  assert.ok(!updateToastXml({ version: "1.0.0", logo: "" }).includes("appLogoOverride"));
+});
 
 test("sunucu izin listesi: yalnızca canlı alan, yerel sadece geliştirmede", () => {
   assert.equal(isAllowedServer("https://www.npmrungame.com"), true);
