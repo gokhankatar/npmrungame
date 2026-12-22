@@ -343,6 +343,45 @@ export async function loadCatalog(): Promise<Map<string, MediaDoc>> {
   return loading;
 }
 
+/**
+ * Katalogda olmayan bir yapım arandığında TMDB'de bulur, ayrıntısını çekip kataloğa ekler (katalog kendiliğinden büyür).
+ * Aynı arama 30 dk boyunca TMDB'ye tekrar gitmez.
+ */
+const searchMemo = new Map<string, { at: number; keys: string[] }>();
+export async function findOnTmdb(q: string, kind: WatchKind | ""): Promise<MediaDoc[]> {
+  if (!tmdbConfigured() || q.length < 3) return [];
+  const memoKey = `${kind}|${q}`;
+  const cat = await loadCatalog();
+  const hit = searchMemo.get(memoKey);
+  if (hit && Date.now() - hit.at < 30 * 60_000) return hit.keys.map((k) => cat.get(k)).filter(Boolean) as MediaDoc[];
+  if (searchMemo.size > 500) searchMemo.clear();
+  const path = kind === "film" ? "/search/movie" : kind === "series" ? "/search/tv" : "/search/multi";
+  const res = await tmdb<{ results?: any[] }>(path, { query: q, language: "tr-TR", include_adult: false }).catch(() => ({ results: [] as any[] }));
+  const found = (res.results || [])
+    .map((r) => ({ kind: (kind || (r.media_type === "movie" ? "film" : r.media_type === "tv" ? "series" : "")) as WatchKind | "", id: Number(r.id), votes: Number(r.vote_count) || 0 }))
+    .filter((r): r is { kind: WatchKind; id: number; votes: number } => !!r.kind && r.id > 0 && r.votes >= 30)
+    .slice(0, 4);
+  const docs: MediaDoc[] = [];
+  const ops: WriteOp[] = [];
+  for (const r of found) {
+    const k = keyOf(r.kind, r.id);
+    const have = cat.get(k);
+    if (have) {
+      docs.push(have);
+      continue;
+    }
+    const d = await details(r.kind, r.id).catch(() => null);
+    if (!d) continue;
+    ops.push({ type: "set", path: `${COLL}/${k}`, data: d as unknown as Record<string, unknown> });
+    if (d.skip || !d.poster) continue;
+    cat.set(k, d);
+    docs.push(d);
+  }
+  if (ops.length) await docCommit(ops).catch(() => {});
+  searchMemo.set(memoKey, { at: Date.now(), keys: docs.map((d) => keyOf(d.kind, d.tmdb)) });
+  return docs;
+}
+
 /** Gösterilecek kartların özetleri */
 export async function overviews(keys: string[]): Promise<Map<string, { tr: string; en: string }>> {
   const out = new Map<string, { tr: string; en: string }>();

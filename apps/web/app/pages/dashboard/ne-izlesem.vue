@@ -11,6 +11,12 @@ import {
   posterUrl,
   TMDB_IMG,
   WATCH_MOODS,
+  WATCH_GENRES,
+  MAX_FAV_GENRES,
+  MAX_SEEDS,
+  moodsForKind,
+  type WatchGenre,
+  type WatchSearchHit,
   type WatchCard,
   type WatchMark,
   type WatchMe,
@@ -60,7 +66,8 @@ function go(i: number) {
 onMounted(async () => {
   try {
     me.value = await api<WatchMe>("/api/watch-fit/me");
-    if (me.value.taste) Object.assign(taste, me.value.taste);
+    if (me.value.taste) Object.assign(taste, { ...DEFAULT_TASTE, ...me.value.taste, favGenres: [...(me.value.taste.favGenres || [])], seeds: [...(me.value.taste.seeds || [])] });
+    seedHits.value = me.value.seedHits || [];
     if (me.value.catalog.films + me.value.catalog.series > 0) {
       home.value = await api<{ trending: WatchCard[]; fresh: WatchCard[] }>("/api/watch-fit/home").catch(() => null);
       autoplay.value = (home.value?.trending.length || 0) > 1 && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -75,21 +82,112 @@ const ready = computed(() => !!me.value && me.value.catalog.films + me.value.cat
 
 /* ---- anket ---- */
 const KINDS = computed(() => [
-  { v: "any", t: L("Fark etmez", "Either"), i: "mdi-shuffle-variant" },
-  { v: "film", t: L("Film", "Film"), i: "mdi-movie-open-outline" },
-  { v: "series", t: L("Dizi", "Series"), i: "mdi-television-classic" },
+  { v: "any", t: L("Fark etmez", "Either"), i: "mdi-shuffle-variant", d: L("Film de olur dizi de", "Films and series") },
+  { v: "film", t: L("Film", "Film"), i: "mdi-movie-open-outline", d: L("Tek oturuşta bir hikâye", "One sitting, one story") },
+  { v: "series", t: L("Dizi", "Series"), i: "mdi-television-classic", d: L("Bölüm bölüm bağımlılık", "Episode after episode") },
 ] as const);
 const TIMES = computed(() => [
-  { v: "any", t: L("Fark etmez", "Any"), i: "mdi-shuffle-variant" },
-  { v: "short", t: L("Kısa", "Short"), i: "mdi-clock-fast" },
-  { v: "evening", t: L("Akşamlık", "An evening"), i: "mdi-weather-night" },
-  { v: "long", t: L("Uzun soluklu", "Long haul"), i: "mdi-infinity" },
+  { v: "any", t: L("Fark etmez", "Any"), i: "mdi-shuffle-variant", d: L("Ne gelirse", "Whatever comes") },
+  { v: "short", t: L("Kısa", "Short"), i: "mdi-clock-fast", d: L("Kısa film, yarım saatlik bölüm", "Short film, half-hour episodes") },
+  { v: "evening", t: L("Akşamlık", "An evening"), i: "mdi-weather-night", d: L("Bir akşamı dolduracak kadar", "Enough to fill an evening") },
+  { v: "long", t: L("Uzun soluklu", "Long haul"), i: "mdi-infinity", d: L("Haftalarca sürecek bir yolculuk", "A journey for weeks") },
 ] as const);
+/** Son dokunuş anahtarları */
+const TOGGLES = computed(() => [
+  { k: "games" as const, i: "mdi-gamepad-variant-outline", t: L("Oyunlarımdan zevkimi çıkar", "Learn from my games"), d: L("Oynadığın türler önerilere katılır", "Genres you play shape the picks") },
+  { k: "local" as const, i: "mdi-flag-variant-outline", t: L("Yerli yapım", "Turkish productions"), d: L("Yalnızca Türk film ve dizileri", "Only Turkish films and series") },
+  { k: "gems" as const, i: "mdi-diamond-stone", t: L("Az bilinen cevherler", "Hidden gems"), d: L("Herkesin izlediklerini geri plana at", "Skip what everyone has seen") },
+]);
 const ERAS = computed(() => [
-  { v: "any", t: L("Fark etmez", "Any"), i: "mdi-shuffle-variant" },
-  { v: "new", t: L("Son 5 yıl", "Last 5 years"), i: "mdi-sparkles" },
-  { v: "classic", t: L("Klasikler", "Classics"), i: "mdi-movie-roll" },
+  { v: "any", t: L("Fark etmez", "Any"), i: "mdi-shuffle-variant", d: L("Her dönemden", "Any decade") },
+  { v: "new", t: L("Son 5 yıl", "Last 5 years"), i: "mdi-sparkles", d: L("Yeni ve taze", "Fresh and new") },
+  { v: "classic", t: L("Klasikler", "Classics"), i: "mdi-movie-roll", d: L("Zamana meydan okuyanlar", "Stood the test of time") },
 ] as const);
+/** Genel ruh hali kartları + seçilen türe (film / dizi) özel kategori kartları */
+const generalMoods = WATCH_MOODS.filter((m) => !m.kinds);
+const kindMoods = computed(() => moodsForKind(taste.kind).filter((m) => m.kinds));
+watch(
+  () => taste.kind,
+  (k) => {
+    const ok = new Set(moodsForKind(k).map((m) => m.key));
+    for (let i = taste.moods.length - 1; i >= 0; i--) if (!ok.has(taste.moods[i]!)) taste.moods.splice(i, 1);
+  }
+);
+
+/** Anket adım adım: tür → ruh hali → vakit ve dönem → son dokunuşlar */
+const step = ref(0);
+const STEPS = computed(() => [
+  { k: "kind", t: L("Ne izleyelim?", "What to watch") },
+  { k: "fav", t: L("Sevdiklerin", "Favourites") },
+  { k: "mood", t: L("Ruh hali", "Mood") },
+  { k: "time", t: L("Vakit ve dönem", "Time & era") },
+  { k: "more", t: L("Son dokunuş", "Final touch") },
+]);
+function pickKind(k: typeof taste.kind) {
+  taste.kind = k;
+  // Tür seçimi tek tık: kısa bir an sonra ruh haline geç
+  setTimeout(() => {
+    if (step.value === 0) step.value = 1;
+  }, 220);
+}
+
+/* ---- Sevdiklerin: favori türler + sevdiği yapımlar (benzerleri ve tozlu raflardakiler aranır) ---- */
+const seedHits = ref<WatchSearchHit[]>([]);
+const seedQ = ref("");
+const seedFound = ref<WatchSearchHit[]>([]);
+const seedBusy = ref(false);
+/** Son aramanın sözcüğü: sonuç yoksa "bulamadık" notu bunun için gösterilir */
+const seedAsked = ref("");
+let seedTimer: ReturnType<typeof setTimeout> | null = null;
+watch(seedQ, (q) => {
+  if (seedTimer) clearTimeout(seedTimer);
+  const s = q.trim();
+  if (s.length < 2) {
+    seedFound.value = [];
+    seedAsked.value = "";
+    return;
+  }
+  seedTimer = setTimeout(async () => {
+    seedBusy.value = true;
+    try {
+      const kind = taste.kind === "any" ? "" : taste.kind;
+      seedFound.value = await api<WatchSearchHit[]>(`/api/watch-fit/search?q=${encodeURIComponent(s)}&kind=${kind}`);
+      seedAsked.value = s;
+    } catch {
+      seedFound.value = [];
+    } finally {
+      seedBusy.value = false;
+    }
+  }, 250);
+});
+function addSeed(h: WatchSearchHit) {
+  if (taste.seeds.includes(h.key) || taste.seeds.length >= MAX_SEEDS) return;
+  taste.seeds.push(h.key);
+  seedHits.value = [...seedHits.value.filter((x) => x.key !== h.key), h];
+  seedQ.value = "";
+  seedFound.value = [];
+}
+function removeSeed(key: string) {
+  const i = taste.seeds.indexOf(key);
+  if (i >= 0) taste.seeds.splice(i, 1);
+  seedHits.value = seedHits.value.filter((x) => x.key !== key);
+}
+const seedCards = computed(() => taste.seeds.map((k) => seedHits.value.find((h) => h.key === k)).filter((h): h is WatchSearchHit => !!h));
+function toggleFavGenre(g: WatchGenre) {
+  const i = taste.favGenres.indexOf(g);
+  if (i >= 0) taste.favGenres.splice(i, 1);
+  else if (taste.favGenres.length < MAX_FAV_GENRES) taste.favGenres.push(g);
+}
+
+/** Sonuç satırları: ana öneriler + tozlu raflardan */
+const resultRows = computed(() => {
+  const r = result.value;
+  if (!r) return [];
+  const rows: { k: "main" | "gems"; items: WatchCard[] }[] = [{ k: "main", items: r.items }];
+  if (r.gems?.length) rows.push({ k: "gems", items: r.gems });
+  return rows;
+});
+
 function toggleMood(k: string) {
   const i = taste.moods.indexOf(k);
   if (i >= 0) taste.moods.splice(i, 1);
@@ -118,7 +216,7 @@ async function run(more = false) {
   busy.value = true;
   err.value = "";
   try {
-    result.value = await api<WatchResult>("/api/watch-fit/suggest", { taste: { ...taste, moods: [...taste.moods], providers: [...taste.providers] }, more });
+    result.value = await api<WatchResult>("/api/watch-fit/suggest", { taste: { ...taste, moods: [...taste.moods], providers: [...taste.providers], favGenres: [...taste.favGenres], seeds: [...taste.seeds] }, more });
     if (me.value && result.value.rounds != null) me.value.quota = { ...me.value.quota, rounds: result.value.rounds, tokens: result.value.tokens ?? me.value.quota.tokens };
     if (!result.value.items.length) err.value = L("Bu seçimlere uyan bir şey kalmadı. Birkaç filtreyi gevşet.", "Nothing left that fits. Loosen a filter or two.");
     await nextTick();
@@ -134,7 +232,7 @@ async function run(more = false) {
 /* ---- işaretler ---- */
 /** Aynı yapım vitrinde, sonuçlarda ve pencerede ayrı kopya olabilir: hepsi birlikte güncellenir */
 function copies(key: string): WatchCard[] {
-  return [...(result.value?.items || []), ...(home.value?.trending || []), ...(home.value?.fresh || [])].filter((x) => x.key === key);
+  return [...(result.value?.items || []), ...(result.value?.gems || []), ...(home.value?.trending || []), ...(home.value?.fresh || [])].filter((x) => x.key === key);
 }
 async function mark(c: WatchCard, m: WatchMark | null) {
   const prev = c.mark;
@@ -284,74 +382,208 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 
       <section class="wi__survey k-dark" :aria-label="L('Anket', 'Survey')">
         <span class="wi__beam" aria-hidden="true" />
-        <div class="wi__q">
-          <h2>{{ L("Ne izleyelim?", "What are we watching?") }}</h2>
-          <div class="wi__seg" role="radiogroup">
-            <button v-for="k in KINDS" :key="k.v" type="button" role="radio" :aria-checked="taste.kind === k.v" :class="{ on: taste.kind === k.v }" @click="taste.kind = k.v">
-              <v-icon :icon="k.i" size="18" />{{ k.t }}
+        <ol class="wi__steps" :aria-label="L('Adımlar', 'Steps')">
+          <li v-for="(st, i) in STEPS" :key="st.k" :class="{ on: step === i, done: step > i }">
+            <button type="button" :aria-current="step === i ? 'step' : undefined" @click="step = i">
+              <span class="wi__stepNo"><v-icon v-if="step > i" icon="mdi-check" size="14" /><template v-else>{{ i + 1 }}</template></span>
+              <span class="wi__stepT">{{ st.t }}</span>
             </button>
-          </div>
-        </div>
+          </li>
+        </ol>
 
-        <div class="wi__q">
-          <h2>{{ L("Bu akşam nasıl bir şey?", "What's the mood tonight?") }} <small>{{ L("en fazla 3", "up to 3") }}</small></h2>
-          <div class="wi__moods">
-            <button
-              v-for="m in WATCH_MOODS"
-              :key="m.key"
-              type="button"
-              class="wi__mood"
-              :class="{ on: taste.moods.includes(m.key) }"
-              :aria-pressed="taste.moods.includes(m.key)"
-              :style="me?.moodArt[m.key] ? { '--art': `url(${TMDB_IMG}w780${me.moodArt[m.key]})` } : {}"
-              @click="toggleMood(m.key)"
-            >
-              <v-icon :icon="m.icon" size="24" /><span>{{ en ? m.nameEn : m.name }}</span>
-              <v-icon v-if="taste.moods.includes(m.key)" class="wi__moodOk" icon="mdi-check-circle" size="20" />
-            </button>
-          </div>
-        </div>
-
-        <div class="wi__row">
-          <div class="wi__q">
-            <h2>{{ L("Ne kadar vaktin var?", "How much time do you have?") }}</h2>
-            <div class="wi__seg wi__seg--sm" role="radiogroup">
-              <button v-for="t in TIMES" :key="t.v" type="button" role="radio" :aria-checked="taste.time === t.v" :class="{ on: taste.time === t.v }" @click="taste.time = t.v"><v-icon :icon="t.i" size="16" />{{ t.t }}</button>
+        <Transition name="wi-step" mode="out-in">
+          <div :key="step" class="wi__step">
+            <template v-if="step === 0">
+            <div class="wi__q">
+              <h2>{{ L("Ne izleyelim?", "What are we watching?") }}</h2>
+              <div class="wi__kinds" role="radiogroup">
+                <button
+                  v-for="k in KINDS"
+                  :key="k.v"
+                  type="button"
+                  role="radio"
+                  class="wi__mood wi__kind"
+                  :aria-checked="taste.kind === k.v"
+                  :class="{ on: taste.kind === k.v }"
+                  :style="me?.kindArt?.[k.v] ? { '--art': `url(${TMDB_IMG}w780${me.kindArt[k.v]})` } : {}"
+                  @click="pickKind(k.v)"
+                >
+                  <v-icon :icon="k.i" size="26" />
+                  <span>{{ k.t }}<small>{{ k.d }}</small></span>
+                  <v-icon v-if="taste.kind === k.v" class="wi__moodOk" icon="mdi-check-circle" size="20" />
+                </button>
+              </div>
             </div>
-          </div>
-          <div class="wi__q">
-            <h2>{{ L("Dönem", "Era") }}</h2>
-            <div class="wi__seg wi__seg--sm" role="radiogroup">
-              <button v-for="t in ERAS" :key="t.v" type="button" role="radio" :aria-checked="taste.era === t.v" :class="{ on: taste.era === t.v }" @click="taste.era = t.v"><v-icon :icon="t.i" size="16" />{{ t.t }}</button>
+            </template>
+            <template v-else-if="step === 1">
+              <div class="wi__q">
+                <h2>{{ L("Sevdiğin türler", "Genres you love") }} <small>{{ L("en fazla 3, isteğe bağlı", "up to 3, optional") }}</small></h2>
+                <div class="wi__seg wi__seg--sm">
+                  <button v-for="g in WATCH_GENRES" :key="g" type="button" :aria-pressed="taste.favGenres.includes(g)" :class="{ on: taste.favGenres.includes(g) }" @click="toggleFavGenre(g)">{{ genre(g) }}</button>
+                </div>
+              </div>
+              <div class="wi__q">
+                <h2>{{ L("Bayıldığın birkaç yapım", "A few titles you loved") }} <small>{{ L(`en fazla ${MAX_SEEDS}`, `up to ${MAX_SEEDS}`) }}</small></h2>
+                <p class="wi__hint">{{ L("Benzerlerini bulalım: hem yeni çıkan ana akım yapımlar hem de tozlu raflarda kalmış cevherler.", "We'll find similar ones: new mainstream hits and forgotten gems.") }}</p>
+                <div v-if="seedCards.length" class="wi__seeds">
+                  <span v-for="h in seedCards" :key="h.key" class="wi__seed">
+                    <img v-if="h.poster" :src="h.poster" alt="" loading="lazy" />
+                    <span>{{ h.title }}<small v-if="h.year"> · {{ h.year }}</small></span>
+                    <button type="button" :aria-label="L('Kaldır', 'Remove')" @click="removeSeed(h.key)"><v-icon icon="mdi-close" size="16" /></button>
+                  </span>
+                </div>
+                <div v-if="taste.seeds.length < MAX_SEEDS" class="wi__seedSearch">
+                  <v-icon icon="mdi-magnify" size="20" />
+                  <input v-model="seedQ" type="search" :placeholder="taste.kind === 'series' ? L('Dizi ara: ör. Breaking Bad', 'Search a series, e.g. Breaking Bad') : taste.kind === 'film' ? L('Film ara: ör. Inception', 'Search a film, e.g. Inception') : L('Film ya da dizi ara', 'Search a film or series')" autocomplete="off" />
+                  <v-progress-circular v-if="seedBusy" indeterminate size="16" width="2" />
+                  <ul v-if="seedFound.length" class="wi__seedList" role="listbox">
+                    <li v-for="h in seedFound" :key="h.key">
+                      <button type="button" :disabled="taste.seeds.includes(h.key)" @click="addSeed(h)">
+                        <img v-if="h.poster" :src="h.poster" alt="" loading="lazy" />
+                        <span>{{ h.title }}<small>{{ h.kind === "series" ? L("Dizi", "Series") : L("Film", "Film") }}<template v-if="h.year"> · {{ h.year }}</template></small></span>
+                        <v-icon v-if="taste.seeds.includes(h.key)" icon="mdi-check" size="16" />
+                      </button>
+                    </li>
+                  </ul>
+                  <p v-else-if="seedAsked && !seedBusy && seedAsked === seedQ.trim()" class="wi__seedList wi__seedNone">
+                    {{ L("Kataloğumuzda bulamadık. Adın farklı yazımını ya da Türkçe adını dene.", "Not in our catalog. Try another spelling or the original title.") }}
+                  </p>
+                </div>
+              </div>
+            </template>
+            <template v-else-if="step === 2">
+            <div class="wi__q">
+              <h2>{{ L("Bu akşam nasıl bir şey?", "What's the mood tonight?") }} <small>{{ L("en fazla 3", "up to 3") }}</small></h2>
+              <div class="wi__moods">
+                <button
+                  v-for="m in generalMoods"
+                  :key="m.key"
+                  type="button"
+                  class="wi__mood"
+                  :class="{ on: taste.moods.includes(m.key) }"
+                  :aria-pressed="taste.moods.includes(m.key)"
+                  :style="me?.moodArt[m.key] ? { '--art': `url(${TMDB_IMG}w780${me.moodArt[m.key]})` } : {}"
+                  @click="toggleMood(m.key)"
+                >
+                  <v-icon :icon="m.icon" size="24" /><span>{{ en ? m.nameEn : m.name }}</span>
+                  <v-icon v-if="taste.moods.includes(m.key)" class="wi__moodOk" icon="mdi-check-circle" size="20" />
+                </button>
+              </div>
+              <template v-if="kindMoods.length">
+                <h3 class="wi__sub">
+                  <v-icon :icon="taste.kind === 'series' ? 'mdi-television-classic' : 'mdi-filmstrip'" size="16" />
+                  {{ taste.kind === "series" ? L("Diziye özel", "Series picks") : L("Filme özel", "Film picks") }}
+                </h3>
+                <div class="wi__moods">
+                  <button
+                    v-for="m in kindMoods"
+                    :key="m.key"
+                    type="button"
+                    class="wi__mood wi__mood--kind"
+                    :class="{ on: taste.moods.includes(m.key) }"
+                    :aria-pressed="taste.moods.includes(m.key)"
+                    :style="me?.moodArt[m.key] ? { '--art': `url(${TMDB_IMG}w780${me.moodArt[m.key]})` } : {}"
+                    @click="toggleMood(m.key)"
+                  >
+                    <v-icon :icon="m.icon" size="24" /><span>{{ en ? m.nameEn : m.name }}</span>
+                    <v-icon v-if="taste.moods.includes(m.key)" class="wi__moodOk" icon="mdi-check-circle" size="20" />
+                  </button>
+                </div>
+              </template>
             </div>
-          </div>
-        </div>
+            </template>
+            <template v-else-if="step === 3">
+            <div class="wi__q">
+              <h2>{{ L("Ne kadar vaktin var?", "How much time do you have?") }}</h2>
+              <div class="wi__times" role="radiogroup">
+                <button
+                  v-for="t in TIMES"
+                  :key="t.v"
+                  type="button"
+                  role="radio"
+                  class="wi__mood wi__pick"
+                  :aria-checked="taste.time === t.v"
+                  :class="{ on: taste.time === t.v }"
+                  :style="me?.kindArt?.[`t_${t.v}`] ? { '--art': `url(${TMDB_IMG}w780${me.kindArt[`t_${t.v}`]})` } : {}"
+                  @click="taste.time = t.v"
+                >
+                  <v-icon :icon="t.i" size="22" />
+                  <span>{{ t.t }}<small>{{ t.d }}</small></span>
+                  <v-icon v-if="taste.time === t.v" class="wi__moodOk" icon="mdi-check-circle" size="20" />
+                </button>
+              </div>
+            </div>
+            <div class="wi__q">
+              <h2>{{ L("Dönem", "Era") }}</h2>
+              <div class="wi__kinds" role="radiogroup">
+                <button
+                  v-for="t in ERAS"
+                  :key="t.v"
+                  type="button"
+                  role="radio"
+                  class="wi__mood wi__pick"
+                  :aria-checked="taste.era === t.v"
+                  :class="{ on: taste.era === t.v }"
+                  :style="me?.kindArt?.[`e_${t.v}`] ? { '--art': `url(${TMDB_IMG}w780${me.kindArt[`e_${t.v}`]})` } : {}"
+                  @click="taste.era = t.v"
+                >
+                  <v-icon :icon="t.i" size="22" />
+                  <span>{{ t.t }}<small>{{ t.d }}</small></span>
+                  <v-icon v-if="taste.era === t.v" class="wi__moodOk" icon="mdi-check-circle" size="20" />
+                </button>
+              </div>
+            </div>
+            </template>
+            <template v-else>
+            <div class="wi__toggles">
+              <button
+                v-for="o in TOGGLES"
+                :key="o.k"
+                type="button"
+                role="switch"
+                class="wi__tg"
+                :class="[`wi__tg--${o.k}`, { on: taste[o.k] }]"
+                :aria-checked="!!taste[o.k]"
+                @click="taste[o.k] = !taste[o.k]"
+              >
+                <span class="wi__tgIco"><v-icon :icon="o.i" size="22" /></span>
+                <span class="wi__tgTxt"><b>{{ o.t }}</b><small>{{ o.d }}</small></span>
+                <span class="wi__tgSw" aria-hidden="true"><i /></span>
+              </button>
+            </div>
 
-        <div class="wi__toggles">
-          <label><v-switch v-model="taste.games" color="amber" hide-details density="compact" inset /><span><b>{{ L("Oyunlarımdan zevkimi çıkar", "Learn from my games") }}</b><small>{{ L("Oynadığın türler önerilere katılır", "Genres you play shape the picks") }}</small></span></label>
-          <label><v-switch v-model="taste.local" color="amber" hide-details density="compact" inset /><span><b>{{ L("Yerli yapım", "Turkish productions") }}</b><small>{{ L("Yalnızca Türk film ve dizileri", "Only Turkish films and series") }}</small></span></label>
-          <label><v-switch v-model="taste.gems" color="amber" hide-details density="compact" inset /><span><b>{{ L("Az bilinen cevherler", "Hidden gems") }}</b><small>{{ L("Herkesin izlediklerini geri plana at", "Skip what everyone has seen") }}</small></span></label>
-        </div>
-
-        <div v-if="me?.providers.length" class="wi__q">
-          <h2>{{ L("Hangi platformların var?", "Which services do you have?") }} <small>{{ L("seçmezsen hepsi", "none = all") }}</small></h2>
-          <div class="wi__provs">
-            <button v-for="p in me.providers" :key="p.id" type="button" class="wi__prov" :class="{ on: taste.providers.includes(p.id) }" :aria-pressed="taste.providers.includes(p.id)" :title="p.name" @click="toggleProvider(p.id)">
-              <img :src="`${TMDB_IMG}w92${p.logo}`" :alt="p.name" loading="lazy" />
-            </button>
+            <div v-if="me?.providers.length" class="wi__q">
+              <h2>{{ L("Hangi platformların var?", "Which services do you have?") }} <small>{{ L("seçmezsen hepsi", "none = all") }}</small></h2>
+              <div class="wi__provs">
+                <button v-for="p in me.providers" :key="p.id" type="button" class="wi__prov" :class="{ on: taste.providers.includes(p.id) }" :aria-pressed="taste.providers.includes(p.id)" :title="p.name" @click="toggleProvider(p.id)">
+                  <img :src="`${TMDB_IMG}w92${p.logo}`" alt="" loading="lazy" />
+                  <span>{{ p.name }}</span>
+                  <v-icon v-if="taste.providers.includes(p.id)" class="wi__provOk" icon="mdi-check-circle" size="18" />
+                </button>
+              </div>
+            </div>
+            </template>
           </div>
-        </div>
+        </Transition>
 
         <div class="wi__goRow">
           <p v-if="quota" class="wi__quota" :class="{ out: outOfRounds }">
             <v-icon :icon="outOfRounds ? 'mdi-lock-clock' : 'mdi-ticket-confirmation-outline'" size="18" />
             <span>{{ quotaText }}</span>
           </p>
-          <button type="button" class="wi__go" :disabled="busy || outOfRounds" @click="run(false)">
-            <v-progress-circular v-if="busy" indeterminate size="18" width="2" />
-            <v-icon v-else icon="mdi-popcorn" size="20" />
-            {{ L("Bana öner", "Suggest something") }}
-          </button>
+          <div class="wi__nav">
+            <button v-if="step > 0" type="button" class="wi__back" @click="step--">
+              <v-icon icon="mdi-arrow-left" size="18" />{{ L("Geri", "Back") }}
+            </button>
+            <button v-if="step < STEPS.length - 1" type="button" class="wi__next" @click="step++">
+              {{ L("Devam", "Next") }}<v-icon icon="mdi-arrow-right" size="18" />
+            </button>
+            <button type="button" class="wi__go" :class="{ 'wi__go--ghost': step < STEPS.length - 1 }" :disabled="busy || outOfRounds" @click="run(false)">
+              <v-progress-circular v-if="busy" indeterminate size="18" width="2" />
+              <v-icon v-else icon="mdi-popcorn" size="20" />
+              {{ step < STEPS.length - 1 ? L("Hemen öner", "Suggest now") : L("Bana öner", "Suggest something") }}
+            </button>
+          </div>
         </div>
       </section>
 
@@ -374,8 +606,15 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
           </button>
         </div>
 
+        <template v-for="row in resultRows" :key="row.k">
+        <div v-if="row.k === 'gems'" class="wi__gemsHead">
+          <div>
+            <h3>{{ L("Tozlu raflardan", "From the dusty shelves") }}</h3>
+            <p>{{ L("Pek bilinmiyor ama izleyenler bayılmış: senin zevkine de uyuyor", "Little known, much loved, and right up your alley") }}</p>
+          </div>
+        </div>
         <div class="wi__grid">
-          <article v-for="c in result.items" :key="c.key" class="wi__card" :class="{ 'is-marked': c.mark && c.mark !== 'list' }">
+          <article v-for="c in row.items" :key="c.key" class="wi__card" :class="{ 'is-marked': c.mark && c.mark !== 'list' }">
             <div class="wi__posterWrap">
               <button type="button" class="wi__poster" :aria-label="title(c)" @click="openTitle(c)">
                 <img v-if="c.poster" :src="posterUrl(c.poster)!" :alt="title(c)" loading="lazy" />
@@ -401,6 +640,7 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
             </div>
           </article>
         </div>
+        </template>
       </section>
 
       <section v-if="me?.list.length" class="wi__list" :aria-label="L('İzleme listem', 'My watchlist')">
@@ -483,6 +723,23 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 .wi-up-leave-to { opacity: 0; transform: translateY(-6px); }
 .wi__list h2 small { font-size: 0.75rem; font-weight: 600; opacity: 0.6; }
 
+/* Aydınlık mod: anket kartı açık, sıcak tonda (görselli kartlar koyu kalır) */
+:global(.panel-shell[data-theme="light"] .wi__survey) { color: #2a1418; border-color: rgb(225 29 72 / 0.18); background: radial-gradient(70% 110% at 100% 0%, rgb(251 113 133 / 0.18), transparent 65%), radial-gradient(60% 80% at 0% 100%, rgb(251 191 36 / 0.12), transparent 70%), #fffaf7; box-shadow: 0 18px 40px -28px rgb(127 29 29 / 0.35); }
+:global(.panel-shell[data-theme="light"] .wi__beam) { background: linear-gradient(to bottom, rgb(251 191 36 / 0.22), transparent 85%); }
+:global(.panel-shell[data-theme="light"] .wi__q h2) { color: #1f0f13; }
+:global(.panel-shell[data-theme="light"] .wi__seg button), :global(.panel-shell[data-theme="light"] .wi__back), :global(.panel-shell[data-theme="light"] .wi__seedSearch) { border-color: rgb(42 20 24 / 0.16); background: #fff; }
+:global(.panel-shell[data-theme="light"] .wi__seg button.on) { background: #fbbf24; border-color: #f59e0b; }
+:global(.panel-shell[data-theme="light"] .wi__steps button) { border-bottom-color: rgb(42 20 24 / 0.12); }
+:global(.panel-shell[data-theme="light"] .wi__steps li.on button) { border-color: #f59e0b; }
+:global(.panel-shell[data-theme="light"] .wi__stepNo) { background: rgb(42 20 24 / 0.08); }
+:global(.panel-shell[data-theme="light"] .wi__sub) { color: #b45309; }
+:global(.panel-shell[data-theme="light"] .wi__go.wi__go--ghost) { color: #b45309; border-color: rgb(217 119 6 / 0.5); background: #fff; }
+:global(.panel-shell[data-theme="light"] .wi__seed) { background: rgb(251 191 36 / 0.16); border-color: rgb(217 119 6 / 0.45); }
+:global(.panel-shell[data-theme="light"] .wi__seed button:hover) { background: rgb(42 20 24 / 0.08); }
+:global(.panel-shell[data-theme="light"] .wi__seedList) { background: #fff; border-color: rgb(42 20 24 / 0.12); box-shadow: 0 18px 40px -16px rgb(42 20 24 / 0.35); color: #1f0f13; }
+:global(.panel-shell[data-theme="light"] .wi__seedList button:hover:not(:disabled)) { background: rgb(251 191 36 / 0.16); }
+:global(.panel-shell[data-theme="light"] .wi__mood) { outline-color: rgb(42 20 24 / 0.1); }
+
 /* Anket: sinema salonu */
 .wi__survey {
   position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 1.3rem;
@@ -499,6 +756,13 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 .wi__seg button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 999px; font-weight: 700; font-size: 0.88rem; color: inherit; border: 1px solid rgb(255 255 255 / 0.14); background: rgb(255 255 255 / 0.05); transition: background 0.15s, border-color 0.15s; }
 .wi__seg--sm button { padding: 0.45rem 0.85rem; font-size: 0.82rem; }
 .wi__seg button.on { background: #fbbf24; border-color: #fbbf24; color: #1c1300; }
+.wi__kinds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; }
+.wi__mood.wi__kind { min-height: 12rem; font-size: 1.25rem; }
+.wi__kind span, .wi__pick span { display: grid; gap: 0.15rem; }
+.wi__kind small, .wi__pick small { font-size: 0.8rem; font-weight: 600; opacity: 0.8; }
+.wi__times { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
+.wi__mood.wi__pick { min-height: 8.5rem; }
+.wi__sub { display: flex; align-items: center; gap: 0.4rem; margin: 0.4rem 0 0; font-size: 0.85rem; font-weight: 800; color: #fbbf24; }
 .wi__moods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
 /* Ruh hali kartı: türüne uyan bir yapımın görseli üstünde */
 .wi__mood {
@@ -514,17 +778,73 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 .wi__mood span { min-width: 0; text-shadow: 0 1px 6px rgb(0 0 0 / 0.6); }
 .wi__mood.on { outline: 2px solid #fbbf24; outline-offset: -2px; box-shadow: 0 0 0 3px rgb(251 191 36 / 0.25), 0 14px 30px -16px rgb(251 191 36 / 0.7); }
 .wi__moodOk { position: absolute !important; top: 0.6rem; right: 0.6rem; color: #fbbf24; }
-.wi__toggles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; }
-.wi__toggles label { display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.7rem; border-radius: 1rem; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.08); cursor: pointer; }
-.wi__toggles label > span { display: grid; line-height: 1.25; }
-.wi__toggles b { font-size: 0.85rem; }
-.wi__toggles small { font-size: 0.72rem; opacity: 0.65; }
-.wi__toggles :deep(.v-switch) { flex: none; }
-.wi__provs { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.wi__prov { width: 46px; height: 46px; border-radius: 12px; overflow: hidden; border: 2px solid transparent; opacity: 0.55; filter: grayscale(0.6); transition: opacity 0.15s, filter 0.15s, border-color 0.15s, transform 0.15s; }
-.wi__prov img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.wi__prov:hover { opacity: 0.9; transform: translateY(-2px); }
-.wi__prov.on { opacity: 1; filter: none; border-color: #fbbf24; }
+.wi__toggles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.7rem; }
+/* Son dokunuş: her anahtar kendi renginde parlayan bir kart */
+.wi__tg { --c: 251 191 36; position: relative; overflow: hidden; display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 0.95rem; border-radius: 1.1rem; text-align: left; color: inherit; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.1); transition: border-color 0.2s, background 0.2s, box-shadow 0.2s, transform 0.15s; }
+.wi__tg--local { --c: 248 113 113; }
+.wi__tg--gems { --c: 103 232 249; }
+.wi__tg:hover { transform: translateY(-2px); border-color: rgb(var(--c) / 0.45); }
+.wi__tg.on { background: linear-gradient(135deg, rgb(var(--c) / 0.2), rgb(var(--c) / 0.04) 70%); border-color: rgb(var(--c) / 0.7); box-shadow: 0 10px 26px -16px rgb(var(--c) / 0.9); }
+.wi__tgIco { flex: none; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; background: rgb(var(--c) / 0.12); color: rgb(var(--c)); transition: background 0.2s, color 0.2s; }
+.wi__tg.on .wi__tgIco { background: rgb(var(--c)); color: #1c1300; }
+.wi__tgTxt { flex: 1; min-width: 0; display: grid; gap: 0.1rem; line-height: 1.25; }
+.wi__tgTxt b { font-size: 0.9rem; font-weight: 800; }
+.wi__tgTxt small { font-size: 0.74rem; opacity: 0.65; }
+.wi__tgSw { flex: none; position: relative; width: 2.5rem; height: 1.45rem; border-radius: 999px; background: rgb(148 163 184 / 0.35); transition: background 0.2s; }
+.wi__tgSw i { position: absolute; top: 0.18rem; left: 0.18rem; width: 1.09rem; height: 1.09rem; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgb(0 0 0 / 0.3); transition: transform 0.22s cubic-bezier(0.3, 1.4, 0.5, 1); }
+.wi__tg.on .wi__tgSw { background: rgb(var(--c)); }
+.wi__tg.on .wi__tgSw i { transform: translateX(1.05rem); }
+.wi__provs { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 0.5rem; }
+.wi__prov { position: relative; display: flex; align-items: center; gap: 0.6rem; min-width: 0; padding: 0.4rem 0.6rem 0.4rem 0.4rem; border-radius: 0.9rem; color: inherit; text-align: left; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.1); transition: border-color 0.15s, background 0.15s, transform 0.15s; }
+.wi__prov img { flex: none; width: 36px; height: 36px; border-radius: 0.6rem; object-fit: cover; filter: grayscale(0.5); opacity: 0.75; transition: filter 0.15s, opacity 0.15s; }
+.wi__prov span { flex: 1; min-width: 0; font-size: 0.8rem; font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; opacity: 0.8; }
+.wi__prov:hover { transform: translateY(-2px); border-color: rgb(251 191 36 / 0.45); }
+.wi__prov.on { background: rgb(251 191 36 / 0.14); border-color: #fbbf24; }
+.wi__prov.on img { filter: none; opacity: 1; }
+.wi__prov.on span { opacity: 1; }
+.wi__provOk { flex: none; color: #fbbf24; }
+:global(.panel-shell[data-theme="light"] .wi__tg), :global(.panel-shell[data-theme="light"] .wi__prov) { background: #fff; border-color: rgb(42 20 24 / 0.12); }
+:global(.panel-shell[data-theme="light"] .wi__tg.on) { background: linear-gradient(135deg, rgb(var(--c) / 0.22), #fff 75%); border-color: rgb(var(--c)); }
+:global(.panel-shell[data-theme="light"] .wi__prov.on) { background: rgb(251 191 36 / 0.16); border-color: #f59e0b; }
+:global(.panel-shell[data-theme="light"] .wi__provOk) { color: #d97706; }
+.wi__hint { margin: -0.2rem 0 0; font-size: 0.82rem; opacity: 0.7; }
+.wi__seeds { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.wi__seed { display: inline-flex; align-items: center; gap: 0.5rem; padding: 0.25rem 0.35rem 0.25rem 0.25rem; border-radius: 0.8rem; border: 1px solid rgb(251 191 36 / 0.45); background: rgb(251 191 36 / 0.1); font-weight: 750; font-size: 0.85rem; }
+.wi__seed img { width: 28px; height: 42px; object-fit: cover; border-radius: 0.4rem; }
+.wi__seed small { font-weight: 600; opacity: 0.65; }
+.wi__seed button { display: grid; place-items: center; width: 1.6rem; height: 1.6rem; border-radius: 50%; color: inherit; opacity: 0.7; }
+.wi__seed button:hover { opacity: 1; background: rgb(255 255 255 / 0.1); }
+.wi__seedSearch { position: relative; display: flex; align-items: center; gap: 0.5rem; max-width: 32rem; padding: 0.6rem 0.9rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.16); background: rgb(255 255 255 / 0.05); }
+.wi__seedSearch:focus-within { border-color: #fbbf24; }
+.wi__seedSearch input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: inherit; font: inherit; font-size: 0.92rem; }
+.wi__seedList { position: absolute; z-index: 20; top: calc(100% + 0.4rem); left: 0; right: 0; margin: 0; padding: 0.35rem; list-style: none; border-radius: 1rem; background: #17101a; border: 1px solid rgb(255 255 255 / 0.12); box-shadow: 0 18px 40px -12px rgb(0 0 0 / 0.7); max-height: 22rem; overflow: auto; }
+.wi__seedList button { display: flex; align-items: center; gap: 0.65rem; width: 100%; padding: 0.4rem 0.5rem; border-radius: 0.7rem; color: inherit; text-align: left; }
+.wi__seedList button:hover:not(:disabled) { background: rgb(251 191 36 / 0.12); }
+.wi__seedList button:disabled { opacity: 0.55; }
+.wi__seedNone { padding: 0.7rem 0.9rem; font-size: 0.84rem; font-weight: 600; opacity: 0.9; }
+.wi__seedList img { width: 30px; height: 45px; object-fit: cover; border-radius: 0.35rem; flex: none; }
+.wi__seedList span { display: grid; min-width: 0; font-weight: 750; font-size: 0.88rem; }
+.wi__seedList small { font-weight: 600; opacity: 0.6; font-size: 0.75rem; }
+.wi__gemsHead { display: flex; align-items: center; gap: 0.7rem; margin-top: 1.6rem; }
+.wi__gemsHead h3 { margin: 0; width: fit-content; font-size: 1.2rem; font-weight: 900; background: linear-gradient(90deg, #a5f3fc 0%, #67e8f9 35%, #a78bfa 70%, #f0abfc 100%); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.wi__gemsHead p { margin: 0.15rem 0 0; font-size: 0.82rem; opacity: 0.7; }
+.wi__steps { display: flex; gap: 0.4rem; margin: 0; padding: 0; list-style: none; counter-reset: s; }
+.wi__steps li { flex: 1; min-width: 0; }
+.wi__steps button { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.5rem 0.6rem 0.65rem; color: inherit; border-bottom: 3px solid rgb(255 255 255 / 0.12); opacity: 0.6; transition: opacity 0.2s, border-color 0.2s; text-align: left; }
+.wi__steps li.on button { opacity: 1; border-color: #fbbf24; }
+.wi__steps li.done button { opacity: 0.9; border-color: rgb(251 191 36 / 0.5); }
+.wi__stepNo { display: inline-grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: 0.78rem; font-weight: 800; background: rgb(255 255 255 / 0.1); }
+.wi__steps li.on .wi__stepNo, .wi__steps li.done .wi__stepNo { background: #fbbf24; color: #1c1300; }
+.wi__stepT { font-size: 0.82rem; font-weight: 750; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wi__step { display: grid; gap: 1.2rem; min-height: 14rem; align-content: start; }
+.wi-step-enter-active, .wi-step-leave-active { transition: opacity 0.2s ease, transform 0.2s ease; }
+.wi-step-enter-from { opacity: 0; transform: translateX(14px); }
+.wi-step-leave-to { opacity: 0; transform: translateX(-14px); }
+.wi__nav { margin-left: auto; display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap; }
+.wi__back, .wi__next { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.75rem 1.2rem; border-radius: 999px; font-weight: 800; font-size: 0.95rem; color: inherit; border: 1px solid rgb(255 255 255 / 0.16); background: rgb(255 255 255 / 0.05); transition: background 0.15s, transform 0.15s; }
+.wi__next { background: #fbbf24; color: #1c1300; border-color: transparent; }
+.wi__back:hover, .wi__next:hover { transform: translateY(-2px); }
+.wi__go.wi__go--ghost { background: transparent; color: #fbbf24; box-shadow: none; border: 1px solid rgb(251 191 36 / 0.45); padding: 0.75rem 1.2rem; font-size: 0.9rem; }
 .wi__goRow { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .wi__quota { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.84rem; opacity: 0.8; }
 .wi__quota .v-icon { color: #fbbf24; flex: none; }
@@ -609,6 +929,14 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
   .wi__body h3 { font-size: 0.9rem; }
   .wi__why li:nth-child(n + 2) { display: none; }
   .wi__go { width: 100%; justify-content: center; }
+  .wi__nav { width: 100%; }
+  .wi__kinds { grid-template-columns: minmax(0, 1fr); }
+  .wi__times { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wi__mood.wi__pick { min-height: 6.5rem; }
+  .wi__mood.wi__kind { min-height: 7.5rem; }
+  .wi__back, .wi__next { flex: 1; justify-content: center; }
+  .wi__stepT { display: none; }
+  .wi__steps li.on .wi__stepT { display: inline; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sk__line, .sk__pill, .sk__poster, .sk__moods i, .sk__dots i { animation: none; }

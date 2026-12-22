@@ -56,20 +56,6 @@
 
       <template v-else>
         <div v-if="!isLoading && games.length" class="radar-tools">
-          <div v-if="isOwner" class="radar-demo">
-            <v-icon icon="mdi-flask-outline" size="15" />
-            <span>{{ tt("Alev demosu") }}</span>
-            <button
-              v-for="d in DEMO_DAYS"
-              :key="d.days ?? 'off'"
-              type="button"
-              class="radar-chip"
-              :class="{ 'radar-chip--on': demoDays === d.days }"
-              @click="demoDays = d.days"
-            >
-              {{ tt(d.label) }}
-            </button>
-          </div>
           <div class="radar-filter" role="tablist">
             <button
               v-for="k in FILTERS"
@@ -104,7 +90,6 @@
           <PanelRadarList
             :arr="sec.items"
             :tone="sec.key"
-            :demo-days="sec.key === 'upcoming' ? demoDays : null"
             :prices="radarPrices"
             :on-delete-click="bulkDeleteMode ? undefined : handleDeleteGame"
             :bulk-delete-mode="bulkDeleteMode"
@@ -182,7 +167,6 @@ import { resolveGameReleaseIso } from "~/utils/games/upcomingGames";
 import { groupRadar, radarSection, sortRadar, type RadarSectionKey } from "~/utils/games/radarSections";
 import { listHasGame } from "~/utils/games/sameGame";
 import { addListOnce } from "~/utils/games/listDupes";
-import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 
 const { $db } = useNuxtApp();
 const _store = store();
@@ -228,15 +212,6 @@ watch(filter, () => {
   page.value = 1;
 });
 
-/** Owner'a alev demosu: ilk yaklaşan kart seçilen gün kadar kalmış gibi görünür */
-const isOwner = computed(() => isChannelOwner(_store.user?.uid));
-const DEMO_DAYS: { days: number | null; label: string }[] = [
-  { days: 15, label: "15 gün" },
-  { days: 7, label: "7 gün" },
-  { days: 1, label: "Son gün" },
-  { days: null, label: "Kapat" },
-];
-const demoDays = ref<number | null>(null);
 
 const {
   page,
@@ -397,8 +372,7 @@ onMounted(() => {
 </script>
 <style scoped>
 .radar-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 0.6rem 1rem; margin: 0.2rem 0 1rem; }
-.radar-filter, .radar-demo { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-.radar-demo { margin-right: auto; font-size: 0.75rem; font-weight: 750; color: rgb(var(--v-theme-on-surface) / 0.6); }
+.radar-filter { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
 .radar-chip { --tone: #69f0ae; display: inline-flex; align-items: center; gap: 0.35rem; min-height: 2rem; padding: 0.25rem 0.7rem; border-radius: 999px; border: 1px solid rgb(var(--v-theme-on-surface) / 0.14); background: rgb(var(--v-theme-on-surface) / 0.04); color: rgb(var(--v-theme-on-surface) / 0.8); font: inherit; font-size: 0.78rem; font-weight: 750; cursor: pointer; transition: background 0.15s, border-color 0.15s, color 0.15s; }
 .radar-chip b { font-weight: 850; opacity: 0.7; }
 .radar-chip:hover:not(:disabled) { border-color: color-mix(in srgb, var(--tone) 50%, transparent); }
@@ -406,12 +380,11 @@ onMounted(() => {
 .radar-chip--upcoming { --tone: #fb923c; }
 .radar-chip--released { --tone: #4ade80; }
 .radar-chip--tba { --tone: #94a3b8; }
-.radar-demo .radar-chip { --tone: #ff5a1f; min-height: 1.75rem; padding: 0.15rem 0.6rem; font-size: 0.72rem; }
 .radar-chip--on { border-color: color-mix(in srgb, var(--tone) 70%, transparent); background: color-mix(in srgb, var(--tone) 16%, transparent); color: var(--tone); }
 :global(.panel-shell[data-theme="light"] .radar-chip--upcoming) { --tone: #ea580c; }
 :global(.panel-shell[data-theme="light"] .radar-chip--released) { --tone: #16a34a; }
 :global(.panel-shell[data-theme="light"] .radar-chip--tba) { --tone: #64748b; }
-@media (max-width: 599px) { .radar-tools { justify-content: flex-start; } .radar-demo { margin-right: 0; } }
+@media (max-width: 599px) { .radar-tools { justify-content: flex-start; } }
 .radar-sec { --tone: #fb923c; display: grid; gap: 0.7rem; margin-bottom: 1.6rem; }
 .radar-sec--released { --tone: #4ade80; }
 .radar-sec--tba { --tone: #94a3b8; }

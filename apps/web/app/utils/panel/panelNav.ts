@@ -343,6 +343,13 @@ export const adminServiceItems: PanelNavItem[] = [
     ownerOnly: true,
   },
   {
+    title: "Analiz kayıtları",
+    titleKey: "panel.services.analyses",
+    to: "/dashboard/analiz-kayitlari",
+    icon: "mdi-text-box-search-outline",
+    ownerOnly: true,
+  },
+  {
     title: "Kampanya yönetimi",
     titleKey: "panel.services.gift",
     to: "/dashboard/kampanya-yonetimi",

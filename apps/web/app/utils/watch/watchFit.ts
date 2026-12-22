@@ -46,7 +46,30 @@ export const TMDB_GENRE: Record<number, WatchGenre[]> = {
 
 /* ------------------------------------------------------------------ anket */
 
-export type WatchMood = { key: string; name: string; nameEn: string; icon: string; genres: Partial<Record<WatchGenre, number>>; kw?: string[] };
+/** Kategori kartının kesin süzgeci: seçilince yalnızca buna uyanlar gelir (birden çok seçilirse herhangi birine uyan) */
+export type MoodOnly = {
+  /** Orijinal dil (TMDB, ör. "ko") */
+  lang?: string[];
+  notLang?: string[];
+  /** Bu türlerin hepsi olmalı */
+  genres?: WatchGenre[];
+  notGenres?: WatchGenre[];
+  maxSeasons?: number;
+  /** Film süresi / dizide bölüm süresi üst sınırı (dk) */
+  maxRuntime?: number;
+};
+
+export type WatchMood = {
+  key: string;
+  name: string;
+  nameEn: string;
+  icon: string;
+  genres: Partial<Record<WatchGenre, number>>;
+  kw?: string[];
+  /** Yalnızca bu türde (film / dizi) seçilince görünen kategori kartı; yoksa her zaman */
+  kinds?: WatchKind[];
+  only?: MoodOnly;
+};
 
 /** Ruh hali kartları: her biri türlere (+/−) ve birkaç TMDB anahtar kelimesine ağırlık verir */
 export const WATCH_MOODS: WatchMood[] = [
@@ -59,7 +82,31 @@ export const WATCH_MOODS: WatchMood[] = [
   { key: "mystery", name: "Gizem çözeyim", nameEn: "Solve a mystery", icon: "mdi-magnify", genres: { mystery: 1, crime: 0.8, thriller: 0.5 }, kw: ["detective", "murder", "whodunit", "investigation"] },
   { key: "worlds", name: "Başka dünyalar", nameEn: "Other worlds", icon: "mdi-earth", genres: { fantasy: 1, scifi: 1, adventure: 0.5, animation: 0.2 }, kw: ["space", "magic", "dragon", "alien", "cyberpunk"] },
   { key: "true", name: "Gerçek hikâyeler", nameEn: "True stories", icon: "mdi-book-open-page-variant-outline", genres: { history: 0.8, documentary: 0.5, war: 0.5, drama: 0.4 }, kw: ["based on true story", "biography"] },
+  // Diziye özel
+  { key: "kdrama", name: "Kore dizileri", nameEn: "K-dramas", icon: "mdi-flower-tulip-outline", kinds: ["series"], genres: { drama: 0.6, romance: 0.5, comedy: 0.3, mystery: 0.3 }, only: { lang: ["ko"], notGenres: ["animation"] } },
+  { key: "anime", name: "Anime", nameEn: "Anime", icon: "mdi-sword-cross", kinds: ["series", "film"], genres: { animation: 0.4, action: 0.4, fantasy: 0.4, drama: 0.3 }, only: { lang: ["ja"], genres: ["animation"] } },
+  { key: "mini", name: "Tek sezonda biter", nameEn: "One-season wonders", icon: "mdi-timer-sand", kinds: ["series"], genres: { drama: 0.4, mystery: 0.4, crime: 0.4, thriller: 0.3 }, kw: ["miniseries"], only: { maxSeasons: 1 } },
+  { key: "sitcom", name: "Sitcom", nameEn: "Sitcoms", icon: "mdi-television-classic", kinds: ["series"], genres: { comedy: 1, family: 0.3 }, kw: ["sitcom"], only: { genres: ["comedy"], maxRuntime: 35, notGenres: ["animation"] } },
+  // Filme özel
+  { key: "asia", name: "Uzak Doğu sineması", nameEn: "East Asian cinema", icon: "mdi-yin-yang", kinds: ["film"], genres: { drama: 0.5, thriller: 0.5, crime: 0.4, action: 0.4 }, only: { lang: ["ko", "ja", "zh", "cn"], notGenres: ["animation"] } },
+  { key: "toon", name: "Animasyon şöleni", nameEn: "Animation feast", icon: "mdi-movie-open-star-outline", kinds: ["film"], genres: { animation: 1, family: 0.5, adventure: 0.4, comedy: 0.3 }, only: { genres: ["animation"], notLang: ["ja"] } },
 ];
+
+/** Bu tür seçiliyken görünen kartlar: "Fark etmez"de yalnızca genel kartlar */
+export function moodsForKind(kind: "any" | WatchKind): WatchMood[] {
+  return WATCH_MOODS.filter((m) => !m.kinds || (kind !== "any" && m.kinds.includes(kind)));
+}
+
+/** Yapım kategori kartının kesin süzgecine uyuyor mu */
+export function matchesOnly(d: Pick<MediaDoc, "lang" | "genres" | "seasons" | "runtime" | "kind">, o: MoodOnly): boolean {
+  if (o.lang && !o.lang.includes(d.lang)) return false;
+  if (o.notLang && o.notLang.includes(d.lang)) return false;
+  if (o.genres && !o.genres.every((g) => d.genres.includes(g))) return false;
+  if (o.notGenres && o.notGenres.some((g) => d.genres.includes(g))) return false;
+  if (o.maxSeasons != null && d.kind === "series" && (d.seasons ?? 99) > o.maxSeasons) return false;
+  if (o.maxRuntime != null && (d.runtime ?? 999) > o.maxRuntime) return false;
+  return true;
+}
 
 export type WatchTime = "any" | "short" | "evening" | "long";
 export type WatchEra = "any" | "new" | "classic";
@@ -77,17 +124,29 @@ export type WatchTaste = {
   games: boolean;
   /** Yalnızca bu platformlarda olanlar (TMDB sağlayıcı numarası); boşsa hepsi */
   providers: number[];
+  /** Sevdiği türler (en fazla 3) */
+  favGenres: WatchGenre[];
+  /** Sevdiği yapımlar (katalog anahtarı, en fazla 5): benzerleri aranır */
+  seeds: string[];
 };
-export const DEFAULT_TASTE: WatchTaste = { kind: "any", moods: [], time: "any", era: "any", local: false, gems: false, games: true, providers: [] };
+export const DEFAULT_TASTE: WatchTaste = { kind: "any", moods: [], time: "any", era: "any", local: false, gems: false, games: true, providers: [], favGenres: [], seeds: [] };
+export const MAX_SEEDS = 5;
+export const MAX_FAV_GENRES = 3;
 
 /** İstemciden gelen anketi güvenli hâle getirir */
 export function cleanTaste(x: unknown): WatchTaste {
   const t = (x && typeof x === "object" ? x : {}) as Record<string, unknown>;
   const pick = <T extends string>(v: unknown, ok: readonly T[], d: T): T => (ok.includes(v as T) ? (v as T) : d);
-  const moods = Array.isArray(t.moods) ? [...new Set(t.moods.map(String))].filter((m) => WATCH_MOODS.some((w) => w.key === m)).slice(0, 4) : [];
+  const kind = pick(t.kind, ["any", "film", "series"] as const, "any");
+  const allowed = new Set(moodsForKind(kind).map((m) => m.key));
+  const moods = Array.isArray(t.moods) ? [...new Set(t.moods.map(String))].filter((m) => allowed.has(m)).slice(0, 4) : [];
   const providers = Array.isArray(t.providers) ? [...new Set(t.providers.map(Number))].filter((n) => Number.isInteger(n) && n > 0).slice(0, 15) : [];
+  const favGenres = Array.isArray(t.favGenres)
+    ? [...new Set(t.favGenres.map(String))].filter((g): g is WatchGenre => (WATCH_GENRES as readonly string[]).includes(g)).slice(0, MAX_FAV_GENRES)
+    : [];
+  const seeds = Array.isArray(t.seeds) ? [...new Set(t.seeds.map(String))].filter((k) => /^[mt]\d{1,9}$/.test(k)).slice(0, MAX_SEEDS) : [];
   return {
-    kind: pick(t.kind, ["any", "film", "series"] as const, "any"),
+    kind,
     moods,
     time: pick(t.time, ["any", "short", "evening", "long"] as const, "any"),
     era: pick(t.era, ["any", "new", "classic"] as const, "any"),
@@ -95,6 +154,8 @@ export function cleanTaste(x: unknown): WatchTaste {
     gems: t.gems === true,
     games: t.games !== false,
     providers,
+    favGenres,
+    seeds,
   };
 }
 
@@ -238,7 +299,14 @@ export type WatchMe = {
   moodArt: Record<string, string>;
   /** Öneri hakkı: son jetondan kalan tur, kalan jeton (Ne oynasam ile ortak), sıradaki jetonun geleceği an */
   quota: { rounds: number; perToken: number; tokens: number; renewAt: number | null };
+  /** "Ne izleyelim?" kartlarının görseli: any / film / series */
+  kindArt: Record<string, string>;
+  /** Kayıtlı "sevdiklerin" yapımları (adıyla, küçük afişle) */
+  seedHits: WatchSearchHit[];
 };
+
+/** Başlık araması sonucu ("Sevdiklerin" adımı) */
+export type WatchSearchHit = { key: string; kind: WatchKind; title: string; year: number | null; poster: string | null };
 
 /** Detay sayfası (GET /api/watch-fit/title/{key}) */
 export type MediaPerson = { name: string; /** oyuncuda karakter adı; ekipte director | writer | creator */ role: string; photo: string | null };
@@ -258,6 +326,8 @@ export type WatchTitle = {
 
 export type WatchResult = {
   items: WatchCard[];
+  /** Az bilinen ama çok iyi olanlar (tozlu raflardan), ana listeden ayrı */
+  gems?: WatchCard[];
   /** Zevk özeti: en güçlü türler ve nereden geldikleri */
   profile: { genre: WatchGenre; w: number; from: "mood" | "game" | "liked"; game?: string }[];
   /** Oyunlarından kaç tanesi hesaba katıldı */

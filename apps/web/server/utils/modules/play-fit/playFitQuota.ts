@@ -18,6 +18,8 @@ import { fitAllowance, fitNextTier, fitRights, FIT_TIERS, FIT_WELCOME_FROM, FIT_
 import { parseTaste, type Taste } from "~/utils/play-fit/playFitTaste";
 import { docCommit, docGet, docGetMeta, docList, type WriteOp } from "../../infra/docStore";
 import { ownPlatforms } from "./playFitSuggest";
+import { logAnalysis } from "../analysis/analysisLog";
+import { traitLabel } from "~/utils/play-fit/playFitText";
 
 const userPath = (uid: string) => `play_fit/${uid}`;
 const resultPath = (uid: string, igdbId: number) => `play_fit_results/${uid}_${igdbId}`;
@@ -194,6 +196,20 @@ export async function spendFit(uid: string, result: FitResult): Promise<{ result
         },
         { type: "set", path: resultPath(uid, id), data: { uid, result }, mustNotExist: true },
       ]);
+      const conf = { high: "Güven: yüksek", mid: "Güven: orta", low: "Güven: düşük" }[result.confidence];
+      void logAnalysis({
+        uid,
+        type: "play",
+        title: result.game.name,
+        detail: [
+          result.pick ? "Oyunu algoritma seçti" : "Oyunu kendisi seçti",
+          result.survey ? "Zevk anketinden" : `${result.basedOn.games} oyun · ${result.basedOn.hours} saat`,
+          conf,
+          ...result.likes.slice(0, 3).map((l) => `+ ${traitLabel(l.key) || l.key}`),
+          ...result.risks.slice(0, 2).map((r) => `− ${traitLabel(r.key) || r.key}`),
+        ],
+        results: [{ t: result.game.name, m: result.score }, ...(result.pick?.also || []).slice(0, 4).map((x) => ({ t: x.name, tag: "alternatif" }))],
+      });
       return { result, me: toMe(who, { ...meta?.data, games: next }) };
     } catch (e) {
       // Araya başka bir analiz girdi: baştan oku, hak hâlâ varsa yeniden dene

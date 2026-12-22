@@ -3,10 +3,19 @@
     <!-- Alev: gürültüyle dalgalanan kenar (yalnızca 15 gün ve altı kartlarda kullanılır) -->
     <svg class="panel-radar__defs" aria-hidden="true" focusable="false">
       <filter id="radar-fire" x="-4%" y="-8%" width="108%" height="116%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.07" numOctaves="3" seed="7" result="noise">
-          <animate attributeName="baseFrequency" dur="2.6s" values="0.018 0.07;0.022 0.095;0.016 0.08;0.018 0.07" repeatCount="indefinite" />
+        <feTurbulence type="fractalNoise" baseFrequency="0.016 0.06" numOctaves="2" seed="7" result="noise">
+          <animate
+            attributeName="baseFrequency"
+            dur="9s"
+            values="0.016 0.06;0.019 0.075;0.015 0.068;0.016 0.06"
+            keyTimes="0;0.35;0.7;1"
+            calcMode="spline"
+            keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1"
+            repeatCount="indefinite"
+          />
         </feTurbulence>
-        <feDisplacementMap in="SourceGraphic" in2="noise" scale="16" xChannelSelector="R" yChannelSelector="G" />
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="13" xChannelSelector="R" yChannelSelector="G" result="warp" />
+        <feGaussianBlur in="warp" stdDeviation="0.8" />
       </filter>
     </svg>
     <div v-if="loading" class="panel-radar__skeletons">
@@ -99,7 +108,7 @@
             <span class="panel-radar__pill-year">{{ dateParts(item)!.year }}</span>
           </div>
           <div v-else class="panel-radar__pill panel-radar__pill--tba">
-            <span>TBA</span>
+            <span>{{ expectedYear(item) ?? "TBA" }}</span>
           </div>
         </div>
 
@@ -224,7 +233,10 @@
         class="panel-radar__eta"
         :class="`panel-radar__eta--${countdownTone(item)}`"
       >
-        <strong class="panel-radar__eta-value">
+        <strong
+          class="panel-radar__eta-value"
+          :class="{ 'panel-radar__eta-value--shimmer': tone === 'upcoming' && heat(item, index).level >= 1 }"
+        >
           {{ countdownHeadline(item)!.value }}
         </strong>
         <span class="panel-radar__eta-unit">
@@ -236,6 +248,7 @@
 </template>
 
 <script lang="ts" setup>
+import { yearOnly } from "~/utils/games/radarSections";
 import {
   formatGameGenreLabels,
   getUniquePlatformIcons,
@@ -269,8 +282,6 @@ const props = withDefaults(
     onToggleSelect?: (item: any) => void;
     /** Bölüm rengi: kartın sol kenarında içten çizgi */
     tone?: "upcoming" | "released" | "tba";
-    /** Demo: ilk kartı bu kadar gün kalmış gibi göster (yalnızca görünüm) */
-    demoDays?: number | null;
   }>(),
   {
     loading: false,
@@ -348,7 +359,12 @@ const anyLiveSoon = computed(() =>
 
 const { now } = useSharedCountdownClock(anyLiveSoon);
 
-const releaseIso = (item: any) => resolveGameReleaseIso(item);
+/** 31 Aralık yer tutucusu gerçek tarih sayılmaz: geri sayım, alev ve gün yok; yalnızca yıl gösterilir */
+const releaseIso = (item: any) => {
+  const iso = resolveGameReleaseIso(item);
+  return yearOnly(iso) != null ? null : iso;
+};
+const expectedYear = (item: any) => yearOnly(resolveGameReleaseIso(item));
 
 const dateParts = (item: any) => {
   const iso = releaseIso(item);
@@ -374,16 +390,13 @@ const countdownHeadline = (item: any) => {
  */
 const heat = (item: any, index = -1) => {
   let days: number | null = null;
-  if (props.demoDays != null && index === 0) days = props.demoDays;
-  else {
-    const iso = releaseIso(item);
-    if (iso) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
-      const release = new Date(iso);
-      release.setHours(0, 0, 0, 0);
-      days = Math.max(0, Math.round((release.getTime() - today.getTime()) / 86400000));
-    }
+  const iso = releaseIso(item);
+  if (iso) {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const release = new Date(iso);
+    release.setHours(0, 0, 0, 0);
+    days = Math.max(0, Math.round((release.getTime() - today.getTime()) / 86400000));
   }
   if (days == null) return { color: "", level: 0 };
   const hue = Math.round(Math.min(days, 90) / 90 * 38); // 38 turuncu → 0 kırmızı
@@ -407,7 +420,10 @@ const countdownTone = (item: any): "soon" | "mid" | "far" | "past" => {
 
 const fullDateLabel = (item: any) => {
   const iso = releaseIso(item);
-  if (!iso) return tt("Çıkış tarihi belli değil");
+  if (!iso) {
+    const y = expectedYear(item);
+    return y ? tt("{0} içinde bekleniyor, kesin tarih yok", [y]) : tt("Çıkış tarihi belli değil");
+  }
   return formatReleaseDate(iso);
 };
 
@@ -587,7 +603,7 @@ const platformIcons = (item: any) =>
   width: 5px;
   background: linear-gradient(0deg, #ff1f1f 0%, #ff5a1f 22%, #ffb020 40%, #ff3d1f 60%, #ff1f1f 80%, #ffb020 100%);
   background-size: 100% 220%;
-  animation: radarFlame 1.6s linear infinite;
+  animation: radarFlame 4s linear infinite;
   box-shadow: 0 0 14px 2px rgb(255 80 30 / 0.65);
 }
 .panel-radar__card--fire::after {
@@ -599,17 +615,17 @@ const platformIcons = (item: any) =>
   pointer-events: none;
   background: linear-gradient(90deg, rgb(255 70 20 / 0.35), transparent);
   filter: blur(2px);
-  animation: radarFlicker 1.1s ease-in-out infinite alternate;
+  animation: radarFlicker 2.4s ease-in-out infinite alternate;
 }
 /* 7 gün ve altı: alev kalınlaşır, hızlanır, kıvılcım saçar */
 .panel-radar__card--fire-hot::before {
   width: 7px;
-  animation-duration: 0.9s;
+  animation-duration: 2.8s;
   box-shadow: 0 0 22px 4px rgb(255 70 20 / 0.8);
 }
 .panel-radar__card--fire-hot::after {
   width: 56px;
-  animation-duration: 0.7s;
+  animation-duration: 1.8s;
 }
 
 /* Kartın çevresinde dönen alev halkası + içine düşen kıvılcımlar */
@@ -655,7 +671,7 @@ const platformIcons = (item: any) =>
   -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  animation: radarFlameSpin 4.2s linear infinite;
+  animation: radarFlameSpin 10s linear infinite;
 }
 /* içe doğru yalayan alev dilleri: kenardan içeri sönen ışık, filtre onu dalgalı dillere çevirir */
 .panel-radar__flame::after {
@@ -666,17 +682,17 @@ const platformIcons = (item: any) =>
   box-shadow:
     inset 0 0 10px 3px rgb(255 120 30 / 0.75),
     inset 0 0 26px 8px rgb(255 60 20 / 0.35);
-  animation: radarLick 1.3s ease-in-out infinite alternate;
+  animation: radarLick 3.2s ease-in-out infinite alternate;
 }
-.panel-radar__card--fire-hot .panel-radar__flame::before { padding: 7px; animation-duration: 2.6s; }
+.panel-radar__card--fire-hot .panel-radar__flame::before { padding: 7px; animation-duration: 7s; }
 .panel-radar__card--fire-hot .panel-radar__flame::after {
   box-shadow:
     inset 0 0 14px 5px rgb(255 130 30 / 0.85),
     inset 0 0 40px 12px rgb(255 60 20 / 0.4);
-  animation-duration: 0.9s;
+  animation-duration: 2.4s;
 }
-.panel-radar__card--fire-blaze .panel-radar__flame::before { padding: 9px; animation-duration: 1.6s; }
-.panel-radar__card--fire-blaze .panel-radar__flame::after { animation-duration: 0.55s; }
+.panel-radar__card--fire-blaze .panel-radar__flame::before { padding: 9px; animation-duration: 5s; }
+.panel-radar__card--fire-blaze .panel-radar__flame::after { animation-duration: 1.6s; }
 
 .panel-radar__ember {
   position: absolute;
@@ -688,8 +704,8 @@ const platformIcons = (item: any) =>
   clip-path: polygon(50% 0, 68% 28%, 100% 42%, 78% 66%, 62% 100%, 36% 82%, 0 64%, 22% 36%);
   opacity: 0;
   animation:
-    radarEmber var(--d) ease-in infinite,
-    radarEmberFlicker 0.35s steps(2) infinite alternate;
+    radarEmber calc(var(--d) * 1.7) cubic-bezier(0.35, 0, 0.65, 1) infinite,
+    radarEmberFlicker 1.4s ease-in-out infinite alternate;
 }
 .panel-radar__ember:nth-child(3n + 2) {
   clip-path: polygon(40% 0, 66% 18%, 92% 12%, 84% 52%, 100% 86%, 56% 100%, 18% 82%, 0 42%);
@@ -702,17 +718,17 @@ const platformIcons = (item: any) =>
 }
 @keyframes radarEmber {
   0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(1); }
-  10% { opacity: 1; }
-  45% { transform: translate(var(--w), 45cqh) rotate(160deg) scale(0.9); }
-  70% { opacity: 0.85; }
-  100% { opacity: 0; transform: translate(calc(var(--w) * -0.6), 105cqh) rotate(320deg) scale(0.35); }
+  15% { opacity: 0.95; }
+  50% { transform: translate(var(--w), 50cqh) rotate(110deg) scale(0.85); }
+  75% { opacity: 0.7; }
+  100% { opacity: 0; transform: translate(calc(var(--w) * -0.5), 105cqh) rotate(200deg) scale(0.4); }
 }
 @keyframes radarEmberFlicker {
   from { filter: brightness(1); }
   to { filter: brightness(1.45); }
 }
 @keyframes radarLick {
-  from { opacity: 0.7; }
+  from { opacity: 0.78; }
   to { opacity: 1; }
 }
 /* Son gün: kartın tamamı nabız gibi kızarır */
@@ -720,11 +736,11 @@ const platformIcons = (item: any) =>
   /* giriş animasyonu korunmalı: yoksa kart opacity 0'da kalır */
   animation:
     panelRadarIn 0.4s ease forwards,
-    radarBlaze 1.2s ease-in-out 0.4s infinite;
+    radarBlaze 2.6s ease-in-out 0.4s infinite;
 }
 .panel-radar__card--fire-blaze::before {
   width: 9px;
-  animation-duration: 0.55s;
+  animation-duration: 2s;
   box-shadow: 0 0 34px 8px rgb(255 50 20 / 0.9);
 }
 @keyframes radarBlaze {
@@ -854,6 +870,48 @@ const platformIcons = (item: any) =>
   font-weight: 900;
   letter-spacing: -0.04em;
   color: var(--panel-text, #e8eef7);
+}
+
+/* Kalan gün sayısı yalnızca alevli kartlarda (15 gün ve altı) ateş renginde parıldar */
+.panel-radar__eta-value--shimmer {
+  background: linear-gradient(
+    100deg,
+    var(--panel-text, #e8eef7) 0%,
+    var(--panel-text, #e8eef7) 38%,
+    #ffffff 48%,
+    var(--radar-tone, #fb923c) 52%,
+    var(--panel-text, #e8eef7) 62%,
+    var(--panel-text, #e8eef7) 100%
+  );
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  /* gün tonları color'ı ezdiği için dolguyu ayrıca şeffaf yap */
+  -webkit-text-fill-color: transparent;
+  animation: radarEtaShimmer 3.2s ease-in-out infinite;
+}
+.panel-radar__card--fire .panel-radar__eta-value--shimmer {
+  background-image: linear-gradient(
+    100deg,
+    #ff6a1f 0%,
+    #ffb020 30%,
+    #fff3b0 45%,
+    #ffb020 55%,
+    #ff3d1f 75%,
+    #ff6a1f 100%
+  );
+  filter: drop-shadow(0 0 10px rgb(255 90 30 / 0.55));
+  animation-duration: 3.6s;
+}
+.panel-radar__card--fire-blaze .panel-radar__eta-value--shimmer {
+  animation-duration: 2.4s;
+}
+@keyframes radarEtaShimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -150% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-radar__eta-value--shimmer { animation: none; }
 }
 
 .panel-radar__eta-unit {

@@ -1,7 +1,7 @@
 // Çalıştır: node --test apps/web/app/utils/games/radarSections.test.ts
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { groupRadar, radarSection, sortRadar } from "./radarSections.ts";
+import { daysUntil, groupRadar, radarSection, sortRadar, yearOnly } from "./radarSections.ts";
 
 const now = new Date(2026, 11, 23, 15, 0); // 23 Aralık 2026 15:00
 const iso = (g: { d: string | null }) => g.d;
@@ -31,4 +31,25 @@ test("gruplama sırayı korur ve boş bölüm üretmez", () => {
   const sorted = sortRadar([{ n: "a", d: "2027-01-01" }, { n: "b", d: null }], iso, now);
   const groups = groupRadar(sorted, iso, now);
   assert.deepEqual(groups.map((g) => [g.key, g.items.map((x) => x.n)]), [["upcoming", ["a"]], ["tba", ["b"]]]);
+});
+
+test("kalan gün: bugün 0, geçmiş ve tarihsiz null", () => {
+  assert.equal(daysUntil("2026-12-23", now), 0);
+  assert.equal(daysUntil("2026-12-30", now), 7);
+  assert.equal(daysUntil("2026-12-22", now), null);
+  assert.equal(daysUntil(null, now), null);
+});
+
+test("31 Aralık yer tutucusu: yalnızca yıl bilinir, tarihsizlerde yıla göre sıralanır", () => {
+  assert.equal(yearOnly("2027-12-31"), 2027);
+  assert.equal(yearOnly("2027-02-04"), null);
+  assert.equal(radarSection("2027-12-31", now), "tba");
+  assert.equal(daysUntil("2027-12-31", now), null);
+  const list = [
+    { n: "belirsiz", d: null },
+    { n: "2028", d: "2028-12-31" },
+    { n: "gercek", d: "2027-03-01" },
+    { n: "2027", d: "2027-12-31" },
+  ];
+  assert.deepEqual(sortRadar(list, iso, now).map((g) => g.n), ["gercek", "2027", "2028", "belirsiz"]);
 });

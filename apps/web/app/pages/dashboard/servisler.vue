@@ -120,6 +120,10 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
       return d ? { text: fill("panel.services.deletionsStat", { n: d.pending }), hot: d.pending > 0 } : null;
     },
   },
+  "/dashboard/analiz-kayitlari": {
+    desc: tx("panel.services.analysesDesc"),
+    tone: "#fbbf24",
+  },
   "/dashboard/kampanya-yonetimi": {
     desc: tx("panel.services.giftDesc"),
     tone: "#4ade80",

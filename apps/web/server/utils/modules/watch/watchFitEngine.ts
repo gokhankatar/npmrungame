@@ -12,6 +12,7 @@ import { likeScores, tasteKeys, type FitPlay } from "~/utils/play-fit/playFit";
 import {
   GAME_TO_WATCH,
   WATCH_MOODS,
+  matchesOnly,
   type MediaDoc,
   type WatchCard,
   type WatchGenre,
@@ -160,6 +161,33 @@ function moodProfile(moods: string[]): { G: Vec; K: Vec } {
   return { G, K };
 }
 
+/** Sevdiği türler: ruh hali gibi ağırlık verir (gerekçe olarak gösterilmez) */
+function favProfile(genres: WatchGenre[]): Vec {
+  const G: Vec = new Map();
+  for (const g of genres) add(G, g, 1, { from: "mood", w: 1 });
+  return G;
+}
+
+/**
+ * Sevdiği yapımlara benzerlik: tür örtüşmesi + TMDB anahtar kelimeleri + aynı dil/tür (film-dizi).
+ * En çok benzediği yapım gerekçe olur ("X gibi").
+ */
+export function seedSimilarity(d: Pick<MediaDoc, "genres" | "kw" | "lang" | "kind">, seeds: Pick<MediaDoc, "genres" | "kw" | "lang" | "kind" | "title">[]) {
+  let best = 0;
+  let title: string | null = null;
+  for (const s of seeds) {
+    const gi = d.genres.filter((g) => s.genres.includes(g)).length;
+    const gu = new Set([...d.genres, ...s.genres]).size || 1;
+    const kwHit = d.kw.filter((w) => s.kw.includes(w)).length;
+    const sim = 0.45 * (gi / gu) + 0.4 * Math.min(1, kwHit / 4) + 0.1 * (d.lang === s.lang ? 1 : 0) + 0.05 * (d.kind === s.kind ? 1 : 0);
+    if (sim > best) {
+      best = sim;
+      title = s.title;
+    }
+  }
+  return { sim: best, title };
+}
+
 function marksProfile(marks: Record<string, WatchMark>, cat: Map<string, MediaDoc>): { G: Vec; K: Vec; n: number } {
   const G: Vec = new Map();
   const K: Vec = new Map();
@@ -199,6 +227,9 @@ function passes(d: MediaDoc, t: WatchTaste, nowYear: number) {
   if (t.era === "classic" && (d.year ?? 9999) > 2005) return false;
   if (t.providers.length && !d.prov.some((p) => t.providers.includes(p))) return false;
   if (d.genres.includes("documentary") && !t.moods.includes("true")) return false;
+  // Kategori kartları (Kore dizileri, anime…) kesin süzgeçtir: seçilenlerden en az birine uymalı
+  const strict = WATCH_MOODS.filter((m) => m.only && t.moods.includes(m.key));
+  if (strict.length && !strict.some((m) => matchesOnly(d, m.only!))) return false;
   const r = d.runtime;
   if (t.time === "short" && r && r > (d.kind === "film" ? 105 : 35)) return false;
   if (t.time === "evening" && r && (d.kind === "film" ? r < 80 || r > 165 : r > 65)) return false;
@@ -232,7 +263,23 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
   const G: Vec = new Map();
   const K: Vec = new Map();
   const gameW = taste.moods.length ? 0.55 : 1;
-  for (const [v, w] of [[mood.G, 1], [game.G, gameW], [mine.G, 1]] as const) merge(G, v, w);
+  for (const [v, w] of [[mood.G, 1], [game.G, gameW], [mine.G, 1], [favProfile(taste.favGenres), 0.9]] as const) merge(G, v, w);
+  // Sevdiği yapımlar: türleri ve anahtar kelimeleri zevke güçlü katılır, ayrıca her adaya doğrudan benzerlik bakılır
+  const seedDocs = taste.seeds.map((k) => cat.get(k)).filter((d): d is MediaDoc => !!d);
+  const seedSet = new Set(taste.seeds);
+  if (seedDocs.length) {
+    const sG: Vec = new Map();
+    const sK: Vec = new Map();
+    for (const d of seedDocs) {
+      const src: Src = { from: "liked", title: d.title, w: 1 };
+      for (const g of d.genres) add(sG, g, 2 / Math.max(1, d.genres.length), src);
+      for (const w of d.kw.slice(0, 15)) add(sK, w, 0.5, src);
+    }
+    normalize(sG);
+    normalize(sK, 0.8);
+    merge(G, sG, 1.1);
+    merge(K, sK, 1);
+  }
   for (const [v, w] of [[mood.K, 1], [game.K, gameW], [mine.K, 1]] as const) merge(K, v, w);
   const gMax = Math.max(1e-9, ...[...G.values()].map((x) => x.w));
   const empty = !G.size;
@@ -240,10 +287,10 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
   const round = more ? state.round + 1 : state.round;
   const recent = new Set(state.shown.slice(-48));
   const nowYear = new Date().getFullYear();
-  type Cand = { k: string; d: MediaDoc; s: number; aff: number; adapt: string | null };
+  type Cand = { k: string; d: MediaDoc; s: number; aff: number; adapt: string | null; famePart: number; q: number; f: number; like: string | null; rel: number; kwS: number };
   const cands: Cand[] = [];
   for (const [k, d] of cat) {
-    if (state.marks[k]) continue;
+    if (state.marks[k] || seedSet.has(k)) continue;
     if (!passes(d, taste, nowYear)) continue;
     const gs = d.genres.map((g) => (G.get(g)?.w ?? 0) / gMax).sort((a, b) => b - a);
     const pos = gs.filter((x) => x > 0);
@@ -259,13 +306,23 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
       const keys = [gameKey(d.title), gameKey(d.titleEn), gameKey(d.orig)].filter((x) => x.length >= 4);
       adapt = game.names.find((g) => keys.some((t) => g.key === t || g.key.startsWith(t) || t.startsWith(g.key)))?.name ?? null;
     }
-    let s = 0.48 * aff + 0.12 * kw + 0.28 * q + 0.12 * (taste.gems ? (1 - f) * q : f);
+    const famePart = 0.12 * (taste.gems ? (1 - f) * q : f);
+    let s = 0.48 * aff + 0.12 * kw + 0.28 * q + famePart;
+    let like: string | null = null;
+    // Zevke yakınlık: sevdiği yapım verildiyse ona benzerlik, yoksa tür uyumu
+    let rel = aff;
+    if (seedDocs.length) {
+      const sim = seedSimilarity(d, seedDocs);
+      rel = sim.sim;
+      s = 0.3 * aff + 0.08 * kw + 0.34 * sim.sim + 0.18 * q + famePart * 0.85;
+      if (sim.sim >= 0.45) like = sim.title;
+    }
     if (taste.gems && d.votes < 150) s -= 0.2;
     if (adapt) s += 0.35;
     else if (plays.length && d.kw.includes(ADAPT_KW)) s += 0.03;
     if (recent.has(k)) s -= more ? 0.3 : 0.08;
     s += 0.05 * jitter(`${uid}:${round}:${k}`);
-    cands.push({ k, d, s, aff, adapt });
+    cands.push({ k, d, s, aff, adapt, famePart, q, f, like, rel, kwS: kw });
   }
   cands.sort((a, b) => b.s - a.s);
 
@@ -301,10 +358,40 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
   const pct = (c: Cand) => Math.round(Math.min(99, Math.max(50, ceil * Math.pow(Math.max(0, base(c)) / best, 1.6) + (c.adapt ? 3 : 0))));
   // Çeşitlilikle seçildi; gösterimde uyuma göre sıralanır
   picked.sort((a, b) => pct(b) - pct(a));
+  const reasons = (c: Cand) => {
+    // "X gibi" yalnızca gerçekten benzeyen yapımda; tür örtüşmesinden gelen genel "beğendiğin" gerekçesi düşer
+    const r = reasonsFor(c.d, c.adapt, G, K, taste).filter((x) => x.k !== "liked" || !seedSet.size || x.title === c.like);
+    // Sevdiği yapıma çok benziyorsa gerekçe o olsun
+    if (c.like && !r.some((x) => x.k === "liked" && x.title === c.like)) r.unshift({ k: "liked", title: c.like });
+    return r.slice(0, 3);
+  };
   const items: WatchCard[] = picked.map((c) => toCard(c.k, c.d, ov.get(c.k), null, {
     match: pct(c),
-    reasons: reasonsFor(c.d, c.adapt, G, K, taste),
+    reasons: reasons(c),
   }));
+
+  // Tozlu raflardan: az bilinen (ünü düşük) ama çok iyi olanlar; ana listeden ayrı, en fazla 6
+  const pickedKeys = new Set(picked.map((c) => c.k));
+  const gemPool = cands
+    // Cevher de zevke uymalı: kalite tek başına yetmez
+    .filter((c) => !pickedKeys.has(c.k) && c.f < 0.7 && c.q >= 0.55 && c.d.votes >= 40 && c.rel >= (seedSet.size ? 0.4 : 0.45))
+    .map((c) => ({ c, g: 0.5 * c.rel + 0.32 * c.q + 0.12 * c.kwS + 0.06 * jitter(`${uid}:${round}:g:${c.k}`) }))
+    .sort((a, b) => b.g - a.g)
+    .slice(0, 60);
+  const gemPicked: Cand[] = [];
+  const gemColls = new Set<number>(colls);
+  for (const { c } of gemPool) {
+    if (gemPicked.length >= 6) break;
+    if (c.d.coll && gemColls.has(c.d.coll)) continue;
+    if (gemPicked.filter((p) => p.d.genres[0] === c.d.genres[0]).length >= 2) continue;
+    gemPicked.push(c);
+    if (c.d.coll) gemColls.add(c.d.coll);
+  }
+  const gov = gemPicked.length ? await overviews(gemPicked.map((c) => c.k)).catch(() => new Map<string, { tr: string; en: string }>()) : new Map<string, { tr: string; en: string }>();
+  const gems: WatchCard[] = gemPicked.map((c) => {
+    const r = reasons(c).filter((x) => x.k !== "gem");
+    return toCard(c.k, c.d, gov.get(c.k), null, { match: pct(c), reasons: [{ k: "gem" as const }, ...r].slice(0, 3) });
+  });
 
   const profile = [...G.entries()]
     .filter(([, x]) => x.w > 0)
@@ -312,10 +399,11 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
     .slice(0, 6)
     .map(([g, x]) => ({ genre: g as WatchGenre, w: Math.round((x.w / gMax) * 100) / 100, from: x.top?.from || "mood", ...(x.top?.game ? { game: x.top.game } : {}) }));
 
-  const shown = [...state.shown.filter((k) => !items.some((i) => i.key === k)), ...items.map((i) => i.key)].slice(-120);
+  const all = [...items, ...gems];
+  const shown = [...state.shown.filter((k) => !all.some((i) => i.key === k)), ...all.map((i) => i.key)].slice(-120);
   const next: WatchState = { ...state, taste, shown, round };
   await writeState(uid, { taste, shown, round }).catch(() => {});
-  return { result: { items, profile, games: game.used }, state: next };
+  return { result: { items, gems, profile, games: game.used }, state: next };
 }
 
 function reasonsFor(d: MediaDoc, adapt: string | null, G: Vec, K: Vec, t: WatchTaste): WatchReason[] {

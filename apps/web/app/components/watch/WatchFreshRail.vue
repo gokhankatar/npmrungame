@@ -38,7 +38,6 @@ const genres = (c: WatchCard) => c.genres.slice(0, 2).map((g) => GENRE_NAME[g][p
 <template>
   <section class="fr" :aria-label="L('Platformlara yeni gelenler', 'New on streaming')">
     <header class="fr__head">
-      <span class="fr__badge"><v-icon icon="mdi-new-box" size="20" /></span>
       <div class="fr__text">
         <h2>{{ L("Platformlara yeni gelenler", "New on streaming") }}</h2>
         <p>{{ mine ? L("Senin platformlarına son bir yılda gelen, beğenilen yapımlar", "Well-rated arrivals on your services this year") : L("Son bir yılda dijital platformlara gelen, beğenilen yapımlar", "Well-rated arrivals on streaming this year") }}</p>
@@ -83,9 +82,21 @@ const genres = (c: WatchCard) => c.genres.slice(0, 2).map((g) => GENRE_NAME[g][p
 <style scoped>
 .fr { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.9rem; min-width: 0; }
 .fr__head { display: flex; align-items: center; gap: 0.8rem; }
-.fr__badge { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 0.8rem; color: #1c1300; background: linear-gradient(135deg, #fde68a, #f59e0b); box-shadow: 0 8px 20px -10px rgb(245 158 11 / 0.8); }
 .fr__text { min-width: 0; flex: 1; }
-.fr__text h2 { margin: 0; font-size: 1.15rem; font-weight: 800; line-height: 1.2; }
+.fr__text h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 900;
+  line-height: 1.2;
+  width: fit-content;
+  background: linear-gradient(90deg, #fde68a 0%, #fbbf24 35%, #f97316 70%, #ef4444 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+:global(.panel-shell[data-theme="light"] .fr__text h2) {
+  background-image: linear-gradient(90deg, #d97706 0%, #ea580c 55%, #dc2626 100%);
+}
 .fr__text p { margin: 0.15rem 0 0; font-size: 0.8rem; opacity: 0.6; }
 .fr__nav { display: flex; gap: 0.4rem; flex: none; }
 .fr__nav button { display: grid; place-items: center; width: 2.3rem; height: 2.3rem; border-radius: 999px; color: inherit; background: rgb(148 163 184 / 0.12); border: 1px solid rgb(148 163 184 / 0.18); transition: background 0.15s, opacity 0.15s; }

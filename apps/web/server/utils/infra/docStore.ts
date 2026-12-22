@@ -49,6 +49,8 @@ export async function docGetMeta(path: string): Promise<{ data: Data; rev: strin
 const query = async (q: DocQuery) => (await call<DocRow[]>("list", q)).map((r) => ({ id: r.id, data: decode(r), createTime: r.createdAt }));
 
 /** Koleksiyonun belgeleri; fields verilirse yalnızca o alanlar */
+/** Serbest sorgu (sıralama + koşul + sınır) */
+export const docQuery = (q: DocQuery) => query(q);
 export const docList = (collection: string, fields: string[] = []) => query({ collection, ...(fields.length ? { fields } : {}) });
 export const docQueryEq = (collection: string, field: string, value: string) => query({ collection, where: [{ field, op: "==", value }], limit: 100 });
 /** Metin alanında "büyük ya da eşit" (ör. ISO tarih ≥ "2026-12-15") */

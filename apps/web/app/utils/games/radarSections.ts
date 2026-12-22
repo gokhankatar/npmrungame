@@ -18,7 +18,17 @@ export function releaseDay(iso: string | null | undefined): number | null {
   return Number.isFinite(t) ? t : null;
 }
 
+/**
+ * IGDB yalnızca yılı bilinen oyunlara yer tutucu olarak yılın son gününü (31 Aralık) verir.
+ * Bunlar gerçek tarih değildir: "tarihi belli olmayanlar"da, "2027'de bekleniyor" diye gösterilir.
+ */
+export function yearOnly(iso: string | null | undefined): number | null {
+  const m = String(iso || "").match(/^(\d{4})-12-31/);
+  return m ? Number(m[1]) : null;
+}
+
 export function radarSection(iso: string | null | undefined, now = new Date()): RadarSectionKey {
+  if (yearOnly(iso) != null) return "tba";
   const day = releaseDay(iso);
   if (day == null) return "tba";
   return day >= dayStart(now) ? "upcoming" : "released";
@@ -31,7 +41,8 @@ export function sortRadar<T>(list: T[], isoOf: (item: T) => string | null | unde
     .map((item, i) => ({ item, i, iso: isoOf(item), sec: radarSection(isoOf(item), now) }))
     .sort((a, b) => {
       if (a.sec !== b.sec) return order[a.sec] - order[b.sec];
-      if (a.sec === "tba") return a.i - b.i;
+      // Tarihsizlerde yılı bilinenler önce (yakın yıl üstte), tamamen belirsizler sonra
+      if (a.sec === "tba") return (yearOnly(a.iso) ?? 9999) - (yearOnly(b.iso) ?? 9999) || a.i - b.i;
       const da = releaseDay(a.iso)!, db = releaseDay(b.iso)!;
       return a.sec === "upcoming" ? da - db : db - da;
     })
@@ -48,4 +59,13 @@ export function groupRadar<T>(list: T[], isoOf: (item: T) => string | null | und
     else out.push({ key, items: [item] });
   }
   return out;
+}
+
+/** Çıkışa kalan gün (bugün 0); tarih yoksa ya da geçtiyse null */
+export function daysUntil(iso: string | null | undefined, now = new Date()): number | null {
+  if (yearOnly(iso) != null) return null;
+  const day = releaseDay(iso);
+  if (day == null) return null;
+  const diff = Math.round((day - dayStart(now)) / 86400000);
+  return diff >= 0 ? diff : null;
 }

@@ -73,6 +73,35 @@ const countries = computed(() => {
   }
 });
 const genre = (g: keyof typeof GENRE_NAME) => GENRE_NAME[g]?.[en.value ? 1 : 0] || g;
+/** Oyuncular: ilk 12 kişi ızgarada, gerisi "Tüm oyuncular" ile */
+const CAST_FIRST = 12;
+const showAllCast = ref(false);
+const castShown = computed(() => (showAllCast.value ? data.value?.cast || [] : (data.value?.cast || []).slice(0, CAST_FIRST)));
+const STATUS: Record<string, [string, string]> = {
+  Released: ["Yayında", "Released"],
+  Ended: ["Final yaptı", "Ended"],
+  "Returning Series": ["Devam ediyor", "Returning"],
+  Canceled: ["İptal edildi", "Canceled"],
+  "In Production": ["Yapım aşamasında", "In production"],
+  "Post Production": ["Post prodüksiyonda", "Post production"],
+  Planned: ["Planlanıyor", "Planned"],
+};
+const statusLabel = computed(() => {
+  const s = data.value?.status || "";
+  const m = STATUS[s];
+  return m ? L(m[0], m[1]) : s;
+});
+/** Süre / sezon satırı: filmde dakika, dizide sezon ve bölüm süresi */
+const lengthLabel = computed(() => {
+  const x = c.value;
+  if (!x) return "";
+  if (x.kind === "film") return x.runtime ? L(`${Math.floor(x.runtime / 60)} sa ${x.runtime % 60} dk`, `${Math.floor(x.runtime / 60)}h ${x.runtime % 60}m`) : "";
+  const parts = [];
+  if (x.seasons) parts.push(L(`${x.seasons} sezon`, `${x.seasons} season${x.seasons > 1 ? "s" : ""}`));
+  if (x.runtime) parts.push(L(`bölüm ~${x.runtime} dk`, `~${x.runtime} min/ep`));
+  return parts.join(" · ");
+});
+
 const ROLE = computed<Record<string, string>>(() => ({ director: L("Yönetmen", "Director"), writer: L("Senarist", "Writer"), creator: L("Yaratıcı", "Creator") }));
 const photo = (p: string | null) => (p ? `${TMDB_IMG}w185${p}` : null);
 const initials = (n: string) => n.split(/\s+/).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
@@ -206,6 +235,7 @@ async function sendShare() {
       <!-- fragman -->
       <section v-if="data.trailer" ref="trailer" class="wt__sec">
         <h2><v-icon icon="mdi-youtube" size="22" />{{ L("Fragman", "Trailer") }}</h2>
+        <div class="wt__media">
         <div class="wt__video">
           <iframe
             v-if="playing"
@@ -220,22 +250,66 @@ async function sendShare() {
             <em>{{ data.trailer.name }}</em>
           </button>
         </div>
+        <!-- künye: fragmanın yanında yapımın özeti -->
+        <aside class="wt__card" :aria-label="L('Künye', 'Details')">
+          <h3>{{ L("Künye", "Details") }}</h3>
+          <dl>
+            <template v-for="p in data.crew.slice(0, 4)" :key="p.name + p.role">
+              <dt>{{ ROLE[p.role] || p.role }}</dt>
+              <dd>{{ p.name }}</dd>
+            </template>
+            <template v-if="c.year">
+              <dt>{{ L("Yıl", "Year") }}</dt>
+              <dd>{{ c.year }}</dd>
+            </template>
+            <template v-if="lengthLabel">
+              <dt>{{ c.kind === "film" ? L("Süre", "Runtime") : L("Sezon", "Seasons") }}</dt>
+              <dd>{{ lengthLabel }}</dd>
+            </template>
+            <template v-if="statusLabel">
+              <dt>{{ L("Durum", "Status") }}</dt>
+              <dd>{{ statusLabel }}</dd>
+            </template>
+            <template v-if="countries">
+              <dt>{{ L("Ülke", "Country") }}</dt>
+              <dd>{{ countries }}</dd>
+            </template>
+          </dl>
+          <div v-if="c.rating" class="wt__score">
+            <div class="wt__scoreTop">
+              <v-icon icon="mdi-star" size="20" />
+              <b>{{ c.rating.toFixed(1) }}</b><small>/ 10 · {{ fmtVotes(c.votes) }} {{ L("oy", "votes") }}</small>
+            </div>
+            <span class="wt__scoreBar"><i :style="{ width: `${Math.min(100, c.rating * 10)}%` }" /></span>
+          </div>
+          <div v-if="c.providers.some((p) => provById.has(p))" class="wt__cardProv">
+            <small>{{ L("Türkiye'de izle", "Watch in Türkiye") }}</small>
+            <div>
+              <img v-for="id in c.providers.filter((p) => provById.has(p)).slice(0, 6)" :key="id" :src="`${TMDB_IMG}w92${provById.get(id)!.logo}`" :alt="provById.get(id)!.name" :title="provById.get(id)!.name" />
+            </div>
+          </div>
+        </aside>
+        </div>
       </section>
 
       <!-- ekip + oyuncular -->
       <section v-if="data.crew.length || data.cast.length" class="wt__sec">
         <h2><v-icon icon="mdi-account-group-outline" size="22" />{{ L("Oyuncular ve ekip", "Cast & crew") }}</h2>
-        <div v-if="data.crew.length" class="wt__crew">
+        <div v-if="data.crew.length && !data.trailer" class="wt__crew">
           <span v-for="p in data.crew" :key="p.name + p.role"><b>{{ p.name }}</b><small>{{ ROLE[p.role] || p.role }}</small></span>
         </div>
         <div class="wt__cast">
-          <div v-for="p in data.cast" :key="p.name" class="wt__person">
+          <div v-for="p in castShown" :key="p.name" class="wt__person">
             <img v-if="photo(p.photo)" :src="photo(p.photo)!" :alt="p.name" loading="lazy" />
             <span v-else class="wt__noPhoto">{{ initials(p.name) }}</span>
             <b>{{ p.name }}</b>
             <small v-if="p.role">{{ p.role }}</small>
           </div>
         </div>
+        <button v-if="data.cast.length > CAST_FIRST" type="button" class="wt__castMore" @click="showAllCast = !showAllCast">
+          <v-icon :icon="showAllCast ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="18" />
+          {{ showAllCast ? L("Daha az göster", "Show less") : L(`Tüm oyuncular (${data.cast.length})`, `Full cast (${data.cast.length})`) }}
+        </button>
       </section>
 
       <!-- benzerleri -->
@@ -334,7 +408,24 @@ async function sendShare() {
 .wt__sec { display: grid; gap: 1rem; min-width: 0; }
 .wt__sec h2 { display: flex; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.2rem; font-weight: 800; }
 .wt__sec h2 .v-icon { color: #fbbf24; }
-.wt__video { position: relative; aspect-ratio: 16 / 9; max-width: 960px; border-radius: 1.2rem; overflow: hidden; background: #000; box-shadow: 0 24px 50px -24px #000; }
+.wt__media { display: grid; grid-template-columns: minmax(0, 1fr) minmax(16rem, 21rem); gap: 1.2rem; align-items: stretch; }
+.wt__card { display: grid; align-content: start; gap: 1rem; padding: 1.2rem 1.3rem; border-radius: 1.2rem; border: 1px solid rgb(148 163 184 / 0.16); background: linear-gradient(160deg, rgb(251 191 36 / 0.07), transparent 45%), rgb(var(--v-theme-surface)); }
+.wt__card h3 { margin: 0; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; opacity: 0.6; }
+.wt__card dl { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0.55rem 1rem; margin: 0; }
+.wt__card dt { font-size: 0.8rem; opacity: 0.6; }
+.wt__card dd { margin: 0; font-size: 0.88rem; font-weight: 700; }
+.wt__score { display: grid; gap: 0.45rem; padding-top: 0.9rem; border-top: 1px solid rgb(148 163 184 / 0.14); }
+.wt__scoreTop { display: flex; align-items: baseline; gap: 0.35rem; }
+.wt__scoreTop .v-icon { color: #fbbf24; align-self: center; }
+.wt__scoreTop b { font-size: 1.6rem; font-weight: 900; line-height: 1; }
+.wt__scoreTop small { font-size: 0.78rem; opacity: 0.6; }
+.wt__scoreBar { display: block; height: 6px; border-radius: 999px; background: rgb(148 163 184 / 0.18); overflow: hidden; }
+.wt__scoreBar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #f59e0b, #fbbf24, #fde68a); }
+.wt__cardProv { display: grid; gap: 0.45rem; }
+.wt__cardProv small { font-size: 0.75rem; opacity: 0.6; }
+.wt__cardProv div { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.wt__cardProv img { width: 36px; height: 36px; border-radius: 0.6rem; }
+.wt__video { position: relative; aspect-ratio: 16 / 9; max-width: none; border-radius: 1.2rem; overflow: hidden; background: #000; box-shadow: 0 24px 50px -24px #000; }
 .wt__video iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .wt__videoCover { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; }
 .wt__videoCover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.6); transition: filter 0.3s, transform 0.5s; }
@@ -347,8 +438,10 @@ async function sendShare() {
 .wt__crew span { display: grid; }
 .wt__crew b { font-size: 0.95rem; }
 .wt__crew small { font-size: 0.75rem; opacity: 0.6; }
-.wt__cast { display: flex; gap: 1rem; overflow-x: auto; padding-bottom: 0.5rem; scrollbar-width: thin; }
-.wt__person { flex: none; width: 104px; display: grid; justify-items: center; gap: 0.25rem; text-align: center; }
+.wt__cast { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 1.2rem 0.8rem; }
+.wt__castMore { justify-self: start; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.55rem 1rem; border-radius: 999px; font-weight: 800; font-size: 0.85rem; color: #fbbf24; border: 1px solid rgb(251 191 36 / 0.4); background: rgb(251 191 36 / 0.08); }
+.wt__castMore:hover { background: rgb(251 191 36 / 0.16); }
+.wt__person { min-width: 0; display: grid; justify-items: center; gap: 0.25rem; text-align: center; }
 .wt__person img, .wt__noPhoto { width: 92px; height: 92px; border-radius: 999px; object-fit: cover; box-shadow: 0 10px 24px -12px #000, 0 0 0 2px rgb(148 163 184 / 0.2); }
 .wt__noPhoto { display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; background: linear-gradient(135deg, #334155, #1e293b); color: #cbd5e1; }
 .wt__noPhoto--sm { width: 40px; height: 40px; font-size: 0.85rem; }
@@ -405,7 +498,11 @@ async function sendShare() {
 .sk__poster, .sk__lines i, .sk__cast { animation: wt-pulse 1.4s ease-in-out infinite; }
 @keyframes wt-pulse { 50% { opacity: 0.45; } }
 
+@media (max-width: 1100px) {
+  .wt__media { grid-template-columns: minmax(0, 1fr); }
+}
 @media (max-width: 760px) {
+  .wt__cast { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .wt__heroIn { grid-template-columns: minmax(0, 1fr); align-items: start; padding: 1.2rem; min-height: 0; }
   .wt__hero::before { background: linear-gradient(0deg, rgb(8 5 10 / 0.98) 35%, rgb(8 5 10 / 0.55) 75%, rgb(8 5 10 / 0.35)); }
   .wt__poster { width: 8.5rem; margin-top: 3rem; }
