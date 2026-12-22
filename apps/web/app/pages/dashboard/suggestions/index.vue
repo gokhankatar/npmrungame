@@ -9,6 +9,7 @@ import {
   serverTimestamp,
   updateDoc,
   setDoc,
+  deleteDoc,
   doc,
 } from "~/data/docs";
 import AppRatingCard from "~/components/panel/AppRatingCard.vue";
@@ -217,6 +218,31 @@ async function submitSuggestion() {
     errorMsg.value = e?.message || tt("Öneri gönderilemedi.");
   } finally {
     saving.value = false;
+  }
+}
+
+/** Silme yalnızca site sahibinde (api de aynı kuralı uygular); ilk tık onay ister */
+const canDelete = computed(() => isChannelOwner(_store.user?.uid));
+const confirmDelete = ref<string | null>(null);
+const deleteBusy = ref<string | null>(null);
+async function deleteSuggestion(row: SuggestionRow) {
+  if (!$db || !canDelete.value || deleteBusy.value) return;
+  if (confirmDelete.value !== row.id) {
+    confirmDelete.value = row.id;
+    return;
+  }
+  deleteBusy.value = row.id;
+  try {
+    await deleteDoc(doc($db, "dev_suggestions", row.id));
+    if (row.uid) {
+      await deleteDoc(doc($db, "registered_users", row.uid, "notifications", `sugg_${row.id}`)).catch(() => {});
+    }
+    items.value = items.value.filter((r) => r.id !== row.id);
+  } catch {
+    /* ignore */
+  } finally {
+    deleteBusy.value = null;
+    confirmDelete.value = null;
   }
 }
 
@@ -538,6 +564,19 @@ watch(
                   }}
                 </span>
                 <time>{{ formatWhen(row.createdAtMs) }}</time>
+                <button
+                  v-if="canDelete"
+                  type="button"
+                  class="sug__del"
+                  :class="{ 'sug__del--confirm': confirmDelete === row.id }"
+                  :disabled="deleteBusy === row.id"
+                  :title="tt('Öneriyi sil')"
+                  @click="deleteSuggestion(row)"
+                  @blur="confirmDelete === row.id && (confirmDelete = null)"
+                >
+                  <v-icon icon="mdi-trash-can-outline" size="15" />
+                  <span v-if="confirmDelete === row.id">{{ tt("Silinsin mi?") }}</span>
+                </button>
               </div>
             </div>
             <p class="sug__text">{{ row.text }}</p>
@@ -1033,6 +1072,30 @@ watch(
 
 .sug__mark {
   margin-top: 0.85rem;
+}
+
+.sug__del {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 1.9rem;
+  padding: 0.2rem 0.5rem;
+  border-radius: 0.6rem;
+  border: 1px solid transparent;
+  background: transparent;
+  color: color-mix(in srgb, currentColor 55%, transparent);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 750;
+  cursor: pointer;
+  transition: color 0.15s, background 0.15s, border-color 0.15s;
+}
+
+.sug__del:hover,
+.sug__del--confirm {
+  color: #f87171;
+  border-color: rgb(248 113 113 / 0.4);
+  background: rgb(248 113 113 / 0.1);
 }
 
 .sug__replied {

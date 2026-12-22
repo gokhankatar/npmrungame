@@ -27,6 +27,8 @@ type Card = {
   icon: string;
   title: string;
   desc: string;
+  /** En çok girilen ilk iki servis: geniş kart */
+  featured?: boolean;
   /** Kart rengi (arka plan ışığı + ikon) */
   tone: string;
   /** Sayı satırı; null → bu kartta sayı yok */
@@ -139,8 +141,33 @@ const cards = computed<Card[]>(() => {
     title: tx(i.titleKey),
     ...(META[i.to!] ?? { desc: "", tone: "#69f0ae", stat: null }),
   }));
-  return list;
+  // En çok girilen iki servis başa, geniş (col-6); kalanlar sıradaki yerinde
+  const hits = visits.value;
+  const top = list
+    .filter((c) => (hits[c.to] || 0) > 0)
+    .sort((a, b) => (hits[b.to] || 0) - (hits[a.to] || 0))
+    .slice(0, 2);
+  return [...top.map((c) => ({ ...c, featured: true })), ...list.filter((c) => !top.includes(c))];
 });
+
+/** Servis ziyaretleri bu tarayıcıda sayılır (kişisel sıralama, sunucuya gitmez) */
+const VISITS_KEY = "npmrungame:svc-visits:v1";
+const visits = ref<Record<string, number>>({});
+onMounted(() => {
+  try {
+    visits.value = JSON.parse(localStorage.getItem(VISITS_KEY) || "{}") || {};
+  } catch {
+    visits.value = {};
+  }
+});
+function countVisit(to: string) {
+  try {
+    const next = { ...visits.value, [to]: (visits.value[to] || 0) + 1 };
+    localStorage.setItem(VISITS_KEY, JSON.stringify(next));
+  } catch {
+    /* gizli sekme vb. */
+  }
+}
 
 async function load() {
   loading.value = true;
@@ -179,8 +206,14 @@ watch(
         :key="c.key"
         :to="c.to"
         class="svc__card"
+        :class="{ 'svc__card--wide': c.featured }"
         :style="{ '--tone': c.tone, '--i': i }"
+        @click="countVisit(c.to)"
       >
+        <span v-if="c.featured" class="svc__fav">
+          <v-icon icon="mdi-star-shooting-outline" size="13" />
+          {{ tt("Sık kullandığın") }}
+        </span>
         <v-icon :icon="c.icon" class="svc__ghost" size="120" aria-hidden="true" />
         <span class="svc__icon"><v-icon :icon="c.icon" size="22" /></span>
         <span class="svc__title">{{ c.title }}</span>
@@ -218,6 +251,30 @@ watch(
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
   gap: 1rem;
+}
+@media (min-width: 1100px) {
+  .svc__grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .svc__card--wide {
+    grid-column: span 2;
+  }
+}
+.svc__fav {
+  position: absolute;
+  top: 1.2rem;
+  right: 3rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--tone) 40%, transparent);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+  color: var(--tone);
+  font-size: 0.7rem;
+  font-weight: 750;
+  z-index: 1;
 }
 .svc__card {
   position: relative;

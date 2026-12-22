@@ -114,6 +114,8 @@ export function canWrite(who: Who, w: Write): boolean {
       return !before && !!after && onlyKeys(after, ["name", "email", "message", "createdAt", "updatedAt"]) && typeof after["message"] === "string" && after["message"].length <= 5000 && str(after, "name").length <= 200 && str(after, "email").length <= 320;
     case "support_tickets":
     case "dev_suggestions":
+      // Öneriyi silmek yalnızca site sahibinin işi
+      if (coll === "dev_suggestions" && before && !after) return owner;
       return before ? can(who, coll === "support_tickets" ? "support.write" : "suggestions.write") : !!uid && !!after && after["uid"] === uid;
     default:
       return false;

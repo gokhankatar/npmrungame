@@ -1,5 +1,14 @@
 <template>
   <div class="panel-radar">
+    <!-- Alev: gürültüyle dalgalanan kenar (yalnızca 15 gün ve altı kartlarda kullanılır) -->
+    <svg class="panel-radar__defs" aria-hidden="true" focusable="false">
+      <filter id="radar-fire" x="-4%" y="-8%" width="108%" height="116%">
+        <feTurbulence type="fractalNoise" baseFrequency="0.018 0.07" numOctaves="3" seed="7" result="noise">
+          <animate attributeName="baseFrequency" dur="2.6s" values="0.018 0.07;0.022 0.095;0.016 0.08;0.018 0.07" repeatCount="indefinite" />
+        </feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="noise" scale="16" xChannelSelector="R" yChannelSelector="G" />
+      </filter>
+    </svg>
     <div v-if="loading" class="panel-radar__skeletons">
       <div v-for="i in skeletonCount" :key="i" class="panel-radar__skel" />
     </div>
@@ -13,17 +22,44 @@
         'panel-radar__card--selected':
           bulkDeleteMode && isItemSelected(item),
         'panel-radar__card--selectable': bulkDeleteMode,
+        [`panel-radar__card--${tone}`]: !!tone,
+        'panel-radar__card--fire': tone === 'upcoming' && heat(item, index).level >= 1,
+        'panel-radar__card--fire-hot': tone === 'upcoming' && heat(item, index).level >= 2,
+        'panel-radar__card--fire-blaze': tone === 'upcoming' && heat(item, index).level >= 3,
       }"
-      :style="{ animationDelay: `${index * 0.05}s` }"
+      :style="{ animationDelay: `${index * 0.05}s`, ...(tone === 'upcoming' ? { '--radar-tone': heat(item, index).color } : {}) }"
       @click="onCardClick(item)"
     >
-      <div class="panel-radar__media">
+      <div
+        v-if="tone === 'upcoming' && heat(item, index).level >= 1"
+        class="panel-radar__flame"
+        aria-hidden="true"
+      >
+        <span
+          v-for="(e, ei) in EMBERS.slice(0, EMBER_COUNT[heat(item, index).level])"
+          :key="ei"
+          class="panel-radar__ember"
+          :style="{ '--x': e.x, '--s': e.s, '--d': e.d, '--w': e.w, animationDelay: e.delay }"
+        />
+      </div>
+      <div
+        class="panel-radar__media"
+        :class="{ 'panel-radar__media--poster': posterKeys[itemKey(item)] }"
+      >
+        <img
+          v-if="posterKeys[itemKey(item)]"
+          :src="coverSrc(item)"
+          alt=""
+          aria-hidden="true"
+          class="panel-radar__img-bg"
+        />
         <img
           :key="`${itemKey(item)}-${coverFailIndex[itemKey(item)] || 0}`"
           :src="coverSrc(item)"
           :alt="item.name"
           class="panel-radar__img"
           loading="lazy"
+          @load="onCoverLoad(item, $event)"
           @error="onCoverError(item)"
         />
         <div class="panel-radar__media-fade" aria-hidden="true" />
@@ -42,17 +78,18 @@
             size="22"
           />
         </div>
-        <button
-          v-if="onDeleteClick && !bulkDeleteMode"
-          type="button"
-          class="panel-radar__remove"
-          :title="tt('Kaldır')"
-          :aria-label="tt('Kaldır')"
-          @click.stop="onDeleteClick(item)"
-        >
-          <v-icon icon="mdi-trash-can-outline" size="18" />
-        </button>
       </div>
+
+      <button
+        v-if="onDeleteClick && !bulkDeleteMode"
+        type="button"
+        class="panel-radar__remove"
+        :title="tt('Kaldır')"
+        :aria-label="tt('Kaldır')"
+        @click.stop="onDeleteClick(item)"
+      >
+        <v-icon icon="mdi-trash-can-outline" size="18" />
+      </button>
 
       <div class="panel-radar__body">
         <div class="panel-radar__top">
@@ -230,6 +267,10 @@ const props = withDefaults(
     bulkDeleteMode?: boolean;
     isSelected?: (item: any) => boolean;
     onToggleSelect?: (item: any) => void;
+    /** Bölüm rengi: kartın sol kenarında içten çizgi */
+    tone?: "upcoming" | "released" | "tba";
+    /** Demo: ilk kartı bu kadar gün kalmış gibi göster (yalnızca görünüm) */
+    demoDays?: number | null;
   }>(),
   {
     loading: false,
@@ -240,6 +281,22 @@ const props = withDefaults(
 
 const coverFailIndex = ref<Record<string, number>>({});
 
+/** Kartın içine süzülen kıvılcımlar (sabit dizilim, her kartta aynı ritim olmasın diye gecikmeler farklı) */
+const EMBERS = [
+  { x: "8%", s: "9px", d: "3.4s", w: "14px", delay: "0s" },
+  { x: "31%", s: "7px", d: "4.2s", w: "-10px", delay: "1.6s" },
+  { x: "55%", s: "11px", d: "3.8s", w: "12px", delay: "0.7s" },
+  { x: "78%", s: "8px", d: "4.6s", w: "-16px", delay: "2.4s" },
+  { x: "19%", s: "6px", d: "3.1s", w: "8px", delay: "2.9s" },
+  { x: "66%", s: "10px", d: "3.3s", w: "-8px", delay: "1.1s" },
+  { x: "43%", s: "7px", d: "2.8s", w: "18px", delay: "0.3s" },
+  { x: "90%", s: "6px", d: "3.6s", w: "-12px", delay: "1.9s" },
+  { x: "3%", s: "8px", d: "2.6s", w: "10px", delay: "1.3s" },
+  { x: "49%", s: "6px", d: "2.4s", w: "-14px", delay: "2.1s" },
+];
+/** Kademe → köz sayısı: 15 gün 4, 7 gün 7, son gün 10 */
+const EMBER_COUNT = [0, 4, 7, 10];
+
 function itemKey(item: any) {
   return String(item?.firestoreId || item?.id || item?.steamAppId || item?.name || "");
 }
@@ -249,6 +306,20 @@ function coverSrc(item: any) {
   if (!list.length) return "";
   const idx = coverFailIndex.value[itemKey(item)] || 0;
   return list[Math.min(idx, list.length - 1)] || "";
+}
+
+/** Kare/dikey kapaklar (ör. PS Store 1:1) geniş karta kesilince kötü duruyor: tamamını göster, arkayı bulanık doldur */
+const posterKeys = ref<Record<string, boolean>>({});
+function onCoverLoad(item: any, e: Event) {
+  const img = e.target as HTMLImageElement;
+  if (!img?.naturalWidth || !img.naturalHeight) return;
+  // yalnızca kareye yakın kapaklar; dikey posterler cover ile zaten iyi duruyor
+  const ratio = img.naturalWidth / img.naturalHeight;
+  const poster = ratio > 0.85 && ratio < 1.3;
+  const key = itemKey(item);
+  if (!!posterKeys.value[key] !== poster) {
+    posterKeys.value = { ...posterKeys.value, [key]: poster };
+  }
 }
 
 function onCoverError(item: any) {
@@ -295,6 +366,29 @@ const livePartsFor = (item: any) => {
 const countdownHeadline = (item: any) => {
   const iso = releaseIso(item);
   return iso ? getCountdownHeadline(iso) : null;
+};
+
+/**
+ * Yaklaşan oyunun rengi: 90+ gün turuncu, gün azaldıkça kırmızıya kayar.
+ * Alev kademeleri: 15 gün ve altı yanar, 7 gün ve altı harlanır, son gün (bugün/yarın) parlar.
+ */
+const heat = (item: any, index = -1) => {
+  let days: number | null = null;
+  if (props.demoDays != null && index === 0) days = props.demoDays;
+  else {
+    const iso = releaseIso(item);
+    if (iso) {
+      const today = new Date();
+      today.setHours(0, 0, 0, 0);
+      const release = new Date(iso);
+      release.setHours(0, 0, 0, 0);
+      days = Math.max(0, Math.round((release.getTime() - today.getTime()) / 86400000));
+    }
+  }
+  if (days == null) return { color: "", level: 0 };
+  const hue = Math.round(Math.min(days, 90) / 90 * 38); // 38 turuncu → 0 kırmızı
+  const level = days <= 1 ? 3 : days <= 7 ? 2 : days <= 15 ? 1 : 0;
+  return { color: `hsl(${hue} 95% 56%)`, level };
 };
 
 const countdownTone = (item: any): "soon" | "mid" | "far" | "past" => {
@@ -445,12 +539,17 @@ const platformIcons = (item: any) =>
 }
 
 @media (min-width: 720px) {
+  /* Görsel 16:9'a yakın dursun diye geniş sütun: kart boyu ~12.5rem → görsel ~22rem */
   .panel-radar__card {
-    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr);
+    grid-template-columns: clamp(16rem, 24vw, 23rem) minmax(0, 1fr);
   }
 
   .panel-radar__card:has(.panel-radar__eta) {
-    grid-template-columns: minmax(14rem, 18rem) minmax(0, 1fr) minmax(7.5rem, 10rem);
+    grid-template-columns: clamp(16rem, 24vw, 23rem) minmax(0, 1fr) minmax(7.5rem, 10rem);
+  }
+
+  .panel-radar__media {
+    min-height: 12.5rem;
   }
 }
 
@@ -459,6 +558,195 @@ const platformIcons = (item: any) =>
   box-shadow:
     0 14px 36px rgb(0 0 0 / calc(0.28 * var(--sh))),
     0 0 0 1px color-mix(in srgb, rgb(105 240 174 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
+}
+
+/* Bölüm rengi: kartın sol kenarında içten 4px çizgi */
+.panel-radar__card--upcoming,
+.panel-radar__card--released,
+.panel-radar__card--tba {
+  position: relative;
+}
+.panel-radar__card--upcoming::before,
+.panel-radar__card--released::before,
+.panel-radar__card--tba::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  z-index: 5;
+  background: var(--radar-tone);
+  pointer-events: none;
+}
+.panel-radar__card--released { --radar-tone: #4ade80; }
+.panel-radar__card--tba { --radar-tone: #94a3b8; }
+:global(.panel-shell[data-theme="light"] .panel-radar__card--released) { --radar-tone: #16a34a; }
+:global(.panel-shell[data-theme="light"] .panel-radar__card--tba) { --radar-tone: #64748b; }
+
+/* 15 gün ve altı: sol kenarda yukarı doğru akan alev + sıcak parıltı */
+.panel-radar__card--fire::before {
+  width: 5px;
+  background: linear-gradient(0deg, #ff1f1f 0%, #ff5a1f 22%, #ffb020 40%, #ff3d1f 60%, #ff1f1f 80%, #ffb020 100%);
+  background-size: 100% 220%;
+  animation: radarFlame 1.6s linear infinite;
+  box-shadow: 0 0 14px 2px rgb(255 80 30 / 0.65);
+}
+.panel-radar__card--fire::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 38px;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(90deg, rgb(255 70 20 / 0.35), transparent);
+  filter: blur(2px);
+  animation: radarFlicker 1.1s ease-in-out infinite alternate;
+}
+/* 7 gün ve altı: alev kalınlaşır, hızlanır, kıvılcım saçar */
+.panel-radar__card--fire-hot::before {
+  width: 7px;
+  animation-duration: 0.9s;
+  box-shadow: 0 0 22px 4px rgb(255 70 20 / 0.8);
+}
+.panel-radar__card--fire-hot::after {
+  width: 56px;
+  animation-duration: 0.7s;
+}
+
+/* Kartın çevresinde dönen alev halkası + içine düşen kıvılcımlar */
+@property --flame-a {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+.panel-radar__flame {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border-radius: inherit;
+  pointer-events: none;
+  container-type: size;
+  filter: url(#radar-fire) drop-shadow(0 0 4px rgb(255 110 30 / 0.95)) drop-shadow(0 0 14px rgb(255 60 20 / 0.5));
+}
+.panel-radar__defs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+.panel-radar__flame::before,
+.panel-radar__flame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 5px;
+  background: conic-gradient(
+    from var(--flame-a),
+    #ff3d1f 0deg,
+    #ffb020 40deg,
+    #ff5a1f 80deg,
+    rgb(255 50 20 / 0.55) 130deg,
+    #ff7a1f 180deg,
+    #ffd36b 220deg,
+    #ff4d1f 270deg,
+    rgb(255 60 20 / 0.6) 320deg,
+    #ff3d1f 360deg
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: radarFlameSpin 4.2s linear infinite;
+}
+/* içe doğru yalayan alev dilleri: kenardan içeri sönen ışık, filtre onu dalgalı dillere çevirir */
+.panel-radar__flame::after {
+  padding: 0;
+  background: none;
+  -webkit-mask: none;
+  mask: none;
+  box-shadow:
+    inset 0 0 10px 3px rgb(255 120 30 / 0.75),
+    inset 0 0 26px 8px rgb(255 60 20 / 0.35);
+  animation: radarLick 1.3s ease-in-out infinite alternate;
+}
+.panel-radar__card--fire-hot .panel-radar__flame::before { padding: 7px; animation-duration: 2.6s; }
+.panel-radar__card--fire-hot .panel-radar__flame::after {
+  box-shadow:
+    inset 0 0 14px 5px rgb(255 130 30 / 0.85),
+    inset 0 0 40px 12px rgb(255 60 20 / 0.4);
+  animation-duration: 0.9s;
+}
+.panel-radar__card--fire-blaze .panel-radar__flame::before { padding: 9px; animation-duration: 1.6s; }
+.panel-radar__card--fire-blaze .panel-radar__flame::after { animation-duration: 0.55s; }
+
+.panel-radar__ember {
+  position: absolute;
+  top: -14px;
+  left: var(--x);
+  width: var(--s);
+  height: calc(var(--s) * 1.35);
+  background: radial-gradient(ellipse at 50% 60%, #fff6c8 0%, #ffc24a 30%, #ff6a1f 62%, #c81e0a 100%);
+  clip-path: polygon(50% 0, 68% 28%, 100% 42%, 78% 66%, 62% 100%, 36% 82%, 0 64%, 22% 36%);
+  opacity: 0;
+  animation:
+    radarEmber var(--d) ease-in infinite,
+    radarEmberFlicker 0.35s steps(2) infinite alternate;
+}
+.panel-radar__ember:nth-child(3n + 2) {
+  clip-path: polygon(40% 0, 66% 18%, 92% 12%, 84% 52%, 100% 86%, 56% 100%, 18% 82%, 0 42%);
+}
+.panel-radar__ember:nth-child(3n) {
+  clip-path: polygon(56% 0, 82% 38%, 100% 72%, 62% 100%, 22% 90%, 0 56%, 30% 24%);
+}
+@keyframes radarFlameSpin {
+  to { --flame-a: 360deg; }
+}
+@keyframes radarEmber {
+  0% { opacity: 0; transform: translate(0, 0) rotate(0deg) scale(1); }
+  10% { opacity: 1; }
+  45% { transform: translate(var(--w), 45cqh) rotate(160deg) scale(0.9); }
+  70% { opacity: 0.85; }
+  100% { opacity: 0; transform: translate(calc(var(--w) * -0.6), 105cqh) rotate(320deg) scale(0.35); }
+}
+@keyframes radarEmberFlicker {
+  from { filter: brightness(1); }
+  to { filter: brightness(1.45); }
+}
+@keyframes radarLick {
+  from { opacity: 0.7; }
+  to { opacity: 1; }
+}
+/* Son gün: kartın tamamı nabız gibi kızarır */
+.panel-radar__card--fire-blaze {
+  /* giriş animasyonu korunmalı: yoksa kart opacity 0'da kalır */
+  animation:
+    panelRadarIn 0.4s ease forwards,
+    radarBlaze 1.2s ease-in-out 0.4s infinite;
+}
+.panel-radar__card--fire-blaze::before {
+  width: 9px;
+  animation-duration: 0.55s;
+  box-shadow: 0 0 34px 8px rgb(255 50 20 / 0.9);
+}
+@keyframes radarBlaze {
+  0%, 100% { box-shadow: inset 0 0 0 1px rgb(255 60 30 / 0.35), 0 0 0 0 rgb(255 60 30 / 0); }
+  50% { box-shadow: inset 0 0 0 1px rgb(255 80 30 / 0.85), 0 0 26px 2px rgb(255 60 30 / 0.35); }
+}
+@keyframes radarFlame {
+  from { background-position: 0 0%; }
+  to { background-position: 0 -220%; }
+}
+@keyframes radarFlicker {
+  0% { opacity: 0.45; transform: scaleX(0.85); transform-origin: left; }
+  50% { opacity: 0.9; }
+  100% { opacity: 0.6; transform: scaleX(1.1); transform-origin: left; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .panel-radar__card--fire::before,
+  .panel-radar__card--fire::after,
+  .panel-radar__flame::before,
+  .panel-radar__flame::after { animation: none; }
+  .panel-radar__ember { display: none; }
+  .panel-radar__card--fire-blaze { animation: panelRadarIn 0.4s ease forwards; }
 }
 
 .panel-radar__card--selectable {
@@ -505,12 +793,27 @@ const platformIcons = (item: any) =>
   object-position: center center;
 }
 
+.panel-radar__img-bg {
+  position: absolute;
+  inset: -12%;
+  width: 124%;
+  height: 124%;
+  object-fit: cover;
+  filter: blur(18px) saturate(1.3) brightness(0.7);
+  pointer-events: none;
+}
+
+.panel-radar__media--poster .panel-radar__img {
+  object-fit: contain;
+  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 0.55));
+}
+
 .panel-radar__media-fade {
   position: absolute;
   inset: 0;
   background: linear-gradient(
     90deg,
-    transparent 35%,
+    transparent 70%,
     var(--panel-card, #0c1220) 100%
   );
   pointer-events: none;
@@ -660,8 +963,8 @@ const platformIcons = (item: any) =>
 .panel-radar__remove {
   position: absolute;
   top: 0.55rem;
-  left: 0.55rem;
-  z-index: 3;
+  right: 0.55rem;
+  z-index: 8;
   display: inline-flex;
   align-items: center;
   justify-content: center;

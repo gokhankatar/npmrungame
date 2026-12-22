@@ -220,6 +220,11 @@ test("rol yetkileri: varsayılanlar, okuma/yazma ayrımı ve kapatılan yetki ap
   assert.ok(!ok(mgr, "banned_users/x", null, {}) && !sees(mgr, "banned_users", "list"));
   // Okur ama işaretleyemez
   assert.ok(sees(mgr, "dev_suggestions", "list") && !ok(mgr, "dev_suggestions/1", { uid: "ali", status: "new" }, { uid: "ali", status: "read" }));
+  // Öneriyi yalnızca owner siler; yazma yetkili rol bile silemez
+  const writer: Who = { uid: "yon", owner: false, caps: new Set(["suggestions.read", "suggestions.write"]) };
+  assert.ok(ok(writer, "dev_suggestions/1", { uid: "ali", status: "new" }, { uid: "ali", status: "read" }));
+  assert.ok(!ok(writer, "dev_suggestions/1", { uid: "ali" }, null) && !ok(ali, "dev_suggestions/1", { uid: "ali" }, null));
+  assert.ok(ok(owner, "dev_suggestions/1", { uid: "ali" }, null));
   assert.ok(sees(mgr, "support_tickets", "list") && ok(mgr, "support_tickets/1", { uid: "ali" }, null));
   const reader: Who = { uid: "yon", owner: false, caps: new Set(["members.read"]) };
   assert.ok(sees(reader, "registered_users/ali/notifications", "list") && !ok(reader, "registered_users/ali/notifications/n1", { fromUid: "x" }, null));

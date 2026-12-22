@@ -107,8 +107,10 @@
             :key="game.id"
             type="button"
             class="admin-add-game-dialog__item"
-            :class="{ 'admin-add-game-dialog__item--selected': isSelected(game) }"
-            @click="emit('toggle-select', game)"
+            :class="{ 'admin-add-game-dialog__item--selected': isSelected(game), 'admin-add-game-dialog__item--owned': isOwned(game) }"
+            :disabled="isOwned(game)"
+            :title="isOwned(game) ? tt('Bu oyun zaten listende') : undefined"
+            @click="!isOwned(game) && emit('toggle-select', game)"
           >
             <v-avatar :size="smallScreen ? 40 : 52" rounded="lg" class="admin-add-game-dialog__avatar">
               <v-img :src="resolveGameCardImage(game)" :alt="game.name" cover />
@@ -136,7 +138,11 @@
                 <span v-else class="admin-add-game-dialog__item-na">Metacritic yok</span>
               </div>
             </div>
+            <span v-if="isOwned(game)" class="admin-add-game-dialog__owned">
+              <v-icon icon="mdi-check" size="14" /> {{ tt("Listende") }}
+            </span>
             <v-icon
+              v-else
               :icon="isSelected(game) ? 'mdi-check-circle' : 'mdi-plus-circle-outline'"
               size="22"
               class="admin-add-game-dialog__item-action"
@@ -190,6 +196,7 @@
 </template>
 
 <script lang="ts" setup>
+import { listHasGame } from "~/utils/games/sameGame";
 import {
   formatGameReleaseYear,
   resolveGameCardImage,
@@ -210,6 +217,8 @@ const props = withDefaults(
     subtitle?: string;
     submitText: string;
     theme?: "green" | "cyan" | "red" | "lime" | "default";
+    /** Listede zaten olan oyunlar: arama sonucunda "Listende" yazar, seçilemez */
+    existing?: any[];
   }>(),
   {
     loading: false,
@@ -238,6 +247,8 @@ const isExtraLargeScreen = computed(() => display.lgAndUp.value);
 const isSelected = (game: any) =>
   props.selected.some((item: any) => item.id === game.id);
 
+const isOwned = (game: any) => !!props.existing?.length && listHasGame(props.existing, game);
+
 const close = () => emit("update:modelValue", false);
 
 const onDialogUpdate = (value: boolean) => {
@@ -255,4 +266,6 @@ const onSearchInput = (value: string) => {
 
 <style scoped>
 @import "~/assets/css/admin_add_game_dialog.css";
+.admin-add-game-dialog__item--owned { opacity: 0.55; cursor: default; }
+.admin-add-game-dialog__owned { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; padding: 0.15rem 0.55rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; color: #4ade80; background: rgb(74 222 128 / 0.12); white-space: nowrap; }
 </style>
