@@ -19,6 +19,10 @@ RUN --mount=type=secret,id=app_env \
     NUXT_PUBLIC_SENTRY_DSN="$(node -e 'try{process.loadEnvFile("/run/secrets/app_env")}catch{};process.stdout.write(process.env.NUXT_PUBLIC_SENTRY_DSN||"")')" \
     npx nuxt build \
     && find .output/public -name "*.map" -delete   # kaynak haritaları herkese açık kalmasın
+# Nitro, sharp'ın platforma özel ikili paketlerini (@img/*) çıktıya almıyor; yoksa Piksel Avı 500 verir.
+# Paket yoksa cp hata verir ve derleme durur (sessizce bozuk imaj çıkmasın).
+RUN mkdir -p .output/server/node_modules/@img \
+    && cp -r /repo/node_modules/@img/sharp-linux-x64 /repo/node_modules/@img/sharp-libvips-linux-x64 .output/server/node_modules/@img/
 
 FROM node:24-bookworm-slim
 WORKDIR /app

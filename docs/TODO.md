@@ -4,6 +4,25 @@
 
 Plan ve ilerleme: [`docs/altyapi-tasima-plani.md`](./altyapi-tasima-plani.md)
 
+## 0b. Canlıya yükleme hızlandırma (yakın zamanda)
+
+Sorun (23 Aralık 2026): her yüklemede `docker save` ile web + api + migrate imajının **tamamı** gidiyor (~2,3 GB ham; 9.3.0'da bir saatten uzun sürdü). Oysa sürümde değişen çoğu zaman yalnızca web'in derlenmiş kod katmanı (~74 MB); api ve migrate değişmemiş olabiliyor. `docker save`, sunucuda zaten olan katmanları atlamıyor.
+
+- [ ] **Hemen uygulanabilir:** yalnızca değişen imajı gönder (ör. sadece `apps/web` değiştiyse sadece `npmrungame-web`). Hangi imajın değiştiği `git diff --stat` ile belli.
+- [ ] **Kalıcı çözüm:** sunucuda yalnızca `127.0.0.1`'e açık özel Docker registry (`registry:2`); yerelden SSH tüneliyle (`ssh -L 5000:127.0.0.1:5000`) `docker push`. Sunucu yalnızca eksik katmanları alır, yükleme dakikalara iner. Dışarıya port açılmayacak.
+- [ ] Sunucuda `compose.prod.yml` imaj adları `127.0.0.1:5000/npmrungame-*` olacak; geri dönüş için önceki sürüm etiketi (`:onceki` ya da sürüm numarası) registry'de tutulacak.
+- [ ] Eski registry katmanları için temizlik (garbage collect) ve disk kotası.
+- [ ] CLAUDE.md'deki "Canlıya yükleme" tarifini yeni akışa göre güncelle.
+- Alternatif (tercih edilmedi): imajı sunucuda build etmek. Canlı çalışırken sunucunun CPU/RAM'ini yer.
+
+## 0c. Bilgisayarı telefondan izleme / yönetme (fikir, ayrı yazılım)
+
+Gökhan dışarıdayken PC'nin durumunu (CPU/GPU sıcaklığı, RAM, disk) mesajla görsün; kapat / yeniden başlat / uyku komutu versin.
+
+- [ ] Karar: Telegram botu (ücretsiz, kolay; önerilen) mi, WhatsApp Cloud API mi (işletme hesabı + ayrı numara, şablon onayı, ücretli mesaj)
+- [ ] PC'de küçük ajan (ya da masaüstü uygulamasına modül); sıcaklıklar LibreHardwareMonitor ile
+- [ ] Güvenlik: yalnızca Gökhan'ın hesabı/numarası; sabit komut listesi, rastgele komut yok; kapatmadan önce onay
+
 ## 1. Türkçe altyazı uygulaması (taşımadan sonra — Windows makinede)
 
 Oyunun İngilizce altyazısını ekrandan okuyup oyunun üstünde Türkçe gösteren masaüstü modülü (Connector içinde). Mimari: [`docs/turkce-altyazi-mimari.md`](./turkce-altyazi-mimari.md)
