@@ -24,7 +24,7 @@ export default defineEventHandler(async (event) => {
     owner ? safe(apiFetch<Array<{ pending?: number; hidden?: boolean }>>("/admin/quiz/games", { event })) : skip,
     has("page.desktop") ? safe(apiFetch<unknown[]>("/internal/auth/desktop-users")) : skip,
     owner ? safe(loadEndless().then(() => activeEndless().length)) : skip,
-    owner ? safe(Promise.all(["igdb_ttb", "igdb_name_map", "igdb_steam_map"].map((c) => docCount(c))).then((n) => n.reduce((a, b) => a + b, 0))) : skip,
+    owner ? safe(Promise.all(["igdb_ttb", "igdb_name_map", "igdb_steam_map", "tmdb_media"].map((c) => docCount(c))).then((n) => n.reduce((a, b) => a + b, 0))) : skip,
   ]);
 
   return {

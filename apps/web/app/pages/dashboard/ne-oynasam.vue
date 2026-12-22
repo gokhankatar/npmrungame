@@ -1,6 +1,5 @@
 <script setup lang="ts">
 /** Ne oynasam: aklındaki oyunu ara, profiline göre analiz et. Haklar sunucuda sayılır. */
-import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlayFitIntro from "~/components/play-fit/PlayFitIntro.vue";
 import PlayFitResult from "~/components/play-fit/PlayFitResult.vue";
 import PanelSkeleton from "~/components/panel/PanelSkeleton.vue";
@@ -351,19 +350,8 @@ onMounted(async () => {
 
 <template>
   <div class="no">
-    <header class="no__top">
-      <div class="no__intro">
-        <PanelPageTitle :text="L('Ne oynasam', 'What to play')" />
-        <p>
-          {{
-            L(
-              "Merak ettiğin bir oyun mu var, yoksa biz mi önerelim? Oynama sürelerine ve başarımlarına bakıp ne kadar keyif alacağını, kaç saatte bitireceğini ve neyle oynaman gerektiğini söyleyelim.",
-              "Got a game in mind, or want a suggestion? We'll use your playtime and achievements to tell you how much you'd enjoy it, how long it would take and what to play it with."
-            )
-          }}
-        </p>
-      </div>
-      <div v-if="me && me.allowance" class="no__left">
+    <header v-if="me && me.allowance" class="no__top">
+      <div class="no__left">
         <strong>{{ me.left }}</strong>
         <span>{{ L(`jetonun kaldı (${FIT_RENEW_DAYS} günde ${me.allowance})`, `${me.left === 1 ? "token" : "tokens"} left (${me.allowance} every ${FIT_RENEW_DAYS} days)`) }}</span>
         <i aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" /></i>
@@ -581,8 +569,7 @@ onMounted(async () => {
 .no { display: grid; gap: 1.25rem; max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px)); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
 .no h2, .no p, .no ul { margin: 0; padding: 0; }
 .no ul { list-style: none; }
-.no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 1rem 2rem; }
-.no__intro p { max-width: 62ch; margin-top: 0.5rem; color: var(--panel-muted, #94a3b8); line-height: 1.55; }
+.no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 1rem 2rem; }
 .no__left { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.1rem 0.7rem; }
 .no__left strong { font-size: 2.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .no__left span { max-width: 32ch; color: var(--panel-muted, #94a3b8); font-size: 0.86rem; line-height: 1.3; }

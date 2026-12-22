@@ -22,6 +22,21 @@ const L = (tr: string, e: string) => (en.value ? e : tr);
 const h = (x: number | null | undefined) => hoursText(x, en.value);
 
 const tone = computed(() => fitTone(props.r.score));
+
+/* Oyun hakkında: IGDB özeti, Türkçede bir kez çevrilip saklanan hâli */
+const about = ref<{ summary: string; story: string; lang: string } | null>(null);
+const aboutOpen = ref(false);
+watch(
+  () => [props.r.game.id, en.value] as const,
+  async ([id, isEn]) => {
+    about.value = null;
+    aboutOpen.value = false;
+    if (props.compact || !id) return;
+    const r = await $fetch<{ summary: string; story: string; lang: string }>("/api/games/text", { query: { id, lang: isEn ? "en" : "tr" } }).catch(() => null);
+    if (r && props.r.game.id === id && (r.summary || r.story)) about.value = r;
+  },
+  { immediate: true }
+);
 const scoreText = computed(() => props.r.score.toLocaleString(en.value ? "en-US" : "tr-TR", { minimumFractionDigits: 1 }));
 const RING = 2 * Math.PI * 52;
 
@@ -130,6 +145,22 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
       <v-icon icon="mdi-alert-circle-outline" size="18" />
       {{ L("Şu platformlar okunamadığı için hesaba katılmadı: ", "Not included because they couldn't be read: ") }}{{ r.missing.map((m) => PLAT[m] || m).join(", ") }}
     </p>
+
+    <section v-if="about" class="pf__sec pf__about">
+      <h3>{{ L("Oyun hakkında", "About the game") }}</h3>
+      <p :class="{ clamp: !aboutOpen }">{{ about.summary || about.story }}</p>
+      <template v-if="aboutOpen && about.summary && about.story">
+        <h4>{{ L("Hikâye", "Story") }}</h4>
+        <p>{{ about.story }}</p>
+      </template>
+      <div class="pf__aboutFoot">
+        <button v-if="(about.summary || about.story).length > 260 || (about.summary && about.story)" type="button" @click="aboutOpen = !aboutOpen">
+          {{ aboutOpen ? L("Daha az", "Show less") : L("Devamını oku", "Read more") }}
+          <v-icon :icon="aboutOpen ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="16" />
+        </button>
+        <small v-if="!en && about.lang === 'tr'"><v-icon icon="mdi-translate" size="13" /> {{ L("Otomatik çevrildi", "Auto-translated") }}</small>
+      </div>
+    </section>
 
     <section class="pf__sec">
       <h3>{{ done ? L("Kaç saatte bitirdin?", "How long did it take you?") : L("Kaç saatte bitirirsin?", "How long will it take you?") }}</h3>
@@ -325,6 +356,12 @@ html:not(.dark) .pf:not([data-tone="good"]):not([data-tone="ok"]):not([data-tone
 
 .pf__warn { display: flex; gap: 0.5rem; align-items: center; margin: 0 1.6rem 0.4rem !important; padding: 0.6rem 0.8rem !important; border-radius: 0.7rem; background: rgb(251 191 36 / 0.12); color: color-mix(in oklab, #fde68a var(--ck), #715f09); font-size: 0.86rem; }
 .pf__sec { padding: 1.4rem 1.6rem; border-top: 1px solid rgb(var(--ink) / 0.07); }
+.pf__about p { margin: 0; line-height: 1.65; font-size: 0.95rem; color: color-mix(in oklab, #cbd5e1 var(--tk), #1e293b); white-space: pre-line; }
+.pf__about p.clamp { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.pf__about h4 { margin: 0.9rem 0 0.35rem; font-size: 0.9rem; font-weight: 800; }
+.pf__aboutFoot { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-top: 0.6rem; }
+.pf__aboutFoot button { display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.82rem; font-weight: 700; color: inherit; opacity: 0.85; }
+.pf__aboutFoot small { display: inline-flex; align-items: center; gap: 0.25rem; margin-left: auto; font-size: 0.72rem; opacity: 0.55; }
 .pf__sec h3 { margin-bottom: 0.9rem; font-size: 1.08rem; font-weight: 800; color: color-mix(in oklab, #fff var(--tn), #0f172a); }
 .pf__note { margin-top: 0.75rem !important; color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220); font-size: 0.84rem; line-height: 1.5; }
 

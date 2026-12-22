@@ -131,7 +131,8 @@ function quizOf(d: Doc): QuizTotals {
     trio: game && film && series ? 1 : 0,
   };
 }
-const fitCount = (d: Doc) => Object.keys(d?.games || {}).length;
+/** Ne izlesem'e harcanan jetonlar (`w…` anahtarları) analiz sayılmaz */
+const fitCount = (d: Doc) => Object.keys(d?.games || {}).filter((k) => !k.startsWith("w")).length;
 
 function profileName(d: Record<string, any>) {
   return String(d.displayName || d.username || "").trim() || "Oyuncu";

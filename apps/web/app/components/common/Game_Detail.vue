@@ -172,6 +172,7 @@
               <v-skeleton-loader v-for="n in 4" :key="n" type="text" width="100%" />
             </div>
             <div v-else class="gd-prose" v-html="summaryHtml" />
+            <p v-if="trText && !isGettingGame" class="gd-aiNote"><v-icon icon="mdi-translate" size="14" /> Otomatik çevrildi</p>
           </article>
 
           <article v-if="storylineHtml" class="gd-card">
@@ -598,11 +599,27 @@ const shortPublishers = computed(() =>
     .join(", ")
 );
 
-const summaryHtml = computed(
-  () => game.value?.summary_html || game.value?.description || ""
+/* Türkçe dilde özet / hikâye: bir kez çevrilip bizde saklanan Türkçesi (yoksa İngilizcesi kalır) */
+const { locale: appLocale } = useAppLocale();
+const trText = ref<{ summary: string; story: string } | null>(null);
+const escHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const paras = (t: string) => (t ? `<p>${escHtml(t).replace(/\n+/g, "</p><p>")}</p>` : "");
+watch(
+  () => [game.value?.id, game.value?.source, !!(game.value?.summary_html || game.value?.storyline_html), appLocale.value] as const,
+  async ([id, src, has, loc]) => {
+    trText.value = null;
+    if (loc === "en" || src !== "igdb" || !id || !has) return;
+    const r = await $fetch<{ summary: string; story: string; lang: string }>("/api/games/text", { query: { id, lang: "tr" } }).catch(() => null);
+    if (r?.lang === "tr" && game.value?.id === id && appLocale.value !== "en") trText.value = r;
+  },
+  { immediate: true }
 );
 
-const storylineHtml = computed(() => game.value?.storyline_html || "");
+const summaryHtml = computed(
+  () => (trText.value?.summary ? paras(trText.value.summary) : "") || game.value?.summary_html || game.value?.description || ""
+);
+
+const storylineHtml = computed(() => (trText.value?.story ? paras(trText.value.story) : "") || game.value?.storyline_html || "");
 
 const storeLinks = computed(() =>
   (game.value?.stores ?? [])
@@ -808,4 +825,5 @@ onMounted(async () => {
 <style scoped>
 @import "~/assets/css/main.css";
 @import "~/assets/css/game_detail.css";
+.gd-aiNote { display: flex; align-items: center; gap: 0.3rem; margin-top: 0.6rem; font-size: 0.72rem; opacity: 0.55; }
 </style>

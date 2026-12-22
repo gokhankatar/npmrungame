@@ -10,7 +10,7 @@ import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
-type Type = "ttb" | "name" | "steam" | "ours";
+type Type = "ttb" | "name" | "steam" | "ours" | "media";
 type Filter = "all" | "hit" | "miss";
 type Sum = { total: number; hit: number; week: number };
 type Item = {
@@ -26,6 +26,12 @@ type Item = {
   fromParent: boolean;
   hit: boolean;
   fetchedAt: number | null;
+  /** Yalnızca film / dizi */
+  poster?: string | null;
+  kind?: "film" | "series";
+  rating?: number;
+  votes?: number;
+  prov?: number;
 };
 type Res = { type: Type; page: number; pages: number; found: number; summary: Record<Type, Sum>; items: Item[] };
 
@@ -42,6 +48,7 @@ const TYPES: { key: Type; icon: string; tone: string }[] = [
   { key: "name", icon: "mdi-form-textbox", tone: "#a78bfa" },
   { key: "steam", icon: "mdi-steam", tone: "#60a5fa" },
   { key: "ours", icon: "mdi-account-clock-outline", tone: "#f59e0b" },
+  { key: "media", icon: "mdi-movie-open-outline", tone: "#f87171" },
 ];
 
 const type = ref<Type>("ttb");
@@ -151,8 +158,8 @@ const pageList = computed(() => {
 });
 
 const sum = computed(() => res.value?.summary[type.value] || null);
-const hitKey = computed(() => (type.value === "ours" ? "panel.catalog.hitOurs" : type.value === "ttb" ? "panel.catalog.hitTtb" : "panel.catalog.hitMap"));
-const missKey = computed(() => (type.value === "ours" ? "panel.catalog.missOurs" : type.value === "ttb" ? "panel.catalog.missTtb" : "panel.catalog.missMap"));
+const hitKey = computed(() => (type.value === "media" ? "panel.catalog.hitMedia" : type.value === "ours" ? "panel.catalog.hitOurs" : type.value === "ttb" ? "panel.catalog.hitTtb" : "panel.catalog.hitMap"));
+const missKey = computed(() => (type.value === "media" ? "panel.catalog.missMedia" : type.value === "ours" ? "panel.catalog.missOurs" : type.value === "ttb" ? "panel.catalog.missTtb" : "panel.catalog.missMap"));
 const weekKey = computed(() => (type.value === "ours" ? "panel.catalog.samples" : "panel.catalog.week"));
 /** İlk yüklemede ve tür değişince iskelet; sayfa / arama değişince eldeki soluklaşır */
 const skeleton = computed(() => loading.value && (!res.value || res.value.type !== type.value));
@@ -231,7 +238,8 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
             :style="{ '--tone': TYPES.find((t) => t.key === res!.type)!.tone, '--n': n }"
           >
             <span class="kat__thumb" :class="{ 'kat__thumb--wide': it.appId }">
-              <img v-if="it.appId" :src="steamImg(it.appId)" alt="" loading="lazy" referrerpolicy="no-referrer" @error="($event.target as HTMLImageElement).style.display = 'none'" />
+              <img v-if="it.poster" :src="it.poster" alt="" loading="lazy" />
+              <img v-else-if="it.appId" :src="steamImg(it.appId)" alt="" loading="lazy" referrerpolicy="no-referrer" @error="($event.target as HTMLImageElement).style.display = 'none'" />
               <img v-else-if="coverOf(it)" :src="coverOf(it)!" alt="" loading="lazy" referrerpolicy="no-referrer" @error="coverBroken.add(it.igdbId!)" />
               <v-icon v-else icon="mdi-gamepad-variant-outline" size="20" />
             </span>
@@ -247,6 +255,11 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
                   <span class="kat__pill" :class="{ 'kat__pill--off': !it.full }"><v-icon icon="mdi-trophy-outline" size="12" /> {{ h(it.full) }}</span>
                   <span v-if="it.count" class="kat__who"><v-icon icon="mdi-account-multiple-outline" size="12" /> {{ fill("panel.catalog.players", { n: it.count }) }}</span>
                   <span v-if="it.fromParent" class="kat__soft">{{ tx("panel.catalog.fromParent") }}</span>
+                </template>
+                <template v-else-if="res.type === 'media'">
+                  <span class="kat__pill"><v-icon :icon="it.kind === 'film' ? 'mdi-movie-open-outline' : 'mdi-television-classic'" size="12" /> {{ tx(it.kind === "film" ? "panel.catalog.film" : "panel.catalog.series") }}</span>
+                  <span class="kat__pill" :class="{ 'kat__pill--off': !it.rating }"><v-icon icon="mdi-star" size="12" /> {{ it.rating ? it.rating.toFixed(1) : "—" }}<template v-if="it.votes"> · {{ fmt(it.votes) }}</template></span>
+                  <span class="kat__pill" :class="{ 'kat__pill--off': !it.prov }"><v-icon icon="mdi-play-circle-outline" size="12" /> {{ fill("panel.catalog.platforms", { n: it.prov || 0 }) }}</span>
                 </template>
                 <template v-else-if="res.type === 'ours'">
                   <span class="kat__pill" :class="{ 'kat__pill--off': !it.main }"><v-icon icon="mdi-flag-checkered" size="12" /> {{ h(it.main) }}<template v-if="it.count"> · {{ it.count }}</template></span>
@@ -295,7 +308,7 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
 .kat__head { margin-bottom: 1.2rem; }
 .kat__lead { margin-top: 0.35rem; color: var(--soft); font-size: 0.92rem; }
 
-.kat__types { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; }
+.kat__types { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.7rem; }
 .kat__type {
   display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; text-align: left;
   border-radius: 16px; border: 1px solid var(--line);

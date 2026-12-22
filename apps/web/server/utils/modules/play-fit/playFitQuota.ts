@@ -10,6 +10,7 @@
  * - İki koleksiyon da firestore.rules'da yok = istemciye tamamen kapalı.
  * - `starter`: platform bağlamadan zevk anketini dolduran oyuncuya verilen tek hak. Rozet hakkına
  *   eklenmez, onun altında kalırsa 1'e tamamlar; sonradan platform bağlamak hakkı geri almaz ya da artırmaz.
+ * - Ne izlesem de aynı jetonları kullanır: harcanan jeton haritada `w<zaman>` anahtarıyla durur, oyun listesinde görünmez.
  * - `bonus`: kanal sahibinin yönetim panelinden verdiği ek hak (sayı). Yenilenmez; ondan harcanan kayıt `b: true` taşır.
  */
 import { parseBadgeMap } from "~/utils/badges/badges";
@@ -22,7 +23,7 @@ const userPath = (uid: string) => `play_fit/${uid}`;
 const resultPath = (uid: string, igdbId: number) => `play_fit_results/${uid}_${igdbId}`;
 const MAX_TRIES = 6;
 
-type Entry = Omit<FitListItem, "igdbId"> & { b?: boolean };
+type Entry = Omit<FitListItem, "igdbId"> & { b?: boolean; w?: boolean };
 const gamesOf = (d: Record<string, any> | null | undefined): Record<string, Entry> =>
   d?.games && typeof d.games === "object" ? d.games : {};
 
@@ -52,6 +53,7 @@ function toMe({ badges, linked, welcome }: Who, d: Record<string, any> | null | 
     renewAt,
     next: fitNextTier(badges),
     list: Object.entries(games)
+      .filter(([id, g]) => !g.w && !id.startsWith("w"))
       .map(([id, g]) => ({ igdbId: Number(id), name: g.name, cover: g.cover ?? null, score: g.score, at: g.at }))
       .sort((a, b) => b.at - a.at),
     linked,
@@ -135,6 +137,34 @@ export async function updateFitTime(uid: string, result: FitResult) {
     ops.push({ type: "set", path: userPath(uid), data: { games: { ...games, [id]: { ...games[id], score: result.score } } }, mask: ["games"], ifRev: meta.rev });
   }
   await docCommit(ops);
+}
+
+/** Ne izlesem için bir jeton harcar (oyun listesinde görünmez). Hak yoksa 403 no_rights. */
+export async function spendWatchToken(uid: string): Promise<FitMe> {
+  const who = await whoIs(uid);
+  for (let attempt = 1; ; attempt++) {
+    const meta = await docGetMeta(userPath(uid));
+    const games = gamesOf(meta?.data);
+    const rights = rightsOf(who, meta?.data);
+    if (rights.left <= 0) throw createError({ statusCode: 403, statusMessage: "no_rights" });
+    const at = Date.now();
+    const next = { ...games, [`w${at}`]: { name: "Ne izlesem", cover: null, score: 0, at, w: true, ...(rights.baseLeft ? {} : { b: true }) } };
+    try {
+      await docCommit([
+        {
+          type: "set",
+          path: userPath(uid),
+          data: { games: next, updatedAtMs: at },
+          mask: ["games", "updatedAtMs"],
+          ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
+        },
+      ]);
+      return toMe(who, { ...meta?.data, games: next });
+    } catch (e) {
+      if (attempt >= MAX_TRIES) throw e;
+      await new Promise((r) => setTimeout(r, 60 * attempt + Math.random() * 60));
+    }
+  }
 }
 
 /** Analizi kaydeder ve bir hak düşer. Aynı oyun zaten varsa kayıtlı sonuç döner, hak düşmez. */
