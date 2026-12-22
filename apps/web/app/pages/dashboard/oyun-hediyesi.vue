@@ -5,7 +5,7 @@
  */
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
-import { GIFT_ENDS_AT, GIFT_GAMES, REF_CAMPAIGN_CODE, REF_LEN, REF_MEMBER_CODE, REF_MIN_PLAYERS, normalizeRefCode, type GiftBoard } from "~/utils/referral/referral";
+import { GIFT_ENDS_AT, GIFT_GAMES, REF_CAMPAIGN_CODE, REF_LEN, REF_MEMBER_CODE, REF_MIN_PLAYERS, giftRejectReason, normalizeRefCode, type GiftBoard } from "~/utils/referral/referral";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
@@ -53,7 +53,7 @@ async function joinNow() {
     joinErr.value =
       why === "bad_code" ? L("Bu kod geçerli değil, yukarıdaki kodu yaz.", "That code isn't valid, use the code above.")
       : why === "too_late" ? L(`Bu kod yeni üyeler için. Üye olarak ${REF_MEMBER_CODE} kodunu yaz.`, `That code is for new members. Use ${REF_MEMBER_CODE}.`)
-      : why === "banned" ? L("Bu kampanyaya katılımın kapatıldı.", "You can't join this campaign.")
+      : why === "banned" ? L("Katılım isteğin daha önce incelendi ve onaylanmadı.", "Your request was reviewed and not approved.")
       : why === "ended" ? L("Kampanya bitti.", "The campaign is over.")
       : L("Katılamadın, biraz sonra yeniden dene.", "Couldn't join, try again in a moment.");
   } finally {
@@ -150,6 +150,7 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
             <h2 v-else-if="ended">{{ L("Kampanya bitti", "The campaign is over") }}</h2>
             <h2 v-else-if="isCampaign">{{ L("Kampanya senin", "Your campaign") }}</h2>
             <h2 v-else-if="board.me.joined">{{ L("Yarıştasın", "You're in the race") }}</h2>
+            <h2 v-else-if="board.me.pending">{{ L("İsteğin inceleniyor", "Your request is under review") }}</h2>
             <h2 v-else>{{ L("Sen de katıl, oyununu kazan", "Join and win your game") }}</h2>
             <div v-if="!ended" class="gh__clock">
               <template v-for="(p, i) in parts" :key="p.l">
@@ -168,9 +169,26 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
 
       <div class="gh__grid">
         <!-- Katıl (üye) -->
-        <section v-if="!board.me.joined && !ended && !isCampaign" id="katil" class="gh__card gh__joincard">
+        <!-- İstek incelemede -->
+        <section v-if="board.me.pending" class="gh__card gh__review">
+          <span class="gh__review-ic"><v-icon icon="mdi-shield-search" size="30" /></span>
+          <h3>{{ L("Katılım isteğin alındı", "Request received") }}</h3>
+          <p>{{ L("Hesabın moderatörlerimiz tarafından inceleniyor. Oldukça kısa bir süre içinde sana e-posta ve bildirimle cevap vereceğiz.", "Our moderators are reviewing your account. We'll get back to you by email and notification shortly.") }}</p>
+          <p class="gh__muted">{{ L("Onaylanınca puanın isteği gönderdiğin andan sayılır; beklerken kazandığın rozet puanı kaybolmaz.", "Once approved, your score counts from when you sent the request, so nothing earned while waiting is lost.") }}</p>
+        </section>
+
+        <!-- İstek onaylanmadı -->
+        <section v-else-if="board.me.rejected && !board.me.joined" class="gh__card gh__review gh__review--no">
+          <span class="gh__review-ic"><v-icon icon="mdi-account-cancel-outline" size="30" /></span>
+          <h3>{{ L("Katılım isteğin onaylanmadı", "Your request wasn't approved") }}</h3>
+          <p v-if="board.me.rejectReason" class="gh__reason">{{ en ? giftRejectReason(board.me.rejectReason).text.en : giftRejectReason(board.me.rejectReason).text.tr }}</p>
+          <p>{{ L("Bu karar yalnızca bu kampanyayı kapsar; hesabın ve siteyi kullanman etkilenmez. Hatalı olduğunu düşünüyorsan sana gelen e-postayı yanıtlayabilirsin.", "This only applies to this campaign; your account isn't affected. If you think it's a mistake, reply to the email we sent.") }}</p>
+        </section>
+
+        <section v-else-if="!board.me.joined && !ended && !isCampaign" id="katil" class="gh__card gh__joincard">
           <h3><v-icon icon="mdi-flag-checkered" size="20" /> {{ L("Katılmak istiyorum", "I want to join") }}</h3>
           <ul class="gh__terms">
+            <li><v-icon icon="mdi-shield-search" size="16" /> {{ L("Bağlı bir oyun platformun (Steam, PlayStation, Xbox…) varsa isteğin anında onaylanır; değilse moderatörlerimiz inceleyip e-postayla döner.", "With a linked gaming platform (Steam, PlayStation, Xbox…) you're approved instantly; otherwise moderators review and reply by email.") }}</li>
             <li><v-icon icon="mdi-restart" size="16" /> {{ L("Katıldığın anda sıfırdan başlarsın; yalnızca bundan sonra kazandığın rozet puanı sayılır.", "You start from zero; only badge XP earned after joining counts.") }}</li>
             <li><v-icon icon="mdi-account-multiple-check" size="16" /> {{ L(`Kampanya en az ${REF_MIN_PLAYERS} katılımcıyla geçerli olur.`, `The campaign needs at least ${REF_MIN_PLAYERS} players.`) }}</li>
             <li><v-icon icon="mdi-trophy-outline" size="16" /> {{ L("Bitişte birinci olan 3 oyundan birini seçer; oyun çıktığı gün hediye edilir.", "First place at the end picks one of 3 games, gifted on release day.") }}</li>
@@ -341,6 +359,14 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
 .gh__prizes img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 12px; border: 1px solid rgb(74 222 128 / 0.2); box-shadow: 0 12px 30px -18px rgb(74 222 128 / 0.7); }
 .gh__prizes figcaption { font-size: 0.72rem; font-weight: 700; line-height: 1.25; opacity: 0.85; }
 
+.gh__review { grid-column: 1 / -1; align-items: center; text-align: center; padding: 1.8rem 1.4rem; border-color: rgb(96 165 250 / 0.35); background: radial-gradient(120% 100% at 50% 0%, rgb(96 165 250 / 0.14), transparent 60%), rgb(15 23 42 / 0.6); box-shadow: 0 20px 50px -30px rgb(96 165 250 / 0.7); }
+.gh__review h3 { justify-content: center; font-size: 1.15rem; }
+.gh__review p { margin: 0; max-width: 34rem; font-size: 0.9rem; line-height: 1.6; opacity: 0.85; }
+.gh__review-ic { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; color: #60a5fa; background: rgb(96 165 250 / 0.12); border: 1px dashed rgb(96 165 250 / 0.5); box-shadow: 0 0 36px -8px rgb(96 165 250 / 0.8); animation: gh-pulse 2.4s ease-in-out infinite; }
+@keyframes gh-pulse { 50% { box-shadow: 0 0 52px -4px rgb(96 165 250 / 0.9); } }
+.gh__review--no { border-color: rgb(248 113 113 / 0.3); background: radial-gradient(120% 100% at 50% 0%, rgb(248 113 113 / 0.1), transparent 60%), rgb(15 23 42 / 0.6); box-shadow: none; }
+.gh__reason { padding: 0.7rem 0.9rem; border-radius: 12px; border-left: 3px solid #f87171; background: rgb(248 113 113 / 0.08); text-align: left; opacity: 1 !important; }
+.gh__review--no .gh__review-ic { color: #f87171; background: rgb(248 113 113 / 0.1); border-color: rgb(248 113 113 / 0.45); box-shadow: none; animation: none; }
 .gh__joincard { grid-column: 1 / -1; scroll-margin-top: 5rem; border-color: rgb(74 222 128 / 0.35); background: radial-gradient(120% 90% at 0% 0%, rgb(74 222 128 / 0.12), transparent 60%), rgb(15 23 42 / 0.6); box-shadow: 0 20px 50px -30px rgb(74 222 128 / 0.7); }
 .gh__terms { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 1rem; }
 .gh__terms li { display: flex; gap: 0.55rem; align-items: flex-start; font-size: 0.86rem; line-height: 1.5; opacity: 0.85; }
@@ -368,4 +394,12 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
   .gh__code span { font-size: 1.3rem; }
 }
 @media (prefers-reduced-motion: reduce) { .gh__slice img, .gh__skel div { animation: none; } }
+/* Aydınlık tema */
+:global(.panel-shell[data-theme="light"] .gh__card) { background: #fff; border-color: rgb(15 23 42 / 0.09); box-shadow: 0 8px 24px -16px rgb(15 23 42 / 0.25); }
+:global(.panel-shell[data-theme="light"] .gh__tiles div),
+:global(.panel-shell[data-theme="light"] .gh__top li) { background: rgb(15 23 42 / 0.035); border-color: rgb(15 23 42 / 0.08); }
+:global(.panel-shell[data-theme="light"] .gh__review) { background: radial-gradient(120% 100% at 50% 0%, rgb(59 130 246 / 0.08), transparent 60%), #fff; }
+:global(.panel-shell[data-theme="light"] .gh__review--no) { background: radial-gradient(120% 100% at 50% 0%, rgb(239 68 68 / 0.07), transparent 60%), #fff; }
+:global(.panel-shell[data-theme="light"] .gh__joincard) { background: radial-gradient(120% 90% at 0% 0%, rgb(34 197 94 / 0.08), transparent 60%), #fff; }
+:global(.panel-shell[data-theme="light"] .gh__joinform input) { background: #fff; border-color: rgb(15 23 42 / 0.18); }
 </style>

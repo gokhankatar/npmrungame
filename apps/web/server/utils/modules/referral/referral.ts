@@ -2,7 +2,10 @@
  * Kayıt kodu.
  *
  * - `referral_codes/{KOD}` { uid, code, at }: üyenin kodu, ilk istendiğinde üretilir.
- * - `referral_joins/{uid}` { uid, by, code, at, xp0 }: kodla katılan üye. Hesap açıldıktan sonra REF_CLAIM_DAYS gün
+ * - `referral_joins/{uid}` { uid, by, code, at, xp0, status }: kodla katılan üye. `status: "pending"` iken site sahibi
+ *   hesabı inceler (sahte hesap / bot); onaylanınca "approved" olur, reddedilince kayıt `referral_bans`a taşınır.
+ *   Bekleyen sıralamada görünmez, sayıya girmez. Karar üyeye e-posta ve bildirimle gider.
+ *   Bunun dışında: kodla katılan üye. Hesap açıldıktan sonra REF_CLAIM_DAYS gün
  *   içinde, bir kez girilebilir; kendi kodu ve aynı kişiyi çağıranın kodu sayılmaz. REF_MEMBER_CODE (eski üyeler) her zaman girilir.
  * - Kampanya tablosu: katıldıktan sonra kazanılan rozet puanı (badgeXp − xp0) sırası; 60 sn saklanır.
  * - `referral_bans/{uid}` { uid, at, name, photo, join }: site sahibinin elediği katılımcı; yeniden katılamaz.
@@ -11,8 +14,10 @@
  * Hesap silinince kod ve katılım kaydı da gider (`uid` alanı).
  */
 import { randomInt } from "node:crypto";
-import { levelFromXp } from "~/utils/badges/badges";
-import { GIFT_ENDS_AT, GIFT_LIVE, GIFT_PAGE_SIZE, REF_ALPHABET, REF_CAMPAIGN_CODE, REF_MEMBER_CODE, REF_CLAIM_DAYS, REF_LEN, REF_MIN_PLAYERS, type GiftBoard, type GiftRow, type PublicGiftBoard, type PublicGiftRow, type RemovedEntrant } from "~/utils/referral/referral";
+import { GIFT_ENDS_AT, GIFT_LIVE, GIFT_PAGE_SIZE, REF_ALPHABET, REF_CAMPAIGN_CODE, REF_MEMBER_CODE, REF_CLAIM_DAYS, REF_LEN, REF_MIN_PLAYERS, giftRejectReason, isDisposableEmail, isGiftRejectReason, type GiftBoard, type GiftRejectReasonId, type GiftRow, type PendingEntrant, type PublicGiftBoard, type PublicGiftRow, type RemovedEntrant } from "~/utils/referral/referral";
+import { levelFromXp, parseBadgeMap } from "~/utils/badges/badges";
+import { sendGiftDecision } from "../auth/authMail";
+import { getUser } from "../users/privateFields";
 import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
 import { cacheDel, cached } from "../../infra/cache";
 import { docBatchGet, docCommit, docGet, docGetMeta, docList, docQueryEq } from "../../infra/docStore";
@@ -49,7 +54,7 @@ export async function invitedCount(uid: string) {
 }
 
 /** Kodla katılım. Hata kodları: bad_code, own_code, already, too_late */
-export async function claimCode(uid: string, code: string) {
+export async function claimCode(uid: string, code: string, site = "") {
   const [found, mine, profile, banned] = await Promise.all([docGet(codePath(code)), docGet(joinPath(uid)), docGetMeta(`registered_users/${uid}`), docGet(banPath(uid))]);
   if (banned) throw createError({ statusCode: 403, statusMessage: "banned" });
   // Kampanya kodları ayrıca kayıtlı değil: site sahibine bağlanır
@@ -64,18 +69,80 @@ export async function claimCode(uid: string, code: string) {
   // Birbirini çağırma döngüsü sayılmaz
   if ((await docGet(joinPath(String(owner.uid))))?.by === uid) throw createError({ statusCode: 400, statusMessage: "own_code" });
   try {
-    await docCommit([{ type: "set", path: joinPath(uid), data: { uid, by: String(owner.uid), code, at: Date.now(), xp0: Number(profile?.data?.badgeXp) || 0 }, mustNotExist: true }]);
+    await docCommit([{ type: "set", path: joinPath(uid), data: { uid, by: String(owner.uid), code, at: Date.now(), xp0: Number(profile?.data?.badgeXp) || 0, status: "pending" }, mustNotExist: true }]);
   } catch {
-    return { ok: true, already: true };
+    return { ok: true, already: true, pending: false };
   }
-  return { ok: true, already: false };
+  // Temiz hesap kendiliğinden onaylanır; şüpheli olan site sahibinin onayına kalır
+  const auto = await autoReview(uid).catch(() => ({ ok: false, flags: ["check_failed"] }));
+  if (auto.ok) {
+    await docCommit([{ type: "set", path: joinPath(uid), data: { ...(await docGet(joinPath(uid))), status: "approved", auto: true, decidedAt: Date.now() }, mustExist: true }]);
+    await cacheDel(BOARD_KEY);
+    await tellDecision(uid, true, site);
+    return { ok: true, already: false, pending: false };
+  }
+  await docCommit([{ type: "set", path: joinPath(uid), data: { ...(await docGet(joinPath(uid))), flags: auto.flags }, mustExist: true }]).catch(() => {});
+  await notifyOwnerPending().catch(() => {});
+  return { ok: true, already: false, pending: true };
+}
+
+/** Oyun platformları (YouTube sayılmaz): hesabın gerçek bir oyuncuya ait olduğunun en güçlü işareti */
+function gamePlatforms(uid: string, d: Record<string, any>, links: Map<string, unknown>) {
+  return [
+    d.steamId && "Steam",
+    (d.psnOnlineId || d.psnRefreshToken) && "PlayStation",
+    (d.xboxGamertag || d.xboxRefreshToken) && "Xbox",
+    links.has(`platform_connections/${uid}_epic`) && "Epic",
+    links.has(`platform_connections/${uid}_nintendo`) && "Nintendo",
+  ].filter(Boolean) as string[];
+}
+
+/**
+ * Otomatik ön inceleme. Hepsi tutarsa onay: en az bir oyun platformu bağlı, e-posta kalıcı,
+ * son 10 dakikada olağan dışı yığılma yok (20+ istek; paylaşım sonrası doğal artışı engellemesin diye yüksek), bağlı Steam / PSN / Xbox hesabı başka bir katılımcıda yok.
+ * Biri bile tutmazsa istek bekler ve nedenleri (`flags`) site sahibine gösterilir.
+ */
+async function autoReview(uid: string): Promise<{ ok: boolean; flags: string[] }> {
+  const [u, links, joins] = await Promise.all([
+    getUser(uid),
+    docBatchGet([`platform_connections/${uid}_epic`, `platform_connections/${uid}_nintendo`]).catch(() => new Map()),
+    docList("referral_joins", ["uid", "at"]),
+  ]);
+  const d = (u || {}) as Record<string, any>;
+  const flags: string[] = [];
+  if (!gamePlatforms(uid, d, links).length) flags.push("no_platform");
+  if (isDisposableEmail(String(d.email || ""))) flags.push("disposable");
+  const now = Date.now();
+  if (joins.filter((j) => j.id !== uid && now - (Number(j.data.at) || 0) <= 10 * 60_000).length >= 20) flags.push("burst");
+  const ids = { steamId: d.steamId, psnOnlineId: d.psnOnlineId, xboxGamertag: d.xboxGamertag };
+  const others = joins.map((j) => String(j.data.uid || j.id)).filter((x) => x !== uid);
+  if (Object.values(ids).some(Boolean) && others.length) {
+    const users = await docBatchGet(others.map((x) => `registered_users/${x}`));
+    const clash = [...users.values()].some((o: any) => o && Object.entries(ids).some(([k, v]) => v && String(o[k] || "").toLowerCase() === String(v).toLowerCase()));
+    if (clash) flags.push("same_platform");
+  }
+  return { ok: !flags.length, flags };
+}
+
+const isPending = (d: Record<string, unknown> | null | undefined) => d?.status === "pending";
+
+/** Site sahibinin zilinde tek bildirim: kaç istek onay bekliyor (her yeni istekte güncellenir, hiç kalmayınca silinir) */
+async function notifyOwnerPending() {
+  if (!SERVER_OWNER_UID) return;
+  const n = (await docList("referral_joins", ["status"])).filter((j) => isPending(j.data)).length;
+  const path = `registered_users/${SERVER_OWNER_UID}/notifications/gift_requests`;
+  await docCommit([
+    n
+      ? { type: "set", path, data: { type: "gift_request", count: n, fromUid: "", fromName: "npmrungame", fromPhoto: null, read: false, createdAtMs: Date.now() } }
+      : { type: "delete", path },
+  ]);
 }
 
 const profileName = (d: Record<string, any> | undefined) =>
   [d?.firstName, d?.lastName].filter(Boolean).join(" ").trim() || String(d?.displayName || d?.username || "").trim() || "Oyuncu";
 
 async function boardRows(): Promise<GiftRow[]> {
-  const joins = await docList("referral_joins", ["uid", "at", "xp0"]);
+  const joins = (await docList("referral_joins", ["uid", "at", "xp0", "status"])).filter((j) => !isPending(j.data));
   const ids = joins.map((j) => String(j.data.uid || j.id));
   const users = ids.length ? await docBatchGet(ids.map((id) => `registered_users/${id}`)) : new Map();
   return joins
@@ -156,22 +223,102 @@ async function currentRows(): Promise<{ rows: GiftRow[]; frozen: Frozen | null }
 
 const publicRow = (r: GiftRow, i: number): PublicGiftRow => ({ rank: i + 1, name: r.name, photo: r.photo, xp: r.xp, level: r.level });
 
-/** Site sahibi için: herkese açık sayfa + satırlarda uid + elenenler */
-export async function ownerGiftBoard(page: number): Promise<PublicGiftBoard> {
-  const [board, { rows }, bans] = await Promise.all([publicGiftBoard(page), currentRows(), docList("referral_bans", ["uid", "at", "name", "photo"])]);
+/** Onay bekleyenler: site sahibinin karar vermesi için hesap bilgileriyle (en eski önce, en çok 200) */
+const PENDING_PER = 20;
+
+/** Onay bekleyenler sayfa sayfa (en eski önce); ayrıntılar yalnızca o sayfadakiler için okunur */
+async function pendingEntrants(page: number): Promise<{ list: PendingEntrant[]; count: number; page: number; pages: number }> {
+  const joins = (await docList("referral_joins", ["uid", "at", "code", "status", "flags"])).filter((j) => isPending(j.data));
+  const times = joins.map((j) => Number(j.data.at) || 0);
+  const pages = Math.max(1, Math.ceil(joins.length / PENDING_PER));
+  const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
+  const list = joins.sort((a, b) => (Number(a.data.at) || 0) - (Number(b.data.at) || 0)).slice((p - 1) * PENDING_PER, p * PENDING_PER);
+  const companions = list.flatMap((j) => [`platform_connections/${j.id}_epic`, `platform_connections/${j.id}_nintendo`]);
+  const [metas, links] = await Promise.all([
+    Promise.all(list.map((j) => Promise.all([docGetMeta(`registered_users/${j.id}`), getUser(j.id).catch(() => null)]))),
+    companions.length ? docBatchGet(companions).catch(() => new Map()) : new Map(),
+  ]);
+  const out = list.map((j, i) => {
+    const [meta, full] = metas[i]!;
+    const d = (full || meta?.data || {}) as Record<string, any>;
+    const at = Number(j.data.at) || 0;
+    const email = String(d.email || "").trim().toLowerCase();
+    const platforms = [...gamePlatforms(j.id, d, links), ...(d.youtubeChannelId ? ["YouTube"] : [])];
+    const xp = Number(d.badgeXp) || 0;
+    return {
+      uid: j.id,
+      name: profileName(d),
+      username: String(d.username || ""),
+      photo: (d.avatarUrl || d.photoURL || null) as string | null,
+      email,
+      disposable: isDisposableEmail(email),
+      createdAt: Date.parse(String(meta?.createTime || "")) || 0,
+      at,
+      code: String(j.data.code || ""),
+      platforms,
+      badges: Object.values(parseBadgeMap(d.badges)).filter((b) => b.t > 0).length,
+      xp,
+      level: levelFromXp(xp).level,
+      flags: Array.isArray(j.data.flags) ? (j.data.flags as unknown[]).map(String) : [],
+      burst: times.filter((t) => t !== at && Math.abs(t - at) <= 10 * 60_000).length,
+    };
+  });
+  return { list: out, count: joins.length, page: p, pages };
+}
+
+/** Site sahibi için: herkese açık sayfa + satırlarda uid + elenenler + onay bekleyenler */
+export async function ownerGiftBoard(page: number, pendingPage = 1): Promise<PublicGiftBoard> {
+  const [board, { rows }, bans, pending] = await Promise.all([publicGiftBoard(page), currentRows(), docList("referral_bans", ["uid", "at", "name", "photo", "reason", "rejectReason"]), pendingEntrants(pendingPage)]);
   const start = (board.page - 1) * board.per;
   return {
     ...board,
     rows: board.rows.map((r, i) => ({ ...r, uid: rows[start + i]?.uid })),
     removed: bans
-      .map((b): RemovedEntrant => ({ uid: String(b.data.uid || b.id), name: String(b.data.name || "Oyuncu"), photo: (b.data.photo as string | null) ?? null, at: Number(b.data.at) || 0 }))
+      .map((b): RemovedEntrant => ({ uid: String(b.data.uid || b.id), name: String(b.data.name || "Oyuncu"), photo: (b.data.photo as string | null) ?? null, at: Number(b.data.at) || 0, reason: b.data.reason === "rejected" ? "rejected" : "removed", rejectReason: isGiftRejectReason(b.data.rejectReason) ? b.data.rejectReason : undefined }))
       .sort((a, b) => b.at - a.at),
+    pending: pending.list,
+    pendingCount: pending.count,
+    pendingPage: pending.page,
+    pendingPages: pending.pages,
   };
 }
 
-/** Site sahibi katılımcıyı eler (yeniden katılamaz) ya da elemeyi geri alır. Kampanya bitince sıralama donduğu için kapalı. */
-export async function moderateEntrant(action: "remove" | "restore", uid: string) {
+/** Karar üyeye: zilde bildirim + e-posta (e-posta gitmezse karar yine geçerli) */
+async function tellDecision(uid: string, approved: boolean, site: string, reason?: GiftRejectReasonId) {
+  await docCommit([{
+    type: "set",
+    path: `registered_users/${uid}/notifications/gift_decision`,
+    data: { type: approved ? "gift_approved" : "gift_rejected", fromUid: "", fromName: "npmrungame", fromPhoto: null, read: false, createdAtMs: Date.now() },
+  }]).catch(() => {});
+  const u = await getUser(uid).catch(() => null);
+  const to = String(u?.email || "").trim();
+  if (to) await sendGiftDecision(to, profileName(u ?? undefined), approved, site, reason ? giftRejectReason(reason).text.tr : "").catch((e) => console.warn("[gift] karar maili gitmedi:", (e as Error)?.message));
+}
+
+export type GiftAction = "approve" | "reject" | "remove" | "restore";
+
+/**
+ * Site sahibinin kararı: bekleyeni onayla / reddet, katılımcıyı ele, elemeyi geri al.
+ * Reddedilen ve elenen yeniden katılamaz. Kampanya bitince sıralama donduğu için kapalı.
+ */
+export async function moderateEntrant(action: GiftAction, uid: string, site = "", reason?: GiftRejectReasonId) {
   if (Date.now() >= GIFT_ENDS_AT) throw createError({ statusCode: 400, statusMessage: "ended" });
+  if (action === "approve" || action === "reject") {
+    const join = await docGet(joinPath(uid));
+    if (!join || !isPending(join)) throw createError({ statusCode: 404, statusMessage: "not_pending" });
+    if (action === "approve") {
+      await docCommit([{ type: "set", path: joinPath(uid), data: { ...join, status: "approved", decidedAt: Date.now() }, mustExist: true }]);
+    } else {
+      const profile = (await docGet(`registered_users/${uid}`)) as Record<string, any> | null;
+      await docCommit([
+        { type: "delete", path: joinPath(uid), mustExist: true },
+        { type: "set", path: banPath(uid), data: { uid, at: Date.now(), reason: "rejected", rejectReason: reason || "terms", name: profileName(profile ?? undefined), photo: profile?.avatarUrl || profile?.photoURL || null, join } },
+      ]);
+    }
+    await Promise.all([cacheDel(BOARD_KEY), notifyOwnerPending().catch(() => {})]);
+    await tellDecision(uid, action === "approve", site, action === "reject" ? reason || "terms" : undefined);
+    return { ok: true };
+  }
   if (action === "remove") {
     const join = await docGet(joinPath(uid));
     if (!join) throw createError({ statusCode: 404, statusMessage: "not_joined" });
@@ -185,7 +332,8 @@ export async function moderateEntrant(action: "remove" | "restore", uid: string)
     if (!ban) throw createError({ statusCode: 404, statusMessage: "not_removed" });
     await docCommit([
       { type: "delete", path: banPath(uid), mustExist: true },
-      { type: "set", path: joinPath(uid), data: (ban.join as Record<string, unknown>) || { uid, by: SERVER_OWNER_UID, code: REF_MEMBER_CODE, at: Date.now(), xp0: 0 }, mustNotExist: true },
+      // Geri alınan onaylı sayılır (reddedilen geri alınırsa da)
+      { type: "set", path: joinPath(uid), data: { ...((ban.join as Record<string, unknown>) || { uid, by: SERVER_OWNER_UID, code: REF_MEMBER_CODE, at: Date.now(), xp0: 0 }), status: "approved" }, mustNotExist: true },
     ]);
   }
   await cacheDel(BOARD_KEY);
@@ -212,11 +360,12 @@ export async function publicGiftBoard(page: number): Promise<PublicGiftBoard> {
 }
 
 export async function giftBoard(uid: string): Promise<GiftBoard> {
-  const [{ rows, frozen }, code, invited, joined] = await Promise.all([
+  const [{ rows, frozen }, code, invited, joined, banned] = await Promise.all([
     currentRows(),
     myCode(uid),
     invitedCount(uid),
     docGet(joinPath(uid)),
+    docGet(banPath(uid)),
   ]);
   const rank = rows.findIndex((r) => r.uid === uid);
   return {
@@ -224,7 +373,7 @@ export async function giftBoard(uid: string): Promise<GiftBoard> {
     min: REF_MIN_PLAYERS,
     count: rows.length,
     rows: rows.slice(0, 50),
-    me: { code, invited, joined: !!joined, rank: rank >= 0 ? rank + 1 : null, row: rank >= 50 ? rows[rank]! : null },
+    me: { code, invited, joined: !!joined && !isPending(joined), pending: isPending(joined), rejected: !!banned, rejectReason: banned && isGiftRejectReason(banned.rejectReason) ? banned.rejectReason : undefined, rank: rank >= 0 ? rank + 1 : null, row: rank >= 50 ? rows[rank]! : null },
     ended: !!frozen,
     winner: frozen?.winner ?? null,
   };

@@ -37,7 +37,10 @@ export type FriendNotifType =
   | "pixel_duel"
   | "pixel_result"
   | "gift_result"
-  | "gift_invite";
+  | "gift_invite"
+  | "gift_request"
+  | "gift_approved"
+  | "gift_rejected";
 
 export type FriendNotification = {
   id: string;
@@ -315,7 +318,10 @@ export function useFriendInbox() {
             type !== "pixel_duel" &&
             type !== "pixel_result" &&
             type !== "gift_result" &&
-            type !== "gift_invite"
+            type !== "gift_invite" &&
+            type !== "gift_request" &&
+            type !== "gift_approved" &&
+            type !== "gift_rejected"
           ) {
             continue;
           }

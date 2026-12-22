@@ -370,10 +370,10 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
 .kat__who { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 999px; font-size: 0.72rem; color: rgb(var(--v-theme-on-surface) / 0.75); background: rgb(255 255 255 / 0.06); }
 .kat__soft { font-size: 0.72rem; color: var(--soft); }
 .kat__date { display: inline-flex; align-items: center; gap: 0.2rem; flex: none; font-size: 0.7rem; color: var(--soft); white-space: nowrap; }
-:global(.panel-shell[data-theme="light"]) .kat__row { border-color: rgb(15 23 42 / 0.1); background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 10%, transparent), transparent 55%), #fff; box-shadow: 0 6px 18px -12px rgb(15 23 42 / 0.25); }
-:global(.panel-shell[data-theme="light"]) .kat__pill--off,
-:global(.panel-shell[data-theme="light"]) .kat__who,
-:global(.panel-shell[data-theme="light"]) .kat__thumb { background: rgb(15 23 42 / 0.06); }
+:global(.panel-shell[data-theme="light"] .kat__row) { border-color: rgb(15 23 42 / 0.1); background: radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--tone) 10%, transparent), transparent 55%), #fff; box-shadow: 0 6px 18px -12px rgb(15 23 42 / 0.25); }
+:global(.panel-shell[data-theme="light"] .kat__pill--off),
+:global(.panel-shell[data-theme="light"] .kat__who),
+:global(.panel-shell[data-theme="light"] .kat__thumb) { background: rgb(15 23 42 / 0.06); }
 .kat__empty { grid-column: 1 / -1; padding: 2rem; text-align: center; color: var(--soft); }
 
 .kat__pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0.35rem; margin-top: 1.3rem; font-size: 0.85rem; color: var(--soft); }

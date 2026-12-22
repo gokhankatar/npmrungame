@@ -3,7 +3,9 @@
  *
  * - Her üyenin 6 haneli bir kayıt kodu var; yeni üye kayıtta (ya da ?ref= bağlantısıyla) kodu girer.
  * - Kodla katılanlar yarışır: bitişte rozet puanı (XP) en yüksek olan, üç oyundan birini seçip hediye alır.
- * - Zaten üye olanlar REF_MEMBER_CODE ile (panelde tek tuşla) katılır.
+ * - Zaten üye olanlar REF_MEMBER_CODE ile (panelde kodu yazarak) katılır.
+ * - Her katılım önce "beklemede": site sahibi hesabı inceleyip onaylar ya da reddeder (sahte hesap / bot koruması).
+ *   Bekleyen sıralamada görünmez, katılımcı sayısına girmez; onaylanınca puanı başvurduğu andan sayılır.
  * - Sıralama katıldıktan sonra kazanılan rozet puanına göre: katılırken XP'nin anlık değeri saklanır (`xp0`), herkes sıfırdan başlar.
  * - Kampanya ancak en az REF_MIN_PLAYERS kişi kodla katılırsa geçerli.
  */
@@ -60,8 +62,96 @@ export const GIFT_GAMES: GiftGame[] = [
 export type GiftRow = { uid: string; name: string; photo: string | null; xp: number; level: number; joinedAt: number };
 /** Herkese açık sıralama satırı (üye kimliği yok; yalnızca site sahibine `uid` gelir) */
 export type PublicGiftRow = { rank: number; name: string; photo: string | null; xp: number; level: number; uid?: string };
-/** Site sahibinin elediği katılımcı */
-export type RemovedEntrant = { uid: string; name: string; photo: string | null; at: number };
+/** Site sahibinin elediği ya da reddettiği katılımcı */
+export type RemovedEntrant = { uid: string; name: string; photo: string | null; at: number; reason?: "removed" | "rejected"; rejectReason?: GiftRejectReasonId };
+
+/**
+ * Hazır ret gerekçeleri. Site sahibi reddederken birini seçer; metin üyeye e-postayla gider
+ * ve panelde gösterilir. Sunucu da kullanır (burada `tt` yok, iki dil elle yazılı).
+ */
+export const GIFT_REJECT_REASONS = [
+  {
+    id: "disposable_email",
+    label: { tr: "Geçici e-posta", en: "Disposable email" },
+    text: {
+      tr: "Kayıtta kullanılan e-posta adresi geçici ya da tek kullanımlık bir servise ait görünüyor. Kampanyanın adil yürüyebilmesi için yalnızca kalıcı bir e-posta adresiyle açılmış hesapların katılımını kabul ediyoruz.",
+      en: "The email address used to sign up appears to belong to a temporary or disposable service. To keep the campaign fair, we only accept accounts registered with a permanent email address.",
+    },
+  },
+  {
+    id: "duplicate",
+    label: { tr: "Birden fazla hesap", en: "Multiple accounts" },
+    text: {
+      tr: "İncelememizde aynı kişiye ait birden fazla hesapla katılım isteği gönderildiğini tespit ettik. Kampanya kuralları gereği her katılımcı yalnızca tek bir hesapla yarışabilir.",
+      en: "Our review found that join requests were sent from more than one account belonging to the same person. Under the campaign rules, each participant may compete with a single account only.",
+    },
+  },
+  {
+    id: "automated",
+    label: { tr: "Otomatik kayıt şüphesi", en: "Suspected automation" },
+    text: {
+      tr: "Hesabın açılışında ve katılım isteğinde otomatik (bot) kayıtlara benzeyen bir örüntü gözlemledik. Kampanyayı tüm katılımcılar için güvenli tutmak adına bu nitelikteki istekleri onaylayamıyoruz.",
+      en: "We observed a pattern in the account's sign-up and join request that resembles automated (bot) registrations. To keep the campaign safe for everyone, we can't approve requests of this kind.",
+    },
+  },
+  {
+    id: "no_activity",
+    label: { tr: "Hesapta etkinlik yok", en: "No account activity" },
+    text: {
+      tr: "Hesabında henüz bağlı bir oyun platformu, oyun takibi ya da site etkinliği bulunmuyor. Bu kampanya, sitemizi gerçekten kullanan oyuncularımız için düzenleniyor; bu nedenle isteğini şu aşamada onaylayamıyoruz.",
+      en: "Your account doesn't have a linked gaming platform, tracked games or site activity yet. This campaign is for players who actively use the site, so we can't approve your request at this stage.",
+    },
+  },
+  {
+    id: "unverified",
+    label: { tr: "Hesap doğrulanamadı", en: "Couldn't verify account" },
+    text: {
+      tr: "Hesabına ait bilgileri, kampanya için gerekli gördüğümüz ölçüde doğrulayamadık. Bu durum hesabının güvenilir olmadığı anlamına gelmez; yalnızca kampanya koşullarını bu aşamada karşılamadığını gösterir.",
+      en: "We couldn't verify your account details to the extent the campaign requires. This doesn't mean your account isn't trustworthy; it simply doesn't meet the campaign requirements at this stage.",
+    },
+  },
+  {
+    id: "terms",
+    label: { tr: "Koşullara uymuyor", en: "Doesn't meet the terms" },
+    text: {
+      tr: "Katılım isteğin, kampanya koşullarından bir ya da birkaçını karşılamıyor. Koşulların ayrıntısına kampanya sayfasından ulaşabilirsin.",
+      en: "Your join request doesn't meet one or more of the campaign terms. You can find the full terms on the campaign page.",
+    },
+  },
+] as const;
+export type GiftRejectReasonId = (typeof GIFT_REJECT_REASONS)[number]["id"];
+export const giftRejectReason = (id: unknown) => GIFT_REJECT_REASONS.find((r) => r.id === id) ?? GIFT_REJECT_REASONS[GIFT_REJECT_REASONS.length - 1]!;
+export const isGiftRejectReason = (id: unknown): id is GiftRejectReasonId => GIFT_REJECT_REASONS.some((r) => r.id === id);
+/** Onay bekleyen katılım isteği: site sahibinin incelemesi için hesap bilgileri */
+export type PendingEntrant = {
+  uid: string;
+  name: string;
+  username: string;
+  photo: string | null;
+  email: string;
+  /** Tek kullanımlık / şüpheli e-posta alan adı */
+  disposable: boolean;
+  /** Hesabın açılış anı (ms) */
+  createdAt: number;
+  /** İsteğin geldiği an (ms) */
+  at: number;
+  code: string;
+  /** Otomatik ön incelemede takılan kontroller: no_platform, disposable, burst, same_platform, check_failed */
+  flags: string[];
+  platforms: string[];
+  badges: number;
+  xp: number;
+  level: number;
+  /** İstekten ±10 dk içinde gelen başka istek sayısı (bot dalgası işareti) */
+  burst: number;
+};
+
+/** Tek kullanımlık e-posta servisleri (alan adı ya da içinde geçen parça) */
+const DISPOSABLE = ["mailinator", "guerrillamail", "10minutemail", "tempmail", "temp-mail", "tmpmail", "yopmail", "trashmail", "throwaway", "getnada", "dispostable", "sharklasers", "maildrop", "mohmal", "emailondeck", "fakeinbox", "minuteinbox", "spamgourmet", "mailnesia", "mintemail", "tempail", "burnermail", "moakt", "emailfake", "fakemail", "diycharm", "1secmail", "mail.tm", "mail.gw", "inboxkitten", "tempinbox", "crazymailing", "mytemp"];
+export const isDisposableEmail = (email: string) => {
+  const d = email.split("@")[1]?.toLowerCase() || "";
+  return !!d && DISPOSABLE.some((x) => d.includes(x));
+};
 /** Herkese açık sıralama sayfası */
 export type PublicGiftBoard = {
   endsAt: number;
@@ -73,8 +163,13 @@ export type PublicGiftBoard = {
   pages: number;
   per: number;
   rows: PublicGiftRow[];
-  /** Yalnızca site sahibine: elenenler */
+  /** Yalnızca site sahibine: elenenler / reddedilenler */
   removed?: RemovedEntrant[];
+  /** Yalnızca site sahibine: onay bekleyenler */
+  pending?: PendingEntrant[];
+  pendingCount?: number;
+  pendingPage?: number;
+  pendingPages?: number;
 };
 export const GIFT_PAGE_SIZE = 20;
 
@@ -84,7 +179,7 @@ export type GiftBoard = {
   count: number;
   rows: GiftRow[];
   /** Kendi kodun ve kaç kişinin katıldığı; ilk 50'de değilsen kendi satırın `row`da */
-  me: { code: string; invited: number; joined: boolean; rank: number | null; row: GiftRow | null };
+  me: { code: string; invited: number; joined: boolean; pending: boolean; rejected: boolean; rejectReason?: GiftRejectReasonId; rank: number | null; row: GiftRow | null };
   /** Süre bitti: sıralama bitiş anında donduruldu */
   ended: boolean;
   /** Bittiyse ve en az `min` katılımcı varsa birinci */

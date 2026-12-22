@@ -26,7 +26,7 @@ export default defineEventHandler(async (event) => {
     owner ? safe(loadEndless().then(() => activeEndless().length)) : skip,
     owner ? safe(Promise.all(["igdb_ttb", "igdb_name_map", "igdb_steam_map", "tmdb_media"].map((c) => docCount(c))).then((n) => n.reduce((a, b) => a + b, 0))) : skip,
     owner ? safe(docCount("account_deletions", { field: "status", value: "pending" })) : skip,
-    owner ? safe(docCount("referral_joins")) : skip,
+    owner ? safe(docList("referral_joins", ["status"])) : skip,
     owner ? safe(docCount("referral_bans")) : skip,
   ]);
 
@@ -41,6 +41,10 @@ export default defineEventHandler(async (event) => {
     endless: endless === null ? null : { active: endless },
     catalog: catalog === null ? null : { total: catalog },
     deletions: deletions === null ? null : { pending: deletions },
-    gift: giftPlayers === null ? null : { players: giftPlayers, removed: giftRemoved ?? 0 },
+    gift: giftPlayers === null ? null : {
+      players: giftPlayers.filter((j) => j.data.status !== "pending").length,
+      pending: giftPlayers.filter((j) => j.data.status === "pending").length,
+      removed: giftRemoved ?? 0,
+    },
   };
 });

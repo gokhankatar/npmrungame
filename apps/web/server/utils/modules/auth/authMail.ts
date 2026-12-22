@@ -40,6 +40,38 @@ export const sendResetLink = (to: string, link: string) =>
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
+/** Oyun hediyesi katılım isteği sonucu */
+/** Kampanya kararı. Ret gerekçesi (`reason`) hazır kurumsal metinlerden gelir (GIFT_REJECT_REASONS). */
+export const sendGiftDecision = (to: string, name: string, approved: boolean, site: string, reason = "") =>
+  send(to, approved
+    ? {
+        subject: "Oyun hediyesi kampanyasına katılımın onaylandı",
+        text: `Merhaba ${name},\n\nOyun hediyesi kampanyasına katılım isteğin onaylandı, artık yarıştasın! Katıldığın andan sonra kazandığın rozet puanı sıralamada sayılıyor.\n\nSıralama: ${site}/oyun-hediyesi\n\nBol şans!\nnpmrungame`,
+        html: layout(
+          "katılımın onaylandı",
+          `<p style="margin:0 0 12px">Merhaba <strong style="color:#e8eef7">${esc(name)}</strong>,</p>
+           <p style="margin:0 0 12px">Oyun hediyesi kampanyasına katılım isteğin <strong style="color:#69f0ae">onaylandı</strong>, artık yarıştasın! Katıldığın andan sonra kazandığın rozet puanı sıralamada sayılıyor.</p>
+           <p style="margin:0;text-align:center"><a href="${site}/oyun-hediyesi" style="display:inline-block;padding:12px 22px;border-radius:99px;background:#22c55e;color:#04140c;font-weight:800;text-decoration:none">Sıralamayı gör</a></p>
+           ${small("Bol şans! Rozet puanı topladıkça yükselirsin.")}`
+        ),
+      }
+    : {
+        subject: "Oyun hediyesi kampanyası katılım isteğin hakkında",
+        text: `Merhaba ${name},\n\nOyun hediyesi kampanyasına gösterdiğin ilgi için teşekkür ederiz. Katılım isteğini moderasyon ekibimiz dikkatle inceledi; ancak bu kampanya için isteğini onaylayamadık.\n\nGerekçe: ${reason || "Katılım isteğin kampanya koşullarını karşılamıyor."}\n\nBu karar yalnızca bu kampanyayı kapsar; hesabın ve siteyi kullanman bundan etkilenmez. Kararın hatalı olduğunu düşünüyorsan bu e-postayı yanıtlayarak bize ulaşabilirsin, isteğini yeniden değerlendiririz.\n\nSaygılarımızla,\nnpmrungame ekibi`,
+        html: layout(
+          "katılım isteğin",
+          `<p style="margin:0 0 12px">Merhaba <strong style="color:#e8eef7">${esc(name)}</strong>,</p>
+           <p style="margin:0 0 12px">Oyun hediyesi kampanyasına gösterdiğin ilgi için teşekkür ederiz. Katılım isteğini moderasyon ekibimiz dikkatle inceledi; ancak bu kampanya için isteğini <strong style="color:#fca5a5">onaylayamadık</strong>.</p>
+           <div style="margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#1e1b24;border-left:3px solid #f87171">
+             <div style="font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#fca5a5;margin-bottom:4px">Gerekçe</div>
+             <div>${esc(reason || "Katılım isteğin kampanya koşullarını karşılamıyor.")}</div>
+           </div>
+           <p style="margin:0 0 12px">Bu karar yalnızca bu kampanyayı kapsar; hesabın ve siteyi kullanman bundan etkilenmez.</p>
+           <p style="margin:0">Saygılarımızla,<br><strong style="color:#e8eef7">npmrungame ekibi</strong></p>
+           ${small("Kararın hatalı olduğunu düşünüyorsan bu e-postayı yanıtlayarak bize ulaşabilirsin; isteğini yeniden değerlendiririz.")}`
+        ),
+      });
+
 /** Hesap silme onaylandıktan sonra veda maili */
 export const sendFarewell = (to: string, name: string) =>
   send(to, {

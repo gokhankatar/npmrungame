@@ -19,7 +19,7 @@ type Stats = {
   endless: { active: number } | null;
   catalog: { total: number } | null;
   deletions: { pending: number } | null;
-  gift: { players: number; removed: number } | null;
+  gift: { players: number; pending: number; removed: number } | null;
 };
 type Card = {
   key: string;
@@ -123,7 +123,10 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
     tone: "#4ade80",
     stat: () => {
       const g = stats.value?.gift;
-      return g ? { text: fill("panel.services.giftStat", { n: g.players, r: g.removed }) } : null;
+      if (!g) return null;
+      return g.pending
+        ? { text: fill("panel.services.giftPending", { n: g.pending }), hot: true }
+        : { text: fill("panel.services.giftStat", { n: g.players, r: g.removed }) };
     },
   },
 };

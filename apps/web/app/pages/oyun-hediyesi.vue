@@ -35,6 +35,7 @@ const signedIn = ref(false);
 const owner = ref(false);
 const myRank = ref<number | null>(null);
 const joined = ref(true);
+const pendingMe = ref(false);
 /** Giriş durumu öğrenilene kadar katıl/kayıt düğmeleri gösterilmez (yanlış düğme bir an görünmesin) */
 const authChecked = ref(false);
 const boardEl = ref<HTMLElement | null>(null);
@@ -67,6 +68,7 @@ async function loadMe() {
     const me = (await $fetch("/api/referral/campaign", { headers: { Authorization: `Bearer ${token}` }, retry: 0 })) as GiftBoard;
     myRank.value = me.me.rank;
     joined.value = me.me.joined;
+    pendingMe.value = me.me.pending || me.me.rejected;
   } catch {
     /* sıralamada vurgu olmaz, sayfa yine çalışır */
   }
@@ -98,10 +100,11 @@ const isAdmin = computed(() => owner.value && !ended.value);
 
 /* Katıl: girişsizse kayıt ekranı (kod hazır), girişliyse panelde kodu yazarak katılır */
 const joinTo = computed(() => (signedIn.value ? "/dashboard/oyun-hediyesi#katil" : joinUrl));
-const showJoin = computed(() => authChecked.value && !ended.value && !owner.value && !(signedIn.value && joined.value));
+const showJoin = computed(() => authChecked.value && !ended.value && !owner.value && !(signedIn.value && (joined.value || pendingMe.value)));
 
 const rules = computed(() => [
   { i: "mdi-ticket-confirmation-outline", t: L("Yeni üyeler kodu hesap açtıktan sonra 7 gün içinde, bir kez girer. Zaten üyeysen tek tuşla katılırsın.", "New members enter the code once, within 7 days of signing up. Already a member? Join with one tap.") },
+  { i: "mdi-shield-search", t: L("Her katılım isteğini moderatörlerimiz inceler; onaylanınca e-postayla haber veririz. Sahte hesap ve botlar alınmaz.", "Moderators review every entry and email you once approved. Fake accounts and bots are rejected.") },
   { i: "mdi-restart", t: L("Herkes katıldığı anda sıfırdan başlar: yalnızca katıldıktan sonra kazanılan rozet puanı sayılır.", "Everyone starts from zero: only badge XP earned after joining counts.") },
   { i: "mdi-account-multiple-check", t: L(`Kampanya en az ${REF_MIN_PLAYERS} katılımcıyla geçerli olur.`, `The campaign needs at least ${REF_MIN_PLAYERS} players.`) },
   { i: "mdi-snowflake", t: L(`Sıralama ${endText.value}'te dondurulur; eşitlikte önce katılan öne geçer.`, `Standings freeze on ${endText.value}; ties go to whoever joined first.`) },
@@ -324,6 +327,7 @@ const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
           <v-icon :icon="copied ? 'mdi-check' : 'mdi-content-copy'" size="20" />
         </button>
         <NuxtLink v-if="showJoin" :to="joinTo" class="og__cta-btn"><v-icon icon="mdi-flag-checkered" size="20" /> {{ L("Katılmak istiyorum", "I want to join") }}</NuxtLink>
+        <NuxtLink v-else-if="signedIn && pendingMe && !joined && !owner" to="/dashboard/oyun-hediyesi" class="og__joined og__joined--wait"><v-icon icon="mdi-shield-search" size="18" /> {{ L("İsteğin inceleniyor", "Request under review") }}</NuxtLink>
         <NuxtLink v-else-if="signedIn && joined && !owner" to="/dashboard/oyun-hediyesi" class="og__joined"><v-icon icon="mdi-check-decagram" size="18" /> {{ myRank ? L(`Yarıştasın · ${myRank}. sıra`, `You're in · rank ${myRank}`) : L("Yarıştasın", "You're in") }}</NuxtLink>
       </section>
 
@@ -529,6 +533,7 @@ const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
 @keyframes og-shine { 0%, 55% { background-position: -150% 0; } 100% { background-position: 150% 0; } }
 .og__cta-btn:hover { transform: translateY(-2px); box-shadow: 0 0 0 1px rgb(187 247 208 / 0.8) inset, 0 16px 40px -10px rgb(74 222 128 / 0.95), 0 0 80px -16px rgb(45 212 191 / 1); }
 .og__cta-btn--sm { height: 48px; padding: 0 1.3rem; font-size: 0.95rem; }
+.og__joined--wait { color: #93c5fd !important; border-color: rgb(96 165 250 / 0.4) !important; background: rgb(96 165 250 / 0.08) !important; }
 .og__joined { display: inline-flex; align-items: center; gap: 0.45rem; height: 56px; padding: 0 1.3rem; border-radius: 14px; font-weight: 800; text-decoration: none; color: #4ade80; border: 1px solid rgb(74 222 128 / 0.4); background: rgb(74 222 128 / 0.08); }
 .og__btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.85rem 1.3rem; border-radius: 14px; font-weight: 800; font-size: 0.95rem; text-decoration: none; background: #4ade80; color: #04120a; box-shadow: 0 10px 30px -12px rgb(74 222 128 / 0.8); }
 .og__btn:hover { filter: brightness(1.06); }
