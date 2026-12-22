@@ -8,11 +8,11 @@ Plan ve ilerleme: [`docs/altyapi-tasima-plani.md`](./altyapi-tasima-plani.md)
 
 Sorun (23 Aralık 2026): her yüklemede `docker save` ile web + api + migrate imajının **tamamı** gidiyor (~2,3 GB ham; 9.3.0'da bir saatten uzun sürdü). Oysa sürümde değişen çoğu zaman yalnızca web'in derlenmiş kod katmanı (~74 MB); api ve migrate değişmemiş olabiliyor. `docker save`, sunucuda zaten olan katmanları atlamıyor.
 
-- [ ] **Hemen uygulanabilir:** yalnızca değişen imajı gönder (ör. sadece `apps/web` değiştiyse sadece `npmrungame-web`). Hangi imajın değiştiği `git diff --stat` ile belli.
-- [ ] **Kalıcı çözüm:** sunucuda yalnızca `127.0.0.1`'e açık özel Docker registry (`registry:2`); yerelden SSH tüneliyle (`ssh -L 5000:127.0.0.1:5000`) `docker push`. Sunucu yalnızca eksik katmanları alır, yükleme dakikalara iner. Dışarıya port açılmayacak.
-- [ ] Sunucuda `compose.prod.yml` imaj adları `127.0.0.1:5000/npmrungame-*` olacak; geri dönüş için önceki sürüm etiketi (`:onceki` ya da sürüm numarası) registry'de tutulacak.
+- [x] **Hemen uygulanabilir:** yalnızca değişen imajı gönder (ör. sadece `apps/web` değiştiyse sadece `npmrungame-web`). Hangi imajın değiştiği `git diff --stat` ile belli.
+- [x] **Kalıcı çözüm:** sunucuda yalnızca `127.0.0.1`'e açık özel Docker registry (`registry:2`); yerelden SSH tüneliyle (`ssh -L 5000:127.0.0.1:5000`) `docker push`. Sunucu yalnızca eksik katmanları alır, yükleme dakikalara iner. Dışarıya port açılmayacak.
+- [x] Compose değişmedi: sunucu depodan çekip `npmrungame-*:latest` diye etiketliyor; geri dönüş `:onceki` ile. Depo: `registry` konteyneri, `/opt/registry`, `127.0.0.1:5000` (23 Aralık 2026). api/migrate ilk değiştiklerinde depoya gidecek.
 - [ ] Eski registry katmanları için temizlik (garbage collect) ve disk kotası.
-- [ ] CLAUDE.md'deki "Canlıya yükleme" tarifini yeni akışa göre güncelle.
+- [x] CLAUDE.md'deki "Canlıya yükleme" tarifini yeni akışa göre güncelle.
 - Alternatif (tercih edilmedi): imajı sunucuda build etmek. Canlı çalışırken sunucunun CPU/RAM'ini yer.
 
 ## 0c. Bilgisayarı telefondan izleme / yönetme (fikir, ayrı yazılım)
