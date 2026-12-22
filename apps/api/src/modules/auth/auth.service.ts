@@ -293,6 +293,37 @@ export class AuthService {
     return { ...signed, sid, user };
   }
 
+  /**
+   * Hesap silme: oturumlar kapanır, sonra tek işlemde
+   * - üyenin belgeleri (kimliği üye olan, "uid_…" ile başlayan, alt koleksiyonları, uid alanı üye olan),
+   * - başka üyelerdeki arkadaşlık kaydı ve ondan gelen bildirimler,
+   * - sohbet durumları ve kullanıcı satırı (quiz, listeler, gizli alanlar, oturumlar bağlı tablolarla birlikte gider).
+   * Sohbet mesajları karşı tarafta kalır; profil olmadığı için "Silinmiş kullanıcı" görünür.
+   * account_deletions kaydı (silme talebinin kendisi) yönetim geçmişi için durur.
+   */
+  async deleteAccount(uid: string): Promise<{ docs: number; user: boolean }> {
+    await this.signOutAll(uid);
+    const prefix = `${uid}_`;
+    // LIKE kullanılmaz: uid'deki _ joker sayılırdı
+    const sub1 = `registered_users/${uid}/`;
+    const sub2 = `user_platform_games/${uid}/`;
+    return this.prisma.$transaction(async (tx) => {
+      const docs = await tx.$executeRaw`
+        DELETE FROM docs
+        WHERE collection <> 'account_deletions' AND collection <> 'blogs' AND (
+          id = ${uid}
+          OR left(id, ${prefix.length}) = ${prefix}
+          OR left(collection, ${sub1.length}) = ${sub1}
+          OR left(collection, ${sub2.length}) = ${sub2}
+          OR data->>'uid' = ${uid}
+          OR (collection LIKE 'registered_users/%/notifications' AND data->>'fromUid' = ${uid})
+        )`;
+      await tx.chatState.deleteMany({ where: { userId: uid } });
+      const { count } = await tx.user.deleteMany({ where: { id: uid } });
+      return { docs, user: count > 0 };
+    });
+  }
+
   private async close(uid: string, ids: string[]): Promise<void> {
     if (!ids.length) return;
     await this.prisma.session.deleteMany({ where: { userId: uid, id: { in: ids } } });

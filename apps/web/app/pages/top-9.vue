@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GiftNavLink from "~/components/layout/GiftNavLink.vue";
 import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 definePageMeta({
   layout: false,
@@ -49,6 +50,7 @@ onUnmounted(() => {
         <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
       </button>
       <nav class="t9__nav-links t9__nav-links--desktop" :aria-label="tt('Ana menü')">
+        <GiftNavLink chip />
         <SubtitleNavLink chip />
         <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
         <NuxtLink to="/basla" class="t9__pill">
@@ -87,6 +89,7 @@ onUnmounted(() => {
       </div>
       <nav class="t9__nav-sheet__links" :aria-label="tt('Mobil menü')">
         <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
+        <GiftNavLink @click="closeNav" />
         <SubtitleNavLink @click="closeNav" />
         <NuxtLink to="/basla" class="t9__pill" @click="closeNav">
           <v-icon icon="mdi-rocket-launch" size="16" />

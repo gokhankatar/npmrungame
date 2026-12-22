@@ -22,6 +22,12 @@ export type AdminQuestion = {
 export class QuizAdminService {
   constructor(@Inject(PrismaService) private readonly prisma: PrismaService) {}
 
+  /** Daha önce soru üretilmiş (ya da silinmiş) mi */
+  async known(appId?: number) {
+    const rows = await this.prisma.quizGame.findMany({ where: appId ? { appId } : {}, select: { appId: true } });
+    return rows.map((r) => r.appId);
+  }
+
   async games() {
     const [games, counts] = await Promise.all([
       this.prisma.quizGame.findMany({ where: { deleted: false }, orderBy: { name: "asc" } }),

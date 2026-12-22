@@ -21,7 +21,7 @@ export default defineEventHandler((event) =>
       const action = String(body?.action || "");
 
       if (action === "generate") {
-        assertKnownMedia(appId);
+        await assertKnownMedia(appId);
         const row = (await apiAdminGames(event)).find((r) => r.appId === appId);
         const name = row?.name || quizMediaById(appId)?.name || cleanName(String(body?.name || "").slice(0, 120));
         if (!name) throw createError({ statusCode: 400, statusMessage: "bad_name" });

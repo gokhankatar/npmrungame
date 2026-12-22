@@ -19,6 +19,15 @@ export async function wikiPage(title: string): Promise<{ title: string; text: st
   return page ? { title: page.title, text: (page.extract ?? "").split(/\n== (?:References|Notes|External links|See also) ==/)[0]! } : null;
 }
 
+/** Sayfa numarasıyla (film ve dizi quizlerinin numarası buradan gelir) */
+export async function wikiPageById(pageId: number): Promise<{ title: string; text: string } | null> {
+  const r = await wiki<{ query?: { pages?: { title: string; extract?: string; missing?: boolean }[] } }>({
+    action: "query", prop: "extracts", explaintext: "1", pageids: String(pageId),
+  });
+  const page = r.query?.pages?.[0];
+  return page && !page.missing ? { title: page.title, text: (page.extract ?? "").split(/\n== (?:References|Notes|External links|See also) ==/)[0]! } : null;
+}
+
 export async function wikiSearch(text: string, limit: number): Promise<string[]> {
   const r = await wiki<{ query?: { search?: { title: string }[] } }>({ action: "query", list: "search", srsearch: text, srlimit: String(limit) });
   return (r.query?.search ?? []).map((s) => s.title);

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GiftNavLink from "~/components/layout/GiftNavLink.vue";
 import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import { useDiscoverSocial } from "~/composables/social/useDiscoverSocial";
@@ -576,6 +577,7 @@ async function onModAction(
           <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
         </button>
         <nav class="disc__nav-links disc__nav-links--desktop" :aria-label="tt('Keşfet menü')">
+          <GiftNavLink chip />
           <SubtitleNavLink chip />
           <NuxtLink to="/">{{ tt("Anasayfa") }}</NuxtLink>
           <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
@@ -620,6 +622,7 @@ async function onModAction(
       </div>
       <nav class="disc__nav-sheet__links" :aria-label="tt('Mobil menü')">
         <NuxtLink to="/" @click="closeNav">{{ tt("Anasayfa") }}</NuxtLink>
+        <GiftNavLink @click="closeNav" />
         <SubtitleNavLink @click="closeNav" />
         <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink

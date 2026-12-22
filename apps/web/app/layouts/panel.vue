@@ -18,6 +18,7 @@ import BadgeCelebrate from "~/components/badges/BadgeCelebrate.vue";
 import { isWindowsBrowser } from "~/composables/ui/useAppDownload";
 import store from "~/store/store";
 import { formatAppVersionLabel } from "~/utils/site/appVersion";
+import { REF_STORAGE_KEY } from "~/utils/referral/referral";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { canViewSiteTraffic, isAppManager } from "~/utils/admin/userRoles";
 
@@ -62,6 +63,25 @@ onMounted(async () => {
     ? await $fetch<{ installed: boolean }>("/api/account/desktop-app", { headers: { Authorization: `Bearer ${token}` }, retry: 0 }).catch(() => null)
     : null;
   offerApp.value = !r?.installed;
+});
+/** Kayıtta girilen kayıt kodu (tarayıcıda bekliyor): hesap açıldıysa bir kez gönderilir; kesin cevapta silinir */
+onMounted(async () => {
+  let code = "";
+  try {
+    code = localStorage.getItem(REF_STORAGE_KEY) || "";
+  } catch {
+    return;
+  }
+  if (!code) return;
+  const token = await (useNuxtApp() as any).$auth?.currentUser?.getIdToken?.().catch(() => null);
+  if (!token) return;
+  try {
+    await $fetch("/api/referral/claim", { method: "POST", body: { code }, headers: { Authorization: `Bearer ${token}` }, retry: 0 });
+    localStorage.removeItem(REF_STORAGE_KEY);
+  } catch (e: any) {
+    // 4xx (geçersiz kod, süresi geçti, kendi kodu) kesin: bir daha denenmez. Ağ / sunucu hatasında sonraki açılışta yeniden
+    if (Number(e?.statusCode) >= 400 && Number(e?.statusCode) < 500 && e?.statusCode !== 429) localStorage.removeItem(REF_STORAGE_KEY);
+  }
 });
 /** "Uygulama ve senkronizasyon": Epic / Nintendo bağlıysa ya da masaüstü uygulamasının içindeyse menüde görünür */
 const connectorSync = useConnectorSync();

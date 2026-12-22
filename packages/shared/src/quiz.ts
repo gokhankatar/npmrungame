@@ -78,7 +78,7 @@ export type QuizGameCard = {
 };
 
 /** Kartta geçerli zorluk: başladıysa onunki, yoksa tercih edilen (açık değilse ilk açık olan) */
-export const cardLevel = (g: QuizGameCard, wanted: QuizLevel): QuizLevel =>
+export const cardLevel = (g: Pick<QuizGameCard, "state" | "level"> & { open: readonly QuizLevel[] }, wanted: QuizLevel): QuizLevel =>
   g.state === "done" || g.state === "resume" ? g.level : g.open.includes(wanted) ? wanted : g.open[0] || wanted;
 
 /** Keşfet'te ziyaretçiye gösterilen liste */

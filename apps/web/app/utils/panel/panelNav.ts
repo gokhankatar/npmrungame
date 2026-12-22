@@ -118,9 +118,9 @@ export const panelNavItems: PanelNavItem[] = [
     ],
   },
   {
-    title: "Aktiviteler",
-    titleKey: "panel.nav.rewards",
-    icon: "mdi-medal-outline",
+    title: "Öneriler",
+    titleKey: "panel.nav.suggest",
+    icon: "mdi-star-shooting-outline",
     children: [
       {
         title: "Ne oynasam",
@@ -134,6 +134,13 @@ export const panelNavItems: PanelNavItem[] = [
         to: "/dashboard/ne-izlesem",
         icon: "mdi-popcorn",
       },
+    ],
+  },
+  {
+    title: "Oyun alanı",
+    titleKey: "panel.nav.playground",
+    icon: "mdi-gamepad-square-outline",
+    children: [
       {
         title: "Quizler",
         titleKey: "panel.nav.quiz",
@@ -141,10 +148,18 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-head-question-outline",
       },
       {
-        title: "Rozetler",
-        titleKey: "panel.nav.badges",
-        to: "/dashboard/rozetler",
-        icon: "mdi-medal-outline",
+        title: "Piksel Avı",
+        titleKey: "panel.nav.pixel",
+        to: "/dashboard/piksel-avi",
+        icon: "mdi-dots-grid",
+      },
+      {
+        title: "Oyun hediyesi",
+        titleKey: "panel.nav.gift",
+        to: "/dashboard/oyun-hediyesi",
+        icon: "mdi-gift-outline",
+        // Kampanyanın hukuki durumu netleşene kadar yalnızca site sahibi görür
+        ownerOnly: true,
       },
     ],
   },
@@ -314,10 +329,24 @@ export const adminServiceItems: PanelNavItem[] = [
     ownerOnly: true,
   },
   {
-    title: "Oyun kataloğu",
+    title: "Sunucumuzdaki veriler",
     titleKey: "panel.services.catalog",
     to: "/dashboard/katalog",
     icon: "mdi-database-sync-outline",
+    ownerOnly: true,
+  },
+  {
+    title: "Kayıt silmek isteyenler",
+    titleKey: "panel.services.deletions",
+    to: "/dashboard/hesap-silme",
+    icon: "mdi-account-remove-outline",
+    ownerOnly: true,
+  },
+  {
+    title: "Kampanya yönetimi",
+    titleKey: "panel.services.gift",
+    to: "/dashboard/kampanya-yonetimi",
+    icon: "mdi-gift-outline",
     ownerOnly: true,
   },
 ];

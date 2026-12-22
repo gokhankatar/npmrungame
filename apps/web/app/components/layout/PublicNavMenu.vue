@@ -3,6 +3,7 @@
  * Herkese açık sayfaların mobil menüsü: hamburger + tam ekran panel.
  * Sayfanın kendi yatay menüsüne `pnm-desktop` sınıfı verilir; ≤720px'te gizlenir.
  */
+import GiftNavLink from "~/components/layout/GiftNavLink.vue";
 import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 import store from "~/store/store";
 
@@ -76,6 +77,7 @@ onUnmounted(() => {
           >
             {{ l.label }}
           </NuxtLink>
+          <GiftNavLink @click="close" />
           <SubtitleNavLink :class="{ 'pnm__on': route.path === '/turkce-altyazi' }" @click="close" />
           <NuxtLink v-if="signedIn" to="/dashboard" class="pnm__cta" @click="close">
             <v-icon icon="mdi-view-dashboard-outline" size="18" />

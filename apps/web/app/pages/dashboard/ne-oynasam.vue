@@ -11,7 +11,6 @@ import { FIT_RENEW_DAYS, FIT_TIERS, type FitMe, type FitPickItem, type FitResult
 import { fitTone } from "~/utils/play-fit/playFitText";
 import type { Taste } from "~/utils/play-fit/playFitTaste";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
@@ -55,9 +54,6 @@ const outOf = computed(() => !!me.value && me.value.allowance > 0 && me.value.le
 
 /* ---- zevk anketi: oynama verisi olmayan oyuncu için ---- */
 const _store = store();
-const isOwner = computed(() => isChannelOwner(_store.user?.uid));
-/** Demo anket düğmesi yalnızca geliştirme ortamında (canlıda hiç çıkmaz) */
-const showDemo = computed(() => import.meta.dev && isOwner.value);
 const survey = ref<"" | "real" | "demo">("");
 /** Platform bağlı ama yeterli oyun çıkmadı */
 const noData = ref(false);
@@ -351,11 +347,14 @@ onMounted(async () => {
 <template>
   <div class="no">
     <header v-if="me && me.allowance" class="no__top">
-      <div class="no__left">
-        <strong>{{ me.left }}</strong>
-        <span>{{ L(`jetonun kaldı (${FIT_RENEW_DAYS} günde ${me.allowance})`, `${me.left === 1 ? "token" : "tokens"} left (${me.allowance} every ${FIT_RENEW_DAYS} days)`) }}</span>
-        <i aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" /></i>
-        <small v-if="renewDay">{{ L(`Sıradaki jetonun ${renewDay} günü gelir`, `Next one returns on ${renewDay}`) }}</small>
+      <div class="no__left" :class="{ 'no__left--empty': !me.left }">
+        <span class="no__coin" aria-hidden="true"><v-icon icon="mdi-star-four-points" size="22" /></span>
+        <div class="no__count">
+          <strong>{{ me.left }}<small>/ {{ me.allowance }}</small></strong>
+          <span>{{ L(`jetonun kaldı · ${FIT_RENEW_DAYS} günde ${me.allowance} jeton`, `${me.left === 1 ? "token" : "tokens"} left · ${me.allowance} every ${FIT_RENEW_DAYS} days`) }}</span>
+        </div>
+        <i aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" :style="{ '--i': n }" /></i>
+        <small v-if="renewDay" class="no__renew"><v-icon icon="mdi-timer-sand" size="14" />{{ L(`Sıradaki jetonun ${renewDay} günü gelir`, `Next one returns on ${renewDay}`) }}</small>
       </div>
     </header>
 
@@ -366,9 +365,6 @@ onMounted(async () => {
     </div>
 
     <template v-else>
-      <button v-if="showDemo && !survey && !busy" type="button" class="no__btn no__demo" @click="openSurvey('demo')">
-        <v-icon icon="mdi-clipboard-text-outline" size="18" /> {{ L("Platformsuz oyuncu anketini dene (demo)", "Try the survey for players without platforms (demo)") }}
-      </button>
 
       <TasteSurvey v-if="survey" v-show="!busy" :key="survey" :initial="survey === 'real' ? me.taste : null" :demo="survey === 'demo'" @done="finishSurvey" @close="survey = ''" />
 
@@ -569,14 +565,32 @@ onMounted(async () => {
 .no { display: grid; gap: 1.25rem; max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px)); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
 .no h2, .no p, .no ul { margin: 0; padding: 0; }
 .no ul { list-style: none; }
-.no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-end; gap: 1rem 2rem; }
-.no__left { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.1rem 0.7rem; }
-.no__left strong { font-size: 2.6rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
-.no__left span { max-width: 32ch; color: var(--panel-muted, #94a3b8); font-size: 0.86rem; line-height: 1.3; }
-.no__left small { grid-column: 1 / -1; margin-top: 0.35rem; color: var(--panel-muted, #94a3b8); font-size: 0.8rem; }
-.no__left i { display: flex; grid-column: 1 / -1; gap: 0.3rem; margin-top: 0.45rem; }
-.no__left u { flex: 1; height: 0.35rem; border-radius: 99px; background: rgb(148 163 184 / 0.3); }
-.no__left u.on { background: color-mix(in srgb, #34d399 var(--gk), var(--gb)); }
+.no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 1rem 2rem; }
+/* Jeton kartı: dönen parlak jeton, sayı ve sırayla dolan çubuk */
+.no__left {
+  position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0.2rem 0.85rem;
+  width: min(100%, 26rem); padding: 0.95rem 1.1rem; border-radius: 18px; overflow: hidden;
+  border: 1px solid color-mix(in srgb, #fbbf24 28%, transparent);
+  background: linear-gradient(120deg, rgb(251 191 36 / 0.12), rgb(52 211 153 / 0.06) 55%, transparent);
+}
+.no__left::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.08) 50%, transparent 65%); transform: translateX(-100%); animation: no-sweep 4.5s ease-in-out 0.6s infinite; }
+.no__left--empty { border-color: rgb(148 163 184 / 0.25); background: rgb(148 163 184 / 0.06); }
+.no__coin { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 50%; color: #78350f; background: radial-gradient(circle at 32% 28%, #fef3c7, #fbbf24 45%, #d97706); box-shadow: 0 0 0 3px rgb(251 191 36 / 0.2), 0 10px 24px -8px rgb(251 191 36 / 0.7); animation: no-coin 3.2s ease-in-out infinite; }
+.no__left--empty .no__coin { filter: grayscale(1); opacity: 0.6; animation: none; }
+.no__count { display: grid; gap: 0.15rem; min-width: 0; }
+.no__count strong { display: flex; align-items: baseline; gap: 0.3rem; font-size: 2.2rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; animation: no-pop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1); }
+.no__count strong small { font-size: 0.95rem; font-weight: 800; color: var(--panel-muted, #94a3b8); }
+.no__count span { color: var(--panel-muted, #94a3b8); font-size: 0.82rem; line-height: 1.3; }
+.no__left i { display: flex; grid-column: 1 / -1; gap: 0.25rem; margin-top: 0.6rem; }
+.no__left u { flex: 1; height: 0.45rem; border-radius: 99px; background: rgb(148 163 184 / 0.22); }
+.no__left u.on { background: linear-gradient(90deg, #fbbf24, #34d399); box-shadow: 0 0 10px -2px rgb(52 211 153 / 0.6); transform-origin: left; animation: no-fill 0.45s ease-out both; animation-delay: calc(var(--i) * 45ms); }
+.no__renew { display: inline-flex; align-items: center; gap: 0.3rem; grid-column: 1 / -1; margin-top: 0.45rem; color: var(--panel-muted, #94a3b8); font-size: 0.78rem; line-height: 1; }
+.no__renew .v-icon { display: block; height: 14px; line-height: 14px; }
+@keyframes no-coin { 0%, 100% { transform: rotateY(0) translateY(0); } 25% { transform: rotateY(180deg) translateY(-2px); } 50% { transform: rotateY(360deg) translateY(0); } }
+@keyframes no-fill { from { transform: scaleX(0); opacity: 0.3; } }
+@keyframes no-pop { from { transform: scale(0.7); opacity: 0; } }
+@keyframes no-sweep { 0% { transform: translateX(-100%); } 40%, 100% { transform: translateX(100%); } }
+@media (prefers-reduced-motion: reduce) { .no__coin, .no__left u.on, .no__count strong, .no__left::after { animation: none; } }
 .no__state { display: grid; justify-items: center; gap: 0.8rem; padding: 3.5rem 1rem; }
 
 .no__btn { display: inline-flex; align-items: center; justify-content: center; min-height: 2.75rem; padding: 0 1.3rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.35)); border-radius: 99px; color: inherit; font-weight: 700; text-decoration: none; transition: background 0.15s ease; }

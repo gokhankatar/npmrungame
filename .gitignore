@@ -36,3 +36,9 @@ packages/db/src/generated
 
 # Yıl özeti müziği (Pixabay lisansı: tek başına dağıtılamaz, açık repoya girmez; imaja yerelden girer)
 apps/web/public/recap/*.mp3
+
+# Kampanya videoları ve görselleri (büyük dosya, açık repoya girmez)
+docs/kampanya/
+
+# Geri sayım sesi (Pixabay parçasından kesit: tek başına dağıtılamaz, açık repoya girmez; imaja yerelden girer)
+apps/web/public/media/campaign/

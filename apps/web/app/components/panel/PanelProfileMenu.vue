@@ -56,6 +56,7 @@ function go(to: string) {
 const links = computed(() => [
   { to: "/", icon: "mdi-home-outline", label: tx("panel.profile.home"), count: 0 },
   { to: "/dashboard/account", icon: "mdi-account-cog-outline", label: tx("panel.profile.account"), count: 0 },
+  { to: "/dashboard/rozetler", icon: "mdi-medal-outline", label: tx("panel.profile.badges"), count: 0 },
   { to: "/dashboard/notifications", icon: "mdi-bell-outline", label: tx("panel.profile.notifications"), count: notifUnread.value },
   { to: "/dashboard/messages", icon: "mdi-message-text-outline", label: tx("panel.profile.messages"), count: chatUnread.value },
 ]);

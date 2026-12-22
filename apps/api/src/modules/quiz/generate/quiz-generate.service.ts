@@ -1,6 +1,6 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { QUIZ_MEDIA, quizKind } from "@npmrungame/shared/quizMedia";
+import { QUIZ_MEDIA, quizKind, quizMediaById } from "@npmrungame/shared/quizMedia";
 import { ENV, type Env } from "../../../config/env.js";
 import { PrismaService } from "../../../infra/prisma/prisma.service.js";
 import { RedisService } from "../../../infra/redis/redis.service.js";
@@ -85,6 +85,12 @@ export class QuizGenerateService {
       const row = rows.get(m.id);
       return !row || row.pending + row.approved < MEDIA_KEEP;
     }).map((m) => ({ appId: m.id, name: m.name, header: m.poster }));
+    // Kendiliğinden eklenen yeni film ve diziler (listede yok, ilk soruları "quiz-discover" ile gelir)
+    for (const g of games) {
+      if (quizKind(g.appId) === "game" || quizMediaById(g.appId)) continue;
+      const row = rows.get(g.appId);
+      if (row && row.pending + row.approved < MEDIA_KEEP) media.push({ appId: g.appId, name: g.name, header: g.header });
+    }
 
     const lists = { game: [...top, ...added], media };
     const turn = (await this.redis.client.get(TURN_KEY)) === "media" ? "game" : "media";

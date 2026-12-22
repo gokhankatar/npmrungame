@@ -90,6 +90,8 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   else if (n.type === "quiz_invite") void navigateTo("/dashboard/quiz");
   else if (n.type === "finished_sync") void navigateTo("/dashboard");
   else if (n.type === "year_recap") void navigateTo("/dashboard/yil-ozeti");
+  else if (n.type === "gift_result" || n.type === "gift_invite") void navigateTo("/dashboard/oyun-hediyesi");
+  else if (n.type === "pixel_duel" || n.type === "pixel_result") void navigateTo(`/dashboard/piksel-avi?duel=${encodeURIComponent(n.duelId || "")}`);
   else if (n.type === "profile_view" || n.type === "friend_accepted") void navigateTo(`/oyuncu/${n.fromUid}`);
 }
 
@@ -240,6 +242,14 @@ function notifText(n: (typeof notifications.value)[number]) {
       return tx("panel.notify.finishedSyncText").replace("{n}", String(n.count || ""));
     case "year_recap":
       return tx("panel.notify.recapText").replace("{n}", String(n.count || ""));
+    case "pixel_duel":
+      return tx("panel.notify.pixelDuel");
+    case "pixel_result":
+      return tx("panel.notify.pixelResult").replace("{n}", String(n.count || 1));
+    case "gift_invite":
+      return tx("panel.notify.giftInvite");
+    case "gift_result":
+      return tx(n.fromUid ? "panel.notify.giftWinner" : "panel.notify.giftNoWinner").replace("{n}", String(n.count || 0));
     default:
       return tx("panel.notify.friendAccepted");
   }

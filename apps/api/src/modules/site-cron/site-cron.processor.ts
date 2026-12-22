@@ -16,6 +16,7 @@ export const SITE_CRONS: Record<string, string> = {
   "discover-achievements": "*/5 * * * *",
   "rank-recompute": "*/15 * * * *",
   "quiz-generate": "0 */6 * * *",
+  "quiz-discover": "20 5,13,21 * * *",
   "finished-scan": "17 * * * *",
   "community-ttb": "41 * * * *",
   "media-sync": "3-59/10 * * * *",

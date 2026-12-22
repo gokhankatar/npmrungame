@@ -12,6 +12,9 @@ export type QuizKind = (typeof QUIZ_KINDS)[number];
 const FILM_BASE = 1_000_000_000;
 const SERIES_BASE = 1_500_000_000;
 export const quizKind = (id: number): QuizKind => (id >= SERIES_BASE ? "series" : id >= FILM_BASE ? "film" : "game");
+/** Film / dizi quiz numarasından Wikipedia sayfa numarası (ve tersi) */
+export const quizWikiPageId = (id: number) => (id >= SERIES_BASE ? id - SERIES_BASE : id - FILM_BASE);
+export const quizMediaId = (kind: Exclude<QuizKind, "game">, pageId: number) => (kind === "series" ? SERIES_BASE : FILM_BASE) + pageId;
 
 export type QuizMedia = { id: number; cat: string; name: string; nameEn: string; poster: string };
 
@@ -26,6 +29,7 @@ export type QuizCategory = { key: string; name: string; nameEn: string; icon: st
 
 export const QUIZ_CATEGORIES: Record<Exclude<QuizKind, "game">, QuizCategory[]> = {
   film: [
+    { key: "yeni", name: "Yeni çıkanlar", nameEn: "New releases", icon: "mdi-new-box", tone: "74 222 128" },
     { key: "seri", name: "Üçlemeler ve seriler", nameEn: "Trilogies & sagas", icon: "mdi-filmstrip-box-multiple", tone: "251 191 36" },
     { key: "aksiyon", name: "Aksiyon", nameEn: "Action", icon: "mdi-fire", tone: "251 113 133" },
     { key: "korku", name: "Korku", nameEn: "Horror", icon: "mdi-ghost", tone: "167 139 250" },
@@ -37,6 +41,7 @@ export const QUIZ_CATEGORIES: Record<Exclude<QuizKind, "game">, QuizCategory[]> 
     { key: "animasyon", name: "Animasyon", nameEn: "Animation", icon: "mdi-palette", tone: "52 211 153" },
   ],
   series: [
+    { key: "yeni", name: "Yeni çıkanlar", nameEn: "New releases", icon: "mdi-new-box", tone: "74 222 128" },
     { key: "kore", name: "Kore dizileri", nameEn: "K-dramas", icon: "mdi-heart-multiple", tone: "251 113 133" },
     { key: "oyun", name: "Oyundan uyarlama", nameEn: "Based on games", icon: "mdi-controller-classic", tone: "129 140 248" },
     { key: "suc", name: "Suç ve gerilim", nameEn: "Crime & thriller", icon: "mdi-fingerprint", tone: "148 163 184" },
@@ -49,10 +54,16 @@ export const QUIZ_CATEGORIES: Record<Exclude<QuizKind, "game">, QuizCategory[]> 
   ],
 };
 
-/** Bir türün tüm kartları: quizi hazır olan oyuncunun kendi kartı, olmayan "çok yakında" */
+/**
+ * Bir türün tüm kartları: quizi hazır olan oyuncunun kendi kartı, olmayan "çok yakında".
+ * Listede olmayıp kendiliğinden eklenen yeni yapımlar (quizi hazırsa) "Yeni çıkanlar"da başta.
+ */
 export function mediaCards(kind: Exclude<QuizKind, "game">, mine: readonly QuizGameCard[]): (QuizGameCard & { cat: string; made: boolean })[] {
   const have = new Map(mine.map((g) => [g.appId, g]));
-  return QUIZ_MEDIA.filter((m) => quizKind(m.id) === kind).map((m) => {
+  const fresh = mine
+    .filter((g) => quizKind(g.appId) === kind && !BY_ID.has(g.appId))
+    .map((g) => ({ ...g, poster: g.poster || g.header, cat: "yeni", made: true }));
+  return [...fresh, ...QUIZ_MEDIA.filter((m) => quizKind(m.id) === kind).map((m) => {
     const g = have.get(m.id);
     return {
       ...(g || { appId: m.id, header: "", hours: 0, recent: false, state: "soon" as const, open: [], level: 2 as const, cleared: 0 as const, points: 0, correct: 0 }),
@@ -61,5 +72,5 @@ export function mediaCards(kind: Exclude<QuizKind, "game">, mine: readonly QuizG
       cat: m.cat,
       made: !!g,
     };
-  });
+  })];
 }

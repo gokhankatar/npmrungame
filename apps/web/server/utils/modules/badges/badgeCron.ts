@@ -34,6 +34,19 @@ import {
 import { countGameLists } from "../library/gameLists";
 import { quizPlayer, quizPlayers } from "../quiz/quizTotals";
 import { getUser, listUsers } from "../users/privateFields";
+import { apiFetch } from "../../integrations/api/apiClient";
+
+/** Masaüstü uygulamasıyla giriş yapmış üyeler (api'deki oturumlardan; 10 dk saklanır) */
+async function desktopUids(): Promise<Set<string>> {
+  const key = "badges:desktop-uids:v1";
+  const hit = await cacheGet<string[]>(key).catch(() => null);
+  if (hit) return new Set(hit);
+  const rows = await apiFetch<{ uid: string }[]>("/internal/auth/desktop-users").catch(() => null);
+  if (!rows) return new Set();
+  const uids = [...new Set(rows.map((r) => String(r.uid)))];
+  await cacheSet(key, uids, 600).catch(() => {});
+  return new Set(uids);
+}
 
 export const BADGE_BOARD_KEY = "badges:board:v1";
 const BOARD_TTL_SEC = 7 * 24 * 60 * 60;
@@ -97,6 +110,12 @@ type Ctx = {
   rated: Set<string>;
   /** uid → yazdığı öneri + destek talebi */
   feedback: Map<string, number>;
+  /** Masaüstü uygulamasıyla giriş yapanlar */
+  desktop: Set<string>;
+  /** uid → Piksel Avı toplamları (pixel_stats) */
+  pixel: Map<string, { solved: number; wins: number }>;
+  /** uid → kayıt koduyla katılan kişi sayısı */
+  invited: Map<string, number>;
 };
 
 const num = (v: unknown) => {
@@ -210,6 +229,10 @@ function metricsFor(u: UserRow, ctx: Ctx, counts: { completed: number; friends: 
     gamerscore: num(d.xboxGamerscore),
     youtube: String(d.youtubeChannelId || "").trim().startsWith("UC") ? 1 : 0,
     exclusive: exclusiveMetric(u.uid),
+    desktop: ctx.desktop.has(u.uid) ? 1 : 0,
+    pixelSolved: ctx.pixel.get(u.uid)?.solved || 0,
+    duelWins: ctx.pixel.get(u.uid)?.wins || 0,
+    invited: ctx.invited.get(u.uid) || 0,
   };
 }
 
@@ -340,6 +363,13 @@ export async function runBadgePass(opts: { force?: boolean; deadline?: number } 
     return res;
   }
 
+  const [desktop, pixelStats, joins] = await Promise.all([
+    desktopUids(),
+    docList("pixel_stats", ["solved", "wins"]).catch(() => []),
+    docList("referral_joins", ["by"]).catch(() => []),
+  ]);
+  const invited = new Map<string, number>();
+  for (const j of joins) invited.set(String(j.data.by), (invited.get(String(j.data.by)) || 0) + 1);
   const [usersRaw, conns, top10s, quizzes, rankScans, playScans, fits, ratings, ...feedback] = await Promise.all([
     listUsers(USER_FIELDS),
     docList("platform_connections", ["uid", "platform", "count"]),
@@ -358,7 +388,7 @@ export async function runBadgePass(opts: { force?: boolean; deadline?: number } 
   }));
   res.users = users.length;
 
-  const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users), quiz: new Map(), play: new Map(), epic: new Map(), nintendo: new Map(), fit: new Map(fits.map((f) => [f.id, fitCount(f.data)])), rated: new Set(ratings.map((r) => r.id)), feedback: new Map() };
+  const ctx: Ctx = { companion: new Map(), top10: new Map(), rankTier: rankTiers(users), quiz: new Map(), play: new Map(), epic: new Map(), nintendo: new Map(), fit: new Map(fits.map((f) => [f.id, fitCount(f.data)])), rated: new Set(ratings.map((r) => r.id)), feedback: new Map(), desktop, pixel: new Map(pixelStats.map((p) => [p.id, { solved: num(p.data.solved), wins: num(p.data.wins) }])), invited };
   for (const { data } of feedback.flat()) ctx.feedback.set(String(data.uid), (ctx.feedback.get(String(data.uid)) || 0) + 1);
   const ranks = new Map(rankScans.map((s) => [s.id, s.data]));
   const scans = new Map(playScans.map((s) => [s.id, s.data]));
@@ -448,6 +478,11 @@ export async function computeBadgesForUser(
   }
 
   // Kayıt tarihi: tek belge okumasında createTime gelmiyor → kurucu rozeti tam turda verilir (zaten varsa korunur)
+  const [desktop, pixelStat, invitedN] = await Promise.all([
+    desktopUids(),
+    docGet(`pixel_stats/${uid}`).catch(() => null),
+    docCount("referral_joins", { field: "by", value: uid }).catch(() => 0),
+  ]);
   const [epic, nintendo, top10, quiz, rankScan, playScan, fit, rating, feedback, board] = await Promise.all([
     docGet(`platform_connections/${uid}_epic`).catch(() => null),
     docGet(`platform_connections/${uid}_nintendo`).catch(() => null),
@@ -473,6 +508,9 @@ export async function computeBadgesForUser(
     fit: new Map([[uid, fitCount(fit)]]),
     rated: new Set(rating ? [uid] : []),
     feedback: new Map([[uid, feedback.reduce((a, b) => a + b, 0)]]),
+    desktop,
+    pixel: new Map([[uid, { solved: num(pixelStat?.solved), wins: num(pixelStat?.wins) }]]),
+    invited: new Map([[uid, invitedN]]),
   };
   const counts = await countsFor(uid);
   const m = metricsFor(u, ctx, counts);

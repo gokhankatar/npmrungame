@@ -121,6 +121,18 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     void navigateTo(n.type === "year_recap" ? "/dashboard/yil-ozeti" : "/dashboard");
     return;
   }
+  if (n.type === "gift_result" || n.type === "gift_invite") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo("/dashboard/oyun-hediyesi");
+    return;
+  }
+  if (n.type === "pixel_duel" || n.type === "pixel_result") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo(`/dashboard/piksel-avi?duel=${encodeURIComponent(n.duelId || "")}`);
+    return;
+  }
   if (n.type === "badge" || n.type === "profile_view") {
     open.value = false;
     if (!n.read) void markRead(n.id);
@@ -356,6 +368,19 @@ const whenFull = (ms: number) =>
                   <v-icon icon="mdi-play" size="15" />
                 </span>
               </template>
+              <p v-else-if="n.type === 'pixel_duel'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.pixelDuel") }}
+              </p>
+              <p v-else-if="n.type === 'pixel_result'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.pixelResult").replace("{n}", String(n.count || 1)) }}
+              </p>
+              <p v-else-if="n.type === 'gift_result'">
+                <template v-if="n.fromUid"><strong>{{ n.fromName }}</strong> {{ tx("panel.notify.giftWinner").replace("{n}", String(n.count || 0)) }}</template>
+                <template v-else>{{ tx("panel.notify.giftNoWinner").replace("{n}", String(n.count || 0)) }}</template>
+              </p>
+              <p v-else-if="n.type === 'gift_invite'">{{ tx("panel.notify.giftInvite") }}</p>
               <p v-else-if="n.type === 'profile_view'">
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.profileView") }}

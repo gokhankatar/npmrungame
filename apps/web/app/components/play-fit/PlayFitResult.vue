@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** "Ne oynasam" analiz sonucu. Koyu yüzey iki temada da aynıdır. compact: anasayfadaki kısa örnek. */
+import TextSkeleton from "~/components/common/TextSkeleton.vue";
 import PlayFitStores from "~/components/play-fit/PlayFitStores.vue";
 import { hoursText } from "~/utils/games/completion";
 import type { FitResult } from "~/utils/play-fit/playFit";
@@ -26,14 +27,19 @@ const tone = computed(() => fitTone(props.r.score));
 /* Oyun hakkında: IGDB özeti, Türkçede bir kez çevrilip saklanan hâli */
 const about = ref<{ summary: string; story: string; lang: string } | null>(null);
 const aboutOpen = ref(false);
+const aboutLoading = ref(false);
 watch(
   () => [props.r.game.id, en.value] as const,
   async ([id, isEn]) => {
     about.value = null;
     aboutOpen.value = false;
+    aboutLoading.value = false;
     if (props.compact || !id) return;
+    aboutLoading.value = true;
     const r = await $fetch<{ summary: string; story: string; lang: string }>("/api/games/text", { query: { id, lang: isEn ? "en" : "tr" } }).catch(() => null);
-    if (r && props.r.game.id === id && (r.summary || r.story)) about.value = r;
+    if (props.r.game.id !== id) return;
+    if (r && (r.summary || r.story)) about.value = r;
+    aboutLoading.value = false;
   },
   { immediate: true }
 );
@@ -146,7 +152,11 @@ const PLAT: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox:
       {{ L("Şu platformlar okunamadığı için hesaba katılmadı: ", "Not included because they couldn't be read: ") }}{{ r.missing.map((m) => PLAT[m] || m).join(", ") }}
     </p>
 
-    <section v-if="about" class="pf__sec pf__about">
+    <section v-if="aboutLoading" class="pf__sec pf__about">
+      <h3>{{ L("Oyun hakkında", "About the game") }}</h3>
+      <TextSkeleton :lines="4" :label="en ? '' : 'Türkçeye çevriliyor…'" />
+    </section>
+    <section v-else-if="about" class="pf__sec pf__about">
       <h3>{{ L("Oyun hakkında", "About the game") }}</h3>
       <p :class="{ clamp: !aboutOpen }">{{ about.summary || about.story }}</p>
       <template v-if="aboutOpen && about.summary && about.story">

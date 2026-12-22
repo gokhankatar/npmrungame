@@ -35,6 +35,7 @@ import { steamGet } from "../../integrations/steam/steamApi";
 import { fetchXboxTitleHistory, xboxSessionFromMsa } from "../../integrations/xbox/xboxApi";
 import { computeLibraryValue, type LibraryValueInput } from "../library/libraryValueServer";
 import { runBadgePass } from "../badges/badgeCron";
+import { announceGift, freezeGiftResult } from "../referral/referral";
 
 const CRON_STATE_PATH = "ops/rank_cron";
 const SCAN_STATE_COLL = "rank_scan_state";
@@ -638,6 +639,9 @@ export async function runRankRecomputeCron(): Promise<RankCronResult> {
       errors.push(`cache:${errText(e)}`)
     );
   }
+  // Oyun hediyesi: süre bittiyse sıralama, rozet puanları yeniden hesaplanmadan önce dondurulur
+  await freezeGiftResult().catch((e: any) => errors.push(`gift:${errText(e)}`));
+  await announceGift().catch((e: any) => errors.push(`gift-invite:${errText(e)}`));
   // Rozetler: puanlar yazıldıktan sonra (aynı kilit altında, kalan süreyle)
   if (Date.now() < deadline - 3_000) {
     try {

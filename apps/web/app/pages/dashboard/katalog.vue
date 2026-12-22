@@ -157,10 +157,11 @@ const pageList = computed(() => {
   return out;
 });
 
-const sum = computed(() => res.value?.summary[type.value] || null);
-const hitKey = computed(() => (type.value === "media" ? "panel.catalog.hitMedia" : type.value === "ours" ? "panel.catalog.hitOurs" : type.value === "ttb" ? "panel.catalog.hitTtb" : "panel.catalog.hitMap"));
+const hitKeyOf = (k: string) => (k === "media" ? "panel.catalog.hitMedia" : k === "ours" ? "panel.catalog.hitOurs" : k === "ttb" ? "panel.catalog.hitTtb" : "panel.catalog.hitMap");
 const missKey = computed(() => (type.value === "media" ? "panel.catalog.missMedia" : type.value === "ours" ? "panel.catalog.missOurs" : type.value === "ttb" ? "panel.catalog.missTtb" : "panel.catalog.missMap"));
-const weekKey = computed(() => (type.value === "ours" ? "panel.catalog.samples" : "panel.catalog.week"));
+const hitKey = computed(() => hitKeyOf(type.value));
+const weekKeyOf = (k: string) => (k === "ours" ? "panel.catalog.samples" : "panel.catalog.week");
+const pct = (x: Sum) => (x.total ? Math.round((x.hit / x.total) * 100) : 0);
 /** İlk yüklemede ve tür değişince iskelet; sayfa / arama değişince eldeki soluklaşır */
 const skeleton = computed(() => loading.value && (!res.value || res.value.type !== type.value));
 </script>
@@ -185,24 +186,22 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
           :aria-selected="type === t.key"
           @click="pickType(t.key)"
         >
-          <span class="kat__type-ico"><v-icon :icon="t.icon" size="20" /></span>
-          <span class="kat__type-txt">
+          <span class="kat__type-top">
+            <span class="kat__type-ico"><v-icon :icon="t.icon" size="20" /></span>
             <strong>{{ tx(`panel.catalog.${t.key}`) }}</strong>
-            <span v-if="res" class="kat__type-n">{{ fmt(res.summary[t.key].total) }}</span>
-            <span v-else class="kat__skel kat__skel--n" />
           </span>
+          <template v-if="res">
+            <span class="kat__type-n">{{ fmt(res.summary[t.key].total) }}<small>{{ tx("panel.catalog.total") }}</small></span>
+            <span class="kat__type-foot">
+              <span><v-icon icon="mdi-calendar-week" size="13" />{{ tx(weekKeyOf(t.key)) }} <b>{{ fmt(res.summary[t.key].week) }}</b></span>
+              <span v-if="t.key !== 'ttb'"><v-icon icon="mdi-check-circle-outline" size="13" />{{ tx(hitKeyOf(t.key)) }} <b>{{ fmt(res.summary[t.key].hit) }}</b> · %{{ pct(res.summary[t.key]) }}</span>
+            </span>
+          </template>
+          <template v-else>
+            <span class="kat__skel kat__skel--n" />
+            <span class="kat__skel kat__skel--line" />
+          </template>
         </button>
-      </div>
-
-      <p class="kat__hint">{{ tx(`panel.catalog.${type}Hint`) }}</p>
-
-      <!-- Özet -->
-      <div class="kat__stats">
-        <div v-for="s in (type === 'ttb' ? (['total', 'week'] as const) : (['total', 'hit', 'week'] as const))" :key="s" class="kat__stat">
-          <span>{{ tx(s === "total" ? "panel.catalog.total" : s === "hit" ? hitKey : weekKey) }}</span>
-          <b v-if="sum && !skeleton">{{ fmt(sum[s]) }}<small v-if="s === 'hit' && sum.total"> · %{{ Math.round((sum.hit / sum.total) * 100) }}</small></b>
-          <i v-else class="kat__skel kat__skel--stat" />
-        </div>
       </div>
 
       <!-- Araçlar -->
@@ -308,9 +307,9 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
 .kat__head { margin-bottom: 1.2rem; }
 .kat__lead { margin-top: 0.35rem; color: var(--soft); font-size: 0.92rem; }
 
-.kat__types { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.7rem; }
+.kat__types { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.8rem; margin-bottom: 1.1rem; }
 .kat__type {
-  display: flex; align-items: center; gap: 0.75rem; padding: 0.85rem 1rem; text-align: left;
+  display: flex; flex-direction: column; align-items: stretch; gap: 0.7rem; padding: 1rem 1.1rem; text-align: left; min-width: 0;
   border-radius: 16px; border: 1px solid var(--line);
   background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 10%, transparent), transparent 70%);
   transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
@@ -318,17 +317,13 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
 .kat__type:hover { transform: translateY(-2px); }
 .kat__type--on { border-color: color-mix(in srgb, var(--tone) 60%, transparent); box-shadow: 0 10px 28px -14px var(--tone); }
 .kat__type-ico { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
-.kat__type-txt { display: flex; flex-direction: column; min-width: 0; }
-.kat__type-txt strong { font-size: 0.92rem; }
-.kat__type-n { font-size: 1.35rem; font-weight: 800; line-height: 1.1; color: var(--tone); }
-
-.kat__hint { margin: 0.8rem 0 0.9rem; font-size: 0.84rem; color: var(--soft); }
-
-.kat__stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.6rem; margin-bottom: 1rem; }
-.kat__stat { display: flex; flex-direction: column; gap: 0.2rem; padding: 0.7rem 0.9rem; border-radius: 12px; border: 1px solid var(--line); background: rgb(var(--v-theme-on-surface) / 0.03); }
-.kat__stat span { font-size: 0.75rem; color: var(--soft); }
-.kat__stat b { font-size: 1.15rem; }
-.kat__stat small { font-size: 0.75rem; font-weight: 600; color: var(--soft); }
+.kat__type-top { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }
+.kat__type-top strong { font-size: 0.95rem; line-height: 1.2; }
+.kat__type-n { display: flex; align-items: baseline; gap: 0.45rem; font-size: 1.9rem; font-weight: 900; line-height: 1; color: var(--tone); }
+.kat__type-n small { font-size: 0.72rem; font-weight: 700; color: var(--soft); }
+.kat__type-foot { display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; padding-top: 0.6rem; border-top: 1px solid var(--line); font-size: 0.74rem; color: var(--soft); }
+.kat__type-foot > span { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.55rem; border-radius: 999px; background: rgb(var(--v-theme-on-surface) / 0.05); }
+.kat__type-foot b { color: rgb(var(--v-theme-on-surface)); font-weight: 800; }
 
 .kat__tools { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin-bottom: 0.8rem; }
 .kat__search { display: flex; align-items: center; gap: 0.4rem; flex: 1 1 240px; max-width: 360px; padding: 0.45rem 0.75rem; border-radius: 10px; border: 1px solid var(--line); background: rgb(var(--v-theme-on-surface) / 0.03); }
@@ -401,10 +396,12 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
 @media (max-width: 760px) {
   .kat__list { grid-template-columns: 1fr; }
   .kat__types { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .kat__types, .kat__stats { gap: 0.45rem; }
-  .kat__type { flex-direction: column; align-items: flex-start; gap: 0.4rem; padding: 0.7rem; }
-  .kat__type-txt strong { font-size: 0.78rem; }
-  .kat__stat { padding: 0.55rem 0.65rem; }
+  .kat__types { gap: 0.5rem; }
+  .kat__type { padding: 0.75rem; gap: 0.5rem; }
+  .kat__type-top strong { font-size: 0.8rem; }
+  .kat__type-ico { width: 32px; height: 32px; border-radius: 10px; }
+  .kat__type-n { font-size: 1.45rem; }
+  .kat__type-foot { font-size: 0.68rem; }
   .kat__search { max-width: none; }
   .kat__found { margin-left: 0; }
 }

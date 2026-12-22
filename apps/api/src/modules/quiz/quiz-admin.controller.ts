@@ -37,11 +37,11 @@ export class QuizAdminController {
     return this.quiz.review(appId, body);
   }
 
-  /** Listede olmayan oyun da olabilir; film ve dizi yalnızca bilinen listeden */
+  /** Listede olmayan oyun da olabilir; film ve dizi bilinen listeden ya da daha önce kendiliğinden eklenmiş olandan */
   @Post("games/:appId/generate")
   @HttpCode(200)
-  generate(@AppId() appId: number, @Body(new ZodPipe(generateBody)) body: z.infer<typeof generateBody>) {
-    if (quizKind(appId) !== "game" && !quizMediaById(appId)) throw new BadRequestException("bad_app_id");
+  async generate(@AppId() appId: number, @Body(new ZodPipe(generateBody)) body: z.infer<typeof generateBody>) {
+    if (quizKind(appId) !== "game" && !quizMediaById(appId) && !(await this.quiz.known(appId)).length) throw new BadRequestException("bad_app_id");
     return this.producer.generateNow({ appId, ...body });
   }
 

@@ -2,6 +2,7 @@
 import { deleteField, doc, serverTimestamp, updateDoc } from "~/data/docs";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import AccountDevicesCard from "~/components/panel/AccountDevicesCard.vue";
+import AccountDeleteCard from "~/components/panel/AccountDeleteCard.vue";
 import PsnLinkWizard from "~/components/platforms/PsnLinkWizard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
@@ -943,6 +944,7 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
       </form>
     </section>
     <AccountDevicesCard class="account-card" />
+    <AccountDeleteCard class="account-card" />
     </template>
 
     <template v-else-if="tab === 'settings'">

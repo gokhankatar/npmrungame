@@ -37,3 +37,20 @@ export const sendResetLink = (to: string, link: string) =>
        ${small("Bağlantı <strong>1 saat</strong> geçerlidir ve bir kez kullanılır. Bu isteği sen yapmadıysan maili yok say; şifren değişmez.")}`
     ),
   });
+
+const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+/** Hesap silme onaylandıktan sonra veda maili */
+export const sendFarewell = (to: string, name: string) =>
+  send(to, {
+    subject: "npmrungame hesabın silindi, görüşmek üzere",
+    text: `Merhaba ${name},\n\nHesap silme talebin onaylandı; hesabın ve sana ait bütün veriler (profilin, listelerin, oyun ve platform bilgilerin, quiz skorların, rozetlerin) sistemimizden kaldırıldı.\n\nBugüne kadar bizimle oynadığın için teşekkürler. Ne zaman istersen aynı e-postayla yeniden kayıt olabilirsin; kapımız hep açık.\n\nİyi oyunlar!\nnpmrungame`,
+    html: layout(
+      "görüşmek üzere",
+      `<p style="margin:0 0 12px">Merhaba <strong style="color:#e8eef7">${esc(name)}</strong>,</p>
+       <p style="margin:0 0 12px">Hesap silme talebin onaylandı. Hesabın ve sana ait bütün veriler (profilin, listelerin, oyun ve platform bilgilerin, quiz skorların, rozetlerin) sistemimizden kaldırıldı.</p>
+       <p style="margin:0 0 12px">Bugüne kadar bizimle oynadığın için teşekkürler 💚 Ne zaman istersen aynı e-postayla yeniden kayıt olabilirsin; kapımız hep açık.</p>
+       <p style="margin:0;font-weight:700;color:#69f0ae">İyi oyunlar!</p>
+       ${small("Bu talebi sen yapmadıysan bu maile yanıt vererek bize hemen haber ver.")}`
+    ),
+  });

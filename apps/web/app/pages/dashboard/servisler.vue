@@ -18,6 +18,8 @@ type Stats = {
   desktop: { users: number } | null;
   endless: { active: number } | null;
   catalog: { total: number } | null;
+  deletions: { pending: number } | null;
+  gift: { players: number; removed: number } | null;
 };
 type Card = {
   key: string;
@@ -106,6 +108,22 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
     stat: () => {
       const c = stats.value?.catalog;
       return c ? { text: fill("panel.services.catalogStat", { n: c.total }) } : null;
+    },
+  },
+  "/dashboard/hesap-silme": {
+    desc: tx("panel.services.deletionsDesc"),
+    tone: "#fb7185",
+    stat: () => {
+      const d = stats.value?.deletions;
+      return d ? { text: fill("panel.services.deletionsStat", { n: d.pending }), hot: d.pending > 0 } : null;
+    },
+  },
+  "/dashboard/kampanya-yonetimi": {
+    desc: tx("panel.services.giftDesc"),
+    tone: "#4ade80",
+    stat: () => {
+      const g = stats.value?.gift;
+      return g ? { text: fill("panel.services.giftStat", { n: g.players, r: g.removed }) } : null;
     },
   },
 };

@@ -12,7 +12,8 @@ const { tx } = useAppLocale();
 const route = useRoute();
 /** Servisler'den açılan sayfa: küçük, normal yazımlı başlık ve geri dönüş */
 const service = computed(() => adminServiceItems.some((i) => i.to === route.path.replace(/\/$/, "")));
-const label = computed(() => (service.value || props.compact ? props.text : props.text.toLocaleUpperCase(dateLocale())));
+/** Başlıklar normal yazımla (büyük harfe çevrilmez) */
+const label = computed(() => props.text);
 </script>
 
 <template>
@@ -30,17 +31,17 @@ const label = computed(() => (service.value || props.compact ? props.text : prop
 .ppt {
   margin: 0;
   font-family: "Montserrat", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  font-size: clamp(1.55rem, 3.6vw, 2.35rem);
+  font-size: clamp(1.35rem, 2.6vw, 1.8rem);
   font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: 0.04em;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
   /* No background-clip:text — Chromium paints � for TR glyphs (Ş/İ/ı) with transparent fill */
   color: var(--panel-accent, #69f0ae);
-  text-shadow: 0 0 28px color-mix(in srgb, var(--panel-accent, #69f0ae) 28%, transparent);
+  text-shadow: 0 0 22px color-mix(in srgb, var(--panel-accent, #69f0ae) 18%, transparent);
 }
 
 .ppt--svc {
-  font-size: clamp(1.3rem, 2.6vw, 1.7rem);
+  font-size: clamp(1.25rem, 2.4vw, 1.6rem);
   letter-spacing: 0;
   text-shadow: none;
 }

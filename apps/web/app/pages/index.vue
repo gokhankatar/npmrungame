@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GiftNavLink from "~/components/layout/GiftNavLink.vue";
 import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 /**
  * SEO landing — Google sitelink / zengin sonuç için crawlable anasayfa.
@@ -182,6 +183,7 @@ onMounted(async () => {
       </button>
 
       <nav class="land__nav-links land__nav-links--desktop" :aria-label="tt('Ana menü')">
+        <GiftNavLink chip />
         <SubtitleNavLink chip />
         <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
@@ -233,6 +235,7 @@ onMounted(async () => {
                 </div>
       <nav class="land__nav-sheet__links" :aria-label="tt('Mobil menü')">
         <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
+        <GiftNavLink @click="closeNav" />
         <SubtitleNavLink @click="closeNav" />
         <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink

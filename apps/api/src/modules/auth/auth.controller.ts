@@ -114,4 +114,10 @@ export class AuthController {
   closeAll(@Uid() uid: string) {
     return this.auth.signOutAll(uid);
   }
+
+  /** Hesabı ve üyenin bütün verisini siler (site sahibi onayladıktan sonra site sunucusu çağırır) */
+  @Delete(":uid") @HttpCode(200)
+  deleteAccount(@Uid() uid: string) {
+    return this.auth.deleteAccount(uid);
+  }
 }

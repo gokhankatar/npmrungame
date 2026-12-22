@@ -23,6 +23,8 @@ function addHit(h: Item) {
   query.value = "";
 }
 const n = computed(() => picked.value.size);
+/** İnen kapaklar yumuşakça açılır; inene kadar kart nabız gibi atar */
+const loaded = reactive(new Set<number>());
 </script>
 
 <template>
@@ -34,21 +36,21 @@ const n = computed(() => picked.value.size);
 
     <p v-if="loading" class="pc__wait" role="status">
       <v-progress-circular indeterminate size="18" width="2" />
-      {{ L("Kütüphanen okunuyor, ilk seferde bir dakikayı bulabilir. Beklerken aşağıdan oyun ekleyebilirsin.", "Reading your library; the first time can take up to a minute. You can add games below while you wait.") }}
+      {{ L("Kütüphanen okunuyor, ilk seferde bir dakikayı bulabilir.", "Reading your library; the first time can take up to a minute.") }}
     </p>
     <div v-if="loading" class="pc__grid" aria-hidden="true">
       <span v-for="i in 5" :key="i" class="pc__ghost" />
     </div>
     <div v-else-if="shown.length" class="pc__grid">
       <button v-for="g in shown" :key="g.id" type="button" class="pc__game" :aria-pressed="picked.has(g.id)" :disabled="saving" @click="toggle(g)">
-        <img v-if="g.cover" :src="g.cover" alt="" loading="lazy" />
+        <img v-if="g.cover" :src="g.cover" alt="" loading="lazy" :class="{ on: loaded.has(g.id) }" @load="loaded.add(g.id)" />
         <v-icon v-else icon="mdi-gamepad-variant-outline" size="32" />
         <span class="pc__tick" aria-hidden="true"><v-icon icon="mdi-check-bold" size="18" /></span>
         <strong>{{ g.name }}</strong>
       </button>
     </div>
 
-    <div class="pc__find">
+    <div v-if="!loading" class="pc__find">
       <label class="pc__field">
         <v-icon icon="mdi-magnify" size="20" />
         <input v-model="query" type="search" autocomplete="off" :disabled="saving" :placeholder="L('Başka bir oyun ara', 'Search for another game')" :aria-label="L('Bitirdiğin ya da oynadığın başka bir oyunu ara', 'Search for another game you finished or played')" />
@@ -68,7 +70,7 @@ const n = computed(() => picked.value.size);
     </div>
 
     <footer>
-      <button type="button" class="pc__btn pc__btn--main" :disabled="loading || saving" @click="emit('go', [...picked])">
+      <button v-if="!loading" type="button" class="pc__btn pc__btn--main" :disabled="saving" @click="emit('go', [...picked])">
         <v-progress-circular v-if="saving" indeterminate size="18" width="2" />
         <v-icon v-else icon="mdi-auto-fix" size="20" />
         {{ n ? L(`${n} oyunu geç ve öner`, `Skip ${n} and suggest`) : L("Hiçbirini oynamadım, öner", "None of them, suggest") }}
@@ -88,7 +90,9 @@ const n = computed(() => picked.value.size);
 .pc__ghost { aspect-ratio: 3 / 4; border-radius: 0.85rem; background: rgb(148 163 184 / 0.16); animation: pc-pulse 1.4s ease-in-out infinite; }
 @keyframes pc-pulse { 50% { opacity: 0.45; } }
 .pc__game { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 0.85rem; background: color-mix(in srgb, #0f172a var(--dk), #fff); color: color-mix(in oklab, #fff var(--tn), #0f172a); }
-.pc__game img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity 0.15s ease; }
+.pc__game img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 0.3s ease; }
+.pc__game img.on { opacity: 1; }
+.pc__game:has(img:not(.on)) { animation: pc-pulse 1.4s ease-in-out infinite; }
 .pc__game strong { position: absolute; inset: auto 0 0; padding: 2rem 0.6rem 0.55rem; background: linear-gradient(transparent, rgb(2 6 23 / 0.92) 55%); font-size: 0.82rem; font-weight: 700; line-height: 1.25; text-align: left; }
 .pc__game::after { content: ""; position: absolute; inset: 0; border: 2px solid transparent; border-radius: inherit; transition: border-color 0.15s ease; }
 .pc__game:hover::after { border-color: color-mix(in srgb, rgb(52 211 153 / 0.6) var(--gk), rgb(37 99 235 / 0.6)); }

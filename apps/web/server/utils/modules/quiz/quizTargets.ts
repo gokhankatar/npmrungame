@@ -51,7 +51,7 @@ export function quizFriendly(d: { type?: string; categories?: { id: number }[]; 
   );
 }
 
-async function storeInfo(appId: number): Promise<StoreInfo | null> {
+export async function storeInfo(appId: number): Promise<StoreInfo | null> {
   const key = `quiz:store:v2:${appId}`;
   const hit = await cacheGet<StoreInfo>(key);
   if (hit) return hit;

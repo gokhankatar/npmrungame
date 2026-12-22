@@ -1,8 +1,8 @@
 import type { QuizSource } from "@npmrungame/shared/quiz";
-import { quizKind } from "@npmrungame/shared/quizMedia";
+import { quizKind, quizWikiPageId } from "@npmrungame/shared/quizMedia";
 import { QUIZ_MEDIA_PAGES } from "@npmrungame/shared/quizMediaPages";
 import { steamAchievements } from "../../../integrations/steam.js";
-import { wikiPage, wikiSearch, wikiUrl } from "../../../integrations/wikipedia.js";
+import { wikiPage, wikiPageById, wikiSearch, wikiUrl } from "../../../integrations/wikipedia.js";
 
 export type QuizTarget = { appId: number; name: string; header: string };
 export type SourceText = QuizSource & { text: string };
@@ -66,9 +66,13 @@ async function gameWiki(name: string): Promise<SourceText[]> {
   return out;
 }
 
-/** Film / dizi: listede elle seçilmiş Wikipedia sayfaları (seride her film ayrı) */
+/** Film / dizi: listede elle seçilmiş Wikipedia sayfaları (seride her film ayrı); listede yoksa (kendiliğinden eklenen yeni yapım) numaradaki tek sayfa */
 async function mediaWiki(id: number): Promise<SourceText[]> {
   const titles = QUIZ_MEDIA_PAGES[id] ?? [];
+  if (!titles.length) {
+    const page = await wikiPageById(quizWikiPageId(id)).catch(() => null);
+    return page && page.text.length >= 800 ? [wikiSource(page, storyOnly(page.text).slice(0, SOURCE_CHARS))] : [];
+  }
   const each = Math.floor(SOURCE_CHARS / Math.max(1, titles.length));
   const out: SourceText[] = [];
   for (const title of titles) {

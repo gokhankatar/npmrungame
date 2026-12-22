@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GiftNavLink from "~/components/layout/GiftNavLink.vue";
 import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 import GuideContactCta from "~/components/layout/GuideContactCta.vue";
@@ -41,6 +42,7 @@ const guides = [
         <span>npmrungame</span>
       </NuxtLink>
       <nav class="guides__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <GiftNavLink chip />
         <SubtitleNavLink chip />
         <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink to="/basla" class="guides__cta">{{ tt("Başla") }}</NuxtLink>

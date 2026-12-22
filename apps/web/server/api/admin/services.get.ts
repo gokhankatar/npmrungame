@@ -18,13 +18,16 @@ export default defineEventHandler(async (event) => {
   setHeader(event, "Cache-Control", "private, no-store");
   const has = (c: (typeof caps)[number]) => caps.includes(c);
 
-  const [suggestions, support, quiz, desktop, endless, catalog] = await Promise.all([
+  const [suggestions, support, quiz, desktop, endless, catalog, deletions, giftPlayers, giftRemoved] = await Promise.all([
     has("suggestions.read") ? safe(docList("dev_suggestions", ["status"])) : skip,
     has("support.read") ? safe(docList("support_tickets", ["status"])) : skip,
     owner ? safe(apiFetch<Array<{ pending?: number; hidden?: boolean }>>("/admin/quiz/games", { event })) : skip,
     has("page.desktop") ? safe(apiFetch<unknown[]>("/internal/auth/desktop-users")) : skip,
     owner ? safe(loadEndless().then(() => activeEndless().length)) : skip,
     owner ? safe(Promise.all(["igdb_ttb", "igdb_name_map", "igdb_steam_map", "tmdb_media"].map((c) => docCount(c))).then((n) => n.reduce((a, b) => a + b, 0))) : skip,
+    owner ? safe(docCount("account_deletions", { field: "status", value: "pending" })) : skip,
+    owner ? safe(docCount("referral_joins")) : skip,
+    owner ? safe(docCount("referral_bans")) : skip,
   ]);
 
   return {
@@ -37,5 +40,7 @@ export default defineEventHandler(async (event) => {
     desktop: desktop && { users: desktop.length },
     endless: endless === null ? null : { active: endless },
     catalog: catalog === null ? null : { total: catalog },
+    deletions: deletions === null ? null : { pending: deletions },
+    gift: giftPlayers === null ? null : { players: giftPlayers, removed: giftRemoved ?? 0 },
   };
 });

@@ -1,6 +1,7 @@
 /** Quiz kartlarının ortak parçaları: kimlik denetimi, görseller ve yönetim tipleri */
 import type { QuizLevel, QuizSource } from "~/utils/quiz/quiz";
 import { quizBigPoster, quizKind, quizMediaById } from "~/utils/quiz/quizMedia";
+import { extraMedia, knownMedia } from "./quizDiscover";
 import { cacheGet, cacheSet } from "../../infra/cache";
 import { fetchSteamArt, type SteamArt } from "../../integrations/steam/steamApi";
 
@@ -43,9 +44,9 @@ export function parseAppId(raw: unknown): number {
   return n;
 }
 
-/** Film ya da dizi numarası listede yoksa quiz açılamaz */
-export function assertKnownMedia(appId: number) {
-  if (quizKind(appId) !== "game" && !quizMediaById(appId)) throw createError({ statusCode: 400, statusMessage: "bad_app_id" });
+/** Film ya da dizi numarası listede (ya da kendiliğinden eklenenlerde) yoksa quiz açılamaz */
+export async function assertKnownMedia(appId: number) {
+  if (quizKind(appId) !== "game" && !(await knownMedia(appId))) throw createError({ statusCode: 400, statusMessage: "bad_app_id" });
 }
 
 /** Yeni oyunların görsel adresi tahmin edilemez (içinde hash var) → Steam'den sorulur, 1 gün saklanır. Film ve dizininki listede hazırdır */
@@ -54,8 +55,9 @@ export async function steamArt(ids: number[]): Promise<Map<number, SteamArt>> {
   const key = (id: number) => `quiz:art:v1:${id}`;
   const hits = await Promise.all(appIds.map((id) => cacheGet<SteamArt>(key(id))));
   const art = new Map<number, SteamArt>();
+  const extra = ids.some((id) => quizKind(id) !== "game" && !quizMediaById(id)) ? await extraMedia() : null;
   for (const id of ids) {
-    const poster = quizMediaById(id)?.poster;
+    const poster = quizMediaById(id)?.poster || extra?.get(id)?.poster;
     if (poster) art.set(id, { header: quizBigPoster(poster), poster });
   }
   appIds.forEach((id, i) => hits[i] && art.set(id, hits[i]!));

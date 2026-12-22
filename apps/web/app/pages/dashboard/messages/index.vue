@@ -166,7 +166,8 @@ async function ensurePerson(uid: string) {
     const data = snap.exists() ? (snap.data() as Record<string, any>) : null;
     extraPeople[uid] = {
       uid,
-      name: friendProfileLabel(data, "Oyuncu"),
+      // Profil yoksa hesap silinmiştir: mesajları durur, adı "Silinmiş kullanıcı" görünür
+      name: data ? friendProfileLabel(data, "Oyuncu") : tt("Silinmiş kullanıcı"),
       photo: friendProfilePhoto(data),
     };
   } catch {

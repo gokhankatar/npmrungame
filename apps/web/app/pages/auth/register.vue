@@ -4,6 +4,7 @@ import { isStrongPassword } from "~/utils/auth/passwordPolicy";
 import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { authNext, withAuthNext } from "~/utils/auth/authNext";
+import { normalizeRefCode, REF_STORAGE_KEY } from "~/utils/referral/referral";
 import {
   isValidEmailFormat,
   normalizeEmail,
@@ -14,8 +15,35 @@ definePageMeta({
   middleware: "guest",
 });
 
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
+const en = computed(() => locale.value === "en");
 const route = useRoute();
+
+/* Kayıt kodu: ?ref=KOD bağlantısından ya da elle; tarayıcıda saklanır, hesap açılınca gönderilir */
+const refCode = ref("");
+const refOpen = ref(false);
+function setRef(v: string) {
+  refCode.value = normalizeRefCode(v);
+  try {
+    if (refCode.value) localStorage.setItem(REF_STORAGE_KEY, refCode.value);
+    else localStorage.removeItem(REF_STORAGE_KEY);
+  } catch {
+    /* depolama kapalı */
+  }
+}
+onMounted(() => {
+  let saved = "";
+  try {
+    saved = localStorage.getItem(REF_STORAGE_KEY) || "";
+  } catch {
+    /* depolama kapalı */
+  }
+  const fromLink = normalizeRefCode(route.query.ref);
+  if (fromLink || saved) {
+    setRef(fromLink || saved);
+    refOpen.value = true;
+  }
+});
 
 /* Title/description: useSiteSeo + STATIC_ROUTE_SEO (/auth/register) */
 
@@ -357,6 +385,27 @@ async function onGoogle() {
           </div>
           <AuthPasswordRules :password="password" />
         </div>
+
+        <!-- Kayıt kodu: hesap açılınca panelde bir kez gönderilir (Google ile kayıtta da) -->
+        <button v-if="!refOpen" type="button" class="auth-form__linkbtn auth-ref__toggle" @click="refOpen = true">
+          {{ en ? "I have an invite code" : "Kayıt kodum var" }}
+        </button>
+        <div v-else class="auth-form__field">
+          <label for="ref">{{ en ? "Invite code" : "Kayıt kodu" }}</label>
+          <input
+            id="ref"
+            :value="refCode"
+            type="text"
+            name="ref"
+            autocomplete="off"
+            spellcheck="false"
+            maxlength="6"
+            class="auth-ref__input"
+            :disabled="pending || pendingGoogle"
+            placeholder="ABC123"
+            @input="setRef(($event.target as HTMLInputElement).value)"
+          />
+        </div>
       </template>
 
       <div v-else class="auth-otp-panel">
@@ -472,6 +521,9 @@ async function onGoogle() {
 </template>
 
 <style>
+.auth-ref__toggle { justify-self: start; margin-top: -0.2rem; }
+.auth-ref__input { letter-spacing: 0.3em; font-weight: 800; text-transform: uppercase; }
+
 @import url("~/assets/css/auth-form.css");
 
 .auth-otp-panel {

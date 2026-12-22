@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import GiftNavLink from "~/components/layout/GiftNavLink.vue";
 import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 import { addListGame, getListDocs } from "~/utils/games/listStore";
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
@@ -407,6 +408,7 @@ useHead(() => ({
         <span>npmrungame</span>
       </NuxtLink>
       <nav class="mp__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <GiftNavLink chip />
         <SubtitleNavLink chip />
         <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar" class="mp__active">

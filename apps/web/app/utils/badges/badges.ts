@@ -68,6 +68,14 @@ export type BadgeMetrics = {
   youtube: number;
   /** 1: kişiye özel rozetlerin sahibi (bkz. onlyFor) */
   exclusive: number;
+  /** 1: masaüstü uygulamasıyla giriş yaptı */
+  desktop: number;
+  /** Piksel Avı'nda bilinen görsel sayısı (günün görseli + düello turları) */
+  pixelSolved: number;
+  /** Kazanılan Piksel Avı düellosu (takımda kazanınca ikisi de sayar) */
+  duelWins: number;
+  /** Kayıt koduyla katılan arkadaş sayısı */
+  invited: number;
 };
 
 export type BadgeDef = {
@@ -91,6 +99,8 @@ export type BadgeDef = {
   special?: boolean;
   /** Yalnızca bu oyunculara özel: başkası kazanamaz, rozet listesinde de görmez */
   onlyFor?: string[];
+  /** Kademe başına XP (1. kademeden başlar); verilmezse TIER_XP / tek seferlik 40. Ekosistemi büyüten işler daha çok kazandırır */
+  tierXp?: number[];
 };
 
 export type BadgeEntry = { t: number; v: number; at?: number; tAt?: number };
@@ -117,6 +127,7 @@ export const BADGES: BadgeDef[] = [
     descEn: "Connect your first platform account",
     metric: "connected",
     tiers: [1],
+    tierXp: [100],
   },
   {
     id: "platform_hopper",
@@ -128,8 +139,21 @@ export const BADGES: BadgeDef[] = [
     descEn: "Connect {n} platform accounts",
     metric: "connected",
     tiers: [2, 3, 4, 5],
+    tierXp: [60, 80, 100, 150],
     unit: "platform",
     unitEn: "platforms",
+  },
+  {
+    id: "desktop_app",
+    category: "start",
+    icon: "mdi-desktop-tower-monitor",
+    name: "Masaüstü Oyuncusu",
+    nameEn: "Desktop Player",
+    desc: "Masaüstü uygulamasını indir ve giriş yap",
+    descEn: "Install the desktop app and sign in",
+    metric: "desktop",
+    tiers: [1],
+    tierXp: [150],
   },
   {
     id: "curator",
@@ -453,6 +477,32 @@ export const BADGES: BadgeDef[] = [
     tiers: [1],
   },
   {
+    id: "pixel_hunter",
+    category: "quiz",
+    icon: "mdi-dots-grid",
+    name: "Piksel Avcısı",
+    nameEn: "Pixel Hunter",
+    desc: "Piksel Avı'nda {n} görseli bil",
+    descEn: "Guess {n} pictures in Pixel Hunt",
+    metric: "pixelSolved",
+    tiers: [5, 25, 75, 200],
+    unit: "görsel",
+    unitEn: "pictures",
+  },
+  {
+    id: "pixel_duelist",
+    category: "quiz",
+    icon: "mdi-sword-cross",
+    name: "Düellocu",
+    nameEn: "Duelist",
+    desc: "{n} Piksel Avı düellosu kazan",
+    descEn: "Win {n} Pixel Hunt duels",
+    metric: "duelWins",
+    tiers: [1, 5, 20, 50],
+    unit: "düello",
+    unitEn: "duels",
+  },
+  {
     id: "social",
     category: "social",
     icon: "mdi-account-heart-outline",
@@ -462,8 +512,23 @@ export const BADGES: BadgeDef[] = [
     descEn: "Make {n} friends",
     metric: "friends",
     tiers: [1, 5, 15, 30],
+    tierXp: [30, 60, 120, 240],
     unit: "arkadaş",
     unitEn: "friends",
+  },
+  {
+    id: "ambassador",
+    category: "social",
+    icon: "mdi-account-multiple-plus-outline",
+    name: "Elçi",
+    nameEn: "Ambassador",
+    desc: "Kayıt kodunla {n} arkadaşın katılsın",
+    descEn: "Get {n} friends to join with your invite code",
+    metric: "invited",
+    tiers: [1, 5, 15, 30],
+    tierXp: [60, 120, 250, 500],
+    unit: "kişi",
+    unitEn: "people",
   },
   {
     id: "streamer",
@@ -601,6 +666,7 @@ export function tierFor(d: BadgeDef, v: number) {
 
 export function badgeXpFor(d: BadgeDef, t: number) {
   if (t <= 0) return 0;
+  if (d.tierXp) return d.tierXp.slice(0, t).reduce((a, x) => a + x, 0);
   if (d.special) return SPECIAL_XP;
   if (isSingle(d)) return SINGLE_XP;
   let xp = 0;

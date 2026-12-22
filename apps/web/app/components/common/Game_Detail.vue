@@ -168,16 +168,15 @@
         <div class="gd-split__main">
           <article v-if="isGettingGame || summaryHtml" class="gd-card">
             <h2 class="gd-section-label">{{ tt("Özet") }}</h2>
-            <div v-if="isGettingGame" class="d-flex flex-column ga-2">
-              <v-skeleton-loader v-for="n in 4" :key="n" type="text" width="100%" />
-            </div>
+            <TextSkeleton v-if="isGettingGame || trLoading" :lines="5" :label="trLoading && !isGettingGame ? 'Türkçeye çevriliyor…' : ''" />
             <div v-else class="gd-prose" v-html="summaryHtml" />
-            <p v-if="trText && !isGettingGame" class="gd-aiNote"><v-icon icon="mdi-translate" size="14" /> Otomatik çevrildi</p>
+            <p v-if="trText && !isGettingGame && !trLoading" class="gd-aiNote"><v-icon icon="mdi-translate" size="14" /> Otomatik çevrildi</p>
           </article>
 
           <article v-if="storylineHtml" class="gd-card">
             <h2 class="gd-section-label">{{ tt("Hikâye") }}</h2>
-            <div class="gd-prose" v-html="storylineHtml" />
+            <TextSkeleton v-if="trLoading" :lines="7" />
+            <div v-else class="gd-prose" v-html="storylineHtml" />
           </article>
         </div>
 
@@ -280,72 +279,7 @@
       </section>
 
       <!-- Collection -->
-      <section v-if="!isGettingGame" class="gd-collection-section">
-        <v-skeleton-loader
-          v-if="isGettingGameStatus"
-          type="card"
-          class="gd-collection rounded-xl"
-          height="96"
-        />
-
-        <div
-          v-else-if="gameCollectionStatus && collectionPublicInfo"
-          class="gd-collection gd-collection--found"
-          :style="{ '--gd-collection-accent': collectionPublicInfo.color }"
-        >
-          <div class="gd-collection__icon">
-            <v-icon
-              :icon="collectionPublicInfo.icon"
-              size="28"
-              :color="collectionPublicInfo.color"
-            />
-          </div>
-          <div class="gd-collection__copy">
-            <p class="gd-collection__eyebrow">{{ tt("npmrungame listelerinde") }}</p>
-            <h3 class="gd-collection__title">{{ collectionPublicInfo.title }}</h3>
-            <p class="gd-collection__msg">{{ collectionPublicInfo.message }}</p>
-          </div>
-          <NuxtLink
-            v-if="collectionPublicInfo.path"
-            :to="collectionPublicInfo.path"
-            class="gd-collection__cta"
-          >
-            {{ tt("Listeyi gör") }}
-            <v-icon icon="mdi-arrow-right" size="16" />
-          </NuxtLink>
-        </div>
-
-        <div v-else class="gd-collection gd-collection--empty">
-          <div class="gd-collection__icon">
-            <v-icon icon="mdi-bookmark-plus-outline" size="28" />
-          </div>
-          <div class="gd-collection__copy">
-            <p class="gd-collection__eyebrow">{{ tt("npmrungame listelerinde yok") }}</p>
-            <h3 class="gd-collection__title">{{ tt("Henüz koleksiyonda değil") }}</h3>
-            <p class="gd-collection__msg">
-              {{ tt("Beğendiysen topluluğa önerebilirsin.") }}
-            </p>
-          </div>
-          <button
-            type="button"
-            class="gd-collection__cta gd-collection__cta--primary"
-            :disabled="isRecommendingGame"
-            @click="addToRecommendGame"
-          >
-            <v-progress-circular
-              v-if="isRecommendingGame"
-              indeterminate
-              size="16"
-              width="2"
-              color="#07140f"
-            />
-            <template v-else>
-              <v-icon icon="mdi-heart-plus" size="18" />
-              {{ tt("Öner") }}
-            </template>
-          </button>
-        </div>
-
+      <section v-if="!isGettingGame && _store.isAdmin && gameCollectionStatus" class="gd-collection-section">
         <div v-if="_store.isAdmin && gameCollectionStatus" class="gd-admin">
           <Animated_Text
             v-if="getGameStatusTextByGameCollectionStatus(gameCollectionStatus)?.slug_msg"
@@ -435,15 +369,14 @@
 </template>
 
 <script lang="ts" setup>
+import TextSkeleton from "~/components/common/TextSkeleton.vue";
 import axios from "axios";
 import store from "~/store/store";
 import fireAnimation from "~/assets/img/fire_anim.gif";
 import {
-  getGameCollectionPublicInfo,
   getGameStatusTextByGameCollectionStatus,
   getUniquePlatformIcons,
 } from "~/composables/data/handleData";
-import { addDoc, collection, getDocs, query, where } from "~/data/docs";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import warningImg from "~/assets/img/warning_anim.gif";
 import { useGameCollectionStatus } from "~/composables/data/useGameCollectionStatus";
@@ -498,7 +431,6 @@ const isSmallScreen = computed(() => display.smAndDown.value);
 const isGettingGame = ref(false);
 const isGettingScreenshots = ref(false);
 const isOpenImgDetail = ref(false);
-const isRecommendingGame = ref(false);
 const loadFailed = ref(false);
 
 const game = ref<any | null>(
@@ -602,15 +534,21 @@ const shortPublishers = computed(() =>
 /* Türkçe dilde özet / hikâye: bir kez çevrilip bizde saklanan Türkçesi (yoksa İngilizcesi kalır) */
 const { locale: appLocale } = useAppLocale();
 const trText = ref<{ summary: string; story: string } | null>(null);
+/** Çeviri beklenirken İngilizcesi bir an görünüp sonra değişmesin: iskelet gösterilir */
+const trLoading = ref(false);
 const escHtml = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const paras = (t: string) => (t ? `<p>${escHtml(t).replace(/\n+/g, "</p><p>")}</p>` : "");
 watch(
   () => [game.value?.id, game.value?.source, !!(game.value?.summary_html || game.value?.storyline_html), appLocale.value] as const,
   async ([id, src, has, loc]) => {
     trText.value = null;
+    trLoading.value = false;
     if (loc === "en" || src !== "igdb" || !id || !has) return;
+    trLoading.value = true;
     const r = await $fetch<{ summary: string; story: string; lang: string }>("/api/games/text", { query: { id, lang: "tr" } }).catch(() => null);
-    if (r?.lang === "tr" && game.value?.id === id && appLocale.value !== "en") trText.value = r;
+    if (game.value?.id !== id) return; // bu arada başka oyuna geçildiyse onun isteği yönetir
+    if (r?.lang === "tr" && appLocale.value !== "en") trText.value = r;
+    trLoading.value = false;
   },
   { immediate: true }
 );
@@ -761,45 +699,6 @@ const getGamesById = async () => {
   }
 };
 
-const addToRecommendGame = async () => {
-  try {
-    isRecommendingGame.value = true;
-    const recommendedGamesCollection = collection($db, "recommended_games");
-    const q = query(recommendedGamesCollection, where("id", "==", game.value.id));
-    const snapshot = await getDocs(q);
-
-    if (!snapshot.empty) {
-      toastModels.value.status = "warning";
-      toastModels.value.msg = tt("Bu oyun zaten önerilerde mevcut.");
-      toastModels.value.toastbar = true;
-      setTimeout(() => {
-        toastModels.value.toastbar = false;
-      }, 3000);
-      return;
-    }
-
-    await addDoc(recommendedGamesCollection, {
-      ...game.value,
-      recommender_name: "Bilinmeyen Kullanıcı",
-      recommender_email: "Kesfetten Onerildi",
-      recommender_suggestion_msg: "Kesfetten Onerildi",
-      recommended_at: new Date().toISOString(),
-    });
-
-    toastModels.value.status = "success";
-    toastModels.value.msg = tt(`{0} adlı oyun başarıyla önerildi!`, [game.value?.name]);
-    toastModels.value.toastbar = true;
-    await getGameCollectionStatus(game.value?.id);
-    setTimeout(() => {
-      toastModels.value.toastbar = false;
-    }, 3500);
-  } catch (error: any) {
-    console.error(error.message);
-  } finally {
-    isRecommendingGame.value = false;
-  }
-};
-
 const handleMetacriticUrl = () => {
   if (game.value?.metacritic_url) {
     window.open(game.value.metacritic_url, "_blank", "noopener,noreferrer");
@@ -811,10 +710,6 @@ const {
   isGettingGameStatus,
   getGameCollectionStatus,
 } = useGameCollectionStatus($db);
-
-const collectionPublicInfo = computed(() =>
-  getGameCollectionPublicInfo(gameCollectionStatus.value)
-);
 
 onMounted(async () => {
   await getGamesById();
