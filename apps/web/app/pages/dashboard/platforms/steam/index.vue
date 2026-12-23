@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { toPng } from "html-to-image";
 import * as Sentry from "@sentry/nuxt";
-import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import PlatformConnectHero from "~/components/platforms/PlatformConnectHero.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
@@ -299,6 +299,15 @@ const filteredLibrary = computed(() => {
   return sorted;
 });
 
+/** Son 2 hafta boşken: en çok oynadığın, bir süredir açmadığın oyunlar (geri dönüş önerisi) */
+const comebacks = computed(() =>
+  [...library.value]
+    .filter((g) => g.playtimeForeverMin >= 60)
+    .sort((a, b) => b.playtimeForeverMin - a.playtimeForeverMin)
+    .slice(0, 4)
+);
+const comebackHero = computed(() => (comebacks.value[0] ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${comebacks.value[0].appId}/library_hero.jpg` : ""));
+const Lr = (t: string, e: string) => (locale.value === "en" ? e : t);
 const recentVisible = computed(() =>
   recent.value.filter((g) => g.playtimeForeverMin >= MIN_PLAY_MINUTES)
 );
@@ -966,10 +975,9 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
     }"
   >
     <header class="steam-hub__head" :class="{ 'steam-hub__head--over': steamLinked && (summary || gameCount) }">
-      <h1 v-if="steamLinked && (summary || gameCount)" class="sr-only">{{ tx("panel.steam.title") }}</h1>
+      <h1 v-if="!steamLinked || summary || gameCount" class="sr-only">{{ tx("panel.steam.title") }}</h1>
       <div v-else>
         <PanelPageTitle :text="tx('panel.steam.title')" />
-        <p class="steam-hub__sub">{{ tx("panel.steam.subtitle") }}</p>
       </div>
       <div v-if="steamLinked" class="steam-hub__actions">
         <button
@@ -985,14 +993,13 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       </div>
     </header>
 
-    <PanelEmptyState
+    <PlatformConnectHero
       v-if="!steamLinked"
-      icon="mdi-steam"
+      platform="steam"
       :title="tx('panel.steam.connectTitle')"
       :description="tx('panel.steam.connectBody')"
-      :primary-action-text="tx('panel.steam.connectCta')"
-      primary-action-icon="mdi-steam"
-      @primary-action="startSteamOpenIdLink(STEAM_LINK_FROM_HUB)"
+      :cta-text="tx('panel.steam.connectCta')"
+      @cta="startSteamOpenIdLink(STEAM_LINK_FROM_HUB)"
     />
 
     <template v-else>
@@ -1400,22 +1407,39 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
         v-else-if="tab === 'recent'"
         class="steam-pane"
       >
-        <div v-if="!recentVisible.length" class="steam-recent-empty">
-          <PanelEmptyState
-            icon="mdi-calendar-clock-outline"
-            :title="tx('panel.steam.recentEmptyTitle')"
-            :description="tx('panel.steam.recentEmptyBody')"
-            :tips="[
-              {
-                icon: 'mdi-information-outline',
-                text: tx('panel.steam.recentEmptyTip'),
-              },
-            ]"
-            :primary-action-text="tx('panel.steam.recentEmptyCta')"
-            primary-action-icon="mdi-bookshelf"
-            @primary-action="tab = 'library'"
-          />
-        </div>
+        <section v-if="!recentVisible.length" class="sre" :style="comebackHero ? { '--hero': `url(${comebackHero})` } : undefined">
+          <div class="sre__bg" aria-hidden="true" />
+          <div class="sre__head">
+            <span class="sre__icon" aria-hidden="true"><v-icon icon="mdi-weather-night" size="30" /><i /><i /><i /></span>
+            <div>
+              <span class="sre__eyebrow"><v-icon icon="mdi-calendar-clock-outline" size="14" />{{ Lr("Son 14 gün", "Last 14 days") }}</span>
+              <h3 class="sre__title">{{ Lr("Son iki haftadır Steam sessiz", "Steam has been quiet for two weeks") }}</h3>
+              <p class="sre__desc">{{ tx("panel.steam.recentEmptyBody") }}</p>
+            </div>
+          </div>
+
+          <template v-if="comebacks.length">
+            <p class="sre__lbl"><v-icon icon="mdi-history" size="16" />{{ Lr("Geri dönmeye ne dersin? En çok oynadıkların", "Fancy a comeback? Your most played") }}</p>
+            <ul class="sre__games">
+              <li v-for="g in comebacks" :key="g.appId">
+                <NuxtLink :to="`/dashboard/platforms/steam/games/${g.appId}`" class="sre__game" :aria-label="g.name">
+                  <img :src="steamPortraitSrc(g)" alt="" loading="lazy" referrerpolicy="no-referrer" @error="($event.target as HTMLImageElement).src = g.headerUrl" />
+                  <span class="sre__shade" />
+                  <span class="sre__meta">
+                    <strong>{{ g.name }}</strong>
+                    <small>{{ formatHoursLabel(g.playtimeForeverMin) }}<template v-if="g.lastPlayed"> · {{ formatLastPlayed(g.lastPlayed) }}</template></small>
+                  </span>
+                </NuxtLink>
+                <a :href="`steam://run/${g.appId}`" class="sre__play" :title="Lr('Steam\'de başlat', 'Launch in Steam')"><v-icon icon="mdi-play" size="16" />{{ Lr("Başlat", "Play") }}</a>
+              </li>
+            </ul>
+          </template>
+
+          <div class="sre__foot">
+            <p class="sre__tip"><v-icon icon="mdi-information-outline" size="16" />{{ tx("panel.steam.recentEmptyTip") }}</p>
+            <button type="button" class="sre__cta" @click="tab = 'library'"><v-icon icon="mdi-bookshelf" size="18" />{{ tx("panel.steam.recentEmptyCta") }}</button>
+          </div>
+        </section>
         <ul v-else class="steam-grid">
           <li v-for="g in recentVisible" :key="g.appId">
             <NuxtLink
@@ -2487,6 +2511,70 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
   border-color: rgba(245, 215, 110, 0.8);
 }
 
+.sre {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: grid;
+  gap: 1.2rem;
+  padding: clamp(1.2rem, 3vw, 2rem);
+  border-radius: 22px;
+  color: #e8edf6;
+  border: 1px solid rgb(102 192 244 / 0.25);
+  background: linear-gradient(160deg, #13202f, #070b13 75%);
+  box-shadow: 0 26px 60px -30px rgb(102 192 244 / 0.45);
+}
+.sre__bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, #0a121d 30%, rgb(10 18 29 / 0.75) 60%, rgb(10 18 29 / 0.35)),
+    linear-gradient(0deg, #070b13 5%, transparent 60%),
+    var(--hero, none) center right / cover no-repeat;
+  opacity: 0.9;
+}
+.sre__head { display: flex; align-items: center; gap: 1.1rem; }
+.sre__icon { position: relative; flex: none; display: grid; place-items: center; width: 4.2rem; height: 4.2rem; border-radius: 20px; color: #66c0f4; background: rgb(102 192 244 / 0.12); border: 1px solid rgb(102 192 244 / 0.3); box-shadow: 0 12px 30px -10px rgb(102 192 244 / 0.6); }
+.sre__icon i { position: absolute; width: 4px; height: 4px; border-radius: 50%; background: #cfeaff; animation: sre-twinkle 2.4s ease-in-out infinite; }
+.sre__icon i:nth-child(2) { top: 0.7rem; right: 0.8rem; }
+.sre__icon i:nth-child(3) { top: 1.6rem; right: 0.45rem; animation-delay: 0.8s; width: 3px; height: 3px; }
+.sre__icon i:nth-child(4) { bottom: 0.8rem; left: 0.7rem; animation-delay: 1.5s; width: 3px; height: 3px; }
+.sre__eyebrow { display: inline-flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; color: #66c0f4; }
+.sre__title { margin: 0.25rem 0 0.3rem; font-size: clamp(1.15rem, 2.4vw, 1.5rem); font-weight: 900; color: #fff; }
+.sre__desc { max-width: 36rem; margin: 0; font-size: 0.9rem; line-height: 1.55; color: rgb(226 232 240 / 0.72); }
+.sre__lbl { display: flex; align-items: center; gap: 0.4rem; margin: 0.2rem 0 -0.4rem; font-size: 0.84rem; font-weight: 800; color: rgb(226 232 240 / 0.85); }
+.sre__games { display: grid; grid-template-columns: repeat(4, minmax(0, 10.5rem)); gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+.sre__games li { display: grid; gap: 0.45rem; }
+.sre__game { position: relative; display: block; aspect-ratio: 2 / 3; overflow: hidden; border-radius: 14px; border: 1px solid rgb(255 255 255 / 0.08); box-shadow: 0 14px 30px -14px rgb(0 0 0 / 0.8); transition: transform 0.2s ease, border-color 0.2s ease; }
+.sre__game:hover { transform: translateY(-3px); border-color: rgb(102 192 244 / 0.55); }
+.sre__game img { width: 100%; height: 100%; object-fit: cover; }
+.sre__shade { position: absolute; inset: 0; background: linear-gradient(0deg, rgb(4 8 14 / 0.92), transparent 55%); }
+.sre__meta { position: absolute; left: 0.7rem; right: 0.7rem; bottom: 0.6rem; display: grid; gap: 0.1rem; }
+.sre__meta strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; color: #fff; }
+.sre__meta small { font-size: 0.72rem; color: rgb(226 232 240 / 0.7); }
+.sre__play { display: inline-flex; align-items: center; justify-content: center; gap: 0.3rem; height: 2.1rem; border-radius: 10px; font-size: 0.8rem; font-weight: 800; color: #cfeaff; background: rgb(102 192 244 / 0.12); border: 1px solid rgb(102 192 244 / 0.28); text-decoration: none; transition: background 0.2s; }
+.sre__play:hover { background: rgb(102 192 244 / 0.22); }
+.sre__foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; flex-wrap: wrap; padding-top: 0.9rem; border-top: 1px solid rgb(255 255 255 / 0.07); }
+.sre__tip { display: flex; align-items: flex-start; gap: 0.4rem; max-width: 34rem; margin: 0; font-size: 0.78rem; line-height: 1.5; color: rgb(226 232 240 / 0.55); }
+.sre__cta { display: inline-flex; align-items: center; gap: 0.45rem; height: 2.7rem; padding: 0 1.2rem; border-radius: 12px; font-weight: 900; font-size: 0.9rem; color: #04121d; background: linear-gradient(135deg, #66c0f4, #a5dcff); box-shadow: 0 10px 26px -10px rgb(102 192 244 / 0.8); transition: transform 0.15s; }
+.sre__cta:hover { transform: translateY(-1px); }
+@keyframes sre-twinkle { 0%, 100% { opacity: 0.25; } 50% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sre__icon i { animation: none; } }
+@media (max-width: 720px) {
+  .sre__head { align-items: flex-start; }
+  .sre__icon { width: 3.4rem; height: 3.4rem; border-radius: 16px; }
+  .sre__games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sre__cta { width: 100%; justify-content: center; }
+}
+:global(.panel-shell[data-theme="light"] .sre) { color: #0f172a; background: linear-gradient(160deg, #eef7fd, #ffffff 75%); border-color: rgb(14 116 168 / 0.22); box-shadow: 0 24px 50px -30px rgb(14 116 168 / 0.45); }
+:global(.panel-shell[data-theme="light"] .sre__bg) { background: linear-gradient(90deg, #f4f9fd 35%, rgb(244 249 253 / 0.85) 60%, rgb(244 249 253 / 0.45)), linear-gradient(0deg, #fff 5%, transparent 60%), var(--hero, none) center right / cover no-repeat; }
+:global(.panel-shell[data-theme="light"] .sre__title) { color: #0f172a; }
+:global(.panel-shell[data-theme="light"] .sre__desc), :global(.panel-shell[data-theme="light"] .sre__lbl) { color: #475569; }
+:global(.panel-shell[data-theme="light"] .sre__tip) { color: #64748b; }
+:global(.panel-shell[data-theme="light"] .sre__eyebrow), :global(.panel-shell[data-theme="light"] .sre__icon) { color: #0e74a8; }
+:global(.panel-shell[data-theme="light"] .sre__play) { color: #0e5f8a; background: rgb(14 116 168 / 0.08); border-color: rgb(14 116 168 / 0.2); }
+:global(.panel-shell[data-theme="light"] .sre__foot) { border-color: rgb(15 23 42 / 0.08); }
 .steam-recent-empty {
   width: 100%;
   margin: 0.15rem 0 0.5rem;

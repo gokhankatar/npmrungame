@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import { toPng } from "html-to-image";
-import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import PlatformConnectHero from "~/components/platforms/PlatformConnectHero.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PsnLinkWizard from "~/components/platforms/PsnLinkWizard.vue";
-import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
 import PanelPlayerTradingCard from "~/components/panel/PanelPlayerTradingCard.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
@@ -923,11 +922,7 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
 <template>
   <div class="psn-hub">
     <header class="psn-hub__head" :class="{ 'psn-hub__head--over': linked }">
-      <div v-if="!linked">
-        <PanelPageTitle :text="tx('panel.psn.title')" />
-        <p class="psn-hub__sub">{{ tx("panel.psn.subtitle") }}</p>
-      </div>
-      <h1 v-else class="sr-only">{{ tx("panel.psn.title") }}</h1>
+      <h1 class="sr-only">{{ tx("panel.psn.title") }}</h1>
       <div v-if="linked" class="psn-hub__actions">
         <button
           type="button"
@@ -942,14 +937,14 @@ async function buildPlayerCard(mode: PlayerCardShareMode = "download") {
       </div>
     </header>
 
-    <PanelEmptyState
+    <PlatformConnectHero
       v-if="!linked"
-      icon="mdi-sony-playstation"
+      platform="psn"
       :title="tx('panel.psn.connectTitle')"
       :description="tx('panel.psn.connectBody')"
     >
       <PsnLinkWizard center :connect-text="tx('panel.psn.openAccount')" />
-    </PanelEmptyState>
+    </PlatformConnectHero>
 
     <template v-else>
       <section class="psn-banner psn-banner--art k-dark">

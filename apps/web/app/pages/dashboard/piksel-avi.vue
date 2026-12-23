@@ -3,11 +3,13 @@
  * Piksel Avı: günün görseli (herkese günde 1) ve arkadaş düellosu (2-6 kişi, 4 ve 6 kişide 2'li takımlar; 5 tur, sırayla;
  * açmak 7. seviye + ayda 10 hak).
  * ?duel=<id> ile açılırsa (bildirimden) o düellonun sırası açılır.
+ * Düello anlık: rakip hamle yapınca WebSocket ("pixel.duel") haberiyle liste ve açık düello yenilenir; bağlantı yoksa yoklanır.
  */
+import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import PixelBoard from "~/components/pixel/PixelBoard.vue";
-import { DUEL_KINDS, DUEL_MAX_PLAYERS, DUEL_ROUNDS, duelTeams, PIXEL_MAX_TRIES, type DuelKind, type DuelSummary, type PixelMe, type PixelState } from "~/utils/pixel/pixelHunt";
+import { DUEL_KINDS, DUEL_MAX_PLAYERS, DUEL_ROUNDS, duelTeams, PIXEL_MAX_TRIES, type DuelKind, type DuelPlayer, type DuelSummary, type PixelMe, type PixelState } from "~/utils/pixel/pixelHunt";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
@@ -109,6 +111,67 @@ const groups = (d: DuelSummary) => {
   for (const p of d.players) out.set(p.team, [...(out.get(p.team) || []), p]);
   return [...out.entries()].map(([team, players]) => ({ team, players, total: d.status === "done" ? groupTotal(d, team) : null, mine: players.some((p) => p.uid === d.me) }));
 };
+/* ---- anlık takip ---- */
+/** Son hamlesi bu kadar yeniyse "şu an oynuyor" */
+const ACTIVE_MS = 2 * 60_000;
+const POLL_MS = 6_000;
+const isActive = (p: DuelPlayer) => !!p.live && !p.live.done && now.value - p.live.at < ACTIVE_MS;
+/** Rakibin durumu (tahmin metni yok, yalnızca hangi turda kaçıncı denemede) */
+function liveText(d: DuelSummary, p: DuelPlayer) {
+  if (d.status === "done") return "";
+  const played = p.scores.filter((x) => x != null).length;
+  if (played >= DUEL_ROUNDS) return L("Bitirdi", "Finished");
+  const l = p.live;
+  if (!l) return played ? L(`${played}/${DUEL_ROUNDS} tur oynadı`, `${played}/${DUEL_ROUNDS} rounds played`) : L("Henüz başlamadı", "Not started yet");
+  if (l.done) return L(`Tur ${l.round + 1} bitti`, `Round ${l.round + 1} done`);
+  return L(`Tur ${l.round + 1} · ${(l.tries ?? 0) + 1}. tahmin`, `Round ${l.round + 1} · guess ${(l.tries ?? 0) + 1}`);
+}
+const others = (d: DuelSummary) => d.players.filter((p) => p.uid !== d.me);
+/** Kartın sağ üstündeki tek satırlık durum */
+function duelState(d: DuelSummary): { k: string; t: string } {
+  const o = outcome(d);
+  if (o === "win") return { k: "win", t: L("Kazandın", "You won") };
+  if (o === "draw") return { k: "draw", t: L("Berabere", "Draw") };
+  if (o === "lose") return { k: "lose", t: L(`${d.rank}. oldun`, `You placed ${d.rank}`) };
+  if (d.status === "expired") return { k: "off", t: L("Süresi doldu", "Expired") };
+  if (d.nextRound != null) return { k: "turn", t: L("Sıra sende", "Your turn") };
+  if (others(d).some(isActive)) return { k: "live", t: L("Rakip şu an oynuyor", "Opponent is playing") };
+  return { k: "wait", t: L("Rakip bekleniyor", "Waiting for opponent") };
+}
+/** Tur hücresi: grubun o turdaki puanı (takımda toplam) */
+function roundClass(ps: DuelPlayer[], r: number) {
+  const v = ps.map((p) => p.scores[r]);
+  if (v.some((x) => x === -1)) return "hid";
+  if (v.every((x) => x == null)) return "";
+  const t = v.reduce<number>((a, x) => a + (x && x > 0 ? x : 0), 0);
+  return t > 0 ? "ok" : "bad";
+}
+function roundText(ps: DuelPlayer[], r: number) {
+  const v = ps.map((p) => p.scores[r]);
+  if (v.some((x) => x === -1)) return "?";
+  if (v.every((x) => x == null)) return String(r + 1);
+  return String(v.reduce<number>((a, x) => a + (x && x > 0 ? x : 0), 0));
+}
+
+/** Haberler üst üste gelince tek okumada toplanır */
+let syncTimer: ReturnType<typeof setTimeout> | undefined;
+let syncing = false;
+function liveSync(id?: string) {
+  clearTimeout(syncTimer);
+  syncTimer = setTimeout(async () => {
+    if (syncing) return liveSync(id);
+    syncing = true;
+    try {
+      const open = playing.value?.duel.id;
+      const [, d] = await Promise.all([refresh(), open && (!id || id === open) ? api<DuelSummary>(`/api/pixel/duel/${open}`).catch(() => null) : null]);
+      // Bu arada başka düello açıldıysa eskisinin cevabı yazılmaz
+      if (d && playing.value?.duel.id === d.id) playing.value = { ...playing.value, duel: d };
+    } finally {
+      syncing = false;
+    }
+  }, 250);
+}
+const watching = computed(() => !!me.value?.duels.some((d) => d.status === "open"));
 const kindLabel = (k: DuelKind) => ({ mix: L("Karışık", "Mixed"), game: L("Oyun", "Games"), film: L("Film", "Movies"), series: L("Dizi", "Series") })[k];
 const kindIcon = (k: DuelKind) => ({ mix: "mdi-shuffle-variant", game: "mdi-gamepad-variant-outline", film: "mdi-movie-open-outline", series: "mdi-television-classic" })[k];
 
@@ -151,13 +214,25 @@ async function invite() {
   }
 }
 
+let offs: (() => void)[] = [];
+let poll: ReturnType<typeof setInterval> | undefined;
 onMounted(async () => {
-  tick = setInterval(() => (now.value = Date.now()), 30_000);
+  tick = setInterval(() => (now.value = Date.now()), 15_000);
+  offs = [useLiveConnection(), onLive("pixel.duel", (m) => liveSync(String(m.id || ""))), onLive("ready", () => liveSync())];
+  // Bağlantı yokken (ya da kurulamadıysa) açık düello varsa yokla
+  poll = setInterval(() => {
+    if (!liveReady.value && watching.value && document.visibilityState === "visible") liveSync();
+  }, POLL_MS);
   await refresh();
   const id = String(route.query.duel || "");
   if (id) void playDuel(id).catch(() => {});
 });
-onBeforeUnmount(() => clearInterval(tick));
+onBeforeUnmount(() => {
+  clearInterval(tick);
+  clearInterval(poll);
+  clearTimeout(syncTimer);
+  offs.forEach((f) => f());
+});
 </script>
 
 <template>
@@ -239,6 +314,16 @@ onBeforeUnmount(() => clearInterval(tick));
           <span v-if="playing.state" class="pa__round">{{ L("Tur", "Round") }} {{ (playing.state.round ?? 0) + 1 }} / {{ DUEL_ROUNDS }}</span>
           <button type="button" class="pa__x" :aria-label="L('Kapat', 'Close')" @click="playing = null"><v-icon icon="mdi-close" size="18" /></button>
         </div>
+        <div v-if="playing.duel.status === 'done'" class="pa__final" :data-k="outcome(playing.duel)">
+          <v-icon :icon="outcome(playing.duel) === 'win' ? 'mdi-trophy' : outcome(playing.duel) === 'draw' ? 'mdi-handshake-outline' : 'mdi-flag-checkered'" size="22" />
+          <strong>{{ outcome(playing.duel) === "win" ? L("Düelloyu kazandın!", "You won the duel!") : outcome(playing.duel) === "draw" ? L("Berabere bitti", "It's a draw") : L(`Düello bitti: ${playing.duel.rank}. oldun`, `Duel over: you placed ${playing.duel.rank}`) }}</strong>
+        </div>
+        <ul v-else class="pa__live" :aria-label="L('Rakipler', 'Opponents')">
+          <li v-for="p in others(playing.duel)" :key="p.uid" :class="{ on: isActive(p) }">
+            <PanelUserAvatar :src="p.photo" :name="p.name" :size="26" />
+            <span class="pa__live-t"><b>{{ p.name }}</b><small><i v-if="isActive(p)" class="pa__pulse" />{{ liveText(playing.duel, p) }}</small></span>
+          </li>
+        </ul>
         <PixelBoard v-if="playing.state" :key="playing.state.sid" :state="playing.state" :api="api" :token="token" @update="onDuelUpdate">
           <template #after>
             <button v-if="playing.duel.nextRound != null" type="button" class="pa__cta pa__cta--sm" @click="playDuel(playing.duel.id)">
@@ -247,7 +332,13 @@ onBeforeUnmount(() => clearInterval(tick));
             <p v-else class="pa__next">{{ playing.duel.status === "done" ? L("Düello bitti, sonuç aşağıda.", "Duel finished, see the result below.") : L("Sen bitirdin. Herkes oynayınca sonuç gelecek.", "You're done. The result arrives once everyone has played.") }}</p>
           </template>
         </PixelBoard>
-        <p v-else class="pa__next">{{ L("Bu düelloda oynayacak tur kalmadı.", "No rounds left for you in this duel.") }}</p>
+        <div v-else-if="playing.duel.status !== 'done'" class="pa__wait">
+          <v-icon icon="mdi-timer-sand" size="22" />
+          <div>
+            <strong>{{ L("Sen 5 turu bitirdin", "You've played all 5 rounds") }}</strong>
+            <small>{{ L("Rakiplerin oynadıkça burada canlı görürsün; herkes bitirince sonuç kendiliğinden açılır.", "Watch your opponents live here; the result opens by itself once everyone is done.") }}</small>
+          </div>
+        </div>
       </div>
 
       <div v-if="!me?.duels.length" class="pa__empty">
@@ -255,29 +346,39 @@ onBeforeUnmount(() => clearInterval(tick));
         <p>{{ L("Henüz düellon yok.", "No duels yet.") }}</p>
       </div>
       <ul v-else class="pa__duels">
-        <li v-for="d in me.duels" :key="d.id" class="pa__duel" :data-out="outcome(d) || d.status">
+        <li v-for="d in me.duels" :key="d.id" class="pa__duel" :data-out="outcome(d) || d.status" :class="{ 'pa__duel--turn': d.nextRound != null && d.status === 'open', 'pa__duel--open': playing?.duel.id === d.id }">
           <div class="pa__duel-top">
             <span class="pa__chip"><v-icon :icon="kindIcon(d.kind)" size="14" />{{ kindLabel(d.kind) }}</span>
-            <span class="pa__chip">{{ d.teams ? L(`${d.players.length} kişi · 2'li takımlar`, `${d.players.length} players · teams of 2`) : L(`${d.players.length} kişi`, `${d.players.length} players`) }}</span>
-            <span v-if="outcome(d)" class="pa__res" :data-k="outcome(d)">{{ outcome(d) === "win" ? L("Kazandın", "You won") : outcome(d) === "draw" ? L("Berabere", "Draw") : L(`${d.rank}. oldun`, `You placed ${d.rank}`) }}</span>
-            <span v-else-if="d.status === 'expired'" class="pa__res">{{ L("Süresi doldu", "Expired") }}</span>
-            <span v-else-if="d.nextRound == null" class="pa__res">{{ L("Diğerleri bekleniyor", "Waiting for others") }}</span>
-            <button v-if="d.nextRound != null && d.status === 'open'" type="button" class="pa__cta pa__cta--sm" :disabled="opening === d.id" @click="playDuel(d.id)">
-              {{ d.nextRound === 0 ? L("Oyna", "Play") : L(`Tur ${d.nextRound + 1}`, `Round ${d.nextRound + 1}`) }}
-            </button>
+            <span class="pa__chip"><v-icon icon="mdi-account-multiple-outline" size="14" />{{ d.teams ? L(`${d.players.length} kişi · 2'li takım`, `${d.players.length} · teams of 2`) : L(`${d.players.length} kişi`, `${d.players.length} players`) }}</span>
+            <span class="pa__state" :data-k="duelState(d).k"><i v-if="duelState(d).k === 'live'" class="pa__pulse" />{{ duelState(d).t }}</span>
           </div>
-          <div class="pa__groups">
-            <div v-for="g in groups(d)" :key="g.team" class="pa__group" :class="{ 'pa__group--me': g.mine }">
-              <div v-for="p in g.players" :key="p.uid" class="pa__pl">
-                <PanelUserAvatar :src="p.photo" :name="p.name" :size="28" />
-                <span class="pa__pl-name">{{ p.uid === d.me ? L("Sen", "You") : p.name }}</span>
-                <span class="pa__dots">
-                  <i v-for="(s, i) in p.scores" :key="i" :class="s == null ? '' : s === -1 ? 'hid' : s > 0 ? 'ok' : 'bad'" />
-                </span>
-                <b>{{ p.total ?? "?" }}</b>
+
+          <div class="pa__sides" :class="{ 'pa__sides--two': groups(d).length === 2 }">
+            <template v-for="(g, gi) in groups(d)" :key="g.team">
+              <span v-if="gi > 0 && groups(d).length === 2" class="pa__vs" aria-hidden="true">VS</span>
+              <div class="pa__side" :class="{ 'pa__side--me': g.mine, 'pa__side--win': d.status === 'done' && g.total === Math.max(...groups(d).map((x) => x.total ?? 0)) }">
+                <div v-for="p in g.players" :key="p.uid" class="pa__pl">
+                  <PanelUserAvatar :src="p.photo" :name="p.name" :size="34" />
+                  <span class="pa__pl-name">
+                    {{ p.uid === d.me ? L("Sen", "You") : p.name }}
+                    <small v-if="p.uid !== d.me && liveText(d, p)" :class="{ on: isActive(p) }"><i v-if="isActive(p)" class="pa__pulse" />{{ liveText(d, p) }}</small>
+                    <small v-else-if="p.uid === d.me && d.status === 'open'">{{ d.nextRound == null ? L("5 turu bitirdin", "All 5 rounds done") : L(`${d.nextRound}/${DUEL_ROUNDS} tur`, `${d.nextRound}/${DUEL_ROUNDS} rounds`) }}</small>
+                  </span>
+                  <b class="pa__total">{{ p.total ?? "?" }}</b>
+                </div>
+                <div class="pa__track" :aria-label="L('Tur puanları', 'Round scores')">
+                  <span v-for="r in DUEL_ROUNDS" :key="r" :class="roundClass(g.players, r - 1)" :title="L(`Tur ${r}`, `Round ${r}`)">{{ roundText(g.players, r - 1) }}</span>
+                </div>
+                <div v-if="d.teams && g.total != null" class="pa__gt">{{ L("Takım toplamı", "Team total") }} <b>{{ g.total }}</b></div>
               </div>
-              <div v-if="d.teams && g.total != null" class="pa__gt">{{ L("Takım", "Team") }} <b>{{ g.total }}</b></div>
-            </div>
+            </template>
+          </div>
+
+          <div v-if="d.nextRound != null && d.status === 'open'" class="pa__duel-foot">
+            <span>{{ d.nextRound === 0 ? L("Düello seni bekliyor", "The duel is waiting for you") : L(`Sıradaki: Tur ${d.nextRound + 1} / ${DUEL_ROUNDS}`, `Next: round ${d.nextRound + 1} / ${DUEL_ROUNDS}`) }}</span>
+            <button type="button" class="pa__cta pa__cta--sm" :disabled="opening === d.id" @click="playDuel(d.id)">
+              <v-icon icon="mdi-play" size="18" />{{ d.nextRound === 0 ? L("Oyna", "Play") : L("Devam et", "Continue") }}
+            </button>
           </div>
         </li>
       </ul>
@@ -319,7 +420,7 @@ onBeforeUnmount(() => clearInterval(tick));
 </template>
 
 <style scoped>
-.pa { max-width: 980px; margin: 0 auto; padding: 1.5rem 1rem 3rem; --line: rgb(var(--v-theme-on-surface) / 0.1); --soft: rgb(var(--v-theme-on-surface) / 0.6); }
+.pa { max-width: 980px; margin: 0 auto; padding: 1.5rem 1rem 3rem; --line: rgb(148 163 184 / 0.2); --soft: rgb(var(--v-theme-on-surface) / 0.6); }
 .pa__lead { margin: 0.35rem 0 0; color: var(--soft); font-size: 0.92rem; }
 .pa__tabs { display: flex; gap: 0.4rem; margin: 1.2rem 0; padding: 0.3rem; width: fit-content; border-radius: 14px; border: 1px solid var(--line); }
 .pa__tabs button { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.55rem 1rem; border-radius: 10px; font-weight: 800; font-size: 0.9rem; color: var(--soft); transition: background 0.2s, color 0.2s; }
@@ -352,32 +453,62 @@ onBeforeUnmount(() => clearInterval(tick));
 .pa__lock div { display: grid; gap: 0.15rem; }
 .pa__lock small { color: var(--soft); }
 
-.pa__duel-play { padding: 1.1rem; border-radius: 20px; border: 1px solid rgb(167 139 250 / 0.35); background: rgb(var(--v-theme-on-surface) / 0.02); scroll-margin-top: 5rem; }
+.pa__duel-play { padding: 1.1rem; border-radius: 20px; border: 1px solid rgb(167 139 250 / 0.35); background: rgb(148 163 184 / 0.12); scroll-margin-top: 5rem; }
 .pa__duel-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1rem; font-weight: 900; }
 .pa__round { padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; color: #a78bfa; background: rgb(167 139 250 / 0.14); }
 .pa__x { margin-left: auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; color: inherit; }
-.pa__x:hover { background: rgb(var(--v-theme-on-surface) / 0.08); }
+.pa__x:hover { background: rgb(148 163 184 / 0.18); }
 
 .pa__duels { display: grid; gap: 0.7rem; margin: 0; padding: 0; list-style: none; }
-.pa__duel { display: grid; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 16px; border: 1px solid var(--line); }
-.pa__duel[data-out="win"] { background: linear-gradient(90deg, rgb(52 211 153 / 0.1), transparent 60%); }
-.pa__duel[data-out="lose"] { background: linear-gradient(90deg, rgb(248 113 113 / 0.08), transparent 60%); }
+.pa__duel { display: grid; gap: 0.9rem; padding: 1rem 1.1rem; border-radius: 18px; border: 1px solid var(--line); background: rgb(148 163 184 / 0.04); transition: border-color 0.25s; }
+.pa__duel--turn { border-color: rgb(52 211 153 / 0.4); background: linear-gradient(135deg, rgb(52 211 153 / 0.07), transparent 55%); }
+.pa__duel--open { border-color: rgb(167 139 250 / 0.5); }
+.pa__duel[data-out="win"] { border-color: rgb(251 191 36 / 0.35); background: linear-gradient(135deg, rgb(251 191 36 / 0.08), transparent 55%); }
+.pa__duel[data-out="lose"] { background: linear-gradient(135deg, rgb(248 113 113 / 0.06), transparent 55%); }
 .pa__duel-top { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; }
-.pa__duel-top .pa__res, .pa__duel-top .pa__cta { margin-left: auto; }
-.pa__chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: var(--soft); background: rgb(var(--v-theme-on-surface) / 0.06); }
-.pa__groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.5rem; }
-.pa__group { display: grid; gap: 0.35rem; padding: 0.55rem 0.65rem; border-radius: 12px; background: rgb(var(--v-theme-on-surface) / 0.03); border: 1px solid transparent; }
-.pa__group--me { border-color: rgb(52 211 153 / 0.3); }
-.pa__pl { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
+.pa__state { margin-left: auto; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.76rem; font-weight: 800; color: var(--soft); background: rgb(148 163 184 / 0.16); white-space: nowrap; }
+.pa__state[data-k="turn"] { color: #04140c; background: linear-gradient(135deg, #34d399, #22d3ee); }
+.pa__state[data-k="live"] { color: #34d399; background: rgb(52 211 153 / 0.12); }
+.pa__state[data-k="win"] { color: #fbbf24; background: rgb(251 191 36 / 0.14); }
+.pa__state[data-k="lose"] { color: #f87171; background: rgb(248 113 113 / 0.12); }
+.pa__state[data-k="draw"] { color: #38bdf8; background: rgb(56 189 248 / 0.12); }
+.pa__sides { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 0.6rem; align-items: stretch; }
+.pa__sides--two { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
+.pa__vs { align-self: center; font-size: 0.78rem; font-weight: 900; letter-spacing: 0.08em; color: var(--soft); }
+.pa__side { display: grid; gap: 0.55rem; align-content: start; padding: 0.7rem 0.8rem; border-radius: 14px; border: 1px solid var(--line); background: rgb(148 163 184 / 0.05); }
+.pa__side--me { border-color: rgb(52 211 153 / 0.3); }
+.pa__side--win { box-shadow: inset 0 0 0 1px rgb(251 191 36 / 0.45); }
+.pa__pl { display: flex; align-items: center; gap: 0.55rem; min-width: 0; }
+.pa__total { min-width: 1.6rem; text-align: right; font-size: 1.25rem; font-weight: 900; }
+.pa__track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
+.pa__track span { display: grid; place-items: center; height: 1.5rem; border-radius: 7px; font-size: 0.72rem; font-weight: 800; color: rgb(var(--v-theme-on-surface) / 0.35); background: rgb(148 163 184 / 0.16); }
+.pa__track span.ok { color: #04140c; background: #34d399; }
+.pa__track span.bad { color: #fff; background: rgb(248 113 113 / 0.75); }
+.pa__track span.hid { color: #fff; background: rgb(167 139 250 / 0.55); }
+.pa__gt { display: flex; justify-content: space-between; padding-top: 0.4rem; border-top: 1px solid var(--line); font-size: 0.78rem; color: var(--soft); }
+.pa__duel-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; padding-top: 0.2rem; font-size: 0.86rem; font-weight: 700; color: var(--soft); }
+.pa__wait { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 14px; color: #a78bfa; background: rgb(167 139 250 / 0.08); border: 1px dashed rgb(167 139 250 / 0.35); }
+.pa__wait div { display: grid; gap: 0.15rem; }
+.pa__wait strong { color: rgb(var(--v-theme-on-surface)); font-size: 0.92rem; }
+.pa__wait small { color: var(--soft); font-size: 0.8rem; }
+.pa__chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: var(--soft); background: rgb(148 163 184 / 0.16); }
 .pa__pl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 700; }
-.pa__pl b { min-width: 1.4rem; text-align: right; font-weight: 900; }
-.pa__gt { display: flex; justify-content: space-between; padding-top: 0.3rem; border-top: 1px solid var(--line); font-size: 0.78rem; color: var(--soft); }
+.pa__pl-name small { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 600; color: var(--soft); }
+.pa__pl-name small.on { color: #34d399; }
+.pa__live { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.9rem; padding: 0; list-style: none; }
+.pa__live li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.4rem 0.75rem 0.4rem 0.4rem; border-radius: 999px; border: 1px solid var(--line); transition: border-color 0.3s, background 0.3s; }
+.pa__live li.on { border-color: rgb(52 211 153 / 0.45); background: rgb(52 211 153 / 0.07); }
+.pa__live-t { display: grid; min-width: 0; line-height: 1.2; }
+.pa__live-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
+.pa__live-t small { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--soft); }
+.pa__live li.on small { color: #34d399; }
+.pa__pulse { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #34d399; animation: pa-pulse 1.4s ease-in-out infinite; }
+@keyframes pa-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
+@media (prefers-reduced-motion: reduce) { .pa__pulse { animation: none; } }
+.pa__final { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.9rem; padding: 0.75rem 1rem; border-radius: 14px; font-size: 0.95rem; border: 1px solid rgb(148 163 184 / 0.3); background: rgb(148 163 184 / 0.08); }
+.pa__final[data-k="win"] { color: #fbbf24; border-color: rgb(251 191 36 / 0.45); background: rgb(251 191 36 / 0.1); }
+.pa__final[data-k="draw"] { color: #38bdf8; border-color: rgb(56 189 248 / 0.4); background: rgb(56 189 248 / 0.08); }
 .pa__gt b { color: rgb(var(--v-theme-on-surface)); }
-.pa__dots { display: flex; gap: 3px; }
-.pa__dots i { width: 12px; height: 5px; border-radius: 999px; background: rgb(var(--v-theme-on-surface) / 0.12); }
-.pa__dots i.ok { background: #34d399; }
-.pa__dots i.bad { background: #f87171; }
-.pa__dots i.hid { background: rgb(167 139 250 / 0.7); }
 .pa__res { font-size: 0.82rem; font-weight: 800; color: var(--soft); white-space: nowrap; }
 .pa__res[data-k="win"] { color: #34d399; }
 .pa__res[data-k="lose"] { color: #f87171; }
@@ -386,7 +517,7 @@ onBeforeUnmount(() => clearInterval(tick));
 .pa__empty { display: grid; justify-items: center; gap: 0.5rem; padding: 2.5rem 1rem; text-align: center; color: var(--soft); border-radius: 18px; border: 1px dashed var(--line); }
 .pa__empty p { margin: 0; }
 .pa__skel { display: grid; grid-template-columns: 220px 1fr; gap: 1.2rem; }
-.pa__skel i { height: 290px; border-radius: 18px; background: linear-gradient(90deg, rgb(var(--v-theme-on-surface) / 0.05), rgb(var(--v-theme-on-surface) / 0.1), rgb(var(--v-theme-on-surface) / 0.05)); background-size: 200% 100%; animation: pa-sh 1.3s linear infinite; }
+.pa__skel i { height: 290px; border-radius: 18px; background: linear-gradient(90deg, rgb(148 163 184 / 0.15), rgb(var(--v-theme-on-surface) / 0.1), rgb(148 163 184 / 0.15)); background-size: 200% 100%; animation: pa-sh 1.3s linear infinite; }
 .pa__skel--sm { grid-template-columns: 1fr; }
 .pa__skel--sm i { height: 3rem; }
 
@@ -420,7 +551,9 @@ onBeforeUnmount(() => clearInterval(tick));
   .pa__intro { grid-template-columns: 1fr; padding: 1rem; }
   .pa__intro-art { max-width: 160px; margin: 0 auto; }
   .pa__skel { grid-template-columns: 1fr; }
-  .pa__groups { grid-template-columns: 1fr; }
+  .pa__sides, .pa__sides--two { grid-template-columns: 1fr; }
+  .pa__vs { justify-self: center; margin: -0.2rem 0; }
+  .pa__duel-foot .pa__cta { width: 100%; }
   .pa__kinds { grid-template-columns: repeat(2, 1fr); }
   .pa__duelbar .pa__cta { width: 100%; }
 }

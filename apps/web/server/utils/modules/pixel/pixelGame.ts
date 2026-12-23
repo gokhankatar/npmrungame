@@ -6,6 +6,8 @@
  * - Günün görseli: `pixel_daily/{tarih}` herkese aynı; sid = `{uid}_d{tarih}`.
  * - Düello `pixel_duels/{id}`: 2-6 kişi; 4 ve 6 kişide 2'li takımlar. Açan bir hak harcar (`pixel_quota/{uid}`), davetliler ücretsiz.
  *   Her oyuncunun düellosu `pixel_duel_refs/{uid}_{id}` ile bulunur. sid = `{uid}_x{id}_{tur}`.
+ * - Anlık takip: oyuncunun o anki turu ve deneme sayısı `pixel_duel_live/{id}_{uid}`; her hamleden sonra düellodaki herkese
+ *   WebSocket ile "pixel.duel" haberi gider (yalnızca hangi düello, ayrıntıyı sayfa kendi okur). Tahmin metni hiç paylaşılmaz.
  * - Yazmalar `ifRev` ile: aynı anda gelen iki tahmin aynı denemeyi iki kez harcayamaz.
  */
 import { randomBytes } from "node:crypto";
@@ -24,12 +26,14 @@ import {
   duelTeams,
   DUEL_MAX_PLAYERS,
   type DuelKind,
+  type DuelLive,
   type DuelSummary,
   type PixelMe,
   type PixelState,
   type PixelTry,
 } from "~/utils/pixel/pixelHunt";
 import { docBatchGet, docCommit, docGet, docGetMeta, docList, docQueryEq, type WriteOp } from "../../infra/docStore";
+import { apiFetch } from "../../integrations/api/apiClient";
 import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
 import { nameMatches, pickItems, poolItem, type PoolItem } from "./pixelPool";
 
@@ -151,10 +155,13 @@ export async function guess(uid: string, sid: string, input: { ref?: string; tex
     const wrong = tries.filter((t) => !t.ok).length;
     const done = ok || tries.length >= PIXEL_MAX_TRIES;
     const next: Session = { ...s, tries, done, solved: ok, score: pixelScore(wrong, ok), ...(done ? { doneAt: Date.now() } : {}) };
+    const duel = s.mode === "duel" && s.duelId != null && s.round != null;
     const ops: WriteOp[] = [{ type: "set", path: sessPath(sid), data: next, ifRev: meta.rev }];
+    if (duel) ops.push(liveOp(s.duelId!, uid, next));
     await docCommit(ops);
     if (ok) await bumpStats(uid, { solved: 1 });
-    if (done && s.mode === "duel" && s.duelId != null && s.round != null) await recordDuelRound(s.duelId, uid, s.round, next.score);
+    if (done && duel) await recordDuelRound(s.duelId!, uid, s.round!, next.score);
+    if (duel) void tellDuel(s.duelId!);
     return publicState(sid, next);
   });
 }
@@ -202,6 +209,55 @@ type DuelDoc = {
 /** Oyuncunun düellolarını bulmak için: `pixel_duel_refs/{uid}_{id}` */
 const refPath = (uid: string, id: string) => `pixel_duel_refs/${uid}_${id}`;
 
+/* ---- anlık takip ---- */
+
+/** `pixel_duel_live/{id}_{uid}`: oyuncunun açık turu; tahmin metni tutulmaz */
+type LiveDoc = { uid: string; duelId: string; round: number; tries: number; done: boolean; at: number };
+const livePath = (id: string, uid: string) => `pixel_duel_live/${id}_${uid}`;
+const liveOp = (id: string, uid: string, s: Session): WriteOp => ({
+  type: "set",
+  path: livePath(id, uid),
+  data: { uid, duelId: id, round: s.round ?? 0, tries: s.tries.length, done: s.done, at: Date.now() } satisfies LiveDoc,
+});
+
+async function liveDocs(duels: { id: string; d: DuelDoc }[]): Promise<Map<string, Map<string, LiveDoc>>> {
+  const out = new Map<string, Map<string, LiveDoc>>();
+  const paths = duels.flatMap(({ id, d }) => d.players.map((u) => livePath(id, u)));
+  if (!paths.length) return out;
+  const got = await docBatchGet(paths).catch(() => new Map<string, Record<string, any>>());
+  for (const { id, d } of duels) {
+    const m = new Map<string, LiveDoc>();
+    for (const u of d.players) {
+      const l = got.get(livePath(id, u)) as LiveDoc | undefined;
+      if (l) m.set(u, l);
+    }
+    out.set(id, m);
+  }
+  return out;
+}
+
+/** Sayfaya giden hâli: yalnızca açık tur ve kaçıncı denemede olduğu (puan değil) */
+function liveOf(l: LiveDoc | undefined, finished: boolean): DuelLive | null {
+  if (!l || finished) return null;
+  return { round: l.round, tries: l.done ? null : l.tries, done: l.done, at: l.at };
+}
+
+/** Oyuncu listesi düello boyunca değişmez: her hamlede düelloyu yeniden okumamak için */
+const playersMem = new Map<string, string[]>();
+async function tellDuel(id: string, players?: string[]) {
+  try {
+    let uids = players ?? playersMem.get(id);
+    if (!uids) uids = (((await docGet(duelPath(id))) as DuelDoc | null)?.players ?? []) as string[];
+    if (!uids.length) return;
+    if (playersMem.size > 500) playersMem.delete(playersMem.keys().next().value!);
+    playersMem.set(id, uids);
+    await apiFetch("/internal/live/send", { method: "POST", body: { uids, type: "pixel.duel", id } });
+  } catch (e: any) {
+    // Haber yalnızca hızlandırır: gitmezse sayfa yoklamayla yetişir
+    console.warn("[pixel] düello haberi gitmedi:", e?.message || e);
+  }
+}
+
 const profileName = (d: Record<string, any> | null | undefined) =>
   [d?.firstName, d?.lastName].filter(Boolean).join(" ").trim() || String(d?.displayName || d?.username || "").trim() || "Oyuncu";
 const profilePhoto = (d: Record<string, any> | null | undefined) => (d?.avatarUrl || d?.photoURL || null) as string | null;
@@ -229,7 +285,7 @@ function ranks(d: DuelDoc): Map<number, number> {
   return out;
 }
 
-function summary(id: string, d: DuelDoc, uid: string): DuelSummary {
+function summary(id: string, d: DuelDoc, uid: string, live?: Map<string, LiveDoc>): DuelSummary {
   const mine = d.scores[uid] || Array(DUEL_ROUNDS).fill(null);
   const next = mine.findIndex((x) => x == null);
   const expired = d.status === "open" && Date.now() > d.expiresAt;
@@ -250,6 +306,7 @@ function summary(id: string, d: DuelDoc, uid: string): DuelSummary {
         scores: open ? s : s.map((x, r) => (x == null ? null : mine[r] == null ? -1 : x)),
         total: open ? sum(s) : null,
         team: teamOf(d, i),
+        live: liveOf(live?.get(u), done),
       };
     }),
     me: uid,
@@ -275,10 +332,15 @@ export async function pixelMe(uid: string): Promise<PixelMe> {
     .slice(0, 30)
     .map((r) => String(r.data.duelId));
   const docs = ids.length ? await docBatchGet(ids.map(duelPath)) : new Map<string, Record<string, any>>();
+  const open = ids.flatMap((id) => {
+    const d = docs.get(duelPath(id)) as DuelDoc | undefined;
+    return d && d.status === "open" ? [{ id, d }] : [];
+  });
+  const lives = await liveDocs(open);
   const owner = uid === SERVER_OWNER_UID;
   const duels = ids.flatMap((id) => {
     const d = docs.get(duelPath(id)) as DuelDoc | undefined;
-    return d ? [summary(id, d, uid)] : [];
+    return d ? [summary(id, d, uid, lives.get(id))] : [];
   });
   return {
     date,
@@ -353,20 +415,24 @@ export async function createDuel(uid: string, friends: string[], kind: DuelKind)
     if (!owner && used >= DUEL_MONTHLY) throw createError({ statusCode: 403, statusMessage: "no_rights" });
     await docCommit([{ type: "set", path: quotaPath(uid), data: { uid, month, used: used + 1 }, ...(q ? { ifRev: q.rev } : { mustNotExist: true }) }, ...ops]);
   });
+  // Davetlilerin açık sayfası listeyi hemen yeniler
+  void tellDuel(id, players);
   return summary(id, duel, uid);
 }
 
 export async function getDuel(uid: string, id: string): Promise<DuelSummary> {
   const d = (await docGet(duelPath(id))) as DuelDoc | null;
   if (!d || !d.players?.includes(uid)) throw createError({ statusCode: 404, statusMessage: "duel_not_found" });
-  return summary(id, d, uid);
+  const lives = d.status === "open" ? await liveDocs([{ id, d }]) : new Map<string, Map<string, LiveDoc>>();
+  return summary(id, d, uid, lives.get(id));
 }
 
 /** Sıradaki turu başlatır (ya da yarım kalanı açar) */
 export async function playDuel(uid: string, id: string): Promise<{ duel: DuelSummary; state: PixelState | null }> {
   const d = (await docGet(duelPath(id))) as DuelDoc | null;
   if (!d || !d.players?.includes(uid)) throw createError({ statusCode: 404, statusMessage: "duel_not_found" });
-  const now = summary(id, d, uid);
+  const lives = d.status === "open" ? await liveDocs([{ id, d }]) : new Map<string, Map<string, LiveDoc>>();
+  const now = summary(id, d, uid, lives.get(id));
   if (now.nextRound == null) return { duel: now, state: null };
   const round = now.nextRound;
   const sid = `${uid}_x${id}_${round}`;
@@ -374,10 +440,11 @@ export async function playDuel(uid: string, id: string): Promise<{ duel: DuelSum
   if (have) return { duel: now, state: publicState(sid, have) };
   const s: Session = { uid, target: d.targets[round]!, tries: [], done: false, solved: false, score: 0, mode: "duel", duelId: id, round, startedAt: Date.now() };
   try {
-    await docCommit([{ type: "set", path: sessPath(sid), data: s, mustNotExist: true }]);
+    await docCommit([{ type: "set", path: sessPath(sid), data: s, mustNotExist: true }, liveOp(id, uid, s)]);
   } catch {
     return { duel: now, state: publicState(sid, ((await docGet(sessPath(sid))) as Session) ?? s) };
   }
+  void tellDuel(id, d.players);
   return { duel: now, state: publicState(sid, s) };
 }
 

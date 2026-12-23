@@ -56,7 +56,11 @@ export type DuelPlayer = {
   /** Toplam yalnızca düello bitince ya da kendin için */
   total: number | null;
   team: number;
+  /** Anlık takip (düello sürerken): açık tur ve o turdaki deneme sayısı */
+  live: DuelLive | null;
 };
+/** Oyuncunun o anki hâli; tries null = turu bitirdi (sonuç, sen o turu oynayınca görünür) */
+export type DuelLive = { round: number; tries: number | null; done: boolean; at: number };
 export type DuelSummary = {
   id: string;
   kind: DuelKind;

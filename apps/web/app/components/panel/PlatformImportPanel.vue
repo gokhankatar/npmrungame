@@ -3,6 +3,7 @@ import EpicLibraryHub from "~/components/panel/EpicLibraryHub.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlatformManage from "~/components/panel/PlatformManage.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
+import PlatformConnectHero from "~/components/platforms/PlatformConnectHero.vue";
 import { usePlatformImport } from "~/composables/platforms/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 import {
@@ -362,6 +363,8 @@ const achState = (s?: string) =>
       : "—";
 const status = imp.status;
 const conn = imp.connection;
+/** Bağlı değil ve sihirbaz kapalı: logolu tanıtım kartı (sayfa başlığı gizlenir) */
+const showHero = computed(() => !booting.value && !!status.value?.companion?.enabled && !conn.value && !wizard.value);
 
 async function revoke(id: string) {
   if (!confirm(tx("panel.import.comp.revokeConfirm"))) return;
@@ -556,12 +559,9 @@ const dateTime = (ms: number) =>
 <template>
   <div class="pip" :class="`pip--${platform}`">
     <!-- Kütüphane bannerı varken büyük başlık gereksiz (banner'da platform adı ve logosu var) -->
-    <h1 v-if="showLibraryHub && imp.games.value.length" class="sr-only">{{ title }}</h1>
+    <h1 v-if="(showLibraryHub && imp.games.value.length) || showHero" class="sr-only">{{ title }}</h1>
     <header v-else class="pip__head">
       <PanelPageTitle :text="title" />
-      <p v-if="!booting && !status?.companion?.enabled" class="pip__sub">
-        {{ tx(`panel.import.${platform}.blurb`) }}
-      </p>
     </header>
 
     <!-- İlk yükleme: iskelet (eski içe aktarma ekranı yanıp sönmesin) -->
@@ -594,8 +594,18 @@ const dateTime = (ms: number) =>
       </p>
     </section>
 
+    <!-- Bağlı değil: logolu tanıtım kartı (uygulama açılınca sihirbaz aşağıdaki karta geçer) -->
+    <PlatformConnectHero
+      v-if="showHero"
+      :platform="isNintendo ? 'nintendo' : 'epic'"
+      :title="tx(isNintendo ? 'panel.import.connect.nintendo' : 'panel.import.connect.epic')"
+      :description="tx(`panel.import.${platform}.blurbLinked`)"
+      :cta-text="tx('panel.import.connect.go')"
+      cta-icon="mdi-link-variant"
+      @cta="startConnect"
+    />
     <!-- Bağlantı: sade, ortalı kart -->
-    <section v-if="!conn || wizard || !status?.companion?.enabled" class="pip-card pip-hero">
+    <section v-else-if="!conn || wizard || !status?.companion?.enabled" class="pip-card pip-hero">
       <template v-if="status?.companion?.enabled">
         <template v-if="!conn">
           <v-icon :icon="heroIcon" size="46" class="pip-hero__icon" />

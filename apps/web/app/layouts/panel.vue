@@ -14,6 +14,7 @@ import { useChatInbox, useChatLive } from "~/composables/social/useChatInbox";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useConnectorSync } from "~/composables/platforms/useConnectorSync";
 import PanelFeatureAnnounce from "~/components/panel/PanelFeatureAnnounce.vue";
+import PanelWideSuggest from "~/components/panel/PanelWideSuggest.vue";
 import BadgeCelebrate from "~/components/badges/BadgeCelebrate.vue";
 import { isWindowsBrowser } from "~/composables/ui/useAppDownload";
 import store from "~/store/store";
@@ -429,6 +430,7 @@ watch(rail, (isRail) => {
 
     <PanelSearch v-model:open="searchOpen" :nav-items="visibleNavItems" />
     <PanelFeatureAnnounce />
+    <ClientOnly><PanelWideSuggest /></ClientOnly>
     <PanelFriendsDock v-if="_store.user?.uid" />
     <ClientOnly><BadgeCelebrate /></ClientOnly>
   </div>

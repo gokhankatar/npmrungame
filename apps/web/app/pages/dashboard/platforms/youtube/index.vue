@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PlatformConnectHero from "~/components/platforms/PlatformConnectHero.vue";
 import {
   collection,
   doc,
@@ -514,11 +515,11 @@ watch(
 <template>
   <div class="ythub">
     <header class="ythub__head">
-      <div>
+      <div v-if="linked">
         <p class="ythub__eyebrow">{{ tt("Platformlar") }}</p>
         <h1 class="ythub__title">{{ tx("panel.youtube.title") }}</h1>
-        <p class="ythub__lead">{{ tx("panel.youtube.subtitle") }}</p>
       </div>
+      <h1 v-else class="sr-only">{{ tx("panel.youtube.title") }}</h1>
       <button
         v-if="linked"
         type="button"
@@ -555,15 +556,14 @@ watch(
       </button>
     </div>
 
-    <div v-if="!linked" class="ythub__empty">
-      <v-icon icon="mdi-youtube" size="48" color="#ff5252" />
-      <h2>{{ tx("panel.youtube.connectCta") }}</h2>
-      <p>{{ tx("panel.youtube.connectHint") }}</p>
-      <button type="button" class="ythub__btn" @click="connectYoutube">
-        <v-icon icon="mdi-youtube" size="18" />
-        {{ tx("panel.account.youtube.connect") }}
-      </button>
-    </div>
+    <PlatformConnectHero
+      v-if="!linked"
+      platform="youtube"
+      :title="tx('panel.youtube.connectCta')"
+      :description="tx('panel.youtube.connectHint')"
+      :cta-text="tx('panel.account.youtube.connect')"
+      @cta="connectYoutube"
+    />
 
     <template v-else-if="hubTab === 'following'">
       <div v-if="followingLoading && !followingItems.length" class="ythub__state">

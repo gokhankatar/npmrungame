@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { toPng } from "html-to-image";
-import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import PlatformConnectHero from "~/components/platforms/PlatformConnectHero.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PlatformHeroArt from "~/components/panel/PlatformHeroArt.vue";
@@ -516,20 +516,16 @@ watch(
 
 <template>
   <div class="xb-hub">
-    <template v-if="!(linked && (lastPlayed || heroSkel))">
-      <PanelPageTitle :text="tx('panel.xbox.title')" />
-      <p class="xb-sub">{{ tx("panel.xbox.subtitle") }}</p>
-    </template>
+    <PanelPageTitle v-if="linked && !(lastPlayed || heroSkel)" :text="tx('panel.xbox.title')" />
     <h1 v-else class="sr-only">{{ tx("panel.xbox.title") }}</h1>
 
-    <PanelEmptyState
+    <PlatformConnectHero
       v-if="!linked"
-      icon="mdi-microsoft-xbox"
+      platform="xbox"
       :title="tx('panel.xbox.connectTitle')"
       :description="tx('panel.xbox.connectBody')"
-      :primary-action-text="tx('panel.xbox.connectCta')"
-      primary-action-icon="mdi-microsoft-xbox"
-      @primary-action="connectXbox"
+      :cta-text="tx('panel.xbox.connectCta')"
+      @cta="connectXbox"
     />
 
     <template v-else>
