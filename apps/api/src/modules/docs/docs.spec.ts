@@ -71,6 +71,17 @@ test("profil: üye kendi alanlarını yazar; rol, puan ve rozet yazamaz", () => 
   assert.ok(ok(ali, "registered_users/ali", { ...p, email: "e" }, { ...p, email: "e", username: "x" }) && ok(ali, "registered_users/ali", { ...p, email: "e" }, p));
 });
 
+test("profil: sıralama istatistiği ve Steam bağlantısı tarayıcıdan yazılamaz, Steam yalnızca kaldırılır", () => {
+  const p = { uid: "ali", role: "user", username: "Ali", steamId: "76561198000000001" };
+  assert.ok(!ok(ali, "registered_users/ali", p, { ...p, playerRankStats: { hours: 99999, platinum: 500 } }));
+  assert.ok(!ok(ali, "registered_users/ali", p, { ...p, steamId: "76561198000000002" }));
+  assert.ok(!ok(ali, "registered_users/ali", { uid: "ali", role: "user" }, { uid: "ali", role: "user", steamId: "76561198000000002" }));
+  assert.ok(!ok(ali, "registered_users/ali", null, { uid: "ali", steamId: "76561198000000002" }));
+  const { steamId: _gone, ...unlinked } = p;
+  assert.ok(ok(ali, "registered_users/ali", p, unlinked));
+  assert.ok(ok(ali, "registered_users/ali", p, { ...p, username: "Ali Veli" }));
+});
+
 test("yeni hesap: yalnızca kendi kimliğiyle, yönetici olarak açılamaz", () => {
   assert.ok(ok(ali, "registered_users/ali", null, { uid: "ali", role: "user" }) && ok(ali, "registered_users/ali", null, { uid: "ali" }));
   assert.ok(!ok(ali, "registered_users/veli", null, { uid: "veli" }) && !ok(ali, "registered_users/ali", null, { role: "admin" }) && !ok(ali, "registered_users/ali", null, { badgeXp: 9 }));

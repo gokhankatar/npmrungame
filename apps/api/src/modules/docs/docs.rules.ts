@@ -16,11 +16,16 @@ export const can = (who: Who, cap: RoleCap) => who.owner || who.caps.has(cap);
 /** Yalnızca sunucunun yazdığı profil alanları */
 const SERVER_KEYS = [
   "role",
-  "playerRankPoints", "playerRankUpdatedAtMs", "playerRankVersion",
+  "playerRankPoints", "playerRankUpdatedAtMs", "playerRankVersion", "playerRankStats",
   "libraryValueTryCents", "libraryValueParts", "libraryValueUpdatedAtMs",
   "psnLastTitle",
   "badges", "badgeXp", "badgeLevel", "badgesUpdatedAtMs",
 ];
+/**
+ * Doğrulanmış bağlantı: yalnızca sunucu yazar (Steam OpenID imzası sunucuda denetlenir), üye yalnızca kaldırabilir.
+ * Tarayıcı yazabilseydi biri başkasının Steam hesabını kendine bağlayıp onun saatleri ve başarımlarıyla rozet toplardı.
+ */
+const LINK_KEYS = ["steamId"];
 /** Yönetimin kendi sayfalarından yazdığı herkese açık içerik */
 const OPEN_READ = ["blogs", "user_top10_lists", "site_settings"];
 /** Yalnızca yetkili rolün listeleyip okuyabildiği koleksiyonlar */
@@ -131,8 +136,9 @@ function canWriteProfile(who: Who, id: string, before: DocData | null, after: Do
   // Gizli alan herkese açık kayda yazılamaz; kalmışsa silinebilir
   if (keys.some((k) => (PRIVATE_USER_KEYS as readonly string[]).includes(k) && k in after)) return false;
   if (owner) return true;
-  if (!before) return id === uid && ["", "user"].includes(str(after, "role")) && !keys.some((k) => k !== "role" && SERVER_KEYS.includes(k));
-  return (id === uid || staff) && !keys.some((k) => SERVER_KEYS.includes(k));
+  const linked = keys.some((k) => LINK_KEYS.includes(k) && k in after);
+  if (!before) return id === uid && ["", "user"].includes(str(after, "role")) && !linked && !keys.some((k) => k !== "role" && SERVER_KEYS.includes(k));
+  return (id === uid || staff) && !linked && !keys.some((k) => SERVER_KEYS.includes(k));
 }
 
 /**

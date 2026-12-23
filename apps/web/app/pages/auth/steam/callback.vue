@@ -29,13 +29,6 @@
 </template>
 
 <script lang="ts" setup>
-import {
-  doc,
-  getDoc,
-  serverTimestamp,
-  setDoc,
-  updateDoc,
-} from "~/data/docs";
 import store from "~/store/store";
 import { extractSteamIdFromClaimedId } from "~/utils/platforms/steamOpenId";
 
@@ -48,7 +41,7 @@ const route = useRoute();
 const router = useRouter();
 /** Bağlama hangi sayfada başladıysa oraya dönülür */
 const backTo = route.query.from === "hub" ? "/dashboard/platforms/steam" : "/dashboard/account?tab=platforms";
-const { $db, $auth } = useNuxtApp();
+const { $auth } = useNuxtApp();
 const _store = store();
 
 const isProcessing = ref(true);
@@ -76,33 +69,21 @@ function waitForAuthUser(timeoutMs = 8000): Promise<import("~/data/session").Aut
   });
 }
 
-async function saveSteamIdToUser(steamId: string, uid: string) {
-  if (!$db) throw new Error("Firestore yok");
-
-  const userDocRef = doc($db, "registered_users", uid);
-  const userDoc = await getDoc(userDocRef);
-
-  if (userDoc.exists()) {
-    await updateDoc(userDocRef, {
-      steamId,
-      updatedAt: serverTimestamp(),
-    });
-    _store.setUser({ ..._store.user, ...userDoc.data(), steamId, uid });
-  } else {
-    const authUser = $auth?.currentUser;
-    const userData = {
-      uid,
-      username:
-        authUser?.displayName ||
-        authUser?.email?.split("@")[0] ||
-        "Oyuncu",
-      steamId,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    await setDoc(userDocRef, userData);
-    _store.setUser({ ..._store.user, ...userData });
+/** Steam'in dönüşünü sunucu doğrular ve bağlar (adresteki kimlik tek başına kanıt değil) */
+async function linkOnServer(): Promise<string> {
+  const params: Record<string, string> = {};
+  for (const [k, v] of Object.entries(route.query)) {
+    if (k.startsWith("openid.") && typeof v === "string") params[k] = v;
   }
+  const token = String((await $auth?.currentUser?.getIdToken?.()) || "");
+  const res = await $fetch<{ steamId: string }>("/api/steam/link", {
+    method: "POST",
+    body: { params },
+    headers: { Authorization: `Bearer ${token}` },
+    retry: 0,
+  });
+  _store.setUser({ ..._store.user, steamId: res.steamId });
+  return res.steamId;
 }
 
 onMounted(async () => {
@@ -135,7 +116,7 @@ onMounted(async () => {
       return;
     }
 
-    await saveSteamIdToUser(steamId, authUser.uid);
+    await linkOnServer();
     isProcessing.value = false;
 
     setTimeout(() => {
@@ -143,7 +124,7 @@ onMounted(async () => {
     }, 1200);
   } catch (err: any) {
     console.error("Steam callback hatası:", err);
-    error.value = err?.message || tt("Steam bağlanırken bir hata oluştu.");
+    error.value = tt("Steam bağlanırken bir hata oluştu.");
     isProcessing.value = false;
   }
 });
