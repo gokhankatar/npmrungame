@@ -79,6 +79,8 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] (Opsiyonel) Keşfet akışında "X yeni başarım kazandı" satırı
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
+- [ ] Servisler sayfası (`/dashboard/servisler`): en çok ziyaret edilen 4 kart col-6 ve büyük, kalanlar gruplara ayrılsın; üste servis arama kutusu
+- [ ] Kampanya ödülünü Steam üzerinden hediye olarak gönderme: nasıl gönderileceği henüz belli değil, önce Gökhan'la konuş (`GIFT_LIVE` hâlâ `false`)
 
 - [ ] 250 kayıtlı oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
