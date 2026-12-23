@@ -585,7 +585,7 @@ onMounted(async () => {
 .no__left u { flex: 1; height: 0.45rem; border-radius: 99px; background: rgb(148 163 184 / 0.22); }
 .no__left u.on { background: linear-gradient(90deg, #fbbf24, #34d399); box-shadow: 0 0 10px -2px rgb(52 211 153 / 0.6); transform-origin: left; animation: no-fill 0.45s ease-out both; animation-delay: calc(var(--i) * 45ms); }
 .no__renew { display: inline-flex; align-items: center; gap: 0.3rem; grid-column: 1 / -1; margin-top: 0.45rem; color: var(--panel-muted, #94a3b8); font-size: 0.78rem; line-height: 1; }
-.no__renew .v-icon { display: block; height: 14px; line-height: 14px; }
+.no__renew .v-icon { display: block; height: 14px; line-height: 14px; margin: 0; }
 @keyframes no-coin { 0%, 100% { transform: rotateY(0) translateY(0); } 25% { transform: rotateY(180deg) translateY(-2px); } 50% { transform: rotateY(360deg) translateY(0); } }
 @keyframes no-fill { from { transform: scaleX(0); opacity: 0.3; } }
 @keyframes no-pop { from { transform: scale(0.7); opacity: 0; } }

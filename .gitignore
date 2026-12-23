@@ -42,3 +42,6 @@ docs/kampanya/
 
 # Geri sayım sesi (Pixabay parçasından kesit: tek başına dağıtılamaz, açık repoya girmez; imaja yerelden girer)
 apps/web/public/media/campaign/
+
+# Yerel model önbelleği (sahne araması)
+.models

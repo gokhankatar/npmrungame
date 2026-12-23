@@ -162,6 +162,15 @@ const missKey = computed(() => (type.value === "media" ? "panel.catalog.missMedi
 const hitKey = computed(() => hitKeyOf(type.value));
 const weekKeyOf = (k: string) => (k === "ours" ? "panel.catalog.samples" : "panel.catalog.week");
 const pct = (x: Sum) => (x.total ? Math.round((x.hit / x.total) * 100) : 0);
+/** Bütün türlerin toplamı; "Bizim süreler"in haftalık sayısı örnek sayısı olduğundan haftalığa katılmaz */
+const grand = computed(() => {
+  const s = res.value?.summary;
+  if (!s) return null;
+  return {
+    total: TYPES.reduce((a, t) => a + (s[t.key]?.total || 0), 0),
+    week: TYPES.filter((t) => t.key !== "ours").reduce((a, t) => a + (s[t.key]?.week || 0), 0),
+  };
+});
 /** İlk yüklemede ve tür değişince iskelet; sayfa / arama değişince eldeki soluklaşır */
 const skeleton = computed(() => loading.value && (!res.value || res.value.type !== type.value));
 </script>
@@ -202,6 +211,23 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
             <span class="kat__skel kat__skel--line" />
           </template>
         </button>
+        <div class="kat__type kat__type--sum" :style="{ '--tone': '#34d399' }">
+          <span class="kat__type-top">
+            <span class="kat__type-ico"><v-icon icon="mdi-database-outline" size="20" /></span>
+            <strong>{{ tx("panel.catalog.grand") }}</strong>
+          </span>
+          <template v-if="grand">
+            <span class="kat__type-n">{{ fmt(grand.total) }}<small>{{ tx("panel.catalog.grandUnit") }}</small></span>
+            <span class="kat__type-foot">
+              <span><v-icon icon="mdi-calendar-week" size="13" />{{ tx("panel.catalog.week") }} <b>+{{ fmt(grand.week) }}</b></span>
+              <span><v-icon icon="mdi-shape-outline" size="13" />{{ fill("panel.catalog.grandKinds", { n: TYPES.length }) }}</span>
+            </span>
+          </template>
+          <template v-else>
+            <span class="kat__skel kat__skel--n" />
+            <span class="kat__skel kat__skel--line" />
+          </template>
+        </div>
       </div>
 
       <!-- Araçlar -->
@@ -315,6 +341,9 @@ const skeleton = computed(() => loading.value && (!res.value || res.value.type !
   transition: border-color 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 .kat__type:hover { transform: translateY(-2px); }
+.kat__type--sum { border-color: color-mix(in srgb, var(--tone) 35%, transparent); background: linear-gradient(135deg, color-mix(in srgb, var(--tone) 18%, transparent), color-mix(in srgb, #60a5fa 8%, transparent) 60%, transparent); }
+.kat__type--sum:hover { transform: none; }
+.kat__type--sum .kat__type-n { background: linear-gradient(90deg, #34d399, #60a5fa); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
 .kat__type--on { border-color: color-mix(in srgb, var(--tone) 60%, transparent); box-shadow: 0 10px 28px -14px var(--tone); }
 .kat__type-ico { display: grid; place-items: center; width: 40px; height: 40px; flex: none; border-radius: 12px; color: var(--tone); background: color-mix(in srgb, var(--tone) 16%, transparent); }
 .kat__type-top { display: flex; align-items: center; gap: 0.7rem; min-width: 0; }

@@ -4,16 +4,11 @@
 
 Plan ve ilerleme: [`docs/altyapi-tasima-plani.md`](./altyapi-tasima-plani.md)
 
-## 0b. Canlıya yükleme hızlandırma (yakın zamanda)
+## 0b. Canlıya yükleme
 
-Sorun (23 Aralık 2026): her yüklemede `docker save` ile web + api + migrate imajının **tamamı** gidiyor (~2,3 GB ham; 9.3.0'da bir saatten uzun sürdü). Oysa sürümde değişen çoğu zaman yalnızca web'in derlenmiş kod katmanı (~74 MB); api ve migrate değişmemiş olabiliyor. `docker save`, sunucuda zaten olan katmanları atlamıyor.
+Özel imaj deposu ve yalnızca değişen imajı gönderme 23 Aralık 2026'dan beri çalışıyor (tarif CLAUDE.md'de).
 
-- [x] **Hemen uygulanabilir:** yalnızca değişen imajı gönder (ör. sadece `apps/web` değiştiyse sadece `npmrungame-web`). Hangi imajın değiştiği `git diff --stat` ile belli.
-- [x] **Kalıcı çözüm:** sunucuda yalnızca `127.0.0.1`'e açık özel Docker registry (`registry:2`); yerelden SSH tüneliyle (`ssh -L 5000:127.0.0.1:5000`) `docker push`. Sunucu yalnızca eksik katmanları alır, yükleme dakikalara iner. Dışarıya port açılmayacak.
-- [x] Compose değişmedi: sunucu depodan çekip `npmrungame-*:latest` diye etiketliyor; geri dönüş `:onceki` ile. Depo: `registry` konteyneri, `/opt/registry`, `127.0.0.1:5000` (23 Aralık 2026). api/migrate ilk değiştiklerinde depoya gidecek.
-- [ ] Eski registry katmanları için temizlik (garbage collect) ve disk kotası.
-- [x] CLAUDE.md'deki "Canlıya yükleme" tarifini yeni akışa göre güncelle.
-- Alternatif (tercih edilmedi): imajı sunucuda build etmek. Canlı çalışırken sunucunun CPU/RAM'ini yer.
+- [ ] Eski registry katmanları için temizlik (garbage collect) ve disk kotası; `tunnel-test` deposunu sil.
 
 ## 0c. Bilgisayarı telefondan izleme / yönetme (fikir, ayrı yazılım)
 
@@ -61,9 +56,7 @@ Nasıl çalıştığı: [`docs/otomatik-oyun-takibi.md`](./otomatik-oyun-takibi.
 
 ## 3. Güvenlik (başlamadan Gökhan'a sor)
 
-- [x] E-posta, telefon ve platform oturumları herkese açık `registered_users`'tan `user_private`'a taşındı (yalnızca sunucu erişir); açıkta kalan yok
 - [ ] Sonrasında PSN / Xbox / YouTube oturumlarını yenile (bağlı üyeler bir kez yeniden bağlar)
-- [x] Engel kontrolü (`banned_users`, `banned_emails`) sunucuda, girişte ve oturum yenilenirken
 
 ## 4. Connector — sürüm / kurulum kontrolü
 
@@ -87,7 +80,6 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] PWA: push bildirimleri (arkadaş isteği / canlı), iOS kurulum ipucu
 - [ ] **Hatırlatma:** GCP kredisi 18 Mart 2027'de bitiyor, öncesinde planla
 
-- [x] Masaüstü 1.0.0 duyuru postası 10 üyeye gitti (21 Aralık 2026). Kart ve dakikalık cron kaldırıldı; gönderim kodu (`server/utils/modules/mail/campaign.ts`, `server/api/admin/mail.*`, `server/api/cron/mail-campaign.ts`) ve postalardaki çıkış bağlantısı (`server/api/mail/unsubscribe.ts`) duruyor. Yeni duyuru gerekirse kart git geçmişinden geri gelir (`PanelMailCard.vue`) ve worker'a `mail-campaign` cron'u eklenir
 - [ ] 250 kayıtlı oyuncuda mobil uygulama (ilerleme: Yönetim → Yol haritası; eşikler `apps/web/app/utils/site/productRoadmap.ts` → `APP_GOALS`)
 
 ## 7. Kod düzeni (bir ara)

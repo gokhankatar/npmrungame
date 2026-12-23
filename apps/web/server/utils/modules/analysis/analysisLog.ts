@@ -1,11 +1,11 @@
 /**
  * Analiz kayıtları: hangi üye hangi analizi ne zaman yaptı, sonucu ne çıktı (yalnızca site sahibi görür).
- * Ne izlesem önerileri ve Ne oynasam analizleri buraya düşer. Kayıt hatası analizi asla bozmaz.
+ * Ne izlesem önerileri, sahne aramaları ve Ne oynasam analizleri buraya düşer. Kayıt hatası analizi asla bozmaz.
  *   analysis_log/{at}_{uid}_{rnd}  { uid, at, type, title, detail[], results[] }
  */
 import { docBatchGet, docCommit, docQuery } from "../../infra/docStore";
 
-export type AnalysisType = "watch" | "play";
+export type AnalysisType = "watch" | "play" | "scene";
 export type AnalysisResultRow = { t: string; m?: number; tag?: string };
 export type AnalysisLogRow = {
   id: string;
@@ -58,7 +58,7 @@ export async function listAnalyses(opts: { before?: number; limit?: number; type
       id: r.id,
       uid: String(d.uid || ""),
       at: Number(d.at) || 0,
-      type: d.type === "play" ? "play" : "watch",
+      type: d.type === "play" || d.type === "scene" ? d.type : "watch",
       title: String(d.title || ""),
       detail: Array.isArray(d.detail) ? d.detail.map(String) : [],
       results: Array.isArray(d.results) ? d.results : [],

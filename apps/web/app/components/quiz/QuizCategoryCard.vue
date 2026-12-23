@@ -25,7 +25,7 @@ const en = computed(() => locale.value === "en");
 
 <style scoped>
 /* Koyu yüzey iki temada da aynı: yazı afişlerin üstünde */
-.qcat { position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: 13.5rem; overflow: hidden; border: 1px solid rgb(var(--c) / 0.35); border-radius: 1.2rem; background: radial-gradient(22rem 14rem at 75% 0%, rgb(var(--c) / 0.4), transparent 75%), color-mix(in srgb, #0c1122 var(--dk), #fff); color: color-mix(in oklab, #f8fafc var(--tn), #0f172a); text-decoration: none; transition: border-color 0.2s ease, transform 0.2s ease; }
+.qcat { position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: 13.5rem; overflow: hidden; border: 1px solid rgb(var(--c) / 0.35); border-radius: 1.2rem; background: radial-gradient(22rem 14rem at 75% 0%, rgb(var(--c) / 0.4), transparent 75%), color-mix(in srgb, #0c1122 var(--dk), #fff); color: #f8fafc; text-decoration: none; transition: border-color 0.2s ease, transform 0.2s ease; }
 .qcat:hover, .qcat:focus-visible { border-color: rgb(var(--c)); transform: translateY(-3px); }
 .qcat__fan { position: absolute; inset: 0; z-index: -1; }
 .qcat__fan img { position: absolute; top: 1.1rem; left: 50%; width: 7.4rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.6rem; box-shadow: 0 10px 26px rgb(0 0 0 / calc(0.5 * var(--sh))); transform: translateX(-50%); transition: transform 0.35s ease; }
@@ -39,7 +39,7 @@ const en = computed(() => locale.value === "en");
 .qcat__ico { display: grid; flex: none; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 0.8rem; background: rgb(var(--c)); color: #0b1020; }
 .qcat__text { display: grid; flex: 1; min-width: 0; line-height: 1.3; }
 .qcat__text strong { font-size: 1.05rem; font-weight: 800; }
-.qcat__text small { color: color-mix(in oklab, #cbd5e1 var(--tn), #0f172a); font-size: 0.84rem; }
+.qcat__text small { color: #cbd5e1; font-size: 0.84rem; }
 .qcat__go { color: rgb(var(--c)); transition: transform 0.2s ease; }
 .qcat:hover .qcat__go { transform: translateX(3px); }
 @media (max-width: 600px) {

@@ -11,7 +11,7 @@ type Row = {
   id: string;
   uid: string;
   at: number;
-  type: "watch" | "play";
+  type: "watch" | "play" | "scene";
   title: string;
   detail: string[];
   results: { t: string; m?: number; tag?: string }[];
@@ -31,7 +31,7 @@ const items = ref<Row[] | null>(null);
 const next = ref<number | null>(null);
 const failed = ref(false);
 const busy = ref(false);
-const type = ref<"" | "watch" | "play">("");
+const type = ref<"" | "watch" | "play" | "scene">("");
 const open = ref<Set<string>>(new Set());
 
 async function authed<T>(url: string): Promise<T> {
@@ -55,7 +55,7 @@ async function load(more = false) {
     busy.value = false;
   }
 }
-function setType(t: "" | "watch" | "play") {
+function setType(t: "" | "watch" | "play" | "scene") {
   if (type.value === t) return;
   type.value = t;
   items.value = null;
@@ -76,6 +76,7 @@ watch(
 const TYPES = computed(() => [
   { k: "" as const, t: L("Hepsi", "All"), i: "mdi-format-list-bulleted" },
   { k: "watch" as const, t: L("Ne izlesem", "What to watch"), i: "mdi-movie-open-outline" },
+  { k: "scene" as const, t: L("Sahne araması", "Scene search"), i: "mdi-text-search" },
   { k: "play" as const, t: L("Ne oynasam", "What to play"), i: "mdi-gamepad-variant-outline" },
 ]);
 const fmtDate = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
@@ -118,7 +119,7 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
               <NuxtLink :to="`/dashboard/players/${r.uid}`" class="al__name">{{ r.user?.name || r.uid }}</NuxtLink>
               <small>{{ fmtDate(r.at) }}</small>
             </div>
-            <span class="al__type"><v-icon :icon="r.type === 'play' ? 'mdi-gamepad-variant-outline' : 'mdi-movie-open-outline'" size="14" />{{ r.type === "play" ? L("Ne oynasam", "Play") : L("Ne izlesem", "Watch") }}</span>
+            <span class="al__type"><v-icon :icon="TYPES.find((x) => x.k === r.type)?.i || 'mdi-movie-open-outline'" size="14" />{{ r.type === "play" ? L("Ne oynasam", "Play") : r.type === "scene" ? L("Sahne", "Scene") : L("Ne izlesem", "Watch") }}</span>
           </div>
           <h3 class="al__title">{{ r.title }}</h3>
           <div v-if="r.detail.length" class="al__detail"><span v-for="(d, i) in r.detail" :key="i">{{ d }}</span></div>
@@ -157,6 +158,8 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
 .al__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 0.9rem; }
 .al__item { display: grid; gap: 0.65rem; align-content: start; padding: 1rem 1.1rem; border-radius: 1rem; background: var(--panel-card, rgb(255 255 255 / 0.03)); border: 1px solid rgb(148 163 184 / 0.16); border-top: 3px solid #fbbf24; min-width: 0; }
 .al__item--play { border-top-color: #a78bfa; }
+.al__item--scene { border-top-color: #f472b6; }
+.al__item--scene .al__type { background: rgb(244 114 182 / 0.15); color: #db2777; }
 .al__who { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
 .al__who img, .al__ph { flex: none; width: 38px; height: 38px; border-radius: 999px; object-fit: cover; }
 .al__ph { display: grid; place-items: center; font-weight: 800; background: rgb(148 163 184 / 0.18); }

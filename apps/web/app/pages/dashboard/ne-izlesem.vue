@@ -14,6 +14,8 @@ import {
   WATCH_GENRES,
   MAX_FAV_GENRES,
   MAX_SEEDS,
+  SCENE_MAX,
+  SCENE_MIN,
   moodsForKind,
   type WatchGenre,
   type WatchSearchHit,
@@ -232,7 +234,67 @@ async function run(more = false) {
 /* ---- işaretler ---- */
 /** Aynı yapım vitrinde, sonuçlarda ve pencerede ayrı kopya olabilir: hepsi birlikte güncellenir */
 function copies(key: string): WatchCard[] {
-  return [...(result.value?.items || []), ...(result.value?.gems || []), ...(home.value?.trending || []), ...(home.value?.fresh || [])].filter((x) => x.key === key);
+  return [...(result.value?.items || []), ...(result.value?.gems || []), ...(home.value?.trending || []), ...(home.value?.fresh || []), ...(scene.items || [])].filter((x) => x.key === key);
+}
+
+/* ---- Hayalindeki hikâye: yazılan sahneye özeti en çok benzeyen yapımlar (sunucuda yerel model) ---- */
+const scene = reactive({ text: "", kind: "any" as "any" | "film" | "series", busy: false, err: "", items: null as WatchCard[] | null, asked: "" });
+const sceneEl = ref<HTMLElement | null>(null);
+const SCENE_EXAMPLES = computed(() => [
+  L("Zengin bir adam fakir bir kıza aşık olur ama aileleri karşı çıkar", "A rich man falls for a poor girl but their families object"),
+  L("Uzayda tek başına kalan bir astronot hayatta kalmaya çalışır", "An astronaut stranded alone in space fights to survive"),
+  L("Küçük bir sahil kasabasında herkesin bir sırrı var ve bir cinayet işlenir", "In a small seaside town everyone has a secret, then a murder happens"),
+  L("Sıradan bir öğretmen yasa dışı bir işe girer ve yavaş yavaş değişir", "An ordinary teacher gets into crime and slowly changes"),
+]);
+const sceneReady = computed(() => scene.text.trim().length >= SCENE_MIN && !scene.busy);
+/* Yükleyici: aşamalar zamanla ilerler; yanıt erken gelse de (önbellek) yolculuk kısa sürede tamamlanır */
+const SCENE_STAGES = computed(() => [
+  { at: 0, t: L("Anlattığın hikâyeyi çözümlüyoruz", "Understanding your story"), i: "mdi-text-recognition" },
+  { at: 1.4, t: L("10.000+ film ve dizinin hikâyesini anlamına göre tarıyoruz", "Scanning 10,000+ plots by meaning"), i: "mdi-radar" },
+  { at: 3.2, t: L("En yakın 60 adayın özetini tek tek okuyoruz", "Reading the closest 60 plots one by one"), i: "mdi-book-open-page-variant-outline" },
+  { at: 7.5, t: L("Gerçekten uyanları puanlıyor, nedenini yazıyoruz", "Scoring the true matches and explaining why"), i: "mdi-check-decagram" },
+]);
+const SCENE_MIN_MS = 4600;
+const sceneT = ref(0);
+let sceneTimer: ReturnType<typeof setInterval> | null = null;
+const sceneStage = computed(() => SCENE_STAGES.value.reduce((n, s, i) => (sceneT.value >= s.at ? i : n), 0));
+const sceneProgress = computed(() => Math.min(96, 100 * (1 - Math.exp(-sceneT.value / 10))));
+const scenePosters = computed(() => {
+  const all = [...(home.value?.trending || []), ...(home.value?.fresh || [])].filter((x) => x.poster);
+  const uniq = [...new Map(all.map((x) => [x.key, x])).values()].slice(0, 14);
+  return uniq.length >= 6 ? [...uniq, ...uniq] : [];
+});
+onBeforeUnmount(() => sceneTimer && clearInterval(sceneTimer));
+async function findScene() {
+  if (!sceneReady.value) return;
+  scene.busy = true;
+  scene.err = "";
+  scene.items = null;
+  sceneT.value = 0;
+  const started = Date.now();
+  sceneTimer = setInterval(() => (sceneT.value = (Date.now() - started) / 1000), 100);
+  try {
+    const [r] = await Promise.all([
+      api<{ items: WatchCard[]; ai: boolean }>("/api/watch-fit/scene", { text: scene.text.trim(), kind: scene.kind }),
+      new Promise((ok) => setTimeout(ok, SCENE_MIN_MS)),
+    ]);
+    scene.items = r.items;
+    scene.asked = scene.text.trim();
+    await nextTick();
+    sceneEl.value?.scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (e: any) {
+    const code = e?.statusMessage || e?.data?.statusMessage;
+    scene.err =
+      code === "index_building"
+        ? L("Hikâye dizinimiz hâlâ hazırlanıyor, biraz sonra tekrar dene.", "Our story index is still being built, try again a bit later.")
+        : e?.statusCode === 429
+          ? L("Biraz yavaşla: birkaç dakika sonra yeniden dene.", "Slow down a little: try again in a few minutes.")
+          : L("Şu an arayamadık, tekrar dene.", "Could not search right now, try again.");
+  } finally {
+    if (sceneTimer) clearInterval(sceneTimer);
+    sceneTimer = null;
+    scene.busy = false;
+  }
 }
 async function mark(c: WatchCard, m: WatchMark | null) {
   const prev = c.mark;
@@ -293,6 +355,10 @@ function reason(r: WatchReason): { icon: string; text: string } {
       return { icon: "mdi-emoticon-outline", text: L(`"${moodName(r.mood)}" dedin: ${genre(r.genre)}`, `You said "${moodName(r.mood)}": ${genre(r.genre)}`) };
     case "liked":
       return { icon: "mdi-thumb-up-outline", text: L(`Beğendiğin ${r.title} gibi`, `Like ${r.title}, which you loved`) };
+    case "scene":
+      return { icon: "mdi-text-search", text: r.text };
+    case "crowd":
+      return { icon: "mdi-account-group-outline", text: L(`${r.title} sevenler bunu da sevdi`, `Fans of ${r.title} loved this too`) };
     case "rating":
       return { icon: "mdi-star", text: L(`${r.rating.toFixed(1)} puan · ${fmtVotes(r.votes)} oy`, `${r.rating.toFixed(1)} rating · ${fmtVotes(r.votes)} votes`) };
     case "provider":
@@ -367,7 +433,7 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
             </button>
           </div>
         </div>
-        <div class="wi__nav">
+        <div class="wi__heroNav">
           <button type="button" class="wi__arrow" :aria-label="L('Önceki', 'Previous')" @click="go(slide - 1)"><v-icon icon="mdi-chevron-left" size="22" /></button>
           <div class="wi__dots" role="tablist" :class="{ paused }">
             <button v-for="(t, i) in home!.trending" :key="t.key" type="button" role="tab" :aria-selected="i === slide" :aria-label="title(t)" :class="{ on: i === slide }" @click="slide = i">
@@ -379,6 +445,88 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
       </section>
 
       <WatchFreshRail v-if="home?.fresh.length" :items="home.fresh" :providers="providerById" :en="en" :mine="taste.providers.length > 0" :title="title" :meta="meta" @open="openTitle" />
+
+      <section id="sahne" class="sc" :aria-label="L('Hayalindeki hikâye', 'The story you have in mind')">
+        <div class="sc__head">
+          <span class="sc__tag"><v-icon icon="mdi-creation" size="14" />{{ L("Yeni algoritmamız", "Our new algorithm") }}</span>
+          <h2>{{ L("Hayalindeki hikâyeyi anlat, filmini bulalım", "Describe the story you have in mind, we'll find it") }}</h2>
+          <p>{{ L("Bir iki cümle yeter. Binlerce yapımın hikâyesini anlamına göre tarıyoruz; aynı kelimeleri kullanman gerekmez.", "A sentence or two is enough. We scan thousands of plots by meaning; you don't need the exact words.") }}</p>
+        </div>
+        <div class="sc__box">
+          <textarea
+            v-model="scene.text"
+            :maxlength="SCENE_MAX"
+            rows="3"
+            :placeholder="L('Ör. Bir adam bir kadına aşık olur ama kadın fakirdir…', 'E.g. A man falls in love with a woman but she is poor…')"
+            @keydown.enter.exact.prevent="findScene"
+          />
+          <div class="sc__bar">
+            <div class="sc__kinds" role="radiogroup">
+              <button v-for="k in KINDS" :key="k.v" type="button" role="radio" :aria-checked="scene.kind === k.v" :class="{ on: scene.kind === k.v }" @click="scene.kind = k.v">
+                <v-icon :icon="k.i" size="15" />{{ k.t }}
+              </button>
+            </div>
+            <span class="sc__count">{{ scene.text.length }}/{{ SCENE_MAX }}</span>
+            <button type="button" class="sc__go" :disabled="!sceneReady" @click="findScene">
+              <v-progress-circular v-if="scene.busy" indeterminate size="18" width="2" />
+              <v-icon v-else icon="mdi-movie-search-outline" size="20" />{{ L("Hikâyeyi bul", "Find it") }}
+            </button>
+          </div>
+        </div>
+        <div class="sc__ex">
+          <button v-for="x in SCENE_EXAMPLES" :key="x" type="button" @click="scene.text = x">{{ x }}</button>
+        </div>
+        <p v-if="scene.err" class="sc__err">{{ scene.err }}</p>
+        <Transition name="wi-fade">
+          <div v-if="scene.busy" class="sc__load" role="status" aria-live="polite">
+            <div v-if="scenePosters.length" class="sc__strip" aria-hidden="true">
+              <div class="sc__stripIn">
+                <img v-for="(p, i) in scenePosters" :key="i" :src="posterUrl(p.poster, 'w154')!" alt="" />
+              </div>
+              <span class="sc__beam" />
+            </div>
+            <div class="sc__loadBody">
+              <ol class="sc__stages">
+                <li v-for="(s, i) in SCENE_STAGES" :key="i" :class="{ on: i === sceneStage, done: i < sceneStage }">
+                  <span class="sc__stIco">
+                    <v-icon v-if="i < sceneStage" icon="mdi-check" size="15" />
+                    <v-progress-circular v-else-if="i === sceneStage" indeterminate size="16" width="2" />
+                    <v-icon v-else :icon="s.i" size="15" />
+                  </span>
+                  {{ s.t }}
+                </li>
+              </ol>
+              <div class="sc__prog"><i :style="{ width: sceneProgress + '%' }" /></div>
+            </div>
+          </div>
+        </Transition>
+
+        <div v-if="scene.items" ref="sceneEl" class="sc__res">
+          <p class="sc__asked"><v-icon icon="mdi-format-quote-open" size="18" />{{ scene.asked }}</p>
+          <p v-if="!scene.items.length" class="sc__err">{{ L("Buna benzeyen bir hikâye bulamadık, biraz daha anlatır mısın?", "No similar story found, could you tell a bit more?") }}</p>
+          <div class="sc__grid">
+            <article v-for="c in scene.items" :key="c.key" class="sc__card" :class="{ 'is-marked': c.mark && c.mark !== 'list' }">
+              <button type="button" class="sc__poster" :aria-label="title(c)" @click="openTitle(c)">
+                <picture v-if="c.poster || c.backdrop">
+                  <source v-if="c.backdrop" media="(max-width: 760px)" :srcset="`${TMDB_IMG}w780${c.backdrop}`" />
+                  <img :src="c.poster ? posterUrl(c.poster, 'w185')! : `${TMDB_IMG}w780${c.backdrop}`" :alt="title(c)" loading="lazy" />
+                </picture>
+                <span class="wi__match">%{{ c.match }}</span>
+              </button>
+              <div class="sc__body">
+                <h3 :title="c.orig"><button type="button" @click="openTitle(c)">{{ title(c) }}</button></h3>
+                <p class="wi__meta">{{ meta(c) }}<template v-if="c.rating"> · <v-icon icon="mdi-star" size="13" /> {{ c.rating.toFixed(1) }}</template></p>
+                <p v-if="c.reasons[0]?.k === 'scene'" class="sc__why"><v-icon icon="mdi-check-decagram" size="15" />{{ (c.reasons[0] as { text: string }).text }}</p>
+                <p class="sc__ov">{{ overview(c) }}</p>
+                <div class="sc__acts">
+                  <button type="button" :class="{ on: c.mark === 'list' }" @click="mark(c, c.mark === 'list' ? null : 'list')"><v-icon :icon="c.mark === 'list' ? 'mdi-bookmark' : 'mdi-bookmark-outline'" size="16" />{{ c.mark === "list" ? L("Listende", "On your list") : L("Listeme ekle", "Add to list") }}</button>
+                  <button type="button" :class="{ on: c.mark === 'like' }" :title="L('İzledim, beğendim', 'Seen it, loved it')" :aria-label="L('İzledim, beğendim', 'Seen it, loved it')" @click="mark(c, c.mark === 'like' ? null : 'like')"><v-icon icon="mdi-thumb-up-outline" size="16" /></button>
+                </div>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
 
       <section class="wi__survey k-dark" :aria-label="L('Anket', 'Survey')">
         <span class="wi__beam" aria-hidden="true" />
@@ -703,7 +851,7 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 .wi__heroBtn:hover { transform: translateY(-2px); }
 .wi__heroBtn.on { background: #fde68a; }
 .wi__heroBtn--ghost { background: rgb(255 255 255 / 0.14); color: #fff; backdrop-filter: blur(6px); }
-.wi__nav { position: absolute; right: 1.2rem; bottom: 1.1rem; display: flex; align-items: center; gap: 0.6rem; }
+.wi__heroNav { position: absolute; right: 1.2rem; bottom: 1.1rem; display: flex; align-items: center; gap: 0.6rem; }
 .wi__dots { display: flex; gap: 0.4rem; }
 .wi__dots button { position: relative; overflow: hidden; width: 9px; height: 9px; border-radius: 999px; background: rgb(255 255 255 / 0.35); transition: width 0.25s, background 0.25s; }
 .wi__dots button.on { width: 34px; background: rgb(251 191 36 / 0.35); }
@@ -742,7 +890,7 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 
 /* Anket: sinema salonu */
 .wi__survey {
-  position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 1.3rem;
+  position: relative; isolation: isolate; overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.3rem;
   padding: clamp(1.1rem, 3vw, 2.2rem); border-radius: 1.6rem; border: 1px solid rgb(248 113 113 / 0.25);
   background: radial-gradient(70% 110% at 100% 0%, rgb(127 29 29 / 0.55), transparent 65%), color-mix(in srgb, #12090d var(--dk), #fff);
   color: #f8ecec;
@@ -830,7 +978,7 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 .wi__gemsHead p { margin: 0.15rem 0 0; font-size: 0.82rem; opacity: 0.7; }
 .wi__steps { display: flex; gap: 0.4rem; margin: 0; padding: 0; list-style: none; counter-reset: s; }
 .wi__steps li { flex: 1; min-width: 0; }
-.wi__steps button { display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.5rem 0.6rem 0.65rem; color: inherit; border-bottom: 3px solid rgb(255 255 255 / 0.12); opacity: 0.6; transition: opacity 0.2s, border-color 0.2s; text-align: left; }
+.wi__steps button { min-width: 0; display: flex; align-items: center; gap: 0.5rem; width: 100%; padding: 0.5rem 0.6rem 0.65rem; color: inherit; border-bottom: 3px solid rgb(255 255 255 / 0.12); opacity: 0.6; transition: opacity 0.2s, border-color 0.2s; text-align: left; }
 .wi__steps li.on button { opacity: 1; border-color: #fbbf24; }
 .wi__steps li.done button { opacity: 0.9; border-color: rgb(251 191 36 / 0.5); }
 .wi__stepNo { display: inline-grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; font-size: 0.78rem; font-weight: 800; background: rgb(255 255 255 / 0.1); }
@@ -856,6 +1004,83 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 
 /* Sonuçlar */
 .wi__res { display: grid; gap: 1rem; scroll-margin-top: 5rem; }
+
+/* Hayalindeki hikâye */
+.sc { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 1rem; padding: clamp(1.1rem, 3vw, 2rem); border-radius: 1.6rem; scroll-margin-top: 5rem;
+  background: radial-gradient(60% 120% at 0% 0%, rgb(168 85 247 / 0.28), transparent 60%), radial-gradient(50% 100% at 100% 100%, rgb(236 72 153 / 0.22), transparent 65%), #0e0a18; color: #f3eefc; border: 1px solid rgb(192 132 252 / 0.3); }
+.sc__head { display: grid; gap: 0.35rem; max-width: 46rem; }
+.sc__tag { display: inline-flex; align-items: center; gap: 0.3rem; width: fit-content; padding: 0.2rem 0.65rem; border-radius: 999px; font-size: 0.74rem; font-weight: 800; color: #f5d0fe; background: rgb(192 132 252 / 0.18); border: 1px solid rgb(192 132 252 / 0.4); }
+.sc__head h2 { margin: 0; font-size: clamp(1.25rem, 2.6vw, 1.7rem); font-weight: 900; line-height: 1.2; width: fit-content; background: linear-gradient(90deg, #f0abfc, #c4b5fd 45%, #93c5fd); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; }
+.sc__head p { margin: 0; font-size: 0.9rem; opacity: 0.75; line-height: 1.5; }
+.sc__box { display: grid; gap: 0.6rem; padding: 0.8rem; border-radius: 1.1rem; background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.12); transition: border-color 0.2s, box-shadow 0.2s; }
+.sc__box:focus-within { border-color: rgb(192 132 252 / 0.7); box-shadow: 0 0 0 4px rgb(192 132 252 / 0.15); }
+.sc__box textarea { width: 100%; resize: vertical; min-height: 4.5rem; background: none; border: 0; outline: 0; color: inherit; font: inherit; font-size: 1rem; line-height: 1.5; }
+.sc__box textarea::placeholder { color: rgb(243 238 252 / 0.45); }
+.sc__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+.sc__kinds { display: inline-flex; flex-wrap: wrap; gap: 0.3rem; }
+.sc__kinds button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.35rem 0.75rem; border-radius: 999px; font-size: 0.8rem; font-weight: 700; color: inherit; border: 1px solid rgb(255 255 255 / 0.14); }
+.sc__kinds button.on { background: #c084fc; border-color: #c084fc; color: #1e0b33; }
+.sc__count { margin-left: auto; font-size: 0.74rem; opacity: 0.55; }
+.sc__go { display: inline-flex; align-items: center; gap: 0.45rem; padding: 0.7rem 1.3rem; border-radius: 999px; font-weight: 800; color: #1e0b33; background: linear-gradient(90deg, #f0abfc, #c084fc); box-shadow: 0 10px 26px -12px rgb(192 132 252 / 0.9); transition: transform 0.15s, opacity 0.15s; }
+.sc__go:hover:not(:disabled) { transform: translateY(-2px); }
+.sc__go:disabled { opacity: 0.5; cursor: not-allowed; }
+.sc__ex { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
+.sc__ex span { opacity: 0.6; font-weight: 700; }
+.sc__ex button { padding: 0.3rem 0.7rem; border-radius: 999px; color: inherit; font-size: 0.78rem; background: rgb(255 255 255 / 0.06); border: 1px dashed rgb(255 255 255 / 0.2); text-align: left; transition: background 0.15s, border-color 0.15s; }
+.sc__ex button:hover { background: rgb(192 132 252 / 0.15); border-color: rgb(192 132 252 / 0.55); }
+.sc__load { position: relative; overflow: hidden; display: grid; gap: 1.1rem; padding: 1rem; border-radius: 1.3rem; background: linear-gradient(140deg, rgb(88 28 135 / 0.35), rgb(15 8 24 / 0.6)); border: 1px solid rgb(192 132 252 / 0.35); box-shadow: 0 0 0 1px rgb(192 132 252 / 0.08), 0 20px 50px -25px rgb(192 132 252 / 0.6); }
+.sc__load::before { content: ""; position: absolute; inset: -40%; z-index: -1; background: conic-gradient(from 0deg, transparent, rgb(192 132 252 / 0.18), transparent 30%); animation: sc-spin 5s linear infinite; }
+.sc__strip { position: relative; overflow: hidden; border-radius: 0.9rem; mask-image: linear-gradient(90deg, transparent, #000 10%, #000 90%, transparent); }
+.sc__stripIn { display: flex; gap: 0.5rem; width: max-content; animation: sc-strip 28s linear infinite; }
+.sc__stripIn img { width: 4.6rem; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 0.55rem; filter: grayscale(0.6) brightness(0.65); }
+.sc__beam { position: absolute; top: 0; bottom: 0; width: 22%; background: linear-gradient(90deg, transparent, rgb(216 180 254 / 0.45), transparent); mix-blend-mode: screen; animation: sc-beam 2.2s ease-in-out infinite alternate; }
+.sc__beam::after { content: ""; position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: #f5d0fe; box-shadow: 0 0 14px 3px #c084fc; }
+.sc__loadBody { display: grid; gap: 0.9rem; }
+.sc__stages { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
+.sc__stages li { display: flex; align-items: center; gap: 0.65rem; font-size: 0.9rem; font-weight: 700; opacity: 0.4; transition: opacity 0.3s; }
+.sc__stages li.on { opacity: 1; color: #f5d0fe; }
+.sc__stages li.done { opacity: 0.75; }
+.sc__stIco { display: inline-grid; place-items: center; flex: none; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: rgb(255 255 255 / 0.08); color: #c084fc; }
+.sc__stages li.done .sc__stIco { background: #c084fc; color: #1e0b33; }
+.sc__prog { height: 6px; border-radius: 999px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
+.sc__prog i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #c084fc, #f0abfc, #818cf8); background-size: 200% 100%; animation: sc-shine 1.6s linear infinite; transition: width 0.3s; }
+@keyframes sc-spin { to { transform: rotate(360deg); } }
+@keyframes sc-strip { to { transform: translateX(-50%); } }
+@keyframes sc-beam { from { left: -10%; } to { left: 88%; } }
+@keyframes sc-shine { to { background-position: -200% 0; } }
+.sc__err { margin: 0; padding: 0.6rem 0.9rem; border-radius: 0.8rem; font-size: 0.86rem; background: rgb(251 191 36 / 0.12); border: 1px solid rgb(251 191 36 / 0.3); }
+.sc__res { display: grid; gap: 0.9rem; scroll-margin-top: 5rem; }
+.sc__asked { display: flex; gap: 0.4rem; margin: 0; font-style: italic; opacity: 0.85; }
+.sc__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 30rem), 1fr)); gap: 0.8rem; }
+.sc__card { display: flex; gap: 0.85rem; padding: 0.7rem; border-radius: 1rem; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.1); transition: border-color 0.2s, opacity 0.2s; min-width: 0; }
+.sc__card:hover { border-color: rgb(192 132 252 / 0.5); }
+.sc__card.is-marked { opacity: 0.55; }
+.sc__poster { position: relative; flex: none; width: 6.2rem; aspect-ratio: 2 / 3; border-radius: 0.7rem; overflow: hidden; background: #1f1630; }
+.sc__poster picture, .sc__poster img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; display: block; }
+.sc__poster .wi__match { top: 0.35rem; left: 0.35rem; font-size: 0.72rem; color: #f0abfc; }
+.sc__body { display: grid; align-content: start; gap: 0.3rem; min-width: 0; }
+.sc__body h3 { margin: 0; font-size: 0.98rem; font-weight: 800; line-height: 1.25; }
+.sc__body h3 button { color: inherit; text-align: left; }
+.sc__body h3 button:hover { text-decoration: underline; }
+.sc__why { display: flex; gap: 0.35rem; margin: 0.1rem 0 0; font-size: 0.8rem; font-weight: 700; line-height: 1.35; color: #f5d0fe; }
+.sc__why .v-icon { flex: none; margin-top: 1px; color: #c084fc; }
+.sc__ov { margin: 0; font-size: 0.8rem; line-height: 1.45; opacity: 0.78; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.sc__acts { display: flex; gap: 0.35rem; margin-top: 0.2rem; }
+.sc__acts button { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.3rem 0.6rem; border-radius: 999px; font-size: 0.75rem; font-weight: 700; color: inherit; border: 1px solid rgb(255 255 255 / 0.15); }
+.sc__acts button.on { background: #c084fc; border-color: #c084fc; color: #1e0b33; }
+:global(.panel-shell[data-theme="light"] .sc) { color: #24113a; background: radial-gradient(60% 120% at 0% 0%, rgb(192 132 252 / 0.22), transparent 60%), radial-gradient(50% 100% at 100% 100%, rgb(244 114 182 / 0.16), transparent 65%), #fbf8ff; border-color: rgb(147 51 234 / 0.2); }
+:global(.panel-shell[data-theme="light"] .sc__head h2) { background: linear-gradient(90deg, #a21caf, #7c3aed 50%, #2563eb); -webkit-background-clip: text; background-clip: text; }
+:global(.panel-shell[data-theme="light"] .sc__tag) { color: #7e22ce; background: rgb(192 132 252 / 0.15); }
+:global(.panel-shell[data-theme="light"] .sc__box), :global(.panel-shell[data-theme="light"] .sc__card) { background: #fff; border-color: rgb(36 17 58 / 0.12); }
+:global(.panel-shell[data-theme="light"] .sc__box textarea::placeholder) { color: rgb(36 17 58 / 0.4); }
+:global(.panel-shell[data-theme="light"] .sc__kinds button), :global(.panel-shell[data-theme="light"] .sc__acts button) { border-color: rgb(36 17 58 / 0.15); }
+:global(.panel-shell[data-theme="light"] .sc__ex button) { background: #fff; border-color: rgb(36 17 58 / 0.2); }
+:global(.panel-shell[data-theme="light"] .sc__why), :global(.panel-shell[data-theme="light"] .sc__stages li.on) { color: #7e22ce; }
+:global(.panel-shell[data-theme="light"] .sc__load) { background: linear-gradient(140deg, #f5ecff, #fff); border-color: rgb(126 34 206 / 0.25); }
+:global(.panel-shell[data-theme="light"] .sc__stIco) { background: rgb(126 34 206 / 0.08); color: #7e22ce; }
+:global(.panel-shell[data-theme="light"] .sc__stages li.done .sc__stIco) { background: #7e22ce; color: #fff; }
+:global(.panel-shell[data-theme="light"] .sc__prog) { background: rgb(126 34 206 / 0.1); }
+:global(.panel-shell[data-theme="light"] .sc__poster .wi__match) { color: #f5d0fe; }
 .wi__resHead { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
 .wi__resHead h2 { margin: 0; font-size: 1.25rem; font-weight: 800; }
 .wi__profile { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: 0.45rem 0 0; font-size: 0.8rem; }
@@ -919,7 +1144,7 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
   .wi__hero { min-height: 24rem; }
   .wi__heroArt::after { background: linear-gradient(0deg, rgb(8 5 12 / 0.97) 30%, rgb(8 5 12 / 0.35) 80%); }
   .wi__heroOv { -webkit-line-clamp: 2; font-size: 0.88rem; }
-  .wi__nav { top: 0.9rem; bottom: auto; right: 0.9rem; }
+  .wi__heroNav { top: 0.9rem; bottom: auto; right: 0.9rem; }
   .wi__heroPoster { display: none; }
   .wi__arrow { display: none; }
   .wi__row, .wi__toggles { grid-template-columns: minmax(0, 1fr); }
@@ -932,14 +1157,25 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
   .wi__nav { width: 100%; }
   .wi__kinds { grid-template-columns: minmax(0, 1fr); }
   .wi__times { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .sc__grid { grid-template-columns: minmax(0, 1fr); }
+  .sc__card { flex-direction: column; padding: 0; overflow: hidden; gap: 0; }
+  .sc__poster { width: 100%; aspect-ratio: 16 / 9; border-radius: 0; }
+  .sc__poster .wi__match { top: 0.6rem; left: 0.6rem; font-size: 0.85rem; }
+  .sc__body { padding: 0.8rem 0.9rem 0.9rem; }
+  .sc__stripIn img { width: 3.6rem; }
+  .sc__stages li { font-size: 0.84rem; }
+  .sc__count { display: none; }
+  .sc__go { width: 100%; justify-content: center; }
   .wi__mood.wi__pick { min-height: 6.5rem; }
   .wi__mood.wi__kind { min-height: 7.5rem; }
   .wi__back, .wi__next { flex: 1; justify-content: center; }
   .wi__stepT { display: none; }
-  .wi__steps li.on .wi__stepT { display: inline; }
+  .wi__steps li.on { flex: 2.5; }
+  .wi__steps li.on .wi__stepT { display: block; min-width: 0; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sk__line, .sk__pill, .sk__poster, .sk__moods i, .sk__dots i { animation: none; }
+  .sc__load::before, .sc__stripIn, .sc__beam { animation: none; }
   .wi-fade-enter-active, .wi-fade-leave-active, .wi-up-enter-active, .wi-up-leave-active { transition: none; }
 }
 </style>

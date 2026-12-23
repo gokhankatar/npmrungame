@@ -25,6 +25,8 @@ import { docCommit, docGet, docGetMeta } from "../../infra/docStore";
 import { spendWatchToken } from "../play-fit/playFitQuota";
 import { fitLibrary } from "../play-fit/playFitLibrary";
 import { loadCatalog, overviews } from "./mediaCatalog";
+import { collabIndex } from "./watchCollab";
+import { collabScore, positives } from "./watchCollabCore";
 
 export type WatchState = {
   taste: WatchTaste | null;
@@ -217,7 +219,7 @@ export function bayes(d: Pick<MediaDoc, "rating" | "votes" | "kind">) {
   const C = 6.6;
   return (d.votes / (d.votes + m)) * d.rating + (m / (d.votes + m)) * C;
 }
-const quality = (d: MediaDoc) => clamp((bayes(d) - 5.8) / (8.3 - 5.8));
+export const quality = (d: MediaDoc) => clamp((bayes(d) - 5.8) / (8.3 - 5.8));
 const fame = (d: MediaDoc) => clamp(Math.log10(Math.max(1, d.votes)) / Math.log10(d.kind === "film" ? 30_000 : 15_000));
 
 function passes(d: MediaDoc, t: WatchTaste, nowYear: number) {
@@ -248,7 +250,9 @@ const ADAPT_KW = "based on video game";
 const PER_PAGE = 8;
 
 export async function suggest(uid: string, taste: WatchTaste, more: boolean): Promise<{ result: WatchResult; state: WatchState }> {
-  const [cat, state] = await Promise.all([loadCatalog(), readState(uid)]);
+  const [cat, state, collab] = await Promise.all([loadCatalog(), readState(uid), collabIndex()]);
+  // Bütün üyelerden öğrenilen "bunu sevenler şunu da sevdi" sinyali
+  const minePos = positives(state.marks, taste.seeds);
   let plays: FitPlay[] = [];
   if (taste.games) {
     // Kütüphane ilk kez okunuyorsa uzun sürebilir: beklemeden devam edilir, bir sonraki öneride hazırdır
@@ -287,7 +291,7 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
   const round = more ? state.round + 1 : state.round;
   const recent = new Set(state.shown.slice(-48));
   const nowYear = new Date().getFullYear();
-  type Cand = { k: string; d: MediaDoc; s: number; aff: number; adapt: string | null; famePart: number; q: number; f: number; like: string | null; rel: number; kwS: number };
+  type Cand = { k: string; d: MediaDoc; s: number; aff: number; adapt: string | null; famePart: number; q: number; f: number; like: string | null; rel: number; kwS: number; crowd: string | null };
   const cands: Cand[] = [];
   for (const [k, d] of cat) {
     if (state.marks[k] || seedSet.has(k)) continue;
@@ -317,12 +321,22 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
       s = 0.3 * aff + 0.08 * kw + 0.34 * sim.sim + 0.18 * q + famePart * 0.85;
       if (sim.sim >= 0.45) like = sim.title;
     }
+    // Topluluk: bu üyenin sevdiklerini sevenler bunu da sevdiyse
+    let crowd: string | null = null;
+    if (minePos.size && collab.users >= 2) {
+      const cf = collabScore(collab, minePos, k);
+      if (cf.s > 0) {
+        s += 0.16 * cf.s;
+        rel = Math.max(rel, Math.min(1, rel + 0.3 * cf.s));
+        if (cf.s >= 0.2 && cf.via) crowd = cat.get(cf.via)?.title ?? null;
+      }
+    }
     if (taste.gems && d.votes < 150) s -= 0.2;
     if (adapt) s += 0.35;
     else if (plays.length && d.kw.includes(ADAPT_KW)) s += 0.03;
     if (recent.has(k)) s -= more ? 0.3 : 0.08;
     s += 0.05 * jitter(`${uid}:${round}:${k}`);
-    cands.push({ k, d, s, aff, adapt, famePart, q, f, like, rel, kwS: kw });
+    cands.push({ k, d, s, aff, adapt, famePart, q, f, like, rel, kwS: kw, crowd });
   }
   cands.sort((a, b) => b.s - a.s);
 
@@ -363,6 +377,7 @@ export async function suggest(uid: string, taste: WatchTaste, more: boolean): Pr
     const r = reasonsFor(c.d, c.adapt, G, K, taste).filter((x) => x.k !== "liked" || !seedSet.size || x.title === c.like);
     // Sevdiği yapıma çok benziyorsa gerekçe o olsun
     if (c.like && !r.some((x) => x.k === "liked" && x.title === c.like)) r.unshift({ k: "liked", title: c.like });
+    if (c.crowd && c.crowd !== c.like) r.splice(c.like ? 1 : 0, 0, { k: "crowd", title: c.crowd });
     return r.slice(0, 3);
   };
   const items: WatchCard[] = picked.map((c) => toCard(c.k, c.d, ov.get(c.k), null, {

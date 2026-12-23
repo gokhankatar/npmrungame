@@ -23,11 +23,21 @@ RUN --mount=type=secret,id=app_env \
 # Paket yoksa cp hata verir ve derleme durur (sessizce bozuk imaj çıkmasın).
 RUN mkdir -p .output/server/node_modules/@img \
     && cp -r /repo/node_modules/@img/sharp-linux-x64 /repo/node_modules/@img/sharp-libvips-linux-x64 .output/server/node_modules/@img/
+# Aynı sebeple onnxruntime-node (sahne aramasının çalıştırıcısı) da elle gelir; yalnızca Linux x64 CPU ikilisi kalır
+RUN rm -rf .output/server/node_modules/onnxruntime-common \
+    && cp -r /repo/node_modules/onnxruntime-node /repo/node_modules/onnxruntime-common .output/server/node_modules/ \
+    && cd .output/server/node_modules/onnxruntime-node/bin/napi-v* \
+    && rm -rf darwin win32 linux/arm64 linux/x64/*cuda* linux/x64/*tensorrt* \
+    && ls linux/x64/onnxruntime_binding.node
+# Sahne araması için yerel dil modeli (~120 MB) imaja gömülür: çalışırken internetten indirilmez
+RUN cd /repo && node --input-type=module -e 'import { env, pipeline } from "@huggingface/transformers"; env.cacheDir = "/repo/models"; const p = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8" }); const o = await p("query: deneme", { pooling: "mean", normalize: true }); if (o.dims.at(-1) !== 384) process.exit(1);'
 
 FROM node:24-bookworm-slim
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3000
 COPY --from=build --chown=node:node /repo/apps/web/.output ./.output
+COPY --from=build --chown=node:node /repo/models ./models
+ENV MODEL_DIR=/app/models
 COPY --chown=node:node apps/web/start.mjs ./start.mjs
 USER node
 EXPOSE 3000

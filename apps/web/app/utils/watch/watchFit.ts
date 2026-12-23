@@ -132,6 +132,9 @@ export type WatchTaste = {
 export const DEFAULT_TASTE: WatchTaste = { kind: "any", moods: [], time: "any", era: "any", local: false, gems: false, games: true, providers: [], favGenres: [], seeds: [] };
 export const MAX_SEEDS = 5;
 export const MAX_FAV_GENRES = 3;
+/** Sahne araması metni (karakter) */
+export const SCENE_MIN = 12;
+export const SCENE_MAX = 400;
 
 /** İstemciden gelen anketi güvenli hâle getirir */
 export function cleanTaste(x: unknown): WatchTaste {
@@ -255,6 +258,10 @@ export type WatchReason =
   | { k: "game"; game: string; genre: WatchGenre | null; kw: string | null }
   | { k: "adapt"; game: string }
   | { k: "liked"; title: string }
+  /** Bu yapımı sevenler önerileni de sevdi */
+  | { k: "crowd"; title: string }
+  /** Sahne araması: hikâyede neyin uyduğu (Gemini yazar, Türkçe) */
+  | { k: "scene"; text: string }
   | { k: "rating"; rating: number; votes: number }
   | { k: "provider"; id: number }
   | { k: "time"; minutes: number }

@@ -1,5 +1,5 @@
 /**
- * GET /api/admin/analyses?before=&type=watch|play → { items, next } — üyelerin yaptığı analizler (yalnızca site sahibi).
+ * GET /api/admin/analyses?before=&type=watch|play|scene → { items, next } — üyelerin yaptığı analizler (yalnızca site sahibi).
  * Sayfa başına 20 kayıt; next, bir sonraki sayfa için before değeridir.
  */
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
@@ -14,6 +14,6 @@ export default defineEventHandler(async (event) => {
   setHeader(event, "Cache-Control", "private, no-store");
   const q = getQuery(event);
   const before = Number(q.before) || undefined;
-  const type = q.type === "watch" || q.type === "play" ? (q.type as AnalysisType) : undefined;
+  const type = q.type === "watch" || q.type === "play" || q.type === "scene" ? (q.type as AnalysisType) : undefined;
   return listAnalyses({ before, type, limit: 20 });
 });
