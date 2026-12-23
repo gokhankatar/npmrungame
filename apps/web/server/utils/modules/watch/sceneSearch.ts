@@ -20,7 +20,8 @@ const MODEL = "Xenova/multilingual-e5-small";
 export const EMB_VER = 1;
 const COLL = "tmdb_emb";
 const DIM = 384;
-const BATCH = 32;
+/** 32'lik grup + ONNX bellek havuzu 1,5 GB'a çıkıp web kopyasını öldürüyordu; 8 + havuzsuz ~640 MB, hız aynı */
+const BATCH = 8;
 const VEC_TTL_MS = 30 * 60_000;
 
 let extractor: Promise<FeatureExtractionPipeline> | null = null;
@@ -29,7 +30,10 @@ function getExtractor(): Promise<FeatureExtractionPipeline> {
     const { pipeline, env } = await import("@huggingface/transformers");
     // İmajda hazır gelen model klasörü; yerelde proje içinde .models (git'e girmez)
     env.cacheDir = process.env.MODEL_DIR || `${process.cwd()}/.models`;
-    return (await pipeline("feature-extraction", MODEL, { dtype: "q8" })) as FeatureExtractionPipeline;
+    return (await pipeline("feature-extraction", MODEL, {
+      dtype: "q8",
+      session_options: { enableCpuMemArena: false, intraOpNumThreads: 2 },
+    })) as FeatureExtractionPipeline;
   })().catch((e) => {
     extractor = null;
     throw e;
@@ -41,7 +45,9 @@ async function embed(texts: string[]): Promise<Float32Array[]> {
   const fe = await getExtractor();
   const out = await fe(texts, { pooling: "mean", normalize: true });
   const data = out.data as Float32Array;
-  return texts.map((_, i) => data.slice(i * DIM, (i + 1) * DIM));
+  const vecs = texts.map((_, i) => data.slice(i * DIM, (i + 1) * DIM));
+  out.dispose?.();
+  return vecs;
 }
 
 /** int8'e sıkıştırma: normalize vektörün her elemanı [-1, 1] → [-127, 127] */
