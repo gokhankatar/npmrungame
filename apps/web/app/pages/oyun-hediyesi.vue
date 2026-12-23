@@ -102,7 +102,9 @@ const isAdmin = computed(() => owner.value && !ended.value);
 const joinTo = computed(() => (signedIn.value ? "/dashboard/oyun-hediyesi#katil" : joinUrl));
 const showJoin = computed(() => authChecked.value && !ended.value && !owner.value && !(signedIn.value && (joined.value || pendingMe.value)));
 
-const rules = computed(() => [
+const rules = computed<{ i: string; t: string; hot?: boolean; sub?: string }[]>(() => [
+  { i: "mdi-steam", hot: true, t: L("Katılmak için Steam hesabını bağlaman şart: kazanırsan oyununu Steam üzerinden hediye ediyoruz. Bağladığın Steam hesabı sana ait olmalı; başka bir üyede de bağlı olan hesaplar kabul edilmez.", "Linking your Steam account is required: if you win, your game is gifted through Steam. It must be your own Steam account; accounts already linked by another member aren't accepted."), sub: L("İpucu: PlayStation, Xbox, Epic Games ve Nintendo hesaplarını da bağlamak sana daha çok rozet puanı kazandırır, seni diğer katılımcıların önüne geçirir ve kazanma şansını büyük ölçüde artırır.", "Tip: linking PlayStation, Xbox, Epic Games and Nintendo too earns you more badge XP, puts you ahead of other players and greatly boosts your chances.") },
+  { i: "mdi-link-lock", hot: true, t: L("Kampanya boyunca bağladığın hesaplar bağlı kalmalı. Bir hesabın bağlantısını kaldırırsan rozet puanın düşer; Steam bağlantını kaldırırsan katılımın geçersiz sayılır ve hediye Steam'i bağlı sıradaki katılımcıya geçer.", "Keep your linked accounts linked for the whole campaign. Unlinking an account lowers your badge XP; unlinking Steam voids your entry and the prize passes to the next player with Steam linked.") },
   { i: "mdi-ticket-confirmation-outline", t: L("Yeni üyeler kodu hesap açtıktan sonra 7 gün içinde, bir kez girer. Zaten üyeysen tek tuşla katılırsın.", "New members enter the code once, within 7 days of signing up. Already a member? Join with one tap.") },
   { i: "mdi-shield-search", t: L("Her katılım isteğini moderatörlerimiz inceler; onaylanınca e-postayla haber veririz. Sahte hesap ve botlar alınmaz.", "Moderators review every entry and email you once approved. Fake accounts and bots are rejected.") },
   { i: "mdi-restart", t: L("Herkes katıldığı anda sıfırdan başlar: yalnızca katıldıktan sonra kazanılan rozet puanı sayılır.", "Everyone starts from zero: only badge XP earned after joining counts.") },
@@ -348,7 +350,7 @@ const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
           <em class="og__step-no" aria-hidden="true">01</em>
           <span class="og__step-ic"><v-icon icon="mdi-ticket-confirmation-outline" size="22" /></span>
           <strong>{{ L("Katıl", "Join") }}</strong>
-          <p>{{ L(`Kayıt olurken "Kayıt kodum var" deyip ${REF_CAMPAIGN_CODE} yaz. Zaten üyeysen tek tuşla katıl.`, `Enter ${REF_CAMPAIGN_CODE} when signing up. Already a member? Join with one tap.`) }}</p>
+          <p>{{ L(`Kayıt olurken "Kayıt kodum var" deyip ${REF_CAMPAIGN_CODE} yaz, Steam hesabını bağla. Zaten üyeysen tek tuşla katıl.`, `Enter ${REF_CAMPAIGN_CODE} when signing up and link your Steam account. Already a member? Join with one tap.`) }}</p>
         </div>
         <div>
           <em class="og__step-no" aria-hidden="true">02</em>
@@ -441,7 +443,7 @@ const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
       <section class="og__rules">
         <h2><v-icon icon="mdi-information-outline" size="20" /> {{ L("Kurallar", "Rules") }}</h2>
         <ul>
-          <li v-for="r in rules" :key="r.i"><span><v-icon :icon="r.i" size="20" /></span><p>{{ r.t }}</p></li>
+          <li v-for="r in rules" :key="r.i" :class="{ hot: r.hot }"><span><v-icon :icon="r.i" size="20" /></span><p>{{ r.t }}<small v-if="r.sub">{{ r.sub }}</small></p></li>
         </ul>
       </section>
     </main>
@@ -631,6 +633,10 @@ button.og__btn { border: 0; cursor: pointer; }
 .og__rules li:hover { border-color: rgb(74 222 128 / 0.35); background: rgb(74 222 128 / 0.04); }
 .og__rules li span { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 12px; color: #4ade80; background: rgb(74 222 128 / 0.1); }
 .og__rules li p { margin: 0; align-self: center; font-size: 0.88rem; line-height: 1.55; color: var(--soft); }
+.og__rules li.hot { grid-column: 1 / -1; border-color: rgb(251 191 36 / 0.55); background: linear-gradient(90deg, rgb(251 191 36 / 0.12), rgb(251 191 36 / 0.03)); }
+.og__rules li.hot span { color: #fbbf24; background: rgb(251 191 36 / 0.16); }
+.og__rules li.hot p { color: inherit; font-weight: 700; font-size: 0.95rem; }
+.og__rules li.hot small { display: block; margin-top: 0.45rem; font-size: 0.84rem; font-weight: 600; color: #fde68a; }
 .og__empty { display: grid; justify-items: center; gap: 0.55rem; padding: 2rem 1rem 1.6rem; text-align: center; }
 .og__empty-ic { display: grid; place-items: center; width: 72px; height: 72px; border-radius: 50%; color: #4ade80; background: radial-gradient(circle, rgb(74 222 128 / 0.18), rgb(74 222 128 / 0.04)); border: 1px dashed rgb(74 222 128 / 0.45); box-shadow: 0 0 40px -10px rgb(74 222 128 / 0.7); animation: og-pulse 2.6s ease-in-out infinite; }
 @keyframes og-pulse { 50% { box-shadow: 0 0 56px -6px rgb(74 222 128 / 0.85); } }

@@ -28,7 +28,7 @@ const loading = ref(true);
 const failed = ref(false);
 const busy = ref("");
 const err = ref("");
-type Act = "approve" | "reject" | "remove" | "restore";
+type Act = "approve" | "reject" | "remove" | "restore" | "warn";
 const confirmFor = ref<{ action: Act; uids: string[]; name: string } | null>(null);
 const picked = ref<string[]>([]);
 const pending = computed(() => board.value?.pending || []);
@@ -47,6 +47,7 @@ function suggestReason(uids: string[]): GiftRejectReasonId {
   if (p.disposable || p.flags.includes("disposable")) return "disposable_email";
   if (p.flags.includes("same_platform")) return "duplicate";
   if (p.flags.includes("burst")) return "automated";
+  if (p.warnedAt || p.flags.includes("no_steam")) return "no_steam";
   if (!p.platforms.length) return "no_activity";
   if (p.burst >= 3) return "automated";
   return "unverified";
@@ -68,6 +69,7 @@ function risks(p: PendingEntrant) {
   const out: string[] = [];
   if (p.disposable) out.push(L("Tek kullanımlık e-posta", "Disposable email"));
   if (!p.platforms.length) out.push(L("Platform bağlı değil", "No platform linked"));
+  else if (p.flags.includes("no_steam")) out.push(L("Steam bağlı değil (hediye için şart)", "Steam not linked (required for the gift)"));
   if (p.createdAt && Date.now() - p.createdAt < 3_600_000) out.push(L("1 saatten yeni hesap", "Account under 1h old"));
   if (p.burst >= 3) out.push(L(`Aynı 10 dakikada ${p.burst} istek daha`, `${p.burst} more requests within 10 min`));
   if (p.flags.includes("same_platform")) out.push(L("Bağlı oyun hesabı başka bir katılımcıda da var", "Linked game account also used by another player"));
@@ -129,6 +131,7 @@ const dlgTitle = computed(() => {
   if (!c) return "";
   return {
     approve: L(`${c.name} onaylansın mı?`, `Approve ${c.name}?`),
+    warn: L(`${c.name} uyarılsın mı?`, `Warn ${c.name}?`),
     reject: L(`${c.name} reddedilsin mi?`, `Reject ${c.name}?`),
     remove: L(`${c.name} elensin mi?`, `Remove ${c.name}?`),
     restore: L(`${c.name} geri alınsın mı?`, `Restore ${c.name}?`),
@@ -139,12 +142,13 @@ const dlgText = computed(() => {
   if (!c) return "";
   return {
     approve: L("Sıralamaya girer; puanı isteği gönderdiği andan sayılır. Onay e-postası ve bildirimi gider.", "They join the standings, scored from their request. An approval email and notification go out."),
+    warn: L("Üyeye e-posta ve bildirim gider: \"Steam hesabın bağlı değil; kazanırsan oyun Steam'den hediye edileceği için bağlaman şart, hesap sana ait olmalı.\" İstek beklemede kalır; Steam'i bağlayıp kampanya sayfasını açınca kendiliğinden onaylanır.", "The member gets an email and notification: link their own Steam account (the gift is sent via Steam). The request stays pending and is approved automatically once they link one and open the campaign page."),
     reject: L("Bir gerekçe seç; seçtiğin metin ret e-postasında üyeye iletilir. Yeniden istek gönderemez, istersen sonra geri alabilirsin.", "Pick a reason; its text goes to the member in the rejection email. They can't request again; you can undo later."),
     remove: L("Sıralamadan çıkar ve kampanyaya yeniden katılamaz. İstersen sonra geri alabilirsin.", "They leave the standings and can't rejoin. You can undo it later."),
     restore: L("Onaylı olarak, eski puanıyla sıralamaya döner.", "They return approved, with their previous score."),
   }[c.action];
 });
-const dlgOk = computed(() => ({ approve: L("Onayla", "Approve"), reject: L("Reddet", "Reject"), remove: L("Ele", "Remove"), restore: L("Geri al", "Undo") })[confirmFor.value?.action || "approve"]);
+const dlgOk = computed(() => ({ approve: L("Onayla", "Approve"), warn: L("Uyar", "Warn"), reject: L("Reddet", "Reject"), remove: L("Ele", "Remove"), restore: L("Geri al", "Undo") })[confirmFor.value?.action || "approve"]);
 
 const daysLeft = computed(() => Math.max(0, Math.ceil((GIFT_ENDS_AT - Date.now()) / 86_400_000)));
 const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
@@ -197,6 +201,7 @@ const dt = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-
           </button>
           <template v-if="picked.length">
             <button type="button" class="ky__btn ky__btn--ok" :disabled="!!busy" @click="ask('approve', picked, L(`${picked.length} kişi`, `${picked.length} people`))"><v-icon icon="mdi-check-bold" size="16" /> {{ L(`Onayla (${picked.length})`, `Approve (${picked.length})`) }}</button>
+            <button type="button" class="ky__btn ky__btn--warn" :disabled="!!busy" @click="ask('warn', picked, L(`${picked.length} kişi`, `${picked.length} people`))"><v-icon icon="mdi-bell-alert-outline" size="16" /> {{ L(`Uyar (${picked.length})`, `Warn (${picked.length})`) }}</button>
             <button type="button" class="ky__btn ky__btn--bad" :disabled="!!busy" @click="ask('reject', picked, L(`${picked.length} kişi`, `${picked.length} people`))"><v-icon icon="mdi-close-thick" size="16" /> {{ L(`Reddet (${picked.length})`, `Reject (${picked.length})`) }}</button>
           </template>
         </div>
@@ -225,6 +230,7 @@ const dt = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-
           <div class="ky__plats">
             <span v-for="x in p.platforms" :key="x" class="ky__chip ky__chip--ok">{{ x }}</span>
             <span v-if="!p.platforms.length" class="ky__chip">{{ L("Platform yok", "No platform") }}</span>
+            <span v-if="p.warnedAt" class="ky__chip ky__chip--warn"><v-icon icon="mdi-bell-check-outline" size="13" /> {{ L(`Uyarıldı · ${age(p.warnedAt)} önce`, `Warned · ${age(p.warnedAt)} ago`) }}</span>
           </div>
           </div>
           <ul v-if="risks(p).length" class="ky__risks ky__req-col">
@@ -233,6 +239,7 @@ const dt = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-
           <p v-else class="ky__clean ky__req-col"><v-icon icon="mdi-shield-check-outline" size="14" /> {{ L("Risk işareti yok", "No risk signs") }}</p>
           <div v-if="!ended" class="ky__req-acts">
             <button type="button" class="ky__btn ky__btn--bad" :disabled="!!busy" @click="ask('reject', [p.uid], p.name)"><v-icon icon="mdi-close-thick" size="16" /> {{ L("Reddet", "Reject") }}</button>
+            <button type="button" class="ky__btn ky__btn--warn" :disabled="!!busy" @click="ask('warn', [p.uid], p.name)"><v-icon icon="mdi-bell-alert-outline" size="16" /> {{ p.warnedAt ? L("Tekrar uyar", "Warn again") : L("Uyar", "Warn") }}</button>
             <button type="button" class="ky__btn ky__btn--ok" :disabled="!!busy" @click="run({ action: 'approve', uids: [p.uid] })">
               <v-icon :icon="busy === p.uid ? 'mdi-loading mdi-spin' : 'mdi-check-bold'" size="16" /> {{ L("Onayla", "Approve") }}
             </button>
@@ -263,6 +270,7 @@ const dt = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-
           <NuxtLink v-if="r.uid" :to="`/oyuncu/${r.uid}`" class="ky__name">{{ r.name }}</NuxtLink>
           <span v-else class="ky__name">{{ r.name }}</span>
           <span class="ky__lvl">{{ L("Sv.", "Lv.") }} {{ r.level }}</span>
+          <span v-if="r.steam === false" class="ky__chip ky__chip--warn" :title="L('Steam bağlantısını kaldırmış: bitişte kazanamaz, hediye sıradakine geçer', 'Unlinked Steam: cannot win, the prize passes to the next player')"><v-icon icon="mdi-steam" size="13" /> {{ L("Steam yok", "No Steam") }}</span>
           <span class="ky__xp">{{ fmt(r.xp) }} XP</span>
           <button v-if="!ended && r.uid" type="button" class="ky__btn ky__btn--bad" @click="ask('remove', [r.uid], r.name)">
             <v-icon icon="mdi-account-remove-outline" size="16" /> <span>{{ L("Ele", "Remove") }}</span>
@@ -380,6 +388,8 @@ const dt = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-
 .ky__btn { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.4rem 0.75rem; border-radius: 10px; font-size: 0.8rem; font-weight: 800; border: 1px solid rgb(148 163 184 / 0.25); color: inherit; }
 .ky__btn--bad { color: #f87171; border-color: rgb(248 113 113 / 0.35); background: rgb(248 113 113 / 0.08); }
 .ky__btn--ok { color: #4ade80; border-color: rgb(74 222 128 / 0.35); background: rgb(74 222 128 / 0.08); }
+.ky__btn--warn { color: #fbbf24; border-color: rgb(251 191 36 / 0.4); background: rgb(251 191 36 / 0.08); }
+.ky__chip--warn { display: inline-flex; align-items: center; gap: 0.25rem; color: #fbbf24; border-color: rgb(251 191 36 / 0.4) !important; }
 .ky__btn:disabled { opacity: 0.5; }
 .ky__pager { display: flex; justify-content: center; align-items: center; gap: 0.8rem; margin-top: 0.8rem; font-weight: 800; }
 .ky__pager button:disabled { opacity: 0.35; }
@@ -416,6 +426,7 @@ const dt = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-
 :global(.panel-shell[data-theme="light"] .ky__clean),
 :global(.panel-shell[data-theme="light"] .ky__ok),
 :global(.panel-shell[data-theme="light"] .ky__btn--ok) { color: #15803d; }
+:global(.panel-shell[data-theme="light"] .ky__btn--warn), :global(.panel-shell[data-theme="light"] .ky__chip--warn) { color: #b45309; }
 :global(.panel-shell[data-theme="light"] .ky__chip--bad),
 :global(.panel-shell[data-theme="light"] .ky__btn--bad),
 :global(.panel-shell[data-theme="light"] .ky__card h2.bad),

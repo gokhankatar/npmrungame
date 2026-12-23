@@ -123,6 +123,12 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
   "/dashboard/analiz-kayitlari": {
     desc: tx("panel.services.analysesDesc"),
     tone: "#fbbf24",
+    stat: null,
+  },
+  "/dashboard/mail-deneme": {
+    desc: tx("panel.services.mailDemoDesc"),
+    tone: "#38bdf8",
+    stat: null,
   },
   "/dashboard/kampanya-yonetimi": {
     desc: tx("panel.services.giftDesc"),

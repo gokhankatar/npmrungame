@@ -16,7 +16,7 @@
 import { randomInt } from "node:crypto";
 import { GIFT_ENDS_AT, GIFT_LIVE, GIFT_PAGE_SIZE, REF_ALPHABET, REF_CAMPAIGN_CODE, REF_MEMBER_CODE, REF_CLAIM_DAYS, REF_LEN, REF_MIN_PLAYERS, giftRejectReason, isDisposableEmail, isGiftRejectReason, type GiftBoard, type GiftRejectReasonId, type GiftRow, type PendingEntrant, type PublicGiftBoard, type PublicGiftRow, type RemovedEntrant } from "~/utils/referral/referral";
 import { levelFromXp, parseBadgeMap } from "~/utils/badges/badges";
-import { sendGiftDecision } from "../auth/authMail";
+import { sendGiftDecision, sendGiftWarn } from "../auth/authMail";
 import { getUser } from "../users/privateFields";
 import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
 import { cacheDel, cached } from "../../infra/cache";
@@ -98,7 +98,7 @@ function gamePlatforms(uid: string, d: Record<string, any>, links: Map<string, u
 }
 
 /**
- * Otomatik ön inceleme. Hepsi tutarsa onay: en az bir oyun platformu bağlı, e-posta kalıcı,
+ * Otomatik ön inceleme. Hepsi tutarsa onay: Steam bağlı (hediye Steam üzerinden gider), e-posta kalıcı,
  * son 10 dakikada olağan dışı yığılma yok (20+ istek; paylaşım sonrası doğal artışı engellemesin diye yüksek), bağlı Steam / PSN / Xbox hesabı başka bir katılımcıda yok.
  * Biri bile tutmazsa istek bekler ve nedenleri (`flags`) site sahibine gösterilir.
  */
@@ -111,6 +111,7 @@ async function autoReview(uid: string): Promise<{ ok: boolean; flags: string[] }
   const d = (u || {}) as Record<string, any>;
   const flags: string[] = [];
   if (!gamePlatforms(uid, d, links).length) flags.push("no_platform");
+  if (!d.steamId) flags.push("no_steam");
   if (isDisposableEmail(String(d.email || ""))) flags.push("disposable");
   const now = Date.now();
   if (joins.filter((j) => j.id !== uid && now - (Number(j.data.at) || 0) <= 10 * 60_000).length >= 20) flags.push("burst");
@@ -153,7 +154,7 @@ async function boardRows(): Promise<GiftRow[]> {
       const total = Number(d.badgeXp) || 0;
       // Katıldıktan sonra kazanılan puan; seviye toplam puandan
       const xp = Math.max(0, total - (Number(j.data.xp0) || 0));
-      return [{ uid: id, name: profileName(d), photo: (d.avatarUrl || d.photoURL || null) as string | null, xp, level: levelFromXp(total).level, joinedAt: Number(j.data.at) || 0 }];
+      return [{ uid: id, name: profileName(d), photo: (d.avatarUrl || d.photoURL || null) as string | null, xp, level: levelFromXp(total).level, joinedAt: Number(j.data.at) || 0, steam: !!String(d.steamId || "").trim() }];
     })
     // Eşit puanda önce katılan önde
     .sort((a, b) => b.xp - a.xp || a.joinedAt - b.joinedAt);
@@ -171,7 +172,8 @@ export async function freezeGiftResult(now = Date.now()): Promise<Frozen | null>
   const have = (await docGet(RESULT).catch(() => null)) as Frozen | null;
   if (have) return have;
   const rows = await boardRows();
-  const winner = rows.length >= REF_MIN_PLAYERS ? rows[0]! : null;
+  // Hediye Steam'den gider: Steam bağlantısını kaldıran kazanamaz, sıradaki Steam'i bağlı katılımcı kazanır
+  const winner = rows.length >= REF_MIN_PLAYERS ? (rows.find((r) => r.steam !== false) ?? null) : null;
   const data: Frozen = { at: now, count: rows.length, rows, winner };
   try {
     await docCommit([{ type: "set", path: RESULT, data: data as unknown as Record<string, unknown>, mustNotExist: true }]);
@@ -228,7 +230,7 @@ const PENDING_PER = 20;
 
 /** Onay bekleyenler sayfa sayfa (en eski önce); ayrıntılar yalnızca o sayfadakiler için okunur */
 async function pendingEntrants(page: number): Promise<{ list: PendingEntrant[]; count: number; page: number; pages: number }> {
-  const joins = (await docList("referral_joins", ["uid", "at", "code", "status", "flags"])).filter((j) => isPending(j.data));
+  const joins = (await docList("referral_joins", ["uid", "at", "code", "status", "flags", "warnedAt"])).filter((j) => isPending(j.data));
   const times = joins.map((j) => Number(j.data.at) || 0);
   const pages = Math.max(1, Math.ceil(joins.length / PENDING_PER));
   const p = Math.min(Math.max(1, Math.floor(page) || 1), pages);
@@ -260,6 +262,7 @@ async function pendingEntrants(page: number): Promise<{ list: PendingEntrant[]; 
       xp,
       level: levelFromXp(xp).level,
       flags: Array.isArray(j.data.flags) ? (j.data.flags as unknown[]).map(String) : [],
+      warnedAt: Number(j.data.warnedAt) || 0,
       burst: times.filter((t) => t !== at && Math.abs(t - at) <= 10 * 60_000).length,
     };
   });
@@ -272,7 +275,7 @@ export async function ownerGiftBoard(page: number, pendingPage = 1): Promise<Pub
   const start = (board.page - 1) * board.per;
   return {
     ...board,
-    rows: board.rows.map((r, i) => ({ ...r, uid: rows[start + i]?.uid })),
+    rows: board.rows.map((r, i) => ({ ...r, uid: rows[start + i]?.uid, steam: rows[start + i]?.steam !== false })),
     removed: bans
       .map((b): RemovedEntrant => ({ uid: String(b.data.uid || b.id), name: String(b.data.name || "Oyuncu"), photo: (b.data.photo as string | null) ?? null, at: Number(b.data.at) || 0, reason: b.data.reason === "rejected" ? "rejected" : "removed", rejectReason: isGiftRejectReason(b.data.rejectReason) ? b.data.rejectReason : undefined }))
       .sort((a, b) => b.at - a.at),
@@ -295,7 +298,35 @@ async function tellDecision(uid: string, approved: boolean, site: string, reason
   if (to) await sendGiftDecision(to, profileName(u ?? undefined), approved, site, reason ? giftRejectReason(reason).text.tr : "").catch((e) => console.warn("[gift] karar maili gitmedi:", (e as Error)?.message));
 }
 
-export type GiftAction = "approve" | "reject" | "remove" | "restore";
+export type GiftAction = "approve" | "reject" | "remove" | "restore" | "warn";
+
+/** Uyarı üyeye: zilde bildirim + e-posta. İstek beklemede kalır. */
+async function tellWarn(uid: string, site: string) {
+  await docCommit([{
+    type: "set",
+    path: `registered_users/${uid}/notifications/gift_decision`,
+    data: { type: "gift_warn", fromUid: "", fromName: "npmrungame", fromPhoto: null, read: false, createdAtMs: Date.now() },
+  }]).catch(() => {});
+  const u = await getUser(uid).catch(() => null);
+  const to = String(u?.email || "").trim();
+  if (to) await sendGiftWarn(to, profileName(u ?? undefined), site).catch((e) => console.warn("[gift] uyarı maili gitmedi:", (e as Error)?.message));
+}
+
+/**
+ * Uyarılmış ve hâlâ bekleyen istek: üye kampanya sayfasını açınca ön inceleme yeniden çalışır.
+ * Hepsi tutarsa kendiliğinden onaylanır (onay bildirimi ve e-postası gider), tutmazsa güncel nedenler yazılır.
+ */
+async function recheckWarned(uid: string, join: Record<string, unknown>, site: string): Promise<boolean> {
+  const auto = await autoReview(uid).catch(() => ({ ok: false, flags: ["check_failed"] }));
+  if (!auto.ok) {
+    await docCommit([{ type: "set", path: joinPath(uid), data: { ...join, flags: auto.flags }, mustExist: true }]).catch(() => {});
+    return false;
+  }
+  await docCommit([{ type: "set", path: joinPath(uid), data: { ...join, flags: [], status: "approved", auto: true, decidedAt: Date.now() }, mustExist: true }]);
+  await Promise.all([cacheDel(BOARD_KEY), notifyOwnerPending().catch(() => {})]);
+  await tellDecision(uid, true, site);
+  return true;
+}
 
 /**
  * Site sahibinin kararı: bekleyeni onayla / reddet, katılımcıyı ele, elemeyi geri al.
@@ -303,6 +334,13 @@ export type GiftAction = "approve" | "reject" | "remove" | "restore";
  */
 export async function moderateEntrant(action: GiftAction, uid: string, site = "", reason?: GiftRejectReasonId) {
   if (Date.now() >= GIFT_ENDS_AT) throw createError({ statusCode: 400, statusMessage: "ended" });
+  if (action === "warn") {
+    const join = await docGet(joinPath(uid));
+    if (!join || !isPending(join)) throw createError({ statusCode: 404, statusMessage: "not_pending" });
+    await docCommit([{ type: "set", path: joinPath(uid), data: { ...join, warnedAt: Date.now() }, mustExist: true }]);
+    await tellWarn(uid, site);
+    return { ok: true };
+  }
   if (action === "approve" || action === "reject") {
     const join = await docGet(joinPath(uid));
     if (!join || !isPending(join)) throw createError({ statusCode: 404, statusMessage: "not_pending" });
@@ -359,13 +397,16 @@ export async function publicGiftBoard(page: number): Promise<PublicGiftBoard> {
   };
 }
 
-export async function giftBoard(uid: string): Promise<GiftBoard> {
-  const [{ rows, frozen }, code, invited, joined, banned] = await Promise.all([
+export async function giftBoard(uid: string, site = ""): Promise<GiftBoard> {
+  const join0 = await docGet(joinPath(uid));
+  if (join0 && isPending(join0) && join0.warnedAt && Date.now() < GIFT_ENDS_AT) await recheckWarned(uid, join0, site).catch(() => false);
+  const [{ rows, frozen }, code, invited, joined, banned, mine] = await Promise.all([
     currentRows(),
     myCode(uid),
     invitedCount(uid),
     docGet(joinPath(uid)),
     docGet(banPath(uid)),
+    docGet(`registered_users/${uid}`).catch(() => null),
   ]);
   const rank = rows.findIndex((r) => r.uid === uid);
   return {
@@ -373,7 +414,7 @@ export async function giftBoard(uid: string): Promise<GiftBoard> {
     min: REF_MIN_PLAYERS,
     count: rows.length,
     rows: rows.slice(0, 50),
-    me: { code, invited, joined: !!joined && !isPending(joined), pending: isPending(joined), rejected: !!banned, rejectReason: banned && isGiftRejectReason(banned.rejectReason) ? banned.rejectReason : undefined, rank: rank >= 0 ? rank + 1 : null, row: rank >= 50 ? rows[rank]! : null },
+    me: { code, invited, joined: !!joined && !isPending(joined), pending: isPending(joined), warned: isPending(joined) && !!joined?.warnedAt, steam: !!String((mine as Record<string, unknown> | null)?.steamId || "").trim(), rejected: !!banned, rejectReason: banned && isGiftRejectReason(banned.rejectReason) ? banned.rejectReason : undefined, rank: rank >= 0 ? rank + 1 : null, row: rank >= 50 ? rows[rank]! : null },
     ended: !!frozen,
     winner: frozen?.winner ?? null,
   };

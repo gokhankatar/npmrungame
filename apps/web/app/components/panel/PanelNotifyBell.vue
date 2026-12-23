@@ -121,7 +121,7 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     void navigateTo(n.type === "year_recap" ? "/dashboard/yil-ozeti" : "/dashboard");
     return;
   }
-  if (n.type === "gift_result" || n.type === "gift_invite" || n.type === "gift_approved" || n.type === "gift_rejected" || n.type === "gift_request") {
+  if (n.type === "gift_result" || n.type === "gift_invite" || n.type === "gift_approved" || n.type === "gift_rejected" || n.type === "gift_warn" || n.type === "gift_request") {
     open.value = false;
     if (!n.read) void markRead(n.id);
     void navigateTo(n.type === "gift_request" ? "/dashboard/kampanya-yonetimi" : "/dashboard/oyun-hediyesi");
@@ -384,6 +384,7 @@ const whenFull = (ms: number) =>
               <p v-else-if="n.type === 'gift_request'">{{ tx("panel.notify.giftRequest").replace("{n}", String(n.count || 1)) }}</p>
               <p v-else-if="n.type === 'gift_approved'">{{ tx("panel.notify.giftApproved") }}</p>
               <p v-else-if="n.type === 'gift_rejected'">{{ tx("panel.notify.giftRejected") }}</p>
+              <p v-else-if="n.type === 'gift_warn'">{{ tx("panel.notify.giftWarn") }}</p>
               <p v-else-if="n.type === 'profile_view'">
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.profileView") }}

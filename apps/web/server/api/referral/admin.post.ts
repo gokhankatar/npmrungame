@@ -1,6 +1,7 @@
 /**
  * POST /api/referral/admin { action, uid } ya da { action, uids: [...] } — yalnızca site sahibi.
  * action: approve | reject (onay bekleyen), remove | restore (katılımcı). Toplu işlem en çok 100 üye.
+ * warn: bekleyen üyeye "platform bağla" uyarısı (e-posta + bildirim); bağlayınca istek kendiliğinden onaylanır.
  * reject için `reason`: hazır ret gerekçelerinden biri (GIFT_REJECT_REASONS); üyeye e-postayla gider.
  */
 import { SERVER_OWNER_UID } from "../../utils/integrations/ga4/ga4";
@@ -8,7 +9,7 @@ import { requireUser, siteOrigin } from "../../utils/modules/auth/session";
 import { moderateEntrant, type GiftAction } from "../../utils/modules/referral/referral";
 import { isGiftRejectReason } from "~/utils/referral/referral";
 
-const ACTIONS: GiftAction[] = ["approve", "reject", "remove", "restore"];
+const ACTIONS: GiftAction[] = ["approve", "reject", "remove", "restore", "warn"];
 const okUid = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_-]{6,128}$/.test(v) && v !== SERVER_OWNER_UID;
 
 export default defineEventHandler(async (event) => {

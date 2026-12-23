@@ -40,7 +40,8 @@ export type FriendNotifType =
   | "gift_invite"
   | "gift_request"
   | "gift_approved"
-  | "gift_rejected";
+  | "gift_rejected"
+  | "gift_warn";
 
 export type FriendNotification = {
   id: string;
@@ -321,7 +322,8 @@ export function useFriendInbox() {
             type !== "gift_invite" &&
             type !== "gift_request" &&
             type !== "gift_approved" &&
-            type !== "gift_rejected"
+            type !== "gift_rejected" &&
+            type !== "gift_warn"
           ) {
             continue;
           }

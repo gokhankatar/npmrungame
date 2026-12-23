@@ -25,7 +25,7 @@ definePageMeta({
 
 const { $auth, $db } = useNuxtApp();
 const _store = store();
-const { tx } = useAppLocale();
+const { tx, locale } = useAppLocale();
 const { wide, setWide } = useWideLayout();
 
 /** Sekme adreste durur → "platform bağla" bağlantıları doğru yere açılır */
@@ -471,9 +471,29 @@ async function disconnectYoutube() {
   }
 }
 
+/** Oyun hediyesi katılımcısı Steam'i kaldırırsa bitişte kazanamaz: önce sorulur (kontrol yapılamazsa sorulmadan devam) */
+async function giftParticipant(): Promise<boolean> {
+  try {
+    const token = await $auth?.currentUser?.getIdToken?.();
+    const b = (await $fetch("/api/referral/campaign", { headers: { Authorization: `Bearer ${token || ""}` }, retry: 0, timeout: 6000 })) as { ended?: boolean; me?: { joined?: boolean; pending?: boolean } };
+    return !b?.ended && !!(b?.me?.joined || b?.me?.pending);
+  } catch {
+    return false;
+  }
+}
+
 async function disconnectSteam() {
   const uid = user.value?.uid;
   if (!uid || !$db || !steamLinked.value) return;
+  if (
+    (await giftParticipant()) &&
+    !window.confirm(
+      locale.value === "en"
+        ? "You're in the game giveaway. The prize is gifted via Steam: unlinking Steam voids your entry and lowers your badge XP. Unlink anyway?"
+        : "Oyun hediyesi kampanyasındasın. Hediye Steam üzerinden gönderildiği için Steam bağlantını kaldırırsan katılımın geçersiz sayılır ve rozet puanın düşer. Yine de kaldırılsın mı?"
+    )
+  )
+    return;
 
   steamBusy.value = true;
   localError.value = "";

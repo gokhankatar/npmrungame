@@ -350,6 +350,13 @@ export const adminServiceItems: PanelNavItem[] = [
     ownerOnly: true,
   },
   {
+    title: "Mail deneme",
+    titleKey: "panel.services.mailDemo",
+    to: "/dashboard/mail-deneme",
+    icon: "mdi-email-send-outline",
+    ownerOnly: true,
+  },
+  {
     title: "Kampanya yönetimi",
     titleKey: "panel.services.gift",
     to: "/dashboard/kampanya-yonetimi",

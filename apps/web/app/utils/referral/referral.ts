@@ -51,17 +51,18 @@ export const GIFT_GAMES: GiftGame[] = [
     art: "https://images.igdb.com/igdb/image/upload/t_screenshot_huge/sc15cdl.jpg",
   },
   {
-    igdb: 0,
+    igdb: 92550,
     name: "Fable",
     release: "2027-02-23",
-    cover: "https://media.rawg.io/media/games/e06/e06a04ece5555c8c15a7c68e22649f0c.jpg",
+    cover: "https://images.igdb.com/igdb/image/upload/t_cover_big_2x/cobc6d.jpg",
     art: "https://media.rawg.io/media/games/e06/e06a04ece5555c8c15a7c68e22649f0c.jpg",
   },
 ];
 
-export type GiftRow = { uid: string; name: string; photo: string | null; xp: number; level: number; joinedAt: number };
+/** `steam: false`: Steam bağlantısı kaldırılmış; sıralamada kalır ama kazanamaz (hediye Steam'den gider) */
+export type GiftRow = { uid: string; name: string; photo: string | null; xp: number; level: number; joinedAt: number; steam?: boolean };
 /** Herkese açık sıralama satırı (üye kimliği yok; yalnızca site sahibine `uid` gelir) */
-export type PublicGiftRow = { rank: number; name: string; photo: string | null; xp: number; level: number; uid?: string };
+export type PublicGiftRow = { rank: number; name: string; photo: string | null; xp: number; level: number; uid?: string; steam?: boolean };
 /** Site sahibinin elediği ya da reddettiği katılımcı */
 export type RemovedEntrant = { uid: string; name: string; photo: string | null; at: number; reason?: "removed" | "rejected"; rejectReason?: GiftRejectReasonId };
 
@@ -92,6 +93,14 @@ export const GIFT_REJECT_REASONS = [
     text: {
       tr: "Hesabın açılışında ve katılım isteğinde otomatik (bot) kayıtlara benzeyen bir örüntü gözlemledik. Kampanyayı tüm katılımcılar için güvenli tutmak adına bu nitelikteki istekleri onaylayamıyoruz.",
       en: "We observed a pattern in the account's sign-up and join request that resembles automated (bot) registrations. To keep the campaign safe for everyone, we can't approve requests of this kind.",
+    },
+  },
+  {
+    id: "no_steam",
+    label: { tr: "Steam bağlı değil", en: "Steam not linked" },
+    text: {
+      tr: "Kampanya kuralları gereği katılım için kendi Steam hesabının bağlı olması gerekiyor; kazanan oyunu Steam üzerinden hediye ediyoruz. Sana gönderdiğimiz hatırlatmaya rağmen hesabında bağlı bir Steam hesabı göremediğimiz için isteğini bu kampanyada onaylayamıyoruz.",
+      en: "Under the campaign rules, your own Steam account must be linked to take part; the prize is gifted through Steam. Despite our reminder, we couldn't find a linked Steam account on your profile, so we can't approve your request for this campaign.",
     },
   },
   {
@@ -136,7 +145,7 @@ export type PendingEntrant = {
   /** İsteğin geldiği an (ms) */
   at: number;
   code: string;
-  /** Otomatik ön incelemede takılan kontroller: no_platform, disposable, burst, same_platform, check_failed */
+  /** Otomatik ön incelemede takılan kontroller: no_platform, no_steam, disposable, burst, same_platform, check_failed */
   flags: string[];
   platforms: string[];
   badges: number;
@@ -144,6 +153,8 @@ export type PendingEntrant = {
   level: number;
   /** İstekten ±10 dk içinde gelen başka istek sayısı (bot dalgası işareti) */
   burst: number;
+  /** "Platform bağla" uyarısının gönderildiği an (0: uyarılmadı) */
+  warnedAt: number;
 };
 
 /** Tek kullanımlık e-posta servisleri (alan adı ya da içinde geçen parça) */
@@ -179,7 +190,7 @@ export type GiftBoard = {
   count: number;
   rows: GiftRow[];
   /** Kendi kodun ve kaç kişinin katıldığı; ilk 50'de değilsen kendi satırın `row`da */
-  me: { code: string; invited: number; joined: boolean; pending: boolean; rejected: boolean; rejectReason?: GiftRejectReasonId; rank: number | null; row: GiftRow | null };
+  me: { code: string; invited: number; joined: boolean; pending: boolean; warned?: boolean; steam?: boolean; rejected: boolean; rejectReason?: GiftRejectReasonId; rank: number | null; row: GiftRow | null };
   /** Süre bitti: sıralama bitiş anında donduruldu */
   ended: boolean;
   /** Bittiyse ve en az `min` katılımcı varsa birinci */

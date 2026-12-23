@@ -170,7 +170,14 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
       <div class="gh__grid">
         <!-- Katıl (üye) -->
         <!-- İstek incelemede -->
-        <section v-if="board.me.pending" class="gh__card gh__review">
+        <section v-if="board.me.pending && board.me.warned" class="gh__card gh__review gh__review--warn">
+          <span class="gh__review-ic"><v-icon icon="mdi-link-variant-off" size="30" /></span>
+          <h3>{{ L("Steam hesabın bağlı değil", "Steam isn't linked") }}</h3>
+          <p>{{ L("Katılımının onaylanması için Steam hesabını bağlaman gerekiyor: kazanırsan oyununu Steam üzerinden hediye ediyoruz. PlayStation, Xbox, Epic Games ve Nintendo'yu da bağlarsan daha çok puan toplar, öne geçersin.", "To get approved, link your Steam account: if you win, your game is gifted through Steam. Linking PlayStation, Xbox, Epic Games and Nintendo too earns more XP and puts you ahead.") }}</p>
+          <p class="gh__muted">{{ L("Bağladığın Steam hesabı sana ait olmalı; başka bir üyede de bağlı olan hesaplar kabul edilmez. Bağladıktan sonra bu sayfayı açman yeterli, isteğin kendiliğinden onaylanır.", "It must be your own Steam account; accounts linked by another member aren't accepted. Once linked, just open this page again and you'll be approved automatically.") }}</p>
+          <NuxtLink to="/dashboard/account?tab=platforms" class="gh__warnBtn"><v-icon icon="mdi-steam" size="18" />{{ L("Steam hesabımı bağla", "Link my Steam") }}</NuxtLink>
+        </section>
+        <section v-else-if="board.me.pending" class="gh__card gh__review">
           <span class="gh__review-ic"><v-icon icon="mdi-shield-search" size="30" /></span>
           <h3>{{ L("Katılım isteğin alındı", "Request received") }}</h3>
           <p>{{ L("Hesabın moderatörlerimiz tarafından inceleniyor. Oldukça kısa bir süre içinde sana e-posta ve bildirimle cevap vereceğiz.", "Our moderators are reviewing your account. We'll get back to you by email and notification shortly.") }}</p>
@@ -178,6 +185,12 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
         </section>
 
         <!-- İstek onaylanmadı -->
+        <section v-else-if="board.me.joined && board.me.steam === false && !ended" class="gh__card gh__review gh__review--warn">
+          <span class="gh__review-ic"><v-icon icon="mdi-steam" size="30" /></span>
+          <h3>{{ L("Steam bağlantın kaldırılmış", "Your Steam link was removed") }}</h3>
+          <p>{{ L("Sıralamada yerin duruyor ama kampanya bittiğinde Steam hesabın bağlı değilse kazanamazsın; hediye Steam'i bağlı sıradaki katılımcıya geçer.", "You keep your place, but if Steam isn't linked when the campaign ends you can't win; the prize passes to the next player with Steam linked.") }}</p>
+          <NuxtLink to="/dashboard/account?tab=platforms" class="gh__warnBtn"><v-icon icon="mdi-steam" size="18" />{{ L("Steam hesabımı yeniden bağla", "Link my Steam again") }}</NuxtLink>
+        </section>
         <section v-else-if="board.me.rejected && !board.me.joined" class="gh__card gh__review gh__review--no">
           <span class="gh__review-ic"><v-icon icon="mdi-account-cancel-outline" size="30" /></span>
           <h3>{{ L("Katılım isteğin onaylanmadı", "Your request wasn't approved") }}</h3>
@@ -188,7 +201,9 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
         <section v-else-if="!board.me.joined && !ended && !isCampaign" id="katil" class="gh__card gh__joincard">
           <h3><v-icon icon="mdi-flag-checkered" size="20" /> {{ L("Katılmak istiyorum", "I want to join") }}</h3>
           <ul class="gh__terms">
-            <li><v-icon icon="mdi-shield-search" size="16" /> {{ L("Bağlı bir oyun platformun (Steam, PlayStation, Xbox…) varsa isteğin anında onaylanır; değilse moderatörlerimiz inceleyip e-postayla döner.", "With a linked gaming platform (Steam, PlayStation, Xbox…) you're approved instantly; otherwise moderators review and reply by email.") }}</li>
+            <li class="gh__must"><v-icon icon="mdi-steam" size="16" /> <span>{{ L("Katılmak için Steam hesabını bağlaman şart: kazanırsan oyununu Steam üzerinden hediye ediyoruz. Bağladığın Steam hesabı sana ait olmalı; başka bir üyede de bağlı olan hesaplar kabul edilmez.", "Linking your Steam account is required: if you win, your game is gifted through Steam. It must be your own Steam account; accounts already linked by another member aren't accepted.") }}<small>{{ L("İpucu: PlayStation, Xbox, Epic Games ve Nintendo hesaplarını da bağlamak sana daha çok rozet puanı kazandırır, seni diğer katılımcıların önüne geçirir ve kazanma şansını büyük ölçüde artırır.", "Tip: linking PlayStation, Xbox, Epic Games and Nintendo too earns you more badge XP, puts you ahead of other players and greatly boosts your chances.") }}</small></span></li>
+            <li class="gh__must"><v-icon icon="mdi-link-lock" size="16" /> {{ L("Kampanya boyunca bağladığın hesaplar bağlı kalmalı. Bir hesabın bağlantısını kaldırırsan rozet puanın düşer; Steam bağlantını kaldırırsan katılımın geçersiz sayılır ve hediye Steam'i bağlı sıradaki katılımcıya geçer.", "Keep your linked accounts linked for the whole campaign. Unlinking an account lowers your badge XP; unlinking Steam voids your entry and the prize passes to the next player with Steam linked.") }}</li>
+            <li><v-icon icon="mdi-shield-search" size="16" /> {{ L("Steam hesabın bağlıysa isteğin anında onaylanır; değilse moderatörlerimiz inceleyip e-postayla döner.", "With Steam linked you're approved instantly; otherwise moderators review and reply by email.") }}</li>
             <li><v-icon icon="mdi-restart" size="16" /> {{ L("Katıldığın anda sıfırdan başlarsın; yalnızca bundan sonra kazandığın rozet puanı sayılır.", "You start from zero; only badge XP earned after joining counts.") }}</li>
             <li><v-icon icon="mdi-account-multiple-check" size="16" /> {{ L(`Kampanya en az ${REF_MIN_PLAYERS} katılımcıyla geçerli olur.`, `The campaign needs at least ${REF_MIN_PLAYERS} players.`) }}</li>
             <li><v-icon icon="mdi-trophy-outline" size="16" /> {{ L("Bitişte birinci olan 3 oyundan birini seçer; oyun çıktığı gün hediye edilir.", "First place at the end picks one of 3 games, gifted on release day.") }}</li>
@@ -370,6 +385,12 @@ const art = (u: string) => u.replace("t_screenshot_huge", "t_1080p");
 .gh__joincard { grid-column: 1 / -1; scroll-margin-top: 5rem; border-color: rgb(74 222 128 / 0.35); background: radial-gradient(120% 90% at 0% 0%, rgb(74 222 128 / 0.12), transparent 60%), rgb(15 23 42 / 0.6); box-shadow: 0 20px 50px -30px rgb(74 222 128 / 0.7); }
 .gh__terms { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem 1rem; }
 .gh__terms li { display: flex; gap: 0.55rem; align-items: flex-start; font-size: 0.86rem; line-height: 1.5; opacity: 0.85; }
+.gh__terms li.gh__must { opacity: 1; font-weight: 700; padding: 0.55rem 0.7rem; border-radius: 12px; border: 1px solid rgb(251 191 36 / 0.5); background: rgb(251 191 36 / 0.1); }
+.gh__terms li.gh__must .v-icon { color: #fbbf24; }
+.gh__terms li.gh__must small { display: block; margin-top: 0.3rem; font-weight: 600; opacity: 0.85; }
+.gh__review--warn { border-color: rgb(251 191 36 / 0.55) !important; }
+.gh__review--warn .gh__review-ic { color: #fbbf24; background: rgb(251 191 36 / 0.14); }
+.gh__warnBtn { display: inline-flex; align-items: center; gap: 0.4rem; margin-top: 0.4rem; padding: 0.6rem 1.1rem; border-radius: 999px; font-weight: 800; background: #fbbf24; color: #1c1300; text-decoration: none; }
 .gh__terms .v-icon { margin-top: 0.15rem; color: #4ade80; flex: none; }
 .gh__member { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
 .gh__member > span { font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.7; }
