@@ -2,7 +2,7 @@
 import Contact_Section from "~/components/layout/Contact_Section.vue";
 
 definePageMeta({
-  layout: "contact",
+  layout: false,
 });
 
 useSeoMeta({
