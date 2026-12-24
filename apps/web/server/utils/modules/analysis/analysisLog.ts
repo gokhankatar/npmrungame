@@ -41,11 +41,12 @@ const nameOf = (d: Record<string, any> | undefined) =>
   [d?.firstName, d?.lastName].filter(Boolean).join(" ").trim() || String(d?.displayName || d?.username || "").trim() || "Oyuncu";
 
 /** En yeniden eskiye; before: önceki sayfanın son kaydının zamanı (ms) */
-export async function listAnalyses(opts: { before?: number; limit?: number; type?: AnalysisType }) {
+export async function listAnalyses(opts: { before?: number; limit?: number; type?: AnalysisType; uid?: string }) {
   const limit = Math.min(50, Math.max(1, opts.limit || 20));
   const where = [
     ...(opts.before ? [{ field: "at", op: "<" as const, value: opts.before }] : []),
     ...(opts.type ? [{ field: "type", op: "==" as const, value: opts.type }] : []),
+    ...(opts.uid ? [{ field: "uid", op: "==" as const, value: opts.uid }] : []),
   ];
   const rows = await docQuery({ collection: COLL, where, orderBy: { field: "at", dir: "desc" }, limit: limit + 1 });
   const page = rows.slice(0, limit);
@@ -66,4 +67,32 @@ export async function listAnalyses(opts: { before?: number; limit?: number; type
     };
   });
   return { items, next: rows.length > limit ? items[items.length - 1]!.at : null };
+}
+
+export type AnalysisUserRow = { uid: string; name: string; photo: string | null; total: number; counts: Record<AnalysisType, number>; lastAt: number };
+const SUMMARY_SCAN = 3000;
+
+/** Üye başına özet: son SUMMARY_SCAN kayıttan kim hangi analizi kaç kez yaptı (en son yapan önce) */
+export async function analysisUsers(): Promise<{ users: AnalysisUserRow[]; scanned: number; capped: boolean }> {
+  const rows = await docQuery({ collection: COLL, where: [], fields: ["uid", "type", "at"], orderBy: { field: "at", dir: "desc" }, limit: SUMMARY_SCAN });
+  const by = new Map<string, AnalysisUserRow>();
+  for (const r of rows) {
+    const d = r.data as Record<string, any>;
+    const uid = String(d.uid || "");
+    if (!uid) continue;
+    const t: AnalysisType = d.type === "play" || d.type === "scene" || d.type === "guide" ? d.type : "watch";
+    const u = by.get(uid) || { uid, name: "", photo: null, total: 0, counts: { watch: 0, play: 0, scene: 0, guide: 0 }, lastAt: 0 };
+    u.total++;
+    u.counts[t]++;
+    u.lastAt = Math.max(u.lastAt, Number(d.at) || 0);
+    by.set(uid, u);
+  }
+  const list = [...by.values()].sort((a, b) => b.lastAt - a.lastAt);
+  const docs = list.length ? await docBatchGet(list.map((u) => `registered_users/${u.uid}`)).catch(() => new Map()) : new Map();
+  for (const u of list) {
+    const d = docs.get(`registered_users/${u.uid}`) as Record<string, any> | undefined;
+    u.name = nameOf(d);
+    u.photo = (d?.avatarUrl || d?.photoURL || null) as string | null;
+  }
+  return { users: list, scanned: rows.length, capped: rows.length >= SUMMARY_SCAN };
 }

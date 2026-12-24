@@ -14,7 +14,7 @@ const L = (t: string, e: string) => (locale.value === "en" ? e : t);
 const { quizFetch } = useQuiz();
 
 type Row = GuideAdminRow & { poster?: string };
-type Pick = { appId: number; name: string; header?: string; poster?: string; players?: number };
+type Pick = { appId: number; name: string; header?: string; poster?: string; players?: number; platforms?: string; year?: number | null };
 
 const guides = ref<Row[]>([]);
 const recent = ref<Pick[]>([]);
@@ -114,7 +114,7 @@ watch(q, (term) => {
   }, 350);
 });
 const start = (g: Pick) =>
-  act(`start:${g.appId}`, { action: "start", appId: g.appId, name: g.name }, () => {
+  act(`start:${g.appId}`, { action: "start", appId: g.appId, name: g.name, header: g.header || "" }, () => {
     q.value = "";
     found.value = [];
     message.value = L(`${g.name} için rehber hazırlanmaya başladı. Bölümler birkaç dakikada bir yazılır.`, `Started the ${g.name} guide. Sections are written a few minutes apart.`);
@@ -235,6 +235,58 @@ const runsHours = computed(() => Math.round((runs.value.reduce((n, r) => n + (r.
 /** Yayındaki rehberde de düzeltmeler onay beklemeden uygulansın mı */
 const direct = ref(true);
 const analyze = (again = false) => act("analyze", { action: "analyze", appId: current.value!.appId, again, direct: direct.value });
+
+/* Tek video eklendiyse ait olduğu oynatma listesini bul, bütün listeyi eklemeyi öner */
+type ListHit = { id: string; url: string; title: string; count: number; ids: string[] };
+type ListRef = { id: string; url: string; title: string; count: number };
+const listHit = ref<ListHit | null>(null);
+/** Aynı kanalda aynı oyunun başka listeleri */
+const listRelated = ref<ListRef[]>([]);
+const relatedLeft = computed(() => listRelated.value.filter((l) => !videos.value.some((v) => v.kind === "list" && v.id === l.id)));
+const listAdded = ref<ListHit | null>(null);
+const listChecked = new Set<string>();
+watch(
+  () => videos.value.map((v) => `${v.kind}:${v.id}`).join(","),
+  async () => {
+    if (listHit.value && videos.value.some((v) => v.kind === "list" && v.id === listHit.value!.id)) listHit.value = null;
+    if (listHit.value) return;
+    const v = videos.value.find((x) => x.kind === "video" && !listChecked.has(x.id));
+    if (!v) return;
+    listChecked.add(v.id);
+    const appId = current.value?.appId;
+    const r = await quizFetch<{ playlist: { hit: ListHit | null; related: ListRef[] } | null }>(`/api/admin/guides?playlistOf=${v.id}&game=${encodeURIComponent(current.value?.name || "")}`).catch(() => null);
+    if (current.value?.appId !== appId) return;
+    if (r?.playlist?.related?.length) listRelated.value = r.playlist.related;
+    const hit = r?.playlist?.hit;
+    if (!hit || videos.value.some((x) => x.kind === "list" && x.id === hit.id)) return;
+    for (const id of hit.ids) listChecked.add(id);
+    // Zaten listedeki videoların çoğu ekliyse önermeye gerek yok
+    if (hit.ids.length <= videos.value.filter((x) => x.kind === "video" && hit.ids.includes(x.id)).length) return;
+    listHit.value = hit;
+  }
+);
+watch(() => current.value?.appId, () => ((listHit.value = null), (listAdded.value = null), (listRelated.value = []), listChecked.clear()));
+async function addRelated(l: ListRef) {
+  if (videos.value.length >= GUIDE_VIDEO_MAX) return void (videoErr.value = L(`En fazla ${GUIDE_VIDEO_MAX} video eklenebilir.`, `Up to ${GUIDE_VIDEO_MAX} videos.`));
+  videos.value = [...videos.value, { kind: "list", id: l.id, url: l.url }];
+  await saveVideos();
+  if (!videosDirty.value) listAdded.value = { ...l, ids: [] };
+}
+async function useList() {
+  const hit = listHit.value;
+  if (!hit) return;
+  const at = Math.max(0, videos.value.findIndex((v) => v.kind === "video" && hit.ids.includes(v.id)));
+  const rest = videos.value.filter((v) => !(v.kind === "video" && hit.ids.includes(v.id)));
+  rest.splice(Math.min(at, rest.length), 0, { kind: "list", id: hit.id, url: hit.url });
+  videos.value = rest.slice(0, GUIDE_VIDEO_MAX);
+  listHit.value = null;
+  await saveVideos();
+  if (!videosDirty.value) listAdded.value = hit;
+}
+async function startList() {
+  listAdded.value = null;
+  await analyze(false);
+}
 const runError = (e: string) =>
   ({ not_usable: L("Video bu oyuna ait görünmüyor", "Not about this game"), timeout: L("Zaman aşımı", "Timed out"), not_configured: L("Yapay zekâ ayarlı değil", "AI not configured") })[e] ||
   (/^4\d\d$/.test(e) ? L("Video açılamadı (gizli ya da kısıtlı olabilir)", "Couldn't open the video") : /^5\d\d$/.test(e) ? L("Yapay zekâ yoğun, sonra tekrar dene", "AI busy, retry later") : e);
@@ -265,17 +317,21 @@ onBeforeUnmount(() => poll && clearInterval(poll));
     <!-- Liste -->
     <template v-if="!current">
       <section class="gr__card">
-        <h2>{{ L("Yeni rehber", "New guide") }}</h2>
-        <p class="gr__hint">{{ L("Oyunu seç: önce wiki ve Wikipedia taranıp bölüm planı çıkar, sonra her bölüm birkaç dakika arayla yazılır. Bitince sana bildirim gelir. Her gün oyuncuların en çok oynadığı oyunlardan biri için kendiliğinden de başlar.", "Pick a game: wiki and Wikipedia are scanned for a plan, then each section is written a few minutes apart. You'll be notified when it's ready. One guide also starts automatically each day.") }}</p>
-        <label class="gr__search">
-          <v-icon icon="mdi-magnify" size="18" />
-          <input v-model="q" type="search" :placeholder="L('Steam\'de oyun ara', 'Search Steam')" />
-        </label>
+        <div class="gr__newhead">
+          <div>
+            <h2>{{ L("Yeni rehber", "New guide") }}</h2>
+            <p class="gr__hint">{{ L("Oyunu seç: önce wiki ve Wikipedia taranıp bölüm planı çıkar, sonra her bölüm birkaç dakika arayla yazılır. Bitince sana bildirim gelir. Her gün oyuncuların en çok oynadığı oyunlardan biri için kendiliğinden de başlar.", "Pick a game: wiki and Wikipedia are scanned for a plan, then each section is written a few minutes apart. You'll be notified when it's ready. One guide also starts automatically each day.") }}</p>
+          </div>
+          <label class="gr__search">
+            <v-icon icon="mdi-magnify" size="18" />
+            <input v-model="q" type="search" :placeholder="L('Oyun ara: Steam, PlayStation, Nintendo…', 'Search: Steam, PlayStation, Nintendo…')" />
+          </label>
+        </div>
         <div v-if="found.length" class="gr__picks">
           <button v-for="g in found" :key="g.appId" type="button" class="gr__pick" :disabled="!!working" @click="start(g)">
             <span class="gr__pickimg"><img v-if="g.header" :src="g.header" alt="" loading="lazy" /><span class="gr__plus"><v-icon :icon="working === `start:${g.appId}` ? 'mdi-loading' : 'mdi-plus'" size="20" :class="{ gr__spin: working === `start:${g.appId}` }" /></span></span>
             <span class="gr__pickname">{{ g.name }}</span>
-            <small>{{ L("Rehber hazırla", "Create guide") }}</small>
+            <small>{{ g.platforms ? `${g.platforms}${g.year ? ` · ${g.year}` : ""}` : "Steam" }} · {{ L("Rehber hazırla", "Create guide") }}</small>
           </button>
         </div>
         <template v-else>
@@ -363,6 +419,41 @@ onBeforeUnmount(() => poll && clearInterval(poll));
           <button type="submit" class="gr__btn gr__btn--ok" :disabled="!videoIn.trim() || videos.length >= GUIDE_VIDEO_MAX"><v-icon icon="mdi-plus" size="17" />{{ L("Ekle", "Add") }}</button>
         </form>
         <p v-if="videoErr" class="gr__red">{{ videoErr }}</p>
+        <Transition name="gr-v">
+          <div v-if="listHit" class="gr__lhit">
+            <v-icon icon="mdi-playlist-play" size="22" />
+            <div>
+              <strong>{{ L("Bu video bir oynatma listesinin parçası", "This video is part of a playlist") }}</strong>
+              <span>“{{ listHit.title }}” · {{ L(`${listHit.count} video`, `${listHit.count} videos`) }}. {{ L("Kalan videoları da ekleyeyim mi? Tek tek eklediğin videolar listenin içinde kalır.", "Add the rest too? Videos you added one by one stay inside the list.") }}</span>
+            </div>
+            <div class="gr__lact">
+              <button type="button" class="gr__btn gr__btn--ok" :disabled="!!working" @click="useList"><v-icon icon="mdi-playlist-plus" size="17" />{{ L("Listenin tamamını ekle", "Add the whole playlist") }}</button>
+              <button type="button" class="gr__btn" @click="listHit = null">{{ L("Gerek yok", "No thanks") }}</button>
+            </div>
+          </div>
+          <div v-else-if="relatedLeft.length && !listAdded" class="gr__lhit">
+            <v-icon icon="mdi-playlist-play" size="22" />
+            <div>
+              <strong>{{ L("Bu kanalda aynı oyunun başka listeleri de var", "This channel has more playlists for this game") }}</strong>
+              <span>{{ L("Eklersen model onların videolarını da izleyip rehbere katar.", "Add them and the model will watch those videos too.") }}</span>
+            </div>
+            <div class="gr__lact">
+              <button v-for="l in relatedLeft" :key="l.id" type="button" class="gr__btn gr__btn--ok" :disabled="!!working" @click="addRelated(l)"><v-icon icon="mdi-playlist-plus" size="17" />{{ l.title }} · {{ l.count }}</button>
+              <button type="button" class="gr__btn" @click="listRelated = []">{{ L("Gerek yok", "No thanks") }}</button>
+            </div>
+          </div>
+          <div v-else-if="listAdded" class="gr__lhit gr__lhit--ok">
+            <v-icon icon="mdi-check-circle" size="22" />
+            <div>
+              <strong>{{ L(`Liste eklendi: ${listAdded.count} video`, `Playlist added: ${listAdded.count} videos`) }}</strong>
+              <span>{{ current.status === "draft" ? L("Taslak bitince rehberi bu videolarla güncelleyebilirsin.", "You can update the guide with them once the draft is done.") : L("Rehberi bu videolarla güncellemeye başlayayım mı?", "Start updating the guide with these videos?") }}</span>
+            </div>
+            <div class="gr__lact">
+              <button v-if="current.status !== 'draft'" type="button" class="gr__btn gr__btn--brand" :disabled="!!working" @click="startList"><v-icon icon="mdi-play-circle-outline" size="17" />{{ L("Evet, başlat", "Yes, start") }}</button>
+              <button type="button" class="gr__btn" @click="listAdded = null">{{ L("Sonra", "Later") }}</button>
+            </div>
+          </div>
+        </Transition>
         <TransitionGroup v-if="videos.length" tag="ol" name="gr-v" class="gr__vlist">
           <li v-for="(v, i) in videos" :key="`${v.kind}:${v.id}`" class="gr__vrow">
             <span class="gr__vnum">{{ i + 1 }}</span>
@@ -608,7 +699,17 @@ onBeforeUnmount(() => poll && clearInterval(poll));
 @keyframes gr-ping { 70% { box-shadow: 0 0 0 7px transparent; } }
 .gr__hint { margin: 0; font-size: 0.88rem; line-height: 1.55; opacity: 0.75; }
 .gr__sub { display: flex; align-items: center; gap: 0.35rem; margin: 0.3rem 0 0; font-size: 0.75rem; font-weight: 850; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.55; }
-.gr__search { display: flex; align-items: center; gap: 0.5rem; max-width: 28rem; padding: 0.6rem 0.9rem; border-radius: 999px; background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.24); transition: border-color 0.15s, box-shadow 0.15s; }
+.gr__lhit { display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap; padding: 0.85rem 1rem; border-radius: 0.9rem; background: rgb(102 192 244 / 0.08); border: 1px solid rgb(102 192 244 / 0.35); }
+.gr__lhit > .v-icon { color: #66c0f4; }
+.gr__lhit--ok { background: rgb(105 240 174 / 0.07); border-color: rgb(105 240 174 / 0.35); }
+.gr__lhit--ok > .v-icon { color: #69f0ae; }
+.gr__lhit > div:not(.gr__lact) { display: grid; flex: 1 1 18rem; gap: 0.2rem; min-width: 0; font-size: 0.86rem; }
+.gr__lhit span { opacity: 0.8; line-height: 1.45; }
+.gr__lact { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+.gr__newhead { display: flex; align-items: center; justify-content: space-between; gap: 1rem 1.5rem; }
+.gr__newhead > div { display: grid; gap: 0.35rem; min-width: 0; max-width: 52rem; }
+.gr__newhead .gr__hint { margin: 0; }
+.gr__search { flex: 0 1 22rem; display: flex; align-items: center; gap: 0.5rem; min-width: 15rem; padding: 0.55rem 0.8rem; border-radius: 0.65rem; background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.24); transition: border-color 0.15s, box-shadow 0.15s; }
 .gr__search:focus-within { border-color: rgb(102 192 244 / 0.7); box-shadow: 0 0 0 3px rgb(102 192 244 / 0.15); }
 :global(.panel-shell[data-theme="light"] .gr__search) { background: #fff; border-color: rgb(15 23 42 / 0.22); }
 .gr__search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: inherit; font: inherit; }
@@ -705,6 +806,7 @@ onBeforeUnmount(() => poll && clearInterval(poll));
 .gr__check { display: flex !important; align-items: center; gap: 0.5rem; }
 .gr__edit fieldset { display: grid; gap: 0.45rem; margin: 0; padding: 0.7rem; border-radius: 0.9rem; border: 1px solid rgb(255 255 255 / 0.1); }
 .gr__edit legend { display: flex; align-items: center; gap: 0.4rem; padding: 0 0.3rem; font-size: 0.78rem; font-weight: 800; opacity: 0.8; }
+@media (max-width: 760px) { .gr__newhead { flex-direction: column; align-items: stretch; } .gr__search { flex-basis: auto; min-width: 0; } }
 @media (max-width: 640px) {
   .gr__head { grid-template-columns: minmax(0, 1fr); }
   .gr__btn { padding: 0.5rem 0.8rem; }

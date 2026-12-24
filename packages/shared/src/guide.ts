@@ -118,6 +118,14 @@ export type GuideVideoRun = {
 export type GuideAnalyzeVideo = { id: string; title: string; seconds: number };
 /** Bir analizde en fazla bu kadar video; günde en fazla bu kadar saniye izlenir (Gemini ücretsiz katman: 8 saat) */
 export const GUIDE_ANALYZE_MAX = 60;
+
+/**
+ * Steam'de olmayan oyunlar (PlayStation, Nintendo…): rehber numarası GUIDE_IGDB_BASE + IGDB oyun numarası.
+ * Steam numaralarının çok üstünde, quiz'in film/dizi aralığının (1e9+) altında kalır.
+ */
+export const GUIDE_IGDB_BASE = 900_000_000;
+export const guideIgdbId = (appId: number) => (appId > GUIDE_IGDB_BASE && appId < 1_000_000_000 ? appId - GUIDE_IGDB_BASE : 0);
+export const guideAppIdOfIgdb = (igdbId: number) => GUIDE_IGDB_BASE + igdbId;
 export const GUIDE_VIDEO_DAY_S = 7 * 3600;
 /** Videodan çıkan değişiklik: add (yeni bilgi) · fix (rehberdeki cümleyi düzelt) */
 export type GuideEdit = { section: string; op: "add" | "fix"; heading: string; old: string; text: string; tips: string[]; at: number; reason: string; videoUrl: string };

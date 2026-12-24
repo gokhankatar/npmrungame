@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Tek oyun rehberi (yayında olan). Site sahibi ?onizle=1 ile taslağı da görür */
-import type { GuideView } from "../../../../../packages/shared/src/guide";
+import { guideIgdbId, type GuideView } from "../../../../../packages/shared/src/guide";
 import GuideBody from "~/components/guide/GuideBody.vue";
 import GuideShell from "~/components/guide/GuideShell.vue";
 import store from "~/store/store";
@@ -75,7 +75,7 @@ const growSteps = computed(() => {
 const loading = computed(() => mounted.value && checking.value);
 /** Geniş banner: Steam'in library_hero görseli; yoksa kapak */
 const heroFailed = ref(false);
-const heroSrc = computed(() => (guide.value && !heroFailed.value ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${guide.value.appId}/library_hero.jpg` : guide.value?.header || ""));
+const heroSrc = computed(() => (guide.value && !heroFailed.value && !guideIgdbId(guide.value.appId) ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${guide.value.appId}/library_hero.jpg` : guide.value?.header || ""));
 const spoilers = computed(() => guide.value?.body.filter((s) => s.spoiler).length || 0);
 const updated = computed(() =>
   guide.value ? new Date(guide.value.updatedAtMs || guide.value.publishedAtMs).toLocaleDateString(locale.value === "en" ? "en-GB" : "tr-TR", { day: "numeric", month: "long", year: "numeric" }) : ""

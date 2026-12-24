@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { GUIDE_READER_XP, guideKind, guideSettled, type GuideSection, type GuideVideoRun } from "@npmrungame/shared/guide";
+import { GUIDE_READER_XP, guideIgdbId, guideKind, guideSettled, type GuideSection, type GuideVideoRun } from "@npmrungame/shared/guide";
 import { ENV, type Env } from "../../../config/env.js";
 import type { AiKind } from "@npmrungame/shared/aiUsage";
 import { AiUsageService } from "../../../infra/ai/ai-usage.service.js";
@@ -54,7 +54,7 @@ export class GuideGenerateService {
     const [{ wiki, titles }, wikipedia, achievements] = await Promise.all([
       wikiCandidates(t.name),
       wikipediaText(t.name).catch(() => []),
-      this.env.STEAM_WEB_API_KEY ? steamAchievements(this.env.STEAM_WEB_API_KEY, appId).then((l) => l.length >= 8, () => false) : Promise.resolve(false),
+      this.env.STEAM_WEB_API_KEY && !guideIgdbId(appId) ? steamAchievements(this.env.STEAM_WEB_API_KEY, appId).then((l) => l.length >= 8, () => false) : Promise.resolve(false),
     ]);
     if (!wiki && !wikipedia.length) return this.failPlan(appId, "no_source");
     await this.store.mutate(appId, () => ({ stage: "plan", wiki }));

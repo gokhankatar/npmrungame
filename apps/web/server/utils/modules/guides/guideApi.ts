@@ -2,7 +2,8 @@
  * Oyun rehberleri: veri ve üretim apps/api'de (docs/oyun-rehberi.md). Burada önbellek, Steam araması ve oyunculara bildirim.
  */
 import type { H3Event } from "h3";
-import { GUIDE_ANALYZE_MAX, guideVideos, type GuideAdminRow, type GuideAdminView, type GuideAnalyzeVideo, type GuideCard, type GuideView } from "../../../../../../packages/shared/src/guide";
+import { igdbGuideShots } from "./guideIgdb";
+import { GUIDE_ANALYZE_MAX, guideIgdbId, guideVideos, type GuideAdminRow, type GuideAdminView, type GuideAnalyzeVideo, type GuideCard, type GuideView } from "../../../../../../packages/shared/src/guide";
 import { parseYtDurationSec } from "../../integrations/youtube/youtubeApi";
 import { apiFetch } from "../../integrations/api/apiClient";
 import { cached, cacheDelPrefix } from "../../infra/cache";
@@ -25,6 +26,7 @@ export const guideBySlug = (slug: string) =>
 /** Oyunun Steam ekran görüntüleri (en fazla 12; 7 gün saklanır). Steam'de olmayan oyunda boş */
 export async function guideShots(appId: number): Promise<string[]> {
   if (!(appId > 0)) return [];
+  if (guideIgdbId(appId)) return igdbGuideShots(appId);
   const { data } = await cached(`guides:shots:v1:${appId}`, 7 * 24 * 3600, async () => {
     const r = await $fetch<Record<string, { success?: boolean; data?: { screenshots?: { path_full?: string }[] } }>>("https://store.steampowered.com/api/appdetails", {
       query: { appids: appId, filters: "screenshots" },
@@ -128,4 +130,70 @@ export async function guideAnalyzeVideos(event: H3Event, playlist: string): Prom
     }
   }
   return ids.map((id) => meta.get(id)).filter((v): v is GuideAnalyzeVideo => !!v);
+}
+export type GuidePlaylistHit = { id: string; url: string; title: string; count: number; ids: string[] };
+export type GuidePlaylistRef = { id: string; url: string; title: string; count: number };
+export type GuidePlaylistOf = { hit: GuidePlaylistHit | null; related: GuidePlaylistRef[] };
+const words = (s: string) => new Set(s.toLocaleLowerCase("tr").normalize("NFKD").replace(/[^\p{L}\p{N}\s]/gu, " ").split(/\s+/).filter((w) => w.length > 2));
+
+/**
+ * Tek videonun ait olduğu oynatma listesi: YouTube "bu video hangi listede" sorusunu yanıtlamıyor,
+ * o yüzden videonun kanalındaki listelere bakılır (başlığı en çok benzeyenler önce) ve videoyu içeren ilk liste döner.
+ * Kota: video 1 + kanal listeleri 1–2 + en fazla 12 liste kontrolü + liste içeriği (50 video başına 1). Bir gün önbellekte.
+ */
+export async function guidePlaylistOf(event: H3Event, videoId: string, game = ""): Promise<GuidePlaylistOf | null> {
+  const key = String(useRuntimeConfig(event).youtube_api_key || "");
+  if (!key || !/^[\w-]{11}$/.test(videoId)) return null;
+  const yt = <T>(path: string, query: Record<string, unknown>) =>
+    $fetch<T>(`https://www.googleapis.com/youtube/v3/${path}`, { query: { ...query, key }, timeout: 12_000 }).catch(() => null);
+  return (
+    await cached(`guides:playlist-of:v3:${videoId}:${[...words(game)].join("-").slice(0, 80)}`, 86_400, async () => {
+      const v = await yt<{ items?: { snippet?: { channelId?: string; title?: string } }[] }>("videos", { part: "snippet", id: videoId });
+      const sn = v?.items?.[0]?.snippet;
+      if (!sn?.channelId) return null;
+      const lists: { id: string; title: string; count: number }[] = [];
+      let pageToken: string | undefined;
+      for (let page = 0; page < 2; page++) {
+        const r = await yt<{ nextPageToken?: string; items?: { id?: string; snippet?: { title?: string }; contentDetails?: { itemCount?: number } }[] }>("playlists", {
+          part: "snippet,contentDetails",
+          channelId: sn.channelId,
+          maxResults: 50,
+          pageToken,
+        });
+        for (const it of r?.items || []) if (it.id && (it.contentDetails?.itemCount || 0) > 1) lists.push({ id: it.id, title: String(it.snippet?.title || ""), count: it.contentDetails?.itemCount || 0 });
+        pageToken = r?.nextPageToken;
+        if (!pageToken) break;
+      }
+      const vw = words(sn.title || "");
+      const score = (t: string) => [...words(t)].filter((w) => vw.has(w)).length;
+      lists.sort((a, b) => score(b.title) - score(a.title) || b.count - a.count);
+      // Aynı oyunun kanaldaki diğer listeleri: oyun adındaki bütün kelimeler başlıkta geçmeli ("Türkçe rehber" gibi ortak kelimeler sayılmaz)
+      const gw = [...words(game)].filter((w) => !/^(ii|iii|iv|vi|vii|viii|ix|xi|xii|\d+)$/.test(w));
+      const sameGame = (t: string) => {
+        const tw = words(t);
+        return gw.length > 0 && gw.every((w) => tw.has(w));
+      };
+      const near = (skip: string) =>
+        lists.filter((l) => l.id !== skip && sameGame(l.title)).slice(0, 4).map((l) => ({ id: l.id, url: `https://www.youtube.com/playlist?list=${l.id}`, title: l.title.slice(0, 160), count: l.count }));
+      let hit: GuidePlaylistHit | null = null;
+      for (const l of lists.slice(0, 12)) {
+        const has = await yt<{ items?: unknown[] }>("playlistItems", { part: "id", playlistId: l.id, videoId, maxResults: 1 });
+        if (!has?.items?.length) continue;
+        const ids: string[] = [];
+        let tok: string | undefined;
+        do {
+          const r = await yt<{ nextPageToken?: string; items?: { contentDetails?: { videoId?: string } }[] }>("playlistItems", { part: "contentDetails", playlistId: l.id, maxResults: 50, pageToken: tok });
+          for (const it of r?.items || []) {
+            const id = String(it.contentDetails?.videoId || "");
+            if (/^[\w-]{11}$/.test(id) && !ids.includes(id)) ids.push(id);
+          }
+          tok = r?.nextPageToken;
+        } while (tok && ids.length < GUIDE_ANALYZE_MAX);
+        hit = { id: l.id, url: `https://www.youtube.com/playlist?list=${l.id}`, title: l.title.slice(0, 160), count: Math.max(l.count, ids.length), ids };
+        break;
+      }
+      const related = near(hit?.id || "");
+      return hit || related.length ? { hit, related } : null;
+    })
+  ).data;
 }

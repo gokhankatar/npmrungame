@@ -1,4 +1,4 @@
-import { GUIDE_KINDS, type GuideKindKey, type GuideSource } from "@npmrungame/shared/guide";
+import { GUIDE_KINDS, guideIgdbId, type GuideKindKey, type GuideSource } from "@npmrungame/shared/guide";
 import { findWiki, wikiPageUrl, wikiText, wikiTitles } from "../../../integrations/fandom.js";
 import { steamAchievements } from "../../../integrations/steam.js";
 import { wikiPage, wikiSearch, wikiUrl } from "../../../integrations/wikipedia.js";
@@ -63,7 +63,7 @@ export async function wikiCandidates(name: string): Promise<{ wiki: string; titl
 /** Bölümün kaynakları: plandaki wiki sayfaları (+ hikâyede Wikipedia, başarımlarda Steam) */
 export async function sectionSources(t: GuideTarget, key: string, wiki: string, pages: string[], steamKey: string): Promise<GuideText[]> {
   const out: GuideText[] = [];
-  if (key === "achievements" && steamKey) {
+  if (key === "achievements" && steamKey && !guideIgdbId(t.appId)) {
     const list = (await steamAchievements(steamKey, t.appId).catch(() => [])).slice(0, 150);
     if (list.length >= 8) {
       out.push({

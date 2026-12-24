@@ -1,11 +1,11 @@
 /**
- * GET /api/admin/analyses?before=&type=watch|play|scene|guide → { items, next } — üyelerin yaptığı analizler (yalnızca site sahibi).
+ * GET /api/admin/analyses?before=&type=watch|play|scene|guide&uid= → { items, next } · ?view=users → üye başına özet — üyelerin yaptığı analizler (yalnızca site sahibi).
  * Sayfa başına 20 kayıt; next, bir sonraki sayfa için before değeridir.
  */
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { requireUser } from "../../utils/modules/auth/session";
 import { rateLimit } from "../../utils/modules/connector/companionHttp";
-import { listAnalyses, type AnalysisType } from "../../utils/modules/analysis/analysisLog";
+import { analysisUsers, listAnalyses, type AnalysisType } from "../../utils/modules/analysis/analysisLog";
 
 export default defineEventHandler(async (event) => {
   const uid = await requireUser(event);
@@ -13,7 +13,9 @@ export default defineEventHandler(async (event) => {
   rateLimit(`admin:analyses:${uid}`, 60, 60_000);
   setHeader(event, "Cache-Control", "private, no-store");
   const q = getQuery(event);
+  if (q.view === "users") return analysisUsers();
   const before = Number(q.before) || undefined;
   const type = q.type === "watch" || q.type === "play" || q.type === "scene" || q.type === "guide" ? (q.type as AnalysisType) : undefined;
-  return listAnalyses({ before, type, limit: 20 });
+  const who = /^[\w-]{6,128}$/.test(String(q.uid || "")) ? String(q.uid) : undefined;
+  return listAnalyses({ before, type, uid: who, limit: 20 });
 });

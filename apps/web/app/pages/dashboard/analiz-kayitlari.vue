@@ -32,6 +32,13 @@ const next = ref<number | null>(null);
 const failed = ref(false);
 const busy = ref(false);
 const type = ref<"" | "watch" | "play" | "scene" | "guide">("");
+type Kind = "watch" | "play" | "scene" | "guide";
+type UserRow = { uid: string; name: string; photo: string | null; total: number; counts: Record<Kind, number>; lastAt: number };
+const route = useRoute();
+const users = ref<UserRow[] | null>(null);
+const capped = ref(false);
+const uid = computed(() => (typeof route.query.uye === "string" ? route.query.uye : ""));
+const who = computed(() => users.value?.find((u) => u.uid === uid.value) || null);
 const open = ref<Set<string>>(new Set());
 
 async function authed<T>(url: string): Promise<T> {
@@ -46,6 +53,7 @@ async function load(more = false) {
     const q = new URLSearchParams();
     if (more && next.value) q.set("before", String(next.value));
     if (type.value) q.set("type", type.value);
+    if (uid.value) q.set("uid", uid.value);
     const r = await authed<{ items: Row[]; next: number | null }>(`/api/admin/analyses?${q}`);
     items.value = more ? [...(items.value || []), ...r.items] : r.items;
     next.value = r.next;
@@ -55,6 +63,32 @@ async function load(more = false) {
     busy.value = false;
   }
 }
+async function loadUsers() {
+  failed.value = false;
+  try {
+    const r = await authed<{ users: UserRow[]; capped: boolean }>("/api/admin/analyses?view=users");
+    users.value = r.users;
+    capped.value = r.capped;
+  } catch {
+    failed.value = true;
+  }
+}
+function openUser(u: string) {
+  type.value = "";
+  items.value = null;
+  next.value = null;
+  void router.push({ query: { ...route.query, uye: u } });
+}
+watch(uid, (u) => {
+  items.value = null;
+  next.value = null;
+  if (u) void load();
+});
+const KINDS: Kind[] = ["watch", "scene", "play", "guide"];
+/** Ayrıntıda kayıtlar türüne göre gruplu (tek tür seçiliyse tek grup) */
+const groups = computed(() =>
+  KINDS.map((k) => ({ k, rows: (items.value || []).filter((r) => r.type === k) })).filter((g) => g.rows.length)
+);
 function setType(t: "" | "watch" | "play" | "scene" | "guide") {
   if (type.value === t) return;
   type.value = t;
@@ -67,8 +101,9 @@ watch(
   async (uid) => {
     if (!uid) return;
     await roleCaps.load();
-    if (!roleCaps.owner.value) void router.replace("/dashboard");
-    else void load();
+    if (!roleCaps.owner.value) return void router.replace("/dashboard");
+    void loadUsers();
+    if (uid.value) void load();
   },
   { immediate: true }
 );
@@ -80,6 +115,8 @@ const TYPES = computed(() => [
   { k: "play" as const, t: L("Ne oynasam", "What to play"), i: "mdi-gamepad-variant-outline" },
   { k: "guide" as const, t: L("Rehber okuma", "Guide reads"), i: "mdi-compass-outline" },
 ]);
+const typeName = (k: string) => TYPES.value.find((x) => x.k === k)?.t || k;
+const typeIcon = (k: string) => TYPES.value.find((x) => x.k === k)?.i || "mdi-movie-open-outline";
 const fmtDate = (ms: number) => new Date(ms).toLocaleString(en.value ? "en-GB" : "tr-TR", { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 const SHOW = 5;
 const shown = (r: Row) => (open.value.has(r.id) ? r.results : r.results.slice(0, SHOW));
@@ -100,49 +137,86 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
       <p class="adm-page__lead">{{ tx("panel.services.analysesDesc") }}</p>
     </header>
 
-    <div class="al__filters" role="tablist">
-      <button v-for="f in TYPES" :key="f.k" type="button" role="tab" :aria-selected="type === f.k" :class="{ on: type === f.k }" @click="setType(f.k)">
-        <v-icon :icon="f.i" size="16" />{{ f.t }}
-      </button>
-    </div>
-
-    <div v-if="!items && !failed" class="al__skel"><div v-for="n in 4" :key="n" /></div>
-    <p v-else-if="failed && !items" class="al__empty">{{ L("Kayıtlar yüklenemedi.", "Could not load logs.") }} <button type="button" @click="load()">{{ L("Tekrar dene", "Retry") }}</button></p>
-    <p v-else-if="items && !items.length" class="al__empty"><v-icon icon="mdi-text-box-search-outline" size="20" />{{ L("Henüz analiz yapılmamış.", "No analyses yet.") }}</p>
-
-    <template v-else-if="items">
-      <div class="al__list">
-        <article v-for="r in items" :key="r.id" class="al__item" :class="`al__item--${r.type}`">
-          <div class="al__who">
-            <img v-if="r.user?.photo" :src="r.user.photo" alt="" referrerpolicy="no-referrer" />
-            <span v-else class="al__ph">{{ (r.user?.name || "?").slice(0, 1).toUpperCase() }}</span>
-            <div>
-              <NuxtLink :to="`/dashboard/players/${r.uid}`" class="al__name">{{ r.user?.name || r.uid }}</NuxtLink>
-              <small>{{ fmtDate(r.at) }}</small>
+    <!-- Üyeler -->
+    <template v-if="!uid">
+      <div v-if="!users && !failed" class="al__skel al__skel--u"><div v-for="n in 6" :key="n" /></div>
+      <p v-else-if="failed && !users" class="al__empty">{{ L("Kayıtlar yüklenemedi.", "Could not load logs.") }} <button type="button" @click="loadUsers()">{{ L("Tekrar dene", "Retry") }}</button></p>
+      <p v-else-if="users && !users.length" class="al__empty"><v-icon icon="mdi-text-box-search-outline" size="20" />{{ L("Henüz analiz yapılmamış.", "No analyses yet.") }}</p>
+      <template v-else-if="users">
+        <p class="al__count">{{ L(`${users.length} üye analiz yaptı`, `${users.length} members ran analyses`) }}<template v-if="capped"> · {{ L("son 3000 kayda göre", "based on the latest 3000 entries") }}</template></p>
+        <div class="al__users">
+          <button v-for="u in users" :key="u.uid" type="button" class="al__user" @click="openUser(u.uid)">
+            <div class="al__who">
+              <img v-if="u.photo" :src="u.photo" alt="" referrerpolicy="no-referrer" />
+              <span v-else class="al__ph">{{ (u.name || "?").slice(0, 1).toUpperCase() }}</span>
+              <div>
+                <strong class="al__name">{{ u.name }}</strong>
+                <small>{{ L("Son analiz", "Last") }} · {{ fmtDate(u.lastAt) }}</small>
+              </div>
+              <span class="al__total">{{ u.total }}</span>
             </div>
-            <span class="al__type"><v-icon :icon="TYPES.find((x) => x.k === r.type)?.i || 'mdi-movie-open-outline'" size="14" />{{ r.type === "play" ? L("Ne oynasam", "Play") : r.type === "scene" ? L("Sahne", "Scene") : r.type === "guide" ? L("Rehber", "Guide") : L("Ne izlesem", "Watch") }}</span>
-          </div>
-          <h3 class="al__title">{{ r.title }}</h3>
-          <div v-if="r.detail.length" class="al__detail"><span v-for="(d, i) in r.detail" :key="i">{{ d }}</span></div>
-          <ol v-if="r.results.length" class="al__res">
-            <li v-for="(x, i) in shown(r)" :key="i">
-              <span class="al__resT">{{ x.t }}</span>
-              <em v-if="x.tag" class="al__tag">{{ x.tag }}</em>
-              <b v-if="x.m != null">{{ score(r, x.m) }}</b>
-            </li>
-          </ol>
-          <button v-if="r.results.length > SHOW" type="button" class="al__more" @click="toggle(r.id)">
-            {{ open.has(r.id) ? L("Daha az", "Less") : L(`Tümü (${r.results.length})`, `All (${r.results.length})`) }}
+            <div class="al__chips">
+              <span v-for="k in KINDS.filter((k) => u.counts[k])" :key="k" class="al__chip" :class="`al__chip--${k}`"><v-icon :icon="typeIcon(k)" size="14" />{{ typeName(k) }} <b>{{ u.counts[k] }}</b></span>
+            </div>
+            <v-icon class="al__go" icon="mdi-chevron-right" size="20" />
           </button>
-        </article>
+        </div>
+      </template>
+    </template>
+
+    <!-- Bir üyenin analizleri -->
+    <template v-else>
+      <div class="al__head">
+        <NuxtLink :to="{ query: { ...route.query, uye: undefined } }" class="al__back"><v-icon icon="mdi-chevron-left" size="18" />{{ L("Bütün üyeler", "All members") }}</NuxtLink>
+        <div v-if="who" class="al__who al__who--big">
+          <img v-if="who.photo" :src="who.photo" alt="" referrerpolicy="no-referrer" />
+          <span v-else class="al__ph">{{ (who.name || "?").slice(0, 1).toUpperCase() }}</span>
+          <div>
+            <NuxtLink :to="`/dashboard/players/${who.uid}`" class="al__name">{{ who.name }}</NuxtLink>
+            <small>{{ L(`${who.total} analiz`, `${who.total} analyses`) }} · {{ L("son", "last") }} {{ fmtDate(who.lastAt) }}</small>
+          </div>
+        </div>
       </div>
-      <div class="al__pager">
-        <button v-if="next" type="button" class="al__btn" :disabled="busy" @click="load(true)">
-          <v-progress-circular v-if="busy" indeterminate size="16" width="2" />
-          <v-icon v-else icon="mdi-chevron-down" size="18" />{{ L("Daha eskiler", "Older") }}
+
+      <div class="al__filters" role="tablist">
+        <button v-for="f in TYPES.filter((f) => !f.k || !who || who.counts[f.k])" :key="f.k" type="button" role="tab" :aria-selected="type === f.k" :class="{ on: type === f.k }" @click="setType(f.k)">
+          <v-icon :icon="f.i" size="16" />{{ f.t }}<b v-if="who">{{ f.k ? who.counts[f.k] : who.total }}</b>
         </button>
-        <p v-else-if="items.length > 20" class="al__end">{{ L("Hepsi bu kadar.", "That's all.") }}</p>
       </div>
+
+      <div v-if="!items && !failed" class="al__skel"><div v-for="n in 4" :key="n" /></div>
+      <p v-else-if="failed && !items" class="al__empty">{{ L("Kayıtlar yüklenemedi.", "Could not load logs.") }} <button type="button" @click="load()">{{ L("Tekrar dene", "Retry") }}</button></p>
+      <p v-else-if="items && !items.length" class="al__empty"><v-icon icon="mdi-text-box-search-outline" size="20" />{{ L("Bu türde analiz yok.", "No analyses of this kind.") }}</p>
+
+      <template v-else-if="items">
+        <section v-for="g in groups" :key="g.k" class="al__group">
+          <h2 class="al__gh" :class="`al__gh--${g.k}`"><v-icon :icon="typeIcon(g.k)" size="18" />{{ typeName(g.k) }}<span>{{ who && g.rows.length < who.counts[g.k] ? `${g.rows.length}/${who.counts[g.k]}` : g.rows.length }}</span></h2>
+          <div class="al__list">
+            <article v-for="r in g.rows" :key="r.id" class="al__item" :class="`al__item--${r.type}`">
+              <small class="al__when">{{ fmtDate(r.at) }}</small>
+              <h3 class="al__title">{{ r.title }}</h3>
+              <div v-if="r.detail.length" class="al__detail"><span v-for="(d, i) in r.detail" :key="i">{{ d }}</span></div>
+              <ol v-if="r.results.length" class="al__res">
+                <li v-for="(x, i) in shown(r)" :key="i">
+                  <span class="al__resT">{{ x.t }}</span>
+                  <em v-if="x.tag" class="al__tag">{{ x.tag }}</em>
+                  <b v-if="x.m != null">{{ score(r, x.m) }}</b>
+                </li>
+              </ol>
+              <button v-if="r.results.length > SHOW" type="button" class="al__more" @click="toggle(r.id)">
+                {{ open.has(r.id) ? L("Daha az", "Less") : L(`Tümü (${r.results.length})`, `All (${r.results.length})`) }}
+              </button>
+            </article>
+          </div>
+        </section>
+        <div class="al__pager">
+          <button v-if="next" type="button" class="al__btn" :disabled="busy" @click="load(true)">
+            <v-progress-circular v-if="busy" indeterminate size="16" width="2" />
+            <v-icon v-else icon="mdi-chevron-down" size="18" />{{ L("Daha eskiler", "Older") }}
+          </button>
+          <p v-else-if="items.length > 20" class="al__end">{{ L("Hepsi bu kadar.", "That's all.") }}</p>
+        </div>
+      </template>
     </template>
   </div>
 </template>
@@ -182,6 +256,32 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
 .al__tag { flex: none; font-style: normal; font-size: 0.68rem; font-weight: 800; padding: 0.05rem 0.4rem; border-radius: 999px; background: rgb(103 232 249 / 0.15); color: #0891b2; }
 .al__res b { flex: none; font-size: 0.78rem; color: #16a34a; }
 .al__more { justify-self: start; font-size: 0.8rem; font-weight: 750; color: inherit; opacity: 0.7; text-decoration: underline; }
+.al__count { margin: 0 0 0.8rem; font-size: 0.84rem; opacity: 0.65; }
+.al__users { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 0.85rem; }
+.al__user { position: relative; display: grid; gap: 0.75rem; padding: 1rem 2.4rem 1rem 1.1rem; border-radius: 1rem; text-align: left; color: inherit; background: var(--panel-card, rgb(255 255 255 / 0.03)); border: 1px solid rgb(148 163 184 / 0.16); cursor: pointer; transition: transform 0.15s, border-color 0.15s, box-shadow 0.15s; }
+.al__user:hover { transform: translateY(-2px); border-color: rgb(var(--brand-16) / 0.55); box-shadow: 0 14px 30px -18px rgb(0 0 0 / 0.6); }
+.al__user:focus-visible { outline: 2px solid rgb(var(--brand-16)); outline-offset: 2px; }
+.al__go { position: absolute; right: 0.8rem; top: 50%; transform: translateY(-50%); opacity: 0.45; }
+.al__total { flex: none; display: grid; place-items: center; min-width: 2.2rem; height: 2.2rem; padding: 0 0.5rem; border-radius: 0.7rem; font-weight: 900; font-variant-numeric: tabular-nums; background: rgb(var(--brand-16) / 0.14); color: rgb(var(--brand-105)); }
+.al__chips { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.al__chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.22rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 750; background: rgb(251 191 36 / 0.13); color: #d97706; }
+.al__chip b { font-weight: 900; }
+.al__chip--play { background: rgb(167 139 250 / 0.15); color: #8b5cf6; }
+.al__chip--scene { background: rgb(244 114 182 / 0.15); color: #db2777; }
+.al__chip--guide { background: rgb(102 192 244 / 0.15); color: #0284c7; }
+.al__head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+.al__back { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.35rem 0.8rem 0.35rem 0.5rem; border-radius: 999px; font-size: 0.84rem; font-weight: 800; color: inherit; text-decoration: none; border: 1px solid rgb(148 163 184 / 0.25); }
+.al__back:hover { border-color: rgb(var(--brand-16) / 0.6); }
+.al__who--big img, .al__who--big .al__ph { width: 44px; height: 44px; }
+.al__filters b { margin-left: 0.15rem; padding: 0 0.4rem; border-radius: 999px; font-size: 0.72rem; background: rgb(148 163 184 / 0.18); }
+.al__group { margin-bottom: 1.4rem; }
+.al__gh { display: flex; align-items: center; gap: 0.45rem; margin: 0 0 0.65rem; font-size: 0.82rem; font-weight: 850; letter-spacing: 0.06em; text-transform: uppercase; color: #d97706; }
+.al__gh span { padding: 0 0.45rem; border-radius: 999px; font-size: 0.72rem; background: rgb(148 163 184 / 0.16); color: inherit; }
+.al__gh--play { color: #8b5cf6; }
+.al__gh--scene { color: #db2777; }
+.al__gh--guide { color: #0284c7; }
+.al__when { font-size: 0.74rem; opacity: 0.6; }
+.al__skel--u div { height: 7.5rem; }
 .al__pager { display: flex; justify-content: center; margin-top: 1.2rem; }
 .al__btn { display: inline-flex; align-items: center; gap: 0.35rem; min-height: 40px; padding: 0 1.2rem; border-radius: 999px; font-weight: 800; font-size: 0.88rem; color: inherit; border: 1px solid rgb(148 163 184 / 0.28); }
 .al__btn:disabled { opacity: 0.6; }
@@ -191,6 +291,6 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
 @keyframes al-p { 50% { opacity: 0.5; } }
 @media (max-width: 600px) {
   .adm-page { padding: 1rem 0.75rem 2rem; }
-  .al__list, .al__skel { grid-template-columns: minmax(0, 1fr); }
+  .al__list, .al__skel, .al__users { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
