@@ -89,7 +89,7 @@ export function pickFinale(raw: unknown, list: AchMeta[]): Finale {
  */
 async function ask(name: string, list: AchMeta[], timeout: number) {
   const text = prompt(name, list);
-  const got = await Promise.allSettled(MODELS.slice(0, 2).map((m) => askModel(m, text, timeout, SCHEMA, "medium")));
+  const got = await Promise.allSettled(MODELS.slice(0, 2).map((m) => askModel(m, text, timeout, SCHEMA, "medium", "finale")));
   const ok = got.flatMap((g) => (g.status === "fulfilled" ? [g.value] : []));
   if (!ok.length) throw (got[0] as PromiseRejectedResult).reason;
   return { found: withRare([...new Set(ok.flatMap((raw) => pickFinale(raw, list).ids))], list), full: ok.length === got.length };

@@ -36,7 +36,7 @@ export async function translateToTurkish(items: TrItem[], timeout = 25_000): Pro
   let lastErr: unknown = null;
   for (const model of MODELS) {
     try {
-      const r = (await askModel(model, prompt, timeout, SCHEMA, "medium")) as { items?: { id?: string; tr?: string }[] };
+      const r = (await askModel(model, prompt, timeout, SCHEMA, "medium", "translate")) as { items?: { id?: string; tr?: string }[] };
       const ids = new Set(list.map((x) => x.id));
       for (const x of r.items || []) {
         const tr = String(x.tr || "").trim();

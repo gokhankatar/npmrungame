@@ -1,3 +1,4 @@
+import type { AiUsageService } from "../../../infra/ai/ai-usage.service.js";
 import "reflect-metadata";
 import assert from "node:assert/strict";
 import { after, before, beforeEach, test } from "node:test";
@@ -81,7 +82,8 @@ const service = (over: Partial<Env> = {}) =>
   new QuizGenerateService(
     { GEMINI_API_KEY: "k", GEMINI_MODEL: "", STEAM_WEB_API_KEY: "", ...over } as Env,
     prisma,
-    { client: { get: async () => turn, set: async (_: string, v: string) => (turn = v) } } as unknown as RedisService
+    { client: { get: async () => turn, set: async (_: string, v: string) => (turn = v) } } as unknown as RedisService,
+    { record: () => {} } as unknown as AiUsageService
   );
 const W3 = { appId: 292030, name: "The Witcher 3", header: "h.jpg" };
 

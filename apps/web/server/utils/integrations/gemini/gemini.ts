@@ -1,3 +1,6 @@
+import { AI_USAGE_KEEP_DAYS, AI_USAGE_LAST, aiDay, aiUsageIncrements, aiUsageKey, type AiKind, type AiUsageEvent } from "../../../../../../packages/shared/src/aiUsage";
+import { cacheHincr, cacheSet } from "../../infra/cache";
+
 /** Google Gemini: ücretsiz katman. Quiz soruları apps/api'de üretilir; burada yalnızca kısa sorular için */
 export const geminiKey = () => String(process.env.GEMINI_API_KEY || "").trim();
 
@@ -10,10 +13,43 @@ export async function askModel(
   prompt: string,
   timeout: number,
   schema: object,
-  thinking: "low" | "medium" | "high" = "high"
+  thinking: "low" | "medium" | "high" = "high",
+  kind: AiKind = "other"
+): Promise<unknown> {
+  let usage: Usage | undefined;
+  try {
+    const out = await send(model, prompt, timeout, schema, thinking, (u) => (usage = u));
+    meter({ model, kind, ok: true, ...tokens(usage) });
+    return out;
+  } catch (e) {
+    const status = (e as { statusCode?: number; name?: string }).statusCode;
+    const code = status ? String(status) : /timeout|abort/i.test(String((e as Error)?.name || e)) ? "timeout" : (e as Error)?.message?.startsWith("gemini_empty") ? "empty" : (e as Error)?.name === "SyntaxError" ? "bad_json" : "network";
+    meter({ model, kind, ok: false, code, ...tokens(usage) });
+    throw e;
+  }
+}
+
+type Usage = { total_input_tokens?: number; total_output_tokens?: number; total_thought_tokens?: number };
+const tokens = (u?: Usage) => ({ inTok: u?.total_input_tokens, outTok: u?.total_output_tokens, thinkTok: u?.total_thought_tokens });
+
+/** Kullanım sayacı (bkz. packages/shared/src/aiUsage.ts) */
+function meter(e: AiUsageEvent) {
+  const now = Date.now();
+  void cacheHincr(aiUsageKey(aiDay(now)), aiUsageIncrements(e, now), AI_USAGE_KEEP_DAYS * 86_400);
+  if (!e.ok) void cacheSet(AI_USAGE_LAST, { code: e.code || "unknown", model: e.model, kind: e.kind, atMs: now }, AI_USAGE_KEEP_DAYS * 86_400);
+}
+
+async function send(
+  model: string,
+  prompt: string,
+  timeout: number,
+  schema: object,
+  thinking: "low" | "medium" | "high",
+  onUsage: (u?: Usage) => void
 ): Promise<unknown> {
   const res = await $fetch<{
     status?: string;
+    usage?: Usage;
     steps?: { type?: string; content?: { type?: string; text?: string }[] }[];
   }>("https://generativelanguage.googleapis.com/v1beta/interactions", {
     method: "POST",
@@ -29,6 +65,7 @@ export async function askModel(
     timeout,
     retry: 0,
   });
+  onUsage(res.usage);
   const text = (res.steps || [])
     .filter((s) => s.type === "model_output")
     .flatMap((s) => s.content || [])

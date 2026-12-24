@@ -363,6 +363,20 @@ export const adminServiceItems: PanelNavItem[] = [
     ownerOnly: true,
   },
   {
+    title: "Sunucu durumu",
+    titleKey: "panel.services.server",
+    to: "/dashboard/sunucu",
+    icon: "mdi-server",
+    ownerOnly: true,
+  },
+  {
+    title: "Yapay zekâ kullanımı",
+    titleKey: "panel.services.ai",
+    to: "/dashboard/yapay-zeka",
+    icon: "mdi-robot-outline",
+    ownerOnly: true,
+  },
+  {
     title: "Mail deneme",
     titleKey: "panel.services.mailDemo",
     to: "/dashboard/mail-deneme",

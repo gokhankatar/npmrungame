@@ -4,6 +4,7 @@ import { QUIZ_MEDIA, quizKind, quizMediaById } from "@npmrungame/shared/quizMedi
 import { ENV, type Env } from "../../../config/env.js";
 import { PrismaService } from "../../../infra/prisma/prisma.service.js";
 import { RedisService } from "../../../infra/redis/redis.service.js";
+import { AiUsageService } from "../../../infra/ai/ai-usage.service.js";
 import { askGemini, GeminiError } from "../../../integrations/gemini.js";
 import type { QuizGenerateJob, QuizGenerateResult } from "./quiz-generate.queue.js";
 import { buildPrompt, QUESTION_SCHEMA } from "./quiz-prompt.js";
@@ -50,7 +51,8 @@ export class QuizGenerateService {
   constructor(
     @Inject(ENV) private readonly env: Env,
     @Inject(PrismaService) private readonly prisma: PrismaService,
-    @Inject(RedisService) private readonly redis: RedisService
+    @Inject(RedisService) private readonly redis: RedisService,
+    @Inject(AiUsageService) private readonly usage: AiUsageService
   ) {}
 
   async run(job: QuizGenerateJob): Promise<QuizGenerateResult> {
@@ -163,7 +165,7 @@ export class QuizGenerateService {
       const left = deadline - Date.now();
       if (left < MIN_LEFT_MS) throw error;
       try {
-        return await askGemini({ key: this.env.GEMINI_API_KEY, model: models[i % models.length]!, prompt, schema: QUESTION_SCHEMA, timeoutMs: left });
+        return await askGemini({ key: this.env.GEMINI_API_KEY, model: models[i % models.length]!, prompt, schema: QUESTION_SCHEMA, timeoutMs: left, meter: (e) => this.usage.record({ ...e, kind: "quiz" }) });
       } catch (e) {
         // Yoğunluk dışındaki hatalar (anahtar, kota, biçim) tekrar denemekle düzelmez
         if (!(e instanceof GeminiError) || !/^5\d\d$/.test(e.code)) throw e;

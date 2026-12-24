@@ -21,6 +21,9 @@ type RedisLike = {
     ...args: Array<string | number>
   ) => Promise<[string, string[]]>;
   on: (ev: string, fn: (err: Error) => void) => void;
+  hincrby: (key: string, field: string, by: number) => Promise<number>;
+  hgetall: (key: string) => Promise<Record<string, string>>;
+  expire: (key: string, sec: number) => Promise<number>;
 };
 
 let redisClient: RedisLike | null | undefined;
@@ -168,6 +171,28 @@ export async function cacheSetNx(key: string, ttlSec: number): Promise<boolean> 
   if (memGet(key)) return false;
   memSet(key, "1", ttlSec);
   return true;
+}
+
+/** Sayaç hash'ine ekler (Redis yoksa sessizce atlar; sayaç işi durdurmaz) */
+export async function cacheHincr(key: string, pairs: [string, number][], ttlSec: number): Promise<void> {
+  const redis = await getRedis();
+  if (!redis) return;
+  try {
+    await Promise.all(pairs.map(([f, v]) => redis.hincrby(key, f, v)));
+    await redis.expire(key, ttlSec);
+  } catch (e) {
+    console.warn("[cache] hincr failed", key, e);
+  }
+}
+
+export async function cacheHgetall(key: string): Promise<Record<string, string>> {
+  const redis = await getRedis();
+  if (!redis) return {};
+  try {
+    return (await redis.hgetall(key)) || {};
+  } catch {
+    return {};
+  }
 }
 
 export async function cacheDel(key: string): Promise<void> {

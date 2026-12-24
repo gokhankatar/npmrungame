@@ -3,6 +3,8 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { Inject, Injectable, Logger } from "@nestjs/common";
 import { GUIDE_READER_XP, guideKind, guideSettled, type GuideSection, type GuideVideoRun } from "@npmrungame/shared/guide";
 import { ENV, type Env } from "../../../config/env.js";
+import type { AiKind } from "@npmrungame/shared/aiUsage";
+import { AiUsageService } from "../../../infra/ai/ai-usage.service.js";
 import { askGemini, GeminiError, type GeminiVideo } from "../../../integrations/gemini.js";
 import { steamAchievements } from "../../../integrations/steam.js";
 import { DocsService } from "../../docs/docs.service.js";
@@ -39,7 +41,8 @@ export class GuideGenerateService {
     @Inject(ENV) private readonly env: Env,
     @Inject(GuidesStore) private readonly store: GuidesStore,
     @Inject(GuideProducer) private readonly producer: GuideProducer,
-    @Inject(DocsService) private readonly docs: DocsService
+    @Inject(DocsService) private readonly docs: DocsService,
+    @Inject(AiUsageService) private readonly usage: AiUsageService
   ) {}
 
   async plan(appId: number) {
@@ -219,12 +222,13 @@ export class GuideGenerateService {
   private async ask(prompt: string, schema: object, media?: GeminiVideo[], budgetMs = BUDGET_MS): Promise<unknown> {
     const deadline = Date.now() + budgetMs;
     const models = [...new Set([this.env.GEMINI_MODEL, ...MODELS].filter(Boolean))].slice(0, 2);
+    const kind: AiKind = media?.length ? "video" : "guide";
     let error = new GeminiError("no_time");
     for (let i = 0; ; i++) {
       const left = deadline - Date.now();
       if (left < MIN_LEFT_MS) throw error;
       try {
-        return await askGemini({ key: this.env.GEMINI_API_KEY, model: models[i % models.length]!, prompt, schema, timeoutMs: left, media });
+        return await askGemini({ key: this.env.GEMINI_API_KEY, model: models[i % models.length]!, prompt, schema, timeoutMs: left, media, meter: (e) => this.usage.record({ ...e, kind }) });
       } catch (e) {
         if (!(e instanceof GeminiError) || !/^5\d\d$|^timeout$/.test(e.code)) throw e;
         error = e;

@@ -9,6 +9,7 @@ import { ConfigModule } from "./config/config.module.js";
 import { ENV, type Env } from "./config/env.js";
 import { InfraModule } from "./infra/infra.module.js";
 import { QueueModule } from "./infra/queue/queue.module.js";
+import { AiUsageModule } from "./modules/ai-usage/ai-usage.module.js";
 import { AuthApiModule } from "./modules/auth/auth-api.module.js";
 import { ChatModule } from "./modules/chat/chat.module.js";
 import { DocsModule } from "./modules/docs/docs.module.js";
@@ -35,6 +36,7 @@ import { UsersModule } from "./modules/users/users.module.js";
       }),
     }),
     HealthModule,
+    AiUsageModule,
     AuthApiModule,
     UsersModule,
     QuizModule,

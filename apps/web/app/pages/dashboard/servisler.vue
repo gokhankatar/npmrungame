@@ -88,6 +88,8 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
   },
   "/dashboard/oyun-rehberleri": { desc: tx("panel.services.guidesDesc"), tone: "#66c0f4", stat: null },
   "/dashboard/traffic": { desc: tx("panel.services.trafficDesc"), tone: "#34d399", stat: null },
+  "/dashboard/sunucu": { desc: tx("panel.services.serverDesc"), tone: "#69f0ae", stat: null },
+  "/dashboard/yapay-zeka": { desc: tx("panel.services.aiDesc"), tone: "#a78bfa", stat: null },
   "/dashboard/roller": { desc: tx("panel.services.rolesDesc"), tone: "#f87171", stat: null },
   "/dashboard/masaustu-kullanicilari": {
     desc: tx("panel.services.desktopDesc"),
@@ -165,7 +167,7 @@ const cards = computed<Card[]>(() => {
 const GROUPS: { key: string; icon: string; to: string[] }[] = [
   { key: "panel.services.groupMembers", icon: "mdi-account-group-outline", to: ["/dashboard/suggestions", "/dashboard/support", "/dashboard/roller", "/dashboard/hesap-silme", "/dashboard/masaustu-kullanicilari"] },
   { key: "panel.services.groupContent", icon: "mdi-layers-outline", to: ["/dashboard/quiz-sorulari", "/dashboard/oyun-rehberleri", "/dashboard/katalog", "/dashboard/sonu-olmayan-oyunlar", "/dashboard/roadmap", "/dashboard/announcements"] },
-  { key: "panel.services.groupInsight", icon: "mdi-chart-box-outline", to: ["/dashboard/traffic", "/dashboard/analiz-kayitlari"] },
+  { key: "panel.services.groupInsight", icon: "mdi-chart-box-outline", to: ["/dashboard/traffic", "/dashboard/analiz-kayitlari", "/dashboard/sunucu", "/dashboard/yapay-zeka"] },
   { key: "panel.services.groupGrowth", icon: "mdi-bullhorn-outline", to: ["/dashboard/kampanya-yonetimi", "/dashboard/mail-deneme"] },
 ];
 

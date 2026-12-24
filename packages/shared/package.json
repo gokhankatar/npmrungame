@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./aiUsage": {
+      "types": "./dist/aiUsage.d.ts",
+      "default": "./dist/aiUsage.js"
+    },
     "./guide": {
       "types": "./dist/guide.d.ts",
       "default": "./dist/guide.js"

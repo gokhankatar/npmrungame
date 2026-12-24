@@ -124,7 +124,7 @@ export async function aiScene(text: string, kind: WatchKind | "any", cands: Scen
   const prompt = scenePrompt(text, kind, cands);
   for (const { model, thinking, timeout } of SCENE_MODELS) {
     try {
-      const raw = await askModel(model, prompt, timeout, SCHEMA, thinking);
+      const raw = await askModel(model, prompt, timeout, SCHEMA, thinking, "scene");
       const picks = pickScene(raw, cands, cat, kind);
       await cacheSet(key, picks, CACHE_TTL).catch(() => {});
       return picks;
