@@ -8,7 +8,7 @@ import type { Env } from "../../config/env.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { RedisService } from "../../infra/redis/redis.service.js";
 import type { LiveEvent, LiveService } from "../live/live.service.js";
-import { AuthService, desktopVersion, type SignedIn } from "./auth.service.js";
+import { AuthService, desktopVersion, type LoginChallenge, type SignedIn } from "./auth.service.js";
 import { LegacyFirebaseService } from "./legacy-firebase.js";
 
 const url = process.env.TEST_DATABASE_URL ?? "";
@@ -41,7 +41,7 @@ const redis = {
 };
 
 const PROJECT = "demo-npmrun";
-const dev = { ip: "1.2.3.4", userAgent: "Test" };
+const dev = { ip: "1.2.3.4", userAgent: "Test", deviceId: "d".repeat(43) };
 const EMAIL = "ali@example.com", PASS = "Deneme1!sifre", PASS2 = "Baska2!sifre";
 let prisma: PrismaService, auth: AuthService, firebaseKey: CryptoKey;
 let sent: LiveEvent[] = [];
@@ -68,6 +68,54 @@ const join = async (email = EMAIL, password = PASS): Promise<SignedIn> => {
   const { ticket } = await auth.checkRegisterCode(email, code);
   return auth.register({ email, password, ticket, ...dev });
 };
+
+/** Tanınan cihazdan giriş: kod istenmeden oturum açılır */
+const signIn = async (device: typeof dev = dev): Promise<SignedIn> => {
+  const r = await auth.login({ email: EMAIL, password: PASS, ...device });
+  assert.ok("grant" in r, "kod istenmemeliydi");
+  return r;
+};
+const challenged = async (device: Partial<typeof dev>): Promise<LoginChallenge["verify"]> => {
+  const r = await auth.login({ email: EMAIL, password: PASS, ip: dev.ip, userAgent: dev.userAgent, ...device });
+  assert.ok("verify" in r, "kod istenmeliydi");
+  return r.verify;
+};
+
+dbTest("yeni cihaz: kod ister, kod yalnızca o cihazda geçer; doğrulanan cihaz bir daha sorulmaz", async () => {
+  await join();
+  await signIn();
+  const other = { ...dev, deviceId: "o".repeat(43) };
+  const v = await challenged(other);
+  assert.match(v.code, /^\d{6}$/);
+  assert.equal(v.email, EMAIL);
+  const wrong = v.code === "111111" ? "222222" : "111111";
+  await assert.rejects(auth.verifyLogin({ ticket: v.ticket, code: wrong, ...other }), fails(400, "bad_code"));
+  await assert.rejects(auth.verifyLogin({ ticket: v.ticket, code: v.code, ...dev }), fails(400, "bad_code"));
+  await assert.rejects(auth.resendLogin(v.ticket, other), fails(429, "wait"));
+  const { grant } = await auth.verifyLogin({ ticket: v.ticket, code: v.code, ...other });
+  assert.equal(grant.user.email, EMAIL);
+  await assert.rejects(auth.verifyLogin({ ticket: v.ticket, code: v.code, ...other }), fails(400, "code_expired"));
+  await signIn(other);
+  // Çerezsiz istek her zaman kod ister
+  await challenged({ deviceId: undefined });
+});
+
+dbTest("yeni ülke: tanınan cihaz da olsa kod ister; şifre sıfırlanınca cihazlar unutulur", async () => {
+  await join();
+  const abroad = { ...dev, ip: "8.8.8.8" };
+  const v = await challenged(abroad);
+  await assert.rejects(auth.resendLogin(v.ticket, abroad), fails(429, "wait"));
+  store.delete([...store.keys()].find((k) => k.startsWith("auth:login-wait:"))!);
+  const again = await auth.resendLogin(v.ticket, abroad);
+  await assert.rejects(auth.verifyLogin({ ticket: v.ticket, code: v.code === again.code ? "000000" : v.code, ...abroad }), fails(400, "bad_code"));
+  await auth.verifyLogin({ ticket: v.ticket, code: again.code, ...abroad });
+  await signIn(abroad);
+  await signIn();
+  const { token } = (await auth.forgot(EMAIL, dev))!;
+  await auth.reset(token, PASS, dev);
+  await signIn();
+  await challenged({ deviceId: "o".repeat(43) });
+});
 
 dbTest("kayıt: kod → bilet → hesap; kod ve bilet tek kullanımlık", async () => {
   const { code } = await auth.registerCode(EMAIL, dev);
@@ -103,12 +151,12 @@ dbTest("giriş: yanlış şifre ve olmayan hesap aynı cevabı alır; 10 yanlı�
   for (let i = 0; i < 10; i++) await assert.rejects(auth.login({ email: EMAIL, password: "yanlis", ...dev }), fails(401, "bad_credentials"));
   await assert.rejects(auth.login({ email: EMAIL, password: PASS, ...dev }), fails(429));
   store.clear();
-  assert.equal((await auth.login({ email: EMAIL, password: PASS, ...dev })).grant.user.email, EMAIL);
+  assert.equal((await signIn()).grant.user.email, EMAIL);
 });
 
 dbTest("oturum: çıkışta jeton da çerez de hemen düşer", async () => {
   const a = await join();
-  const b = await auth.login({ email: EMAIL, password: PASS, ...dev });
+  const b = await signIn();
   const uid = a.grant.user.uid;
   assert.equal((await auth.refresh(a.token, dev)).sid, a.grant.sid);
   assert.deepEqual((await auth.devices(uid, b.grant.sid)).map((d) => d.current).sort(), [false, true]);
@@ -127,7 +175,7 @@ dbTest("oturum: çıkışta jeton da çerez de hemen düşer", async () => {
 
 dbTest("şifre değişince öteki cihazlar, sıfırlanınca hepsi çıkar; bağlantı tek kullanımlık", async () => {
   const a = await join();
-  const b = await auth.login({ email: EMAIL, password: PASS, ...dev });
+  const b = await signIn();
   const uid = a.grant.user.uid;
   await assert.rejects(auth.changePassword(uid, { sid: a.grant.sid, current: "yanlis", next: PASS2 }), fails(400, "bad_credentials"));
   await auth.changePassword(uid, { sid: a.grant.sid, current: PASS, next: PASS2 });

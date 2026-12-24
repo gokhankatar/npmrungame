@@ -20,6 +20,7 @@
     "@npmrungame/db": "0.1.0",
     "@npmrungame/shared": "0.1.0",
     "bullmq": "^6.9.0",
+    "geoip-country": "^5.0.202612190236",
     "helmet": "^9.0.0",
     "ioredis": "^5.11.1",
     "jose": "^6.3.1",

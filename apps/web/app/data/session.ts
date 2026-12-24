@@ -14,6 +14,9 @@ export const adminInfo = (u: AuthUser): Admin_User => {
 };
 type Listener = (user: AuthUser | null) => unknown;
 
+/** Şifre doğru ama cihaz tanınmadı: kod `email` adresine gitti, giriş `ticket` ile biter */
+export type LoginVerify = { ticket: string; email: string };
+
 export class AuthError extends Error {
   constructor(readonly code: string) {
     super(code);
@@ -125,7 +128,20 @@ export class AuthClient {
     this.tabs?.postMessage("changed");
     return this.currentUser!;
   }
-  login = (email: string, password: string) => this.enter("login", { email, password });
+  /** Tanınmayan cihaz ya da yeni ülke: oturum açılmaz, kod adımı döner (verifyLogin ile biter) */
+  async login(email: string, password: string): Promise<AuthUser | LoginVerify> {
+    let r: SessionGrant | { verify: LoginVerify };
+    try {
+      r = await this.post<SessionGrant | { verify: LoginVerify }>("login", { email, password });
+    } catch (e) {
+      throw new AuthError(codeOf(e));
+    }
+    if ("verify" in r) return r.verify;
+    this.apply(r);
+    this.tabs?.postMessage("changed");
+    return this.currentUser!;
+  }
+  verifyLogin = (ticket: string, code: string) => this.enter("login/verify", { ticket, code });
   register = (b: { email: string; password: string; ticket: string; username: string }) => this.enter("register", b);
   finishDesktop = (code: string, verifier: string) => this.enter("desktop/finish", { code, verifier });
 

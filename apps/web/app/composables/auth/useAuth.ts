@@ -1,4 +1,4 @@
-import { AuthError } from "~/data/session";
+import { AuthError, type LoginVerify } from "~/data/session";
 import { loginThroughBrowser } from "~/utils/desktop/browserLogin";
 import { desktopApp } from "~/utils/desktop/desktopApp";
 import { isStrongPassword } from "~/utils/auth/passwordPolicy";
@@ -95,8 +95,20 @@ export function useAuth() {
     return $auth.ask<{ taken: boolean }>("email-check", { email: normalized }).then((r) => r.taken, () => false);
   }
 
+  /** Kod istenirse oturum açılmaz, kod adımının bilgisi döner; giriş yapıldıysa null */
   const login = (email: string, password: string) =>
-    run(async () => entered(await $auth.login(normalizeEmail(email), password)), { fallback: tt("Giriş başarısız") });
+    run(
+      async (): Promise<LoginVerify | null> => {
+        const r = await $auth.login(normalizeEmail(email), password);
+        if ("ticket" in r) return r;
+        await entered(r);
+        return null;
+      },
+      { fallback: tt("Giriş başarısız") }
+    );
+  const verifyLogin = (ticket: string, code: string) =>
+    run(async () => entered(await $auth.verifyLogin(ticket, code.trim())), { fallback: tt("Giriş başarısız") });
+  const resendLoginCode = (ticket: string) => run(() => $auth.ask<LoginVerify>("login/resend", { ticket }), { fallback: tt("Kod gönderilemedi.") });
 
   const sendRegisterCode = (email: string) =>
     run(() => $auth.ask("register/code", { email: normalizeEmail(email) }), { fallback: tt("Kod gönderilemedi.") });
@@ -164,6 +176,8 @@ export function useAuth() {
     pendingGoogle,
     error,
     login,
+    verifyLogin,
+    resendLoginCode,
     sendRegisterCode,
     register,
     loginWithGoogle,

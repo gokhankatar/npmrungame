@@ -21,6 +21,17 @@ export class AuthController {
     return this.auth.login(b);
   }
 
+  /** Tanınmayan cihazdan girişte e-postaya giden kod */
+  @Post("login/verify") @HttpCode(200)
+  loginVerify(@Body(new ZodPipe(dto.loginVerifyBody)) b: B<typeof dto.loginVerifyBody>) {
+    return this.auth.verifyLogin(b);
+  }
+
+  @Post("login/resend") @HttpCode(200)
+  loginResend(@Body(new ZodPipe(dto.loginResendBody)) { ticket, ...device }: B<typeof dto.loginResendBody>) {
+    return this.auth.resendLogin(ticket, device);
+  }
+
   @Post("google") @HttpCode(200)
   google(@Body(new ZodPipe(dto.googleBody)) b: B<typeof dto.googleBody>) {
     return this.auth.google(b);
@@ -57,8 +68,8 @@ export class AuthController {
   }
 
   @Post("reset") @HttpCode(204)
-  reset(@Body(new ZodPipe(dto.resetBody)) { token, password }: B<typeof dto.resetBody>) {
-    return this.auth.reset(token, password);
+  reset(@Body(new ZodPipe(dto.resetBody)) { token, password, ...device }: B<typeof dto.resetBody>) {
+    return this.auth.reset(token, password, device);
   }
 
   @Post("refresh") @HttpCode(200)

@@ -2,7 +2,7 @@
  * Oturum (sitenin sunucu tarafı). Asıl iş apps/api'de; burada çerez yönetilir ve gelen jeton sorulur.
  * Uzun ömürlü anahtar yalnızca HttpOnly çerezdedir (sayfadaki kod okuyamaz); sayfa 10 dakikalık jetonla çalışır.
  */
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import type { H3Event } from "h3";
 import type { SessionGrant } from "../../../../../../packages/shared/src/session";
 import { apiFetch } from "../../integrations/api/apiClient";
@@ -12,6 +12,9 @@ const COOKIE = "nrg_session";
 /** Sayfanın okuyabildiği işaret: oturum yoksa açılışta boşuna sorulmaz (içinde bilgi yok) */
 const HINT = "nrg_in";
 const MAX_AGE = 60 * 24 * 60 * 60;
+/** Tarayıcının kalıcı cihaz numarası: tanınan cihazdan girişte kod istenmez (içinde bilgi yok, yalnızca rastgele) */
+const DEVICE = "nrg_dev";
+const DEVICE_AGE = 400 * 24 * 60 * 60;
 
 export type Account = { uid: string; email: string | null };
 export type SignedIn = { token: string; grant: SessionGrant };
@@ -25,6 +28,14 @@ export const deviceOf = (event: H3Event) => ({
   ip: getRequestIP(event, { xForwardedFor: true }) || "",
   userAgent: String(getHeader(event, "user-agent") || "").slice(0, 400),
 });
+
+/** Api'ye giden cihaz bilgisi + cihaz numarası (yoksa bu yanıtla tarayıcıya verilir) */
+export function authDevice(event: H3Event) {
+  let deviceId = getCookie(event, DEVICE) || "";
+  if (!/^[A-Za-z0-9_-]{43}$/.test(deviceId)) deviceId = randomBytes(32).toString("base64url");
+  setCookie(event, DEVICE, deviceId, { sameSite: "lax", secure: !isLocal(hostOf(event)), maxAge: DEVICE_AGE, httpOnly: true, path: "/api/auth" });
+  return { ...deviceOf(event), deviceId };
+}
 
 /** Başka sitenin sayfası bizim adımıza giriş/çıkış yaptıramasın */
 export function assertSameSite(event: H3Event) {

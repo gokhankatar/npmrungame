@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, UnauthorizedException } from "@nestjs/common";
 import { hashPassword, verifyPassword, type User } from "@npmrungame/db";
+import geoip from "geoip-country";
 import type { DesktopUserRow, DeviceRow, SessionGrant, SessionUser } from "@npmrungame/shared/session";
 import { AccessTokenService, type AuthUser } from "../../common/auth/access-token.service.js";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
@@ -15,6 +16,8 @@ const SEEN_EVERY_MS = 5 * 60_000;
 const MAX_SESSIONS = 30;
 const CODE_TTL = 10 * 60, TICKET_TTL = 15 * 60, RESET_TTL = 60 * 60, HANDOFF_TTL = 2 * 60;
 const CODE_TRIES = 6, CODE_WAIT = 45;
+/** Tanınmayan cihaz kodu: 10 dakika, 6 deneme; en fazla bu kadar cihaz hatırlanır */
+const LOGIN_TTL = 10 * 60, MAX_TRUSTED = 40;
 
 const sha = (s: string) => createHash("sha256").update(s).digest();
 const secret = () => randomBytes(32).toString("base64url");
@@ -25,6 +28,17 @@ const tooMany = () => new HttpException("too_many", 429);
 
 /** Giriş yapıldı: token çereze konur (yalnızca site sunucusu görür), grant tarayıcıya gider */
 export type SignedIn = { token: string; grant: SessionGrant };
+/** Şifre doğru ama cihaz ya da ülke tanınmıyor: site kodu postayla yollar, giriş kodla biter */
+export type LoginChallenge = { verify: { ticket: string; code: string; email: string; ip: string; country: string; userAgent: string } };
+
+/** IP'nin ülkesi (yerel veritabanından; IP dışarı gönderilmez). Bilinmiyorsa boş */
+export function countryOf(ip: string): string {
+  try {
+    return geoip.lookup(ip.replace(/^::ffff:/, ""))?.country ?? "";
+  } catch {
+    return "";
+  }
+}
 
 /** Uygulamanın sürümü tarayıcı kimliğinde: eski adı "npmrungame/1.0.0", şimdiki "npmrungame-desktop/1.0.2" */
 export const desktopVersion = (ua: string) => ua.match(/npmrungame(?:-desktop|-connector)?\/(\d+\.\d+\.\d+)/)?.[1] ?? null;
@@ -44,7 +58,7 @@ export class AuthService {
 
   // ---------------------------------------------------------------- giriş yolları
 
-  async login({ email, password, ...device }: { email: string; password: string } & Device): Promise<SignedIn> {
+  async login({ email, password, ...device }: { email: string; password: string } & Device): Promise<SignedIn | LoginChallenge> {
     await this.limit(`ip:${device.ip}`, 60, 15 * 60);
     const account = `login:${email}`;
     if (Number(await this.redis.client.get(key("rl", account))) >= 10) throw tooMany();
@@ -60,7 +74,42 @@ export class AuthService {
       await this.prisma.user.updateMany({ where: { id: user.id, passwordHash: user.passwordHash }, data: { passwordHash } });
     }
     await this.redis.client.del(key("rl", account));
+    return (await this.trusted(user.id, device)) ? this.open(user, device) : this.challenge(user, device);
+  }
+
+  /** Tanınmayan cihaz: kodu doğrular, cihazı hatırlar, oturumu açar. Kod yalnızca isteyen tarayıcıda geçer */
+  async verifyLogin({ ticket, code, ...device }: { ticket: string; code: string } & Device): Promise<SignedIn> {
+    const k = key("login", ticket), tries = key("login-tries", ticket);
+    const raw = await this.redis.client.get(k);
+    if (!raw) throw new BadRequestException("code_expired");
+    const n = await this.redis.client.incr(tries);
+    await this.redis.client.expire(tries, LOGIN_TTL);
+    if (n > CODE_TRIES) {
+      await this.redis.client.del(k);
+      throw tooMany();
+    }
+    const c = JSON.parse(raw) as { uid: string; code: string; dev: string };
+    const dev = device.deviceId ? sha(device.deviceId).toString("hex") : "";
+    if (c.dev !== dev || !timingSafeEqual(Buffer.from(c.code, "hex"), sha(`${ticket}:${code}`))) throw new BadRequestException("bad_code");
+    if (!(await this.redis.client.del(k))) throw new BadRequestException("code_expired");
+    const user = await this.prisma.user.findUnique({ where: { id: c.uid } });
+    if (!user) throw new BadRequestException("code_expired");
     return this.open(user, device);
+  }
+
+  /** Aynı bilet için yeni kod (45 sn arayla, en fazla 5 kez) */
+  async resendLogin(ticket: string, device: Device): Promise<LoginChallenge["verify"]> {
+    const k = key("login", ticket);
+    const raw = await this.redis.client.get(k);
+    if (!raw) throw new BadRequestException("code_expired");
+    if (!(await this.redis.client.set(key("login-wait", ticket), "1", "EX", CODE_WAIT, "NX"))) throw new HttpException("wait", 429);
+    await this.limit(`login-resend:${ticket}`, 5, LOGIN_TTL);
+    const c = JSON.parse(raw) as { uid: string; code: string; dev: string };
+    const user = await this.prisma.user.findUnique({ where: { id: c.uid } });
+    if (!user?.email) throw new BadRequestException("code_expired");
+    const code = String(randomInt(100_000, 1_000_000));
+    await this.redis.client.multi().set(k, JSON.stringify({ ...c, code: sha(`${ticket}:${code}`).toString("hex") }), "EX", LOGIN_TTL).del(key("login-tries", ticket)).exec();
+    return { ticket, code, email: user.email, ip: device.ip, country: countryOf(device.ip), userAgent: device.userAgent };
   }
 
   /** Google'ın doğruladığı hesap (site, Google'dan kendisi alır) */
@@ -148,8 +197,8 @@ export class AuthService {
     return { email: user.email };
   }
 
-  /** Yeni şifre; bütün cihazlardaki oturumlar kapanır */
-  async reset(token: string, password: string): Promise<void> {
+  /** Yeni şifre; bütün cihazlardaki oturumlar kapanır ve tanınan cihazlar unutulur (sıfırlayan cihaz hariç) */
+  async reset(token: string, password: string, device?: Device): Promise<void> {
     const id = await this.redis.client.getdel(key("reset", token));
     if (!id) throw new BadRequestException("bad_code");
     const passwordHash = await hashPassword(password);
@@ -157,6 +206,9 @@ export class AuthService {
     const { count } = await this.prisma.user.updateMany({ where: { id }, data: { passwordHash, emailVerified: true } });
     if (!count) throw new BadRequestException("bad_code");
     await this.signOutAll(id);
+    await this.prisma.trustedDevice.deleteMany({ where: { userId: id } });
+    // Bağlantıyı açan cihaz e-postayı kanıtladı: girişte yeniden kod istenmez
+    if (device?.deviceId) await this.trust(id, device);
   }
 
   /** Öteki cihazlardaki oturumlar kapanır, bu cihaz açık kalır */
@@ -180,6 +232,8 @@ export class AuthService {
       const now = new Date();
       await this.prisma.session.updateMany({ where: { id: s.id }, data: { lastSeenAt: now, expiresAt: expiry(), ...(device.userAgent ? { userAgent: device.userAgent } : {}) } });
       await this.prisma.user.updateMany({ where: { id: s.userId }, data: { lastSeenAt: now } });
+      // Oturumu açık cihaz tanınır (bu özellik gelmeden önce giriş yapmış cihazlar da böylece kod istemez)
+      if (device.deviceId) await this.trust(s.userId, device);
     }
     return this.grant(s.user, s.id);
   }
@@ -267,8 +321,53 @@ export class AuthService {
     }
   }
 
-  private async open(user: User, { userAgent }: Device, client = "web"): Promise<SignedIn> {
+  /**
+   * Cihaz tanınıyor mu: cihaz çerezi bu üyede kayıtlı olmalı; IP'nin ülkesi biliniyorsa üyenin daha önce
+   * girdiği ülkelerden biri olmalı. Çerezsiz istek (ör. betik) her zaman kod ister.
+   */
+  private async trusted(uid: string, { deviceId, ip }: Device): Promise<boolean> {
+    if (!deviceId) return false;
+    const rows = await this.prisma.trustedDevice.findMany({ where: { userId: uid }, select: { deviceHash: true, country: true } });
+    const hash = sha(deviceId);
+    if (!rows.some((r) => Buffer.from(r.deviceHash).equals(hash))) return false;
+    const country = countryOf(ip);
+    return !country || rows.some((r) => r.country === country);
+  }
+
+  private async challenge(user: User, device: Device): Promise<LoginChallenge> {
+    if (!user.email) throw new UnauthorizedException("bad_credentials");
     await this.assertNotBanned(user.id, user.email);
+    await this.limit(`login-challenge:${user.id}`, 10, 60 * 60);
+    const ticket = secret(), code = String(randomInt(100_000, 1_000_000));
+    const dev = device.deviceId ? sha(device.deviceId).toString("hex") : "";
+    await this.redis.client
+      .multi()
+      .set(key("login", ticket), JSON.stringify({ uid: user.id, code: sha(`${ticket}:${code}`).toString("hex"), dev }), "EX", LOGIN_TTL)
+      .set(key("login-wait", ticket), "1", "EX", CODE_WAIT)
+      .exec();
+    return { verify: { ticket, code, email: user.email, ip: device.ip, country: countryOf(device.ip), userAgent: device.userAgent } };
+  }
+
+  /** Cihazı ve girdiği ülkeyi hatırla; en eski kayıtlar MAX_TRUSTED'ı aşınca silinir */
+  private async trust(uid: string, { deviceId, ip }: Device): Promise<void> {
+    if (!deviceId) return;
+    const deviceHash = Uint8Array.from(sha(deviceId));
+    const country = countryOf(ip);
+    const now = new Date();
+    await this.prisma.trustedDevice.upsert({
+      where: { userId_deviceHash_country: { userId: uid, deviceHash, country } },
+      create: { userId: uid, deviceHash, country },
+      update: { lastSeenAt: now },
+    });
+    const extra = await this.prisma.trustedDevice.findMany({ where: { userId: uid }, orderBy: { lastSeenAt: "desc" }, skip: MAX_TRUSTED, select: { deviceHash: true, country: true } });
+    for (const e of extra) await this.prisma.trustedDevice.deleteMany({ where: { userId: uid, deviceHash: e.deviceHash, country: e.country } });
+  }
+
+  private async open(user: User, device: Device, client = "web"): Promise<SignedIn> {
+    const { userAgent } = device;
+    await this.assertNotBanned(user.id, user.email);
+    // Buraya gelen her giriş (kod, Google, kayıt, uygulama) cihazı doğrulamış sayılır
+    await this.trust(user.id, device);
     const token = secret(), id = randomBytes(12).toString("base64url"), now = new Date();
     await this.prisma.session.deleteMany({ where: { userId: user.id, expiresAt: { lte: now } } });
     await this.prisma.session.create({ data: { id, userId: user.id, tokenHash: bytes(token), userAgent, client, expiresAt: expiry() } });

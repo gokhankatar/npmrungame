@@ -1,21 +1,30 @@
 import type { H3Event } from "h3";
 import type { DeviceRow, SessionGrant } from "../../../../../packages/shared/src/session";
 import { apiFetch } from "../../utils/integrations/api/apiClient";
-import { sendPasswordChanged, sendRegisterCode, sendResetLink } from "../../utils/modules/auth/authMail";
+import { sendLoginCode, sendPasswordChanged, sendRegisterCode, sendResetLink } from "../../utils/modules/auth/authMail";
 import { getUser } from "../../utils/modules/users/privateFields";
 import {
-  assertSameSite, clearSession, deviceOf, finishSignIn, requireUser, sessionToken, siteOrigin, writeSession, type SignedIn,
+  assertSameSite, authDevice, clearSession, deviceOf, finishSignIn, requireUser, sessionToken, siteOrigin, writeSession, type SignedIn,
 } from "../../utils/modules/auth/session";
 import { rateLimit } from "../../utils/modules/connector/companionHttp";
 
 type Body = Record<string, unknown>;
 type Route = (event: H3Event, body: Body) => Promise<unknown>;
 
-/** Alanları api denetler; tarayıcının yolladığı adres ve cihaz bilgisi gerçeğiyle ezilir */
-const post = <T>(event: H3Event, path: string, body: Body = {}) => apiFetch<T>(`/internal/auth/${path}`, { method: "POST", body: { ...body, ...deviceOf(event) } });
+/** Alanları api denetler; tarayıcının yolladığı adres, cihaz bilgisi ve cihaz numarası gerçeğiyle ezilir */
+const post = <T>(event: H3Event, path: string, body: Body = {}) => apiFetch<T>(`/internal/auth/${path}`, { method: "POST", body: { ...body, ...authDevice(event) } });
 const signIn = (path: string): Route => async (event, body) => finishSignIn(event, await post<SignedIn>(event, path, body));
 const mine = async (event: H3Event) => `/internal/auth/${encodeURIComponent(await requireUser(event))}`;
 const mailFailed = (e: any) => console.error("[auth] password mail failed:", String(e?.message || e).slice(0, 160));
+
+type Challenge = { ticket: string; code: string; email: string; ip: string; country: string; userAgent: string };
+/** a***@gmail.com: kodun hangi adrese gittiği görünsün, adresin tamamı değil */
+const maskEmail = (email: string) => email.replace(/^(.)(.*)(@.*)$/, (_m, a: string, b: string, c: string) => `${a}${b.length ? "•".repeat(Math.min(b.length, 6)) : ""}${c}`);
+/** Kodu postayla yolla; tarayıcıya yalnızca bilet ve gizlenmiş adres gider */
+async function mailLoginCode(event: H3Event, v: Challenge) {
+  await sendLoginCode(v.email, { code: v.code, ip: v.ip, country: v.country, userAgent: v.userAgent, site: siteOrigin(event) });
+  return { verify: { ticket: v.ticket, email: maskEmail(v.email) } };
+}
 
 /** Bu tarayıcının oturum numarası (jetonun içinde); imzayı requireUser doğruladı */
 function sidOf(event: H3Event): string {
@@ -38,7 +47,13 @@ const ROUTES: Record<string, Route> = {
       return null;
     }
   },
-  "POST login": signIn("login"),
+  /** Şifre doğru ama cihaz/ülke tanınmıyorsa giriş açılmaz: kod postayla gider, tarayıcı kod adımına geçer */
+  "POST login": async (event, body) => {
+    const r = await post<SignedIn | { verify: Challenge }>(event, "login", body);
+    return "verify" in r ? mailLoginCode(event, r.verify) : finishSignIn(event, r);
+  },
+  "POST login/verify": signIn("login/verify"),
+  "POST login/resend": async (event, { ticket }) => (await mailLoginCode(event, await post<Challenge>(event, "login/resend", { ticket }))).verify,
   "POST legacy": signIn("legacy"),
   "POST desktop/finish": signIn("handoff/finish"),
   "POST logout": async (event) => {

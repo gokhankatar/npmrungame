@@ -2,6 +2,8 @@
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { googleErrorMessage } from "~/composables/auth/useAuth";
 import { authNext, withAuthNext } from "~/utils/auth/authNext";
+import type { LoginVerify } from "~/data/session";
+import AuthOtpInput from "~/components/auth/AuthOtpInput.vue";
 
 definePageMeta({
   layout: "auth",
@@ -16,17 +18,74 @@ const route = useRoute();
 const email = ref("");
 const password = ref("");
 const showPassword = ref(false);
-const { login, loginWithGoogle, pending, pendingGoogle, error } =
+const { login, verifyLogin, resendLoginCode, loginWithGoogle, pending, pendingGoogle, error } =
   useAuth();
 error.value = googleErrorMessage(route.query.google);
 
+/** Tanınmayan cihaz / yeni konum: şifre doğru, giriş emaildeki kodla biter */
+const verify = ref<LoginVerify | null>(null);
+const code = ref("");
+const resent = ref(false);
+const resendIn = ref(0);
+let timer: ReturnType<typeof setInterval> | null = null;
+function countdown(sec = 45) {
+  resendIn.value = sec;
+  if (timer) clearInterval(timer);
+  timer = setInterval(() => {
+    resendIn.value = Math.max(0, resendIn.value - 1);
+    if (!resendIn.value && timer) {
+      clearInterval(timer);
+      timer = null;
+    }
+  }, 1000);
+}
+onBeforeUnmount(() => timer && clearInterval(timer));
+
 async function onSubmit() {
+  if (verify.value) return onVerify();
   try {
-    await login(email.value, password.value);
+    const v = await login(email.value, password.value);
+    if (v) {
+      verify.value = v;
+      code.value = "";
+      resent.value = false;
+      countdown();
+      return;
+    }
     await navigateTo(authNext(route.query.next));
   } catch {
     /* error already set */
   }
+}
+
+async function onVerify() {
+  if (!verify.value || code.value.trim().length !== 6) return;
+  try {
+    await verifyLogin(verify.value.ticket, code.value);
+    await navigateTo(authNext(route.query.next));
+  } catch (e: any) {
+    // Süresi dolan ya da çok denenen kodda baştan: şifreyle yeniden
+    if (["code_expired", "too_many"].includes(String(e?.code))) verify.value = null;
+    code.value = "";
+  }
+}
+
+async function onResend() {
+  if (!verify.value || resendIn.value) return;
+  try {
+    verify.value = { ...verify.value, ...(await resendLoginCode(verify.value.ticket)) };
+    resent.value = true;
+    countdown();
+  } catch (e: any) {
+    if (String(e?.code) === "wait") countdown(20);
+    if (String(e?.code) === "code_expired") verify.value = null;
+  }
+}
+
+function onBack() {
+  verify.value = null;
+  code.value = "";
+  error.value = "";
 }
 
 async function onGoogle() {
@@ -47,11 +106,46 @@ async function onGoogle() {
         alt="npmrungame"
         class="auth-form__logo"
       />
-      <h1 class="auth-form__title">{{ tx("auth.login.title") }}</h1>
-      <p class="auth-form__subtitle">{{ tx("auth.login.subtitle") }}</p>
+      <h1 class="auth-form__title">{{ verify ? tx("auth.login.verifyTitle") : tx("auth.login.title") }}</h1>
+      <p class="auth-form__subtitle">{{ verify ? tx("auth.login.verifySubtitle") : tx("auth.login.subtitle") }}</p>
     </div>
 
-    <form class="auth-form__fields" @submit.prevent="onSubmit">
+    <form v-if="verify" class="auth-form__fields" @submit.prevent="onVerify">
+      <div class="auth-otp-panel">
+        <p class="auth-otp-panel__mail">
+          <span>{{ tx("auth.otp.sentTo") }}</span>
+          <strong>{{ verify.email }}</strong>
+        </p>
+        <p class="auth-form__hint auth-form__hint--muted">{{ tx("auth.login.verifyNote") }}</p>
+
+        <label class="auth-otp-panel__label" for="login-otp">{{ tx("auth.login.verifyLabel") }}</label>
+        <AuthOtpInput id="login-otp" v-model="code" :disabled="pending" @complete="(c: string) => ((code = c), onVerify())" />
+
+        <p class="auth-form__hint auth-form__hint--muted">{{ tx("auth.otp.hint") }}</p>
+        <p v-if="resent" class="auth-form__hint auth-form__hint--ok">{{ tx("auth.login.verifyResent") }}</p>
+
+        <div class="auth-form__otp-actions">
+          <button type="button" class="auth-form__linkbtn" :disabled="resendIn > 0 || pending" @click="onResend">
+            {{ tx("auth.otp.resend") }}<template v-if="resendIn > 0"> ({{ resendIn }})</template>
+          </button>
+          <button type="button" class="auth-form__linkbtn" :disabled="pending" @click="onBack">
+            {{ tx("auth.login.verifyBack") }}
+          </button>
+        </div>
+      </div>
+
+      <div v-if="error" class="auth-form__error" role="alert">{{ error }}</div>
+
+      <button type="submit" class="auth-form__submit" :disabled="pending || code.trim().length !== 6">
+        <span v-if="!pending">{{ tx("auth.login.verifySubmit") }}</span>
+        <span v-else class="auth-form__wait">
+          <span class="auth-form__spinner" aria-hidden="true" />
+          {{ tx("auth.wait") }}
+        </span>
+      </button>
+    </form>
+
+    <form v-else class="auth-form__fields" @submit.prevent="onSubmit">
       <div class="auth-form__field">
         <label for="email">{{ tx("auth.email") }}</label>
         <input
@@ -146,11 +240,12 @@ async function onGoogle() {
       </button>
     </form>
 
-    <div class="auth-form__divider">
+    <div v-if="!verify" class="auth-form__divider">
       <span>{{ tx("auth.or") }}</span>
     </div>
 
     <button
+      v-if="!verify"
       type="button"
       class="auth-form__google"
       :disabled="pending || pendingGoogle"

@@ -352,6 +352,12 @@ const handleAdminAuth = async () => {
     const remember = adminModels.value.isSelectedRememberMe;
 
     const user = await $auth.login(adminModels.value.email.trim(), adminModels.value.password);
+    // Tanınmayan cihaz: kod adımı site giriş sayfasında
+    if ("ticket" in user) {
+      isLoadingLogin.value = false;
+      await navigateTo("/auth/login?next=/admin");
+      return;
+    }
 
     if (remember) {
       saveRememberMe(user.email || adminModels.value.email.trim());

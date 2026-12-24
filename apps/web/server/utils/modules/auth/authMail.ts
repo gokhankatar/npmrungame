@@ -125,6 +125,60 @@ export const sendPasswordChanged = (to: string, opts: { name?: string; how: "res
   });
 };
 
+/** "Türkiye" gibi; bilinmiyorsa boş */
+const countryName = (code: string) => {
+  try {
+    return code ? new Intl.DisplayNames(["tr"], { type: "region" }).of(code) || code : "";
+  } catch {
+    return code;
+  }
+};
+
+/**
+ * Tanınmayan cihaz ya da yeni ülkeden giriş: 6 haneli kod, giriş yapanın IP'si, konumu ve cihazı.
+ * Giriş bu kod girilmeden açılmaz; sahibi değilse şifresini değiştirsin diye düğme var.
+ */
+export const sendLoginCode = (to: string, opts: { code: string; ip: string; country: string; userAgent?: string; site: string; at?: number }) => {
+  const at = new Date(opts.at ?? Date.now()).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "long", timeStyle: "short" });
+  const k = deviceOf(opts.userAgent || "");
+  const device = [k.os, k.app ? "npmrungame uygulaması" : k.browser].filter(Boolean).join(" · ") || "Bilinmeyen cihaz";
+  const place = countryName(opts.country) || "Bilinmiyor";
+  const ip = opts.ip || "Bilinmiyor";
+  const forgot = `${opts.site}/auth/forgot-password`;
+  const row = (label: string, value: string, last = false) =>
+    `<tr><td style="padding:${last ? "4px 14px 12px" : "4px 14px"};font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">${label}</td><td style="padding:${last ? "4px 14px 12px" : "4px 14px"};text-align:right;color:#e2e8f0;font-weight:700">${esc(value)}</td></tr>`;
+  return send(to, {
+    subject: `${opts.code} — npmrungame giriş doğrulama kodu`,
+    text: `Hesabına yeni bir cihazdan ya da farklı bir konumdan giriş yapılıyor.
+
+Doğrulama kodun: ${opts.code}
+
+Konum: ${place}
+IP adresi: ${ip}
+Cihaz: ${device}
+Zaman: ${at} (TSİ)
+
+Kod 10 dakika geçerlidir. Giriş yapan sen değilsen kodu kimseyle paylaşma ve hemen şifreni değiştir: ${forgot}
+
+npmrungame`,
+    html: layout(
+      "giriş doğrulama",
+      `<p style="margin:0 0 12px">Hesabına <strong style="color:#ffffff">yeni bir cihazdan</strong> ya da <strong style="color:#ffffff">farklı bir konumdan</strong> giriş yapılıyor. Sen isen girişi bu kodla tamamla:</p>
+       <p style="margin:0 0 16px;font-size:32px;letter-spacing:.28em;font-weight:800;color:#69f0ae;text-align:center">${opts.code}</p>
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border-radius:12px;background:#151d30">
+         <tr><td colspan="2" style="height:8px"></td></tr>
+         ${row("Konum", place)}${row("IP adresi", ip)}${row("Cihaz", device)}${row("Zaman", `${at} (TSİ)`, true)}
+       </table>
+       <div style="margin:0 0 16px;padding:12px 14px;border-radius:12px;background:#2a1215;border-left:3px solid #f87171">
+         <strong style="color:#fca5a5">Giriş yapan sen değilsen</strong> kodu kimseyle paylaşma. Şifren başkasının elinde olabilir: hemen değiştir.
+       </div>
+       ${button(forgot, "Şifremi değiştir", "#f87171")}
+       ${small("Kod <strong>10 dakika</strong> geçerlidir. Konum, IP adresine göre yaklaşık olarak bulunur.")}`,
+      { accent: "#fbbf24" }
+    ),
+  });
+};
+
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
 /** Oyun hediyesi katılım isteği sonucu */

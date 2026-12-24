@@ -26,6 +26,7 @@ model User {
   listItems    ListItem[]
   secrets      UserSecret[]
   sessions     Session[]
+  trustedDevices TrustedDevice[]
 
   /// Argon2id ya da Firebase'den gelen özet (packages/db/src/password.ts). Boşsa yalnızca Google ile girilir
   passwordHash  String?   @map("password_hash")
@@ -268,6 +269,22 @@ model Session {
   @@index([userId])
   @@index([expiresAt])
   @@map("sessions")
+}
+
+/// Girişte tanınan cihazlar (cihaz çerezinin özeti) ve görüldüğü ülke.
+/// Tanınmayan cihazdan ya da yeni bir ülkeden şifreyle girişte e-postaya doğrulama kodu gider.
+model TrustedDevice {
+  userId     String   @map("user_id") @db.VarChar(128)
+  deviceHash Bytes    @map("device_hash")
+  /// ISO ülke kodu (ör. TR); bilinmiyorsa boş. Aynı cihaz her ülke için ayrı satır
+  country    String   @default("") @db.VarChar(2)
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  lastSeenAt DateTime @default(now()) @map("last_seen_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, deviceHash, country])
+  @@map("trusted_devices")
 }
 
 // ---------------------------------------------------------------- belgeler

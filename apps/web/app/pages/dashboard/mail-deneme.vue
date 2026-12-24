@@ -8,7 +8,7 @@ import { GIFT_REJECT_REASONS, type GiftRejectReasonId } from "~/utils/referral/r
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
-type Id = "register" | "reset" | "password_changed" | "gift_warn" | "gift_approved" | "gift_rejected" | "farewell" | "desktop" | "signup" | "contact";
+type Id = "register" | "reset" | "password_changed" | "login_code" | "gift_warn" | "gift_approved" | "gift_rejected" | "farewell" | "desktop" | "signup" | "contact";
 type Card = { id: Id; icon: string; tone: string; title: string; who: string; desc: string };
 
 const { tx, locale } = useAppLocale();
@@ -27,6 +27,7 @@ const GROUPS = computed<{ t: string; items: Card[] }[]>(() => [
       { id: "register", icon: "mdi-email-check-outline", tone: "#22c55e", title: L("Kayıt doğrulama kodu", "Sign-up code"), who: L("Kayıt olan kişiye", "To the new member"), desc: L("E-postayla kayıt olurken gelen 6 haneli kod.", "The 6-digit code sent while signing up by email.") },
       { id: "reset", icon: "mdi-lock-reset", tone: "#38bdf8", title: L("Şifre yenileme", "Password reset"), who: L("Şifresini unutana", "To whoever forgot it"), desc: L("\"Şifremi unuttum\" bağlantısı. Örnekteki bağlantı çalışmaz.", "The \"forgot password\" link. The sample link doesn't work.") },
       { id: "password_changed", icon: "mdi-shield-check-outline", tone: "#22d3ee", title: L("Şifre değişti", "Password changed"), who: L("Şifresini değiştirene", "To whoever changed it"), desc: L("Şifre sıfırlanınca ya da hesap ayarlarından değişince giden güvenlik bildirimi.", "Security notice after a reset or a change in account settings.") },
+      { id: "login_code", icon: "mdi-map-marker-alert-outline", tone: "#fbbf24", title: L("Yeni cihazdan giriş", "New device sign-in"), who: L("Tanınmayan cihaz ya da yeni ülkeden girene", "To whoever signs in from a new device or country"), desc: L("6 haneli giriş kodu; IP adresi, konum ve cihazla birlikte.", "6-digit sign-in code with IP address, location and device.") },
       { id: "farewell", icon: "mdi-account-remove-outline", tone: "#fb7185", title: L("Hesap silindi vedası", "Account deleted farewell"), who: L("Hesabı silinene", "To the deleted member"), desc: L("Hesap silme onaylanınca giden veda postası.", "Sent once an account deletion is approved.") },
     ],
   },

@@ -1,7 +1,7 @@
 import { authNext, withAuthNext } from "~/utils/auth/authNext";
 import { apiFetch } from "../../../utils/integrations/api/apiClient";
 import { googleProfile, type GoogleTrip } from "../../../utils/modules/auth/googleLogin";
-import { deviceOf, finishSignIn, siteOrigin, type SignedIn } from "../../../utils/modules/auth/session";
+import { authDevice, finishSignIn, siteOrigin, type SignedIn } from "../../../utils/modules/auth/session";
 
 /** Google'dan dönüş. Hata olursa giriş sayfası ?google= ile açıklar */
 export default defineEventHandler(async (event) => {
@@ -22,7 +22,7 @@ export default defineEventHandler(async (event) => {
   if (!trip?.state || state !== trip.state || !code) return back("expired");
   try {
     const profile = await googleProfile(siteOrigin(event), String(code), trip);
-    await finishSignIn(event, await apiFetch<SignedIn>("/internal/auth/google", { method: "POST", body: { ...profile, ...deviceOf(event) } }));
+    await finishSignIn(event, await apiFetch<SignedIn>("/internal/auth/google", { method: "POST", body: { ...profile, ...authDevice(event) } }));
   } catch (e: any) {
     const why = String(e?.statusMessage || "");
     if (!["banned", "email_not_verified"].includes(why)) console.error("[auth] google failed:", why || String(e?.message || e).slice(0, 160));
