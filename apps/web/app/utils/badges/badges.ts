@@ -677,6 +677,8 @@ export function badgeXpFor(d: BadgeDef, t: number) {
 /** Seviye L için gereken toplam XP: 25·L·(L−1) → 0, 50, 150, 300, 500, 750… */
 /** Türkçe altyazıyı kullanmak için gereken en düşük rozet seviyesi (sunucu da bunu denetleyecek) */
 export const SUBTITLE_MIN_LEVEL = 7;
+/** Oyun rehberlerini okumak için gereken en düşük rozet seviyesi (sunucu denetler) */
+export const GUIDE_MIN_LEVEL = 5;
 export const xpForLevel = (l: number) => 25 * l * (l - 1);
 
 export function levelFromXp(xp: number) {

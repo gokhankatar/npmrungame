@@ -49,6 +49,36 @@ enum QuizQuestionStatus {
 }
 
 /// appId: Steam numarası; film ve dizide 1.000.000.000 / 1.500.000.000 + Wikipedia sayfa no
+/// Oyun rehberi (docs/oyun-rehberi.md): yapay zekâ taslağı, site sahibi onaylar
+model Guide {
+  appId       Int       @id @map("app_id")
+  slug        String    @unique @db.VarChar(120)
+  name        String
+  header      String    @default("")
+  /// draft (üretiliyor) · review (onay bekliyor) · published · hidden
+  status      String    @default("draft") @db.VarChar(16)
+  /// Plan aşaması (ilerleme göstergesi için): sources · plan · boş (bitti)
+  stage       String    @default("") @db.VarChar(16)
+  /// Oyunun wiki'si (MediaWiki api.php adresi); bulunamazsa boş
+  wiki        String    @default("")
+  /// Bölüm planı ve yazılan bölümler (GuideSection[])
+  sections    Json      @default("[]")
+  /// Site sahibinin verdiği YouTube tam çözüm listesi
+  playlist    String    @default("")
+  /// Video analizleri (GuideVideoRun[])
+  videoRuns   Json      @default("[]") @map("video_runs")
+  /// Yayındaki rehber için onay bekleyen video önerileri (GuideSuggestion[])
+  suggestions Json      @default("[]")
+  lastError   String    @default("") @map("last_error")
+  generatedAt DateTime? @map("generated_at") @db.Timestamptz(3)
+  publishedAt DateTime? @map("published_at") @db.Timestamptz(3)
+  createdAt   DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  @@index([status])
+  @@map("guides")
+}
+
 model QuizGame {
   appId       Int       @id @map("app_id")
   name        String

@@ -323,6 +323,10 @@ onMounted(async () => {
         <LandingPlayFit :logged-in="isLoggedIn" />
       </section>
 
+      <section class="land__section" aria-labelledby="land-guides">
+        <LandingGuides :logged-in="isLoggedIn" />
+      </section>
+
       <section class="land__section" aria-labelledby="land-feat">
         <LandingFeatures :logged-in="isLoggedIn" />
       </section>

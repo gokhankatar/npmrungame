@@ -4,6 +4,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./guide": {
+      "types": "./dist/guide.d.ts",
+      "default": "./dist/guide.js"
+    },
     "./quiz": {
       "types": "./dist/quiz.d.ts",
       "default": "./dist/quiz.js"

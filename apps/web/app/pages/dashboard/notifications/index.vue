@@ -92,6 +92,8 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   else if (n.type === "year_recap") void navigateTo("/dashboard/yil-ozeti");
   else if (n.type === "gift_request") void navigateTo("/dashboard/kampanya-yonetimi");
   else if (n.type === "gift_result" || n.type === "gift_invite" || n.type === "gift_approved" || n.type === "gift_rejected" || n.type === "gift_warn") void navigateTo("/dashboard/oyun-hediyesi");
+  else if (n.type === "guide_review" || n.type === "guide_video") void navigateTo("/dashboard/oyun-rehberleri");
+  else if (n.type === "guide_ready") void navigateTo(`/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
   else if (n.type === "pixel_duel" || n.type === "pixel_result") void navigateTo(`/dashboard/piksel-avi?duel=${encodeURIComponent(n.duelId || "")}`);
   else if (n.type === "profile_view" || n.type === "friend_accepted") void navigateTo(`/oyuncu/${n.fromUid}`);
 }
@@ -243,6 +245,12 @@ function notifText(n: (typeof notifications.value)[number]) {
       return tx("panel.notify.finishedSyncText").replace("{n}", String(n.count || ""));
     case "year_recap":
       return tx("panel.notify.recapText").replace("{n}", String(n.count || ""));
+    case "guide_review":
+      return tx("panel.notify.guideReview").replace("{game}", n.game || "");
+    case "guide_ready":
+      return tx("panel.notify.guideReady").replace("{game}", n.game || "");
+    case "guide_video":
+      return tx("panel.notify.guideVideo").replace("{game}", n.game || "");
     case "pixel_duel":
       return tx("panel.notify.pixelDuel");
     case "pixel_result":
@@ -417,7 +425,7 @@ onMounted(() => {
         }"
         :data-type="n.type"
         @click="onItemTap(n, $event)"
-        :style="n.type === 'friend_live' && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
+        :style="(n.type === 'friend_live' || n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video') && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
       >
         <button
           type="button"
@@ -439,6 +447,9 @@ onMounted(() => {
           </NuxtLink>
           <span v-else-if="n.type === 'quiz_invite'" class="ncenter__av ncenter__av--quiz">
             <v-icon icon="mdi-head-question-outline" size="22" />
+          </span>
+          <span v-else-if="n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video'" class="ncenter__av ncenter__av--guide">
+            <v-icon icon="mdi-book-open-variant" size="20" />
           </span>
           <span v-else-if="n.type === 'year_recap'" class="ncenter__av ncenter__av--recap">
             <v-icon icon="mdi-movie-open-star-outline" size="20" />
@@ -553,6 +564,12 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.ncenter__av--guide {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #66c0f4, #a78bfa) !important;
+  color: #0b0f19 !important;
+}
 .ncenter__av--recap {
   display: grid;
   place-items: center;
@@ -993,7 +1010,10 @@ onMounted(() => {
   }
 }
 
-.ncenter__item[data-type="friend_live"]::after {
+.ncenter__item[data-type="friend_live"]::after,
+.ncenter__item[data-type="guide_review"]::after,
+.ncenter__item[data-type="guide_ready"]::after,
+.ncenter__item[data-type="guide_video"]::after {
   content: "";
   position: absolute;
   z-index: -1;

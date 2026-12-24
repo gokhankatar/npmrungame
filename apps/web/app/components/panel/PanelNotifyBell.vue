@@ -127,6 +127,12 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     void navigateTo(n.type === "gift_request" ? "/dashboard/kampanya-yonetimi" : "/dashboard/oyun-hediyesi");
     return;
   }
+  if (n.type === "guide_review" || n.type === "guide_ready" || n.type === "guide_video") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo(n.type !== "guide_ready" ? "/dashboard/oyun-rehberleri" : `/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
+    return;
+  }
   if (n.type === "pixel_duel" || n.type === "pixel_result") {
     open.value = false;
     if (!n.read) void markRead(n.id);
@@ -157,6 +163,8 @@ function onLiveOpen(n: (typeof notifications.value)[number]) {
 /** Zil listesi: son BELL_MAX bildirim, okunmuşlar da (soluk görünür). Yenisi geldikçe en eskisi düşer */
 const BELL_MAX = 10;
 const bellItems = computed(() => [...notifications.value].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)).slice(0, BELL_MAX));
+
+const isGuide = (n: (typeof notifications.value)[number]) => n.type === "guide_review" || n.type === "guide_ready" || n.type === "guide_video";
 
 function canRespond(n: (typeof notifications.value)[number]) {
   if (n.type !== "friend_request" || n.resolved) return false;
@@ -294,7 +302,8 @@ const whenFull = (ms: number) =>
           <div
             v-else
             class="pnb__item"
-            :class="{ 'pnb__item--unread': !n.read, 'pnb__item--click': !canRespond(n) }"
+            :class="{ 'pnb__item--unread': !n.read, 'pnb__item--click': !canRespond(n), 'pnb__item--bg': isGuide(n) && n.gameImage }"
+            :style="isGuide(n) && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
             @click="onItemClick(n)"
           >
             <span
@@ -315,6 +324,9 @@ const whenFull = (ms: number) =>
               </span>
               <span v-else-if="n.type === 'finished_sync'" class="pnb__av pnb__av--fin">
                 <v-icon icon="mdi-flag-checkered" size="20" />
+              </span>
+              <span v-else-if="isGuide(n)" class="pnb__av pnb__av--guide">
+                <v-icon icon="mdi-book-open-variant" size="19" />
               </span>
               <span v-else-if="n.type === 'year_recap'" class="pnb__av pnb__av--recap">
                 <v-icon icon="mdi-movie-open-star-outline" size="20" />
@@ -368,6 +380,9 @@ const whenFull = (ms: number) =>
                   <v-icon icon="mdi-play" size="15" />
                 </span>
               </template>
+              <p v-else-if="n.type === 'guide_review'">{{ tx("panel.notify.guideReview").replace("{game}", n.game || "") }}</p>
+              <p v-else-if="n.type === 'guide_ready'">{{ tx("panel.notify.guideReady").replace("{game}", n.game || "") }}</p>
+              <p v-else-if="n.type === 'guide_video'">{{ tx("panel.notify.guideVideo").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'pixel_duel'">
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.pixelDuel") }}
@@ -519,6 +534,38 @@ const whenFull = (ms: number) =>
 }
 .pnb__quiz-cta.pnb__fin-cta {
   background: linear-gradient(135deg, #16a34a, #0ea5e9);
+}
+.pnb__av--guide {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #66c0f4, #a78bfa) !important;
+  color: #0b0f19 !important;
+}
+/* Rehber bildirimi: oyunun görseli sağda, yazının arkasına doğru kaybolur */
+.pnb__item--bg {
+  isolation: isolate;
+  overflow: hidden;
+}
+.pnb__item--bg::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 auto;
+  width: 72%;
+  background: var(--nbg) center / cover no-repeat;
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 40%, #000 85%);
+  mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 40%, #000 85%);
+  pointer-events: none;
+}
+.pnb__item--bg .pnb__body {
+  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+}
+:global(.panel-shell[data-theme="light"] .pnb__item--bg::after) {
+  opacity: 0.35;
+}
+:global(.panel-shell[data-theme="light"] .pnb__item--bg .pnb__body) {
+  text-shadow: none;
 }
 .pnb__av--recap {
   display: grid;

@@ -118,9 +118,9 @@ export const panelNavItems: PanelNavItem[] = [
     ],
   },
   {
-    title: "Öneriler",
+    title: "Asistan",
     titleKey: "panel.nav.suggest",
-    icon: "mdi-star-shooting-outline",
+    icon: "mdi-robot-happy-outline",
     children: [
       {
         title: "Ne oynasam",
@@ -133,6 +133,12 @@ export const panelNavItems: PanelNavItem[] = [
         titleKey: "panel.nav.watchFit",
         to: "/dashboard/ne-izlesem",
         icon: "mdi-popcorn",
+      },
+      {
+        title: "Oyun rehberleri",
+        titleKey: "panel.nav.gameGuides",
+        to: "/oyun-rehberi",
+        icon: "mdi-compass-outline",
       },
     ],
   },
@@ -204,6 +210,13 @@ export const panelNavItems: PanelNavItem[] = [
         to: "/dashboard/platforms/youtube",
         icon: "mdi-youtube",
       },
+      {
+        title: "Uygulama ve senkronizasyon",
+        titleKey: "panel.nav.sync",
+        to: "/dashboard/sync",
+        icon: "mdi-sync",
+        connectorOnly: true,
+      },
     ],
   },
   {
@@ -249,13 +262,6 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-view-grid-plus-outline",
         staffAccess: true,
       },
-      {
-        title: "Uygulama ve senkronizasyon",
-        titleKey: "panel.nav.sync",
-        to: "/dashboard/sync",
-        icon: "mdi-sync",
-        connectorOnly: true,
-      },
     ],
   },
 ];
@@ -298,6 +304,13 @@ export const adminServiceItems: PanelNavItem[] = [
     titleKey: "panel.nav.quizAdmin",
     to: "/dashboard/quiz-sorulari",
     icon: "mdi-head-question-outline",
+    ownerOnly: true,
+  },
+  {
+    title: "Oyun rehberleri",
+    titleKey: "panel.nav.guidesAdmin",
+    to: "/dashboard/oyun-rehberleri",
+    icon: "mdi-book-open-variant",
     ownerOnly: true,
   },
   {

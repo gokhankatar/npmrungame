@@ -5,11 +5,13 @@ export class GeminiError extends Error {
   }
 }
 
-export type GeminiCall = { key: string; model: string; prompt: string; schema: object; timeoutMs: number };
+/** Metinle birlikte giden ek: herkese açık YouTube videosu (resolution: low → saniyede ~95 jeton) */
+export type GeminiVideo = { type: "video"; uri: string; resolution?: "low" | "medium" | "high" };
+export type GeminiCall = { key: string; model: string; prompt: string; schema: object; timeoutMs: number; media?: GeminiVideo[] };
 type Reply = { status?: string; steps?: { type?: string; content?: { text?: string }[] }[] };
 
 /** Tek soru, şemaya uyan JSON yanıt */
-export async function askGemini({ key, model, prompt, schema, timeoutMs }: GeminiCall): Promise<unknown> {
+export async function askGemini({ key, model, prompt, schema, timeoutMs, media }: GeminiCall): Promise<unknown> {
   let res: Response;
   try {
     res = await fetch("https://generativelanguage.googleapis.com/v1beta/interactions", {
@@ -17,7 +19,7 @@ export async function askGemini({ key, model, prompt, schema, timeoutMs }: Gemin
       headers: { "content-type": "application/json", "x-goog-api-key": key, "Api-Revision": "2026-05-20" },
       body: JSON.stringify({
         model,
-        input: prompt,
+        input: media?.length ? [{ type: "text", text: prompt }, ...media] : prompt,
         store: false,
         // "low" ile Türkçe ve şıklar belirgin biçimde bozuluyor
         generation_config: { thinking_level: "high" },

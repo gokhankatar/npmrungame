@@ -41,7 +41,10 @@ export type FriendNotifType =
   | "gift_request"
   | "gift_approved"
   | "gift_rejected"
-  | "gift_warn";
+  | "gift_warn"
+  | "guide_review"
+  | "guide_ready"
+  | "guide_video";
 
 export type FriendNotification = {
   id: string;
@@ -69,6 +72,8 @@ export type FriendNotification = {
   games?: string[];
   /** pixel_duel / pixel_result: düello (sonuçta sıra `count`ta) */
   duelId?: string;
+  /** guide_review (sahibe: taslak hazır) / guide_ready (oyunculara: yayında): rehberin adresi; oyun adı `game` */
+  slug?: string;
 };
 
 export type FriendSocialRow = {
@@ -187,7 +192,7 @@ export function useFriendInbox() {
   }
   async function fixClassicImages(list: FriendNotification[]) {
     const rows = list
-      .filter((n) => n.type === "friend_live" && n.gameImage)
+      .filter((n) => (n.type === "friend_live" || n.type === "guide_review" || n.type === "guide_ready" || n.type === "guide_video") && n.gameImage)
       .map((n) => ({ n, id: Number(CLASSIC_HEADER.exec(n.gameImage!)?.[1] || 0) }))
       .filter((x) => x.id > 0);
     if (!rows.length) return;
@@ -323,7 +328,10 @@ export function useFriendInbox() {
             type !== "gift_request" &&
             type !== "gift_approved" &&
             type !== "gift_rejected" &&
-            type !== "gift_warn"
+            type !== "gift_warn" &&
+            type !== "guide_review" &&
+            type !== "guide_ready" &&
+            type !== "guide_video"
           ) {
             continue;
           }
@@ -342,8 +350,13 @@ export function useFriendInbox() {
             createdAtMs,
             isTest: Boolean(data.isTest),
             resolved: data.resolved === "accepted" ? "accepted" : undefined,
-            game: data.game ? String(data.game) : undefined,
-            gameImage: data.gameImage ? String(data.gameImage) : null,
+            game: data.game || data.gameName ? String(data.game || data.gameName) : undefined,
+            slug: data.slug ? String(data.slug) : undefined,
+            gameImage: data.gameImage
+              ? String(data.gameImage)
+              : (type === "guide_review" || type === "guide_ready" || type === "guide_video") && Number(data.appId) > 0
+                ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${Number(data.appId)}/header.jpg`
+                : null,
             badgeId: data.badgeId ? String(data.badgeId) : undefined,
             tier: Number(data.tier) || undefined,
             message: data.message ? String(data.message) : undefined,

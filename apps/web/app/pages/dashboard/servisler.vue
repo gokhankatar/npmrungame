@@ -86,6 +86,7 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
       return q ? { text: fill("panel.services.quizStat", { n: q.pending, g: q.games }), hot: q.pending > 0 } : null;
     },
   },
+  "/dashboard/oyun-rehberleri": { desc: tx("panel.services.guidesDesc"), tone: "#66c0f4", stat: null },
   "/dashboard/traffic": { desc: tx("panel.services.trafficDesc"), tone: "#34d399", stat: null },
   "/dashboard/roller": { desc: tx("panel.services.rolesDesc"), tone: "#f87171", stat: null },
   "/dashboard/masaustu-kullanicilari": {
@@ -160,6 +161,38 @@ const cards = computed<Card[]>(() => {
   return [...top.map((c) => ({ ...c, featured: true })), ...list.filter((c) => !top.includes(c))];
 });
 
+/** Kartların grubu (menü sırası grubun içinde korunur) */
+const GROUPS: { key: string; icon: string; to: string[] }[] = [
+  { key: "panel.services.groupMembers", icon: "mdi-account-group-outline", to: ["/dashboard/suggestions", "/dashboard/support", "/dashboard/roller", "/dashboard/hesap-silme", "/dashboard/masaustu-kullanicilari"] },
+  { key: "panel.services.groupContent", icon: "mdi-layers-outline", to: ["/dashboard/quiz-sorulari", "/dashboard/oyun-rehberleri", "/dashboard/katalog", "/dashboard/sonu-olmayan-oyunlar", "/dashboard/roadmap", "/dashboard/announcements"] },
+  { key: "panel.services.groupInsight", icon: "mdi-chart-box-outline", to: ["/dashboard/traffic", "/dashboard/analiz-kayitlari"] },
+  { key: "panel.services.groupGrowth", icon: "mdi-bullhorn-outline", to: ["/dashboard/kampanya-yonetimi", "/dashboard/mail-deneme"] },
+];
+
+const q = ref("");
+const norm = (s: string) => s.toLocaleLowerCase("tr").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ı/g, "i");
+/** Aramada düz liste; yoksa sık kullanılanlar + gruplar */
+const sections = computed(() => {
+  const all = cards.value;
+  const term = norm(q.value.trim());
+  if (term) {
+    const hit = all.filter((c) => norm(`${c.title} ${c.desc}`).includes(term)).map((c) => ({ ...c, featured: false }));
+    return hit.length ? [{ key: "search", title: "", icon: "", cards: hit }] : [];
+  }
+  const fav = all.filter((c) => c.featured);
+  const rest = all.filter((c) => !c.featured);
+  const out = fav.length ? [{ key: "fav", title: tx("panel.services.groupFav"), icon: "mdi-star-shooting-outline", cards: fav }] : [];
+  const used = new Set<string>();
+  for (const g of GROUPS) {
+    const list = rest.filter((c) => g.to.includes(c.to));
+    list.forEach((c) => used.add(c.to));
+    if (list.length) out.push({ key: g.key, title: tx(g.key), icon: g.icon, cards: list });
+  }
+  const other = rest.filter((c) => !used.has(c.to));
+  if (other.length) out.push({ key: "other", title: "", icon: "", cards: other });
+  return out;
+});
+
 /** Servis ziyaretleri bu tarayıcıda sayılır (kişisel sıralama, sunucuya gitmez) */
 const VISITS_KEY = "npmrungame:svc-visits:v1";
 const visits = ref<Record<string, number>>({});
@@ -206,13 +239,24 @@ watch(
 <template>
   <div class="svc">
     <header class="svc__head">
-      <PanelPageTitle :text="tx('panel.nav.services')" />
-      <p class="svc__lead">{{ tx("panel.services.lead") }}</p>
+      <div>
+        <PanelPageTitle :text="tx('panel.nav.services')" />
+        <p class="svc__lead">{{ tx("panel.services.lead") }}</p>
+      </div>
+      <label class="svc__search">
+        <v-icon icon="mdi-magnify" size="20" />
+        <input v-model="q" type="search" :placeholder="tx('panel.services.search')" :aria-label="tx('panel.services.search')" />
+        <button v-if="q" type="button" class="svc__clear" :aria-label="tt('Temizle')" @click="q = ''"><v-icon icon="mdi-close" size="16" /></button>
+      </label>
     </header>
 
+    <p v-if="!sections.length && q" class="svc__empty"><v-icon icon="mdi-magnify-close" size="20" />{{ tx("panel.services.noResult") }}</p>
+
+    <section v-for="s in sections" :key="s.key" class="svc__group">
+      <h2 v-if="s.title" class="svc__gtitle"><v-icon :icon="s.icon" size="18" />{{ s.title }}<small>{{ s.cards.length }}</small></h2>
     <div class="svc__grid">
       <NuxtLink
-        v-for="(c, i) in cards"
+        v-for="(c, i) in s.cards"
         :key="c.key"
         :to="c.to"
         class="svc__card"
@@ -220,10 +264,6 @@ watch(
         :style="{ '--tone': c.tone, '--i': i }"
         @click="countVisit(c.to)"
       >
-        <span v-if="c.featured" class="svc__fav">
-          <v-icon icon="mdi-star-shooting-outline" size="13" />
-          {{ tt("Sık kullandığın") }}
-        </span>
         <v-icon :icon="c.icon" class="svc__ghost" size="120" aria-hidden="true" />
         <span class="svc__icon"><v-icon :icon="c.icon" size="22" /></span>
         <span class="svc__title">{{ c.title }}</span>
@@ -240,6 +280,7 @@ watch(
         <v-icon icon="mdi-arrow-right" class="svc__go" size="18" />
       </NuxtLink>
     </div>
+    </section>
   </div>
 </template>
 
@@ -250,12 +291,84 @@ watch(
   padding: 1.5rem 1rem 3rem;
 }
 .svc__head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
   margin-bottom: 1.4rem;
 }
 .svc__lead {
   margin-top: 0.35rem;
-  color: rgb(var(--v-theme-on-surface) / 0.62);
+  color: rgba(var(--v-theme-on-surface), 0.62);
   font-size: 0.92rem;
+}
+.svc__search {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  flex: 0 1 340px;
+  padding: 0 0.85rem;
+  height: 44px;
+  border-radius: 14px;
+  border: 1px solid rgba(var(--v-theme-on-surface), 0.24);
+  background: rgb(var(--v-theme-surface));
+  color: rgba(var(--v-theme-on-surface), 0.6);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.svc__search:focus-within {
+  border-color: rgba(var(--v-theme-primary), 0.6);
+  box-shadow: 0 0 0 3px rgba(var(--v-theme-primary), 0.15);
+}
+.svc__search input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: rgb(var(--v-theme-on-surface));
+  font-size: 0.92rem;
+}
+.svc__search input::-webkit-search-cancel-button {
+  display: none;
+}
+.svc__clear {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: inherit;
+}
+.svc__clear:hover {
+  background: rgba(var(--v-theme-on-surface), 0.08);
+}
+.svc__empty {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+.svc__group + .svc__group {
+  margin-top: 1.8rem;
+}
+.svc__gtitle {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0 0 0.8rem;
+  font-size: 0.82rem;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+.svc__gtitle small {
+  padding: 0.05rem 0.45rem;
+  border-radius: 999px;
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  font-size: 0.72rem;
+  letter-spacing: 0;
 }
 .svc__grid {
   display: grid;
@@ -342,7 +455,7 @@ watch(
 .svc__desc {
   font-size: 0.84rem;
   line-height: 1.4;
-  color: rgb(var(--v-theme-on-surface) / 0.62);
+  color: rgba(var(--v-theme-on-surface), 0.62);
   padding-right: 1.6rem;
 }
 .svc__stat-row {
@@ -360,8 +473,8 @@ watch(
   border-radius: 999px;
   font-size: 0.76rem;
   font-weight: 700;
-  background: rgb(var(--v-theme-on-surface) / 0.07);
-  color: rgb(var(--v-theme-on-surface) / 0.8);
+  background: rgba(var(--v-theme-on-surface), 0.07);
+  color: rgba(var(--v-theme-on-surface), 0.8);
 }
 .svc__stat--hot {
   background: color-mix(in srgb, var(--tone) 18%, transparent);
@@ -381,9 +494,9 @@ watch(
   border-radius: 999px;
   background: linear-gradient(
     90deg,
-    rgb(var(--v-theme-on-surface) / 0.06) 0%,
-    rgb(var(--v-theme-on-surface) / 0.14) 50%,
-    rgb(var(--v-theme-on-surface) / 0.06) 100%
+    rgba(var(--v-theme-on-surface), 0.06) 0%,
+    rgba(var(--v-theme-on-surface), 0.14) 50%,
+    rgba(var(--v-theme-on-surface), 0.06) 100%
   );
   background-size: 200% 100%;
   animation: svc-shimmer 1.2s linear infinite;
@@ -392,7 +505,7 @@ watch(
   position: absolute;
   top: 1.15rem;
   right: 1.1rem;
-  color: rgb(var(--v-theme-on-surface) / 0.35);
+  color: rgba(var(--v-theme-on-surface), 0.35);
   transition: transform 0.18s ease, color 0.18s ease;
 }
 .svc__card:hover .svc__go {
@@ -422,6 +535,13 @@ watch(
   .svc__grid {
     grid-template-columns: 1fr;
     gap: 0.75rem;
+  }
+  .svc__head {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .svc__search {
+    flex-basis: auto;
   }
   .svc__card {
     min-height: 0;

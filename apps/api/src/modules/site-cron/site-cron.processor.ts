@@ -17,6 +17,8 @@ export const SITE_CRONS: Record<string, string> = {
   "rank-recompute": "*/15 * * * *",
   "quiz-generate": "0 */6 * * *",
   "quiz-discover": "20 5,13,21 * * *",
+  /** Günde bir: sıradaki oyunun rehber taslağı (docs/oyun-rehberi.md) */
+  "guide-round": "35 4 * * *",
   "finished-scan": "17 * * * *",
   "community-ttb": "41 * * * *",
   "media-sync": "3-59/10 * * * *",

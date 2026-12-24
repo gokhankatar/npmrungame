@@ -503,6 +503,8 @@ export const EN: Record<string, string> = {
   "En çok oynanan oyun {0}: {1} saat. ": "The most played game is {0}: {1} hours. ",
   "En Çok Oynanan Oyunlar – Kim Kaç Saat Oynadı? | npmrungame": "Most Played Games – Who Played How Many Hours? | npmrungame",
   "En çok oynananlar": "Most played",
+  "Oyun rehberleri": "Game guides",
+  "Uçtan uca rehberler": "End-to-end guides",
   "En fazla {0} satır içe aktarılabilir.": "You can import up to {0} rows.",
   "En iyi izleyici ödülü senin!": "The best viewer award is yours!",
   "En İyi Oyuncular": "Top Players",
