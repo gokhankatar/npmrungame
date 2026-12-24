@@ -74,8 +74,10 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 
 ## 5b. Yeni istekler (24 Aralık 2026)
 
-- [ ] **Yeni cihaz / konum doğrulaması** (Gökhan onayladı): tanınmayan cihaz ya da yeni ülkeden girişte e-postaya 6 haneli kod; mailde IP, şehir/ülke, cihaz. Google girişinde istenmez
-- [ ] **Oyun rehberleri:** model oyunu internetten araştırıp (wiki, Gökhan link verirse YouTube) baştan sona detaylı rehber sayfası yazar: başlamadan bilinmesi gerekenler, karakter gelişimi, yan görevler… İlk oyun Kingdom Come: Deliverance 2. Quiz üretimi gibi: oyuncuların şu an oynadığı ve Radar'daki oyunlardan düzenli aralıklarla taslak, owner onayıyla yayın, o oyunu oynayana bildirim
+- [x] **Yeni cihaz / konum doğrulaması** (Gökhan onayladı): tanınmayan cihaz ya da yeni ülkeden girişte e-postaya 6 haneli kod; mailde IP, şehir/ülke, cihaz. Google girişinde istenmez (yerelde bitti, yayında değil)
+- [ ] **Oyun rehberleri** (başlandı, plan `docs/oyun-rehberi.md`): model oyunu internetten araştırıp (wiki, Gökhan link verirse YouTube) baştan sona detaylı rehber sayfası yazar: başlamadan bilinmesi gerekenler, karakter gelişimi, yan görevler… İlk oyun Kingdom Come: Deliverance 2. Quiz üretimi gibi: oyuncuların şu an oynadığı ve Radar'daki oyunlardan düzenli aralıklarla taslak, owner onayıyla yayın, o oyunu oynayana bildirim
+- [ ] **Oynama planı:** oyuncu Radar listesinden (saat verisi olan oyunlar daha net) ya da kendi seçtiği oyunlardan plan yapar. Oyuncunun oynama temposunu biliyoruz; bitirme süresi (IGDB / topluluk), haftalık oynama düzeni ve molalarla "şu oyunu ~X günde / Y haftada bitirirsin" tahmini; sıralı takvim. Güçlü bir tahmin algoritması gerekiyor
+- [ ] **Oyun temposu kaydı:** kayıtlı her oyuncunun oynama temposu (haftalık saat, oynadığı günler, oturum uzunluğu, bitirme hızı) bir yerde düzenli tutulsun; oynama planı ve ileride Keşfet'te bir alan bunu kullanır
 - [ ] **Keşfet vitrini:** popüler oyunlar için premium kaydırıcı (shader geçişli; uiinitiative "shaders slider" fikir olarak, kendi kodumuzla)
 
 ## 6. Küçük işler
