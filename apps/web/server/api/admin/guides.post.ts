@@ -9,7 +9,7 @@ const KEY = /^[a-z]{2,20}$/;
 /**
  * POST /api/admin/guides — site sahibi. { action, appId, ... }
  *  start {name, playlist?} · status {status} · playlist {playlist} · edit {key, title?, intro?, blocks?, spoiler?}
- *  regenerate {key, goal?} · removeSection {key} · remove · analyze {again?} (videoları izlet) · suggestion {id, accept}
+ *  regenerate {key, goal?} · removeSection {key} · remove · analyze {again?, direct?} (videoları izlet; direct: yayındayken de doğrudan uygula) · suggestion {id, accept}
  */
 export default defineEventHandler((event) =>
   quizHandler(
@@ -49,7 +49,7 @@ export default defineEventHandler((event) =>
           const current = await adminGuide(event, appId);
           const videos = await guideAnalyzeVideos(event, current.playlist);
           if (!videos.length) throw createError({ statusCode: 400, statusMessage: "no_videos" });
-          guide = await adminGuideCall(event, `${appId}/videos/analyze`, "POST", { videos, again: b.again === true });
+          guide = await adminGuideCall(event, `${appId}/videos/analyze`, "POST", { videos, again: b.again === true, direct: b.direct === true });
           break;
         }
         case "suggestion": {

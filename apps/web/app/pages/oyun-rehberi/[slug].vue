@@ -5,6 +5,7 @@ import GuideBody from "~/components/guide/GuideBody.vue";
 import GuideShell from "~/components/guide/GuideShell.vue";
 import store from "~/store/store";
 import { GUIDE_MIN_LEVEL, levelFromXp, xpForLevel } from "~/utils/badges/badges";
+import { guideDaysLeft } from "~/utils/guide/guideText";
 
 definePageMeta({ layout: false });
 const route = useRoute();
@@ -94,9 +95,22 @@ useHead(() => ({
             <li><v-icon icon="mdi-format-list-bulleted" size="15" />{{ guide.body.length }} {{ L("bölüm", "sections") }}</li>
             <li v-if="spoilers"><v-icon icon="mdi-eye-off-outline" size="15" />{{ spoilers }} {{ L("spoiler bölüm kapalı", "spoiler sections hidden") }}</li>
             <li><v-icon icon="mdi-update" size="15" />{{ L("Güncellendi", "Updated") }} {{ updated }}</li>
+            <li v-if="guide.improving" class="gp__chip--grow"><i class="gp__pulse" aria-hidden="true" />{{ L("Gelişiyor", "Improving") }}</li>
           </ul>
         </div>
       </header>
+
+      <aside v-if="guide.improving" class="gp__grow">
+        <v-icon icon="mdi-movie-open-play-outline" size="22" />
+        <div>
+          <strong>{{ L("Bu rehber hâlâ gelişiyor", "This guide is still improving") }}</strong>
+          <p>{{ L(
+            `Tam çözüm videolarından öğrenip eksiklerini tamamlıyoruz: ${guide.improving.done}/${guide.improving.total} video izlendi, yaklaşık ${guideDaysLeft(guide.improving.untilMs)} gün içinde en iyi hâline gelecek.`,
+            `We're learning from walkthrough videos to fill the gaps: ${guide.improving.done}/${guide.improving.total} videos watched, about ${guideDaysLeft(guide.improving.untilMs)} days to go.`
+          ) }}</p>
+          <div class="gp__bar" aria-hidden="true"><i :style="{ width: `${Math.round((guide.improving.done / Math.max(1, guide.improving.total)) * 100)}%` }" /></div>
+        </div>
+      </aside>
 
       <section v-if="locked" class="gp__gate" aria-labelledby="gp-gate">
         <span class="gp__lvl" aria-hidden="true"><small>{{ L("Seviye", "Level") }}</small>{{ GUIDE_MIN_LEVEL }}</span>
@@ -140,6 +154,14 @@ useHead(() => ({
 .gp__hero--small .gp__hero-bg { filter: blur(2px) saturate(1.1); transform: scale(1.04); }
 .gp__hero-veil { position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgb(8 12 22 / 0.92) 0%, rgb(8 12 22 / 0.55) 45%, rgb(8 12 22 / 0.1) 100%), linear-gradient(90deg, rgb(8 12 22 / 0.7) 0%, transparent 65%); }
 .gp__hero-body { flex: 1; min-width: 0; max-width: 60rem; color: #f1f5fb; }
+.gp__chip--grow { background: rgb(105 240 174 / 0.18) !important; border-color: rgb(105 240 174 / 0.45) !important; color: #b9f6ca; }
+.gp__pulse { width: 0.5rem; height: 0.5rem; border-radius: 50%; background: #69f0ae; box-shadow: 0 0 0 0 rgb(105 240 174 / 0.6); animation: gp-pulse 1.8s infinite; }
+@keyframes gp-pulse { 70% { box-shadow: 0 0 0 0.45rem rgb(105 240 174 / 0); } 100% { box-shadow: 0 0 0 0 rgb(105 240 174 / 0); } }
+.gp__grow { display: flex; gap: 0.85rem; align-items: flex-start; margin: 1rem 0 0; padding: 0.95rem 1.1rem; border-radius: 1rem; background: linear-gradient(135deg, rgb(105 240 174 / 0.1), rgb(167 139 250 / 0.08)); border: 1px solid rgb(105 240 174 / 0.28); }
+.gp__grow > .v-icon { color: #69f0ae; margin-top: 0.1rem; }
+.gp__grow > div { flex: 1; min-width: 0; display: grid; gap: 0.35rem; }
+.gp__grow strong { font-size: 0.98rem; font-weight: 850; }
+.gp__grow p { margin: 0; font-size: 0.86rem; line-height: 1.5; opacity: 0.8; }
 .gp__chips { display: flex; flex-wrap: wrap; gap: 0.45rem; margin: 0.9rem 0 0; padding: 0; list-style: none; }
 .gp__chips li { display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.3rem 0.7rem; border-radius: 999px; background: rgb(255 255 255 / 0.12); border: 1px solid rgb(255 255 255 / 0.14); backdrop-filter: blur(8px); font-size: 0.8rem; font-weight: 700; }
 @keyframes gp-zoom { from { transform: scale(1.08); } }

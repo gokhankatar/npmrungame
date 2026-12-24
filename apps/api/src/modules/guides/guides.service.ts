@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import {
-  GUIDE_VIDEO_DAY_S, guideSlug, type GuideAdminRow, type GuideAnalyzeVideo, type GuideAdminView, type GuideBlock, type GuideCard, type GuideSection, type GuideStatus, type GuideVideoRun, type GuideView,
+  GUIDE_VIDEO_DAY_S, guideSlug, type GuideAdminRow, type GuideAnalyzeVideo, type GuideAdminView, type GuideBlock, type GuideCard, type GuideImproving, type GuideSection, type GuideStatus, type GuideVideoRun, type GuideView,
 } from "@npmrungame/shared/guide";
 import { RedisService } from "../../infra/redis/redis.service.js";
 import { GuideProducer } from "./generate/guide.producer.js";
@@ -49,7 +49,17 @@ const card = (r: GuideRow): GuideCard => ({
   publishedAtMs: ms(r.publishedAt),
   updatedAtMs: ms(r.updatedAt),
   sections: sectionsOf(r).filter((s) => s.status === "done").length,
+  ...(improvingOf(r) ? { improving: improvingOf(r)! } : {}),
 });
+
+/** Videolar hâlâ izleniyorsa okuyucuya "rehber gelişiyor" bilgisi */
+function improvingOf(r: GuideRow): GuideImproving | null {
+  const runs = videoRunsOf(r);
+  const open = runs.filter((x) => x.status === "queued" || x.status === "running");
+  if (!open.length) return null;
+  const untilMs = Math.max(...open.map((x) => x.dueAtMs)) + 10 * 60_000;
+  return { done: runs.filter((x) => x.status === "done").length, total: runs.length, untilMs };
+}
 
 @Injectable()
 export class GuidesService {
@@ -164,7 +174,7 @@ export class GuidesService {
    * Tam çözüm videolarını izlet: henüz izlenmemiş (ya da hatalı) videolar sıraya girer. Site, oynatma listelerini açıp
    * videoları süreleriyle gönderir (Gemini tek video izler). Günde en fazla GUIDE_VIDEO_DAY_S saniye: fazlası ertesi güne kalır.
    */
-  async analyzeVideos(appId: number, vids: GuideAnalyzeVideo[], again = false) {
+  async analyzeVideos(appId: number, vids: GuideAnalyzeVideo[], again = false, direct = false) {
     const jobs: { id: string; delay: number }[] = [];
     await this.store.mutate(appId, (r, sections) => {
       if (r.status === "draft") throw new ConflictException("busy");
@@ -187,7 +197,7 @@ export class GuidesService {
         used += sec;
         const delay = day * 24 * 3600_000 + slot++ * VIDEO_GAP_MS;
         jobs.push({ id: v.id, delay });
-        return { id: v.id, url: `https://www.youtube.com/watch?v=${v.id}`, title: v.title.slice(0, 200), seconds: v.seconds, status: "queued", dueAtMs: now + delay, atMs: now, error: "", applied: 0, suggested: 0, skipped: 0 };
+        return { id: v.id, url: `https://www.youtube.com/watch?v=${v.id}`, title: v.title.slice(0, 200), seconds: v.seconds, status: "queued", dueAtMs: now + delay, atMs: now, error: "", applied: 0, suggested: 0, skipped: 0, ...(direct ? { direct: true } : {}) };
       });
       if (!jobs.length) throw new BadRequestException("videos_done");
       return { videoRuns: runs };

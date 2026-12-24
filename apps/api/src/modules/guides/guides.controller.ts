@@ -73,7 +73,7 @@ export class GuidesAdminController {
 
   @Post(":appId/videos/analyze") @HttpCode(200)
   analyze(@AppId() appId: number, @Body(new ZodPipe(dto.analyzeBody)) b: B<typeof dto.analyzeBody>) {
-    return this.guides.analyzeVideos(appId, b.videos, b.again);
+    return this.guides.analyzeVideos(appId, b.videos, b.again, b.direct);
   }
 
   @Post(":appId/suggestions/:id") @HttpCode(200)

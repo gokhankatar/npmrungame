@@ -46,7 +46,7 @@ useSeoMeta({
         <img :src="g.header" :alt="g.name" loading="lazy" width="460" height="215" />
         <div>
           <strong>{{ g.name }}</strong>
-          <span>{{ g.sections }} {{ L("bölüm", "sections") }}</span>
+          <span>{{ g.sections }} {{ L("bölüm", "sections") }}<b v-if="g.improving" class="gl__grow"><i aria-hidden="true" />{{ L("Gelişiyor", "Improving") }}</b></span>
         </div>
       </NuxtLink>
     </div>
@@ -96,7 +96,9 @@ useSeoMeta({
 .gl__card img { display: block; width: 100%; aspect-ratio: 460 / 215; object-fit: cover; }
 .gl__card div { display: grid; gap: 0.2rem; padding: 0.8rem 0.95rem 0.95rem; }
 .gl__card strong { font-size: 1rem; font-weight: 850; }
-.gl__card span { font-size: 0.8rem; opacity: 0.65; }
+.gl__card span { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; opacity: 0.65; }
+.gl__grow { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800; color: #69f0ae; background: rgb(105 240 174 / 0.12); border: 1px solid rgb(105 240 174 / 0.35); }
+.gl__grow i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
 .gl__none { display: grid; justify-items: center; gap: 0.5rem; margin: 3rem auto 0; text-align: center; opacity: 0.85; }
 .gl__none p { margin: 0; }
 .gl__none button { padding: 0.4rem 0.95rem; border-radius: 999px; border: 1px solid rgb(255 255 255 / 0.2); color: inherit; font-weight: 700; font-size: 0.85rem; }

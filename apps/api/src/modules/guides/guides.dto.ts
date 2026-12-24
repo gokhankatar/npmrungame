@@ -21,6 +21,7 @@ export const playlistBody = z.object({ playlist }, "bad_request");
 export const analyzeBody = z.object(
   {
     again: z.boolean().default(false),
+    direct: z.boolean().default(false),
     videos: z
       .array(z.object({ id: z.string().regex(/^[\w-]{11}$/, "bad_video"), title: z.string().trim().max(200).default(""), seconds: z.number().int().min(0).max(36_000).default(0) }), "bad_request")
       .min(1, "no_videos")

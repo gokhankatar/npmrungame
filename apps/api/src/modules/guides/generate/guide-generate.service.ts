@@ -111,7 +111,7 @@ export class GuideGenerateService {
     const edits = out.edits;
     let counts = { applied: 0, suggested: 0, skipped: 0 };
     await this.store.mutate(appId, (r, current) => {
-      if (r.status === "published") {
+      if (r.status === "published" && !run.direct) {
         const now = Date.now();
         const fresh = edits.map((e) => ({ ...e, id: randomBytes(6).toString("base64url"), createdAtMs: now }));
         counts = { applied: 0, suggested: fresh.length, skipped: 0 };

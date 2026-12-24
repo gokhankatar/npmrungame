@@ -53,7 +53,9 @@ export type GuideKindKey = (typeof GUIDE_KINDS)[number]["key"];
 export const guideKind = (key: string) => GUIDE_KINDS.find((k) => k.key === key);
 
 /** Herkese açık liste kartı */
-export type GuideCard = { appId: number; slug: string; name: string; header: string; publishedAtMs: number; updatedAtMs: number; sections: number };
+/** Rehber tam çözüm videolarıyla gelişmeye devam ediyorsa: izlenen / toplam video ve tahmini bitiş */
+export type GuideImproving = { done: number; total: number; untilMs: number };
+export type GuideCard = { appId: number; slug: string; name: string; header: string; publishedAtMs: number; updatedAtMs: number; sections: number; improving?: GuideImproving };
 /** Herkese açık rehber: yalnızca yazılmış bölümler */
 export type GuidePublicSection = Pick<GuideSection, "key" | "title" | "spoiler" | "intro" | "blocks" | "sources">;
 export type GuideView = GuideCard & { wiki: string; playlist: string; body: GuidePublicSection[] };
@@ -100,6 +102,8 @@ export type GuideVideoRun = {
   applied: number;
   suggested: number;
   skipped: number;
+  /** Yayındayken de düzeltmeler öneri beklemeden uygulanır (sahip analizi başlatırken seçer) */
+  direct?: boolean;
 };
 /** Analize giden video (site, oynatma listelerini YouTube'dan açıp süreleriyle gönderir) */
 export type GuideAnalyzeVideo = { id: string; title: string; seconds: number };

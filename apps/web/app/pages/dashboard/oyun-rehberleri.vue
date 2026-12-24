@@ -232,7 +232,9 @@ const runsDone = computed(() => runs.value.filter((r) => r.status === "done").le
 const runsBusy = computed(() => runs.value.some((r) => r.status === "queued" || r.status === "running"));
 const runsApplied = computed(() => runs.value.reduce((n, r) => n + r.applied + r.suggested, 0));
 const runsHours = computed(() => Math.round((runs.value.reduce((n, r) => n + (r.seconds || 0), 0) / 3600) * 10) / 10);
-const analyze = (again = false) => act("analyze", { action: "analyze", appId: current.value!.appId, again });
+/** Yayındaki rehberde de düzeltmeler onay beklemeden uygulansın mı */
+const direct = ref(true);
+const analyze = (again = false) => act("analyze", { action: "analyze", appId: current.value!.appId, again, direct: direct.value });
 const runError = (e: string) =>
   ({ not_usable: L("Video bu oyuna ait görünmüyor", "Not about this game"), timeout: L("Zaman aşımı", "Timed out"), not_configured: L("Yapay zekâ ayarlı değil", "AI not configured") })[e] ||
   (/^4\d\d$/.test(e) ? L("Video açılamadı (gizli ya da kısıtlı olabilir)", "Couldn't open the video") : /^5\d\d$/.test(e) ? L("Yapay zekâ yoğun, sonra tekrar dene", "AI busy, retry later") : e);
@@ -389,6 +391,10 @@ onBeforeUnmount(() => poll && clearInterval(poll));
           <div class="gr__acopy">
             <strong><v-icon icon="mdi-brain" size="18" />{{ L("Videoları izlet, rehberi geliştir", "Analyse videos, improve the guide") }}</strong>
             <span>{{ L("Oynatma listeleri tek tek videolara açılır. Günde en fazla ~7 saatlik video izlenir, fazlası ertesi güne kalır.", "Playlists are expanded into videos. Up to ~7 hours of video a day; the rest waits for the next day.") }}</span>
+            <label v-if="!runsBusy" class="gr__direct">
+              <input v-model="direct" type="checkbox" />
+              {{ L("Yayındayken de düzeltmeleri doğrudan uygula (kapalıysa öneri olarak onayına gelir)", "Apply fixes directly even when published (otherwise they wait as suggestions)") }}
+            </label>
           </div>
           <button v-if="!runs.length || !runsBusy" type="button" class="gr__btn gr__btn--brand" :disabled="!!working || current.status === 'draft'" @click="analyze(runs.length > 0 && runsDone === runs.length)">
             <v-progress-circular v-if="working === 'analyze'" indeterminate size="16" width="2" />
@@ -564,6 +570,8 @@ onBeforeUnmount(() => poll && clearInterval(poll));
 :global(.panel-shell[data-theme="light"] .gr__btn--ok) { color: #047857; }
 .gr__btn--brand { background: linear-gradient(135deg, #ff4e45, #a78bfa); border: 0; color: #fff; }
 .gr__btn--brand:disabled { opacity: 0.45; }
+.gr__direct { display: flex; align-items: center; gap: 0.45rem; margin-top: 0.35rem; font-size: 0.8rem; opacity: 0.85; cursor: pointer; }
+.gr__direct input { accent-color: #69f0ae; width: 1rem; height: 1rem; }
 .gr__analyze { display: flex; align-items: center; justify-content: space-between; gap: 0.9rem; flex-wrap: wrap; padding: 0.85rem 1rem; border-radius: 0.9rem; background: linear-gradient(135deg, rgb(255 78 69 / 0.1), rgb(167 139 250 / 0.1)); border: 1px solid rgb(255 78 69 / 0.25); }
 .gr__acopy { display: grid; gap: 0.2rem; min-width: 0; flex: 1 1 16rem; }
 .gr__acopy strong { display: flex; align-items: center; gap: 0.4rem; font-size: 0.95rem; }

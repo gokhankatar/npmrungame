@@ -50,7 +50,7 @@ const show = computed(() => pending.value || cards.value.length > 0);
             </span>
           </span>
           <span class="lg__name">{{ g.name }}</span>
-          <span class="lg__meta"><v-icon icon="mdi-format-list-bulleted" size="14" />{{ g.sections }} {{ L("bölüm", "sections") }}</span>
+          <span class="lg__meta"><v-icon icon="mdi-format-list-bulleted" size="14" />{{ g.sections }} {{ L("bölüm", "sections") }}<b v-if="g.improving" class="lg__grow">{{ L("Gelişiyor", "Improving") }}</b></span>
         </NuxtLink>
       </li>
     </ul>
@@ -76,6 +76,7 @@ const show = computed(() => pending.value || cards.value.length > 0);
 .lg__lock { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgb(11 15 25 / 0.78); backdrop-filter: blur(6px); color: #e8eef7; font-size: 0.7rem; font-weight: 800; }
 .lg__name { padding: 0 0.25rem; font-weight: 800; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lg__meta { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 0.25rem; font-size: 0.8rem; opacity: 0.65; }
+.lg__grow { margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: #69f0ae; background: rgb(105 240 174 / 0.12); border: 1px solid rgb(105 240 174 / 0.35); }
 
 .lg__card--skel { display: grid; gap: 0.55rem; padding: 0.6rem 0.6rem 0.9rem; border-radius: 18px; border: 1px solid rgb(255 255 255 / 0.06); background: rgb(15 20 32 / 0.45); }
 .lg__card--skel .lg__img, .lg__line { background: linear-gradient(90deg, rgb(255 255 255 / 0.05) 0%, rgb(255 255 255 / 0.13) 50%, rgb(255 255 255 / 0.05) 100%); background-size: 200% 100%; animation: lg-shimmer 1.2s linear infinite; }

@@ -38,3 +38,6 @@ export function guideHtml(body: string): string {
   return out.join("");
 }
 
+
+/** "Gelişiyor" bilgisindeki kalan gün (en az 1) */
+export const guideDaysLeft = (untilMs: number, now = Date.now()) => Math.max(1, Math.ceil((untilMs - now) / 86_400_000));
