@@ -8,7 +8,7 @@ REDIS="${REDIS_CONTAINER:-npmrungame-redis-1}"
 HIST=/var/lib/npmrungame-status/hist.json
 mkdir -p "$(dirname "$HIST")"
 
-python3 - "$HIST" <<'PY' | docker exec -i "$REDIS" redis-cli -x SET server:status:v1 EX 1200 >/dev/null
+python3 - "$HIST" <<'PY' | docker exec -i "$REDIS" redis-cli -x SETEX server:status:v1 1200 >/dev/null
 import json, os, re, subprocess, sys, time
 
 hist_path = sys.argv[1]
