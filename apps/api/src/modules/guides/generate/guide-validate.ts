@@ -1,4 +1,4 @@
-import { GUIDE_KINDS, type GuideBlock, type GuideKindKey, type GuideSource } from "@npmrungame/shared/guide";
+import { GUIDE_KINDS, type GuideBlock, type GuideFact, type GuideKindKey, type GuideSource } from "@npmrungame/shared/guide";
 import { norm } from "../../quiz/generate/quiz-sources.js";
 import type { GuideText } from "./guide-sources.js";
 
@@ -23,11 +23,11 @@ export function cleanPlan(raw: unknown, titles: Partial<Record<GuideKindKey, str
   return GUIDE_KINDS.filter((k) => byKey.has(k.key)).map((k) => byKey.get(k.key)!);
 }
 
-export type WrittenSection = { empty: boolean; intro: string; blocks: GuideBlock[]; sources: GuideSource[]; unverified: string[] };
+export type WrittenSection = { empty: boolean; intro: string; blocks: GuideBlock[]; facts: GuideFact[]; sources: GuideSource[]; unverified: string[] };
 
 /** Bölüm yazımı: biçim süzgeci + kaynakta geçmeyen özel adlar */
 export function cleanSection(raw: unknown, sources: GuideText[]): WrittenSection {
-  const o = raw as { empty?: unknown; intro?: unknown; blocks?: unknown; sources?: unknown };
+  const o = raw as { empty?: unknown; intro?: unknown; blocks?: unknown; facts?: unknown; sources?: unknown };
   const blocks: GuideBlock[] = (Array.isArray(o?.blocks) ? o.blocks : [])
     .map((b) => {
       const x = b as { heading?: unknown; body?: unknown; tips?: unknown };
@@ -40,11 +40,15 @@ export function cleanSection(raw: unknown, sources: GuideText[]): WrittenSection
     .filter((b) => b.heading && b.body.length >= 40)
     .slice(0, 10);
   const intro = str(o?.intro, 1_200);
+  const facts: GuideFact[] = (Array.isArray(o?.facts) ? o.facts : [])
+    .map((f) => ({ label: str((f as GuideFact)?.label, 24), value: str((f as GuideFact)?.value, 48) }))
+    .filter((f) => f.label && f.value)
+    .slice(0, 4);
   const used = Array.isArray(o?.sources) ? o.sources.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < sources.length) : [];
   const cited = (used.length ? [...new Set(used)].map((n) => sources[n]!) : sources).map(({ title, url }) => ({ title, url }));
   const empty = o?.empty === true || blocks.length === 0;
   const text = [intro, ...blocks.flatMap((b) => [b.heading, b.body, ...b.tips])].join("\n");
-  return { empty, intro, blocks: empty ? [] : blocks, sources: empty ? [] : cited, unverified: empty ? [] : unverifiedNames(text, sources) };
+  return { empty, intro, blocks: empty ? [] : blocks, facts: empty ? [] : facts, sources: empty ? [] : cited, unverified: empty ? [] : unverifiedNames(text, sources) };
 }
 
 /** Cümle başı dışında büyük harfle başlayan sözcük öbekleri (İngilizce özel adlar) kaynakta geçiyor mu */

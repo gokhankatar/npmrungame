@@ -81,7 +81,7 @@ export class GuideGenerateService {
     try {
       const out = cleanSection(await this.ask(sectionPrompt(t, s.title, s.goal, others, sources, s.spoiler), SECTION_SCHEMA), sources);
       if (out.empty) return this.finish(appId, key, { status: "empty", error: "" });
-      return this.finish(appId, key, { status: "done", intro: out.intro, blocks: out.blocks, sources: out.sources, unverified: out.unverified, edited: false });
+      return this.finish(appId, key, { status: "done", intro: out.intro, blocks: out.blocks, facts: out.facts, sources: out.sources, unverified: out.unverified, edited: false });
     } catch (e) {
       if (!(e instanceof GeminiError)) throw e;
       return this.finish(appId, key, { status: "failed", error: e.message });

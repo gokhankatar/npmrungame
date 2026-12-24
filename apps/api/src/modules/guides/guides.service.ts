@@ -90,11 +90,12 @@ export class GuidesService {
       playlist: "",
       body: sectionsOf(r)
         .filter((s) => s.status === "done")
-        .map(({ key, title, spoiler, intro, blocks, sources }) => ({
+        .map(({ key, title, spoiler, intro, blocks, sources, facts }) => ({
           key,
           title,
           spoiler,
           intro,
+          facts: facts || [],
           blocks: blocks.map(({ heading, body, tips }) => ({ heading, body, tips })),
           sources: sources.filter((x) => !/youtube\.com|youtu\.be/.test(x.url)),
         })),

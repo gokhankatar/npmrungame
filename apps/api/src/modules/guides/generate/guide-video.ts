@@ -59,6 +59,7 @@ export function videoPrompt(game: string, sections: GuideSection[]) {
     "- op=add: rehberde hiç olmayan, oyuncuya gerçekten yararlı bilgi (görevin nasıl yapılacağı, nereye gidileceği, kaçırılabilecek şey, boss taktiği, gizli yer, önemli seçim). Var olan bir alt başlığa uyuyorsa heading o alt başlığın adı birebir olsun; uymuyorsa yeni kısa bir alt başlık ver.",
     "- Rehberde zaten yazan bilgiyi tekrar ekleme. Önemsiz ayrıntı (menü rengi, kısa yürüme) ekleme.",
     "- text: kendi cümlelerinle, oyuncuya yol gösteren akıcı Türkçe (\"şuraya git, bunu kaçırma\"). 1-3 kısa paragraf ya da \"- \" ile başlayan madde satırları. Markdown başlık (#) kullanma.",
+    "- text içinde uygunsa zengin öğe kullan (her biri kendi satırında): sıralı adımlar \"1. \", karşılaştırma tablosu \"| a | b |\" (ilk satır başlık), kaçırılabilir/tehlikeli şey \"!! \", kısa not \">> \".",
     "- Oyundaki özel adlar (karakter, yer, eşya, beceri, görev) oyundaki İngilizce halleriyle kalsın.",
     "- at: bilginin videoda göründüğü saniye (videonun başından).",
     "- Hikâye sürprizlerini yalnızca story ve side bölümlerine yaz; oralarda da en büyük sürprizi açıkça söyleme.",

@@ -199,7 +199,7 @@ useHead(() => ({
           <v-icon icon="mdi-lock-outline" size="16" />
         </li>
       </ol>
-      <GuideBody v-else-if="!loading" :sections="guide.body" :wiki="guide.wiki" />
+      <GuideBody v-else-if="!loading" :sections="guide.body" :wiki="guide.wiki" :shots="guide.shots" />
     </template>
     <div v-else-if="loading" class="gp__skel-page" role="status" :aria-label="L('Rehber yükleniyor', 'Loading guide')">
       <span class="gp__sk gp__sk--back" />

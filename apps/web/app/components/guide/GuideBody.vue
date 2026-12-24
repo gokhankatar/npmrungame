@@ -3,7 +3,7 @@
 import type { GuidePublicSection } from "../../../../../packages/shared/src/guide";
 import { guideHtml } from "~/utils/guide/guideText";
 
-const props = defineProps<{ sections: GuidePublicSection[]; wiki?: string }>();
+const props = defineProps<{ sections: GuidePublicSection[]; wiki?: string; shots?: string[] }>();
 const { locale } = useAppLocale();
 const L = (t: string, e: string) => (locale.value === "en" ? e : t);
 
@@ -148,6 +148,58 @@ function onKey(e: KeyboardEvent) {
 }
 onMounted(() => window.addEventListener("keydown", onKey));
 onBeforeUnmount(() => window.removeEventListener("keydown", onKey));
+
+/** Dikkat / bilgi kutusu başlıkları */
+const labels = computed(() => ({ warn: L("Dikkat", "Heads up"), note: L("Bilgi", "Good to know") }));
+
+/** Bölümün görseli: oyunun Steam ekran görüntülerinden, bölüm sırasına göre */
+const shot = computed(() => {
+  const list = props.shots || [];
+  return list.length ? list[idx.value % list.length]! : "";
+});
+/** Görsel büyütme (tıklayınca tam ekran, oklarla gezilir) */
+const zoomAt = ref(-1);
+const zoomSrc = computed(() => (zoomAt.value >= 0 ? (props.shots || [])[zoomAt.value] || "" : ""));
+const openZoom = () => (zoomAt.value = (props.shots || []).indexOf(shot.value));
+const stepZoom = (d: number) => {
+  const n = (props.shots || []).length;
+  if (n) zoomAt.value = (zoomAt.value + d + n) % n;
+};
+function onZoomKey(e: KeyboardEvent) {
+  if (zoomAt.value < 0) return;
+  if (e.key === "Escape") zoomAt.value = -1;
+  else if (e.key === "ArrowRight") stepZoom(1);
+  else if (e.key === "ArrowLeft") stepZoom(-1);
+}
+onMounted(() => window.addEventListener("keydown", onZoomKey));
+onBeforeUnmount(() => window.removeEventListener("keydown", onZoomKey));
+
+/** Kaydırınca beliren bloklar: görünür olunca "is-in" sınıfı (bir kez) */
+let io: IntersectionObserver | null = null;
+const vReveal = {
+  mounted(el: HTMLElement) {
+    if (typeof IntersectionObserver === "undefined" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      el.classList.add("is-in");
+      return;
+    }
+    io ??= new IntersectionObserver(
+      (entries) => {
+        for (const en of entries) {
+          if (!en.isIntersecting) continue;
+          en.target.classList.add("is-in");
+          io?.unobserve(en.target);
+        }
+      },
+      { rootMargin: "0px 0px -8% 0px", threshold: 0.08 }
+    );
+    el.classList.add("rv");
+    io.observe(el);
+  },
+  unmounted(el: HTMLElement) {
+    io?.unobserve(el);
+  },
+};
+onBeforeUnmount(() => io?.disconnect());
 const wikiName = computed(() => props.wiki?.match(/^https:\/\/([a-z0-9-]+)\.fandom\.com/)?.[1]?.replace(/-/g, " ") || "");
 </script>
 
@@ -215,11 +267,18 @@ const wikiName = computed(() => props.wiki?.match(/^https:\/\/([a-z0-9-]+)\.fand
           <button type="button" @click="reveal(current.key)">{{ L("Yine de göster", "Show anyway") }}</button>
         </div>
         <template v-else>
+          <button v-if="shot" type="button" class="gb__shot" :aria-label="L('Görseli büyüt', 'Enlarge image')" @click="openZoom">
+            <img :src="shot" :alt="current.title" loading="lazy" width="1280" height="720" />
+            <span class="gb__shot-zoom"><v-icon icon="mdi-magnify-plus-outline" size="18" /></span>
+          </button>
+          <ul v-if="current.facts?.length" class="gb__facts">
+            <li v-for="(f, j) in current.facts" :key="j" :style="{ '--i': j }"><small>{{ f.label }}</small><strong>{{ f.value }}</strong></li>
+          </ul>
           <p v-if="current.intro" class="gb__intro">{{ current.intro }}</p>
-          <article v-for="(b, i) in current.blocks" :key="i" class="gb__block">
+          <article v-for="(b, i) in current.blocks" :key="i" v-reveal class="gb__block">
             <h3>{{ b.heading }}</h3>
             <!-- eslint-disable-next-line vue/no-v-html -- guideHtml metni önce kaçırır -->
-            <div class="gb__text" v-html="guideHtml(b.body)" />
+            <div class="gb__text" v-html="guideHtml(b.body, labels)" />
             <ul v-if="b.tips.length" class="gb__tips">
               <li v-for="(t, j) in b.tips" :key="j"><v-icon icon="mdi-lightbulb-on-outline" size="16" />{{ t }}</li>
             </ul>
@@ -247,6 +306,19 @@ const wikiName = computed(() => props.wiki?.match(/^https:\/\/([a-z0-9-]+)\.fand
         <span v-else class="gb__pdone"><v-icon icon="mdi-flag-checkered" size="20" />{{ L("Rehberin sonuna geldin. İyi oyunlar!", "You reached the end. Have fun!") }}</span>
       </nav>
     </div>
+    <Teleport to="body">
+      <Transition name="gb-zoom">
+        <div v-if="zoomSrc" class="gb__zoom" role="dialog" aria-modal="true" :aria-label="L('Görsel', 'Image')" @click.self="zoomAt = -1">
+          <img :src="zoomSrc" alt="" />
+          <button type="button" class="gb__zbtn gb__zbtn--x" :aria-label="L('Kapat', 'Close')" @click="zoomAt = -1"><v-icon icon="mdi-close" size="22" /></button>
+          <template v-if="(shots || []).length > 1">
+            <button type="button" class="gb__zbtn gb__zbtn--l" :aria-label="L('Önceki', 'Previous')" @click="stepZoom(-1)"><v-icon icon="mdi-chevron-left" size="28" /></button>
+            <button type="button" class="gb__zbtn gb__zbtn--r" :aria-label="L('Sonraki', 'Next')" @click="stepZoom(1)"><v-icon icon="mdi-chevron-right" size="28" /></button>
+            <span class="gb__zcount">{{ zoomAt + 1 }} / {{ (shots || []).length }}</span>
+          </template>
+        </div>
+      </Transition>
+    </Teleport>
   </div>
 </template>
 
@@ -291,6 +363,76 @@ const wikiName = computed(() => props.wiki?.match(/^https:\/\/([a-z0-9-]+)\.fand
 .gb__text :deep(p) { margin: 0 0 0.7rem; }
 .gb__text :deep(ul) { margin: 0 0 0.7rem; padding-left: 1.2rem; }
 .gb__text :deep(li) { margin: 0.2rem 0; }
+/* Bölüm görseli */
+.gb__shot { position: relative; display: block; width: 100%; margin: 0 0 1rem; padding: 0; overflow: hidden; border: 0; border-radius: 1rem; cursor: zoom-in; background: rgb(255 255 255 / 0.04); }
+.gb__shot img { display: block; width: 100%; aspect-ratio: 16 / 4.5; max-height: 12.5rem; object-fit: cover; object-position: center 35%; transition: transform 6s ease-out; }
+.gb__shot:hover img { transform: scale(1.04); }
+.gb__shot::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(8 12 22 / 0.55), transparent 45%); pointer-events: none; }
+.gb__shot-zoom { position: absolute; right: 0.7rem; bottom: 0.7rem; z-index: 1; display: grid; place-items: center; width: 2.2rem; height: 2.2rem; border-radius: 50%; color: #fff; background: rgb(0 0 0 / 0.45); backdrop-filter: blur(6px); }
+/* Bölüm başı bilgi çipleri */
+.gb__facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.55rem; margin: 0 0 1rem; padding: 0; list-style: none; }
+.gb__facts li { display: grid; gap: 0.1rem; padding: 0.6rem 0.8rem; border-radius: 0.85rem; background: linear-gradient(135deg, rgb(105 240 174 / 0.08), rgb(102 192 244 / 0.06)); border: 1px solid rgb(105 240 174 / 0.18); animation: gb-pop 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(var(--i, 0) * 70ms); }
+.gb__facts small { font-size: 0.68rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
+.gb__facts strong { font-size: 0.95rem; font-weight: 850; }
+@keyframes gb-pop { from { opacity: 0; transform: translateY(6px) scale(0.97); } }
+/* Kaydırınca belirme */
+.gb__block.rv { opacity: 0; transform: translateY(14px); transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.gb__block.rv.is-in { opacity: 1; transform: none; }
+/* Adım adım yol: kart görününce çizgi dolar, adımlar sırayla gelir */
+.gb__text :deep(.gt-steps) { position: relative; display: grid; gap: 0.6rem; margin: 0.4rem 0 0.9rem; padding: 0; list-style: none; }
+.gb__text :deep(.gt-steps)::before { content: ""; position: absolute; left: 0.95rem; top: 0.9rem; bottom: 0.9rem; width: 2px; background: rgb(255 255 255 / 0.08); }
+.gb__text :deep(.gt-steps)::after { content: ""; position: absolute; left: 0.95rem; top: 0.9rem; width: 2px; height: 0; background: linear-gradient(#69f0ae, #a78bfa); transition: height 1.2s ease 0.2s; }
+.gb__block.is-in :deep(.gt-steps)::after { height: calc(100% - 1.8rem); }
+.gb__text :deep(.gt-steps li) { position: relative; display: flex; gap: 0.8rem; align-items: flex-start; margin: 0; padding: 0; }
+.gb__text :deep(.gt-steps li > div) { flex: 1; min-width: 0; padding: 0.55rem 0.8rem; border-radius: 0.8rem; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.07); }
+.gb__text :deep(.gt-step-n) { position: relative; z-index: 1; flex: none; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; margin-top: 0.3rem; border-radius: 50%; font-size: 0.85rem; font-weight: 900; color: #08131f; background: #69f0ae; box-shadow: 0 0 0 4px rgb(105 240 174 / 0.14); }
+.gb__block.rv :deep(.gt-steps li) { opacity: 0; transform: translateX(-8px); transition: opacity 0.4s ease, transform 0.4s ease; }
+.gb__block.rv.is-in :deep(.gt-steps li) { opacity: 1; transform: none; }
+.gb__block.is-in :deep(.gt-steps li:nth-child(2)) { transition-delay: 0.12s; }
+.gb__block.is-in :deep(.gt-steps li:nth-child(3)) { transition-delay: 0.24s; }
+.gb__block.is-in :deep(.gt-steps li:nth-child(4)) { transition-delay: 0.36s; }
+.gb__block.is-in :deep(.gt-steps li:nth-child(n + 5)) { transition-delay: 0.48s; }
+/* Tablo */
+.gb__text :deep(.gt-table) { margin: 0.4rem 0 0.9rem; overflow-x: auto; border-radius: 0.9rem; border: 1px solid rgb(255 255 255 / 0.09); }
+.gb__text :deep(table) { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.gb__text :deep(th) { padding: 0.6rem 0.8rem; text-align: left; font-size: 0.74rem; font-weight: 850; letter-spacing: 0.06em; text-transform: uppercase; color: #69f0ae; background: rgb(105 240 174 / 0.07); white-space: nowrap; }
+.gb__text :deep(td) { padding: 0.6rem 0.8rem; border-top: 1px solid rgb(255 255 255 / 0.06); vertical-align: top; line-height: 1.5; }
+.gb__text :deep(tbody tr) { transition: background 0.15s; }
+.gb__text :deep(tbody tr:hover) { background: rgb(255 255 255 / 0.035); }
+.gb__text :deep(td:first-child) { font-weight: 800; }
+/* Dikkat / bilgi kutuları */
+.gb__text :deep(.gt-call) { display: flex; gap: 0.7rem; align-items: flex-start; margin: 0.4rem 0 0.9rem; padding: 0.75rem 0.9rem; border-radius: 0.85rem; line-height: 1.55; }
+.gb__text :deep(.gt-call .mdi) { font-size: 1.25rem; line-height: 1; margin-top: 0.1rem; }
+.gb__text :deep(.gt-call b) { display: block; margin-bottom: 0.1rem; font-size: 0.72rem; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase; }
+.gb__text :deep(.gt-call--warn) { background: linear-gradient(135deg, rgb(255 82 82 / 0.12), rgb(255 145 0 / 0.08)); border: 1px solid rgb(255 110 80 / 0.35); }
+.gb__text :deep(.gt-call--warn .mdi), .gb__text :deep(.gt-call--warn b) { color: #ff8a65; }
+.gb__text :deep(.gt-call--note) { background: rgb(102 192 244 / 0.08); border: 1px solid rgb(102 192 244 / 0.3); }
+.gb__text :deep(.gt-call--note .mdi), .gb__text :deep(.gt-call--note b) { color: #66c0f4; }
+/* Büyütülmüş görsel */
+.gb__zoom { position: fixed; inset: 0; z-index: 3000; display: grid; place-items: center; padding: clamp(0.8rem, 4vw, 3rem); background: rgb(3 6 12 / 0.9); backdrop-filter: blur(6px); }
+.gb__zoom img { max-width: 100%; max-height: 100%; border-radius: 0.8rem; box-shadow: 0 30px 80px rgb(0 0 0 / 0.6); }
+.gb__zbtn { position: absolute; display: grid; place-items: center; width: 2.8rem; height: 2.8rem; border: 0; border-radius: 50%; color: #fff; background: rgb(255 255 255 / 0.1); cursor: pointer; }
+.gb__zbtn:hover { background: rgb(255 255 255 / 0.2); }
+.gb__zbtn--x { top: 1rem; right: 1rem; }
+.gb__zbtn--l { left: 1rem; top: 50%; transform: translateY(-50%); }
+.gb__zbtn--r { right: 1rem; top: 50%; transform: translateY(-50%); }
+.gb__zcount { position: absolute; bottom: 1rem; left: 50%; transform: translateX(-50%); padding: 0.25rem 0.7rem; border-radius: 999px; font-size: 0.8rem; font-weight: 800; color: #fff; background: rgb(255 255 255 / 0.1); }
+.gb-zoom-enter-active, .gb-zoom-leave-active { transition: opacity 0.2s ease; }
+.gb-zoom-enter-from, .gb-zoom-leave-to { opacity: 0; }
+@media (max-width: 600px) {
+  .gb__shot img { aspect-ratio: 16 / 7; max-height: 10rem; }
+  .gb__text :deep(.gt-table) { border: 0; overflow: visible; }
+  .gb__text :deep(thead) { display: none; }
+  .gb__text :deep(table), .gb__text :deep(tbody), .gb__text :deep(tr), .gb__text :deep(td) { display: block; width: 100%; }
+  .gb__text :deep(tr) { margin-bottom: 0.6rem; border-radius: 0.8rem; border: 1px solid rgb(255 255 255 / 0.09); overflow: hidden; }
+  .gb__text :deep(td) { display: grid; grid-template-columns: 7rem minmax(0, 1fr); gap: 0.6rem; border-top: 1px solid rgb(255 255 255 / 0.05); }
+  .gb__text :deep(td:first-child) { border-top: 0; background: rgb(105 240 174 / 0.06); }
+  .gb__text :deep(td)::before { content: attr(data-label); font-size: 0.7rem; font-weight: 850; letter-spacing: 0.05em; text-transform: uppercase; opacity: 0.55; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gb__block.rv, .gb__block.rv :deep(.gt-steps li) { opacity: 1; transform: none; transition: none; }
+  .gb__facts li { animation: none; }
+}
 .gb__text :deep(strong) { font-weight: 800; color: color-mix(in oklab, #fff var(--tn, 100%), #0f172a); }
 .gb__tips { list-style: none; display: grid; gap: 0.4rem; margin: 0.3rem 0 0; padding: 0; }
 .gb__tips li { display: flex; gap: 0.5rem; align-items: flex-start; padding: 0.55rem 0.7rem; border-radius: 0.75rem; font-size: 0.9rem; line-height: 1.5; background: rgb(251 191 36 / 0.08); border-left: 3px solid #fbbf24; }

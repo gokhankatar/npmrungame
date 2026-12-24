@@ -16,7 +16,28 @@ const PLAYED_MIN = 60;
 const NOTIFY_MAX = 3_000;
 
 export const guideList = () => cached(`${PREFIX}list`, PUBLIC_TTL, () => apiFetch<GuideCard[]>("/guides")).then((r) => r.data);
-export const guideBySlug = (slug: string) => cached(`${PREFIX}slug:${slug}`, PUBLIC_TTL, () => apiFetch<GuideView>(`/guides/${encodeURIComponent(slug)}`)).then((r) => r.data);
+export const guideBySlug = (slug: string) =>
+  cached(`${PREFIX}slug:${slug}`, PUBLIC_TTL, async () => {
+    const g = await apiFetch<GuideView>(`/guides/${encodeURIComponent(slug)}`);
+    return { ...g, shots: await guideShots(g.appId) };
+  }).then((r) => r.data);
+
+/** Oyunun Steam ekran görüntüleri (en fazla 12; 7 gün saklanır). Steam'de olmayan oyunda boş */
+export async function guideShots(appId: number): Promise<string[]> {
+  if (!(appId > 0)) return [];
+  const { data } = await cached(`guides:shots:v1:${appId}`, 7 * 24 * 3600, async () => {
+    const r = await $fetch<Record<string, { success?: boolean; data?: { screenshots?: { path_full?: string }[] } }>>("https://store.steampowered.com/api/appdetails", {
+      query: { appids: appId, filters: "screenshots" },
+      timeout: 6_000,
+      retry: 0,
+    }).catch(() => null);
+    return (r?.[String(appId)]?.data?.screenshots || [])
+      .map((x) => String(x.path_full || "").split("?")[0]!)
+      .filter((u) => /^https:\/\/[\w.-]+\.(steamstatic|akamaihd)\.(com|net)\//.test(u))
+      .slice(0, 12);
+  });
+  return data;
+}
 /** Herkese giden hali: bölüm başlıkları ve kısa girişler; içerik ve videolar üyelere (GUIDE_MIN_LEVEL) */
 export const guideTeaser = (g: GuideView): GuideView & { locked: true } => ({
   ...g,
@@ -32,7 +53,10 @@ export const clearGuides = () => cacheDelPrefix(PREFIX);
 
 export const adminGuides = (event: H3Event) => apiFetch<GuideAdminRow[]>("/admin/guides", { event });
 export const adminGuide = (event: H3Event, appId: number) => apiFetch<GuideAdminView>(`/admin/guides/${appId}`, { event });
-export const adminPreview = (event: H3Event, slug: string) => apiFetch<GuideView>(`/admin/guides/preview/${encodeURIComponent(slug)}`, { event });
+export const adminPreview = async (event: H3Event, slug: string) => {
+  const g = await apiFetch<GuideView>(`/admin/guides/preview/${encodeURIComponent(slug)}`, { event });
+  return { ...g, shots: await guideShots(g.appId) };
+};
 export const adminGuideCall = <T = GuideAdminView>(event: H3Event, path: string, method: "POST" | "PATCH" | "DELETE", body?: Record<string, unknown>) =>
   apiFetch<T>(`/admin/guides/${path}`, { event, method, body, timeout: 20_000 });
 

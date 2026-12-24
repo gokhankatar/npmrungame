@@ -12,7 +12,11 @@ export type GuideSectionStatus = "planned" | "writing" | "done" | "empty" | "fai
 export type GuideSource = { title: string; url: string };
 /** Bloğun videodaki yeri: rehberde "Videoda izle 12:34" bağlantısı */
 export type GuideBlockVideo = { url: string; at: number };
-/** body: düz metin; boş satır paragraf, "- " ile başlayan satır madde, **kalın** */
+export type GuideFact = { label: string; value: string };
+/**
+ * body: düz metin; boş satır paragraf, "- " madde, **kalın**.
+ * Zengin öğeler (her biri kendi satırında): "1. " adım adım yol · "| a | b |" tablo (ilk satır başlık) · "!! " dikkat kutusu · ">> " bilgi kutusu
+ */
 export type GuideBlock = { heading: string; body: string; tips: string[]; video?: GuideBlockVideo };
 
 export type GuideSection = {
@@ -26,6 +30,8 @@ export type GuideSection = {
   spoiler: boolean;
   intro: string;
   blocks: GuideBlock[];
+  /** Bölüm başındaki kısa bilgiler (ör. Zorluk: Orta, Süre: ~1 saat); en fazla 4 */
+  facts?: GuideFact[];
   sources: GuideSource[];
   /** Kaynakta geçmeyen özel adlar: site sahibi onaylamadan önce bakar */
   unverified: string[];
@@ -59,8 +65,9 @@ export const GUIDE_READER_XP = 500;
 export type GuideImproving = { done: number; total: number; untilMs: number };
 export type GuideCard = { appId: number; slug: string; name: string; header: string; publishedAtMs: number; updatedAtMs: number; sections: number; improving?: GuideImproving };
 /** Herkese açık rehber: yalnızca yazılmış bölümler */
-export type GuidePublicSection = Pick<GuideSection, "key" | "title" | "spoiler" | "intro" | "blocks" | "sources">;
-export type GuideView = GuideCard & { wiki: string; playlist: string; body: GuidePublicSection[] };
+export type GuidePublicSection = Pick<GuideSection, "key" | "title" | "spoiler" | "intro" | "blocks" | "sources" | "facts">;
+/** shots: oyunun Steam ekran görüntüleri (site ekler; bölümlere sırayla dağıtılır) */
+export type GuideView = GuideCard & { wiki: string; playlist: string; body: GuidePublicSection[]; shots?: string[] };
 
 /** Yönetim listesi */
 export type GuideAdminRow = {
