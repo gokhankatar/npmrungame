@@ -96,6 +96,7 @@ export const messages: Record<Locale, Dict> = {
     "auth.reset.success":
       "Şifren güncellendi. Yeni şifrenle giriş yapabilirsin.",
     "auth.reset.mismatch": "Şifreler birbiriyle eşleşmiyor.",
+    "auth.reset.signedInNote": "Şifren değişince bütün cihazlarda oturumun kapanır, yeni şifrenle tekrar giriş yaparsın.",
     "auth.reset.invalidLink":
       "Sıfırlama bağlantısı geçersiz veya eksik. Lütfen tekrar istek gönder.",
 
@@ -2061,6 +2062,7 @@ export const messages: Record<Locale, Dict> = {
     "auth.reset.success":
       "Your password has been updated. You can sign in with your new password.",
     "auth.reset.mismatch": "Passwords do not match.",
+    "auth.reset.signedInNote": "Changing your password signs you out on every device; you'll sign in again with the new one.",
     "auth.reset.invalidLink":
       "The reset link is invalid or missing. Please request a new one.",
 

@@ -4,12 +4,12 @@
  */
 import { GIFT_REJECT_REASONS, giftRejectReason, isGiftRejectReason, type GiftRejectReasonId } from "~/utils/referral/referral";
 import { createAppMailer } from "../../infra/mailer";
-import { asDemo, sendFarewell, sendGiftDecision, sendGiftWarn, sendRegisterCode, sendResetLink } from "../auth/authMail";
+import { asDemo, sendFarewell, sendGiftDecision, sendGiftWarn, sendPasswordChanged, sendRegisterCode, sendResetLink } from "../auth/authMail";
 import { signupMail } from "../auth/signupMail";
 import { sendTest as sendDesktopTest } from "./campaign";
 import { contactMail } from "./contactMail";
 
-export const MAIL_DEMO_IDS = ["register", "reset", "gift_warn", "gift_approved", "gift_rejected", "farewell", "desktop", "signup", "contact"] as const;
+export const MAIL_DEMO_IDS = ["register", "reset", "password_changed", "gift_warn", "gift_approved", "gift_rejected", "farewell", "desktop", "signup", "contact"] as const;
 export type MailDemoId = (typeof MAIL_DEMO_IDS)[number];
 export const isMailDemo = (v: unknown): v is MailDemoId => MAIL_DEMO_IDS.includes(v as MailDemoId);
 
@@ -28,6 +28,8 @@ export async function sendMailDemo(id: MailDemoId, ownerUid: string, to: string,
       return tagged((t) => sendRegisterCode(t, "482917"), to);
     case "reset":
       return tagged((t) => sendResetLink(t, `${site}/auth/reset-password#deneme-baglantisi`), to);
+    case "password_changed":
+      return tagged((t) => sendPasswordChanged(t, { name, how: "reset", site, userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/131.0 Safari/537.36" }), to);
     case "gift_warn":
       return tagged((t) => sendGiftWarn(t, name, site), to);
     case "gift_approved":

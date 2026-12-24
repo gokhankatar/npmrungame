@@ -1,7 +1,8 @@
 import type { H3Event } from "h3";
 import type { DeviceRow, SessionGrant } from "../../../../../packages/shared/src/session";
 import { apiFetch } from "../../utils/integrations/api/apiClient";
-import { sendRegisterCode, sendResetLink } from "../../utils/modules/auth/authMail";
+import { sendPasswordChanged, sendRegisterCode, sendResetLink } from "../../utils/modules/auth/authMail";
+import { getUser } from "../../utils/modules/users/privateFields";
 import {
   assertSameSite, clearSession, deviceOf, finishSignIn, requireUser, sessionToken, siteOrigin, writeSession, type SignedIn,
 } from "../../utils/modules/auth/session";
@@ -14,6 +15,7 @@ type Route = (event: H3Event, body: Body) => Promise<unknown>;
 const post = <T>(event: H3Event, path: string, body: Body = {}) => apiFetch<T>(`/internal/auth/${path}`, { method: "POST", body: { ...body, ...deviceOf(event) } });
 const signIn = (path: string): Route => async (event, body) => finishSignIn(event, await post<SignedIn>(event, path, body));
 const mine = async (event: H3Event) => `/internal/auth/${encodeURIComponent(await requireUser(event))}`;
+const mailFailed = (e: any) => console.error("[auth] password mail failed:", String(e?.message || e).slice(0, 160));
 
 /** Bu tarayıcının oturum numarası (jetonun içinde); imzayı requireUser doğruladı */
 function sidOf(event: H3Event): string {
@@ -62,10 +64,18 @@ const ROUTES: Record<string, Route> = {
     if (token) void sendResetLink(String(email).trim(), `${siteOrigin(event)}/auth/reset-password#${token}`).catch((e) => console.error("[auth] reset mail failed:", String(e?.message || e).slice(0, 160)));
   },
   "POST reset/info": (event, body) => post(event, "reset/info", body),
-  "POST reset": (event, body) => post(event, "reset", body),
+  /** Bağlantı tek kullanımlık: adresi sıfırlamadan önce öğren, sonra "şifren değişti" postası */
+  "POST reset": async (event, body) => {
+    const info = await post<{ email: string }>(event, "reset/info", { token: body.token }).catch(() => null);
+    await post(event, "reset", body);
+    if (info?.email) void sendPasswordChanged(info.email, { how: "reset", site: siteOrigin(event), userAgent: deviceOf(event).userAgent }).catch(mailFailed);
+  },
   "POST password": async (event, { current, next }) => {
-    const base = await mine(event);
-    await apiFetch(`${base}/password`, { method: "POST", body: { sid: sidOf(event), current, next } });
+    const uid = await requireUser(event);
+    await apiFetch(`/internal/auth/${encodeURIComponent(uid)}/password`, { method: "POST", body: { sid: sidOf(event), current, next } });
+    void getUser(uid)
+      .then((u) => u?.email && sendPasswordChanged(String(u.email), { name: String(u.displayName || u.username || ""), how: "change", site: siteOrigin(event), userAgent: deviceOf(event).userAgent }))
+      .catch(mailFailed);
   },
   "POST desktop/start": async (event, { challenge }) => apiFetch(`${await mine(event)}/handoff`, { method: "POST", body: { challenge } }),
   "GET devices": async (event) => {

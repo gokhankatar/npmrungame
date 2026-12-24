@@ -1,4 +1,9 @@
 {
   // Kod yorumları Türkçe; İngilizce yazım denetçisi hepsini hata sayıyor
-  "cSpell.enabled": false
+  "cSpell.enabled": false,
+  // Markdown uyarısı MD047: dosya sonunda tek boş satır kalsın
+  "[markdown]": {
+    "files.insertFinalNewline": true,
+    "files.trimFinalNewlines": true
+  }
 }

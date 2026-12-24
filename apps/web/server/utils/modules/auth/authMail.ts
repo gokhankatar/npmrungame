@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { createAppMailer } from "../../infra/mailer";
 
+import { deviceOf } from "~/utils/auth/deviceName";
 import { GIFT_GAMES } from "~/utils/referral/referral";
 
 /** Görseller her zaman canlı siteden (yerelde gönderilen deneme postasında da görünsün) */
@@ -90,6 +91,39 @@ export const sendResetLink = (to: string, link: string) =>
        ${small("Bağlantı <strong>1 saat</strong> geçerlidir ve bir kez kullanılır. Bu isteği sen yapmadıysan maili yok say; şifren değişmez.")}`
     ),
   });
+
+/**
+ * Şifre değişti bildirimi: sıfırlama bağlantısıyla (`reset`) ya da hesap ayarlarından (`change`).
+ * Değişikliği sahibi yapmadıysa hemen yeni şifre alsın diye "şifremi unuttum" düğmesi var.
+ */
+export const sendPasswordChanged = (to: string, opts: { name?: string; how: "reset" | "change"; site: string; userAgent?: string; at?: number }) => {
+  const at = new Date(opts.at ?? Date.now()).toLocaleString("tr-TR", { timeZone: "Europe/Istanbul", dateStyle: "long", timeStyle: "short" });
+  const k = deviceOf(opts.userAgent || "");
+  const device = [k.os, k.app ? "npmrungame uygulaması" : k.browser].filter(Boolean).join(" · ") || "Bilinmeyen cihaz";
+  const hello = opts.name ? `Merhaba ${opts.name},` : "Merhaba,";
+  const signedOut = opts.how === "reset" ? "Güvenliğin için bütün cihazlardaki oturumların kapatıldı; yeni şifrenle tekrar giriş yapabilirsin." : "Güvenliğin için öteki cihazlardaki oturumların kapatıldı; bu cihazda açık kaldı.";
+  const forgot = `${opts.site}/auth/forgot-password`;
+  return send(to, {
+    subject: "npmrungame şifren değiştirildi",
+    text: `${hello}\n\nnpmrungame hesabının şifresi başarıyla değiştirildi.\n\nZaman: ${at} (TSİ)\nCihaz: ${device}\n\n${signedOut}\n\nBu değişikliği sen yapmadıysan hemen yeni şifre belirle: ${forgot}\nArdından bu e-postayı yanıtlayarak bize haber ver.\n\nnpmrungame`,
+    html: layout(
+      "şifre değişti",
+      `<p style="margin:0 0 12px">${opts.name ? `Merhaba <strong style="color:#ffffff">${esc(opts.name)}</strong>,` : "Merhaba,"}</p>
+       <p style="margin:0 0 16px">npmrungame hesabının şifresi <strong style="color:#69f0ae">başarıyla değiştirildi</strong> ✅</p>
+       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 16px;border-radius:12px;background:#151d30">
+         <tr><td style="padding:12px 14px 4px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">Zaman</td><td style="padding:12px 14px 4px;text-align:right;color:#e2e8f0;font-weight:700">${esc(at)}</td></tr>
+         <tr><td style="padding:4px 14px 12px;font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:#94a3b8">Cihaz</td><td style="padding:4px 14px 12px;text-align:right;color:#e2e8f0;font-weight:700">${esc(device)}</td></tr>
+       </table>
+       <p style="margin:0 0 18px">${signedOut}</p>
+       <div style="margin:0 0 16px;padding:12px 14px;border-radius:12px;background:#2a1215;border-left:3px solid #f87171">
+         <strong style="color:#fca5a5">Bu değişikliği sen yapmadıysan</strong> hemen yeni şifre belirle, ardından bu e-postayı yanıtlayarak bize haber ver.
+       </div>
+       ${button(forgot, "Yeni şifre belirle", "#f87171")}
+       ${small("Değişikliği sen yaptıysan başka bir şey yapmana gerek yok.")}`,
+      { accent: "#38bdf8" }
+    ),
+  });
+};
 
 const esc = (t: string) => t.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 

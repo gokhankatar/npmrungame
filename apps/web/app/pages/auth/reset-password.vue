@@ -2,11 +2,16 @@
 import { isStrongPassword } from "~/utils/auth/passwordPolicy";
 import AuthPasswordRules from "~/components/auth/AuthPasswordRules.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
+import store from "~/store/store";
 
 definePageMeta({
   layout: "auth",
-  middleware: "guest",
+  // guest yok: girişliyken de "şifremi bilmiyorum" bağlantısıyla şifre sıfırlanabilmeli
 });
+
+const { $auth } = useNuxtApp();
+const _store = store();
+const signedIn = ref(false);
 
 const { tx } = useAppLocale();
 const {
@@ -33,6 +38,7 @@ useSeoMeta({
 });
 
 onMounted(async () => {
+  signedIn.value = !!$auth.currentUser;
   if (!token) {
     checking.value = false;
     localError.value = tx("auth.reset.invalidLink");
@@ -60,6 +66,11 @@ async function onSubmit() {
   }
   try {
     await completePasswordReset(token, newPassword.value);
+    // Sunucu bütün oturumları kapattı; bu tarayıcıdaki oturum da kapansın ki giriş sayfası açılsın
+    if ($auth.currentUser) {
+      await $auth.signOut().catch(() => {});
+      _store.clearUser();
+    }
     success.value = true;
   } catch {
     localError.value = error.value;
@@ -101,6 +112,9 @@ async function onSubmit() {
       class="auth-form__fields"
       @submit.prevent="onSubmit"
     >
+      <p v-if="signedIn" class="auth-form__hint auth-form__hint--muted">
+        {{ tx("auth.reset.signedInNote") }}
+      </p>
       <div class="auth-form__field">
         <label for="new-password">{{ tx("auth.reset.newPassword") }}</label>
         <div class="auth-form__password">

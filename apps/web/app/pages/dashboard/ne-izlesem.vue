@@ -813,7 +813,7 @@ const FROM_ICON = { mood: "mdi-emoticon-outline", game: "mdi-controller-classic-
 </template>
 
 <style scoped>
-.wi { container-type: inline-size; width: 100%; max-width: max(1144px * var(--wide-k, 1), var(--wide-min, 0px)); margin-inline: auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
+.wi { container-type: inline-size; width: 100%; max-width: max(1144px * var(--wide-k, 1), var(--wide-min, 0px)); margin-inline: auto; padding-top: clamp(0.75rem, 2vw, 1.4rem); display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
 .wi__err { margin: 0; padding: 0.8rem 1rem; border-radius: 0.9rem; background: rgb(251 191 36 / 0.1); border: 1px solid rgb(251 191 36 / 0.3); }
 .wi__skel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.4rem; }
 /* Parlayan dolgu: çizgi, hap, afiş, kutucuk */
