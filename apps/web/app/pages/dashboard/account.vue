@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { deleteField, doc, serverTimestamp, updateDoc } from "~/data/docs";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
-import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 import AccountDevicesCard from "~/components/panel/AccountDevicesCard.vue";
 import AccountDeleteCard from "~/components/panel/AccountDeleteCard.vue";
 import PsnLinkWizard from "~/components/platforms/PsnLinkWizard.vue";
@@ -28,11 +27,6 @@ const { $auth, $db } = useNuxtApp();
 const _store = store();
 const { tx, locale } = useAppLocale();
 const { wide, setWide } = useWideLayout();
-const { owner: isOwnerAcc } = useRoleCaps();
-/** Sahibe özel: geniş ekran önerisini önizle (PanelWideSuggest, ?demo=genis) */
-function previewWideSuggest() {
-  void navigateTo({ query: { ...route.query, demo: "genis" } }, { replace: true });
-}
 
 /** Sekme adreste durur → "platform bağla" bağlantıları doğru yere açılır */
 const TABS = [
@@ -1054,9 +1048,6 @@ async function onDiscoverPrivacyChange(key: DiscoverPrivacyKey, e: Event) {
           <small>{{ tx("panel.account.view.wideHint") }}</small>
         </span>
       </label>
-      <button v-if="isOwnerAcc" type="button" class="account-wide-demo" @click="previewWideSuggest">
-        <v-icon icon="mdi-eye-outline" size="16" />{{ locale === "en" ? "Preview the wide-screen suggestion" : "Geniş ekran önerisini önizle" }}<small>Demo</small>
-      </button>
     </section>
 
     <section class="account-card">
@@ -2650,6 +2641,4 @@ html:not(.dark) .account-steam-auto {
   background: rgba(15, 23, 42, 0.04);
 }
 
-.account-wide-demo { display: inline-flex; align-items: center; gap: 0.4rem; width: fit-content; margin-top: 0.75rem; padding: 0.45rem 0.85rem; border-radius: 999px; font-size: 0.8rem; font-weight: 800; border: 1px dashed rgb(251 191 36 / 0.6); color: inherit; }
-.account-wide-demo small { padding: 0.05rem 0.4rem; border-radius: 999px; font-size: 0.64rem; color: #0b0f19; background: #fbbf24; }
 </style>
