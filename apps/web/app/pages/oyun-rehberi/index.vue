@@ -45,10 +45,14 @@ const DOTS: [number, number][] = [[28, 30], [70, 24], [80, 62], [22, 70], [58, 8
 
     <div v-if="shown.length" class="gl__grid">
       <NuxtLink v-for="g in shown" :key="g.appId" :to="`/oyun-rehberi/${g.slug}`" class="gl__card">
-        <img :src="g.header" :alt="g.name" loading="lazy" width="460" height="215" />
-        <div>
+        <span class="gl__img"><img :src="g.header" :alt="g.name" loading="lazy" width="460" height="215" /></span>
+        <div class="gl__body">
           <strong>{{ g.name }}</strong>
-          <span>{{ g.sections }} {{ L("bölüm", "sections") }}<b v-if="g.improving" class="gl__grow"><i aria-hidden="true" />{{ L("Gelişiyor", "Improving") }}</b></span>
+          <span class="gl__meta">
+            <em class="gl__chip"><v-icon icon="mdi-book-open-page-variant" size="14" />{{ g.sections }} {{ L("bölüm", "sections") }}</em>
+            <b v-if="g.improving" class="gl__grow"><i aria-hidden="true" />{{ L("Gelişiyor", "Improving") }}</b>
+            <v-icon class="gl__go" icon="mdi-arrow-right" size="18" />
+          </span>
         </div>
       </NuxtLink>
     </div>
@@ -95,12 +99,18 @@ const DOTS: [number, number][] = [[28, 30], [70, 24], [80, 62], [22, 70], [58, 8
 .gl__search { display: flex; align-items: center; gap: 0.5rem; max-width: 24rem; margin-top: 1.25rem; padding: 0.6rem 0.9rem; border-radius: 999px; background: rgb(var(--ink, 255 255 255) / 0.06); border: 1px solid rgb(var(--ink, 255 255 255) / 0.1); }
 .gl__search input { flex: 1; min-width: 0; background: none; border: 0; outline: 0; color: inherit; font: inherit; }
 .gl__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); gap: 1rem; margin-top: 1.5rem; }
-.gl__card { overflow: hidden; border-radius: 1.1rem; color: inherit; text-decoration: none; background: rgb(var(--ink, 255 255 255) / 0.045); border: 1px solid rgb(var(--ink, 255 255 255) / 0.09); transition: transform 0.18s, border-color 0.18s; }
-.gl__card:hover { transform: translateY(-3px); border-color: rgb(105 240 174 / 0.45); }
-.gl__card img { display: block; width: 100%; aspect-ratio: 460 / 215; object-fit: cover; }
-.gl__card div { display: grid; gap: 0.2rem; padding: 0.8rem 0.95rem 0.95rem; }
-.gl__card strong { font-size: 1rem; font-weight: 850; }
-.gl__card span { display: flex; align-items: center; gap: 0.5rem; font-size: 0.8rem; opacity: 0.65; }
+.gl__card { position: relative; display: flex; flex-direction: column; overflow: hidden; border-radius: 1.1rem; color: inherit; text-decoration: none; background: rgb(var(--ink, 255 255 255) / 0.045); border: 1px solid rgb(var(--ink, 255 255 255) / 0.09); box-shadow: 0 18px 40px -28px rgb(0 0 0 / 0.8); transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.gl__card:hover { transform: translateY(-4px); border-color: rgb(105 240 174 / 0.45); box-shadow: 0 24px 50px -26px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(105 240 174 / 0.15); }
+.gl__img { position: relative; display: block; overflow: hidden; aspect-ratio: 460 / 215; background: rgb(255 255 255 / 0.04); }
+.gl__img img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s ease; }
+.gl__img::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgb(8 11 20 / 0.55)); pointer-events: none; }
+.gl__card:hover .gl__img img { transform: scale(1.05); }
+.gl__body { display: grid; gap: 0.45rem; flex: 1; align-content: start; padding: 0.85rem 1rem 1rem; }
+.gl__card strong { font-size: 1.02rem; font-weight: 850; line-height: 1.3; }
+.gl__meta { display: flex; align-items: center; gap: 0.45rem; flex-wrap: wrap; font-size: 0.8rem; }
+.gl__chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.18rem 0.55rem; border-radius: 999px; font-style: normal; font-weight: 750; color: #66c0f4; background: rgb(102 192 244 / 0.12); }
+.gl__go { margin-left: auto; opacity: 0.4; transition: transform 0.2s, opacity 0.2s; }
+.gl__card:hover .gl__go { opacity: 1; color: #69f0ae; transform: translateX(3px); }
 .gl__grow { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.1rem 0.5rem; border-radius: 999px; font-size: 0.7rem; font-weight: 800; color: #69f0ae; background: rgb(105 240 174 / 0.12); border: 1px solid rgb(105 240 174 / 0.35); }
 .gl__grow i { width: 0.4rem; height: 0.4rem; border-radius: 50%; background: currentColor; }
 .gl__none { display: grid; justify-items: center; gap: 0.5rem; margin: 3rem auto 0; text-align: center; opacity: 0.85; }

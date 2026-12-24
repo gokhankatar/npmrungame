@@ -7,7 +7,7 @@ import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
-type Container = { name: string; status: string; image: string; health: "healthy" | "unhealthy" | "up" | "down" };
+type Container = { name: string; status: string; image: string; health: "healthy" | "unhealthy" | "up" | "down"; cpu?: number; mem?: number };
 type Status = {
   atMs: number;
   host: string;
@@ -102,7 +102,39 @@ const cpuPath = computed(() => path(1));
 const memPath = computed(() => path(2));
 const peakCpu = computed(() => Math.max(0, ...(s.value?.hist || []).map((p) => p[1])));
 
-const nice = (n: string) => n.replace(/^npmrungame-/, "").replace(/-1$/, "");
+const nice = (n: string) => n.replace(/^npmrungame-/, "");
+/** Konteynerin görevi, ikonu ve rengi */
+function role(name: string): { icon: string; label: string; color: string } {
+  const n = nice(name);
+  const web = n.match(/^web-(\d+)$/);
+  if (web) return { icon: "mdi-nuxt", label: L(`Site kopyası ${web[1]}`, `Site replica ${web[1]}`), color: "#00dc82" };
+  if (n.startsWith("api")) return { icon: "mdi-api", label: L("Api · NestJS", "API · NestJS"), color: "#f43f5e" };
+  if (n.startsWith("worker")) return { icon: "mdi-cog-sync", label: L("Arka plan işleri", "Background jobs"), color: "#f59e0b" };
+  if (n.startsWith("postgres")) return { icon: "mdi-elephant", label: L("Veritabanı · PostgreSQL", "Database · PostgreSQL"), color: "#60a5fa" };
+  if (n.startsWith("redis")) return { icon: "mdi-lightning-bolt", label: L("Önbellek · Redis", "Cache · Redis"), color: "#ef4444" };
+  if (n.startsWith("caddy")) return { icon: "mdi-earth", label: L("Kapı · HTTPS", "Gateway · HTTPS"), color: "#22d3ee" };
+  if (n.startsWith("registry")) return { icon: "mdi-package-variant-closed", label: L("İmaj deposu", "Image registry"), color: "#a78bfa" };
+  return { icon: "mdi-docker", label: L("Konteyner", "Container"), color: "#66c0f4" };
+}
+/** "Up 2 hours (healthy)" → "2 saattir ayakta" */
+function upFor(status: string) {
+  const m = status.match(/^Up (?:About )?(an?|\d+) (second|minute|hour|day|week|month)s?/i);
+  if (!m) return status.startsWith("Up") ? L("Ayakta", "Up") : L("Durmuş", "Stopped");
+  const n = /^an?$/i.test(m[1]!) ? 1 : Number(m[1]);
+  const u = m[2]!.toLowerCase();
+  const tr: Record<string, string> = { second: "sn", minute: "dk", hour: "saat", day: "gün", week: "hafta", month: "ay" };
+  return L(`${n} ${tr[u]}tir ayakta`.replace("sntir", "saniyedir").replace("dktir", "dakikadır").replace("saattir", "saattir").replace("güntir", "gündür").replace("haftatir", "haftadır").replace("aytir", "aydır"), `up ${n} ${u}${n > 1 ? "s" : ""}`);
+}
+const mb = (b?: number) => (b == null ? "" : b >= GB ? `${(b / GB).toLocaleString(en.value ? "en" : "tr", { maximumFractionDigits: 1 })} GB` : `${Math.round(b / 1024 ** 2)} MB`);
+const memOfTotal = (b?: number) => (b && s.value?.mem.total ? Math.min(100, (b / s.value.mem.total) * 100) : 0);
+/** Kart arkasındaki küçük çizgi (son 24 saat) */
+function spark(i: 1 | 2) {
+  const h = s.value?.hist || [];
+  if (h.length < 2) return "";
+  return h.map((p, k) => `${k ? "L" : "M"}${((k / (h.length - 1)) * 100).toFixed(2)},${(30 - (Math.min(100, p[i]) / 100) * 26).toFixed(2)}`).join(" ");
+}
+const cpuSpark = computed(() => spark(1));
+const memSpark = computed(() => spark(2));
 </script>
 
 <template>
@@ -130,25 +162,31 @@ const nice = (n: string) => n.replace(/^npmrungame-/, "").replace(/-1$/, "");
     <template v-else-if="s">
       <section class="sv__stats">
         <article class="sv__card" :data-tone="tone(s.cpuPct)">
-          <header><v-icon icon="mdi-cpu-64-bit" size="18" />{{ L("İşlemci", "CPU") }}</header>
+          <v-icon class="sv__wm" icon="mdi-cpu-64-bit" size="96" />
+          <svg v-if="cpuSpark" class="sv__spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path :d="`${cpuSpark} L100,30 L0,30 Z`" /></svg>
+          <header><span class="sv__ico"><v-icon icon="mdi-cpu-64-bit" size="18" /></span>{{ L("İşlemci", "CPU") }}</header>
           <strong>%{{ Math.round(s.cpuPct) }}</strong>
           <div class="sv__bar"><i :style="{ width: `${Math.min(100, s.cpuPct)}%` }" /></div>
           <small>{{ s.cpus }} {{ L("çekirdek", "cores") }} · {{ L("yük", "load") }} {{ s.load.map((x) => x.toFixed(2)).join(" / ") }}</small>
         </article>
         <article class="sv__card" :data-tone="tone(memPct)">
-          <header><v-icon icon="mdi-memory" size="18" />{{ L("Bellek", "Memory") }}</header>
+          <v-icon class="sv__wm" icon="mdi-memory" size="96" />
+          <svg v-if="memSpark" class="sv__spark" viewBox="0 0 100 30" preserveAspectRatio="none" aria-hidden="true"><path :d="`${memSpark} L100,30 L0,30 Z`" /></svg>
+          <header><span class="sv__ico"><v-icon icon="mdi-memory" size="18" /></span>{{ L("Bellek", "Memory") }}</header>
           <strong>{{ gb(s.mem.used) }} <em>/ {{ gb(s.mem.total) }}</em></strong>
           <div class="sv__bar"><i :style="{ width: `${memPct}%` }" /></div>
           <small>%{{ memPct }} {{ L("kullanımda", "in use") }} · {{ gb(s.mem.total - s.mem.used) }} {{ L("boş", "free") }}</small>
         </article>
         <article class="sv__card" :data-tone="tone(diskPct)">
-          <header><v-icon icon="mdi-harddisk" size="18" />{{ L("Disk", "Disk") }}</header>
+          <v-icon class="sv__wm" icon="mdi-harddisk" size="96" />
+          <header><span class="sv__ico"><v-icon icon="mdi-harddisk" size="18" /></span>{{ L("Disk", "Disk") }}</header>
           <strong>{{ gb(s.disk.used) }} <em>/ {{ gb(s.disk.total) }}</em></strong>
           <div class="sv__bar"><i :style="{ width: `${diskPct}%` }" /></div>
           <small>%{{ diskPct }} {{ L("dolu", "used") }} · {{ L("imajlar", "images") }} {{ s.disk.images }}</small>
         </article>
-        <article class="sv__card" data-tone="ok">
-          <header><v-icon icon="mdi-clock-check-outline" size="18" />{{ L("Çalışma süresi", "Uptime") }}</header>
+        <article class="sv__card" data-tone="info">
+          <v-icon class="sv__wm" icon="mdi-clock-check-outline" size="96" />
+          <header><span class="sv__ico"><v-icon icon="mdi-clock-check-outline" size="18" /></span>{{ L("Çalışma süresi", "Uptime") }}</header>
           <strong>{{ uptime }}</strong>
           <small><v-icon icon="mdi-swap-vertical" size="14" />{{ L("Gelen", "In") }} {{ gb(s.net.rx) }} · {{ L("Giden", "Out") }} {{ gb(s.net.tx) }}</small>
           <small>{{ s.host }}</small>
@@ -178,14 +216,14 @@ const nice = (n: string) => n.replace(/^npmrungame-/, "").replace(/-1$/, "");
             <span class="sv__pill" :data-on="s.security.fail2ban">{{ s.security.fail2ban ? L("fail2ban açık", "fail2ban on") : L("fail2ban kapalı", "fail2ban off") }}</span>
           </header>
           <div class="sv__nums">
-            <div><strong>{{ s.security.sshFails24h }}</strong><small>{{ L("hatalı giriş denemesi (24 sa)", "failed logins (24h)") }}</small></div>
-            <div><strong>{{ s.security.banned }}</strong><small>{{ L("şu an engelli IP", "IPs banned now") }}</small></div>
-            <div><strong>{{ s.security.bannedTotal }}</strong><small>{{ L("toplam engellenen", "banned in total") }}</small></div>
+            <div data-k="fail"><span class="sv__nico"><v-icon icon="mdi-account-alert-outline" size="18" /></span><strong>{{ s.security.sshFails24h }}</strong><small>{{ L("hatalı giriş denemesi (24 sa)", "failed logins (24h)") }}</small></div>
+            <div data-k="ban"><span class="sv__nico"><v-icon icon="mdi-block-helper" size="16" /></span><strong>{{ s.security.banned }}</strong><small>{{ L("şu an engelli IP", "IPs banned now") }}</small></div>
+            <div data-k="total"><span class="sv__nico"><v-icon icon="mdi-shield-check-outline" size="18" /></span><strong>{{ s.security.bannedTotal }}</strong><small>{{ L("toplam engellenen", "banned in total") }}</small></div>
           </div>
           <template v-if="s.security.topSources.length">
             <p class="sv__sub">{{ L("En çok deneyen adresler", "Top sources") }}</p>
             <ul class="sv__src">
-              <li v-for="[ip, n] in s.security.topSources" :key="ip"><code>{{ ip }}</code><span>{{ n }}×</span></li>
+              <li v-for="[ip, n] in s.security.topSources" :key="ip"><v-icon icon="mdi-lan-disconnect" size="15" /><code>{{ ip }}</code><span>{{ n }}×</span></li>
             </ul>
           </template>
           <p class="sv__muted">{{ L("Giriş yalnızca SSH anahtarıyla; şifreyle giriş kapalı. 10 dakikada 5 hatalı deneme yapan IP 1 saat engellenir, tekrar ederse süre uzar.", "Key-only SSH; passwords are off. 5 failures in 10 minutes bans an IP for an hour, longer for repeat offenders.") }}</p>
@@ -198,9 +236,17 @@ const nice = (n: string) => n.replace(/^npmrungame-/, "").replace(/-1$/, "");
           <span class="sv__pill" :data-on="healthy === s.containers.length">{{ healthy }}/{{ s.containers.length }} {{ L("ayakta", "running") }}</span>
         </header>
         <ul class="sv__boxes">
-          <li v-for="c in s.containers" :key="c.name" :data-h="c.health">
-            <i aria-hidden="true" />
-            <div><strong>{{ nice(c.name) }}</strong><small>{{ c.status }}</small></div>
+          <li v-for="c in s.containers" :key="c.name" :data-h="c.health" :style="{ '--rc': role(c.name).color }">
+            <div class="sv__btop">
+              <span class="sv__bico"><v-icon :icon="role(c.name).icon" size="22" /></span>
+              <div class="sv__bname"><strong>{{ nice(c.name) }}</strong><small>{{ role(c.name).label }}</small></div>
+              <i class="sv__dot" :title="c.health" aria-hidden="true" />
+            </div>
+            <div v-if="c.cpu != null || c.mem != null" class="sv__bstats">
+              <span><v-icon icon="mdi-cpu-64-bit" size="13" />%{{ (c.cpu ?? 0).toLocaleString(en ? "en" : "tr", { maximumFractionDigits: 1 }) }}<b class="sv__mini"><i :style="{ width: `${Math.min(100, (c.cpu ?? 0) / Math.max(1, s.cpus))}%` }" /></b></span>
+              <span><v-icon icon="mdi-memory" size="13" />{{ mb(c.mem) }}<b class="sv__mini"><i :style="{ width: `${memOfTotal(c.mem)}%` }" /></b></span>
+            </div>
+            <small class="sv__bup"><v-icon icon="mdi-timer-outline" size="13" />{{ upFor(c.status) }}<template v-if="c.health === 'healthy'"> · {{ L("sağlıklı", "healthy") }}</template><template v-else-if="c.health === 'unhealthy'"> · {{ L("sorunlu", "unhealthy") }}</template></small>
           </li>
         </ul>
       </section>
@@ -222,9 +268,10 @@ const nice = (n: string) => n.replace(/^npmrungame-/, "").replace(/-1$/, "");
 
 .sv__stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.85rem; }
 .sv__card, .sv__panel { position: relative; display: grid; gap: 0.45rem; padding: 1rem 1.1rem; border-radius: 1.1rem; background: rgb(255 255 255 / 0.035); border: 1px solid rgb(255 255 255 / 0.08); }
-.sv__card { --c: #69f0ae; overflow: hidden; }
+.sv__card { --c: #69f0ae; overflow: hidden; min-height: 9.5rem; }
 .sv__card[data-tone="warn"] { --c: #fbbf24; }
 .sv__card[data-tone="bad"] { --c: #f87171; }
+.sv__card[data-tone="info"] { --c: #a78bfa; }
 .sv__card::before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: var(--c); opacity: 0.8; }
 .sv__card header, .sv__panel h2 { display: flex; align-items: center; gap: 0.45rem; margin: 0; font-size: 0.78rem; font-weight: 850; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.7; }
 .sv__card header .v-icon { color: var(--c); }
@@ -260,15 +307,39 @@ const nice = (n: string) => n.replace(/^npmrungame-/, "").replace(/-1$/, "");
 .sv__src { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
 .sv__src li { display: flex; justify-content: space-between; padding: 0.35rem 0.6rem; border-radius: 0.6rem; font-size: 0.82rem; background: rgb(255 255 255 / 0.03); }
 .sv__src code { font-family: ui-monospace, monospace; }
-.sv__boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 13rem), 1fr)); gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
-.sv__boxes li { --h: #69f0ae; display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 0.75rem; border-radius: 0.85rem; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.07); }
+.sv__boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
+.sv__boxes li { --h: #69f0ae; --rc: #66c0f4; position: relative; display: grid; gap: 0.55rem; padding: 0.8rem 0.9rem; border-radius: 0.95rem; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 12%, transparent), transparent 60%), rgb(255 255 255 / 0.035); border: 1px solid color-mix(in srgb, var(--rc) 22%, rgb(255 255 255 / 0.06)); transition: transform 0.15s, border-color 0.15s; }
+.sv__boxes li:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--rc) 50%, transparent); }
 .sv__boxes li[data-h="up"] { --h: #66c0f4; }
 .sv__boxes li[data-h="unhealthy"] { --h: #fbbf24; }
 .sv__boxes li[data-h="down"] { --h: #f87171; }
-.sv__boxes i { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--h); box-shadow: 0 0 8px var(--h); }
-.sv__boxes div { display: grid; min-width: 0; }
-.sv__boxes strong { font-size: 0.88rem; font-weight: 800; }
-.sv__boxes small { overflow: hidden; font-size: 0.72rem; white-space: nowrap; text-overflow: ellipsis; opacity: 0.6; }
+.sv__btop { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
+.sv__bico { flex: none; display: grid; place-items: center; width: 2.4rem; height: 2.4rem; border-radius: 0.75rem; color: var(--rc); background: color-mix(in srgb, var(--rc) 16%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--rc) 30%, transparent); }
+.sv__bname { display: grid; flex: 1; min-width: 0; }
+.sv__bname strong { font-size: 0.92rem; font-weight: 850; }
+.sv__bname small { overflow: hidden; font-size: 0.72rem; white-space: nowrap; text-overflow: ellipsis; opacity: 0.65; }
+.sv__dot { flex: none; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--h); box-shadow: 0 0 0 0 var(--h); animation: sv-dot 2.4s infinite; }
+@keyframes sv-dot { 0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--h) 60%, transparent); } 70%, 100% { box-shadow: 0 0 0 0.4rem transparent; } }
+.sv__bstats { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; }
+.sv__bstats span { display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 0.25rem; row-gap: 0.25rem; font-size: 0.76rem; font-weight: 750; font-variant-numeric: tabular-nums; }
+.sv__bstats .v-icon { opacity: 0.6; }
+.sv__mini { grid-column: 1 / -1; display: block; height: 4px; border-radius: 999px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
+.sv__mini i { display: block; height: 100%; min-width: 2px; border-radius: inherit; background: var(--rc); }
+.sv__bup { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; opacity: 0.6; }
+.sv__ico { display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 0.6rem; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); }
+.sv__wm { position: absolute; right: -0.6rem; bottom: -0.9rem; color: var(--c); opacity: 0.07; pointer-events: none; }
+.sv__spark { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 42%; pointer-events: none; }
+.sv__spark path { fill: color-mix(in srgb, var(--c) 10%, transparent); stroke: color-mix(in srgb, var(--c) 45%, transparent); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sv__card > :not(.sv__wm):not(.sv__spark) { position: relative; }
+.sv__nums div { position: relative; --k: #94a3b8; border: 1px solid color-mix(in srgb, var(--k) 25%, transparent); background: linear-gradient(160deg, color-mix(in srgb, var(--k) 12%, transparent), transparent 70%); }
+.sv__nums div[data-k="fail"] { --k: #f87171; }
+.sv__nums div[data-k="ban"] { --k: #fb923c; }
+.sv__nums div[data-k="total"] { --k: #69f0ae; }
+.sv__nums div[data-k="fail"] strong { color: #fca5a5; }
+.sv__nico { position: absolute; top: 0.6rem; right: 0.6rem; display: grid; place-items: center; width: 1.9rem; height: 1.9rem; border-radius: 0.6rem; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
+.sv__src li { align-items: center; gap: 0.5rem; }
+.sv__src li .v-icon { color: #f87171; opacity: 0.8; }
+.sv__src li span { margin-left: auto; font-weight: 800; color: #fca5a5; }
 .sv__skel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.85rem; }
 .sv__skel div { height: 8rem; border-radius: 1.1rem; background: linear-gradient(90deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04)); background-size: 200% 100%; animation: sv-sk 1.4s linear infinite; }
 @keyframes sv-sk { to { background-position: -200% 0; } }
@@ -283,7 +354,10 @@ const nice = (n: string) => n.replace(/^npmrungame-/, "").replace(/-1$/, "");
   .sv__nums { grid-template-columns: minmax(0, 1fr); }
 }
 :global(.panel-shell[data-theme="light"] .sv__card), :global(.panel-shell[data-theme="light"] .sv__panel), :global(.panel-shell[data-theme="light"] .sv__boxes li), :global(.panel-shell[data-theme="light"] .sv__nums div) { background: rgb(15 23 42 / 0.035); border-color: rgb(15 23 42 / 0.1); }
+:global(.panel-shell[data-theme="light"] .sv__mini) { background: rgb(15 23 42 / 0.08); }
+:global(.panel-shell[data-theme="light"] .sv__nums div[data-k="fail"] strong) { color: #dc2626; }
+:global(.panel-shell[data-theme="light"] .sv__src li span) { color: #dc2626; }
 :global(.panel-shell[data-theme="light"] .sv__bar) { background: rgb(15 23 42 / 0.08); }
 :global(.panel-shell[data-theme="light"] .sv__grid-line) { stroke: rgb(15 23 42 / 0.08); }
-@media (prefers-reduced-motion: reduce) { .sv__live, .sv__spin, .sv__skel div { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .sv__live, .sv__spin, .sv__skel div, .sv__dot { animation: none; } }
 </style>

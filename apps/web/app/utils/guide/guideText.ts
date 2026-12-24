@@ -93,3 +93,20 @@ export function guideHtml(body: string, lb: GuideLabels = TR): string {
   }
   return out.join("");
 }
+
+/** Bölüm türünün ikonu ve rengi (rehber sayfası ve kilitli içindekiler) */
+const KIND_LOOK: Record<string, [string, string]> = {
+  start: ["mdi-flag-checkered", "#69f0ae"],
+  mechanics: ["mdi-sword-cross", "#f87171"],
+  progression: ["mdi-chart-timeline-variant-shimmer", "#a78bfa"],
+  builds: ["mdi-account-cog-outline", "#f472b6"],
+  gear: ["mdi-shield-half-full", "#60a5fa"],
+  economy: ["mdi-cash-multiple", "#fbbf24"],
+  world: ["mdi-map-outline", "#34d399"],
+  story: ["mdi-book-open-page-variant-outline", "#fb923c"],
+  side: ["mdi-map-marker-question-outline", "#22d3ee"],
+  achievements: ["mdi-trophy-outline", "#facc15"],
+  tips: ["mdi-lightbulb-on-outline", "#fde047"],
+};
+export const guideIcon = (key: string) => KIND_LOOK[key]?.[0] || "mdi-text-box-outline";
+export const guideColor = (key: string) => KIND_LOOK[key]?.[1] || "#66c0f4";

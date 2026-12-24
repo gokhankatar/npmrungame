@@ -31,7 +31,7 @@ export const isRefCode = (code: string) => code.length === REF_LEN && [...code].
 /** Kampanya bitişi: 31 Ocak 2027 23:59:59 (Türkiye) */
 export const GIFT_ENDS_AT = Date.parse("2027-01-31T23:59:59+03:00");
 /** Kampanya herkese duyuruldu mu: kapalıyken üst menüdeki bağlantıyı yalnızca site sahibi görür */
-export const GIFT_LIVE = false;
+export const GIFT_LIVE = true;
 export const REF_MIN_PLAYERS = 15;
 
 export type GiftGame = { igdb: number; name: string; release: string; cover: string; art: string };

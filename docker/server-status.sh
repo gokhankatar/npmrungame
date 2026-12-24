@@ -35,11 +35,25 @@ for line in open("/proc/net/dev").readlines()[2:]:
     if int(f[0]) > net["rx"]:
         net = {"rx": int(f[0]), "tx": int(f[8])}
 
+UNITS = {"b": 1, "kib": 1024, "mib": 1024**2, "gib": 1024**3, "kb": 1000, "mb": 1000**2, "gb": 1000**3}
+def size(t):
+    m = re.match(r"([\d.]+)\s*([a-z]+)", t.strip().lower())
+    return int(float(m.group(1)) * UNITS.get(m.group(2), 1)) if m else 0
+
+# Konteyner başına işlemci (% tek çekirdeğe göre) ve bellek
+stats = {}
+for line in sh("docker stats --no-stream --format '{{.Name}}\t{{.CPUPerc}}\t{{.MemUsage}}'").splitlines():
+    n, c, m = (line.split("\t") + ["", "", ""])[:3]
+    try:
+        stats[n] = {"cpu": round(float(c.strip().rstrip("%") or 0), 1), "mem": size(m.split("/")[0])}
+    except ValueError:
+        pass
+
 containers = []
 for line in sh("docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Image}}'").splitlines():
     n, s, img = (line.split("\t") + ["", "", ""])[:3]
     health = "healthy" if "(healthy)" in s else "unhealthy" if "unhealthy" in s else "up" if s.startswith("Up") else "down"
-    containers.append({"name": n, "status": s, "image": img, "health": health})
+    containers.append({"name": n, "status": s, "image": img, "health": health, **stats.get(n, {})})
 
 images = 0
 for line in sh("docker system df --format '{{.Type}}\t{{.Size}}'").splitlines():

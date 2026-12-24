@@ -1,7 +1,7 @@
 <script setup lang="ts">
 /** Rehberin bölümleri: içindekiler, spoiler kutuları, ipuçları ve kaynaklar. Herkese açık sayfa ve yönetim önizlemesi kullanır */
 import type { GuidePublicSection } from "../../../../../packages/shared/src/guide";
-import { guideHtml } from "~/utils/guide/guideText";
+import { guideHtml, guideIcon } from "~/utils/guide/guideText";
 
 const props = defineProps<{ sections: GuidePublicSection[]; wiki?: string; shots?: string[] }>();
 const { locale } = useAppLocale();
@@ -12,20 +12,7 @@ const shown = ref(new Set<string>());
 const reveal = (key: string) => (shown.value = new Set([...shown.value, key]));
 const hidden = (s: GuidePublicSection) => s.spoiler && !shown.value.has(s.key);
 
-const ICON: Record<string, string> = {
-  start: "mdi-flag-checkered",
-  mechanics: "mdi-sword-cross",
-  progression: "mdi-chart-timeline-variant-shimmer",
-  builds: "mdi-account-cog-outline",
-  gear: "mdi-shield-half-full",
-  economy: "mdi-cash-multiple",
-  world: "mdi-map-outline",
-  story: "mdi-book-open-page-variant-outline",
-  side: "mdi-map-marker-question-outline",
-  achievements: "mdi-trophy-outline",
-  tips: "mdi-lightbulb-on-outline",
-};
-const icon = (key: string) => ICON[key] || "mdi-text-box-outline";
+const icon = guideIcon;
 
 /** Sayfa sayfa okuma: bir seferde tek bölüm, adres ?b=bölüm (paylaşılabilir) */
 const route = useRoute();

@@ -3,6 +3,7 @@
 import { guideIgdbId, type GuideView } from "../../../../../packages/shared/src/guide";
 import GuideBody from "~/components/guide/GuideBody.vue";
 import GuideShell from "~/components/guide/GuideShell.vue";
+import { guideColor, guideIcon } from "~/utils/guide/guideText";
 import store from "~/store/store";
 import { GUIDE_MIN_LEVEL, levelFromXp, xpForLevel } from "~/utils/badges/badges";
 
@@ -193,10 +194,14 @@ useHead(() => ({
         </NuxtLink>
       </section>
       <ol v-if="locked && !loading" class="gp__toc">
-        <li v-for="s in guide.body" :key="s.key">
+        <li v-for="(s, i) in guide.body" :key="s.key" :style="{ '--kc': guideColor(s.key), '--d': `${i * 50}ms` }">
+          <div class="gp__thead">
+            <span class="gp__tico"><v-icon :icon="guideIcon(s.key)" size="22" /></span>
+            <span class="gp__tnum">{{ String(i + 1).padStart(2, "0") }}</span>
+            <v-icon class="gp__tlock" icon="mdi-lock-outline" size="16" />
+          </div>
           <strong>{{ s.title }}<span v-if="s.spoiler" class="gp__sp">{{ L("Spoiler", "Spoiler") }}</span></strong>
-          <span v-if="s.intro">{{ s.intro }}</span>
-          <v-icon icon="mdi-lock-outline" size="16" />
+          <span v-if="s.intro" class="gp__tintro">{{ s.intro }}</span>
         </li>
       </ol>
       <GuideBody v-else-if="!loading" :sections="guide.body" :wiki="guide.wiki" :shots="guide.shots" />
@@ -279,7 +284,7 @@ useHead(() => ({
   .gp__ring { width: 3.8rem; height: 3.8rem; align-self: start; }
   .gp__grow-eta { grid-column: 1 / -1; justify-self: start; }
 }
-@media (prefers-reduced-motion: reduce) { .gp__grow, .gp__grow::before, .gp__grow-scan, .gp__sand, .gp__steps li .gp__step-dot { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .gp__toc li { animation: none; } .gp__grow, .gp__grow::before, .gp__grow-scan, .gp__sand, .gp__steps li .gp__step-dot { animation: none !important; } }
 /* "Gelişiyor": yazının üstünden geçen ışık */
 .gp__shine { background: linear-gradient(100deg, #b9f6ca 0%, #b9f6ca 38%, #ffffff 50%, #b9f6ca 62%, #b9f6ca 100%); background-size: 250% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; animation: gp-shine 2.6s linear infinite; }
 .gp__chip--grow { position: relative; overflow: hidden; }
@@ -332,10 +337,17 @@ useHead(() => ({
 .gp__bar { height: 6px; margin-top: 0.4rem; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
 .gp__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #66c0f4, #a78bfa); }
 .gp__btn { flex: none; padding: 0.6rem 1.1rem; border-radius: 999px; background: #66c0f4; color: #0b0f19; font-weight: 800; text-decoration: none; white-space: nowrap; }
-.gp__toc { display: grid; gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.gp__toc li { position: relative; display: grid; gap: 0.25rem; padding: 0.85rem 2.6rem 0.85rem 1rem; border-radius: 14px; border: 1px solid rgba(255, 255, 255, 0.08); background: rgba(15, 20, 32, 0.55); }
-.gp__toc li > span { font-size: 0.85rem; opacity: 0.7; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.gp__toc li :deep(.v-icon) { position: absolute; top: 0.95rem; right: 1rem; opacity: 0.55; }
+.gp__toc { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr)); gap: 0.85rem; margin: 0; padding: 0; list-style: none; }
+.gp__toc li { --kc: #66c0f4; position: relative; display: grid; align-content: start; gap: 0.45rem; padding: 1rem 1.1rem 1.1rem; border-radius: 1rem; overflow: hidden; border: 1px solid color-mix(in srgb, var(--kc) 22%, rgba(255, 255, 255, 0.06)); background: radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--kc) 14%, transparent), transparent 60%), rgba(15, 20, 32, 0.62); backdrop-filter: blur(6px); animation: gp-tin 0.45s ease both; animation-delay: var(--d); transition: transform 0.2s, border-color 0.2s; }
+.gp__toc li:hover { transform: translateY(-3px); border-color: color-mix(in srgb, var(--kc) 50%, transparent); }
+.gp__toc li::after { content: ""; position: absolute; inset: auto 0 0; height: 2px; background: linear-gradient(90deg, var(--kc), transparent); opacity: 0.6; }
+@keyframes gp-tin { from { opacity: 0; transform: translateY(10px); } }
+.gp__thead { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.15rem; }
+.gp__tico { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 0.8rem; color: var(--kc); background: color-mix(in srgb, var(--kc) 15%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kc) 32%, transparent); }
+.gp__tnum { font-size: 0.78rem; font-weight: 900; letter-spacing: 0.08em; opacity: 0.35; }
+.gp__tlock { margin-left: auto; opacity: 0.5; }
+.gp__toc li strong { font-size: 1rem; font-weight: 850; line-height: 1.3; }
+.gp__tintro { font-size: 0.84rem; line-height: 1.5; opacity: 0.7; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .gp__sp { margin-left: 0.5rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: rgba(248, 113, 113, 0.2); color: #fca5a5; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; vertical-align: middle; }
 .gp__missing { display: grid; justify-items: center; gap: 0.6rem; margin-top: 3rem; text-align: center; }
 .gp__missing a { color: #66c0f4; }
