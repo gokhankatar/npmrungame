@@ -26,6 +26,7 @@ import type { FinaleState } from "../achievements/finaleAchievement";
 import { mergeFinale } from "../achievements/finaleCheck";
 import { docQueryGte, type WriteOp } from "../../infra/docStore";
 import { gameFacts, igdbCardGames, nameToIgdb, steamToIgdb } from "./timeToBeat";
+import type { TempoChunk } from "~/utils/games/playTempo";
 
 export const TRACK_STATE_COLL = "play_track_state";
 /** Oyuncu başına takip aralığı */
@@ -86,6 +87,28 @@ export function findActive(
     const playingNow = t.platform === "steam" && !!steamNowAppId && t.appId === steamNowAppId;
     return playingNow || (t.lastPlayedAt != null && now - t.lastPlayedAt <= FIRST_SEEN_WINDOW_MS);
   });
+}
+
+/**
+ * Oyun temposu için bu turda oynanan süreler: önceki ölçümle aradaki fark (ilk ölçümde yok).
+ * Steam / PSN / Xbox anlık (bitiş = şimdi), Epic / Nintendo senkronla gelir (bitiş = son oynama).
+ */
+export function tempoChunks(titles: PlayedTitle[], prev: TrackState | null, now: number): TempoChunk[] {
+  if (!prev) return [];
+  const seen = new Set<string>();
+  const out: TempoChunk[] = [];
+  for (const t of titles) {
+    const k = titleKey(t);
+    const before = prev.snap[k];
+    if (t.minutes == null || before == null || seen.has(k)) continue;
+    seen.add(k);
+    const delta = t.minutes - before;
+    if (delta < 1) continue;
+    // Uzun aradan sonraki ilk ölçümde (cron durmuş vb.) ne zaman oynandığı belli değil: yalnızca güne yazılır
+    const live = (t.platform === "steam" || t.platform === "psn" || t.platform === "xbox") && now - prev.at <= 2 * 3600_000;
+    out.push({ minutes: delta, live, end: live ? now : t.lastPlayedAt || now });
+  }
+  return out;
 }
 
 export function snapshotOf(titles: PlayedTitle[]): Record<string, number> {

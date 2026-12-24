@@ -4,6 +4,7 @@ import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useFeatureAnnouncements } from "~/composables/site/useFeatureAnnouncements";
 import { formatNotifFull, formatNotifTime } from "~/utils/social/notifTime";
+import { priceText } from "~/utils/radar/priceAlert";
 
 withDefaults(
   defineProps<{
@@ -133,6 +134,12 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     void navigateTo(n.type !== "guide_ready" ? "/dashboard/oyun-rehberleri" : `/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
     return;
   }
+  if (n.type === "price_drop") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo("/dashboard/radar");
+    return;
+  }
   if (n.type === "pixel_duel" || n.type === "pixel_result") {
     open.value = false;
     if (!n.read) void markRead(n.id);
@@ -164,7 +171,13 @@ function onLiveOpen(n: (typeof notifications.value)[number]) {
 const BELL_MAX = 10;
 const bellItems = computed(() => [...notifications.value].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)).slice(0, BELL_MAX));
 
-const isGuide = (n: (typeof notifications.value)[number]) => n.type === "guide_review" || n.type === "guide_ready" || n.type === "guide_video";
+const isGuide = (n: (typeof notifications.value)[number]) => n.type === "guide_review" || n.type === "guide_ready" || n.type === "guide_video" || n.type === "price_drop";
+const priceLine = (n: (typeof notifications.value)[number]) =>
+  tx(n.low ? "panel.notify.priceLow" : "panel.notify.priceCut")
+    .replace("{game}", n.game || "")
+    .replace("{shop}", n.shop || "Steam")
+    .replace("{price}", n.price ? priceText(n.price, n.currency ?? null, locale.value === "en") : "")
+    .replace("{cut}", String(n.cut || ""));
 
 function canRespond(n: (typeof notifications.value)[number]) {
   if (n.type !== "friend_request" || n.resolved) return false;
@@ -325,6 +338,9 @@ const whenFull = (ms: number) =>
               <span v-else-if="n.type === 'finished_sync'" class="pnb__av pnb__av--fin">
                 <v-icon icon="mdi-flag-checkered" size="20" />
               </span>
+              <span v-else-if="n.type === 'price_drop'" class="pnb__av pnb__av--price">
+                <v-icon icon="mdi-tag-heart-outline" size="19" />
+              </span>
               <span v-else-if="isGuide(n)" class="pnb__av pnb__av--guide">
                 <v-icon icon="mdi-book-open-variant" size="19" />
               </span>
@@ -382,6 +398,7 @@ const whenFull = (ms: number) =>
               </template>
               <p v-else-if="n.type === 'guide_review'">{{ tx("panel.notify.guideReview").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'guide_ready'">{{ tx("panel.notify.guideReady").replace("{game}", n.game || "") }}</p>
+              <p v-else-if="n.type === 'price_drop'">{{ priceLine(n) }}</p>
               <p v-else-if="n.type === 'guide_video'">{{ tx("panel.notify.guideVideo").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'pixel_duel'">
                 <strong>{{ n.fromName }}</strong>
@@ -534,6 +551,12 @@ const whenFull = (ms: number) =>
 }
 .pnb__quiz-cta.pnb__fin-cta {
   background: linear-gradient(135deg, #16a34a, #0ea5e9);
+}
+.pnb__av--price {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #fbbf24, #f472b6) !important;
+  color: #0b0f19 !important;
 }
 .pnb__av--guide {
   display: grid;

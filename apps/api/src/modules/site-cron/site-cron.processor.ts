@@ -22,6 +22,8 @@ export const SITE_CRONS: Record<string, string> = {
   "finished-scan": "17 * * * *",
   "community-ttb": "41 * * * *",
   "media-sync": "3-59/10 * * * *",
+  /** 3 saatte bir: Radar'daki oyunların Steam fiyatı, indirimde zil bildirimi */
+  "price-watch": "25 */3 * * *",
 };
 
 @Processor(SITE_CRON, { concurrency: Object.keys(SITE_CRONS).length, lockDuration: TIMEOUT_MS + 30_000 })

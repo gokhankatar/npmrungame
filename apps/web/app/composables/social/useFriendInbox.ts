@@ -44,7 +44,8 @@ export type FriendNotifType =
   | "gift_warn"
   | "guide_review"
   | "guide_ready"
-  | "guide_video";
+  | "guide_video"
+  | "price_drop";
 
 export type FriendNotification = {
   id: string;
@@ -74,6 +75,13 @@ export type FriendNotification = {
   duelId?: string;
   /** guide_review (sahibe: taslak hazır) / guide_ready (oyunculara: yayında): rehberin adresi; oyun adı `game` */
   slug?: string;
+  /** price_drop: Radar'daki oyun indirimde (fiyat kuruş/cent, indirim %, en düşük mü) */
+  price?: number;
+  /** price_drop: mağaza adı (Steam, Epic Game Store, GOG…) */
+  shop?: string;
+  currency?: string | null;
+  cut?: number;
+  low?: boolean;
 };
 
 export type FriendSocialRow = {
@@ -331,7 +339,8 @@ export function useFriendInbox() {
             type !== "gift_warn" &&
             type !== "guide_review" &&
             type !== "guide_ready" &&
-            type !== "guide_video"
+            type !== "guide_video" &&
+            type !== "price_drop"
           ) {
             continue;
           }
@@ -354,7 +363,7 @@ export function useFriendInbox() {
             slug: data.slug ? String(data.slug) : undefined,
             gameImage: data.gameImage
               ? String(data.gameImage)
-              : (type === "guide_review" || type === "guide_ready" || type === "guide_video") && Number(data.appId) > 0
+              : (type === "guide_review" || type === "guide_ready" || type === "guide_video" || type === "price_drop") && Number(data.appId) > 0
                 ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${Number(data.appId)}/header.jpg`
                 : null,
             badgeId: data.badgeId ? String(data.badgeId) : undefined,
@@ -364,6 +373,11 @@ export function useFriendInbox() {
             count: Number(data.count) || undefined,
             games: Array.isArray(data.games) ? data.games.map(String).slice(0, 3) : undefined,
             duelId: data.duelId ? String(data.duelId) : undefined,
+            price: Number(data.price) > 0 ? Number(data.price) : undefined,
+            currency: data.currency ? String(data.currency) : null,
+            cut: Number(data.cut) || undefined,
+            low: data.low === true,
+            shop: data.shop ? String(data.shop).slice(0, 40) : undefined,
             platform:
               data.platform === "psn" || data.platform === "xbox" || data.platform === "steam"
                 ? data.platform

@@ -129,6 +129,18 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-lightbulb-on-outline",
       },
       {
+        title: "Oynama planım",
+        titleKey: "panel.nav.playPlan",
+        to: "/dashboard/oynama-plani",
+        icon: "mdi-calendar-clock",
+      },
+      {
+        title: "Oyuncu kimliğim",
+        titleKey: "panel.nav.identity",
+        to: "/dashboard/oyuncu-kimligi",
+        icon: "mdi-card-account-details-star-outline",
+      },
+      {
         title: "Ne izlesem",
         titleKey: "panel.nav.watchFit",
         to: "/dashboard/ne-izlesem",

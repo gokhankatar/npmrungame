@@ -85,8 +85,8 @@ const TOP9 = [1245620, 1174180, 1145350, 1593500, 413150, 1091500, 367520, 620, 
           <img :src="steam(1593500)" alt="" loading="lazy" decoding="async" />
           <ul><li><v-icon icon="mdi-steam" size="18" /><span /></li><li class="best"><v-icon :icon="EPIC_GAMES_ICON" size="18" /><span /><v-icon icon="mdi-tag-outline" size="16" /></li><li><v-icon icon="mdi-sony-playstation" size="18" /><span /></li></ul>
         </div>
-        <h3>{{ L("Radar", "Radar") }}</h3>
-        <p>{{ L("Almayı düşündüğün oyunları ekle, mağaza fiyatlarını yan yana gör.", "Add the games you're eyeing and see store prices side by side.") }}</p>
+        <h3>{{ L("Radar ve fiyat alarmı", "Radar and price alerts") }}</h3>
+        <p>{{ L("Almayı düşündüğün oyunu ekle. Steam TR'de indirime girince ya da en düşük fiyatını görünce haber veririz.", "Add a game you're eyeing. We tell you when it goes on sale on Steam or hits its lowest price yet.") }}</p>
       </NuxtLink>
 
       <NuxtLink :to="panel('/dashboard/friends')" class="lfe__tile" style="--c: 251 113 133">

@@ -319,6 +319,10 @@ onMounted(async () => {
         :cta-label="isLoggedIn ? tt('Panele dön') : tt('Takibe başla')"
       />
 
+      <section class="land__section" aria-labelledby="land-identity">
+        <LandingIdentity :logged-in="isLoggedIn" />
+      </section>
+
       <section class="land__section" aria-labelledby="land-fit">
         <LandingPlayFit :logged-in="isLoggedIn" />
       </section>

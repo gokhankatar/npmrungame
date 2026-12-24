@@ -20,7 +20,7 @@ export type LibraryValueParts = Partial<Record<"steam" | "psn" | "xbox" | "epic"
 
 type PriceRow = { final?: number | null; initial?: number | null; currency?: string | null };
 
-async function usdTryRate(): Promise<number | null> {
+export async function usdTryRate(): Promise<number | null> {
   try {
     const { data } = await cached(cacheKeys.fxUsdTry(), 3600, async () => {
       const fx = await $fetch<{ rates?: { TRY?: number } }>(

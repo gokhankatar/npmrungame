@@ -14,6 +14,12 @@ import { ListsService } from "./lists.service.js";
 export class ListsInternalController {
   constructor(@Inject(ListsService) private readonly lists: ListsService) {}
 
+  /** Bir listedeki tüm oyuncuların oyunları (site cron'u: Radar fiyat alarmı) */
+  @Get("all/:list")
+  all(@Param("list", new ZodPipe(listParam)) list: GameList) {
+    return this.lists.allOf(list);
+  }
+
   @Get(":uid")
   read(@Param("uid") uid: string, @Query("lists", new ZodPipe(listsQuery)) lists: GameList[]) {
     return this.lists.read(uid, lists, true);

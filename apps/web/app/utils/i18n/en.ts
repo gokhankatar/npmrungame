@@ -1199,6 +1199,8 @@ export const EN: Record<string, string> = {
   "Radara eklenemedi, tekrar dene": "Couldn't add to radar, try again",
   "Radarıma ekle": "Add to my radar",
   "Radarımdaki oyunlar": "Games on my radar",
+  "Fiyat alarmı açık.": "Price alerts are on.",
+  "Buradaki oyunlar Steam, Epic, GOG, Microsoft Store, Ubisoft, EA ve Battle.net'te %20+ indirime girince ya da en düşük fiyatına inince bildirim gelir.": "You'll get a notification when these games go 20%+ off or hit their lowest price on Steam, Epic, GOG, Microsoft Store, Ubisoft, EA or Battle.net.",
   "Radarımdaki oyunlar | npmrungame": "Games on my radar | npmrungame",
   "Radarında": "On your radar",
   "Rahatlatıcı": "Relaxing",

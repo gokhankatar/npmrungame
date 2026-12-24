@@ -45,10 +45,12 @@ import {
   importTitles,
   type PlayedTitle,
   readTrackState,
+  tempoChunks,
   TRACK_EVERY_MS,
   type TrackState,
   trackUserPlay,
 } from "../library/playTracking";
+import { readTempo, recordTempo, type TempoState } from "~/utils/games/playTempo";
 import { resolveSteamAchievementIcon } from "../../integrations/steam/steamAchievementIcon";
 import { rankDirtyOp } from "../ranking/rankDirty";
 import { type LiveNotifyResult, runLiveFriendNotify } from "../friends/liveFriendNotify";
@@ -96,6 +98,8 @@ type ScanState = {
   errorAt: number | null;
   /** Otomatik oyun takibi ölçümü (playTracking) */
   track?: TrackState | null;
+  /** Oyun temposu (playTempo): takip turlarında güncellenir */
+  tempo?: TempoState | null;
 };
 
 export type DiscoverAchCronResult = {
@@ -127,6 +131,8 @@ type PlatformScan = {
   tokenPatch: Record<string, unknown>;
   /** Oyun takibi için oynama süreleri (yalnızca takip turunda / zaten çekilen veriden) */
   played?: PlayedTitle[];
+  /** Steam: son 2 haftanın toplam oynaması (dakika) */
+  steam2w?: number;
 };
 
 // ---------------------------------------------------------------- yardımcılar
@@ -146,6 +152,7 @@ function readState(raw: Record<string, any> | undefined): ScanState {
     errors: d.errors && typeof d.errors === "object" ? d.errors : {},
     errorAt: d.errorAt != null ? Number(d.errorAt) : null,
     track: readTrackState(d.track),
+    tempo: readTempo(d.tempo),
   };
 }
 
@@ -191,7 +198,7 @@ async function runPool<T>(
 
 type SteamRecentRes = {
   response?: {
-    games?: Array<{ appid?: number; name?: string; playtime_forever?: number }>;
+    games?: Array<{ appid?: number; name?: string; playtime_forever?: number; playtime_2weeks?: number }>;
   };
 };
 type SteamSummariesRes = {
@@ -319,6 +326,7 @@ async function scanSteam(
     "/IPlayerService/GetRecentlyPlayedGames/v0001/",
     { steamid: steamId, count: STEAM_GAMES_PER_USER }
   );
+  const steam2w = (recent.response?.games || []).reduce((a, g) => a + Math.max(0, Number(g.playtime_2weeks) || 0), 0);
   const games = (recent.response?.games || [])
     .map((g) => ({
       appId: Number(g.appid || 0),
@@ -351,7 +359,7 @@ async function scanSteam(
     lastPlayedAt: playing?.appId === g.appId ? now : null,
     finale: () => steamFinale(steamId, g.appId, g.name, { timeout: FINALE_ASK_MS }),
   }));
-  return { rows, fp, deepTitles: list.length, tokenPatch: {}, played };
+  return { rows, fp, deepTitles: list.length, tokenPatch: {}, played, steam2w };
 }
 
 // ---------------------------------------------------------------- PSN
@@ -761,8 +769,10 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         errors: {},
         errorAt: null,
         track: u.state.track ?? null,
+        tempo: u.state.tempo ?? null,
       };
       const played: PlayedTitle[] = [];
+      let steam2w: number | null = null;
       const found: AchRow[] = [];
       const userPatch: Record<string, unknown> = {};
 
@@ -784,6 +794,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
           Object.assign(userPatch, s.value.tokenPatch);
           result.deepTitles += s.value.deepTitles;
           if (s.value.played) played.push(...s.value.played);
+          if (s.value.steam2w != null) steam2w = s.value.steam2w;
         } else {
           next.errors[plat] = errText(s.reason);
           next.errorAt = now;
@@ -805,6 +816,9 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
             now,
           });
           next.track = tr.state;
+          // Oyun temposu: bu turda oynanan süreler güne / saate / oturuma
+          const tempo = recordTempo(u.state.tempo ?? null, tempoChunks(played, u.state.track ?? null, now), now, steam2w);
+          if (tempo.changed) next.tempo = tempo.state;
           result.tracked = (result.tracked || 0) + 1;
           result.autoAdded = (result.autoAdded || 0) + tr.added.length;
           result.autoCompleted = (result.autoCompleted || 0) + tr.completed.length;

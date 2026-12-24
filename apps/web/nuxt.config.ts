@@ -354,6 +354,8 @@ export default defineNuxtConfig({
     "/auth/youtube/callback": { ssr: false },
     // Eski marketing URL'leri → panel
     "/about": { redirect: "/dashboard" },
+    // Oyuncu Kimliği yalnızca üyeler için (kartın altındaki adres)
+    "/kimlik": { redirect: "/dashboard/oyuncu-kimligi" },
     "/blogs": { redirect: "/dashboard" },
     "/blogs/**": { redirect: "/dashboard" },
     "/contact": { redirect: "/iletisim" },

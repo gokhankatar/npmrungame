@@ -24,6 +24,13 @@
     </v-col>
 
     <v-col cols="12" lg="10">
+      <p class="rad-alarm">
+        <v-icon icon="mdi-tag-heart-outline" size="18" />
+        <span>
+          <b>{{ tt("Fiyat alarmı açık.") }}</b>
+          {{ tt("Buradaki oyunlar Steam, Epic, GOG, Microsoft Store, Ubisoft, EA ve Battle.net'te %20+ indirime girince ya da en düşük fiyatına inince bildirim gelir.") }}
+        </span>
+      </p>
       <SteamWishlistSuggestions :radar-games="games" @added="getGames" />
       <PsnWishlistSuggestions :radar-games="games" @added="getGames" />
       <FriendRadarSuggest :radar-games="games" @added="getGames" />
@@ -394,4 +401,8 @@ onMounted(() => {
 :global(.panel-shell[data-theme="light"] .radar-sec--upcoming) { --tone: #ea580c; }
 :global(.panel-shell[data-theme="light"] .radar-sec--released) { --tone: #16a34a; }
 :global(.panel-shell[data-theme="light"] .radar-sec--tba) { --tone: #64748b; }
+.rad-alarm { display: flex; align-items: flex-start; gap: 0.55rem; margin: 0 0 0.9rem; padding: 0.7rem 0.95rem; border-radius: 0.9rem; font-size: 0.86rem; line-height: 1.5; background: linear-gradient(135deg, rgb(251 191 36 / 0.1), rgb(244 114 182 / 0.08)); border: 1px solid rgb(251 191 36 / 0.28); }
+.rad-alarm .v-icon { flex: none; margin-top: 1px; color: #fbbf24; }
+.rad-alarm b { color: #fbbf24; }
+:global(.panel-shell[data-theme="light"] .rad-alarm b), :global(.panel-shell[data-theme="light"] .rad-alarm .v-icon) { color: #b45309; }
 </style>

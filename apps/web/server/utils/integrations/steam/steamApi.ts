@@ -133,7 +133,7 @@ export async function fetchSteamStoreHeader(
 
 export type SteamArt = { header: string; poster: string };
 
-function artOf(it: Record<string, any>): SteamArt {
+export function artOf(it: Record<string, any>): SteamArt {
   const a = it.assets || {};
   const url = (file: unknown) =>
     file && a.asset_url_format

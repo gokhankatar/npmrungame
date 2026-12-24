@@ -4,6 +4,7 @@ import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { formatNotifFull, formatNotifTime } from "~/utils/social/notifTime";
+import { priceText } from "~/utils/radar/priceAlert";
 
 definePageMeta({
   layout: "panel",
@@ -93,6 +94,7 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   else if (n.type === "gift_request") void navigateTo("/dashboard/kampanya-yonetimi");
   else if (n.type === "gift_result" || n.type === "gift_invite" || n.type === "gift_approved" || n.type === "gift_rejected" || n.type === "gift_warn") void navigateTo("/dashboard/oyun-hediyesi");
   else if (n.type === "guide_review" || n.type === "guide_video") void navigateTo("/dashboard/oyun-rehberleri");
+  else if (n.type === "price_drop") void navigateTo("/dashboard/radar");
   else if (n.type === "guide_ready") void navigateTo(`/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
   else if (n.type === "pixel_duel" || n.type === "pixel_result") void navigateTo(`/dashboard/piksel-avi?duel=${encodeURIComponent(n.duelId || "")}`);
   else if (n.type === "profile_view" || n.type === "friend_accepted") void navigateTo(`/oyuncu/${n.fromUid}`);
@@ -251,6 +253,12 @@ function notifText(n: (typeof notifications.value)[number]) {
       return tx("panel.notify.guideReady").replace("{game}", n.game || "");
     case "guide_video":
       return tx("panel.notify.guideVideo").replace("{game}", n.game || "");
+    case "price_drop":
+      return tx(n.low ? "panel.notify.priceLow" : "panel.notify.priceCut")
+        .replace("{game}", n.game || "")
+        .replace("{shop}", n.shop || "Steam")
+        .replace("{price}", n.price ? priceText(n.price, n.currency ?? null, locale.value === "en") : "")
+        .replace("{cut}", String(n.cut || ""));
     case "pixel_duel":
       return tx("panel.notify.pixelDuel");
     case "pixel_result":
@@ -425,7 +433,7 @@ onMounted(() => {
         }"
         :data-type="n.type"
         @click="onItemTap(n, $event)"
-        :style="(n.type === 'friend_live' || n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video') && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
+        :style="(n.type === 'friend_live' || n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video' || n.type === 'price_drop') && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
       >
         <button
           type="button"
@@ -451,6 +459,9 @@ onMounted(() => {
           <span v-else-if="n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video'" class="ncenter__av ncenter__av--guide">
             <v-icon icon="mdi-book-open-variant" size="20" />
           </span>
+          <span v-else-if="n.type === 'price_drop'" class="ncenter__av ncenter__av--price">
+            <v-icon icon="mdi-tag-heart-outline" size="20" />
+          </span>
           <span v-else-if="n.type === 'year_recap'" class="ncenter__av ncenter__av--recap">
             <v-icon icon="mdi-movie-open-star-outline" size="20" />
           </span>
@@ -471,7 +482,7 @@ onMounted(() => {
         <div class="ncenter__body">
           <div class="ncenter__row">
             <p>
-              <strong>{{ n.type === "quiz_invite" ? tx("panel.notify.quizInviteTitle") : n.type === "finished_sync" ? tx("panel.notify.finishedSyncTitle") : n.type === "year_recap" ? tx("panel.notify.recapTitle") : n.fromName }}</strong>
+              <strong>{{ n.type === "quiz_invite" ? tx("panel.notify.quizInviteTitle") : n.type === "finished_sync" ? tx("panel.notify.finishedSyncTitle") : n.type === "year_recap" ? tx("panel.notify.recapTitle") : n.type === "price_drop" ? tx("panel.notify.priceTitle") : n.fromName }}</strong>
               <span class="ncenter__txt">{{ notifText(n) }}</span>
               <em v-if="n.isTest"> (test)</em>
             </p>
@@ -564,6 +575,12 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.ncenter__av--price {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #fbbf24, #f472b6) !important;
+  color: #0b0f19 !important;
+}
 .ncenter__av--guide {
   display: grid;
   place-items: center;
@@ -1013,7 +1030,8 @@ onMounted(() => {
 .ncenter__item[data-type="friend_live"]::after,
 .ncenter__item[data-type="guide_review"]::after,
 .ncenter__item[data-type="guide_ready"]::after,
-.ncenter__item[data-type="guide_video"]::after {
+.ncenter__item[data-type="guide_video"]::after,
+.ncenter__item[data-type="price_drop"]::after {
   content: "";
   position: absolute;
   z-index: -1;
