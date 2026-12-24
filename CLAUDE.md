@@ -72,3 +72,4 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 | [`docs/otomatik-oyun-takibi.md`](docs/otomatik-oyun-takibi.md) | Listelerin otomatik dolması (canlı) |
 | [`docs/discover-cron.md`](docs/discover-cron.md) | Keşfet cron'u |
 | [`docs/quiz.md`](docs/quiz.md) | Oyun quizleri |
+| [`docs/oyun-rehberi.md`](docs/oyun-rehberi.md) | Yapay zekâlı oyun rehberleri ve YouTube tam çözüm (plan) |
