@@ -63,12 +63,14 @@ export type FitMe = {
   /** En az bir platform bağlı mı; değilse profil anketten çıkar */
   linked: boolean;
   taste: Taste | null;
+  /** Site sahibi: jeton sınırı yok */
+  unlimited?: boolean;
 };
 
 export type FitPickItem = { id: number; name: string; cover: string | null; year: number | null };
 
 /** Yönetimde bir oyuncunun hak durumu. base: 30 günlük rozet hakkı, bonus: verilen ek hak, used: bugüne kadarki analiz */
-export type FitAdminRow = { badges: number; base: number; allowance: number; used: number; left: number; bonus: number };
+export type FitAdminRow = { badges: number; base: number; allowance: number; used: number; left: number; bonus: number; unlimited?: boolean };
 
 /* ------------------------------------------------------------------ girdiler */
 

@@ -350,10 +350,16 @@ onMounted(async () => {
       <div class="no__left" :class="{ 'no__left--empty': !me.left }">
         <span class="no__coin" aria-hidden="true"><v-icon icon="mdi-star-four-points" size="22" /></span>
         <div class="no__count">
-          <strong>{{ me.left }}<small>/ {{ me.allowance }}</small></strong>
-          <span>{{ L(`jetonun kaldı · ${FIT_RENEW_DAYS} günde ${me.allowance} jeton`, `${me.left === 1 ? "token" : "tokens"} left · ${me.allowance} every ${FIT_RENEW_DAYS} days`) }}</span>
+          <template v-if="me.unlimited">
+            <strong>∞</strong>
+            <span>{{ L("Sınırsız jeton · site sahibi", "Unlimited tokens · site owner") }}</span>
+          </template>
+          <template v-else>
+            <strong>{{ me.left }}<small>/ {{ me.allowance }}</small></strong>
+            <span>{{ L(`jetonun kaldı · ${FIT_RENEW_DAYS} günde ${me.allowance} jeton`, `${me.left === 1 ? "token" : "tokens"} left · ${me.allowance} every ${FIT_RENEW_DAYS} days`) }}</span>
+          </template>
         </div>
-        <i aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" :style="{ '--i': n }" /></i>
+        <i v-if="!me.unlimited" aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" :style="{ '--i': n }" /></i>
         <small v-if="renewDay" class="no__renew"><v-icon icon="mdi-timer-sand" size="14" />{{ L(`Sıradaki jetonun ${renewDay} günü gelir`, `Next one returns on ${renewDay}`) }}</small>
       </div>
     </header>
@@ -496,16 +502,16 @@ onMounted(async () => {
             <p v-if="!picked">
               {{
                 L(
-                  `Yüzlerce oyunu profilinle karşılaştırıp en uygun olanı tüm analiziyle getiririz. Oynadığın ve bitirdiğin oyunları önermeyiz. 1 jeton harcar, geriye ${me.left - 1} jetonun kalır.`,
-                  `We match hundreds of games to your profile and bring back the best one with its full analysis. Games you've played or finished are skipped. Uses 1 token and leaves you with ${me.left - 1}.`
+                  `Yüzlerce oyunu profilinle karşılaştırıp en uygun olanı tüm analiziyle getiririz. Oynadığın ve bitirdiğin oyunları önermeyiz. ${me.unlimited ? "Jetonun sınırsız." : `1 jeton harcar, geriye ${me.left - 1} jetonun kalır.`}`,
+                  `We match hundreds of games to your profile and bring back the best one with its full analysis. Games you've played or finished are skipped. ${me.unlimited ? "Your tokens are unlimited." : `Uses 1 token and leaves you with ${me.left - 1}.`}`
                 )
               }}
             </p>
             <p v-else>
               {{
                 L(
-                  `Bu analiz 1 jeton harcar, geriye ${me.left - 1} jetonun kalır. Sonuç kaydedilir, istediğin zaman tekrar açabilirsin.`,
-                  `This uses 1 token and leaves you with ${me.left - 1}. The result is saved so you can reopen it any time.`
+                  `${me.unlimited ? "Jetonun sınırsız." : `Bu analiz 1 jeton harcar, geriye ${me.left - 1} jetonun kalır.`} Sonuç kaydedilir, istediğin zaman tekrar açabilirsin.`,
+                  `${me.unlimited ? "Your tokens are unlimited." : `This uses 1 token and leaves you with ${me.left - 1}.`} The result is saved so you can reopen it any time.`
                 )
               }}
             </p>

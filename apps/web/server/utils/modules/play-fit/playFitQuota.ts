@@ -11,6 +11,7 @@
  * - `starter`: platform bağlamadan zevk anketini dolduran oyuncuya verilen tek hak. Rozet hakkına
  *   eklenmez, onun altında kalırsa 1'e tamamlar; sonradan platform bağlamak hakkı geri almaz ya da artırmaz.
  * - Ne izlesem de aynı jetonları kullanır: harcanan jeton haritada `w<zaman>` anahtarıyla durur, oyun listesinde görünmez.
+ * - Site sahibinin jetonu sınırsız: harcama yine kaydedilir ama hak düşmez.
  * - `bonus`: kanal sahibinin yönetim panelinden verdiği ek hak (sayı). Yenilenmez; ondan harcanan kayıt `b: true` taşır.
  */
 import { parseBadgeMap } from "~/utils/badges/badges";
@@ -20,6 +21,7 @@ import { docCommit, docGet, docGetMeta, docList, type WriteOp } from "../../infr
 import { ownPlatforms } from "./playFitSuggest";
 import { logAnalysis } from "../analysis/analysisLog";
 import { traitLabel } from "~/utils/play-fit/playFitText";
+import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
 
 const userPath = (uid: string) => `play_fit/${uid}`;
 const resultPath = (uid: string, igdbId: number) => `play_fit_results/${uid}_${igdbId}`;
@@ -31,22 +33,26 @@ const gamesOf = (d: Record<string, any> | null | undefined): Record<string, Entr
 
 const countBadges = (raw: unknown) => Object.values(parseBadgeMap(raw)).filter((b) => b.t > 0).length;
 const bonusOf = (d: Record<string, any> | null | undefined) => Math.max(0, Math.floor(Number(d?.bonus) || 0));
-type Who = { badges: number; linked: boolean; welcome: boolean };
+type Who = { badges: number; linked: boolean; welcome: boolean; owner?: boolean };
+/** Sınırsız jetonda gösterilen kalan (arayüz "Sınırsız" yazar) */
+const UNLIMITED_LEFT = 999;
 /** Hesap FIT_WELCOME_FROM'dan sonra açıldıysa bir kerelik ek hak (herkese açık hakkın üstüne, toplam FIT_WELCOME_TOTAL) */
 const WELCOME_EXTRA = FIT_WELCOME_TOTAL - FIT_TIERS[FIT_TIERS.length - 1]!.analyses;
 const isNew = (createTime: unknown) => Date.parse(String(createTime || "")) >= FIT_WELCOME_FROM;
 async function whoIs(uid: string): Promise<Who> {
   const meta = await docGetMeta(`registered_users/${uid}`);
   const user = meta?.data || {};
-  return { badges: countBadges(user.badges), linked: (await ownPlatforms(uid, user)).size > 0, welcome: isNew(meta?.createTime) };
+  return { badges: countBadges(user.badges), linked: (await ownPlatforms(uid, user)).size > 0, welcome: isNew(meta?.createTime), owner: uid === SERVER_OWNER_UID };
 }
 const baseOf = (badges: number, d: Record<string, any> | null | undefined) => Math.max(fitAllowance(badges), d?.starter === true ? 1 : 0);
-const rightsOf = (who: Pick<Who, "badges" | "welcome">, d: Record<string, any> | null | undefined) =>
-  fitRights(baseOf(who.badges, d), bonusOf(d) + (who.welcome ? WELCOME_EXTRA : 0), Object.values(gamesOf(d)));
+const rightsOf = (who: Pick<Who, "badges" | "welcome" | "owner">, d: Record<string, any> | null | undefined) => {
+  const r = fitRights(baseOf(who.badges, d), bonusOf(d) + (who.welcome ? WELCOME_EXTRA : 0), Object.values(gamesOf(d)));
+  return who.owner ? { ...r, left: UNLIMITED_LEFT, baseLeft: UNLIMITED_LEFT, renewAt: null } : r;
+};
 
-function toMe({ badges, linked, welcome }: Who, d: Record<string, any> | null | undefined): FitMe {
+function toMe({ badges, linked, welcome, owner }: Who, d: Record<string, any> | null | undefined): FitMe {
   const games = gamesOf(d);
-  const { allowance, left, renewAt } = rightsOf({ badges, welcome }, d);
+  const { allowance, left, renewAt } = rightsOf({ badges, welcome, owner }, d);
   return {
     badges,
     allowance,
@@ -60,6 +66,7 @@ function toMe({ badges, linked, welcome }: Who, d: Record<string, any> | null | 
       .sort((a, b) => b.at - a.at),
     linked,
     taste: parseTaste(d?.taste),
+    ...(owner ? { unlimited: true } : {}),
   };
 }
 
@@ -78,20 +85,20 @@ export async function saveTaste(uid: string, taste: Taste): Promise<FitMe> {
 
 /* ---- yönetim ---- */
 export const FIT_MAX_BONUS = 1000;
-function toAdminRow(badges: number, d: Record<string, any> | null | undefined, welcome = false): FitAdminRow {
-  const { allowance, used, left } = toMe({ badges, linked: true, welcome }, d);
-  return { badges, base: baseOf(badges, d), allowance, used, left, bonus: bonusOf(d) };
+function toAdminRow(badges: number, d: Record<string, any> | null | undefined, welcome = false, owner = false): FitAdminRow {
+  const { allowance, used, left } = toMe({ badges, linked: true, welcome, owner }, d);
+  return { badges, base: baseOf(badges, d), allowance, used, left, bonus: bonusOf(d), ...(owner ? { unlimited: true } : {}) };
 }
 
 /** uid verilirse yalnızca o oyuncu, yoksa tüm kayıtlı oyuncular */
 export async function fitAdminRows(uid?: string): Promise<Record<string, FitAdminRow>> {
   if (uid) {
     const [user, d] = await Promise.all([docGetMeta(`registered_users/${uid}`), docGet(userPath(uid))]);
-    return user ? { [uid]: toAdminRow(countBadges(user.data.badges), d, isNew(user.createTime)) } : {};
+    return user ? { [uid]: toAdminRow(countBadges(user.data.badges), d, isNew(user.createTime), uid === SERVER_OWNER_UID) } : {};
   }
   const [users, fits] = await Promise.all([docList("registered_users", ["badges"]), docList("play_fit", ["games", "bonus"])]);
   const byUid = new Map(fits.map((f) => [f.id, f.data]));
-  return Object.fromEntries(users.map((u) => [u.id, toAdminRow(countBadges(u.data.badges), byUid.get(u.id), isNew(u.createTime))]));
+  return Object.fromEntries(users.map((u) => [u.id, toAdminRow(countBadges(u.data.badges), byUid.get(u.id), isNew(u.createTime), u.id === SERVER_OWNER_UID)]));
 }
 
 /** Ek hakkı `was` değerinden `bonus` değerine çeker; o sırada yapılan analiz kaydı korunur */
@@ -103,7 +110,7 @@ export async function setFitBonus(uid: string, bonus: number, was: number): Prom
   for (let attempt = 1; ; attempt++) {
     const meta = await docGetMeta(userPath(uid));
     // İlk denemede yazılmış ama cevabı kaybolmuş commit de buraya düşer
-    if (bonusOf(meta?.data) === bonus) return toAdminRow(badges, meta?.data, welcome);
+    if (bonusOf(meta?.data) === bonus) return toAdminRow(badges, meta?.data, welcome, uid === SERVER_OWNER_UID);
     if (bonusOf(meta?.data) !== was) throw createError({ statusCode: 409, statusMessage: "bonus_changed" });
     try {
       await docCommit([
@@ -115,7 +122,7 @@ export async function setFitBonus(uid: string, bonus: number, was: number): Prom
           ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
         },
       ]);
-      return toAdminRow(badges, { ...meta?.data, bonus }, welcome);
+      return toAdminRow(badges, { ...meta?.data, bonus }, welcome, uid === SERVER_OWNER_UID);
     } catch (e) {
       if (attempt >= MAX_TRIES) throw e;
       await new Promise((r) => setTimeout(r, 60 * attempt + Math.random() * 60));

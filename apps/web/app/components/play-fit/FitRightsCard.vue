@@ -65,7 +65,8 @@ async function give(n: number) {
       <p v-if="msg" class="frc__msg" role="status">{{ msg }}</p>
     </div>
     <template v-if="row">
-      <div class="frc__left"><strong>{{ row.left }}</strong><span>/ {{ row.allowance }} {{ tt("kaldı") }}</span></div>
+      <div v-if="row.unlimited" class="frc__left"><strong>∞</strong><span>{{ tt("Sınırsız") }}</span></div>
+      <div v-else class="frc__left"><strong>{{ row.left }}</strong><span>/ {{ row.allowance }} {{ tt("kaldı") }}</span></div>
       <div class="frc__btns">
         <button type="button" :disabled="busy || !row.bonus" :title="tt('Verdiğin ek jetonlardan 1 tane geri al')" :aria-label="tt('Bir ek jetonu geri al')" @click="give(-1)">−1</button>
         <button v-for="n in [1, 3, 5]" :key="n" type="button" class="add" :disabled="busy" :aria-label="`${n} jeton ver`" @click="give(n)">+{{ n }}</button>

@@ -922,8 +922,9 @@ async function confirmBanBulkDelete() {
                   :data-tone="!fitRights[p.uid]!.left ? 'empty' : fitShare(fitRights[p.uid]!) <= 0.5 ? 'low' : 'ok'"
                   :title="`${fitRights[p.uid]!.used} analiz yaptı, ${fitRights[p.uid]!.bonus} ek jeton verildi`"
                 >
-                  <span><b>{{ fitRights[p.uid]!.left }}</b> / {{ fitRights[p.uid]!.allowance }}</span>
-                  <i aria-hidden="true"><u :style="{ transform: `scaleX(${fitShare(fitRights[p.uid]!)})` }" /></i>
+                  <span v-if="fitRights[p.uid]!.unlimited"><b>∞</b> {{ tt("Sınırsız") }}</span>
+                  <span v-else><b>{{ fitRights[p.uid]!.left }}</b> / {{ fitRights[p.uid]!.allowance }}</span>
+                  <i aria-hidden="true"><u :style="{ transform: `scaleX(${fitRights[p.uid]!.unlimited ? 1 : fitShare(fitRights[p.uid]!)})` }" /></i>
                 </span>
                 <span v-else class="owner-players__steam-muted">—</span>
               </td>

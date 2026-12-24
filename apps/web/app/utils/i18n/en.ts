@@ -752,6 +752,7 @@ export const EN: Record<string, string> = {
   "Kafamı dinlemek isterim": "I want to unwind",
   "Kalabalık dünyaları severim": "I love crowded worlds",
   "kaldı": "left",
+  "Sınırsız": "Unlimited",
   "Kaldır": "Remove",
   "Kaleler, şövalyeler, imparatorluklar... O günleri yaşamak isterim.": "Castles, knights, empires... I want to live those days.",
   "Kanal bilgisi alınamadı.": "Couldn't get the channel info.",
