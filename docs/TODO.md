@@ -72,6 +72,12 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] Quiz ve rozet sisteminin 2. aşaması ([`docs/quiz.md`](./quiz.md))
 - [ ] Çok sonra (100'lerce üye olunca): rozet seviyesini anında artıran, ödemeyle satılan jetonlar
 
+## 5b. Yeni istekler (24 Aralık 2026)
+
+- [ ] **Yeni cihaz / konum doğrulaması** (Gökhan onayladı): tanınmayan cihaz ya da yeni ülkeden girişte e-postaya 6 haneli kod; mailde IP, şehir/ülke, cihaz. Google girişinde istenmez
+- [ ] **Oyun rehberleri:** model oyunu internetten araştırıp (wiki, Gökhan link verirse YouTube) baştan sona detaylı rehber sayfası yazar: başlamadan bilinmesi gerekenler, karakter gelişimi, yan görevler… İlk oyun Kingdom Come: Deliverance 2. Quiz üretimi gibi: oyuncuların şu an oynadığı ve Radar'daki oyunlardan düzenli aralıklarla taslak, owner onayıyla yayın, o oyunu oynayana bildirim
+- [ ] **Keşfet vitrini:** popüler oyunlar için premium kaydırıcı (shader geçişli; uiinitiative "shaders slider" fikir olarak, kendi kodumuzla)
+
 ## 6. Küçük işler
 
 - [ ] Mr.Falcon PSN verisini kontrol et
