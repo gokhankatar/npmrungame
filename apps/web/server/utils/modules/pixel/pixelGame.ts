@@ -5,10 +5,12 @@
  * - Görsel sunucuda küçültülüp gönderilir (`pixelImage`): asıl kapak, oyun bitmeden tarayıcıya hiç gitmez.
  * - Günün görseli: `pixel_daily/{tarih}` herkese aynı; sid = `{uid}_d{tarih}`.
  * - Düello `pixel_duels/{id}`: 2-6 kişi; 4 ve 6 kişide 2'li takımlar. Açan bir hak harcar (`pixel_quota/{uid}`), davetliler ücretsiz.
- *   Her oyuncunun düellosu `pixel_duel_refs/{uid}_{id}` ile bulunur. sid = `{uid}_x{id}_{tur}`.
- * - Anlık takip: oyuncunun o anki turu ve deneme sayısı `pixel_duel_live/{id}_{uid}`; her hamleden sonra düellodaki herkese
- *   WebSocket ile "pixel.duel" haberi gider (yalnızca hangi düello, ayrıntıyı sayfa kendi okur). Tahmin metni hiç paylaşılmaz.
- * - Yazmalar `ifRev` ile: aynı anda gelen iki tahmin aynı denemeyi iki kez harcayamaz.
+ *   Her oyuncunun düellosu `pixel_duel_refs/{uid}_{id}` ile bulunur.
+ * - Düello sırayla oynanır (satranç gibi): aynı görsel herkese, sıra tek kişide; tahmin ya da pas edince sıra öbür tarafa geçer.
+ *   Durum düello belgesinin `game` alanında. Her hamleden sonra düellodaki herkese WebSocket ile "pixel.duel" haberi gider.
+ *   Süre (DUEL_TURN_MS) dolunca sayfası açık olan biri `tick` ister, sunucu süreyi kendisi denetleyip otomatik pas yazar.
+ *   Kimse bakmıyorsa süre işlemez: sırası gelen döndüğünde süresi baştan başlar.
+ * - Yazmalar `ifRev` ile: aynı anda gelen iki hamle sırayı iki kez ilerletemez.
  */
 import { randomBytes } from "node:crypto";
 import sharp from "sharp";
@@ -17,16 +19,21 @@ import {
   DUEL_DAYS,
   DUEL_MIN_LEVEL,
   DUEL_MONTHLY,
+  DUEL_REVEAL_MS,
   DUEL_ROUNDS,
+  DUEL_TURN_MS,
   PIXEL_MAX_TRIES,
   PIXEL_STEPS,
   pixelMonth,
   pixelScore,
   pixelToday,
+  duelOrder,
   duelTeams,
   DUEL_MAX_PLAYERS,
+  type DuelGame,
   type DuelKind,
-  type DuelLive,
+  type DuelMove,
+  type DuelRoundResult,
   type DuelSummary,
   type PixelMe,
   type PixelState,
@@ -50,9 +57,7 @@ type Session = {
   done: boolean;
   solved: boolean;
   score: number;
-  mode: "daily" | "duel";
-  duelId?: string;
-  round?: number;
+  mode: "daily";
   startedAt: number;
   doneAt?: number;
 };
@@ -71,7 +76,6 @@ function publicState(sid: string, s: Session): PixelState {
     score: s.score,
     answer: s.done ? { name: s.target.name, year: s.target.year } : null,
     mode: s.mode,
-    ...(s.round != null ? { round: s.round } : {}),
   };
 }
 
@@ -155,13 +159,8 @@ export async function guess(uid: string, sid: string, input: { ref?: string; tex
     const wrong = tries.filter((t) => !t.ok).length;
     const done = ok || tries.length >= PIXEL_MAX_TRIES;
     const next: Session = { ...s, tries, done, solved: ok, score: pixelScore(wrong, ok), ...(done ? { doneAt: Date.now() } : {}) };
-    const duel = s.mode === "duel" && s.duelId != null && s.round != null;
-    const ops: WriteOp[] = [{ type: "set", path: sessPath(sid), data: next, ifRev: meta.rev }];
-    if (duel) ops.push(liveOp(s.duelId!, uid, next));
-    await docCommit(ops);
+    await docCommit([{ type: "set", path: sessPath(sid), data: next, ifRev: meta.rev }]);
     if (ok) await bumpStats(uid, { solved: 1 });
-    if (done && duel) await recordDuelRound(s.duelId!, uid, s.round!, next.score);
-    if (duel) void tellDuel(s.duelId!);
     return publicState(sid, next);
   });
 }
@@ -180,16 +179,33 @@ async function source(url: string): Promise<Buffer> {
   return buf;
 }
 
+/** Görselin bir adımı: `step` null ise tam boy (cevap açık), değilse küçük (pikselli) */
+async function render(img: string, step: number | null): Promise<{ body: Buffer; type: string }> {
+  const buf = await source(img);
+  if (step == null) return { body: await sharp(buf).resize({ width: 400, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer(), type: "image/jpeg" };
+  const w = PIXEL_STEPS[Math.min(step, PIXEL_STEPS.length - 1)]!;
+  // Çok küçük PNG: istemci büyütüp "pixelated" çizer. Oranı korumak için yükseklik kendiliğinden
+  return { body: await sharp(buf).resize({ width: w }).png().toBuffer(), type: "image/png" };
+}
+
 /** Oturumun o anki adımındaki görsel: oyun sürerken küçük (pikselli), bitince tam boy */
 export async function pixelImage(uid: string, sid: string): Promise<{ body: Buffer; type: string }> {
   const s = (await docGet(sessPath(sid))) as Session | null;
   if (!s || s.uid !== uid) throw createError({ statusCode: 404, statusMessage: "session_not_found" });
-  const buf = await source(s.target.img);
-  if (s.done) return { body: await sharp(buf).resize({ width: 400, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer(), type: "image/jpeg" };
-  const wrong = s.tries.filter((t) => !t.ok).length;
-  const w = PIXEL_STEPS[Math.min(wrong, PIXEL_STEPS.length - 1)]!;
-  // Çok küçük PNG: istemci büyütüp "pixelated" çizer. Oranı korumak için yükseklik kendiliğinden
-  return { body: await sharp(buf).resize({ width: w }).png().toBuffer(), type: "image/png" };
+  return render(s.target.img, s.done ? null : s.tries.filter((t) => !t.ok).length);
+}
+
+/**
+ * Düellonun görseli: açık tur o anki netlikte; bitmiş bir tur (`round` < açık tur) tam boy.
+ * Asıl kapak tur bitmeden tarayıcıya gitmez.
+ */
+export async function duelImage(uid: string, id: string, round?: number): Promise<{ body: Buffer; type: string }> {
+  const d = (await docGet(duelPath(id))) as DuelDoc | null;
+  if (!d || !d.players?.includes(uid) || !d.game) throw createError({ statusCode: 404, statusMessage: "duel_not_found" });
+  const g = d.game;
+  const r = round ?? g.round;
+  if (r < 0 || r >= DUEL_ROUNDS || r > g.round) throw createError({ statusCode: 400, statusMessage: "bad_round" });
+  return render(d.targets[r]!.img, r < g.round || d.status === "done" ? null : g.moves.length);
 }
 
 /* ------------------------------------------------------------------ düello */
@@ -201,46 +217,28 @@ type DuelDoc = {
   players: string[];
   names: Record<string, { name: string; photo: string | null }>;
   targets: Target[];
+  /** Tur puanları: turu bilen puanı alır, öteki herkes 0 (sıralama buradan) */
   scores: Record<string, (number | null)[]>;
   createdAt: number;
   expiresAt: number;
   status: "open" | "done";
+  /** Sırayla oyun; eski düellolarda yok */
+  order?: string[];
+  game?: GameDoc;
+};
+type GameDoc = {
+  round: number;
+  /** Sıradaki oyuncunun `order` içindeki yeri */
+  turnIdx: number;
+  /** Sıranın başladığı an (tur arasında DUEL_REVEAL_MS ileride) */
+  turnAt: number;
+  moves: DuelMove[];
+  rounds: DuelRoundResult[];
 };
 /** Oyuncunun düellolarını bulmak için: `pixel_duel_refs/{uid}_{id}` */
 const refPath = (uid: string, id: string) => `pixel_duel_refs/${uid}_${id}`;
 
-/* ---- anlık takip ---- */
-
-/** `pixel_duel_live/{id}_{uid}`: oyuncunun açık turu; tahmin metni tutulmaz */
-type LiveDoc = { uid: string; duelId: string; round: number; tries: number; done: boolean; at: number };
-const livePath = (id: string, uid: string) => `pixel_duel_live/${id}_${uid}`;
-const liveOp = (id: string, uid: string, s: Session): WriteOp => ({
-  type: "set",
-  path: livePath(id, uid),
-  data: { uid, duelId: id, round: s.round ?? 0, tries: s.tries.length, done: s.done, at: Date.now() } satisfies LiveDoc,
-});
-
-async function liveDocs(duels: { id: string; d: DuelDoc }[]): Promise<Map<string, Map<string, LiveDoc>>> {
-  const out = new Map<string, Map<string, LiveDoc>>();
-  const paths = duels.flatMap(({ id, d }) => d.players.map((u) => livePath(id, u)));
-  if (!paths.length) return out;
-  const got = await docBatchGet(paths).catch(() => new Map<string, Record<string, any>>());
-  for (const { id, d } of duels) {
-    const m = new Map<string, LiveDoc>();
-    for (const u of d.players) {
-      const l = got.get(livePath(id, u)) as LiveDoc | undefined;
-      if (l) m.set(u, l);
-    }
-    out.set(id, m);
-  }
-  return out;
-}
-
-/** Sayfaya giden hâli: yalnızca açık tur ve kaçıncı denemede olduğu (puan değil) */
-function liveOf(l: LiveDoc | undefined, finished: boolean): DuelLive | null {
-  if (!l || finished) return null;
-  return { round: l.round, tries: l.done ? null : l.tries, done: l.done, at: l.at };
-}
+/* ---- anlık haber ---- */
 
 /** Oyuncu listesi düello boyunca değişmez: her hamlede düelloyu yeniden okumamak için */
 const playersMem = new Map<string, string[]>();
@@ -273,7 +271,7 @@ async function quotaLeft(uid: string) {
   return Math.max(0, DUEL_MONTHLY - used);
 }
 
-const sum = (s: (number | null)[] | undefined) => (s || []).reduce<number>((a, x) => a + (x || 0), 0);
+const sum = (s: (number | null)[] | undefined) => (s || []).reduce<number>((a, x) => a + (x && x > 0 ? x : 0), 0);
 const teamOf = (d: Pick<DuelDoc, "players">, i: number) => (duelTeams(d.players.length) ? Math.floor(i / 2) : i);
 
 /** Sıralama: takım (ya da oyuncu) toplamına göre; eşitlikte aynı sıra */
@@ -285,36 +283,47 @@ function ranks(d: DuelDoc): Map<number, number> {
   return out;
 }
 
-function summary(id: string, d: DuelDoc, uid: string, live?: Map<string, LiveDoc>): DuelSummary {
-  const mine = d.scores[uid] || Array(DUEL_ROUNDS).fill(null);
-  const next = mine.findIndex((x) => x == null);
-  const expired = d.status === "open" && Date.now() > d.expiresAt;
+/** Bu turda bilen kaç puan alır: her yanlış ya da pas bir puan götürür */
+const pointsAt = (moves: number) => pixelScore(moves, true);
+
+function gameOf(d: DuelDoc): DuelGame | null {
+  const g = d.game;
+  if (!g || !d.order) return null;
+  const open = d.status === "open" && g.round < DUEL_ROUNDS;
+  return {
+    round: g.round,
+    kind: open ? d.targets[g.round]!.kind : null,
+    step: g.moves.length,
+    moves: open ? g.moves : [],
+    turn: open ? d.order[g.turnIdx] ?? null : null,
+    turnAt: open ? g.turnAt : null,
+    turnEndsAt: open ? g.turnAt + DUEL_TURN_MS : null,
+    points: open ? pointsAt(g.moves.length) : 0,
+    rounds: g.rounds,
+  };
+}
+
+function summary(id: string, d: DuelDoc, uid: string): DuelSummary {
+  const expired = d.status === "open" && (Date.now() > d.expiresAt || !d.game);
   const done = d.status === "done";
   const myTeam = teamOf(d, d.players.indexOf(uid));
+  const game = gameOf(d);
   return {
     id,
     kind: d.kind,
     teams: duelTeams(d.players.length),
     players: d.players.map((u, i) => {
       const s = d.scores[u] || Array(DUEL_ROUNDS).fill(null);
-      const open = done || u === uid;
-      return {
-        uid: u,
-        name: d.names[u]?.name || "Oyuncu",
-        photo: d.names[u]?.photo ?? null,
-        // Başkasının tur puanı, o turu sen de oynadıktan sonra görünür
-        scores: open ? s : s.map((x, r) => (x == null ? null : mine[r] == null ? -1 : x)),
-        total: open ? sum(s) : null,
-        team: teamOf(d, i),
-        live: liveOf(live?.get(u), done),
-      };
+      return { uid: u, name: d.names[u]?.name || "Oyuncu", photo: d.names[u]?.photo ?? null, scores: s, total: sum(s), team: teamOf(d, i) };
     }),
     me: uid,
     host: d.host === uid,
     createdAt: d.createdAt,
     expiresAt: d.expiresAt,
     status: done ? "done" : expired ? "expired" : "open",
-    nextRound: next < 0 || expired ? null : next,
+    myTurn: !done && !expired && game?.turn === uid,
+    game,
+    serverNow: Date.now(),
     rank: done ? ranks(d).get(myTeam) ?? null : null,
   };
 }
@@ -332,15 +341,10 @@ export async function pixelMe(uid: string): Promise<PixelMe> {
     .slice(0, 30)
     .map((r) => String(r.data.duelId));
   const docs = ids.length ? await docBatchGet(ids.map(duelPath)) : new Map<string, Record<string, any>>();
-  const open = ids.flatMap((id) => {
-    const d = docs.get(duelPath(id)) as DuelDoc | undefined;
-    return d && d.status === "open" ? [{ id, d }] : [];
-  });
-  const lives = await liveDocs(open);
   const owner = uid === SERVER_OWNER_UID;
   const duels = ids.flatMap((id) => {
     const d = docs.get(duelPath(id)) as DuelDoc | undefined;
-    return d ? [summary(id, d, uid, lives.get(id))] : [];
+    return d ? [summary(id, d, uid)] : [];
   });
   return {
     date,
@@ -398,6 +402,9 @@ export async function createDuel(uid: string, friends: string[], kind: DuelKind)
     createdAt: now,
     expiresAt: now + DUEL_DAYS * 86_400_000,
     status: "open",
+    order: duelOrder(players),
+    // Açan başlar; davetliler gelene kadar süre işlemez (kimse bakmıyorsa tick gelmez)
+    game: { round: 0, turnIdx: 0, turnAt: now, moves: [], rounds: [] },
   };
   const ops: WriteOp[] = [
     { type: "set", path: duelPath(id), data: duel, mustNotExist: true },
@@ -420,62 +427,127 @@ export async function createDuel(uid: string, friends: string[], kind: DuelKind)
   return summary(id, duel, uid);
 }
 
+async function readDuel(uid: string, id: string) {
+  const meta = await docGetMeta(duelPath(id));
+  const d = meta?.data as DuelDoc | undefined;
+  if (!meta || !d || !d.players?.includes(uid)) throw createError({ statusCode: 404, statusMessage: "duel_not_found" });
+  return { d, rev: meta.rev };
+}
+
 export async function getDuel(uid: string, id: string): Promise<DuelSummary> {
-  const d = (await docGet(duelPath(id))) as DuelDoc | null;
-  if (!d || !d.players?.includes(uid)) throw createError({ statusCode: 404, statusMessage: "duel_not_found" });
-  const lives = d.status === "open" ? await liveDocs([{ id, d }]) : new Map<string, Map<string, LiveDoc>>();
-  return summary(id, d, uid, lives.get(id));
+  return summary(id, (await readDuel(uid, id)).d, uid);
 }
 
-/** Sıradaki turu başlatır (ya da yarım kalanı açar) */
-export async function playDuel(uid: string, id: string): Promise<{ duel: DuelSummary; state: PixelState | null }> {
-  const d = (await docGet(duelPath(id))) as DuelDoc | null;
-  if (!d || !d.players?.includes(uid)) throw createError({ statusCode: 404, statusMessage: "duel_not_found" });
-  const lives = d.status === "open" ? await liveDocs([{ id, d }]) : new Map<string, Map<string, LiveDoc>>();
-  const now = summary(id, d, uid, lives.get(id));
-  if (now.nextRound == null) return { duel: now, state: null };
-  const round = now.nextRound;
-  const sid = `${uid}_x${id}_${round}`;
-  const have = (await docGet(sessPath(sid))) as Session | null;
-  if (have) return { duel: now, state: publicState(sid, have) };
-  const s: Session = { uid, target: d.targets[round]!, tries: [], done: false, solved: false, score: 0, mode: "duel", duelId: id, round, startedAt: Date.now() };
-  try {
-    await docCommit([{ type: "set", path: sessPath(sid), data: s, mustNotExist: true }, liveOp(id, uid, s)]);
-  } catch {
-    return { duel: now, state: publicState(sid, ((await docGet(sessPath(sid))) as Session) ?? s) };
-  }
-  void tellDuel(id, d.players);
-  return { duel: now, state: publicState(sid, s) };
-}
+const playable = (d: DuelDoc) => d.status === "open" && !!d.game && !!d.order && Date.now() <= d.expiresAt;
 
-async function recordDuelRound(id: string, uid: string, round: number, score: number) {
-  await retry(async () => {
-    const meta = await docGetMeta(duelPath(id));
-    const d = meta?.data as DuelDoc | undefined;
-    if (!meta || !d) return;
-    const mine = [...(d.scores[uid] || Array(DUEL_ROUNDS).fill(null))];
-    if (mine[round] != null) return;
-    mine[round] = score;
-    const next: DuelDoc = { ...d, scores: { ...d.scores, [uid]: mine } };
-    const all = next.players.every((u) => (next.scores[u] || []).every((x) => x != null));
-    const ops: WriteOp[] = [{ type: "set", path: duelPath(id), data: { scores: next.scores, status: all ? "done" : "open" }, mask: ["scores", "status"], ifRev: meta.rev }];
-    if (all) {
-      // Son oynayan bitirdi: diğer herkese sırasını bildir
-      const r = ranks(next);
-      next.players.forEach((u, i) => {
-        if (u === uid) return;
-        ops.push({
-          type: "set",
-          path: `registered_users/${u}/notifications/pixel_result_${id}`,
-          data: { type: "pixel_result", duelId: id, count: r.get(teamOf(next, i)) ?? 1, fromUid: uid, fromName: d.names[uid]?.name || "Oyuncu", fromPhoto: d.names[uid]?.photo ?? null, read: false, createdAtMs: Date.now() },
-        });
-      });
-    }
-    await docCommit(ops);
-    if (all) {
-      // Birinci takımdaki (ya da birinci) herkes bir galibiyet kazanır
-      const r = ranks(next);
-      await Promise.all(next.players.filter((_, i) => r.get(teamOf(next, i)) === 1).map((u) => bumpStats(u, { wins: 1 })));
-    }
+/**
+ * Düelloyu açar. Sıra sendeyse ve süren kimse bakmazken dolduysa süre baştan başlar
+ * (kimse yokken otomatik pas birikmesin).
+ */
+export async function openDuel(uid: string, id: string): Promise<DuelSummary> {
+  return retry(async () => {
+    const { d, rev } = await readDuel(uid, id);
+    const g = d.game;
+    const now = Date.now();
+    if (!playable(d) || !g || d.order![g.turnIdx] !== uid || now < g.turnAt + DUEL_TURN_MS) return summary(id, d, uid);
+    const next: DuelDoc = { ...d, game: { ...g, turnAt: now } };
+    await docCommit([{ type: "set", path: duelPath(id), data: { game: next.game }, mask: ["game"], ifRev: rev }]);
+    void tellDuel(id, d.players);
+    return summary(id, next, uid);
   });
+}
+
+/** Hamleyi işler: bilen turu alır; değilse sıra bir sonrakine geçer, 6 hamlede bilen çıkmazsa tur boş geçer */
+function applyMove(d: DuelDoc, move: DuelMove, now: number): { next: DuelDoc; roundDone: DuelRoundResult | null } {
+  const g = d.game!;
+  const order = d.order!;
+  const r = g.round;
+  const moves = [...g.moves, move];
+  let roundDone: DuelRoundResult | null = null;
+  let game: GameDoc;
+  let scores = d.scores;
+  let status = d.status;
+  if (move.ok || moves.length >= PIXEL_MAX_TRIES) {
+    const t = d.targets[r]!;
+    const points = move.ok ? pointsAt(g.moves.length) : 0;
+    roundDone = { winner: move.ok ? move.uid : null, points, answer: { name: t.name, year: t.year }, kind: t.kind, moves };
+    scores = Object.fromEntries(d.players.map((u) => {
+      const s = [...(d.scores[u] || Array(DUEL_ROUNDS).fill(null))];
+      s[r] = u === roundDone!.winner ? points : 0;
+      return [u, s];
+    }));
+    const nr = r + 1;
+    if (nr >= DUEL_ROUNDS) status = "done";
+    // Her tur bir sonraki oyuncu başlar; cevap gösterilirken süre işlemez
+    game = { round: nr, turnIdx: nr % order.length, turnAt: now + DUEL_REVEAL_MS, moves: [], rounds: [...g.rounds, roundDone] };
+  } else {
+    game = { ...g, moves, turnIdx: (g.turnIdx + 1) % order.length, turnAt: now };
+  }
+  return { next: { ...d, scores, status, game }, roundDone };
+}
+
+async function commitMove(id: string, d: DuelDoc, rev: string, move: DuelMove) {
+  const now = Date.now();
+  const { next, roundDone } = applyMove(d, move, now);
+  const ops: WriteOp[] = [{ type: "set", path: duelPath(id), data: { game: next.game, scores: next.scores, status: next.status }, mask: ["game", "scores", "status"], ifRev: rev }];
+  const finished = next.status === "done";
+  if (finished) {
+    const r = ranks(next);
+    next.players.forEach((u, i) => {
+      if (u === move.uid) return;
+      ops.push({
+        type: "set",
+        path: `registered_users/${u}/notifications/pixel_result_${id}`,
+        data: { type: "pixel_result", duelId: id, count: r.get(teamOf(next, i)) ?? 1, fromUid: move.uid, fromName: d.names[move.uid]?.name || "Oyuncu", fromPhoto: d.names[move.uid]?.photo ?? null, read: false, createdAtMs: now },
+      });
+    });
+  }
+  await docCommit(ops);
+  return { next, roundDone, finished };
+}
+
+async function afterMove(id: string, next: DuelDoc, roundDone: DuelRoundResult | null, finished: boolean) {
+  if (roundDone?.winner) await bumpStats(roundDone.winner, { solved: 1 });
+  if (finished) {
+    // Birinci takımdaki (ya da birinci) herkes bir galibiyet kazanır
+    const r = ranks(next);
+    await Promise.all(next.players.filter((_, i) => r.get(teamOf(next, i)) === 1).map((u) => bumpStats(u, { wins: 1 })));
+  }
+  void tellDuel(id, next.players);
+}
+
+/** Sırası gelen oyuncunun tahmini ya da pası */
+export async function duelMove(uid: string, id: string, input: { ref?: string; text?: string; skip?: boolean }): Promise<DuelSummary> {
+  const text = String(input.text || "").trim().slice(0, 120);
+  const skip = !!input.skip;
+  if (!skip && !text && !input.ref) throw createError({ statusCode: 400, statusMessage: "empty_guess" });
+  // Seçilen öneriyi gösterirken kendi adını yazarız (istemcinin yolladığı metin değil)
+  const label = skip ? "" : input.ref ? ((await poolItem(input.ref))?.name ?? text) : text;
+  const res = await retry(async () => {
+    const { d, rev } = await readDuel(uid, id);
+    if (!playable(d)) throw createError({ statusCode: 409, statusMessage: "duel_closed" });
+    const g = d.game!;
+    if (d.order![g.turnIdx] !== uid) throw createError({ statusCode: 409, statusMessage: "not_your_turn" });
+    if (Date.now() < g.turnAt) throw createError({ statusCode: 409, statusMessage: "round_starting" });
+    const t = d.targets[g.round]!;
+    const ok = !skip && ((!!input.ref && input.ref === t.ref) || nameMatches(t, text));
+    const move: DuelMove = skip ? { uid, kind: "pass", at: Date.now() } : { uid, kind: "guess", text: label, ok, at: Date.now() };
+    return commitMove(id, d, rev, move);
+  });
+  await afterMove(id, res.next, res.roundDone, res.finished);
+  return summary(id, res.next, uid);
+}
+
+/** Süre dolduysa sıradaki için otomatik pas (sayfası açık herhangi bir oyuncu ister; süreyi sunucu denetler) */
+export async function duelTick(uid: string, id: string): Promise<DuelSummary> {
+  const res = await retry(async () => {
+    const { d, rev } = await readDuel(uid, id);
+    if (!playable(d)) return { d };
+    const g = d.game!;
+    if (Date.now() < g.turnAt + DUEL_TURN_MS) return { d };
+    return { d, done: await commitMove(id, d, rev, { uid: d.order![g.turnIdx]!, kind: "timeout", at: Date.now() }) };
+  });
+  if (!res.done) return summary(id, res.d, uid);
+  await afterMove(id, res.done.next, res.done.roundDone, res.done.finished);
+  return summary(id, res.done.next, uid);
 }

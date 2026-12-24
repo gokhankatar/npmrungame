@@ -1,14 +1,15 @@
 <script setup lang="ts">
 /**
- * Piksel Avı: günün görseli (herkese günde 1) ve arkadaş düellosu (2-6 kişi, 4 ve 6 kişide 2'li takımlar; 5 tur, sırayla;
- * açmak 7. seviye + ayda 10 hak).
- * ?duel=<id> ile açılırsa (bildirimden) o düellonun sırası açılır.
- * Düello anlık: rakip hamle yapınca WebSocket ("pixel.duel") haberiyle liste ve açık düello yenilenir; bağlantı yoksa yoklanır.
+ * Piksel Avı: günün görseli (herkese günde 1) ve arkadaş düellosu (2-6 kişi, 4 ve 6 kişide 2'li takımlar; 5 tur; açmak 7. seviye + ayda 10 hak).
+ * Düello satranç gibi sırayla: aynı görsel herkese, tahmin ya da pas edince sıra karşıya geçer (PixelDuelBoard).
+ * ?duel=<id> ile açılırsa (bildirimden) o düello açılır.
+ * Anlık: her hamlede WebSocket ("pixel.duel") haberiyle liste ve açık düello yenilenir; bağlantı yoksa yoklanır.
  */
 import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import PixelBoard from "~/components/pixel/PixelBoard.vue";
+import PixelDuelBoard from "~/components/pixel/PixelDuelBoard.vue";
 import { DUEL_KINDS, DUEL_MAX_PLAYERS, DUEL_ROUNDS, duelTeams, PIXEL_MAX_TRIES, type DuelKind, type DuelPlayer, type DuelSummary, type PixelMe, type PixelState } from "~/utils/pixel/pixelHunt";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
@@ -73,60 +74,41 @@ const untilNext = computed(() => {
 });
 
 /* ---- düello ---- */
-const playing = ref<{ duel: DuelSummary; state: PixelState | null } | null>(null);
+const playing = ref<DuelSummary | null>(null);
 const opening = ref("");
 
 async function playDuel(id: string) {
   if (opening.value) return;
   opening.value = id;
   try {
-    playing.value = await api<{ duel: DuelSummary; state: PixelState | null }>(`/api/pixel/duel/${id}`, {});
+    playing.value = await api<DuelSummary>(`/api/pixel/duel/${id}`, {});
     await nextTick();
     document.querySelector(".pa__duel-play")?.scrollIntoView({ behavior: "smooth", block: "start" });
   } finally {
     opening.value = "";
   }
 }
-async function onDuelUpdate(s: PixelState) {
-  if (!playing.value) return;
-  playing.value = { ...playing.value, state: s };
-  if (s.done) {
-    playing.value = { ...playing.value, duel: await api<DuelSummary>(`/api/pixel/duel/${playing.value.duel.id}`) };
-    void refresh();
-  }
+/** Tahtadan gelen yeni hâl: açık düello ve listedeki kartı birlikte güncelle */
+function onDuel(d: DuelSummary) {
+  if (playing.value?.id === d.id) playing.value = d;
+  if (me.value) me.value = { ...me.value, duels: me.value.duels.map((x) => (x.id === d.id ? d : x)) };
 }
 
 /** Bitince sıra ve sonuç etiketi */
 function outcome(d: DuelSummary) {
   if (d.status !== "done" || d.rank == null) return null;
   const first = d.rank === 1;
-  const tie = first && d.players.filter((p) => p.team !== myTeam(d)).some((p) => groupTotal(d, p.team) === groupTotal(d, myTeam(d)));
+  const tie = first && groups(d).some((g) => !g.mine && g.total === groups(d).find((x) => x.mine)?.total);
   return tie ? "draw" : first ? "win" : "lose";
 }
-const myTeam = (d: DuelSummary) => d.players.find((p) => p.uid === d.me)?.team ?? 0;
-const groupTotal = (d: DuelSummary, team: number) => d.players.filter((p) => p.team === team).reduce((a, p) => a + (p.total ?? 0), 0);
 /** Takım düzeninde ikili gruplar, değilse herkes tek başına */
 const groups = (d: DuelSummary) => {
   const out = new Map<number, DuelSummary["players"]>();
   for (const p of d.players) out.set(p.team, [...(out.get(p.team) || []), p]);
-  return [...out.entries()].map(([team, players]) => ({ team, players, total: d.status === "done" ? groupTotal(d, team) : null, mine: players.some((p) => p.uid === d.me) }));
+  return [...out.entries()].map(([team, players]) => ({ team, players, total: players.reduce((a, p) => a + p.total, 0), mine: players.some((p) => p.uid === d.me) }));
 };
-/* ---- anlık takip ---- */
-/** Son hamlesi bu kadar yeniyse "şu an oynuyor" */
-const ACTIVE_MS = 2 * 60_000;
-const POLL_MS = 6_000;
-const isActive = (p: DuelPlayer) => !!p.live && !p.live.done && now.value - p.live.at < ACTIVE_MS;
-/** Rakibin durumu (tahmin metni yok, yalnızca hangi turda kaçıncı denemede) */
-function liveText(d: DuelSummary, p: DuelPlayer) {
-  if (d.status === "done") return "";
-  const played = p.scores.filter((x) => x != null).length;
-  if (played >= DUEL_ROUNDS) return L("Bitirdi", "Finished");
-  const l = p.live;
-  if (!l) return played ? L(`${played}/${DUEL_ROUNDS} tur oynadı`, `${played}/${DUEL_ROUNDS} rounds played`) : L("Henüz başlamadı", "Not started yet");
-  if (l.done) return L(`Tur ${l.round + 1} bitti`, `Round ${l.round + 1} done`);
-  return L(`Tur ${l.round + 1} · ${(l.tries ?? 0) + 1}. tahmin`, `Round ${l.round + 1} · guess ${(l.tries ?? 0) + 1}`);
-}
-const others = (d: DuelSummary) => d.players.filter((p) => p.uid !== d.me);
+const POLL_MS = 5_000;
+const turnName = (d: DuelSummary) => d.players.find((p) => p.uid === d.game?.turn)?.name || L("rakip", "opponent");
 /** Kartın sağ üstündeki tek satırlık durum */
 function duelState(d: DuelSummary): { k: string; t: string } {
   const o = outcome(d);
@@ -134,23 +116,16 @@ function duelState(d: DuelSummary): { k: string; t: string } {
   if (o === "draw") return { k: "draw", t: L("Berabere", "Draw") };
   if (o === "lose") return { k: "lose", t: L(`${d.rank}. oldun`, `You placed ${d.rank}`) };
   if (d.status === "expired") return { k: "off", t: L("Süresi doldu", "Expired") };
-  if (d.nextRound != null) return { k: "turn", t: L("Sıra sende", "Your turn") };
-  if (others(d).some(isActive)) return { k: "live", t: L("Rakip şu an oynuyor", "Opponent is playing") };
-  return { k: "wait", t: L("Rakip bekleniyor", "Waiting for opponent") };
+  if (d.myTurn) return { k: "turn", t: L("Sıra sende", "Your turn") };
+  return { k: "live", t: L(`Sıradaki: ${turnName(d)}`, `${turnName(d)}'s turn`) };
 }
-/** Tur hücresi: grubun o turdaki puanı (takımda toplam) */
-function roundClass(ps: DuelPlayer[], r: number) {
-  const v = ps.map((p) => p.scores[r]);
-  if (v.some((x) => x === -1)) return "hid";
-  if (v.every((x) => x == null)) return "";
-  const t = v.reduce<number>((a, x) => a + (x && x > 0 ? x : 0), 0);
-  return t > 0 ? "ok" : "bad";
-}
-function roundText(ps: DuelPlayer[], r: number) {
-  const v = ps.map((p) => p.scores[r]);
-  if (v.some((x) => x === -1)) return "?";
-  if (v.every((x) => x == null)) return String(r + 1);
-  return String(v.reduce<number>((a, x) => a + (x && x > 0 ? x : 0), 0));
+/** Tur hücresi: tarafın o turda aldığı puan */
+function cell(d: DuelSummary, ps: DuelPlayer[], r: number) {
+  const won = ps.find((p) => (p.scores[r] ?? 0) > 0);
+  if (won) return { cls: "ok", text: `+${won.scores[r]}` };
+  if (ps.some((p) => p.scores[r] != null)) return { cls: "bad", text: "–" };
+  if (d.status === "open" && d.game?.round === r) return { cls: "now", text: String(r + 1) };
+  return { cls: "", text: String(r + 1) };
 }
 
 /** Haberler üst üste gelince tek okumada toplanır */
@@ -162,16 +137,17 @@ function liveSync(id?: string) {
     if (syncing) return liveSync(id);
     syncing = true;
     try {
-      const open = playing.value?.duel.id;
+      const open = playing.value?.id;
       const [, d] = await Promise.all([refresh(), open && (!id || id === open) ? api<DuelSummary>(`/api/pixel/duel/${open}`).catch(() => null) : null]);
       // Bu arada başka düello açıldıysa eskisinin cevabı yazılmaz
-      if (d && playing.value?.duel.id === d.id) playing.value = { ...playing.value, duel: d };
+      if (d && playing.value?.id === d.id) playing.value = d;
     } finally {
       syncing = false;
     }
-  }, 250);
+  }, 150);
 }
 const watching = computed(() => !!me.value?.duels.some((d) => d.status === "open"));
+const turnCount = computed(() => me.value?.duels.filter((d) => d.myTurn).length ?? 0);
 const kindLabel = (k: DuelKind) => ({ mix: L("Karışık", "Mixed"), game: L("Oyun", "Games"), film: L("Film", "Movies"), series: L("Dizi", "Series") })[k];
 const kindIcon = (k: DuelKind) => ({ mix: "mdi-shuffle-variant", game: "mdi-gamepad-variant-outline", film: "mdi-movie-open-outline", series: "mdi-television-classic" })[k];
 
@@ -223,11 +199,17 @@ onMounted(async () => {
   poll = setInterval(() => {
     if (!liveReady.value && watching.value && document.visibilityState === "visible") liveSync();
   }, POLL_MS);
+  document.addEventListener("visibilitychange", onVisible);
   await refresh();
   const id = String(route.query.duel || "");
   if (id) void playDuel(id).catch(() => {});
 });
+/** Sekmeye dönünce hemen yetiş (arka planda haber kaçmış olabilir) */
+function onVisible() {
+  if (document.visibilityState === "visible" && watching.value) liveSync();
+}
 onBeforeUnmount(() => {
+  document.removeEventListener("visibilitychange", onVisible);
   clearInterval(tick);
   clearInterval(poll);
   clearTimeout(syncTimer);
@@ -248,7 +230,7 @@ onBeforeUnmount(() => {
       </button>
       <button type="button" role="tab" :aria-selected="tab === 'duels'" :class="{ on: tab === 'duels' }" @click="tab = 'duels'">
         <v-icon icon="mdi-sword-cross" size="18" />{{ L("Düellolar", "Duels") }}
-        <b v-if="me?.duels.filter((d) => d.nextRound != null).length" class="pa__badge">{{ me.duels.filter((d) => d.nextRound != null).length }}</b>
+        <b v-if="turnCount" class="pa__badge">{{ turnCount }}</b>
       </button>
     </div>
 
@@ -310,35 +292,10 @@ onBeforeUnmount(() => {
 
       <div v-if="playing" class="pa__duel-play">
         <div class="pa__duel-head">
-          <span class="pa__dh-t"><v-icon :icon="kindIcon(playing.duel.kind)" size="16" />{{ L("Düello", "Duel") }} · {{ playing.duel.players.filter((p) => p.uid !== playing!.duel.me).map((p) => p.name).join(", ") }}</span>
-          <span v-if="playing.state" class="pa__round">{{ L("Tur", "Round") }} {{ (playing.state.round ?? 0) + 1 }} / {{ DUEL_ROUNDS }}</span>
+          <span class="pa__dh-t"><v-icon :icon="kindIcon(playing.kind)" size="16" />{{ L("Düello", "Duel") }} · {{ playing.players.filter((p) => p.uid !== playing!.me).map((p) => p.name).join(", ") }}</span>
           <button type="button" class="pa__x" :aria-label="L('Kapat', 'Close')" @click="playing = null"><v-icon icon="mdi-close" size="18" /></button>
         </div>
-        <div v-if="playing.duel.status === 'done'" class="pa__final" :data-k="outcome(playing.duel)">
-          <v-icon :icon="outcome(playing.duel) === 'win' ? 'mdi-trophy' : outcome(playing.duel) === 'draw' ? 'mdi-handshake-outline' : 'mdi-flag-checkered'" size="22" />
-          <strong>{{ outcome(playing.duel) === "win" ? L("Düelloyu kazandın!", "You won the duel!") : outcome(playing.duel) === "draw" ? L("Berabere bitti", "It's a draw") : L(`Düello bitti: ${playing.duel.rank}. oldun`, `Duel over: you placed ${playing.duel.rank}`) }}</strong>
-        </div>
-        <ul v-else class="pa__live" :aria-label="L('Rakipler', 'Opponents')">
-          <li v-for="p in others(playing.duel)" :key="p.uid" :class="{ on: isActive(p) }">
-            <PanelUserAvatar :src="p.photo" :name="p.name" :size="26" />
-            <span class="pa__live-t"><b>{{ p.name }}</b><small><i v-if="isActive(p)" class="pa__pulse" />{{ liveText(playing.duel, p) }}</small></span>
-          </li>
-        </ul>
-        <PixelBoard v-if="playing.state" :key="playing.state.sid" :state="playing.state" :api="api" :token="token" @update="onDuelUpdate">
-          <template #after>
-            <button v-if="playing.duel.nextRound != null" type="button" class="pa__cta pa__cta--sm" @click="playDuel(playing.duel.id)">
-              {{ L("Sonraki tur", "Next round") }}<v-icon icon="mdi-arrow-right" size="18" />
-            </button>
-            <p v-else class="pa__next">{{ playing.duel.status === "done" ? L("Düello bitti, sonuç aşağıda.", "Duel finished, see the result below.") : L("Sen bitirdin. Herkes oynayınca sonuç gelecek.", "You're done. The result arrives once everyone has played.") }}</p>
-          </template>
-        </PixelBoard>
-        <div v-else-if="playing.duel.status !== 'done'" class="pa__wait">
-          <v-icon icon="mdi-timer-sand" size="22" />
-          <div>
-            <strong>{{ L("Sen 5 turu bitirdin", "You've played all 5 rounds") }}</strong>
-            <small>{{ L("Rakiplerin oynadıkça burada canlı görürsün; herkes bitirince sonuç kendiliğinden açılır.", "Watch your opponents live here; the result opens by itself once everyone is done.") }}</small>
-          </div>
-        </div>
+        <PixelDuelBoard :duel="playing" :api="api" :token="token" @update="onDuel" />
       </div>
 
       <div v-if="!me?.duels.length" class="pa__empty">
@@ -346,7 +303,7 @@ onBeforeUnmount(() => {
         <p>{{ L("Henüz düellon yok.", "No duels yet.") }}</p>
       </div>
       <ul v-else class="pa__duels">
-        <li v-for="d in me.duels" :key="d.id" class="pa__duel" :data-out="outcome(d) || d.status" :class="{ 'pa__duel--turn': d.nextRound != null && d.status === 'open', 'pa__duel--open': playing?.duel.id === d.id }">
+        <li v-for="d in me.duels" :key="d.id" class="pa__duel" :data-out="outcome(d) || d.status" :class="{ 'pa__duel--turn': d.myTurn, 'pa__duel--open': playing?.id === d.id }">
           <div class="pa__duel-top">
             <span class="pa__chip"><v-icon :icon="kindIcon(d.kind)" size="14" />{{ kindLabel(d.kind) }}</span>
             <span class="pa__chip"><v-icon icon="mdi-account-multiple-outline" size="14" />{{ d.teams ? L(`${d.players.length} kişi · 2'li takım`, `${d.players.length} · teams of 2`) : L(`${d.players.length} kişi`, `${d.players.length} players`) }}</span>
@@ -356,28 +313,29 @@ onBeforeUnmount(() => {
           <div class="pa__sides" :class="{ 'pa__sides--two': groups(d).length === 2 }">
             <template v-for="(g, gi) in groups(d)" :key="g.team">
               <span v-if="gi > 0 && groups(d).length === 2" class="pa__vs" aria-hidden="true">VS</span>
-              <div class="pa__side" :class="{ 'pa__side--me': g.mine, 'pa__side--win': d.status === 'done' && g.total === Math.max(...groups(d).map((x) => x.total ?? 0)) }">
-                <div v-for="p in g.players" :key="p.uid" class="pa__pl">
-                  <PanelUserAvatar :src="p.photo" :name="p.name" :size="34" />
-                  <span class="pa__pl-name">
-                    {{ p.uid === d.me ? L("Sen", "You") : p.name }}
-                    <small v-if="p.uid !== d.me && liveText(d, p)" :class="{ on: isActive(p) }"><i v-if="isActive(p)" class="pa__pulse" />{{ liveText(d, p) }}</small>
-                    <small v-else-if="p.uid === d.me && d.status === 'open'">{{ d.nextRound == null ? L("5 turu bitirdin", "All 5 rounds done") : L(`${d.nextRound}/${DUEL_ROUNDS} tur`, `${d.nextRound}/${DUEL_ROUNDS} rounds`) }}</small>
-                  </span>
-                  <b class="pa__total">{{ p.total ?? "?" }}</b>
+              <div class="pa__side" :class="{ 'pa__side--me': g.mine, 'pa__side--turn': d.status === 'open' && g.players.some((p) => p.uid === d.game?.turn), 'pa__side--win': d.status === 'done' && g.total === Math.max(...groups(d).map((x) => x.total)) }">
+                <div class="pa__pl">
+                  <span class="pa__avs"><PanelUserAvatar v-for="p in g.players" :key="p.uid" :src="p.photo" :name="p.name" :size="34" /></span>
+                  <span class="pa__pl-name">{{ g.players.map((p) => (p.uid === d.me ? L("Sen", "You") : p.name)).join(" & ") }}</span>
+                  <b class="pa__total">{{ g.total }}</b>
                 </div>
                 <div class="pa__track" :aria-label="L('Tur puanları', 'Round scores')">
-                  <span v-for="r in DUEL_ROUNDS" :key="r" :class="roundClass(g.players, r - 1)" :title="L(`Tur ${r}`, `Round ${r}`)">{{ roundText(g.players, r - 1) }}</span>
+                  <span v-for="r in DUEL_ROUNDS" :key="r" :class="cell(d, g.players, r - 1).cls" :title="L(`Tur ${r}`, `Round ${r}`)">{{ cell(d, g.players, r - 1).text }}</span>
                 </div>
-                <div v-if="d.teams && g.total != null" class="pa__gt">{{ L("Takım toplamı", "Team total") }} <b>{{ g.total }}</b></div>
               </div>
             </template>
           </div>
 
-          <div v-if="d.nextRound != null && d.status === 'open'" class="pa__duel-foot">
-            <span>{{ d.nextRound === 0 ? L("Düello seni bekliyor", "The duel is waiting for you") : L(`Sıradaki: Tur ${d.nextRound + 1} / ${DUEL_ROUNDS}`, `Next: round ${d.nextRound + 1} / ${DUEL_ROUNDS}`) }}</span>
+          <div v-if="d.status === 'open' && playing?.id !== d.id" class="pa__duel-foot">
+            <span>{{ d.myTurn ? L(`Tur ${(d.game?.round ?? 0) + 1} / ${DUEL_ROUNDS} · tahmin sırası sende`, `Round ${(d.game?.round ?? 0) + 1} / ${DUEL_ROUNDS} · your guess`) : L(`Tur ${(d.game?.round ?? 0) + 1} / ${DUEL_ROUNDS}`, `Round ${(d.game?.round ?? 0) + 1} / ${DUEL_ROUNDS}`) }}</span>
             <button type="button" class="pa__cta pa__cta--sm" :disabled="opening === d.id" @click="playDuel(d.id)">
-              <v-icon icon="mdi-play" size="18" />{{ d.nextRound === 0 ? L("Oyna", "Play") : L("Devam et", "Continue") }}
+              <v-icon :icon="d.myTurn ? 'mdi-play' : 'mdi-eye-outline'" size="18" />{{ d.myTurn ? L("Oyna", "Play") : L("Aç ve izle", "Open & watch") }}
+            </button>
+          </div>
+          <div v-else-if="d.status !== 'open' && playing?.id !== d.id" class="pa__duel-foot">
+            <span />
+            <button type="button" class="pa__ghost pa__ghost--sm" :disabled="opening === d.id" @click="playDuel(d.id)">
+              <v-icon icon="mdi-format-list-checks" size="16" />{{ L("Turları gör", "See rounds") }}
             </button>
           </div>
         </li>
@@ -387,7 +345,7 @@ onBeforeUnmount(() => {
     <v-dialog v-model="inviteOpen" max-width="460" scrollable>
       <div class="pa__dlg">
         <h3>{{ L("Düello kur", "Set up a duel") }}</h3>
-        <p>{{ L("1-5 arkadaş seç. Herkes aynı 5 görseli oynar. 4 ya da 6 kişide 2'li takımlar kurulur; ilk seçtiğin senin takım arkadaşın olur. Bir hak harcanır.", "Pick 1-5 friends. Everyone plays the same 5 pictures. With 4 or 6 players you play in teams of 2; your first pick is your teammate. Uses one duel.") }}</p>
+        <p>{{ L("1-5 arkadaş seç. 5 görsel sırayla oynanır: sıra kimdeyse o tahmin eder ya da pas geçer, sonra sıra karşıya geçer (30 sn). İlk bilen turun puanını alır, erken bilen çok alır. 4 ya da 6 kişide 2'li takımlar; ilk seçtiğin senin takım arkadaşın. Bir hak harcanır.", "Pick 1-5 friends. 5 pictures, played in turns: whoever's turn it is guesses or passes, then it moves on (30s). First to get it takes the round; earlier is worth more. With 4 or 6 players it's teams of 2; your first pick is your teammate. Uses one duel.") }}</p>
 
         <span class="pa__lbl">{{ L("Alan", "Category") }}</span>
         <div class="pa__kinds">
@@ -455,7 +413,6 @@ onBeforeUnmount(() => {
 
 .pa__duel-play { padding: 1.1rem; border-radius: 20px; border: 1px solid rgb(167 139 250 / 0.35); background: rgb(148 163 184 / 0.12); scroll-margin-top: 5rem; }
 .pa__duel-head { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1rem; font-weight: 900; }
-.pa__round { padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.75rem; color: #a78bfa; background: rgb(167 139 250 / 0.14); }
 .pa__x { margin-left: auto; display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 999px; color: inherit; }
 .pa__x:hover { background: rgb(148 163 184 / 0.18); }
 
@@ -483,35 +440,18 @@ onBeforeUnmount(() => {
 .pa__track { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; }
 .pa__track span { display: grid; place-items: center; height: 1.5rem; border-radius: 7px; font-size: 0.72rem; font-weight: 800; color: rgb(var(--v-theme-on-surface) / 0.35); background: rgb(148 163 184 / 0.16); }
 .pa__track span.ok { color: #04140c; background: #34d399; }
-.pa__track span.bad { color: #fff; background: rgb(248 113 113 / 0.75); }
-.pa__track span.hid { color: #fff; background: rgb(167 139 250 / 0.55); }
-.pa__gt { display: flex; justify-content: space-between; padding-top: 0.4rem; border-top: 1px solid var(--line); font-size: 0.78rem; color: var(--soft); }
+.pa__track span.bad { color: rgb(var(--v-theme-on-surface) / 0.55); background: rgb(148 163 184 / 0.26); }
+.pa__track span.now { color: #04140c; background: #fbbf24; }
+.pa__side--turn { box-shadow: 0 0 0 2px rgb(52 211 153 / 0.4); }
+.pa__avs { display: flex; flex: none; }
+.pa__avs > * + * { margin-left: -0.6rem; }
+.pa__ghost--sm { margin-top: 0; }
 .pa__duel-foot { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; padding-top: 0.2rem; font-size: 0.86rem; font-weight: 700; color: var(--soft); }
-.pa__wait { display: flex; align-items: center; gap: 0.75rem; padding: 0.9rem 1rem; border-radius: 14px; color: #a78bfa; background: rgb(167 139 250 / 0.08); border: 1px dashed rgb(167 139 250 / 0.35); }
-.pa__wait div { display: grid; gap: 0.15rem; }
-.pa__wait strong { color: rgb(var(--v-theme-on-surface)); font-size: 0.92rem; }
-.pa__wait small { color: var(--soft); font-size: 0.8rem; }
 .pa__chip { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.74rem; font-weight: 700; color: var(--soft); background: rgb(148 163 184 / 0.16); }
 .pa__pl-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.86rem; font-weight: 700; }
-.pa__pl-name small { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; font-weight: 600; color: var(--soft); }
-.pa__pl-name small.on { color: #34d399; }
-.pa__live { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 0.9rem; padding: 0; list-style: none; }
-.pa__live li { display: flex; align-items: center; gap: 0.5rem; min-width: 0; padding: 0.4rem 0.75rem 0.4rem 0.4rem; border-radius: 999px; border: 1px solid var(--line); transition: border-color 0.3s, background 0.3s; }
-.pa__live li.on { border-color: rgb(52 211 153 / 0.45); background: rgb(52 211 153 / 0.07); }
-.pa__live-t { display: grid; min-width: 0; line-height: 1.2; }
-.pa__live-t b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.82rem; }
-.pa__live-t small { display: flex; align-items: center; gap: 0.3rem; font-size: 0.72rem; color: var(--soft); }
-.pa__live li.on small { color: #34d399; }
 .pa__pulse { flex: none; width: 7px; height: 7px; border-radius: 50%; background: #34d399; animation: pa-pulse 1.4s ease-in-out infinite; }
 @keyframes pa-pulse { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.35; transform: scale(0.7); } }
 @media (prefers-reduced-motion: reduce) { .pa__pulse { animation: none; } }
-.pa__final { display: flex; align-items: center; gap: 0.6rem; margin: 0 0 0.9rem; padding: 0.75rem 1rem; border-radius: 14px; font-size: 0.95rem; border: 1px solid rgb(148 163 184 / 0.3); background: rgb(148 163 184 / 0.08); }
-.pa__final[data-k="win"] { color: #fbbf24; border-color: rgb(251 191 36 / 0.45); background: rgb(251 191 36 / 0.1); }
-.pa__final[data-k="draw"] { color: #38bdf8; border-color: rgb(56 189 248 / 0.4); background: rgb(56 189 248 / 0.08); }
-.pa__gt b { color: rgb(var(--v-theme-on-surface)); }
-.pa__res { font-size: 0.82rem; font-weight: 800; color: var(--soft); white-space: nowrap; }
-.pa__res[data-k="win"] { color: #34d399; }
-.pa__res[data-k="lose"] { color: #f87171; }
 .pa__dh-t { display: inline-flex; align-items: center; gap: 0.35rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .pa__empty { display: grid; justify-items: center; gap: 0.5rem; padding: 2.5rem 1rem; text-align: center; color: var(--soft); border-radius: 18px; border: 1px dashed var(--line); }

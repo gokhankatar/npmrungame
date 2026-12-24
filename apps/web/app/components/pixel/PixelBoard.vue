@@ -1,9 +1,10 @@
 <script setup lang="ts">
 /**
- * Piksel Avı oyun tahtası: sunucudan gelen küçük görseli büyütüp pikselli çizer, tahmin kutusu katalogdan önerir.
+ * Günün görseli tahtası: sunucudan gelen küçük görseli büyütüp pikselli çizer, tahmin kutusu katalogdan önerir.
  * Görsel her adımda sunucudan yeniden istenir (asıl kapak oyun bitmeden tarayıcıya gelmez).
  */
-import { PIXEL_MAX_TRIES, type PixelHit, type PixelState } from "~/utils/pixel/pixelHunt";
+import PixelGuessInput from "~/components/pixel/PixelGuessInput.vue";
+import { PIXEL_MAX_TRIES, type PixelState } from "~/utils/pixel/pixelHunt";
 
 const props = defineProps<{ state: PixelState; api: <T>(url: string, body?: Record<string, unknown>) => Promise<T>; token: () => Promise<string> }>();
 const emit = defineEmits<{ update: [s: PixelState] }>();
@@ -19,6 +20,12 @@ const KIND = computed(() => ({
 }[props.state.kind]));
 
 /* ---- görsel ---- */
+/** Çerçeve görselin kendi oranında: afiş ya da kapak kırpılmadan tam görünür */
+const ar = ref("3 / 4");
+function onImg(e: Event) {
+  const i = e.target as HTMLImageElement;
+  if (i.naturalWidth && i.naturalHeight) ar.value = `${i.naturalWidth} / ${i.naturalHeight}`;
+}
 const img = ref("");
 const imgLoading = ref(true);
 let lastUrl = "";
@@ -43,64 +50,20 @@ watch(() => [props.state.sid, props.state.step, props.state.done], loadImage, { 
 onBeforeUnmount(() => lastUrl && URL.revokeObjectURL(lastUrl));
 
 /* ---- tahmin ---- */
-const q = ref("");
-const picked = ref<PixelHit | null>(null);
-const hits = ref<PixelHit[]>([]);
-const open = ref(false);
-const active = ref(0);
+const box = ref<InstanceType<typeof PixelGuessInput> | null>(null);
 const busy = ref(false);
 const err = ref("");
 const shake = ref(0);
-const onBlur = () => setTimeout(() => (open.value = false), 150);
-let timer: ReturnType<typeof setTimeout> | undefined;
-watch(q, (v) => {
-  if (picked.value && v !== picked.value.name) picked.value = null;
-  clearTimeout(timer);
-  if (v.trim().length < 2 || picked.value) {
-    hits.value = [];
-    return;
-  }
-  timer = setTimeout(async () => {
-    try {
-      hits.value = await props.api<PixelHit[]>(`/api/pixel/search?kind=${props.state.kind}&q=${encodeURIComponent(v.trim())}`);
-      active.value = 0;
-      open.value = true;
-    } catch {
-      hits.value = [];
-    }
-  }, 180);
-});
-function pick(h: PixelHit) {
-  picked.value = h;
-  q.value = h.name;
-  open.value = false;
-}
-function onKey(e: KeyboardEvent) {
-  if (!open.value || !hits.value.length) {
-    if (e.key === "Enter") void send();
-    return;
-  }
-  if (e.key === "ArrowDown") (active.value = (active.value + 1) % hits.value.length), e.preventDefault();
-  else if (e.key === "ArrowUp") (active.value = (active.value - 1 + hits.value.length) % hits.value.length), e.preventDefault();
-  else if (e.key === "Enter") pick(hits.value[active.value]!), e.preventDefault();
-  else if (e.key === "Escape") open.value = false;
-}
 
-async function send(skip = false) {
+async function send(g: { ref?: string; text?: string } | null) {
   if (busy.value || props.state.done) return;
-  if (!skip && !q.value.trim()) return;
   busy.value = true;
   err.value = "";
   try {
-    const s = await props.api<PixelState>("/api/pixel/guess", {
-      sid: props.state.sid,
-      ...(skip ? { skip: true } : picked.value ? { ref: picked.value.ref, text: picked.value.name } : { text: q.value }),
-    });
+    const s = await props.api<PixelState>("/api/pixel/guess", { sid: props.state.sid, ...(g ? g : { skip: true }) });
     const last = s.tries[s.tries.length - 1];
     if (last && !last.ok && !last.skip) shake.value++;
-    q.value = "";
-    picked.value = null;
-    hits.value = [];
+    box.value?.clear();
     emit("update", s);
   } catch (e: any) {
     err.value = e?.statusMessage === "Too Many Requests" || e?.statusCode === 429 ? L("Biraz yavaş, birkaç saniye bekle.", "Slow down a little.") : L("Tahmin gönderilemedi, tekrar dene.", "Couldn't send the guess, try again.");
@@ -114,8 +77,8 @@ const slots = computed(() => Array.from({ length: PIXEL_MAX_TRIES }, (_, i) => p
 <template>
   <div class="pb" :style="{ '--tone': KIND.tone }">
     <div class="pb__art">
-      <div :key="shake" class="pb__frame" :class="{ 'pb__frame--shake': shake > 0, 'pb__frame--done': state.done, 'pb__frame--win': state.solved }">
-        <img v-if="img" :src="img" alt="" class="pb__img" :class="{ 'pb__img--px': !state.done }" draggable="false" />
+      <div :key="shake" class="pb__frame" :style="{ aspectRatio: ar }" :class="{ 'pb__frame--shake': shake > 0, 'pb__frame--done': state.done, 'pb__frame--win': state.solved }">
+        <img v-if="img" :src="img" alt="" class="pb__img" :class="{ 'pb__img--px': !state.done }" draggable="false" @load="onImg" />
         <span v-if="imgLoading" class="pb__spin"><v-progress-circular indeterminate size="28" width="3" /></span>
         <span class="pb__kind"><v-icon :icon="KIND.icon" size="14" />{{ KIND.label }}</span>
         <span v-if="!state.done" class="pb__res">{{ L("Netlik", "Clarity") }} {{ state.step + 1 }}/6</span>
@@ -138,34 +101,7 @@ const slots = computed(() => Array.from({ length: PIXEL_MAX_TRIES }, (_, i) => p
       </div>
 
       <div v-else class="pb__guess">
-        <div class="pb__field">
-          <v-icon icon="mdi-magnify" size="18" class="pb__field-ico" />
-          <input
-            v-model="q"
-            type="text"
-            :placeholder="L(`${KIND.label} adını yaz…`, `Type the ${KIND.label.toLowerCase()} name…`)"
-            autocomplete="off"
-            spellcheck="false"
-            maxlength="120"
-            :disabled="busy"
-            @keydown="onKey"
-            @focus="open = hits.length > 0"
-            @blur="onBlur"
-          />
-          <ul v-if="open && hits.length" class="pb__hits" role="listbox">
-            <li v-for="(h, i) in hits" :key="h.ref" :class="{ on: i === active }" role="option" @mousedown.prevent="pick(h)">
-              {{ h.name }}<small v-if="h.year"> {{ h.year }}</small>
-            </li>
-          </ul>
-        </div>
-        <div class="pb__btns">
-          <button type="button" class="pb__btn pb__btn--go" :disabled="busy || !q.trim()" @click="send()">
-            <v-icon icon="mdi-target" size="18" />{{ L("Tahmin et", "Guess") }}
-          </button>
-          <button type="button" class="pb__btn" :disabled="busy" @click="send(true)">
-            <v-icon icon="mdi-debug-step-over" size="18" />{{ L("Pas geç", "Skip") }}
-          </button>
-        </div>
+        <PixelGuessInput ref="box" :kind="state.kind" :api="api" :busy="busy" :placeholder="L(`${KIND.label} adını yaz…`, `Type the ${KIND.label.toLowerCase()} name…`)" @guess="send" @skip="send(null)" />
         <p v-if="err" class="pb__err">{{ err }}</p>
       </div>
     </div>
@@ -174,10 +110,10 @@ const slots = computed(() => Array.from({ length: PIXEL_MAX_TRIES }, (_, i) => p
 
 <style scoped>
 .pb { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 1.4rem; align-items: start; --line: rgb(var(--v-theme-on-surface) / 0.1); --soft: rgb(var(--v-theme-on-surface) / 0.6); }
-.pb__frame { position: relative; aspect-ratio: 3 / 4; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: rgb(var(--v-theme-on-surface) / 0.05); box-shadow: 0 24px 50px -28px color-mix(in srgb, var(--tone) 70%, transparent); transition: box-shadow 0.4s, border-color 0.4s; }
+.pb__frame { position: relative; aspect-ratio: 3 / 4; max-height: 70vh; margin-inline: auto; border-radius: 18px; overflow: hidden; border: 1px solid var(--line); background: rgb(var(--v-theme-on-surface) / 0.05); box-shadow: 0 24px 50px -28px color-mix(in srgb, var(--tone) 70%, transparent); transition: box-shadow 0.4s, border-color 0.4s; }
 .pb__frame--win { border-color: color-mix(in srgb, #34d399 70%, transparent); box-shadow: 0 0 0 3px rgb(52 211 153 / 0.25), 0 24px 50px -24px rgb(52 211 153 / 0.7); }
 .pb__frame--shake { animation: pb-shake 0.4s; }
-.pb__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: pb-in 0.35s ease; }
+.pb__img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; animation: pb-in 0.35s ease; }
 .pb__img--px { image-rendering: pixelated; }
 .pb__spin { position: absolute; inset: 0; display: grid; place-items: center; background: rgb(0 0 0 / 0.25); }
 .pb__kind, .pb__res { position: absolute; top: 0.6rem; display: inline-flex; align-items: center; gap: 0.3rem; padding: 0.25rem 0.6rem; border-radius: 999px; font-size: 0.72rem; font-weight: 800; color: #fff; background: rgb(0 0 0 / 0.55); backdrop-filter: blur(6px); }
@@ -195,20 +131,6 @@ const slots = computed(() => Array.from({ length: PIXEL_MAX_TRIES }, (_, i) => p
 .pb__slots li.is-ok .v-icon { color: #34d399; }
 .pb__slots li.is-now { border-color: color-mix(in srgb, var(--tone) 55%, transparent); border-style: dashed; color: rgb(var(--v-theme-on-surface)); }
 
-.pb__field { position: relative; }
-.pb__field-ico { position: absolute; left: 0.85rem; top: 50%; transform: translateY(-50%); opacity: 0.55; }
-.pb__field input { width: 100%; height: 3rem; padding: 0 1rem 0 2.5rem; border-radius: 14px; border: 1px solid var(--line); background: rgb(var(--v-theme-on-surface) / 0.04); color: inherit; font-size: 0.95rem; outline: none; transition: border-color 0.2s; }
-.pb__field input:focus { border-color: color-mix(in srgb, var(--tone) 70%, transparent); }
-.pb__hits { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 0.35rem); margin: 0; padding: 0.3rem; list-style: none; border-radius: 14px; border: 1px solid var(--line); background: rgb(var(--v-theme-surface)); box-shadow: 0 18px 40px -16px rgb(0 0 0 / 0.6); max-height: 18rem; overflow: auto; }
-.pb__hits li { padding: 0.55rem 0.75rem; border-radius: 10px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
-.pb__hits li small { color: var(--soft); font-weight: 500; }
-.pb__hits li.on, .pb__hits li:hover { background: color-mix(in srgb, var(--tone) 16%, transparent); }
-.pb__btns { display: flex; gap: 0.5rem; margin-top: 0.6rem; }
-.pb__btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; height: 2.7rem; padding: 0 1rem; border-radius: 12px; border: 1px solid var(--line); font-weight: 800; font-size: 0.88rem; color: inherit; transition: background 0.2s, opacity 0.2s; }
-.pb__btn:hover:not(:disabled) { background: rgb(var(--v-theme-on-surface) / 0.06); }
-.pb__btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.pb__btn--go { flex: 1; border: 0; color: #04140c; background: linear-gradient(135deg, #34d399, #22d3ee); }
-.pb__btn--go:hover:not(:disabled) { background: linear-gradient(135deg, #6ee7b7, #67e8f9); }
 .pb__err { margin: 0.5rem 0 0; font-size: 0.82rem; color: #f87171; }
 
 .pb__end { padding: 1rem 1.1rem; border-radius: 16px; border: 1px solid var(--line); }

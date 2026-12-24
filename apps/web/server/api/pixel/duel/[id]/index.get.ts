@@ -1,6 +1,6 @@
 /** GET /api/pixel/duel/:id — düello özeti */
-import { requireUser } from "../../../utils/modules/auth/session";
-import { getDuel } from "../../../utils/modules/pixel/pixelGame";
+import { requireUser } from "../../../../utils/modules/auth/session";
+import { getDuel } from "../../../../utils/modules/pixel/pixelGame";
 
 export default defineEventHandler(async (event) => {
   const uid = await requireUser(event);
