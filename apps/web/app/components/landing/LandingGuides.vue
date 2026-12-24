@@ -29,7 +29,7 @@ const show = computed(() => pending.value || cards.value.length > 0);
       </div>
       <NuxtLink :to="props.loggedIn ? '/oyun-rehberi' : '/auth/register?next=/oyun-rehberi'" class="lg__cta">
         <v-icon :icon="props.loggedIn ? 'mdi-book-open-variant' : 'mdi-account-plus-outline'" size="18" />
-        <span>{{ props.loggedIn ? L("Bütün rehberler", "All guides") : L("Üye ol, rehberleri aç", "Sign up to unlock") }}</span>
+        <span>{{ props.loggedIn ? L("Uçtan uca rehberler", "End-to-end guides") : L("Üye ol, rehberleri aç", "Sign up to unlock") }}</span>
       </NuxtLink>
     </div>
 

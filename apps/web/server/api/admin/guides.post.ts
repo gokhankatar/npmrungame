@@ -28,7 +28,8 @@ export default defineEventHandler((event) =>
           const r = await adminGuideCall<{ view: GuideAdminView; firstPublish: boolean }>(event, `${appId}/status`, "PATCH", { status: String(b.status || "") });
           guide = r.view;
           await clearGuides();
-          const notified = r.firstPublish ? await notifyGuidePlayers(r.view, uid) : 0;
+          // Gelişirken yayınlanırsa bildirim videolar bitince api'den gider
+          const notified = r.firstPublish && !r.view.videoRuns.some((x) => x.status === "queued" || x.status === "running") ? await notifyGuidePlayers(r.view, uid) : 0;
           return { guide, notified };
         }
         case "playlist":

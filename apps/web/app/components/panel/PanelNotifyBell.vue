@@ -553,16 +553,28 @@ const whenFull = (ms: number) =>
   inset: 0 0 0 auto;
   width: 72%;
   background: var(--nbg) center / cover no-repeat;
-  opacity: 0.55;
+  opacity: 0.42;
+  /* Hafif bulanık ve koyu: yazı önde kalsın */
+  filter: blur(2.5px) brightness(0.7) saturate(1.15);
+  transform: scale(1.06);
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 40%, #000 85%);
   mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.55) 40%, #000 85%);
   pointer-events: none;
 }
 .pnb__item--bg .pnb__body {
-  text-shadow: 0 1px 3px rgb(0 0 0 / 0.7);
+  position: relative;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85), 0 0 12px rgb(0 0 0 / 0.55);
+}
+.pnb__item--bg .pnb__body p {
+  color: #fff;
+  font-weight: 600;
 }
 :global(.panel-shell[data-theme="light"] .pnb__item--bg::after) {
-  opacity: 0.35;
+  opacity: 0.22;
+  filter: blur(2.5px) saturate(1.1);
+}
+:global(.panel-shell[data-theme="light"] .pnb__item--bg .pnb__body p) {
+  color: inherit;
 }
 :global(.panel-shell[data-theme="light"] .pnb__item--bg .pnb__body) {
   text-shadow: none;

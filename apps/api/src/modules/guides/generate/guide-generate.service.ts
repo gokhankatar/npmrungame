@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { Inject, Injectable, Logger } from "@nestjs/common";
-import { guideKind, guideSettled, type GuideSection, type GuideVideoRun } from "@npmrungame/shared/guide";
+import { GUIDE_READER_XP, guideKind, guideSettled, type GuideSection, type GuideVideoRun } from "@npmrungame/shared/guide";
 import { ENV, type Env } from "../../../config/env.js";
 import { askGemini, GeminiError, type GeminiVideo } from "../../../integrations/gemini.js";
 import { steamAchievements } from "../../../integrations/steam.js";
@@ -149,6 +149,9 @@ export class GuideGenerateService {
         applied: runs.reduce((n, x) => n + x.applied, 0),
         suggested: runs.reduce((n, x) => n + x.suggested, 0),
       });
+      // Gelişirken yayınlandıysa oyunculara "rehber hazır" şimdi gider (yayında gönderilmedi)
+      const startedMs = Math.min(...runs.map((x) => x.dueAtMs)) - 60_000;
+      if (row.status === "published" && row.publishedAt && row.publishedAt.getTime() >= startedMs) await this.notifyPlayers(row);
     }
     return { ok: data.status === "done", status: data.status };
   }
@@ -181,6 +184,31 @@ export class GuideGenerateService {
   }
 
   /** Site sahibine bildirim (aynı kimlik üstüne yazılır, çoğalmaz) */
+  /** Oyunu en az 1 saat oynamış, rehberi açabilecek (seviye 5+) üyelere "uçtan uca rehber hazır" */
+  private async notifyPlayers(row: { appId: number; slug: string; name: string; header: string }) {
+    const key = String(row.appId);
+    const rows = await this.store.prisma.$queryRaw<{ id: string }[]>`
+      SELECT r.id FROM docs r
+      JOIN docs u ON u.collection = 'registered_users' AND u.id = r.id
+      WHERE r.collection = 'rank_scan_state'
+        AND jsonb_typeof(r.data->'steam'->${key}) = 'array'
+        AND (r.data->'steam'->${key}->>0) ~ '^[0-9.]+$' AND (r.data->'steam'->${key}->>0)::numeric >= 60
+        AND (u.data->>'badgeXp') ~ '^[0-9.]+$' AND (u.data->>'badgeXp')::numeric >= ${GUIDE_READER_XP}
+      LIMIT 3000`;
+    const uids = rows.map((r) => r.id).filter((uid) => uid !== this.env.OWNER_UID);
+    const now = Date.now();
+    for (let i = 0; i < uids.length; i += 300) {
+      await this.docs
+        .commit({ server: true }, uids.slice(i, i + 300).map((uid) => ({
+          type: "set" as const,
+          path: `registered_users/${uid}/notifications/guide_ready_${row.appId}`,
+          data: { type: "guide_ready", appId: row.appId, slug: row.slug, gameName: row.name, gameImage: row.header || null, read: false, createdAtMs: now },
+        })))
+        .catch((e: Error) => this.log.warn(`oyuncu bildirimi yazılamadı: ${e.message}`));
+    }
+    this.log.log(`${row.appId} rehber hazır bildirimi: ${uids.length} oyuncu`);
+  }
+
   private async notify(_appId: number, id: string, data: Record<string, unknown>) {
     if (!this.env.OWNER_UID) return;
     await this.docs

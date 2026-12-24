@@ -54,6 +54,8 @@ export const guideKind = (key: string) => GUIDE_KINDS.find((k) => k.key === key)
 
 /** Herkese açık liste kartı */
 /** Rehber tam çözüm videolarıyla gelişmeye devam ediyorsa: izlenen / toplam video ve tahmini bitiş */
+/** Rehberi okuyabilen rozet XP'si: seviye 5 (badges.ts: xpForLevel(l) = 25·l·(l−1)) */
+export const GUIDE_READER_XP = 500;
 export type GuideImproving = { done: number; total: number; untilMs: number };
 export type GuideCard = { appId: number; slug: string; name: string; header: string; publishedAtMs: number; updatedAtMs: number; sections: number; improving?: GuideImproving };
 /** Herkese açık rehber: yalnızca yazılmış bölümler */

@@ -1022,7 +1022,10 @@ onMounted(() => {
   background-image: var(--nbg, none);
   background-size: cover;
   background-position: center;
-  opacity: 0.85;
+  opacity: 0.5;
+  /* Hafif bulanık ve koyu: yazı önde kalsın */
+  filter: blur(2.5px) brightness(0.72) saturate(1.15);
+  transform: scale(1.05);
   -webkit-mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 35%, #000 75%);
   mask-image: linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.6) 35%, #000 75%);
   pointer-events: none;
@@ -1035,6 +1038,18 @@ onMounted(() => {
 .ncenter__txt {
   margin-left: 0.3rem;
   color: var(--panel-muted, #cbd5e1);
+}
+/* Görselli bildirimde yazı önde */
+.ncenter__item[data-type="friend_live"] .ncenter__txt,
+.ncenter__item[data-type^="guide_"] .ncenter__txt {
+  color: #fff;
+  font-weight: 600;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.85), 0 0 12px rgb(0 0 0 / 0.55);
+}
+:global(.panel-shell[data-theme="light"] .ncenter__item[data-type^="guide_"] .ncenter__txt),
+:global(.panel-shell[data-theme="light"] .ncenter__item[data-type="friend_live"] .ncenter__txt) {
+  color: inherit;
+  text-shadow: none;
 }
 
 .ncenter__live {
