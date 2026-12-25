@@ -339,7 +339,7 @@ const memSpark = computed(() => spark(2));
               <div><strong>{{ backup.count }}</strong><small>{{ L("saklanan yedek", "kept backups") }} · {{ mb(backup.total) }}</small></div>
               <div :data-k="backup.offsite === 'fail' ? 'fail' : ''"><strong><v-icon :icon="backup.offsite === 'off' ? 'mdi-cloud-off-outline' : 'mdi-cloud-upload-outline'" size="20" /></strong><small>{{ backup.offsite === "ok" ? L("sunucu dışı kopya var", "off-site copy ok") : backup.offsite === "fail" ? L("sunucu dışı kopya gitmedi", "off-site copy failed") : L("sunucu dışı kopya kapalı", "no off-site copy") }}</small></div>
             </div>
-            <p class="sv__muted">{{ L("Her gece 04:10'da alınır ve doğrulanır; son 7 gün + 4 pazar saklanır. 26 saattir yedek yoksa alarm gelir.", "Taken and verified nightly at 04:10; last 7 days + 4 Sundays kept. Alarm if none for 26 hours.") }}<template v-if="backup.offsite === 'off'"> {{ L("Yedek şimdilik aynı diskte: disk giderse korumaz.", "For now it's on the same disk: it won't survive a disk loss.") }}</template></p>
+            <p class="sv__muted">{{ L("Her gece 04:10'da alınır ve doğrulanır; son 7 gün + 4 pazar saklanır. 26 saattir yedek yoksa alarm gelir.", "Taken and verified nightly at 04:10; last 7 days + 4 Sundays kept. Alarm if none for 26 hours.") }}<template v-if="backup.offsite === 'off'">&nbsp;{{ L("Yedek şimdilik aynı diskte: disk giderse korumaz.", "For now it's on the same disk: it won't survive a disk loss.") }}</template></p>
           </template>
           <p v-else class="sv__muted">{{ L("Yedek zamanlayıcısı henüz kurulmadı (docker/db-backup.md).", "The backup timer isn't installed yet (docker/db-backup.md).") }}</p>
         </section>
@@ -465,7 +465,9 @@ const memSpark = computed(() => spark(2));
 .sv__alarms li small { opacity: 0.6; white-space: nowrap; }
 .sv__alarms p { margin: 0; font-size: 0.78rem; opacity: 0.7; }
 .sv__okline { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; font-weight: 700; color: #69f0ae; opacity: 0.9; }
-.sv__grid--ops { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.sv__grid--ops { grid-template-columns: minmax(0, 1fr); }
+.sv__apis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (max-width: 1100px) { .sv__apis { grid-template-columns: minmax(0, 1fr); } }
 .sv__apis { display: grid; gap: 0.45rem; margin: 0 0 0.6rem; padding: 0; list-style: none; }
 .sv__apis li { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.2rem 5.5rem; align-items: center; gap: 0.7rem; padding: 0.55rem 0.7rem; border-radius: 0.85rem; background: rgb(255 255 255 / 0.035); border: 1px solid rgb(255 255 255 / 0.06); }
 .sv__aico { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 0.65rem; color: var(--ac); background: color-mix(in srgb, var(--ac) 16%, transparent); }
@@ -493,7 +495,6 @@ const memSpark = computed(() => spark(2));
 .sv__bkbig small { font-size: 0.78rem; opacity: 0.65; }
 :global(.panel-shell[data-theme="light"] .sv__apis li) { background: rgb(15 23 42 / 0.035); border-color: rgb(15 23 42 / 0.08); }
 :global(.panel-shell[data-theme="light"] .sv__alarms li) { background: rgb(255 255 255 / 0.6); }
-@media (max-width: 900px) { .sv__grid--ops { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 520px) { .sv__apis li { grid-template-columns: auto minmax(0, 1fr) auto; } .sv__week { display: none; } }
 @media (max-width: 1100px) { .sv__boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .sv__boxes { grid-template-columns: minmax(0, 1fr); } }
