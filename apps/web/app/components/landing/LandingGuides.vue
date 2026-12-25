@@ -8,7 +8,18 @@ const { locale } = useAppLocale();
 const L = (t: string, e: string) => (locale.value === "en" ? e : t);
 
 const { data, pending } = useLazyFetch<GuideCard[]>("/api/guides", { key: "landing-guides", server: false, default: () => [] });
-const cards = computed(() => (data.value || []).slice(0, 8));
+/** Son yayınlanan 4 rehber; eksik kalan yerler "yolda" kartıyla dolar */
+const cards = computed(() => [...(data.value || [])].sort((a, b) => (b.publishedAtMs || 0) - (a.publishedAtMs || 0)).slice(0, 4));
+const soon = computed(() => Math.max(0, 4 - cards.value.length));
+const DAY = 86_400_000;
+const isNew = (g: GuideCard) => Date.now() - (g.publishedAtMs || 0) < 14 * DAY;
+function ago(ms: number) {
+  const d = Math.max(0, Math.floor((Date.now() - ms) / DAY));
+  if (d < 1) return L("Bugün", "Today");
+  if (d < 30) return L(`${d} gün önce`, `${d}d ago`);
+  const m = Math.floor(d / 30);
+  return m < 12 ? L(`${m} ay önce`, `${m}mo ago`) : L(`${Math.floor(m / 12)} yıl önce`, `${Math.floor(m / 12)}y ago`);
+}
 const show = computed(() => pending.value || cards.value.length > 0);
 </script>
 
@@ -21,8 +32,8 @@ const show = computed(() => pending.value || cards.value.length > 0);
         <p>
           {{
             L(
-              "Başlangıç ipuçları, karakter gelişimi, ekipman, ana hikâye, yan görevler ve başarımlar tek sayfada. Spoiler içeren bölümler sen açana kadar kapalı kalır.",
-              "Starter tips, progression, gear, main story, side quests and achievements on one page. Spoiler sections stay hidden until you open them."
+              "Her rehber, yüzlerce saatlik oynanış videosunun tek tek analiz edilmesi ve ağır algoritmik hesaplarla hazırlanır. Başlangıç ipuçları, karakter gelişimi, ekipman, ana hikâye, yan görevler ve başarımlar tek sayfada; spoiler içeren bölümler sen açana kadar kapalı kalır.",
+              "Every guide is built from a detailed analysis of hundreds of hours of gameplay video and heavy algorithmic number-crunching. Starter tips, progression, gear, main story, side quests and achievements on one page; spoiler sections stay hidden until you open them."
             )
           }}
         </p>
@@ -44,20 +55,30 @@ const show = computed(() => pending.value || cards.value.length > 0);
       <li v-for="(g, i) in cards" v-else :key="g.slug" class="lg__card" :style="{ '--i': i }">
         <NuxtLink :to="`/oyun-rehberi/${g.slug}`" class="lg__link">
           <span class="lg__img">
+            <b v-if="isNew(g)" class="lg__new">{{ L("Yeni", "New") }}</b>
             <img :src="g.header" :alt="g.name" width="460" height="215" loading="lazy" />
             <span class="lg__lock" :title="L(`Rozet seviyesi ${GUIDE_MIN_LEVEL}+ üyelere açık`, `Open to members with badge level ${GUIDE_MIN_LEVEL}+`)">
-              <v-icon icon="mdi-lock-outline" size="13" />{{ L(`Seviye ${GUIDE_MIN_LEVEL}+`, `Level ${GUIDE_MIN_LEVEL}+`) }}
+              <v-icon icon="mdi-lock-outline" size="13" /><span class="lg__locktxt">{{ L(`Seviye ${GUIDE_MIN_LEVEL}+`, `Level ${GUIDE_MIN_LEVEL}+`) }}</span>
             </span>
           </span>
           <span class="lg__name">{{ g.name }}</span>
-          <span class="lg__meta"><v-icon icon="mdi-format-list-bulleted" size="14" />{{ g.sections }} {{ L("bölüm", "sections") }}<b v-if="g.improving" class="lg__grow">{{ L("Gelişiyor", "Improving") }}</b></span>
+          <span class="lg__meta"><v-icon icon="mdi-format-list-bulleted" size="14" />{{ g.sections }} {{ L("bölüm", "sections") }}<b v-if="g.improving" class="lg__grow">{{ L("Gelişiyor", "Improving") }}</b><i v-if="g.publishedAtMs" class="lg__ago">{{ ago(g.publishedAtMs) }}</i></span>
         </NuxtLink>
       </li>
+      <template v-if="!pending">
+        <li v-for="i in soon" :key="`soon${i}`" class="lg__card lg__card--soon" :style="{ '--i': cards.length + i }" aria-hidden="true">
+          <span class="lg__soonicon"><v-icon icon="mdi-feather" size="22" /></span>
+          <b>{{ L("Yeni rehber yolda", "New guide on the way") }}</b>
+          <small>{{ L("Bölümleri yazılıyor", "Sections being written") }}</small>
+        </li>
+      </template>
     </ul>
   </div>
 </template>
 
 <style scoped>
+.lg { position: relative; padding: 2rem 2.2rem; border-radius: 28px; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, rgb(167 139 250 / 0.16), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(102 192 244 / 0.12), transparent 60%), rgb(15 20 32 / 0.6); border: 1px solid rgb(255 255 255 / 0.09); }
+:global(html.light) .lg { background: radial-gradient(120% 140% at 100% 0%, rgb(167 139 250 / 0.16), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(102 192 244 / 0.12), transparent 60%), #fff; border-color: rgb(15 23 42 / 0.1); }
 .lg__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-bottom: 1.25rem; }
 .lg__head > div { max-width: 46rem; }
 .lg__eyebrow { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0 0.4rem; color: #66c0f4; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -76,6 +97,15 @@ const show = computed(() => pending.value || cards.value.length > 0);
 .lg__lock { position: absolute; top: 0.5rem; right: 0.5rem; display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.15rem 0.5rem; border-radius: 999px; background: rgb(11 15 25 / 0.78); backdrop-filter: blur(6px); color: #e8eef7; font-size: 0.7rem; font-weight: 800; }
 .lg__name { padding: 0 0.25rem; font-weight: 800; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .lg__meta { display: inline-flex; align-items: center; gap: 0.3rem; padding: 0 0.25rem; font-size: 0.8rem; opacity: 0.65; }
+.lg__ago { margin-left: auto; font-style: normal; font-size: 0.72rem; }
+.lg__meta { width: 100%; }
+.lg__new { position: absolute; z-index: 1; top: 0.5rem; left: 0.5rem; padding: 0.12rem 0.5rem; border-radius: 999px; background: linear-gradient(135deg, #66c0f4, #a78bfa); color: #0b0f19; font-size: 0.68rem; font-weight: 900; letter-spacing: 0.04em; text-transform: uppercase; }
+.lg__card--soon { display: grid; place-content: center; justify-items: center; gap: 0.3rem; min-height: 11rem; padding: 1rem; border-radius: 18px; border: 1px dashed rgb(167 139 250 / 0.35); background: rgb(167 139 250 / 0.05); text-align: center; }
+.lg__card--soon b { font-size: 0.9rem; }
+.lg__card--soon small { font-size: 0.76rem; opacity: 0.6; }
+.lg__soonicon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-bottom: 0.2rem; border-radius: 14px; color: #c4b5fd; background: rgb(167 139 250 / 0.14); }
+:global(html.light) .lg__card--soon { border-color: rgb(124 58 237 / 0.3); background: rgb(124 58 237 / 0.04); }
+:global(html.light) .lg__soonicon { color: #7c3aed; }
 .lg__grow { margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: #69f0ae; background: rgb(105 240 174 / 0.12); border: 1px solid rgb(105 240 174 / 0.35); }
 
 .lg__card--skel { display: grid; gap: 0.55rem; padding: 0.6rem 0.6rem 0.9rem; border-radius: 18px; border: 1px solid rgb(255 255 255 / 0.06); background: rgb(15 20 32 / 0.45); }
@@ -88,7 +118,11 @@ const show = computed(() => pending.value || cards.value.length > 0);
 @keyframes lg-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes lg-shimmer { to { background-position: -200% 0; } }
 @media (max-width: 980px) { .lg__grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 860px) { .lg { padding: 1.5rem 1.2rem; } }
 @media (max-width: 640px) {
+  .lg__card--soon { min-height: 8.5rem; }
+  .lg__locktxt, .lg__ago { display: none; }
+  .lg__lock { padding: 0.2rem; }
   .lg__head { flex-direction: column; align-items: stretch; }
   .lg__cta { justify-content: center; }
   .lg__grid { gap: 0.7rem; }

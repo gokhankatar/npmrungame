@@ -400,7 +400,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
         </LandingBuddyEmpty>
         <ul v-else class="gb__recos">
           <li
-            v-for="r in buddy.recommendations.value"
+            v-for="r in buddy.recommendations.value.slice(0, 6)"
             :key="r.key"
             class="gb__reco"
           >
@@ -448,7 +448,20 @@ const brokenCover = reactive<Record<string, boolean>>({});
   --gb-muted: var(--land-muted, rgba(232, 238, 247, 0.68));
   --gb-line: rgb(var(--ink) / 0.1);
   --gb-card: rgb(var(--ink) / 0.04);
-  margin-top: 0.25rem;
+  position: relative;
+  padding: 1.6rem 2.2rem;
+  border-radius: 28px;
+  background: radial-gradient(120% 140% at 100% 0%, rgb(52 211 153 / 0.1), transparent 55%), rgb(15 20 32 / 0.6);
+  border: 1px solid rgb(255 255 255 / 0.09);
+}
+
+:global(html.light) .gb {
+  background: radial-gradient(120% 140% at 100% 0%, rgb(52 211 153 / 0.12), transparent 55%), #fff;
+  border-color: rgb(15 23 42 / 0.1);
+}
+
+@media (max-width: 860px) {
+  .gb { padding: 1.3rem 1.1rem; }
 }
 
 .gb__head {
@@ -932,16 +945,17 @@ const brokenCover = reactive<Record<string, boolean>>({});
   margin: 1rem 0 0;
   padding: 0;
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.8rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.6rem;
 }
 
 .gb__reco {
   display: grid;
-  grid-template-columns: 7.75rem minmax(0, 1fr);
-  gap: 0.9rem;
-  padding: 0.75rem;
-  border-radius: 1rem;
+  grid-template-columns: 3.4rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.5rem;
+  border-radius: 0.9rem;
   border: 1px solid var(--gb-line);
   background: var(--gb-card);
 }
@@ -949,9 +963,9 @@ const brokenCover = reactive<Record<string, boolean>>({});
 .gb__cover {
   display: grid;
   place-items: center;
-  width: 7.75rem;
-  height: 6.25rem;
-  border-radius: 0.75rem;
+  width: 3.4rem;
+  height: 4.4rem;
+  border-radius: 0.6rem;
   overflow: hidden;
   background: rgb(var(--shade) / calc(0.35 * var(--sh)));
   color: var(--gb-muted);
@@ -966,15 +980,15 @@ const brokenCover = reactive<Record<string, boolean>>({});
 .gb__reco-body {
   display: flex;
   flex-direction: column;
-  gap: 0.3rem;
+  gap: 0.15rem;
   min-width: 0;
 }
 
 .gb__reco-name {
-  font-size: 0.98rem;
+  font-size: 0.86rem;
   line-height: 1.3;
   display: -webkit-box;
-  -webkit-line-clamp: 2;
+  -webkit-line-clamp: 1;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
@@ -982,18 +996,21 @@ const brokenCover = reactive<Record<string, boolean>>({});
 .gb__reco-reason {
   margin: 0;
   color: var(--gb-muted);
-  font-size: 0.8rem;
+  font-size: 0.72rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.4;
 }
 
 .gb__faces {
   display: flex;
-  margin-top: auto;
+  margin-top: 0.15rem;
 }
 
 .gb__face {
-  width: 1.6rem;
-  height: 1.6rem;
+  width: 1.3rem;
+  height: 1.3rem;
   margin-right: -0.35rem;
   border-radius: 999px;
   object-fit: cover;
@@ -1008,6 +1025,12 @@ const brokenCover = reactive<Record<string, boolean>>({});
   font-size: 0.65rem;
   font-weight: 800;
   text-transform: uppercase;
+}
+
+@media (max-width: 980px) {
+  .gb__recos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 @media (max-width: 720px) {

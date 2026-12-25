@@ -46,6 +46,7 @@ const SAMPLE: FitResult = {
   <div class="lpf">
     <div class="lpf__head">
       <div>
+        <p class="lpf__eyebrow"><v-icon icon="mdi-auto-fix" size="16" />{{ en ? "Assistant · What to play" : "Asistan · Ne oynasam" }}</p>
         <h2 id="land-fit">{{ en ? "Not sure what to play?" : "Ne oynasam diye düşünme" }}</h2>
         <p>
           {{
@@ -90,8 +91,12 @@ const SAMPLE: FitResult = {
 </template>
 
 <style scoped>
-.lpf__head { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); align-items: center; gap: 1.5rem 3rem; }
-@media (max-width: 860px) { .lpf__head { grid-template-columns: minmax(0, 1fr); } }
+.lpf__head { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); align-items: center; gap: 1.5rem 3rem; padding: 2rem 2.2rem; border-radius: 28px; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, rgb(45 212 191 / 0.14), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(105 240 174 / 0.1), transparent 60%), rgb(15 20 32 / 0.6); border: 1px solid rgb(255 255 255 / 0.09); }
+.lpf__eyebrow { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0 0.5rem !important; color: #5eead4; font-size: 0.78rem !important; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 1 !important; }
+:global(html.light) .lpf__head { background: radial-gradient(120% 140% at 100% 0%, rgb(45 212 191 / 0.16), transparent 55%), #fff; border-color: rgb(15 23 42 / 0.1); }
+:global(html.light) .lpf__eyebrow { color: #0d9488; }
+@media (min-width: 861px) { .lpf__head { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } .lpf__head > :first-child { order: 2; } }
+@media (max-width: 860px) { .lpf__head { grid-template-columns: minmax(0, 1fr); padding: 1.5rem 1.2rem; } }
 .lpf h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 800; }
 .lpf__head p { max-width: 58ch; margin: 0.5rem 0 0; color: var(--land-muted); line-height: 1.6; }
 .lpf__cta { position: relative; margin-top: 1.5rem; display: inline-flex; align-items: center; gap: 0.6rem; min-height: 3.4rem; padding: 0 1.8rem; border-radius: 99px; overflow: hidden; background: linear-gradient(100deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #a7f3d0 var(--gk), var(--gb)) 45%, #22d3ee 70%, color-mix(in srgb, #34d399 var(--gk), var(--gb))); background-size: 250% 100%; color: color-mix(in srgb, #04150e var(--gk), #fff); font-size: 1.05rem; font-weight: 800; text-decoration: none; animation: lpf-flow 6s linear infinite, lpf-glow 2.8s ease-in-out infinite; transition: transform 0.2s ease; }
@@ -106,7 +111,7 @@ const SAMPLE: FitResult = {
 @keyframes lpf-wand { 0%, 50%, 100% { transform: none; } 60% { transform: rotate(-18deg) scale(1.15); } 72% { transform: rotate(14deg) scale(1.15); } 84% { transform: rotate(-6deg); } }
 @media (prefers-reduced-motion: reduce) { .lpf__cta, .lpf__cta::after, .lpf__cta :deep(.v-icon) { animation: none; } }
 @media (max-width: 599px) { .lpf__cta { width: 100%; justify-content: center; } }
-.lpf :deep(.pf) { margin-top: 1.4rem; }
+.lpf :deep(.pf) { margin-top: 2.5rem; }
 .lpf__foot { margin: 0.9rem 0 0; color: var(--land-muted); font-size: 0.9rem; }
 .lpf__new { display: flex; align-items: center; gap: 1.5rem; margin-top: 1.5rem; padding: 1.1rem 1.5rem; border-radius: 1.25rem; background: color-mix(in srgb, rgb(52 211 153 / 0.09) var(--gk), rgb(37 99 235 / 0.09)); }
 .lpf__faces { display: flex; flex: none; padding-left: 0.4rem; }

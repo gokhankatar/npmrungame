@@ -314,27 +314,28 @@ onMounted(async () => {
         </div>
       </section>
 
-      <LandingBanner
-        :cta-to="isLoggedIn ? '/dashboard' : '/basla'"
-        :cta-label="isLoggedIn ? tt('Panele dön') : tt('Takibe başla')"
-      />
-
       <section class="land__section" aria-labelledby="land-identity">
         <LandingIdentity :logged-in="isLoggedIn" />
-      </section>
-
-      <section class="land__section" aria-labelledby="land-fit">
-        <LandingPlayFit :logged-in="isLoggedIn" />
       </section>
 
       <section class="land__section" aria-labelledby="land-guides">
         <LandingGuides :logged-in="isLoggedIn" />
       </section>
+      <section class="land__section" aria-labelledby="land-fit">
+        <LandingPlayFit :logged-in="isLoggedIn" />
+      </section>
+
 
       <section class="land__section" aria-labelledby="land-feat">
         <LandingFeatures :logged-in="isLoggedIn" />
       </section>
 
+      <section class="land__section" aria-labelledby="land-plat">
+        <LandingPlatinums />
+      </section>
+      <section class="land__section" aria-labelledby="land-buddy">
+        <LandingGameBuddy />
+      </section>
       <section class="land__section" aria-labelledby="land-videos">
         <div class="land__section-head">
           <h2 id="land-videos" class="land__h2">{{ tt("Trend videolar") }}</h2>
@@ -451,9 +452,6 @@ onMounted(async () => {
         </template>
       </section>
 
-      <section class="land__section" aria-labelledby="land-buddy">
-        <LandingGameBuddy />
-      </section>
     </main>
 
     <footer class="land__foot">
@@ -1027,7 +1025,7 @@ main,
 .land__section {
   max-width: max(1100px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
-  padding: 1.5rem 1.25rem 2.5rem;
+  padding: 1.25rem 1.25rem;
 }
 
 .land__h2 {
