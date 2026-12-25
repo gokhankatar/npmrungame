@@ -307,7 +307,7 @@ const memSpark = computed(() => spark(2));
 .sv__src { display: grid; gap: 0.3rem; margin: 0; padding: 0; list-style: none; }
 .sv__src li { display: flex; justify-content: space-between; padding: 0.35rem 0.6rem; border-radius: 0.6rem; font-size: 0.82rem; background: rgb(255 255 255 / 0.03); }
 .sv__src code { font-family: ui-monospace, monospace; }
-.sv__boxes { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
+.sv__boxes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0.65rem; margin: 0; padding: 0; list-style: none; }
 .sv__boxes li { --h: #69f0ae; --rc: #66c0f4; position: relative; display: grid; gap: 0.55rem; padding: 0.8rem 0.9rem; border-radius: 0.95rem; overflow: hidden; background: linear-gradient(135deg, color-mix(in srgb, var(--rc) 12%, transparent), transparent 60%), rgb(255 255 255 / 0.035); border: 1px solid color-mix(in srgb, var(--rc) 22%, rgb(255 255 255 / 0.06)); transition: transform 0.15s, border-color 0.15s; }
 .sv__boxes li:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--rc) 50%, transparent); }
 .sv__boxes li[data-h="up"] { --h: #66c0f4; }
@@ -340,6 +340,8 @@ const memSpark = computed(() => spark(2));
 .sv__src li { align-items: center; gap: 0.5rem; }
 .sv__src li .v-icon { color: #f87171; opacity: 0.8; }
 .sv__src li span { margin-left: auto; font-weight: 800; color: #fca5a5; }
+@media (max-width: 1100px) { .sv__boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .sv__boxes { grid-template-columns: minmax(0, 1fr); } }
 .sv__skel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.85rem; }
 .sv__skel div { height: 8rem; border-radius: 1.1rem; background: linear-gradient(90deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04)); background-size: 200% 100%; animation: sv-sk 1.4s linear infinite; }
 @keyframes sv-sk { to { background-position: -200% 0; } }
