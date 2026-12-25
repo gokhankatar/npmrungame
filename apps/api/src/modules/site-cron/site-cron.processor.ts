@@ -24,6 +24,8 @@ export const SITE_CRONS: Record<string, string> = {
   "media-sync": "3-59/10 * * * *",
   /** 3 saatte bir: Radar'daki oyunların Steam fiyatı, indirimde zil bildirimi */
   "price-watch": "25 */3 * * *",
+  /** 5 dakikada bir: sunucu durumu, yedek ve dış servis sınırları; sorun çıkınca sahibine posta */
+  "server-alarm": "2-59/5 * * * *",
 };
 
 @Processor(SITE_CRON, { concurrency: Object.keys(SITE_CRONS).length, lockDuration: TIMEOUT_MS + 30_000 })

@@ -1,0 +1,25 @@
+name: Uptime
+
+# Site tamamen çökerse sunucudaki alarm da çalışamaz: bunu dışarıdan GitHub yakalar.
+# 10 dakikada bir /api/health denenir (3 deneme, aralarında 20 sn). Başarısız çalışma, zamanlamayı
+# son değiştiren kişiye GitHub'ın kendi postasıyla bildirilir. Herkese açık repoda ücretsiz.
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: /api/health
+        run: |
+          for i in 1 2 3; do
+            body=$(curl -fsS -m 15 https://www.npmrungame.com/api/health) && echo "$body" | grep -q '"ok":true' && { echo "ok: $body"; exit 0; }
+            echo "deneme $i başarısız"; sleep 20
+          done
+          echo "::error::Site yanıt vermiyor (https://www.npmrungame.com/api/health)"
+          exit 1

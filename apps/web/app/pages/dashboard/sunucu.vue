@@ -23,6 +23,11 @@ type Status = {
   security: { fail2ban: boolean; banned: number; bannedTotal: number; failedNow: number; bannedIps: string[]; sshFails24h: number; topSources: [string, number][] };
   hist: [number, number, number][];
 };
+type Backup = { atMs: number; ok: boolean; error: string; file: string; size: number; count: number; total: number; lastOkMs: number; tookS: number; offsite: "off" | "ok" | "fail" };
+type UsageDay = { date: string; calls: Record<string, number>; limited: Record<string, number>; errors: Record<string, number> };
+type ApiUsage = { days: UsageDay[]; services: string[]; limits: Record<string, number> };
+type Alarm = { id: string; since: number; text: string; level: "warn" | "crit" };
+type Alarms = { checkedAt: number | null; active: Alarm[] };
 
 const { tx, locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
@@ -35,6 +40,9 @@ useSeoMeta({ title: () => `${tx("panel.services.server")} | npmrungame`, robots:
 
 const s = ref<Status | null>(null);
 const missing = ref(false);
+const backup = ref<Backup | null>(null);
+const usage = ref<ApiUsage | null>(null);
+const alarms = ref<Alarms | null>(null);
 const failed = ref(false);
 const busy = ref(false);
 const now = ref(Date.now());
@@ -45,8 +53,11 @@ async function load() {
   failed.value = false;
   try {
     const token = await $auth?.currentUser?.getIdToken?.();
-    const r = (await $fetch("/api/admin/server-status", { headers: { Authorization: `Bearer ${token || ""}` }, retry: 0, timeout: 15_000 })) as { status?: Status; missing?: boolean };
+    const r = (await $fetch("/api/admin/server-status", { headers: { Authorization: `Bearer ${token || ""}` }, retry: 0, timeout: 15_000 })) as { status?: Status; missing?: boolean; backup?: Backup | null; apiUsage?: ApiUsage; alarms?: Alarms };
     s.value = r.status ?? null;
+    backup.value = r.backup ?? null;
+    usage.value = r.apiUsage ?? null;
+    alarms.value = r.alarms ?? null;
     missing.value = !!r.missing;
   } catch {
     failed.value = true;
@@ -134,6 +145,56 @@ function spark(i: 1 | 2) {
   return h.map((p, k) => `${k ? "L" : "M"}${((k / (h.length - 1)) * 100).toFixed(2)},${(30 - (Math.min(100, p[i]) / 100) * 26).toFixed(2)}`).join(" ");
 }
 const cpuSpark = computed(() => spark(1));
+
+/* ---------- Yedek ---------- */
+function since(ms: number | null | undefined) {
+  if (!ms) return "";
+  const m = Math.max(0, Math.round((now.value - ms) / 60_000));
+  if (m < 60) return L(`${m} dk önce`, `${m} min ago`);
+  const h = Math.round(m / 60);
+  return h < 48 ? L(`${h} saat önce`, `${h} h ago`) : L(`${Math.round(h / 24)} gün önce`, `${Math.round(h / 24)} d ago`);
+}
+const backupTone = computed(() => {
+  const b = backup.value;
+  if (!b) return "warn";
+  if (!b.ok || now.value - b.lastOkMs > 26 * 3600_000) return "bad";
+  return b.offsite === "ok" ? "ok" : "warn";
+});
+
+/* ---------- Dış servisler ---------- */
+const API_META: Record<string, { name: string; icon: string; color: string; note: [string, string] }> = {
+  steam: { name: "Steam", icon: "mdi-steam", color: "#66c0f4", note: ["Günde 100.000 çağrı (anahtar başına, ücretsiz)", "100,000 calls a day per key (free)"] },
+  psn: { name: "PlayStation", icon: "mdi-sony-playstation", color: "#4f8bff", note: ["Resmî olmayan uç; sınır açıklanmıyor, 429 izlenir", "Unofficial API; no published limit, watch 429s"] },
+  xbox: { name: "Xbox", icon: "mdi-microsoft-xbox", color: "#52b043", note: ["Hesap başına saatlik sınır; 429 izlenir", "Per-account hourly limit; watch 429s"] },
+  igdb: { name: "IGDB", icon: "mdi-database-search", color: "#a78bfa", note: ["Saniyede 4 istek, günlük sınır yok", "4 requests a second, no daily cap"] },
+  itad: { name: "IsThereAnyDeal", icon: "mdi-tag-outline", color: "#f59e0b", note: ["Fiyatlar; sınır açıklanmıyor", "Prices; no published limit"] },
+  youtube: { name: "YouTube", icon: "mdi-youtube", color: "#ff4e45", note: ["Günde 10.000 birim (arama 100, liste 1 birim)", "10,000 units a day (search 100, list 1)"] },
+  gemini: { name: "Gemini", icon: "mdi-robot-outline", color: "#69f0ae", note: ["Yapay zekâ; kota Yapay zekâ sayfasında", "AI; quota on the AI page"] },
+};
+const fmt = (n: number) => n.toLocaleString(en.value ? "en" : "tr");
+const apiRows = computed(() => {
+  const u = usage.value;
+  if (!u?.days?.length) return [];
+  const today = u.days[u.days.length - 1]!;
+  return u.services.map((svc) => {
+    const week = u.days.map((d) => d.calls[svc] || 0);
+    const max = Math.max(1, ...week);
+    const limit = u.limits[svc] || 0;
+    const calls = today.calls[svc] || 0;
+    return {
+      svc,
+      ...(API_META[svc] || { name: svc, icon: "mdi-api", color: "#94a3b8", note: ["", ""] as [string, string] }),
+      calls,
+      limited: today.limited[svc] || 0,
+      errors: today.errors[svc] || 0,
+      weekTotal: week.reduce((a, b) => a + b, 0),
+      bars: week.map((n) => Math.round((n / max) * 100)),
+      limit,
+      limitPct: limit ? Math.min(100, (calls / limit) * 100) : 0,
+    };
+  });
+});
+const apiToday = computed(() => apiRows.value.reduce((a, r) => a + r.calls, 0));
 const memSpark = computed(() => spark(2));
 </script>
 
@@ -160,6 +221,14 @@ const memSpark = computed(() => spark(2));
     </div>
 
     <template v-else-if="s">
+      <section v-if="alarms?.active?.length" class="sv__alarms" role="alert">
+        <header><v-icon icon="mdi-bell-alert-outline" size="18" />{{ L("Etkin alarmlar", "Active alarms") }} <span>{{ alarms.active.length }}</span></header>
+        <ul>
+          <li v-for="a in alarms.active" :key="a.id" :data-l="a.level"><v-icon :icon="a.level === 'crit' ? 'mdi-alert-circle-outline' : 'mdi-alert-outline'" size="16" /><span>{{ a.text }}</span><small>{{ since(a.since) }}</small></li>
+        </ul>
+        <p>{{ L("Sahibinin posta kutusuna gönderildi; sürerse 6 saatte bir hatırlatılır, düzelince haber verilir.", "Sent to the owner's inbox; reminded every 6 hours, and again when resolved.") }}</p>
+      </section>
+      <p v-else-if="alarms?.checkedAt" class="sv__okline"><v-icon icon="mdi-shield-check-outline" size="16" />{{ L("Alarm yok", "No alarms") }} · {{ L("son denetim", "last check") }} {{ since(alarms.checkedAt) }} · {{ L("sorun çıkarsa posta gelir", "you get an email if something breaks") }}</p>
       <section class="sv__stats">
         <article class="sv__card" :data-tone="tone(s.cpuPct)">
           <v-icon class="sv__wm" icon="mdi-cpu-64-bit" size="96" />
@@ -227,6 +296,52 @@ const memSpark = computed(() => spark(2));
             </ul>
           </template>
           <p class="sv__muted">{{ L("Giriş yalnızca SSH anahtarıyla; şifreyle giriş kapalı. 10 dakikada 5 hatalı deneme yapan IP 1 saat engellenir, tekrar ederse süre uzar.", "Key-only SSH; passwords are off. 5 failures in 10 minutes bans an IP for an hour, longer for repeat offenders.") }}</p>
+        </section>
+      </div>
+
+      <div class="sv__grid sv__grid--ops">
+        <section class="sv__panel sv__api">
+          <header>
+            <h2><v-icon icon="mdi-swap-horizontal" size="18" />{{ L("Dış servisler", "External APIs") }}</h2>
+            <span class="sv__pill" data-on="true">{{ L("bugün", "today") }} {{ fmt(apiToday) }} {{ L("çağrı", "calls") }}</span>
+          </header>
+          <ul v-if="apiRows.length" class="sv__apis">
+            <li v-for="r in apiRows" :key="r.svc" :style="{ '--ac': r.color }">
+              <span class="sv__aico"><v-icon :icon="r.icon" size="18" /></span>
+              <div class="sv__ainfo">
+                <strong>{{ r.name }}<em v-if="r.limited" class="sv__a429">{{ r.limited }}× 429</em><em v-if="r.errors" class="sv__aerr">{{ r.errors }} {{ L("hata", "errors") }}</em></strong>
+                <small>{{ L(r.note[0], r.note[1]) }}</small>
+                <div v-if="r.limit" class="sv__alimit"><i :style="{ width: `${r.limitPct}%` }" :data-t="r.limitPct >= 80 ? 'bad' : r.limitPct >= 50 ? 'warn' : 'ok'" /></div>
+              </div>
+              <span class="sv__week" :title="L('Son 7 gün', 'Last 7 days')" aria-hidden="true"><i v-for="(h, k) in r.bars" :key="k" :style="{ height: `${Math.max(6, h)}%` }" /></span>
+              <span class="sv__anum"><b>{{ fmt(r.calls) }}</b><small v-if="r.limit">/ {{ fmt(r.limit) }}</small><small v-else>{{ L("7 gün", "7 days") }} {{ fmt(r.weekTotal) }}</small></span>
+            </li>
+          </ul>
+          <p v-else class="sv__muted">{{ L("Sayaç yeni başladı; ilk çağrılar birkaç dakikada görünür.", "The counter just started; first calls show up in a few minutes.") }}</p>
+          <p class="sv__muted">{{ L("Steam, PSN, Xbox ve IGDB için para ödeyerek sınır artırılamıyor; sınıra yaklaşınca çağrıları seyreltmek ve önbelleği uzatmak gerekir. Günlük sınırın %80'inde ya da 50+ kez 429 alınca alarm gelir.", "Steam, PSN, Xbox and IGDB limits can't be raised by paying; near the cap we space out calls and cache longer. Alarm at 80% of a daily cap or 50+ 429s.") }}</p>
+        </section>
+
+        <section class="sv__panel sv__bk" :data-tone="backupTone">
+          <header>
+            <h2><v-icon icon="mdi-backup-restore" size="18" />{{ L("Veritabanı yedeği", "Database backup") }}</h2>
+            <span class="sv__pill" :data-on="backupTone === 'ok'">{{ !backup ? L("kurulmadı", "not set up") : backup.ok ? L("başarılı", "ok") : L("başarısız", "failed") }}</span>
+          </header>
+          <template v-if="backup">
+            <div class="sv__bkbig">
+              <span class="sv__bkico"><v-icon :icon="backup.ok ? 'mdi-database-check-outline' : 'mdi-alert-circle-outline'" size="26" /></span>
+              <div>
+                <strong>{{ since(backup.lastOkMs) }}</strong>
+                <small>{{ L("son başarılı yedek", "last good backup") }}<template v-if="!backup.ok"> · {{ backup.error }}</template></small>
+              </div>
+            </div>
+            <div class="sv__nums">
+              <div><strong>{{ mb(backup.size) }}</strong><small>{{ L("son döküm", "last dump") }} · {{ backup.tookS }} {{ L("sn", "s") }}</small></div>
+              <div><strong>{{ backup.count }}</strong><small>{{ L("saklanan yedek", "kept backups") }} · {{ mb(backup.total) }}</small></div>
+              <div :data-k="backup.offsite === 'fail' ? 'fail' : ''"><strong><v-icon :icon="backup.offsite === 'off' ? 'mdi-cloud-off-outline' : 'mdi-cloud-upload-outline'" size="20" /></strong><small>{{ backup.offsite === "ok" ? L("sunucu dışı kopya var", "off-site copy ok") : backup.offsite === "fail" ? L("sunucu dışı kopya gitmedi", "off-site copy failed") : L("sunucu dışı kopya kapalı", "no off-site copy") }}</small></div>
+            </div>
+            <p class="sv__muted">{{ L("Her gece 04:10'da alınır ve doğrulanır; son 7 gün + 4 pazar saklanır. 26 saattir yedek yoksa alarm gelir.", "Taken and verified nightly at 04:10; last 7 days + 4 Sundays kept. Alarm if none for 26 hours.") }}<template v-if="backup.offsite === 'off'"> {{ L("Yedek şimdilik aynı diskte: disk giderse korumaz.", "For now it's on the same disk: it won't survive a disk loss.") }}</template></p>
+          </template>
+          <p v-else class="sv__muted">{{ L("Yedek zamanlayıcısı henüz kurulmadı (docker/db-backup.md).", "The backup timer isn't installed yet (docker/db-backup.md).") }}</p>
         </section>
       </div>
 
@@ -340,6 +455,46 @@ const memSpark = computed(() => spark(2));
 .sv__src li { align-items: center; gap: 0.5rem; }
 .sv__src li .v-icon { color: #f87171; opacity: 0.8; }
 .sv__src li span { margin-left: auto; font-weight: 800; color: #fca5a5; }
+.sv__alarms { padding: 1rem 1.15rem; border-radius: 1.1rem; background: linear-gradient(135deg, rgb(244 63 94 / 0.14), rgb(251 191 36 / 0.06)); border: 1px solid rgb(244 63 94 / 0.4); }
+.sv__alarms header { display: flex; align-items: center; gap: 0.45rem; font-weight: 850; }
+.sv__alarms header span { padding: 0 0.5rem; border-radius: 999px; background: #f43f5e; color: #fff; font-size: 0.75rem; }
+.sv__alarms ul { display: grid; gap: 0.4rem; margin: 0.7rem 0; padding: 0; list-style: none; }
+.sv__alarms li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.55rem; padding: 0.5rem 0.7rem; border-radius: 0.7rem; background: rgb(0 0 0 / 0.2); font-size: 0.86rem; font-weight: 650; }
+.sv__alarms li[data-l="crit"] .v-icon { color: #fb7185; }
+.sv__alarms li[data-l="warn"] .v-icon { color: #fbbf24; }
+.sv__alarms li small { opacity: 0.6; white-space: nowrap; }
+.sv__alarms p { margin: 0; font-size: 0.78rem; opacity: 0.7; }
+.sv__okline { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; font-weight: 700; color: #69f0ae; opacity: 0.9; }
+.sv__grid--ops { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
+.sv__apis { display: grid; gap: 0.45rem; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+.sv__apis li { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.2rem 5.5rem; align-items: center; gap: 0.7rem; padding: 0.55rem 0.7rem; border-radius: 0.85rem; background: rgb(255 255 255 / 0.035); border: 1px solid rgb(255 255 255 / 0.06); }
+.sv__aico { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 0.65rem; color: var(--ac); background: color-mix(in srgb, var(--ac) 16%, transparent); }
+.sv__ainfo { display: grid; gap: 0.15rem; min-width: 0; }
+.sv__ainfo strong { display: flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
+.sv__ainfo small { font-size: 0.72rem; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv__a429, .sv__aerr { padding: 0 0.4rem; border-radius: 999px; font-style: normal; font-size: 0.66rem; font-weight: 800; }
+.sv__a429 { color: #fbbf24; background: rgb(251 191 36 / 0.14); }
+.sv__aerr { color: #fb7185; background: rgb(244 63 94 / 0.14); }
+.sv__alimit { height: 4px; margin-top: 0.2rem; border-radius: 999px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
+.sv__alimit i { display: block; height: 100%; border-radius: inherit; background: #69f0ae; }
+.sv__alimit i[data-t="warn"] { background: #fbbf24; }
+.sv__alimit i[data-t="bad"] { background: #f43f5e; }
+.sv__week { display: flex; align-items: flex-end; gap: 3px; height: 1.8rem; }
+.sv__week i { flex: 1; border-radius: 2px; background: color-mix(in srgb, var(--ac) 55%, transparent); }
+.sv__week i:last-child { background: var(--ac); }
+.sv__anum { display: grid; justify-items: end; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sv__anum b { font-size: 1rem; font-weight: 900; }
+.sv__anum small { font-size: 0.68rem; opacity: 0.6; }
+.sv__bkbig { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem; }
+.sv__bkico { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.9rem; color: #69f0ae; background: rgb(105 240 174 / 0.12); }
+.sv__bk[data-tone="warn"] .sv__bkico { color: #fbbf24; background: rgb(251 191 36 / 0.12); }
+.sv__bk[data-tone="bad"] .sv__bkico { color: #fb7185; background: rgb(244 63 94 / 0.12); }
+.sv__bkbig strong { display: block; font-size: 1.35rem; font-weight: 900; }
+.sv__bkbig small { font-size: 0.78rem; opacity: 0.65; }
+:global(.panel-shell[data-theme="light"] .sv__apis li) { background: rgb(15 23 42 / 0.035); border-color: rgb(15 23 42 / 0.08); }
+:global(.panel-shell[data-theme="light"] .sv__alarms li) { background: rgb(255 255 255 / 0.6); }
+@media (max-width: 900px) { .sv__grid--ops { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 520px) { .sv__apis li { grid-template-columns: auto minmax(0, 1fr) auto; } .sv__week { display: none; } }
 @media (max-width: 1100px) { .sv__boxes { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 640px) { .sv__boxes { grid-template-columns: minmax(0, 1fr); } }
 .sv__skel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.85rem; }
