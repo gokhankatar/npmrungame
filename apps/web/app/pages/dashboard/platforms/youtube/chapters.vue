@@ -827,7 +827,7 @@ onBeforeUnmount(() => {
           :aria-checked="cfg.suggestDesc"
           @click="saveConfig({ suggestDesc: !cfg.suggestDesc })"
         >
-          <span class="ytc__toggle-ico"><v-icon icon="mdi-text-box-edit-outline" size="22" /></span>
+          <span class="ytc__toggle-ico"><v-icon icon="mdi-text-box-outline" size="22" /></span>
           <div class="ytc__toggle-text">
             <strong>
               {{ tt("Açıklama öner") }}
