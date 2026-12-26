@@ -1,14 +1,31 @@
 /**
- * YouTube bölüm ASR kuyruğu cron'u. Altyazısı olmayan videolar için sesi indirip (yt-dlp) Gemini ile
- * çözümler. AĞIR iş: tur başına az video işlenir. Worker (apps/api site-cron) periyodik çağırır.
- * Yalnızca YOUTUBE_ASR=1 iken çalışır. Yerelde çalıştırma (CLAUDE.md).
+ * YouTube bölüm ASR kuyruğu cron'u. Altyazısı olmayan videoları Gemini'ye doğrudan YouTube URL'iyle
+ * çözümler (indirmesiz). AĞIR iş: tur başına az video işlenir. Worker (apps/api site-cron) periyodik çağırır.
  *
- * Örnek: curl -X POST "http://localhost:4000/api/cron/youtube-chapters-asr" -H "Authorization: Bearer $CRON_SECRET"
+ * NOT: Çözümleme birkaç dakika sürer; worker'ın 90 sn'lik cron timeout'una SIĞMAZ. Bu yüzden ağır iş
+ * ARKA PLANDA çalıştırılır ve uç hemen döner. Redis kilidi (cacheSetNx) aynı anda birden çok tur /
+ * replika'nın çakışmasını önler; kilit TTL'i düşerse (ör. çökme) sonraki tur devralır.
+ *
+ * Yalnızca YOUTUBE_ASR=1 iken çalışır. Yerelde çalıştırma (CLAUDE.md).
  */
 import { assertCronRequest } from "../../utils/infra/cronAuth";
 import { processAsrQueue } from "../../utils/modules/youtube-chapters/engine";
+import { cacheSetNx, cacheDel } from "../../utils/infra/cache";
+
+const LOCK_KEY = "yt-asr:lock";
+const LOCK_TTL = 1200; // 20 dk — tek turun en kötü süresini kapsar; çökmede otomatik serbest kalır
 
 export default defineEventHandler(async (event) => {
   assertCronRequest(event);
-  return processAsrQueue();
+  // Zaten bir tur çalışıyorsa (başka replika/fire) çakışma — hemen çık.
+  const got = await cacheSetNx(LOCK_KEY, LOCK_TTL);
+  if (!got) return { started: false, busy: true };
+
+  // Ağır iş arka planda; uç hemen döner (cron timeout'una takılmaz).
+  processAsrQueue()
+    .then((r) => console.log("[yt-asr-queue] tamamlandi", r))
+    .catch((e) => console.error("[yt-asr-queue] calisma hata", String(e?.message || e).slice(0, 160)))
+    .finally(() => cacheDel(LOCK_KEY));
+
+  return { started: true };
 });

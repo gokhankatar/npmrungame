@@ -23,6 +23,7 @@ import { promisify } from "node:util";
 import type { TranscriptSegment } from "./chapters";
 
 const run = promisify(execFile);
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** Kota/yoğunluk (429/503) — iş error değil, "sonra tekrar dene" demektir. */
 export class AsrQuotaError extends Error {
@@ -39,6 +40,8 @@ export function asrEnabled(): boolean {
 
 const WINDOW_SEC = 900; // 15 dk'lık pencereler
 const MAX_WINDOWS = 24; // süre bilinmezse güvenlik tavanı (~6 saat)
+const RL_RETRIES = 5; // 429 (dakikalık hız limiti) için yeniden deneme sayısı
+const RL_WAIT_MS = 30_000; // her denemede bekleme (dakikalık kova resetlenince geçer)
 const asrModel = () => String(process.env.GEMINI_ASR_MODEL || "gemini-3.5-flash-lite").trim();
 
 /** Videonun toplam süresini yt-dlp metadata'sından alır (indirmesiz; nsig/403 kısıtına girmez). */
@@ -82,38 +85,58 @@ const ASR_PROMPT =
  * Dönen zaman damgaları MUTLAK (video başından). Çağıran [start,end) aralığına filtreler.
  */
 async function transcribeWindow(videoId: string, startSec: number, endSec: number): Promise<TranscriptSegment[]> {
-  let res: { candidates?: { content?: { parts?: { text?: string }[] } }[] };
-  try {
-    res = await $fetch(`https://generativelanguage.googleapis.com/v1beta/models/${asrModel()}:generateContent`, {
-      method: "POST",
-      headers: { "x-goog-api-key": String(process.env.GEMINI_API_KEY || ""), "Content-Type": "application/json" },
-      body: {
-        contents: [
+  const body = {
+    contents: [
+      {
+        parts: [
           {
-            parts: [
-              {
-                fileData: { fileUri: `https://www.youtube.com/watch?v=${videoId}` },
-                videoMetadata: { startOffset: `${startSec}s`, endOffset: `${endSec}s` },
-              },
-              { text: ASR_PROMPT },
-            ],
+            fileData: { fileUri: `https://www.youtube.com/watch?v=${videoId}` },
+            videoMetadata: { startOffset: `${startSec}s`, endOffset: `${endSec}s` },
           },
+          { text: ASR_PROMPT },
         ],
-        generationConfig: { responseMimeType: "application/json", responseSchema: SEG_SCHEMA, temperature: 0 },
       },
-      timeout: 5 * 60_000,
-      retry: 0,
-    });
-  } catch (e: any) {
-    const status = Number(e?.status || e?.statusCode || e?.response?.status || 0);
-    if (status === 429 || status === 503) throw new AsrQuotaError();
-    console.error("[yt-asr] gemini hata", {
-      status,
-      pencere: `${startSec}-${endSec}`,
-      msg: String(e?.message || e).slice(0, 160),
-      body: JSON.stringify(e?.data || e?.response?._data || "").slice(0, 400),
-    });
-    throw e;
+    ],
+    // mediaResolution=LOW: transkript sesten yapılır, video karelerinin çözünürlüğü önemsiz;
+    // bu, pencere başına token'ı büyük ölçüde düşürüp dakikalık (TPM) hız limitini rahatlatır.
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: SEG_SCHEMA,
+      temperature: 0,
+      mediaResolution: "MEDIA_RESOLUTION_LOW",
+    },
+  };
+
+  let res: { candidates?: { content?: { parts?: { text?: string }[] } }[] } | undefined;
+  // 429/503 = dakikalık hız limiti; kova resetlenince geçer → bekle ve tekrar dene.
+  for (let attempt = 0; ; attempt++) {
+    try {
+      res = await $fetch(`https://generativelanguage.googleapis.com/v1beta/models/${asrModel()}:generateContent`, {
+        method: "POST",
+        headers: { "x-goog-api-key": String(process.env.GEMINI_API_KEY || ""), "Content-Type": "application/json" },
+        body,
+        timeout: 5 * 60_000,
+        retry: 0,
+      });
+      break;
+    } catch (e: any) {
+      const status = Number(e?.status || e?.statusCode || e?.response?.status || 0);
+      if (status === 429 || status === 503) {
+        if (attempt < RL_RETRIES) {
+          console.warn("[yt-asr] hiz limiti, bekleniyor", { pencere: `${startSec}-${endSec}`, deneme: attempt + 1, bekleSn: RL_WAIT_MS / 1000 });
+          await sleep(RL_WAIT_MS);
+          continue;
+        }
+        throw new AsrQuotaError();
+      }
+      console.error("[yt-asr] gemini hata", {
+        status,
+        pencere: `${startSec}-${endSec}`,
+        msg: String(e?.message || e).slice(0, 160),
+        body: JSON.stringify(e?.data || e?.response?._data || "").slice(0, 400),
+      });
+      throw e;
+    }
   }
   const text = (res?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
   let parsed: { segments?: { t?: unknown; text?: unknown }[] };
