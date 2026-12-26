@@ -195,6 +195,16 @@ const apiRows = computed(() => {
   });
 });
 const apiToday = computed(() => apiRows.value.reduce((a, r) => a + r.calls, 0));
+const apiPeak = computed(() => {
+  const u = usage.value;
+  if (!u?.days?.length) return 1;
+  return Math.max(1, ...u.days.map((d) => Object.values(d.calls).reduce((a, b) => a + (Number(b) || 0), 0)));
+});
+const apiTop = computed(() => {
+  const limited = apiRows.value.filter((r) => r.limit > 0);
+  if (!limited.length) return null;
+  return limited.reduce((a, b) => (b.limitPct > a.limitPct ? b : a));
+});
 const memSpark = computed(() => spark(2));
 </script>
 
@@ -305,6 +315,20 @@ const memSpark = computed(() => spark(2));
             <h2><v-icon icon="mdi-swap-horizontal" size="18" />{{ L("Dış servisler", "External APIs") }}</h2>
             <span class="sv__pill" data-on="true">{{ L("bugün", "today") }} {{ fmt(apiToday) }} {{ L("çağrı", "calls") }}</span>
           </header>
+          <div v-if="apiRows.length" class="sv__astats">
+            <div class="sv__astat">
+              <small>{{ L("Bugünkü çağrı", "Calls today") }}</small>
+              <strong>{{ fmt(apiToday) }}</strong>
+              <div class="sv__alimit"><i :style="{ width: `${Math.min(100, Math.round((apiToday / apiPeak) * 100))}%` }" /></div>
+              <em>{{ L("7 günün zirvesi", "7-day peak") }}: {{ fmt(apiPeak) }}</em>
+            </div>
+            <div v-if="apiTop" class="sv__astat">
+              <small>{{ L("En dolu servis", "Fullest service") }}</small>
+              <strong>{{ apiTop.name }} · %{{ apiTop.limitPct.toLocaleString(en ? "en" : "tr", { maximumFractionDigits: 1 }) }}</strong>
+              <div class="sv__alimit"><i :data-t="apiTop.limitPct >= 80 ? 'bad' : apiTop.limitPct >= 50 ? 'warn' : 'ok'" :style="{ width: `${Math.max(2, apiTop.limitPct)}%` }" /></div>
+              <em>{{ fmt(apiTop.calls) }} / {{ fmt(apiTop.limit) }}</em>
+            </div>
+          </div>
           <ul v-if="apiRows.length" class="sv__apis">
             <li v-for="r in apiRows" :key="r.svc" :style="{ '--ac': r.color }">
               <span class="sv__aico"><v-icon :icon="r.icon" size="18" /></span>
@@ -466,9 +490,13 @@ const memSpark = computed(() => spark(2));
 .sv__alarms p { margin: 0; font-size: 0.78rem; opacity: 0.7; }
 .sv__okline { display: inline-flex; align-items: center; gap: 0.4rem; margin: 0; font-size: 0.8rem; font-weight: 700; color: #69f0ae; opacity: 0.9; }
 .sv__grid--ops { grid-template-columns: minmax(0, 1fr); }
-.sv__apis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-@media (max-width: 1100px) { .sv__apis { grid-template-columns: minmax(0, 1fr); } }
-.sv__apis { display: grid; gap: 0.45rem; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+.sv__apis { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.45rem; margin: 0 0 0.6rem; padding: 0; list-style: none; }
+@media (max-width: 760px) { .sv__apis { grid-template-columns: minmax(0, 1fr); } }
+.sv__astats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; margin: 0 0 0.7rem; }
+.sv__astat { display: grid; gap: 0.28rem; padding: 0.7rem 0.8rem; border-radius: 0.9rem; background: rgb(255 255 255 / 0.04); border: 1px solid rgb(255 255 255 / 0.07); }
+.sv__astat > small { font-size: 0.68rem; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; opacity: 0.55; }
+.sv__astat > strong { font-size: 1.1rem; font-weight: 900; font-variant-numeric: tabular-nums; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sv__astat > em { font-size: 0.68rem; font-style: normal; opacity: 0.55; }
 .sv__apis li { display: grid; grid-template-columns: auto minmax(0, 1fr) 4.2rem 5.5rem; align-items: center; gap: 0.7rem; padding: 0.55rem 0.7rem; border-radius: 0.85rem; background: rgb(255 255 255 / 0.035); border: 1px solid rgb(255 255 255 / 0.06); }
 .sv__aico { display: grid; place-items: center; width: 2.1rem; height: 2.1rem; border-radius: 0.65rem; color: var(--ac); background: color-mix(in srgb, var(--ac) 16%, transparent); }
 .sv__ainfo { display: grid; gap: 0.15rem; min-width: 0; }

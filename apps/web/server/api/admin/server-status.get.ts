@@ -15,12 +15,23 @@ export default defineEventHandler(async (event) => {
   if (!isChannelOwner(uid)) throw createError({ statusCode: 403, statusMessage: "forbidden" });
   rateLimit(`admin:server:${uid}`, 60, 60_000);
   setHeader(event, "Cache-Control", "private, no-store");
-  const [status, backup, usage, alarms] = await Promise.all([
+  const [rawStatus, rawBackup, rawUsage, alarms] = await Promise.all([
     cacheGet<Record<string, unknown>>("server:status:v1"),
     cacheGet<Record<string, unknown>>("server:backup:v1").catch(() => null),
     apiUsageDays(7).catch(() => []),
     alarmState().catch(() => ({ checkedAt: null, active: [] })),
   ]);
+  let status: Record<string, unknown> | null = rawStatus;
+  let backup = rawBackup;
+  let usage = rawUsage;
+  // Yerelde toplayıcı yok: geliştirmede sayfayı örnek veriyle doldur (canlıda bu dal tamamen elenir).
+  if (import.meta.dev && !status) {
+    const { devSampleStatus, devSampleBackup, devSampleUsageDays } = await import("../../utils/modules/ops/devServerSample");
+    const now = Date.now();
+    status = devSampleStatus(now) as unknown as Record<string, unknown>;
+    if (!backup) backup = devSampleBackup(now) as unknown as Record<string, unknown>;
+    if (!usage.some((d) => Object.keys(d.calls || {}).length)) usage = devSampleUsageDays(now);
+  }
   const extra = { backup, apiUsage: { days: usage, services: API_SERVICES, limits: API_DAILY_LIMIT }, alarms };
   return status ? { status, ...extra } : { missing: true, ...extra };
 });
