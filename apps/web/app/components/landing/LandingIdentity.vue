@@ -90,8 +90,8 @@ const PLATS = [
 .li__finish { padding: 0.5rem 0.6rem; border-radius: 0.7rem; font-size: 0.68rem; font-weight: 750; line-height: 1.4; background: rgb(251 191 36 / 0.12); border: 1px solid rgb(251 191 36 / 0.3); }
 .li__sample { font-size: 0.7rem; font-weight: 700; opacity: 0.5; }
 
-:global(html.light) .li { background: radial-gradient(120% 140% at 100% 0%, rgb(251 191 36 / 0.18), transparent 55%), #fff; border-color: rgb(15 23 42 / 0.1); }
-:global(html.light) .li__plats span, :global(html.light) .li__chips li { background: rgb(15 23 42 / 0.04); border-color: rgb(15 23 42 / 0.12); }
+html:not(.dark) .li { background: radial-gradient(120% 140% at 100% 0%, rgb(251 191 36 / 0.18), transparent 55%), #fff; border-color: rgb(15 23 42 / 0.1); }
+html:not(.dark) .li__plats span, html:not(.dark) .li__chips li { background: rgb(15 23 42 / 0.04); border-color: rgb(15 23 42 / 0.12); }
 
 @media (max-width: 860px) {
   .li { grid-template-columns: minmax(0, 1fr); gap: 1.5rem; padding: 1.5rem 1.2rem; }

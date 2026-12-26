@@ -137,7 +137,7 @@ const DOTS: [number, number][] = [[28, 30], [70, 24], [80, 62], [22, 70], [58, 8
 .gl__perks li :deep(.v-icon) { color: #69f0ae; }
 .gl__ecta { display: inline-flex; align-items: center; gap: 0.45rem; margin-top: 0.4rem; padding: 0.7rem 1.3rem; border-radius: 999px; background: linear-gradient(135deg, #66c0f4, #a78bfa); color: #0b0f19; font-weight: 800; text-decoration: none; transition: transform 0.18s ease, box-shadow 0.18s ease; }
 .gl__ecta:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -14px rgb(102 192 244 / 0.8); }
-:global(html.light) .gl__ecard { background: radial-gradient(120% 90% at 50% 0%, rgb(102 192 244 / 0.16), transparent 60%), rgb(255 255 255 / 0.92); }
+html:not(.dark) .gl__ecard { background: radial-gradient(120% 90% at 50% 0%, rgb(102 192 244 / 0.16), transparent 60%), rgb(255 255 255 / 0.92); }
 @keyframes gl-spin { to { transform: rotate(360deg); } }
 @keyframes gl-needle { 0%, 100% { transform: rotate(-12deg); } 50% { transform: rotate(14deg); } }
 @keyframes gl-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }

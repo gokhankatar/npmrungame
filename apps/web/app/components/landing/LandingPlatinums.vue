@@ -84,13 +84,13 @@ const broken = reactive<Record<string, boolean>>({});
 
 <style scoped>
 .lpl { position: relative; padding: 2rem 2.2rem; border-radius: 28px; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, rgb(186 230 253 / 0.13), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(148 163 184 / 0.12), transparent 60%), rgb(15 20 32 / 0.6); border: 1px solid rgb(255 255 255 / 0.09); }
-:global(html.light) .lpl { background: radial-gradient(120% 140% at 100% 0%, rgb(125 211 252 / 0.18), transparent 55%), #fff; border-color: rgb(15 23 42 / 0.1); }
+html:not(.dark) .lpl { background: radial-gradient(120% 140% at 100% 0%, rgb(125 211 252 / 0.18), transparent 55%), #fff; border-color: rgb(15 23 42 / 0.1); }
 .lpl__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-bottom: 1.25rem; }
 .lpl__head > div:first-child { max-width: 46rem; }
 .lpl__eyebrow { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0 0.4rem; color: #bae6fd; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
-:global(html.light) .lpl__eyebrow { color: #0369a1; }
+html:not(.dark) .lpl__eyebrow { color: #0369a1; }
 .lpl__head h2 { margin: 0 0 0.5rem; font-size: clamp(1.4rem, 2.4vw, 2rem); font-weight: 900; line-height: 1.15; background: linear-gradient(100deg, #f8fafc, #bae6fd 45%, #e2e8f0); -webkit-background-clip: text; background-clip: text; color: transparent; }
-:global(html.light) .lpl__head h2 { background: linear-gradient(100deg, #0f172a, #0369a1); -webkit-background-clip: text; background-clip: text; }
+html:not(.dark) .lpl__head h2 { background: linear-gradient(100deg, #0f172a, #0369a1); -webkit-background-clip: text; background-clip: text; }
 .lpl__head p { margin: 0; opacity: 0.78; line-height: 1.55; }
 .lpl__sum { flex: none; display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 0.7rem; align-items: center; padding: 0.75rem 1.1rem; border-radius: 18px; background: linear-gradient(135deg, rgb(186 230 253 / 0.12), rgb(186 230 253 / 0.03)); border: 1px solid rgb(186 230 253 / 0.22); }
 .lpl__sumcup { grid-row: 1 / 3; display: grid; place-items: center; width: 2.6rem; height: 2.6rem; border-radius: 14px; color: #0b0f19; background: linear-gradient(135deg, #f8fafc, #7dd3fc); box-shadow: 0 0 24px -4px rgb(125 211 252 / 0.7); }
@@ -102,7 +102,7 @@ const broken = reactive<Record<string, boolean>>({});
 .lpl__row--1 { grid-column: 1 / -1; }
 .lpl__link { position: relative; display: grid; grid-template-columns: 2rem 2.6rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; height: 100%; padding: 0.65rem 0.9rem; border-radius: 16px; overflow: hidden; border: 1px solid rgb(255 255 255 / 0.08); background: rgb(15 20 32 / 0.55); color: inherit; text-decoration: none; transition: transform 0.2s ease, border-color 0.2s ease; }
 .lpl__link:hover, .lpl__link:focus-visible { transform: translateY(-2px); border-color: rgb(186 230 253 / 0.45); }
-:global(html.light) .lpl__link { background: #fff; border-color: rgb(15 23 42 / 0.1); }
+html:not(.dark) .lpl__link { background: #fff; border-color: rgb(15 23 42 / 0.1); }
 .lpl__art { position: absolute; inset: 0 0 0 auto; z-index: 0; width: 60%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%); mask-image: linear-gradient(90deg, transparent, #000 70%); }
 .lpl__art img { width: 100%; height: 100%; object-fit: cover; opacity: 0.32; transition: opacity 0.3s ease, transform 0.5s ease; }
 .lpl__link:hover .lpl__art img { opacity: 0.5; transform: scale(1.05); }
@@ -130,8 +130,8 @@ const broken = reactive<Record<string, boolean>>({});
 .lpl__lvl { flex: none; padding: 0.05rem 0.4rem; border-radius: 999px; font-style: normal; font-size: 0.66rem; font-weight: 800; background: rgb(255 255 255 / 0.08); opacity: 0.85; }
 .lpl__bar { display: block; height: 5px; border-radius: 999px; background: rgb(255 255 255 / 0.07); overflow: hidden; }
 .lpl__bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #38bdf8, #e0f2fe, #38bdf8); background-size: 200% 100%; animation: lpl-bar 3s linear infinite; box-shadow: 0 0 10px rgb(125 211 252 / 0.6); }
-:global(html.light) .lpl__bar { background: rgb(15 23 42 / 0.08); }
-:global(html.light) .lpl__bar i { background: linear-gradient(90deg, #0284c7, #7dd3fc); }
+html:not(.dark) .lpl__bar { background: rgb(15 23 42 / 0.08); }
+html:not(.dark) .lpl__bar i { background: linear-gradient(90deg, #0284c7, #7dd3fc); }
 .lpl__meta { display: flex; align-items: center; gap: 0.45rem; min-width: 0; font-size: 0.74rem; }
 .lpl__plat { flex: none; display: inline-flex; align-items: center; gap: 0.2rem; color: var(--c); font-weight: 800; }
 .lpl__last { min-width: 0; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -142,10 +142,10 @@ const broken = reactive<Record<string, boolean>>({});
 .lpl__num b { font-size: 1.3rem; font-weight: 900; color: var(--land-text, inherit); }
 .lpl__num small { font-size: 0.62rem; font-weight: 800; letter-spacing: 0.06em; text-transform: uppercase; opacity: 0.6; }
 .lpl__row--1 .lpl__num b { font-size: 2.2rem; color: #f8fafc; }
-:global(html.light) .lpl__total { color: #0284c7; }
-:global(html.light) .lpl__row--1 .lpl__link, :global(html.light) .lpl__row--1 .lpl__total b { color: #f8fafc; }
-:global(html.light) .lpl__row--1 .lpl__link:not(:has(.lpl__art)) { color: inherit; }
-:global(html.light) .lpl__row--1 .lpl__link:not(:has(.lpl__art)) .lpl__total b { color: inherit; }
+html:not(.dark) .lpl__total { color: #0284c7; }
+html:not(.dark) .lpl__row--1 .lpl__link, html:not(.dark) .lpl__row--1 .lpl__total b { color: #f8fafc; }
+html:not(.dark) .lpl__row--1 .lpl__link:not(:has(.lpl__art)) { color: inherit; }
+html:not(.dark) .lpl__row--1 .lpl__link:not(:has(.lpl__art)) .lpl__total b { color: inherit; }
 
 .lpl__row--skel { height: 4rem; border-radius: 16px; background: linear-gradient(90deg, rgb(255 255 255 / 0.04) 0%, rgb(255 255 255 / 0.1) 50%, rgb(255 255 255 / 0.04) 100%); background-size: 200% 100%; animation: lpl-shimmer 1.2s linear infinite; }
 .lpl__row--skel:first-child { grid-column: 1 / -1; height: 5rem; }

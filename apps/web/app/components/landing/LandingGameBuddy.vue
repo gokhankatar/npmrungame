@@ -455,7 +455,7 @@ const brokenCover = reactive<Record<string, boolean>>({});
   border: 1px solid rgb(255 255 255 / 0.09);
 }
 
-:global(html.light) .gb {
+html:not(.dark) .gb {
   background: radial-gradient(120% 140% at 100% 0%, rgb(52 211 153 / 0.12), transparent 55%), #fff;
   border-color: rgb(15 23 42 / 0.1);
 }

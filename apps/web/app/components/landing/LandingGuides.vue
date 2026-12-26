@@ -78,7 +78,7 @@ const show = computed(() => pending.value || cards.value.length > 0);
 
 <style scoped>
 .lg { position: relative; padding: 2rem 2.2rem; border-radius: 28px; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, rgb(167 139 250 / 0.16), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(102 192 244 / 0.12), transparent 60%), rgb(15 20 32 / 0.6); border: 1px solid rgb(255 255 255 / 0.09); }
-:global(html.light) .lg { background: radial-gradient(120% 140% at 100% 0%, rgb(167 139 250 / 0.16), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(102 192 244 / 0.12), transparent 60%), #fff; border-color: rgb(15 23 42 / 0.1); }
+html:not(.dark) .lg { background: radial-gradient(120% 140% at 100% 0%, rgb(167 139 250 / 0.16), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(102 192 244 / 0.12), transparent 60%), #fff; border-color: rgb(15 23 42 / 0.1); }
 .lg__head { display: flex; justify-content: space-between; align-items: flex-end; gap: 1.5rem; margin-bottom: 1.25rem; }
 .lg__head > div { max-width: 46rem; }
 .lg__eyebrow { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0 0.4rem; color: #66c0f4; font-size: 0.78rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; }
@@ -104,8 +104,8 @@ const show = computed(() => pending.value || cards.value.length > 0);
 .lg__card--soon b { font-size: 0.9rem; }
 .lg__card--soon small { font-size: 0.76rem; opacity: 0.6; }
 .lg__soonicon { display: grid; place-items: center; width: 2.6rem; height: 2.6rem; margin-bottom: 0.2rem; border-radius: 14px; color: #c4b5fd; background: rgb(167 139 250 / 0.14); }
-:global(html.light) .lg__card--soon { border-color: rgb(124 58 237 / 0.3); background: rgb(124 58 237 / 0.04); }
-:global(html.light) .lg__soonicon { color: #7c3aed; }
+html:not(.dark) .lg__card--soon { border-color: rgb(124 58 237 / 0.3); background: rgb(124 58 237 / 0.04); }
+html:not(.dark) .lg__soonicon { color: #7c3aed; }
 .lg__grow { margin-left: 0.35rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: #69f0ae; background: rgb(105 240 174 / 0.12); border: 1px solid rgb(105 240 174 / 0.35); }
 
 .lg__card--skel { display: grid; gap: 0.55rem; padding: 0.6rem 0.6rem 0.9rem; border-radius: 18px; border: 1px solid rgb(255 255 255 / 0.06); background: rgb(15 20 32 / 0.45); }
@@ -113,7 +113,7 @@ const show = computed(() => pending.value || cards.value.length > 0);
 .lg__line { display: block; height: 0.8rem; border-radius: 999px; }
 .lg__line--short { width: 45%; }
 
-:global(html.light) .lg__link, :global(html.light) .lg__card--skel { background: #fff; border-color: rgb(15 23 42 / 0.1); }
+html:not(.dark) .lg__link, html:not(.dark) .lg__card--skel { background: #fff; border-color: rgb(15 23 42 / 0.1); }
 
 @keyframes lg-in { from { opacity: 0; transform: translateY(10px); } }
 @keyframes lg-shimmer { to { background-position: -200% 0; } }

@@ -93,8 +93,8 @@ const SAMPLE: FitResult = {
 <style scoped>
 .lpf__head { position: relative; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr); align-items: center; gap: 1.5rem 3rem; padding: 2rem 2.2rem; border-radius: 28px; overflow: hidden; background: radial-gradient(120% 140% at 100% 0%, rgb(45 212 191 / 0.14), transparent 55%), radial-gradient(100% 120% at 0% 100%, rgb(105 240 174 / 0.1), transparent 60%), rgb(15 20 32 / 0.6); border: 1px solid rgb(255 255 255 / 0.09); }
 .lpf__eyebrow { display: inline-flex; align-items: center; gap: 0.35rem; margin: 0 0 0.5rem !important; color: #5eead4; font-size: 0.78rem !important; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 1 !important; }
-:global(html.light) .lpf__head { background: radial-gradient(120% 140% at 100% 0%, rgb(45 212 191 / 0.16), transparent 55%), #fff; border-color: rgb(15 23 42 / 0.1); }
-:global(html.light) .lpf__eyebrow { color: #0d9488; }
+html:not(.dark) .lpf__head { background: radial-gradient(120% 140% at 100% 0%, rgb(45 212 191 / 0.16), transparent 55%), #fff; border-color: rgb(15 23 42 / 0.1); }
+html:not(.dark) .lpf__eyebrow { color: #0d9488; }
 @media (min-width: 861px) { .lpf__head { grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr); } .lpf__head > :first-child { order: 2; } }
 @media (max-width: 860px) { .lpf__head { grid-template-columns: minmax(0, 1fr); padding: 1.5rem 1.2rem; } }
 .lpf h2 { margin: 0; font-size: clamp(1.35rem, 3vw, 1.75rem); font-weight: 800; }
