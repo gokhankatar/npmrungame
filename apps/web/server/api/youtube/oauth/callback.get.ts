@@ -77,11 +77,21 @@ export default defineEventHandler(async (event) => {
       302
     );
   } catch (e: any) {
+    // Google'ın hata biçimleri farklı: OAuth token uçları {error, error_description} (string),
+    // Data API ise {error: {code, message, errors:[{reason}]}} (nesne) döndürür. Nesneyi düz
+    // string'e çevirince "[object Object]" çıkıyordu; gerçek mesajı çıkar ve sunucuya logla.
+    const g = e?.data?.error;
     const msg =
       e?.data?.error_description ||
-      e?.data?.error ||
+      (typeof g === "string" ? g : g?.message || g?.errors?.[0]?.reason) ||
       e?.message ||
       "YouTube bağlanamadı";
+    console.error("[yt-oauth-callback] başarısız", {
+      status: e?.status || e?.statusCode || e?.response?.status || g?.code,
+      reason: g?.errors?.[0]?.reason,
+      data: e?.data,
+      message: e?.message,
+    });
     return sendRedirect(
       event,
       `/auth/youtube/callback?error=${encodeURIComponent(String(msg))}`,

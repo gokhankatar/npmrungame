@@ -107,6 +107,11 @@ async function transcribeChunk(file: string, offsetSec: number): Promise<Transcr
   } catch (e: any) {
     const status = Number(e?.status || e?.statusCode || e?.response?.status || 0);
     if (status === 429 || status === 503) throw new AsrQuotaError();
+    console.error("[yt-asr] gemini hata", {
+      status,
+      msg: String(e?.message || e).slice(0, 160),
+      body: JSON.stringify(e?.data || e?.response?._data || "").slice(0, 400),
+    });
     throw e;
   }
   const text = (res?.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
@@ -128,16 +133,35 @@ async function transcribeChunk(file: string, offsetSec: number): Promise<Transcr
 export async function asrTranscript(videoId: string): Promise<TranscriptSegment[]> {
   if (!asrEnabled()) return [];
   const dir = await mkdtemp(join(tmpdir(), "ytasr-"));
+  const t0 = Date.now();
   try {
+    console.log("[yt-asr] indiriliyor", videoId);
     const audio = await downloadAudio(videoId, dir);
     const chunks = await splitAudio(audio, dir);
+    console.log("[yt-asr] dilimlendi", { videoId, dilim: chunks.length, sn: Math.round((Date.now() - t0) / 1000) });
     const all: TranscriptSegment[] = [];
     for (let i = 0; i < chunks.length; i++) {
-      const segs = await transcribeChunk(chunks[i]!, i * CHUNK_SEC);
-      all.push(...segs);
+      try {
+        const segs = await transcribeChunk(chunks[i]!, i * CHUNK_SEC);
+        all.push(...segs);
+        console.log("[yt-asr] dilim ok", { videoId, dilim: `${i + 1}/${chunks.length}`, seg: segs.length });
+      } catch (e) {
+        // Kota → tüm işi kuyruğa geri bırak; diğer hatada o dilimi atla, kalanla devam et.
+        if (e instanceof AsrQuotaError) throw e;
+        console.error("[yt-asr] dilim atlandi", { videoId, dilim: `${i + 1}/${chunks.length}` });
+      }
     }
     all.sort((a, b) => a.s - b.s);
+    console.log("[yt-asr] tamam", { videoId, seg: all.length, sn: Math.round((Date.now() - t0) / 1000) });
     return all;
+  } catch (e: any) {
+    console.error("[yt-asr] basarisiz", {
+      videoId,
+      sn: Math.round((Date.now() - t0) / 1000),
+      msg: String(e?.message || e).slice(0, 160),
+      stderr: String(e?.stderr || "").slice(-300),
+    });
+    throw e;
   } finally {
     await rm(dir, { recursive: true, force: true }).catch(() => {});
   }

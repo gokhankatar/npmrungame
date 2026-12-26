@@ -533,7 +533,8 @@ export async function processAsrQueue(
         } else if (r.status !== "queued") {
           errors++;
         }
-      } catch {
+      } catch (e: any) {
+        console.error("[yt-asr-queue] is hata", { videoId: job.videoId, msg: String(e?.message || e).slice(0, 160) });
         errors++;
       }
     }
