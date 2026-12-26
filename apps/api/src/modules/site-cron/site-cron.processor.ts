@@ -30,6 +30,8 @@ export const SITE_CRONS: Record<string, string> = {
   "youtube-chapters": "11,41 * * * *",
   /** 10 dakikada bir: altyazısız videolar için ASR kuyruğu (sadece YOUTUBE_ASR=1 iken iş yapar) */
   "youtube-chapters-asr": "6-59/10 * * * *",
+  /** 20 dakikada bir: boşta katalog doldurma (eksik IGDB bitirme sürelerini sakinken doldur) */
+  "backfill-catalog": "8-59/20 * * * *",
 };
 
 @Processor(SITE_CRON, { concurrency: Object.keys(SITE_CRONS).length, lockDuration: TIMEOUT_MS + 30_000 })
