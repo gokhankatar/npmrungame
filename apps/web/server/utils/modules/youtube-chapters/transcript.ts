@@ -11,13 +11,13 @@
 import type { TranscriptSegment } from "./chapters";
 
 type CaptionTrack = { id: string; language: string; kind: string; name: string };
-export type TranscriptReason = "forbidden" | "no_track" | "empty" | null;
+export type TranscriptReason = "forbidden" | "quota" | "no_track" | "empty" | null;
 
-/** Videonun altyazı parçalarını listeler (force-ssl erişim jetonu ister). forbidden: izin/scope yok. */
+/** Videonun altyazı parçalarını listeler (force-ssl erişim jetonu ister). forbidden: izin/scope yok. quota: günlük Data API kotası dolu (geçici; relink gerekmez). */
 export async function listCaptions(
   videoId: string,
   accessToken: string
-): Promise<{ tracks: CaptionTrack[]; forbidden: boolean }> {
+): Promise<{ tracks: CaptionTrack[]; forbidden: boolean; quota: boolean }> {
   try {
     const data = await $fetch<{
       items?: Array<{ id?: string; snippet?: { language?: string; trackKind?: string; name?: string } }>;
@@ -34,11 +34,19 @@ export async function listCaptions(
         kind: String(i.snippet?.trackKind || "standard"),
         name: String(i.snippet?.name || ""),
       }));
-    return { tracks, forbidden: false };
+    return { tracks, forbidden: false, quota: false };
   } catch (e: any) {
     const status = Number(e?.status || e?.statusCode || e?.response?.status || 0);
-    // 403 (insufficientPermissions) → force-ssl yok; 401 → jeton sorunu
-    return { tracks: [], forbidden: status === 403 || status === 401 };
+    const reason = String(e?.data?.error?.errors?.[0]?.reason || e?.data?.error?.status || "");
+    // Kota/hız limiti geçicidir: relink GEREKMEZ, ASR'ye düşülür.
+    const quota =
+      reason === "quotaExceeded" ||
+      reason === "rateLimitExceeded" ||
+      reason === "userRateLimitExceeded" ||
+      reason === "dailyLimitExceeded";
+    // 403 (insufficientPermissions, kota değil) → force-ssl yok; 401 → jeton sorunu → relink.
+    const forbidden = !quota && (status === 403 || status === 401);
+    return { tracks: [], forbidden, quota };
   }
 }
 
@@ -91,8 +99,9 @@ export async function fetchTranscript(
   accessToken: string,
   lang = "tr"
 ): Promise<{ segments: TranscriptSegment[]; reason: TranscriptReason }> {
-  const { tracks, forbidden } = await listCaptions(videoId, accessToken);
+  const { tracks, forbidden, quota } = await listCaptions(videoId, accessToken);
   if (forbidden) return { segments: [], reason: "forbidden" };
+  if (quota) return { segments: [], reason: "quota" };
   const track = pickTrack(tracks, lang);
   if (!track) return { segments: [], reason: "no_track" };
   const segments = await downloadCaption(track.id, accessToken);
