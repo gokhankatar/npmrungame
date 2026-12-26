@@ -13,6 +13,8 @@ export default defineEventHandler(async (event) => {
   const patch: Record<string, unknown> = {};
   if (typeof body.enabled === "boolean") patch.enabled = body.enabled;
   if (typeof body.autoWrite === "boolean") patch.autoWrite = body.autoWrite;
+  if (typeof body.suggestTitle === "boolean") patch.suggestTitle = body.suggestTitle;
+  if (typeof body.suggestDesc === "boolean") patch.suggestDesc = body.suggestDesc;
   if (Array.isArray(body.playlists)) {
     patch.playlists = body.playlists
       .map((p: any): ChapterPlaylist => ({ id: String(p?.id || "").trim(), title: String(p?.title || "").trim() }))

@@ -14,13 +14,16 @@ import {
 import { commitUser, getUser } from "../users/privateFields";
 import { AsrQuotaError, asrEnabled, asrTranscript, type AsrProgress } from "./asr";
 import { buildChapters, formatChapters, type Chapter, type TranscriptSegment } from "./chapters";
-import { writeChapters } from "./description";
+import { getVideoSnippet, updateSnippet, writeChapters } from "./description";
+import { buildSuggestions, gameNameFromPlaylist } from "./suggestions";
 import { fetchTranscript } from "./transcript";
 
 export type ChapterPlaylist = { id: string; title: string };
 export type ChapterConfig = {
   enabled: boolean;
   autoWrite: boolean;
+  suggestTitle: boolean; // bölümle birlikte başlık önerisi üret (her zaman onaylı yazılır)
+  suggestDesc: boolean; // bölümle birlikte açıklama (giriş+hashtag) önerisi üret
   playlists: ChapterPlaylist[];
   lastScanAt?: string | null;
 };
@@ -40,6 +43,10 @@ export type ChapterJob = {
   generatedAt?: string | null;
   writtenAt?: string | null;
   progress?: AsrProgress | null; // yalnızca status "queued" iken anlamlı — çözümleme kartı
+  suggestedTitle?: string | null; // öneri başlık (korunan jetonlarla kurulmuş) — onaylı yazılır
+  suggestedDescription?: string | null; // öneri açıklama (giriş+bölümler+hashtag, kullanıcı metni korunur)
+  titleWrittenAt?: string | null; // başlık en son ne zaman yazıldı
+  descWrittenAt?: string | null; // öneri açıklama en son ne zaman yazıldı
 };
 
 const cfgPath = (uid: string) => `yt_chapter_config/${uid}`;
@@ -62,6 +69,8 @@ export async function getChapterConfig(uid: string): Promise<ChapterConfig> {
   return {
     enabled: !!d?.enabled,
     autoWrite: !!d?.autoWrite,
+    suggestTitle: !!d?.suggestTitle,
+    suggestDesc: !!d?.suggestDesc,
     playlists: Array.isArray(d?.playlists)
       ? d!.playlists
           .map((p: any) => ({ id: String(p?.id || "").trim(), title: String(p?.title || "").trim() }))
@@ -79,6 +88,8 @@ export async function setChapterConfig(
   const next: ChapterConfig = {
     enabled: patch.enabled ?? cur.enabled,
     autoWrite: patch.autoWrite ?? cur.autoWrite,
+    suggestTitle: patch.suggestTitle ?? cur.suggestTitle,
+    suggestDesc: patch.suggestDesc ?? cur.suggestDesc,
     playlists: patch.playlists ?? cur.playlists,
     lastScanAt: patch.lastScanAt ?? cur.lastScanAt ?? null,
   };
@@ -371,13 +382,36 @@ export async function generateJob(
   const chapters = await buildChapters(segs, { durationSec, target, emoji: true, lang: "tr" });
   if (chapters.length < 3) return saveJob({ ...base, status: "error", error: "bolum_uretilemedi" });
 
-  return saveJob({
+  const chaptersText = formatChapters(chapters);
+  const finalJob: ChapterJob = {
     ...base,
     status: "generated",
     chapters,
-    chaptersText: formatChapters(chapters),
+    chaptersText,
     chapterCount: chapters.length,
-  });
+  };
+
+  // Öneri (başlık/açıklama) — config açıksa aynı transkriptten tek Gemini çağrısı. Başarısızlık bölümleri etkilemez.
+  try {
+    const cfg = await getChapterConfig(uid);
+    if (cfg.suggestTitle || cfg.suggestDesc) {
+      const plTitle = cfg.playlists.find((p) => p.id === base.playlistId)?.title || base.title || "";
+      const snippet = await getVideoSnippet(videoId, token);
+      const sug = await buildSuggestions(segs, {
+        gameName: gameNameFromPlaylist(plTitle),
+        origTitle: snippet?.title || base.title || "",
+        origDesc: snippet?.description || "",
+        chaptersText,
+        lang: "tr",
+      });
+      if (cfg.suggestTitle) finalJob.suggestedTitle = sug.title;
+      if (cfg.suggestDesc) finalJob.suggestedDescription = sug.description;
+    }
+  } catch (e) {
+    console.error("[yt-chapters] oneri uretilemedi", { videoId, msg: String((e as Error)?.message || e).slice(0, 120) });
+  }
+
+  return saveJob(finalJob);
 }
 
 /** Üretilmiş bölümleri videonun açıklamasına yazar; işi "written" yapar. (Dışa dönük: sahip onaylı tetikler.) */
@@ -399,6 +433,40 @@ export async function writeJob(uid: string, videoId: string): Promise<ChapterJob
   // Kartın "damga yok" sayacı 6 saat cache'li; yazınca hemen tazelensin
   if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
   return saveJob({ ...job, status: "written", writtenAt: new Date().toISOString() });
+}
+
+/** Snippet yazımında izin/kapsam hatasını relink'e, diğerini 502'ye çevirir. */
+function throwWriteError(reason?: string): never {
+  const r = String(reason || "").toLowerCase();
+  if (r.includes("scope") || r.includes("permission") || r.includes("insufficient") || r.includes("forbidden")) {
+    throw relinkError();
+  }
+  throw createError({ statusCode: 502, statusMessage: "yazilamadi", data: { message: reason || "Güncellenemedi" } });
+}
+
+/** Önerilen başlığı videoya yazar (her zaman sahip onaylı). Açıklamaya DOKUNMAZ. */
+export async function writeTitle(uid: string, videoId: string): Promise<ChapterJob> {
+  const job = await getJob(videoId);
+  if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
+  if (!job.suggestedTitle) throw createError({ statusCode: 400, statusMessage: "baslik_yok" });
+  const token = await getOwnerAccessToken(uid);
+  const res = await updateSnippet(videoId, token, { title: job.suggestedTitle });
+  if (!res.ok) throwWriteError(res.reason);
+  return saveJob({ ...job, titleWrittenAt: new Date().toISOString() });
+}
+
+/** Önerilen açıklamayı (giriş+bölümler+hashtag, kullanıcı metni korunarak) videoya yazar. */
+export async function writeSuggestedDescription(uid: string, videoId: string): Promise<ChapterJob> {
+  const job = await getJob(videoId);
+  if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
+  if (!job.suggestedDescription) throw createError({ statusCode: 400, statusMessage: "aciklama_yok" });
+  const token = await getOwnerAccessToken(uid);
+  const res = await updateSnippet(videoId, token, { description: job.suggestedDescription });
+  if (!res.ok) throwWriteError(res.reason);
+  // Öneri açıklama bölümleri de içerir → "damga yok" sayacı tazelensin, iş yazıldı sayılsın.
+  if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
+  const now = new Date().toISOString();
+  return saveJob({ ...job, status: "written", writtenAt: job.writtenAt || now, descWrittenAt: now });
 }
 
 /** Bir videoyu "atla" (ya da atlamayı geri al). */

@@ -183,7 +183,7 @@ export function formatChapters(chapters: Chapter[]): string {
   return chapters.map((c) => `${fmt(c.t)} ${c.title.replace(/[<>]/g, "").trim()}`).join("\n");
 }
 
-const BLOCK_START = "⏱️ Bölümler";
+export const BLOCK_START = "⏱️ Bölümler";
 /**
  * Daha önce yazdığımız bloğu bulur: "⏱️ Bölümler" başlığı + ardından gelen ardışık "m:ss …" satırları.
  * YouTube açıklamada <,> karakterlerine izin vermediği için gizli HTML işaretleri KULLANAMAYIZ.

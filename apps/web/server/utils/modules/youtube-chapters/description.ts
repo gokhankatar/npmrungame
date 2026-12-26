@@ -33,6 +33,50 @@ export async function getVideoSnippet(videoId: string, accessToken: string): Pro
 export type WriteResult = { ok: boolean; changed: boolean; reason?: string };
 
 /**
+ * Videonun snippet'ini kısmi günceller (başlık ve/veya açıklama). Diğer alanlar (categoryId, tags, dil)
+ * korunur. videos.update snippet'i bütün ister; mevcut snippet okunup üstüne yama yazılır.
+ * YouTube başlıkta/açıklamada `<` `>` yasak → strip edilir. Boş başlık gönderilmez (YouTube reddeder).
+ */
+export async function updateSnippet(
+  videoId: string,
+  accessToken: string,
+  patch: { title?: string; description?: string }
+): Promise<WriteResult> {
+  const snippet = await getVideoSnippet(videoId, accessToken);
+  if (!snippet) return { ok: false, changed: false, reason: "video_not_found" };
+
+  const nextTitle = patch.title != null ? patch.title.replace(/[<>]/g, "").trim() : snippet.title;
+  const nextDesc = patch.description != null ? patch.description.replace(/[<>]/g, "") : snippet.description;
+  if (!nextTitle) return { ok: false, changed: false, reason: "empty_title" };
+  if (nextTitle === snippet.title && nextDesc === snippet.description) return { ok: true, changed: false };
+
+  try {
+    await $fetch("https://www.googleapis.com/youtube/v3/videos", {
+      method: "PUT",
+      query: { part: "snippet" },
+      headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
+      body: {
+        id: videoId,
+        snippet: {
+          title: nextTitle,
+          description: nextDesc,
+          categoryId: snippet.categoryId || "20",
+          ...(snippet.tags ? { tags: snippet.tags } : {}),
+          ...(snippet.defaultLanguage ? { defaultLanguage: snippet.defaultLanguage } : {}),
+        },
+      },
+      timeout: 15_000,
+    });
+    return { ok: true, changed: true };
+  } catch (e: any) {
+    const reason = e?.data?.error?.message || e?.message || "update_failed";
+    const status = e?.data?.error?.code || e?.statusCode || e?.status;
+    console.error("[yt-chapters-write] snippet güncellenemedi", { videoId, status, reason });
+    return { ok: false, changed: false, reason };
+  }
+}
+
+/**
  * Bölümleri videonun açıklamasına işler. dryRun=true ise yazmaz, sadece yeni açıklamayı döndürür.
  * videos.update snippet'i bütünüyle gönderir: mevcut title/categoryId korunur.
  */

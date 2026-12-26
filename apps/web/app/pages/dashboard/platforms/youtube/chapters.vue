@@ -27,6 +27,8 @@ const isOwner = computed(() => isChannelOwner(uid.value));
 type Cfg = {
   enabled: boolean;
   autoWrite: boolean;
+  suggestTitle: boolean;
+  suggestDesc: boolean;
   playlists: Array<{ id: string; title: string }>;
   lastScanAt?: string | null;
 };
@@ -53,6 +55,10 @@ type VideoRow = {
   error: string | null;
   writtenAt: string | null;
   progress?: AsrProgress | null;
+  suggestedTitle?: string | null;
+  suggestedDescription?: string | null;
+  titleWrittenAt?: string | null;
+  descWrittenAt?: string | null;
 };
 
 const loading = ref(true);
@@ -60,7 +66,7 @@ const pageError = ref("");
 const needRelink = ref(false);
 const linked = ref(false);
 const hasToken = ref(false);
-const cfg = ref<Cfg>({ enabled: false, autoWrite: false, playlists: [] });
+const cfg = ref<Cfg>({ enabled: false, autoWrite: false, suggestTitle: false, suggestDesc: false, playlists: [] });
 const playlists = ref<Playlist[]>([]);
 const playlistsLoading = ref(false);
 const playlistsError = ref("");
@@ -280,6 +286,10 @@ async function pollQueued() {
       v.error = j.error || null;
       v.writtenAt = j.writtenAt || null;
       v.progress = j.status === "queued" ? (j.progress as AsrProgress) || null : null;
+      v.suggestedTitle = j.suggestedTitle || null;
+      v.suggestedDescription = j.suggestedDescription || null;
+      v.titleWrittenAt = j.titleWrittenAt || null;
+      v.descWrittenAt = j.descWrittenAt || null;
     }
   } catch {
     // sessiz geç — bir sonraki turda tekrar dener
@@ -372,6 +382,10 @@ async function genVideo(v: VideoRow) {
     v.chapterCount = job.chapterCount || 0;
     v.chaptersText = job.chaptersText || null;
     v.error = job.error || null;
+    v.suggestedTitle = job.suggestedTitle || null;
+    v.suggestedDescription = job.suggestedDescription || null;
+    v.titleWrittenAt = job.titleWrittenAt || null;
+    v.descWrittenAt = job.descWrittenAt || null;
     if (job.status === "generated") {
       if (alsoWrite) {
         busy.value = { ...busy.value, [v.id]: "write" };
@@ -422,6 +436,69 @@ async function writeVideo(v: VideoRow) {
     v.writtenAt = res.job.writtenAt || null;
     showToast(tt("Açıklamaya yazıldı") + " ✅");
     loadPlaylists(); // kart "damga yok" sayacını tazele
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    busy.value = { ...busy.value, [v.id]: "" };
+  }
+}
+
+// Hangi önizleme sekmesi açık: bolum | baslik | aciklama
+const previewTab = ref<Record<string, "bolum" | "baslik" | "aciklama">>({});
+const tabOf = (id: string) => previewTab.value[id] || "bolum";
+function setTab(id: string, t: "bolum" | "baslik" | "aciklama") {
+  previewTab.value = { ...previewTab.value, [id]: t };
+}
+
+async function writeTitleFor(v: VideoRow) {
+  if (!v.suggestedTitle) return;
+  const r = await askConfirm({
+    title: tt("Başlık değiştirilsin mi?"),
+    body: tt("Videonun başlığı önerilen başlıkla değiştirilecek (herkese açık). #numara, oyun adı ve platform etiketi korunur."),
+    sub: v.suggestedTitle,
+    thumb: v.thumb,
+    okLabel: tt("Evet, başlığı yaz"),
+    danger: true,
+  });
+  if (r !== "ok") return;
+  busy.value = { ...busy.value, [v.id]: "title" };
+  try {
+    const res = await authFetch<{ ok: boolean; job: any }>("/api/youtube/chapters/write-title", {
+      method: "POST",
+      body: { videoId: v.id },
+    });
+    v.titleWrittenAt = res.job.titleWrittenAt || null;
+    v.title = v.suggestedTitle; // panelde de güncel görünsün
+    showToast(tt("Başlık güncellendi") + " ✅");
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    busy.value = { ...busy.value, [v.id]: "" };
+  }
+}
+
+async function writeDescFor(v: VideoRow) {
+  if (!v.suggestedDescription) return;
+  const r = await askConfirm({
+    title: tt("Açıklama yazılsın mı?"),
+    body: tt("Önerilen açıklama (giriş + bölümler + hashtag) yazılacak. Mevcut linklerin, hesapların ve metnin korunur (herkese açık)."),
+    sub: v.title,
+    thumb: v.thumb,
+    okLabel: tt("Evet, açıklamayı yaz"),
+    danger: true,
+  });
+  if (r !== "ok") return;
+  busy.value = { ...busy.value, [v.id]: "desc" };
+  try {
+    const res = await authFetch<{ ok: boolean; job: any }>("/api/youtube/chapters/write-desc", {
+      method: "POST",
+      body: { videoId: v.id },
+    });
+    v.status = res.job.status;
+    v.writtenAt = res.job.writtenAt || null;
+    v.descWrittenAt = res.job.descWrittenAt || null;
+    showToast(tt("Açıklama yazıldı") + " ✅");
+    loadPlaylists();
   } catch (e: any) {
     showToast(errMsg(e));
   } finally {
@@ -738,6 +815,69 @@ onBeforeUnmount(() => {
             class="ytc__sw"
             :class="{ 'ytc__sw--on': cfg.autoWrite }"
             @click.stop="saveConfig({ autoWrite: !cfg.autoWrite })"
+          >
+            <span class="ytc__sw-dot" />
+          </button>
+        </div>
+
+        <div
+          class="ytc__toggle"
+          :class="{ 'ytc__toggle--on': cfg.suggestDesc }"
+          role="switch"
+          :aria-checked="cfg.suggestDesc"
+          @click="saveConfig({ suggestDesc: !cfg.suggestDesc })"
+        >
+          <span class="ytc__toggle-ico"><v-icon icon="mdi-text-box-edit-outline" size="22" /></span>
+          <div class="ytc__toggle-text">
+            <strong>
+              {{ tt("Açıklama öner") }}
+              <span class="ytc__pill ytc__pill--soft">{{ tt("önerilen") }}</span>
+              <span class="ytc__pill" :class="{ 'ytc__pill--on': cfg.suggestDesc }">
+                {{ cfg.suggestDesc ? tt("AÇIK") : tt("KAPALI") }}
+              </span>
+            </strong>
+            <small>
+              {{ tt("Bölümlerle birlikte kısa giriş + hashtag önerir. Mevcut açıklaman korunur; sen 'Yaz' deyince girer.") }}
+            </small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="cfg.suggestDesc"
+            class="ytc__sw"
+            :class="{ 'ytc__sw--on': cfg.suggestDesc }"
+            @click.stop="saveConfig({ suggestDesc: !cfg.suggestDesc })"
+          >
+            <span class="ytc__sw-dot" />
+          </button>
+        </div>
+
+        <div
+          class="ytc__toggle"
+          :class="{ 'ytc__toggle--on': cfg.suggestTitle }"
+          role="switch"
+          :aria-checked="cfg.suggestTitle"
+          @click="saveConfig({ suggestTitle: !cfg.suggestTitle })"
+        >
+          <span class="ytc__toggle-ico"><v-icon icon="mdi-format-title" size="22" /></span>
+          <div class="ytc__toggle-text">
+            <strong>
+              {{ tt("Başlık öner") }}
+              <span class="ytc__pill" :class="{ 'ytc__pill--on': cfg.suggestTitle }">
+                {{ cfg.suggestTitle ? tt("AÇIK") : tt("KAPALI") }}
+              </span>
+            </strong>
+            <small>
+              {{ tt("Başlığın açıklayıcı kısmını iyileştirir. #numara, oyun adı ve platform etiketi korunur. Her zaman önce onay.") }}
+            </small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="cfg.suggestTitle"
+            class="ytc__sw"
+            :class="{ 'ytc__sw--on': cfg.suggestTitle }"
+            @click.stop="saveConfig({ suggestTitle: !cfg.suggestTitle })"
           >
             <span class="ytc__sw-dot" />
           </button>
@@ -1091,7 +1231,91 @@ onBeforeUnmount(() => {
               </div>
             </div>
 
-            <pre v-if="openPreview[v.id] && v.chaptersText" class="ytc__preview">{{ v.chaptersText }}</pre>
+            <div v-if="openPreview[v.id] && v.chaptersText" class="ytc__pv">
+              <!-- Sekmeler: Bölümler | Başlık | Açıklama (öneri varsa) -->
+              <div v-if="v.suggestedTitle || v.suggestedDescription" class="ytc__pv-tabs">
+                <button
+                  type="button"
+                  class="ytc__pv-tab"
+                  :class="{ 'ytc__pv-tab--on': tabOf(v.id) === 'bolum' }"
+                  @click="setTab(v.id, 'bolum')"
+                >
+                  <v-icon icon="mdi-format-list-numbered" size="14" /> {{ tt("Bölümler") }}
+                </button>
+                <button
+                  v-if="v.suggestedTitle"
+                  type="button"
+                  class="ytc__pv-tab"
+                  :class="{ 'ytc__pv-tab--on': tabOf(v.id) === 'baslik' }"
+                  @click="setTab(v.id, 'baslik')"
+                >
+                  <v-icon icon="mdi-format-title" size="14" /> {{ tt("Başlık") }}
+                  <v-icon v-if="v.titleWrittenAt" icon="mdi-check-circle" size="12" class="ytc__pv-done" />
+                </button>
+                <button
+                  v-if="v.suggestedDescription"
+                  type="button"
+                  class="ytc__pv-tab"
+                  :class="{ 'ytc__pv-tab--on': tabOf(v.id) === 'aciklama' }"
+                  @click="setTab(v.id, 'aciklama')"
+                >
+                  <v-icon icon="mdi-text-box-outline" size="14" /> {{ tt("Açıklama") }}
+                  <v-icon v-if="v.descWrittenAt" icon="mdi-check-circle" size="12" class="ytc__pv-done" />
+                </button>
+              </div>
+
+              <!-- Bölümler -->
+              <pre v-if="tabOf(v.id) === 'bolum' || (!v.suggestedTitle && !v.suggestedDescription)" class="ytc__preview">{{ v.chaptersText }}</pre>
+
+              <!-- Başlık karşılaştırma -->
+              <div v-else-if="tabOf(v.id) === 'baslik'" class="ytc__cmp">
+                <div class="ytc__cmp-row">
+                  <span class="ytc__cmp-tag">{{ tt("Şu an") }}</span>
+                  <p class="ytc__cmp-old">{{ v.title }}</p>
+                </div>
+                <div class="ytc__cmp-row">
+                  <span class="ytc__cmp-tag ytc__cmp-tag--new">{{ tt("Önerilen") }}</span>
+                  <p class="ytc__cmp-new">{{ v.suggestedTitle }}</p>
+                </div>
+                <div class="ytc__cmp-foot">
+                  <span v-if="v.titleWrittenAt" class="ytc__cmp-done">
+                    <v-icon icon="mdi-check-circle" size="14" /> {{ tt("Başlık yazıldı") }}
+                  </span>
+                  <button
+                    type="button"
+                    class="ytc__btn ytc__btn--primary"
+                    :disabled="!!busy[v.id]"
+                    @click="writeTitleFor(v)"
+                  >
+                    <v-icon :icon="busy[v.id] === 'title' ? 'mdi-loading' : 'mdi-format-title'" size="16" :class="{ ytc__spin: busy[v.id] === 'title' }" />
+                    {{ busy[v.id] === "title" ? tt("Yazılıyor…") : v.titleWrittenAt ? tt("Tekrar yaz") : tt("Başlığı yaz") }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- Açıklama önizleme -->
+              <div v-else-if="tabOf(v.id) === 'aciklama'" class="ytc__cmp">
+                <p class="ytc__cmp-note">
+                  <v-icon icon="mdi-shield-check-outline" size="13" />
+                  {{ tt("Mevcut linklerin, hesapların ve metnin korunur; yalnızca giriş, bölümler ve hashtag eklenir/güncellenir.") }}
+                </p>
+                <pre class="ytc__preview ytc__preview--desc">{{ v.suggestedDescription }}</pre>
+                <div class="ytc__cmp-foot">
+                  <span v-if="v.descWrittenAt" class="ytc__cmp-done">
+                    <v-icon icon="mdi-check-circle" size="14" /> {{ tt("Açıklama yazıldı") }}
+                  </span>
+                  <button
+                    type="button"
+                    class="ytc__btn ytc__btn--primary"
+                    :disabled="!!busy[v.id]"
+                    @click="writeDescFor(v)"
+                  >
+                    <v-icon :icon="busy[v.id] === 'desc' ? 'mdi-loading' : 'mdi-text-box-check-outline'" size="16" :class="{ ytc__spin: busy[v.id] === 'desc' }" />
+                    {{ busy[v.id] === "desc" ? tt("Yazılıyor…") : v.descWrittenAt ? tt("Tekrar yaz") : tt("Açıklamayı yaz") }}
+                  </button>
+                </div>
+              </div>
+            </div>
           </li>
         </ul>
 
@@ -1443,6 +1667,14 @@ onBeforeUnmount(() => {
 .ytc__pill--warn {
   background: rgba(255, 171, 64, 0.22);
   color: #ffab40;
+}
+
+.ytc__pill--soft {
+  text-transform: lowercase;
+  letter-spacing: 0;
+  font-weight: 800;
+  background: rgba(138, 180, 255, 0.18);
+  color: color-mix(in oklab, #8ab4ff var(--ck), #2a4d8f);
 }
 
 /* nice switch */
@@ -2369,6 +2601,118 @@ onBeforeUnmount(() => {
   color: var(--panel-text, #e8eef7);
   max-height: 22rem;
   overflow: auto;
+}
+.ytc__preview--desc {
+  max-height: 26rem;
+  font-family: inherit;
+  font-size: 0.82rem;
+}
+
+/* ---- Önizleme sekmeleri + karşılaştırma ---- */
+.ytc__pv {
+  margin-top: 0.6rem;
+}
+.ytc__pv-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+  border-bottom: 1px solid rgb(var(--ink) / 0.1);
+  padding-bottom: 0.4rem;
+}
+.ytc__pv-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.76rem;
+  font-weight: 800;
+  color: var(--panel-muted, #94a3b8);
+  background: rgb(var(--ink) / 0.05);
+  border: 1px solid transparent;
+  transition: all 0.15s;
+}
+.ytc__pv-tab:hover {
+  background: rgb(var(--ink) / 0.09);
+}
+.ytc__pv-tab--on {
+  color: color-mix(in oklab, #ffab40 var(--ck), #9a5a00);
+  background: rgba(255, 171, 64, 0.14);
+  border-color: rgba(255, 171, 64, 0.3);
+}
+.ytc__pv-done {
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
+}
+.ytc__cmp {
+  margin-top: 0.6rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+.ytc__cmp-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+.ytc__cmp-tag {
+  font-size: 0.66rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--panel-muted, #94a3b8);
+}
+.ytc__cmp-tag--new {
+  color: color-mix(in oklab, #ffab40 var(--ck), #9a5a00);
+}
+.ytc__cmp-old,
+.ytc__cmp-new {
+  margin: 0;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.5rem;
+  font-size: 0.86rem;
+  line-height: 1.4;
+  word-break: break-word;
+}
+.ytc__cmp-old {
+  background: rgb(var(--ink) / 0.04);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  color: var(--panel-muted, #94a3b8);
+  text-decoration: line-through;
+  text-decoration-color: rgba(239, 83, 80, 0.5);
+}
+.ytc__cmp-new {
+  background: rgba(255, 171, 64, 0.1);
+  border: 1px solid rgba(255, 171, 64, 0.26);
+  color: var(--panel-text, #e8eef7);
+  font-weight: 700;
+}
+.ytc__cmp-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin: 0;
+  font-size: 0.74rem;
+  color: var(--panel-muted, #94a3b8);
+}
+.ytc__cmp-note :deep(.v-icon) {
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
+  margin-top: 1px;
+  flex-shrink: 0;
+}
+.ytc__cmp-foot {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.ytc__cmp-done {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
 }
 
 .ytc__toast {

@@ -32,6 +32,10 @@ export default defineEventHandler(async (event) => {
       error: job?.error || null,
       writtenAt: job?.writtenAt || null,
       progress: (job?.status === "queued" && job?.progress) || null,
+      suggestedTitle: job?.suggestedTitle || null,
+      suggestedDescription: job?.suggestedDescription || null,
+      titleWrittenAt: job?.titleWrittenAt || null,
+      descWrittenAt: job?.descWrittenAt || null,
     };
   });
 
