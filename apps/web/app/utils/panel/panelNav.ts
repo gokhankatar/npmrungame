@@ -147,6 +147,12 @@ export const panelNavItems: PanelNavItem[] = [
         icon: "mdi-popcorn",
       },
       {
+        title: "HOKS POKS",
+        titleKey: "panel.nav.hoksPoks",
+        to: "/dashboard/hoks-poks",
+        icon: "mdi-auto-fix",
+      },
+      {
         title: "Oyun rehberleri",
         titleKey: "panel.nav.gameGuides",
         to: "/oyun-rehberi",
