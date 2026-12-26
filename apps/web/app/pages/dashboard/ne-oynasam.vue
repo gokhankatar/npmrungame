@@ -706,6 +706,9 @@ onMounted(async () => {
 
 .no__old h2 { margin-bottom: 0.7rem; font-size: 1.1rem; font-weight: 800; }
 .no__old ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 0.6rem; }
+/* Satırdaki kartlar eşit yükseklik olsun (uzun başlık diğerlerini kısa bırakmasın) */
+.no__old li { display: flex; }
+.no__old button { height: 100%; }
 .no__old img { flex: none; width: 2.9rem; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 0.45rem; }
 .no__old b { padding-right: 0.5rem; color: color-mix(in oklab, #10b981 var(--gk), var(--gt)); font-size: 1.3rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .no__old [data-tone="good"] b { color: color-mix(in oklab, #0ea5e9 var(--ck), #086894); }

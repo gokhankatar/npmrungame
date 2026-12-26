@@ -36,6 +36,7 @@ Dış servislerden gelen oyun verisi kendi PostgreSQL'imize yazılır, sonraki h
 
 - [ ] **Önce:** IGDB, RAWG, Steam ve ITAD kullanım koşullarını resmi sayfadan oku (saklama, ticari kullanım)
 - [ ] Ölçüm → oyun detayı → arka planda yenileme ve doldurma → arama → listeler
+- [ ] **Boşta otomatik doldurma** (26 Ara 2026 fikri, ASR/jeton sonrası): sunucu sakinken, kota-bütçeli, "sistemde adı geçen ama eksik" oyun/medya verilerini düzenli doldur + Gökhan'a mail özeti. Plan: [`docs/bosta-veri-doldurma-plani.md`](./bosta-veri-doldurma-plani.md)
 
 ## 1c. Sesli / görüntülü görüşme ve ekran paylaşımı (plan)
 
@@ -83,6 +84,13 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [ ] Radar'da fiyat rozetleri (en düşük fiyat / şu an indirimde, `priceWatchOf`) ve "Türkçe destekli" rozeti
 - [ ] Tempo eşleşmesi, co-op ortağı, Bitirme Ligi: [`yol-haritasi-tempo-eslesme.md`](yol-haritasi-tempo-eslesme.md)
 - [ ] **Keşfet vitrini:** popüler oyunlar için premium kaydırıcı (shader geçişli; uiinitiative "shaders slider" fikir olarak, kendi kodumuzla)
+
+## 5c. YouTube — otomatik başlık & açıklama (ASR sonrası)
+
+Bölüm üretirken opsiyonel otomatik **başlık** ve **açıklama** önerisi (tek Gemini çağrısı: `{chapters, title, description}`). Plan: [`docs/youtube-oto-baslik-aciklama-plani.md`](./youtube-oto-baslik-aciklama-plani.md)
+
+- [ ] Açıklama (önerilen): 🎬 giriş özeti + ⏱️ bölümler + #️⃣ anlamlı hashtag + uygun emoji; **kullanıcının link/sosyal medya/sabit metnini SİLME**
+- [ ] Başlık (onay-zorunlu): sadece orta kısmı yenile + uygun emoji; `#sayı` + oyun adı + `[ PLATFORM ]` jetonlarını KORU (üretim sonrası doğrula, yoksa orijinali koru); asla onaysız-tam-otomatik değil
 
 ## 6. Küçük işler
 

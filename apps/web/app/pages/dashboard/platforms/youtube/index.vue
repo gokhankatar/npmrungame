@@ -12,6 +12,7 @@ import {
 } from "~/data/docs";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 
 definePageMeta({
   layout: "panel",
@@ -79,6 +80,7 @@ const channelId = computed(() =>
   String(user.value?.youtubeChannelId || "").trim()
 );
 const linked = computed(() => channelId.value.startsWith("UC"));
+const isOwner = computed(() => isChannelOwner(String(user.value?.uid || "")));
 
 const hubTab = ref<"mine" | "following">("mine");
 const loading = ref(false);
@@ -520,19 +522,10 @@ watch(
         <h1 class="ythub__title">{{ tx("panel.youtube.title") }}</h1>
       </div>
       <h1 v-else class="sr-only">{{ tx("panel.youtube.title") }}</h1>
-      <button
-        v-if="linked"
-        type="button"
-        class="ythub__refresh"
-        :disabled="loading || followingLoading"
-        @click="refreshHub"
-      >
-        <v-icon icon="mdi-refresh" size="18" />
-        {{ tx("panel.youtube.refresh") }}
-      </button>
     </header>
 
-    <div v-if="linked" class="ythub__hub-tabs" role="tablist">
+    <div v-if="linked" class="ythub__tabsrow">
+      <div class="ythub__hub-tabs" role="tablist">
       <button
         type="button"
         role="tab"
@@ -554,6 +547,28 @@ watch(
           {{ followingLiveCount }} {{ tx("panel.youtube.liveShort") }}
         </span>
       </button>
+      </div>
+
+      <div class="ythub__head-actions">
+        <NuxtLink
+          v-if="isOwner"
+          to="/dashboard/platforms/youtube/chapters"
+          class="ythub__chapters-btn"
+        >
+          <span class="ythub__chapters-shine" aria-hidden="true" />
+          <v-icon icon="mdi-star-four-points" size="18" class="ythub__chapters-star" />
+          <span class="ythub__chapters-label">{{ tt("Otomatik Zaman Damgası") }}</span>
+        </NuxtLink>
+        <button
+          type="button"
+          class="ythub__refresh"
+          :disabled="loading || followingLoading"
+          @click="refreshHub"
+        >
+          <v-icon icon="mdi-refresh" size="18" />
+          {{ tx("panel.youtube.refresh") }}
+        </button>
+      </div>
     </div>
 
     <PlatformConnectHero
@@ -927,6 +942,14 @@ watch(
   font-size: 0.92rem;
 }
 
+.ythub__head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
 .ythub__refresh {
   display: inline-flex;
   align-items: center;
@@ -941,10 +964,119 @@ watch(
   cursor: pointer;
 }
 
+.ythub__chapters-btn {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  min-height: 2.4rem;
+  padding: 0.45rem 1.05rem;
+  border-radius: 0.7rem;
+  border: 1px solid rgba(255, 171, 64, 0.55);
+  background: linear-gradient(135deg, #ff6b3d 0%, #ff5252 55%, #e53935 100%);
+  color: #fff;
+  font-weight: 800;
+  font-size: 0.86rem;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 6px 20px -8px rgba(255, 138, 64, 0.9);
+  animation: ythub-chapters-glow 2.6s ease-in-out infinite;
+}
+
+.ythub__chapters-label {
+  position: relative;
+  z-index: 2;
+}
+
+.ythub__chapters-star {
+  position: relative;
+  z-index: 2;
+  color: #fff3d6 !important;
+  filter: drop-shadow(0 0 4px rgba(255, 213, 128, 0.95));
+  transform-origin: center;
+  animation: ythub-chapters-twinkle 1.9s ease-in-out infinite;
+}
+
+.ythub__chapters-shine {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(
+    115deg,
+    transparent 30%,
+    rgba(255, 224, 170, 0.7) 50%,
+    transparent 70%
+  );
+  background-size: 250% 100%;
+  animation: ythub-chapters-shine 2.8s linear infinite;
+}
+
+.ythub__chapters-btn:hover {
+  filter: brightness(1.07);
+}
+
+@keyframes ythub-chapters-shine {
+  0% {
+    background-position: 150% 0;
+  }
+  100% {
+    background-position: -150% 0;
+  }
+}
+
+@keyframes ythub-chapters-twinkle {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.35) rotate(90deg);
+    opacity: 0.85;
+  }
+}
+
+@keyframes ythub-chapters-glow {
+  0%,
+  100% {
+    box-shadow: 0 6px 18px -9px rgba(255, 138, 64, 0.75);
+  }
+  50% {
+    box-shadow: 0 8px 26px -8px rgba(255, 171, 64, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ythub__chapters-btn,
+  .ythub__chapters-star,
+  .ythub__chapters-shine {
+    animation: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .ythub__chapters-btn {
+    font-size: 0.8rem;
+    padding: 0.45rem 0.75rem;
+  }
+}
+
+.ythub__tabsrow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin: 0 0 1.15rem;
+}
+
 .ythub__hub-tabs {
   display: inline-flex;
   gap: 0.3rem;
-  margin: 0 0 1.15rem;
+  margin: 0;
   padding: 0.25rem;
   border-radius: 999px;
   border: 1px solid rgb(var(--ink) / 0.1);

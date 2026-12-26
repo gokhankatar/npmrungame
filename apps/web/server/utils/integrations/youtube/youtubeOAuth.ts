@@ -47,16 +47,30 @@ export function youtubeOAuthRedirectUri(event: Parameters<typeof getRequestURL>[
   return `${url.origin}/api/youtube/oauth/callback`;
 }
 
+/**
+ * İstenen OAuth kapsamları. Varsayılan yalnızca okuma.
+ * Bölüm (chapter) otomasyonu açıkken (YOUTUBE_CHAPTERS=1) açıklama yazmak için force-ssl eklenir.
+ * force-ssl "kısıtlı" bir kapsamdır: Google Cloud projesinde eklenmeli ve (test modunda) kullanıcı
+ * test kullanıcısı olarak tanımlanmalıdır.
+ */
+export function youtubeScopes(write = process.env.YOUTUBE_CHAPTERS === "1"): string {
+  const scopes = ["https://www.googleapis.com/auth/youtube.readonly"];
+  if (write) scopes.push("https://www.googleapis.com/auth/youtube.force-ssl");
+  return scopes.join(" ");
+}
+
 export function buildGoogleAuthUrl(opts: {
   clientId: string;
   redirectUri: string;
   state: string;
+  /** Yazma (force-ssl) kapsamı da istensin mi. Verilmezse YOUTUBE_CHAPTERS bayrağına bakılır. */
+  write?: boolean;
 }) {
   const params = new URLSearchParams({
     client_id: opts.clientId,
     redirect_uri: opts.redirectUri,
     response_type: "code",
-    scope: "https://www.googleapis.com/auth/youtube.readonly",
+    scope: youtubeScopes(opts.write),
     access_type: "offline",
     include_granted_scopes: "true",
     prompt: "consent",

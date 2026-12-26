@@ -39,6 +39,13 @@ COPY --from=build --chown=node:node /repo/apps/web/.output ./.output
 COPY --from=build --chown=node:node /repo/models ./models
 ENV MODEL_DIR=/app/models
 COPY --chown=node:node apps/web/start.mjs ./start.mjs
+# ASR fallback (altyazısız videolar): sesi indirmek için yt-dlp (standalone) + ffmpeg.
+# Yalnızca YOUTUBE_ASR=1 iken kullanılır; kurulu olması zarar vermez.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ffmpeg curl ca-certificates \
+    && curl -fsSL https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_linux -o /usr/local/bin/yt-dlp \
+    && chmod a+rx /usr/local/bin/yt-dlp \
+    && rm -rf /var/lib/apt/lists/*
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

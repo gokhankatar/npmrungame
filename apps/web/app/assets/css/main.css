@@ -1018,23 +1018,27 @@ html.dark .v-application {
  */
 @media (min-width: 1024px) {
   html.wide {
-    --wide-k: 1.25;
-    /* Normalde dar olan sayfalar (profil, ayarlar, rehber) da en az bu kadar yer kaplar */
-    --wide-min: 66vw;
+    --wide-k: 1.3;
+    /* Normalde dar olan sayfalar (profil, ayarlar, rehber) da en az bu kadar yer kaplar.
+       Geniş görünüm açıkken ekranı belirgin doldursun (eskiden %66, yanlar çok boştu). */
+    --wide-min: 80vw;
   }
 }
 @media (min-width: 2400px) {
   html.wide {
-    --wide-k: 1.55;
+    --wide-k: 1.7;
+    --wide-min: 84vw;
   }
 }
 @media (min-width: 3000px) {
   html.wide {
-    --wide-k: 1.9;
+    --wide-k: 2.1;
+    --wide-min: 86vw;
   }
 }
 @media (min-width: 3600px) {
   html.wide {
-    --wide-k: 2.3;
+    --wide-k: 2.6;
+    --wide-min: 88vw;
   }
 }

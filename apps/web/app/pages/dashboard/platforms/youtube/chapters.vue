@@ -1,0 +1,2303 @@
+<script setup lang="ts">
+import store from "~/store/store";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
+import { useWideLayout } from "~/composables/ui/useWideLayout";
+
+definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
+useSeoMeta({
+  title: () => `${tt("Otomatik Zaman Damgası")} | npmrungame`,
+  robots: "noindex, nofollow",
+});
+
+const _store = store();
+const { $auth } = useNuxtApp();
+const user = computed(() => _store.user as Record<string, any> | null);
+
+/** Oturum jetonunu (10 dk) ekleyerek istek atar — requireUser bunu bekler. */
+async function authFetch<T>(url: string, opts: Record<string, any> = {}): Promise<T> {
+  const token = await $auth?.currentUser?.getIdToken?.();
+  return (await $fetch(url, {
+    ...opts,
+    headers: { ...(opts.headers || {}), Authorization: `Bearer ${token || ""}` },
+  })) as T;
+}
+const uid = computed(() => String(user.value?.uid || ""));
+const isOwner = computed(() => isChannelOwner(uid.value));
+
+type Cfg = {
+  enabled: boolean;
+  autoWrite: boolean;
+  playlists: Array<{ id: string; title: string }>;
+  lastScanAt?: string | null;
+};
+type PlStats = { written: number; generated: number; error: number; done: number };
+type PlGauge = { total: number; withStamps: number; missing: number };
+type Playlist = { id: string; title: string; itemCount: number; thumb: string; stats?: PlStats; gauge?: PlGauge | null };
+type VideoRow = {
+  id: string;
+  title: string;
+  publishedAt: string | null;
+  thumb: string;
+  status: string;
+  chapterCount: number;
+  chaptersText: string | null;
+  error: string | null;
+  writtenAt: string | null;
+};
+
+const loading = ref(true);
+const pageError = ref("");
+const needRelink = ref(false);
+const linked = ref(false);
+const hasToken = ref(false);
+const cfg = ref<Cfg>({ enabled: false, autoWrite: false, playlists: [] });
+const playlists = ref<Playlist[]>([]);
+const playlistsLoading = ref(false);
+const playlistsError = ref("");
+const selectedId = ref("");
+const videos = ref<VideoRow[]>([]);
+const videosLoading = ref(false);
+const busy = ref<Record<string, string>>({});
+const openPreview = ref<Record<string, boolean>>({});
+const toast = ref("");
+
+// Şık onay kutusu (native confirm yerine). 3 yollu: cancel | ok | alt
+type ConfirmResult = "ok" | "alt" | "cancel";
+type ConfirmState = {
+  open: boolean;
+  title: string;
+  body: string;
+  sub: string;
+  thumb: string;
+  okLabel: string;
+  altLabel: string;
+  danger: boolean;
+  resolve?: (v: ConfirmResult) => void;
+};
+const confirmBox = ref<ConfirmState>({ open: false, title: "", body: "", sub: "", thumb: "", okLabel: "Onayla", altLabel: "", danger: false });
+function askConfirm(opts: {
+  title: string;
+  body?: string;
+  sub?: string;
+  thumb?: string;
+  okLabel?: string;
+  altLabel?: string;
+  danger?: boolean;
+}): Promise<ConfirmResult> {
+  return new Promise((resolve) => {
+    confirmBox.value = {
+      open: true,
+      title: opts.title,
+      body: opts.body || "",
+      sub: opts.sub || "",
+      thumb: opts.thumb || "",
+      okLabel: opts.okLabel || tt("Onayla"),
+      altLabel: opts.altLabel || "",
+      danger: !!opts.danger,
+      resolve,
+    };
+  });
+}
+function closeConfirm(v: ConfirmResult) {
+  confirmBox.value.resolve?.(v);
+  confirmBox.value = { ...confirmBox.value, open: false, resolve: undefined };
+}
+
+const bulk = ref<{ running: boolean; done: number; total: number; write: boolean }>({
+  running: false,
+  done: 0,
+  total: 0,
+  write: false,
+});
+
+const selectedSet = computed(() => new Set(cfg.value.playlists.map((p) => p.id)));
+const pendingCount = computed(() => videos.value.filter((v) => v.status === "generated").length);
+
+// Playlist sayfalama — sayfa başına kart sayısı satırdaki sütun sayısının katı (hep tam satır).
+const PL_ROW_OPTIONS = [3, 6, 9, 12] as const; // kaç SATIR gösterilsin
+const plRows = ref(3);
+const vw = ref(1280);
+const { wide } = useWideLayout();
+/** .ytc__pl-grid CSS kırılımlarını birebir yansıtır → satırdaki sütun sayısı. */
+function colsFor(w: number, isWide: boolean) {
+  if (w <= 560) return 1;
+  if (w <= 900) return 2;
+  let c = w >= 1400 ? 4 : 3;
+  if (isWide && w >= 2500) c = 6;
+  else if (isWide && w >= 1700) c = 5;
+  return c;
+}
+const plCols = computed(() => colsFor(vw.value, wide.value));
+const PL_PAGE_OPTIONS = computed(() => PL_ROW_OPTIONS.map((r) => r * plCols.value));
+const plPerPage = computed(() => plRows.value * plCols.value);
+const plPage = ref(0);
+const plTotalPages = computed(() => Math.max(1, Math.ceil(playlists.value.length / plPerPage.value)));
+const pagedPlaylists = computed(() =>
+  playlists.value.slice(plPage.value * plPerPage.value, plPage.value * plPerPage.value + plPerPage.value)
+);
+watch(plPerPage, () => {
+  plPage.value = 0;
+});
+
+type VideoFilter = "all" | "todo" | "generated" | "written" | "error";
+const filter = ref<VideoFilter>("all");
+
+const counts = computed(() => {
+  const c = { all: videos.value.length, todo: 0, generated: 0, written: 0, external: 0, error: 0, skipped: 0 };
+  for (const v of videos.value) {
+    if (v.status === "written") c.written++;
+    else if (v.status === "external") c.external++;
+    else if (v.status === "generated") c.generated++;
+    else if (v.status === "error") c.error++;
+    else if (v.status === "skipped") c.skipped++;
+    else c.todo++; // none | pending
+  }
+  return c;
+});
+
+const filteredVideos = computed(() => {
+  switch (filter.value) {
+    case "todo":
+      return videos.value.filter((v) => v.status === "none" || v.status === "pending");
+    case "generated":
+      return videos.value.filter((v) => v.status === "generated");
+    case "written":
+      return videos.value.filter((v) => v.status === "written");
+    case "error":
+      return videos.value.filter((v) => v.status === "error");
+    default:
+      return videos.value;
+  }
+});
+
+// Video listesi sayfalama
+const VID_PER_PAGE = 10;
+const vidPage = ref(0);
+const vidTotalPages = computed(() => Math.max(1, Math.ceil(filteredVideos.value.length / VID_PER_PAGE)));
+const pagedVideos = computed(() =>
+  filteredVideos.value.slice(vidPage.value * VID_PER_PAGE, vidPage.value * VID_PER_PAGE + VID_PER_PAGE)
+);
+watch(filter, () => {
+  vidPage.value = 0;
+});
+
+const statCards = computed(() => [
+  { key: "all" as VideoFilter, label: tt("Tüm videolar"), n: counts.value.all, icon: "mdi-playlist-play", cls: "all" },
+  { key: "todo" as VideoFilter, label: tt("Zaman damgası yok"), n: counts.value.todo, icon: "mdi-timer-sand", cls: "todo" },
+  { key: "generated" as VideoFilter, label: tt("Onay bekliyor"), n: counts.value.generated, icon: "mdi-eye-check-outline", cls: "generated" },
+  { key: "written" as VideoFilter, label: tt("Yazıldı"), n: counts.value.written, icon: "mdi-check-circle-outline", cls: "written" },
+]);
+
+function showToast(m: string) {
+  toast.value = m;
+  setTimeout(() => {
+    if (toast.value === m) toast.value = "";
+  }, 3200);
+}
+
+function errMsg(e: any): string {
+  const code = e?.data?.code || e?.data?.data?.code;
+  const status = Number(e?.status || e?.statusCode || 0);
+  if (code === "youtube_relink" || status === 409) {
+    needRelink.value = true;
+    return tt("YouTube kanalını 'yazma izniyle' yeniden bağlaman gerekiyor.");
+  }
+  return e?.data?.message || e?.data?.data?.message || e?.message || tt("Bir hata oluştu.");
+}
+
+async function loadConfig() {
+  const res = await authFetch<{ config: Cfg; linked: boolean; hasToken: boolean }>(
+    "/api/youtube/chapters/config"
+  );
+  cfg.value = res.config;
+  linked.value = res.linked;
+  hasToken.value = res.hasToken;
+}
+
+async function loadPlaylists() {
+  playlistsLoading.value = true;
+  playlistsError.value = "";
+  try {
+    const res = await authFetch<{ playlists: Playlist[] }>("/api/youtube/chapters/playlists");
+    playlists.value = res.playlists;
+    if (!selectedId.value) {
+      selectedId.value = cfg.value.playlists[0]?.id || playlists.value[0]?.id || "";
+    }
+  } catch (e: any) {
+    playlistsError.value = errMsg(e);
+  } finally {
+    playlistsLoading.value = false;
+  }
+}
+
+async function loadVideos() {
+  if (!selectedId.value) return;
+  videosLoading.value = true;
+  try {
+    const res = await authFetch<{ videos: VideoRow[] }>("/api/youtube/chapters/videos", {
+      query: { playlistId: selectedId.value },
+    });
+    videos.value = res.videos;
+    // Açılan playlist'in kart sayacını videolardan anında güncelle (cache'i bekleme)
+    const stamped = res.videos.filter((x) => x.status === "written" || x.status === "external").length;
+    const pl = playlists.value.find((p) => p.id === selectedId.value);
+    if (pl) pl.gauge = { total: res.videos.length, withStamps: stamped, missing: res.videos.length - stamped };
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    videosLoading.value = false;
+  }
+}
+
+async function saveConfig(patch: Partial<Cfg>) {
+  try {
+    const res = await authFetch<{ config: Cfg }>("/api/youtube/chapters/config", {
+      method: "POST",
+      body: patch,
+    });
+    cfg.value = res.config;
+  } catch (e: any) {
+    showToast(errMsg(e));
+  }
+}
+
+async function togglePlaylist(p: Playlist) {
+  const next = selectedSet.value.has(p.id)
+    ? cfg.value.playlists.filter((x) => x.id !== p.id)
+    : [...cfg.value.playlists, { id: p.id, title: p.title }];
+  await saveConfig({ playlists: next });
+}
+
+async function genVideo(v: VideoRow) {
+  const r = await askConfirm({
+    title: tt("Bölümler üretilsin mi?"),
+    body: tt("Videonun konuşmasından bölümler üretilecek. İstersen aynı anda açıklamaya da yazabilirim (herkese açık)."),
+    sub: v.title,
+    thumb: v.thumb,
+    okLabel: tt("Sadece üret"),
+    altLabel: tt("Üret & yaz"),
+  });
+  if (r === "cancel") return;
+  const alsoWrite = r === "alt";
+
+  busy.value = { ...busy.value, [v.id]: "gen" };
+  try {
+    const res = await authFetch<{ ok: boolean; job: any }>("/api/youtube/chapters/generate", {
+      method: "POST",
+      body: {
+        videoId: v.id,
+        title: v.title,
+        playlistId: selectedId.value,
+        thumb: v.thumb,
+        publishedAt: v.publishedAt,
+      },
+    });
+    const job = res.job;
+    v.status = job.status;
+    v.chapterCount = job.chapterCount || 0;
+    v.chaptersText = job.chaptersText || null;
+    v.error = job.error || null;
+    if (job.status === "generated") {
+      if (alsoWrite) {
+        busy.value = { ...busy.value, [v.id]: "write" };
+        const w = await authFetch<{ ok: boolean; job: any }>("/api/youtube/chapters/write", {
+          method: "POST",
+          body: { videoId: v.id },
+        });
+        v.status = w.job.status;
+        v.writtenAt = w.job.writtenAt || null;
+        showToast(tt("Üretildi ve açıklamaya yazıldı") + " ✅");
+      } else {
+        openPreview.value = { ...openPreview.value, [v.id]: true };
+        showToast(tt("Bölümler üretildi. Önizle ve 'Yaz' de."));
+      }
+    } else {
+      showToast(
+        job.error === "altyazi_yok"
+          ? tt("YouTube bu videoda henüz otomatik altyazı üretmemiş olabilir (yeni video / altyazı kapalı).")
+          : job.error === "altyazi_inemedi"
+            ? tt("Altyazı parçası var ama indirilemedi, birazdan tekrar dene.")
+            : tt("Bölüm üretilemedi.")
+      );
+    }
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    busy.value = { ...busy.value, [v.id]: "" };
+  }
+}
+
+async function writeVideo(v: VideoRow) {
+  const r = await askConfirm({
+    title: tt("Açıklamaya yazılsın mı?"),
+    body: tt("Bu videonun açıklamasına bölümler yazılacak (herkese açık)."),
+    sub: v.title,
+    thumb: v.thumb,
+    okLabel: tt("Evet, yaz"),
+    danger: true,
+  });
+  if (r !== "ok") return;
+  busy.value = { ...busy.value, [v.id]: "write" };
+  try {
+    const res = await authFetch<{ ok: boolean; job: any }>("/api/youtube/chapters/write", {
+      method: "POST",
+      body: { videoId: v.id },
+    });
+    v.status = res.job.status;
+    v.writtenAt = res.job.writtenAt || null;
+    showToast(tt("Açıklamaya yazıldı") + " ✅");
+    loadPlaylists(); // kart "damga yok" sayacını tazele
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    busy.value = { ...busy.value, [v.id]: "" };
+  }
+}
+
+async function skipVideo(v: VideoRow, skip: boolean) {
+  busy.value = { ...busy.value, [v.id]: "skip" };
+  try {
+    const res = await authFetch<{ job: any }>("/api/youtube/chapters/skip", {
+      method: "POST",
+      body: {
+        videoId: v.id,
+        skip,
+        title: v.title,
+        playlistId: selectedId.value,
+        thumb: v.thumb,
+        publishedAt: v.publishedAt,
+      },
+    });
+    v.status = res.job.status;
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    busy.value = { ...busy.value, [v.id]: "" };
+  }
+}
+
+function relink() {
+  if (!uid.value) return;
+  window.location.href = `/api/youtube/oauth/start?uid=${encodeURIComponent(uid.value)}&write=1`;
+}
+
+function togglePreview(v: VideoRow) {
+  openPreview.value = { ...openPreview.value, [v.id]: !openPreview.value[v.id] };
+}
+
+const selectedPlaylist = computed(() => playlists.value.find((p) => p.id === selectedId.value) || null);
+
+/** Seçili playlist'teki tüm (yapılmamış) videoları sırayla işler. write=true ise açıklamaya da yazar. */
+async function runPlaylist(write: boolean) {
+  const targets = videos.value.filter((v) => v.status !== "written" && v.status !== "skipped");
+  if (!targets.length) {
+    showToast(tt("İşlenecek video yok."));
+    return;
+  }
+  const r = await askConfirm(
+    write
+      ? {
+          title: tt("Tümü üretilip yazılsın mı?"),
+          body: tt("Bu playlist'teki {n} videonun açıklamasına bölümler üretilip YAZILACAK (herkese açık).").replace(
+            "{n}",
+            String(targets.length)
+          ),
+          sub: selectedPlaylist.value?.title || "",
+          thumb: selectedPlaylist.value?.thumb || "",
+          okLabel: tt("Evet, üret & yaz"),
+          danger: true,
+        }
+      : {
+          title: tt("Tümü üretilsin mi?"),
+          body: tt("Bu playlist'teki {n} video için bölüm üretilecek (açıklamaya yazılmaz).").replace(
+            "{n}",
+            String(targets.length)
+          ),
+          sub: selectedPlaylist.value?.title || "",
+          thumb: selectedPlaylist.value?.thumb || "",
+          okLabel: tt("Evet, üret"),
+        }
+  );
+  if (r !== "ok") return;
+
+  bulk.value = { running: true, done: 0, total: targets.length, write };
+  let ok = 0;
+  let fail = 0;
+  let stopped = false;
+  for (const v of targets) {
+    try {
+      const gen = await authFetch<{ job: any }>("/api/youtube/chapters/generate", {
+        method: "POST",
+        body: { videoId: v.id, title: v.title, playlistId: selectedId.value, thumb: v.thumb, publishedAt: v.publishedAt },
+      });
+      v.status = gen.job.status;
+      v.chapterCount = gen.job.chapterCount || 0;
+      v.chaptersText = gen.job.chaptersText || null;
+      v.error = gen.job.error || null;
+      if (gen.job.status === "generated") {
+        if (write) {
+          const w = await authFetch<{ job: any }>("/api/youtube/chapters/write", {
+            method: "POST",
+            body: { videoId: v.id },
+          });
+          v.status = w.job.status;
+          v.writtenAt = w.job.writtenAt || null;
+          if (w.job.status === "written") ok++;
+          else fail++;
+        } else {
+          ok++;
+        }
+      } else {
+        fail++; // altyazı yok / inemedi gibi hata durumları
+      }
+    } catch (e: any) {
+      fail++;
+      showToast(errMsg(e));
+      if (needRelink.value) {
+        stopped = true;
+        break; // yazma izni yoksa devam etmenin anlamı yok
+      }
+    }
+    bulk.value.done++;
+  }
+  bulk.value.running = false;
+  loadPlaylists(); // playlist sayaçlarını tazele
+  if (stopped) {
+    showToast(tt("Durduruldu — önce kanalı 'yazma izniyle' bağlaman gerekiyor."));
+  } else if (fail && ok) {
+    showToast(`${ok} ${tt("tamam")}, ${fail} ${tt("başarısız")} ⚠️`);
+  } else if (fail && !ok) {
+    showToast(tt("Hiçbiri üretilemedi — altyazısı olmayabilir."));
+  } else {
+    showToast((write ? tt("Toplu işlem bitti") : tt("Üretim bitti")) + " ✅");
+  }
+}
+
+const STATUS: Record<string, { label: string; cls: string; icon: string }> = {
+  none: { label: tt("Yapılmadı"), cls: "none", icon: "mdi-circle-outline" },
+  pending: { label: tt("Bekliyor"), cls: "pending", icon: "mdi-timer-sand" },
+  queued: { label: tt("Sırada · ses çözülüyor"), cls: "generated", icon: "mdi-progress-clock" },
+  generated: { label: tt("Hazır · onay bekliyor"), cls: "generated", icon: "mdi-eye-outline" },
+  written: { label: tt("Yazıldı"), cls: "written", icon: "mdi-check-circle" },
+  external: { label: tt("Zaman damgası var"), cls: "external", icon: "mdi-clock-outline" },
+  skipped: { label: tt("Atlandı"), cls: "skipped", icon: "mdi-minus-circle-outline" },
+  error: { label: tt("Hata"), cls: "error", icon: "mdi-alert-circle-outline" },
+};
+const statusOf = (s: string) => STATUS[s] || { label: s, cls: "none", icon: "mdi-circle-outline" };
+
+watch(selectedId, () => {
+  filter.value = "all";
+  vidPage.value = 0;
+  if (selectedId.value) loadVideos();
+});
+
+function onWinResize() {
+  vw.value = window.innerWidth;
+}
+onMounted(async () => {
+  vw.value = window.innerWidth;
+  window.addEventListener("resize", onWinResize, { passive: true });
+  loading.value = true;
+  try {
+    await loadConfig();
+    if (linked.value) await loadPlaylists();
+  } catch (e: any) {
+    pageError.value = errMsg(e);
+  } finally {
+    loading.value = false;
+  }
+});
+onBeforeUnmount(() => window.removeEventListener("resize", onWinResize));
+</script>
+
+<template>
+  <div class="ytc">
+    <header class="ytc__head">
+      <div class="ytc__head-main">
+        <h1 class="ytc__title">
+          <v-icon icon="mdi-timeline-clock-outline" size="26" />
+          {{ tt("Otomatik Zaman Damgası") }}
+        </h1>
+        <p class="ytc__lead">
+          {{
+            tt(
+              "Videolarının konuşmasından otomatik bölüm (chapter) üretir, onayınla açıklamaya yazar. Yeni videolar seçili playlist'lerde otomatik taranır."
+            )
+          }}
+        </p>
+      </div>
+      <NuxtLink to="/dashboard/platforms/youtube" class="ytc__back">
+        <v-icon icon="mdi-chevron-left" size="18" />
+        {{ tt("YouTube kanalım") }}
+      </NuxtLink>
+    </header>
+
+    <div v-if="!isOwner" class="ytc__state">
+      {{ tt("Bu alan kanal sahibine özel.") }}
+    </div>
+
+    <template v-else-if="loading">
+      <!-- Otomasyon iskeleti -->
+      <section class="ytc__card">
+        <span class="ytc__skel ytc__skel--head" />
+        <div class="ytc__skel-toggle"><span class="ytc__skel ytc__skel--sq" /><span class="ytc__skel ytc__skel--bar" /></div>
+        <div class="ytc__skel-toggle"><span class="ytc__skel ytc__skel--sq" /><span class="ytc__skel ytc__skel--bar" /></div>
+      </section>
+      <!-- Playlist iskeleti -->
+      <section class="ytc__card">
+        <span class="ytc__skel ytc__skel--head" />
+        <div class="ytc__pl-grid">
+          <article v-for="n in 8" :key="n" class="ytc__pl-card ytc__pl-card--skel">
+            <span class="ytc__skel ytc__skel--thumb" />
+            <div class="ytc__pl-body">
+              <span class="ytc__skel ytc__skel--title" />
+              <span class="ytc__skel ytc__skel--line" />
+            </div>
+          </article>
+        </div>
+      </section>
+    </template>
+
+    <p v-else-if="pageError" class="ytc__error">{{ pageError }}</p>
+
+    <div v-else-if="!linked" class="ytc__state">
+      <v-icon icon="mdi-youtube" size="36" color="#ff5252" />
+      <span>{{ tt("Önce YouTube kanalını bağla.") }}</span>
+      <NuxtLink to="/dashboard/platforms/youtube" class="ytc__btn ytc__btn--primary">
+        {{ tt("YouTube kanalım") }}
+      </NuxtLink>
+    </div>
+
+    <template v-else>
+      <!-- Yazma izni uyarısı -->
+      <section v-if="needRelink || !hasToken" class="ytc__relink">
+        <v-icon icon="mdi-lock-alert-outline" size="22" />
+        <div>
+          <strong>{{ tt("Yazma izni gerekli") }}</strong>
+          <p>
+            {{
+              tt(
+                "Açıklamaya yazabilmek için kanalı 'yazma izniyle' bağlaman gerekiyor. Google 'doğrulanmamış uygulama' uyarısı gösterirse: Advanced → Go to npmrungame."
+              )
+            }}
+          </p>
+        </div>
+        <button type="button" class="ytc__btn ytc__btn--primary" @click="relink">
+          {{ tt("Yazma izniyle bağla") }}
+        </button>
+      </section>
+
+      <!-- Ayarlar -->
+      <section class="ytc__card">
+        <div class="ytc__card-head">
+          <h2>{{ tt("Otomasyon") }}</h2>
+          <small v-if="cfg.lastScanAt">
+            {{ tt("Son tarama") }}: {{ new Date(cfg.lastScanAt).toLocaleString("tr-TR") }}
+          </small>
+        </div>
+
+        <div class="ytc__auto-grid">
+        <div
+          class="ytc__toggle"
+          :class="{ 'ytc__toggle--on': cfg.enabled }"
+          role="switch"
+          :aria-checked="cfg.enabled"
+          @click="saveConfig({ enabled: !cfg.enabled })"
+        >
+          <span class="ytc__toggle-ico"><v-icon icon="mdi-radar" size="22" /></span>
+          <div class="ytc__toggle-text">
+            <strong>
+              {{ tt("Otomatik tarama") }}
+              <span class="ytc__pill" :class="{ 'ytc__pill--on': cfg.enabled }">
+                {{ cfg.enabled ? tt("AÇIK") : tt("KAPALI") }}
+              </span>
+            </strong>
+            <small>{{
+              tt(
+                "Açıkken: seçili playlist'lere yeni video düştükçe sistem transkripti çekip bölümleri kendi üretir. Bu ana şalter."
+              )
+            }}</small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="cfg.enabled"
+            class="ytc__sw"
+            :class="{ 'ytc__sw--on': cfg.enabled }"
+            @click.stop="saveConfig({ enabled: !cfg.enabled })"
+          >
+            <span class="ytc__sw-dot" />
+          </button>
+        </div>
+
+        <div
+          class="ytc__toggle"
+          :class="{ 'ytc__toggle--on': cfg.autoWrite, 'ytc__toggle--dim': !cfg.enabled }"
+          role="switch"
+          :aria-checked="cfg.autoWrite"
+          @click="saveConfig({ autoWrite: !cfg.autoWrite })"
+        >
+          <span class="ytc__toggle-ico"><v-icon icon="mdi-robot-outline" size="22" /></span>
+          <div class="ytc__toggle-text">
+            <strong>
+              {{ tt("Onaysız tam otomatik yaz") }}
+              <span class="ytc__pill" :class="{ 'ytc__pill--warn': cfg.autoWrite }">
+                {{ cfg.autoWrite ? tt("AÇIK") : tt("KAPALI") }}
+              </span>
+            </strong>
+            <small v-if="cfg.autoWrite">
+              {{ tt("Dikkat: üretilen bölümler ONAY BEKLEMEDEN doğrudan açıklamaya yazılır.") }}
+            </small>
+            <small v-else>
+              {{ tt("Önerilen: bölümler üretilir, açıklamaya sen 'Yaz' deyince girer. (Ana şalter açık olmalı.)") }}
+            </small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="cfg.autoWrite"
+            class="ytc__sw"
+            :class="{ 'ytc__sw--on': cfg.autoWrite }"
+            @click.stop="saveConfig({ autoWrite: !cfg.autoWrite })"
+          >
+            <span class="ytc__sw-dot" />
+          </button>
+        </div>
+        </div>
+      </section>
+
+      <!-- Playlist seçimi -->
+      <section class="ytc__card">
+        <div class="ytc__card-head ytc__card-head--pl">
+          <div class="ytc__pl-head-title">
+            <h2>{{ tt("Playlist'ler") }}</h2>
+            <small>{{ tt("Otomasyonda olanları işaretle; videolarını görmek için tıkla.") }}</small>
+          </div>
+          <div v-if="playlists.length > PL_PAGE_OPTIONS[0]" class="ytc__perpage">
+            <span>{{ tt("Sayfa başına") }}</span>
+            <div class="ytc__seg">
+              <button
+                v-for="n in PL_PAGE_OPTIONS"
+                :key="n"
+                type="button"
+                class="ytc__seg-btn"
+                :class="{ 'ytc__seg-btn--on': plPerPage === n }"
+                @click="plRows = n / plCols"
+              >
+                {{ n }}
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div v-if="playlistsLoading" class="ytc__pl-grid">
+          <article v-for="n in 8" :key="n" class="ytc__pl-card ytc__pl-card--skel">
+            <span class="ytc__skel ytc__skel--thumb" />
+            <div class="ytc__pl-body">
+              <span class="ytc__skel ytc__skel--title" />
+              <span class="ytc__skel ytc__skel--line" />
+            </div>
+          </article>
+        </div>
+        <p v-else-if="playlistsError" class="ytc__error">{{ playlistsError }}</p>
+        <div v-else-if="!playlists.length" class="ytc__state ytc__state--sm">
+          {{ tt("Kanalında herkese açık playlist bulunamadı.") }}
+        </div>
+        <template v-else>
+          <div class="ytc__pl-grid">
+            <article
+              v-for="p in pagedPlaylists"
+              :key="p.id"
+              class="ytc__pl-card"
+              :class="{ 'ytc__pl-card--active': selectedId === p.id }"
+              @click="selectedId = p.id"
+            >
+              <div class="ytc__pl-thumb">
+                <img v-if="p.thumb" :src="p.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
+                <button
+                  type="button"
+                  class="ytc__pl-check"
+                  :class="{ 'ytc__pl-check--on': selectedSet.has(p.id) }"
+                  :title="tt('Otomasyona ekle/çıkar')"
+                  @click.stop="togglePlaylist(p)"
+                >
+                  <v-icon :icon="selectedSet.has(p.id) ? 'mdi-check-bold' : 'mdi-plus'" size="16" />
+                </button>
+                <span v-if="selectedSet.has(p.id)" class="ytc__pl-badge">{{ tt("otomasyonda") }}</span>
+                <span
+                  v-if="p.gauge && p.gauge.total && p.gauge.missing === 0"
+                  class="ytc__pl-done-mark"
+                  :title="tt('Tüm videolarda zaman damgası var')"
+                >
+                  <v-icon icon="mdi-check-circle" size="22" />
+                </span>
+              </div>
+              <div class="ytc__pl-body">
+                <strong class="ytc__pl-title">{{ p.title }}</strong>
+                <div class="ytc__pl-sub">
+                  <span>{{ p.itemCount }} {{ tt("video") }}</span>
+                  <span v-if="p.stats && p.stats.generated" class="ytc__pl-wait">
+                    {{ p.stats.generated }} {{ tt("bekliyor") }}
+                  </span>
+                </div>
+
+                <!-- Zaman damgası gauge'u (varsa) -->
+                <div v-if="p.gauge && p.gauge.total" class="ytc__pl-gauge">
+                  <div
+                    class="ytc__pl-gauge-bar"
+                    :class="{
+                      'ytc__pl-gauge-bar--full': p.gauge.missing === 0,
+                      'ytc__pl-gauge-bar--busy': bulk.running && selectedId === p.id,
+                    }"
+                  >
+                    <span :style="{ width: Math.round((p.gauge.withStamps / p.gauge.total) * 100) + '%' }" />
+                  </div>
+                  <span v-if="bulk.running && selectedId === p.id" class="ytc__pl-gauge-label ytc__pl-gauge-label--busy">
+                    <v-icon icon="mdi-autorenew" size="13" class="ytc__spin" />
+                    {{ bulk.done }}/{{ bulk.total }} {{ bulk.write ? tt("yazılıyor…") : tt("üretiliyor…") }}
+                  </span>
+                  <span v-else-if="p.gauge.missing" class="ytc__pl-gauge-label">
+                    <v-icon icon="mdi-timer-alert-outline" size="13" />
+                    {{ p.gauge.missing }}/{{ p.gauge.total }} {{ tt("damga yok") }}
+                  </span>
+                </div>
+              </div>
+            </article>
+          </div>
+
+          <div v-if="plTotalPages > 1" class="ytc__pager">
+            <button type="button" :disabled="plPage === 0" @click="plPage = Math.max(0, plPage - 1)">
+              <v-icon icon="mdi-chevron-left" size="18" />
+            </button>
+            <span>{{ plPage + 1 }} / {{ plTotalPages }}</span>
+            <button
+              type="button"
+              :disabled="plPage >= plTotalPages - 1"
+              @click="plPage = Math.min(plTotalPages - 1, plPage + 1)"
+            >
+              <v-icon icon="mdi-chevron-right" size="18" />
+            </button>
+          </div>
+        </template>
+      </section>
+
+      <!-- Videolar -->
+      <section v-if="selectedId" class="ytc__card">
+        <div class="ytc__card-head ytc__card-head--vid">
+          <div class="ytc__vid-head-title">
+            <h2>{{ tt("Videolar") }}</h2>
+            <small v-if="selectedPlaylist">{{ selectedPlaylist.title }}</small>
+          </div>
+          <div class="ytc__bulk">
+            <span v-if="bulk.running" class="ytc__bulk-prog">
+              <v-icon icon="mdi-loading" size="16" class="ytc__spin" />
+              {{ bulk.done }}/{{ bulk.total }}
+              {{ bulk.write ? tt("yazılıyor…") : tt("üretiliyor…") }}
+            </span>
+            <template v-else>
+              <button type="button" class="ytc__btn" :disabled="!videos.length" @click="runPlaylist(false)">
+                <v-icon icon="mdi-auto-fix" size="16" />
+                {{ tt("Tümünü üret") }}
+              </button>
+              <button
+                type="button"
+                class="ytc__btn ytc__btn--primary"
+                :disabled="!videos.length"
+                @click="runPlaylist(true)"
+              >
+                <v-icon icon="mdi-playlist-check" size="16" />
+                {{ tt("Tümünü üret & yaz") }}
+              </button>
+            </template>
+          </div>
+        </div>
+
+        <!-- Stat kartları = filtre -->
+        <div class="ytc__stats">
+          <button
+            v-for="s in statCards"
+            :key="s.key"
+            type="button"
+            class="ytc__stat"
+            :class="[`ytc__stat--${s.cls}`, { 'ytc__stat--on': filter === s.key }]"
+            @click="filter = s.key"
+          >
+            <v-icon :icon="s.icon" size="72" class="ytc__stat-wm" aria-hidden="true" />
+            <span class="ytc__stat-num">{{ s.n }}</span>
+            <span class="ytc__stat-label">{{ s.label }}</span>
+          </button>
+        </div>
+
+        <ul v-if="videosLoading" class="ytc__vids">
+          <li v-for="n in 6" :key="n" class="ytc__vid">
+            <div class="ytc__vid-row">
+              <span class="ytc__skel ytc__skel--vthumb" />
+              <div class="ytc__vid-meta">
+                <span class="ytc__skel ytc__skel--title" />
+                <span class="ytc__skel ytc__skel--line" />
+              </div>
+              <span class="ytc__skel ytc__skel--btn" />
+            </div>
+          </li>
+        </ul>
+        <div v-else-if="!videos.length" class="ytc__state ytc__state--sm">
+          {{ tt("Bu playlist'te video yok.") }}
+        </div>
+        <div v-else-if="!filteredVideos.length" class="ytc__state ytc__state--sm">
+          {{ tt("Bu filtrede video yok.") }}
+        </div>
+        <ul v-else class="ytc__vids">
+          <li v-for="v in pagedVideos" :key="v.id" class="ytc__vid">
+            <div class="ytc__vid-row">
+              <a
+                :href="`https://www.youtube.com/watch?v=${v.id}`"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="ytc__vid-thumb"
+              >
+                <img :src="v.thumb" :alt="v.title" loading="lazy" referrerpolicy="no-referrer" />
+              </a>
+              <div class="ytc__vid-meta">
+                <strong>{{ v.title }}</strong>
+                <div class="ytc__vid-sub">
+                  <span class="ytc__status" :class="`ytc__status--${statusOf(v.status).cls}`">
+                    <v-icon :icon="statusOf(v.status).icon" size="13" />
+                    {{ statusOf(v.status).label }}
+                  </span>
+                  <span v-if="v.chapterCount" class="ytc__chip">
+                    <v-icon icon="mdi-format-list-numbered" size="12" />
+                    {{ v.chapterCount }} {{ tt("bölüm") }}
+                  </span>
+                  <span v-if="v.error === 'altyazi_yok'" class="ytc__chip ytc__chip--warn">
+                    <v-icon icon="mdi-closed-caption-outline" size="12" />
+                    {{ tt("altyazı yok") }}
+                  </span>
+                  <span v-else-if="v.error === 'altyazi_inemedi'" class="ytc__chip ytc__chip--warn">
+                    <v-icon icon="mdi-cloud-alert" size="12" />
+                    {{ tt("altyazı inemedi") }}
+                  </span>
+                </div>
+              </div>
+              <div class="ytc__vid-actions">
+                <button
+                  v-if="v.status === 'none' || v.status === 'pending' || v.status === 'error'"
+                  type="button"
+                  class="ytc__btn ytc__btn--gen"
+                  :disabled="!!busy[v.id]"
+                  @click="genVideo(v)"
+                >
+                  <v-icon
+                    :icon="busy[v.id] === 'gen' ? 'mdi-loading' : 'mdi-auto-fix'"
+                    size="16"
+                    :class="{ ytc__spin: busy[v.id] === 'gen' }"
+                  />
+                  {{ busy[v.id] === "gen" ? tt("Üretiliyor…") : tt("Üret") }}
+                </button>
+
+                <template v-if="v.status === 'generated'">
+                  <button type="button" class="ytc__btn" @click="togglePreview(v)">
+                    <v-icon :icon="openPreview[v.id] ? 'mdi-eye-off-outline' : 'mdi-eye-outline'" size="16" />
+                    {{ openPreview[v.id] ? tt("Gizle") : tt("Önizle") }}
+                  </button>
+                  <button
+                    type="button"
+                    class="ytc__btn ytc__btn--primary"
+                    :disabled="!!busy[v.id]"
+                    @click="writeVideo(v)"
+                  >
+                    <v-icon
+                      :icon="busy[v.id] === 'write' ? 'mdi-loading' : 'mdi-pencil'"
+                      size="16"
+                      :class="{ ytc__spin: busy[v.id] === 'write' }"
+                    />
+                    {{ busy[v.id] === "write" ? tt("Yazılıyor…") : tt("Yaz") }}
+                  </button>
+                </template>
+
+                <a
+                  v-if="v.status === 'written' || v.status === 'external'"
+                  :href="`https://studio.youtube.com/video/${v.id}/edit`"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="ytc__btn"
+                >
+                  <v-icon icon="mdi-open-in-new" size="16" />
+                  {{ tt("Studio'da aç") }}
+                </a>
+
+                <button
+                  v-if="v.status === 'external'"
+                  type="button"
+                  class="ytc__btn ytc__btn--ghost"
+                  :disabled="!!busy[v.id]"
+                  :title="tt('Mevcut damgaların üzerine yeni üret')"
+                  @click="genVideo(v)"
+                >
+                  <v-icon
+                    :icon="busy[v.id] === 'gen' ? 'mdi-loading' : 'mdi-autorenew'"
+                    size="16"
+                    :class="{ ytc__spin: busy[v.id] === 'gen' }"
+                  />
+                  {{ busy[v.id] === "gen" ? tt("Üretiliyor…") : tt("Yine de üret") }}
+                </button>
+
+                <button
+                  v-if="v.status !== 'written' && v.status !== 'skipped' && v.status !== 'external'"
+                  type="button"
+                  class="ytc__btn ytc__btn--ghost"
+                  :disabled="!!busy[v.id]"
+                  :title="tt('Atla')"
+                  @click="skipVideo(v, true)"
+                >
+                  <v-icon icon="mdi-skip-next" size="16" />
+                  {{ tt("Atla") }}
+                </button>
+                <button
+                  v-if="v.status === 'skipped'"
+                  type="button"
+                  class="ytc__btn ytc__btn--ghost"
+                  :disabled="!!busy[v.id]"
+                  @click="skipVideo(v, false)"
+                >
+                  <v-icon icon="mdi-undo" size="16" />
+                  {{ tt("Geri al") }}
+                </button>
+              </div>
+            </div>
+
+            <pre v-if="openPreview[v.id] && v.chaptersText" class="ytc__preview">{{ v.chaptersText }}</pre>
+          </li>
+        </ul>
+
+        <div v-if="vidTotalPages > 1" class="ytc__pager">
+          <button type="button" :disabled="vidPage === 0" @click="vidPage = Math.max(0, vidPage - 1)">
+            <v-icon icon="mdi-chevron-left" size="18" />
+          </button>
+          <span>{{ vidPage + 1 }} / {{ vidTotalPages }}</span>
+          <button
+            type="button"
+            :disabled="vidPage >= vidTotalPages - 1"
+            @click="vidPage = Math.min(vidTotalPages - 1, vidPage + 1)"
+          >
+            <v-icon icon="mdi-chevron-right" size="18" />
+          </button>
+        </div>
+      </section>
+    </template>
+
+    <transition name="ytc-toast">
+      <div v-if="toast" class="ytc__toast">{{ toast }}</div>
+    </transition>
+
+    <!-- Şık onay kutusu -->
+    <transition name="ytc-modal">
+      <div v-if="confirmBox.open" class="ytc__modal-wrap" @click.self="closeConfirm('cancel')">
+        <div class="ytc__modal" role="dialog" aria-modal="true">
+          <div v-if="confirmBox.thumb" class="ytc__modal-cover">
+            <img :src="confirmBox.thumb" alt="" referrerpolicy="no-referrer" />
+            <span class="ytc__modal-cover-fade" aria-hidden="true" />
+            <span class="ytc__modal-cover-ico" :class="{ 'ytc__modal-cover-ico--danger': confirmBox.danger }">
+              <v-icon :icon="confirmBox.danger ? 'mdi-alert' : 'mdi-auto-fix'" size="22" />
+            </span>
+          </div>
+          <div v-else class="ytc__modal-ico" :class="{ 'ytc__modal-ico--danger': confirmBox.danger }">
+            <v-icon :icon="confirmBox.danger ? 'mdi-alert' : 'mdi-help-circle-outline'" size="26" />
+          </div>
+
+          <div class="ytc__modal-text">
+            <h3 class="ytc__modal-title">{{ confirmBox.title }}</h3>
+            <p v-if="confirmBox.body" class="ytc__modal-body">{{ confirmBox.body }}</p>
+            <p v-if="confirmBox.sub" class="ytc__modal-sub">{{ confirmBox.sub }}</p>
+          </div>
+
+          <div class="ytc__modal-actions">
+            <button type="button" class="ytc__btn ytc__btn--ghost" @click="closeConfirm('cancel')">
+              {{ tt("Vazgeç") }}
+            </button>
+            <div class="ytc__modal-actions-right">
+              <button
+                type="button"
+                class="ytc__btn"
+                :class="confirmBox.danger ? 'ytc__btn--primary' : 'ytc__btn--gen'"
+                @click="closeConfirm('ok')"
+              >
+                {{ confirmBox.okLabel }}
+              </button>
+              <button
+                v-if="confirmBox.altLabel"
+                type="button"
+                class="ytc__btn ytc__btn--primary"
+                @click="closeConfirm('alt')"
+              >
+                {{ confirmBox.altLabel }}
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </transition>
+  </div>
+</template>
+
+<style scoped>
+.ytc {
+  max-width: max(1000px * var(--wide-k, 1), var(--wide-min, 0px));
+  margin: 0 auto;
+  padding: 0.25rem 0.35rem 3rem;
+  font-family: Montserrat, ui-sans-serif, system-ui, sans-serif;
+  color: var(--panel-text, #e8eef7);
+}
+
+/* Kart yoğun sayfa: geniş görünüm + büyük ekranda kenar boşluğunu kaldır, panele yay. */
+@media (min-width: 1600px) {
+  :global(html.wide .ytc) {
+    max-width: 100%;
+  }
+}
+
+.ytc__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.25rem;
+}
+
+.ytc__head-main {
+  min-width: 0;
+}
+
+.ytc__back {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  padding: 0.4rem 0.8rem 0.4rem 0.55rem;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.03);
+  color: var(--panel-muted, #94a3b8);
+  text-decoration: none;
+  font-weight: 750;
+  font-size: 0.82rem;
+  transition: border-color 0.2s, color 0.2s, background 0.2s;
+}
+
+.ytc__back:hover {
+  border-color: rgb(var(--ink) / 0.2);
+  color: var(--panel-text, #e8eef7);
+  background: rgb(var(--ink) / 0.06);
+}
+
+@media (max-width: 560px) {
+  .ytc__head {
+    flex-direction: column-reverse;
+    align-items: stretch;
+  }
+  .ytc__back {
+    align-self: flex-end;
+  }
+}
+
+.ytc__title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0.4rem 0 0;
+  font-size: clamp(1.4rem, 3vw, 1.8rem);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.ytc__title :deep(.v-icon) {
+  color: #ff5252;
+}
+
+.ytc__lead {
+  margin: 0.45rem 0 0;
+  color: var(--panel-muted, #94a3b8);
+  max-width: 46rem;
+  line-height: 1.5;
+  font-size: 0.9rem;
+}
+
+.ytc__state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+  border-radius: 1rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
+  color: var(--panel-muted, #94a3b8);
+}
+
+.ytc__state--sm {
+  padding: 1.35rem;
+}
+
+.ytc__error {
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
+  padding: 0.85rem 1rem;
+  border-radius: 0.75rem;
+  background: rgba(239, 83, 80, 0.12);
+  border: 1px solid rgba(239, 83, 80, 0.3);
+}
+
+.ytc__relink {
+  display: flex;
+  gap: 0.85rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 1rem 1.1rem;
+  margin-bottom: 1rem;
+  border-radius: 1rem;
+  border: 1px solid rgba(255, 171, 64, 0.4);
+  background: rgba(255, 171, 64, 0.1);
+}
+
+.ytc__relink :deep(.v-icon) {
+  color: #ffab40;
+}
+
+.ytc__relink strong {
+  font-weight: 850;
+}
+
+.ytc__relink p {
+  margin: 0.15rem 0 0;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.84rem;
+  line-height: 1.45;
+  max-width: 42rem;
+}
+
+.ytc__relink button {
+  margin-left: auto;
+}
+
+.ytc__card {
+  margin-bottom: 1.1rem;
+  padding: 1.05rem 1.1rem 1.2rem;
+  border-radius: 1rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
+}
+
+.ytc__card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.9rem;
+}
+
+.ytc__card-head h2 {
+  margin: 0;
+  font-size: 1.05rem;
+  font-weight: 850;
+}
+
+.ytc__card-head small {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.76rem;
+}
+
+.ytc__pending {
+  color: #ffab40 !important;
+  font-weight: 800 !important;
+}
+
+/* toggle cards */
+.ytc__toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
+  cursor: pointer;
+  user-select: none;
+  transition: border-color 0.25s, background 0.25s, opacity 0.25s;
+}
+
+.ytc__toggle:hover {
+  border-color: rgb(var(--ink) / 0.16);
+}
+
+.ytc__toggle + .ytc__toggle {
+  margin-top: 0.6rem;
+}
+
+/* Otomasyon: geniş ekranda iki şalter yan yana (boş alan kalmasın) */
+.ytc__auto-grid {
+  display: grid;
+  gap: 0.6rem;
+}
+
+@media (min-width: 1200px) {
+  .ytc__auto-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.ytc__auto-grid .ytc__toggle + .ytc__toggle {
+  margin-top: 0;
+}
+
+.ytc__toggle--on {
+  border-color: rgba(255, 82, 82, 0.45);
+  background:
+    radial-gradient(ellipse 60% 120% at 0% 0%, rgba(255, 82, 82, 0.12), transparent 60%),
+    rgb(var(--ink) / 0.03);
+}
+
+.ytc__toggle--dim {
+  opacity: 0.55;
+}
+
+.ytc__toggle-ico {
+  flex-shrink: 0;
+  width: 2.6rem;
+  height: 2.6rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.75rem;
+  background: rgb(var(--ink) / 0.06);
+  color: var(--panel-muted, #94a3b8);
+  transition: background 0.25s, color 0.25s;
+}
+
+.ytc__toggle--on .ytc__toggle-ico {
+  background: rgba(255, 82, 82, 0.16);
+  color: #ff7a6b;
+}
+
+.ytc__toggle-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.ytc__toggle-text strong {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+  font-weight: 850;
+}
+
+.ytc__toggle-text small {
+  display: block;
+  margin-top: 0.2rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.8rem;
+  line-height: 1.45;
+}
+
+.ytc__pill {
+  font-size: 0.64rem;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(var(--ink) / 0.12);
+  color: var(--panel-muted, #94a3b8);
+}
+
+.ytc__pill--on {
+  background: rgba(105, 240, 174, 0.2);
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
+}
+
+.ytc__pill--warn {
+  background: rgba(255, 171, 64, 0.22);
+  color: #ffab40;
+}
+
+/* nice switch */
+.ytc__sw {
+  position: relative;
+  flex-shrink: 0;
+  width: 3.1rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.14);
+  cursor: pointer;
+  padding: 0;
+  transition: background 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s;
+}
+
+.ytc__sw-dot {
+  position: absolute;
+  top: 0.2rem;
+  left: 0.2rem;
+  width: 1.2rem;
+  height: 1.2rem;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.35);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.ytc__sw--on {
+  background: linear-gradient(135deg, #ff6b3d, #ff5252);
+  border-color: transparent;
+  box-shadow: 0 0 0 4px rgba(255, 82, 82, 0.14), 0 6px 16px -8px rgba(255, 82, 82, 0.9);
+}
+
+.ytc__sw--on .ytc__sw-dot {
+  transform: translateX(1.4rem);
+}
+
+/* stat / filter cards */
+.ytc__stats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.6rem;
+  margin-bottom: 1rem;
+}
+
+@media (max-width: 720px) {
+  .ytc__stats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.ytc__stat {
+  --tone: #94a3b8;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  padding: 0.8rem 0.9rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.2s, background 0.2s, transform 0.12s;
+}
+
+.ytc__stat:hover {
+  transform: translateY(-1px);
+}
+
+.ytc__stat-wm {
+  position: absolute;
+  right: -0.35rem;
+  bottom: -0.6rem;
+  color: var(--tone);
+  opacity: 0.14;
+  pointer-events: none;
+  transition: opacity 0.2s, transform 0.2s;
+}
+
+.ytc__stat:hover .ytc__stat-wm {
+  opacity: 0.2;
+  transform: scale(1.06);
+}
+
+.ytc__stat--on .ytc__stat-wm {
+  opacity: 0.26;
+}
+
+.ytc__stat-num,
+.ytc__stat-label {
+  position: relative;
+  z-index: 1;
+}
+
+.ytc__stat--todo {
+  --tone: #ffab40;
+}
+.ytc__stat--generated {
+  --tone: #ff8a80;
+}
+.ytc__stat--written {
+  --tone: #69f0ae;
+}
+.ytc__stat--all {
+  --tone: #8ab4ff;
+}
+
+.ytc__stat--on {
+  border-color: color-mix(in srgb, var(--tone) 65%, transparent);
+  background:
+    radial-gradient(ellipse 90% 120% at 50% 0%, color-mix(in srgb, var(--tone) 20%, transparent), transparent 70%),
+    rgb(var(--ink) / 0.03);
+}
+
+.ytc__stat-num {
+  font-size: 1.4rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  line-height: 1.1;
+}
+
+.ytc__stat-label {
+  font-size: 0.72rem;
+  font-weight: 750;
+  color: var(--panel-muted, #94a3b8);
+}
+
+/* playlists — card grid */
+.ytc__pl-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.7rem;
+}
+
+@media (min-width: 1400px) {
+  .ytc__pl-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* Geniş görünüm açıkken büyük ekranda daha çok sütun.
+   html.wide'a bağlı: kapalıyken sayfa 1000px'te kaldığından kartlar daralmasın. */
+@media (min-width: 1700px) {
+  :global(html.wide .ytc__pl-grid) {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 2500px) {
+  :global(html.wide .ytc__pl-grid) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .ytc__pl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 560px) {
+  .ytc__pl-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ytc__pl-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.02);
+  border-radius: 0.9rem;
+  overflow: hidden;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  padding: 0;
+  transition: border-color 0.2s, background 0.2s, transform 0.12s;
+}
+
+.ytc__pl-card:hover {
+  transform: translateY(-2px);
+  border-color: rgb(var(--ink) / 0.18);
+}
+
+.ytc__pl-card--active {
+  border-color: rgba(255, 82, 82, 0.6);
+  background: rgba(255, 82, 82, 0.07);
+}
+
+.ytc__pl-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  background: #000;
+}
+
+.ytc__pl-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ytc__pl-check {
+  position: absolute;
+  top: 0.45rem;
+  left: 0.45rem;
+  width: 1.9rem;
+  height: 1.9rem;
+  border-radius: 0.55rem;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(2px);
+  transition: background 0.2s, border-color 0.2s, transform 0.12s;
+}
+
+.ytc__pl-check:hover {
+  transform: scale(1.08);
+}
+
+.ytc__pl-check--on {
+  background: #ff5252;
+  border-color: transparent;
+  color: #fff;
+}
+
+.ytc__pl-badge {
+  position: absolute;
+  bottom: 0.45rem;
+  right: 0.45rem;
+  font-size: 0.62rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 0.18rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(255, 82, 82, 0.9);
+  color: #fff;
+}
+
+.ytc__pl-body {
+  padding: 0.6rem 0.7rem 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  min-width: 0;
+}
+
+.ytc__pl-title {
+  font-size: 0.88rem;
+  font-weight: 800;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ytc__pl-sub {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  font-size: 0.74rem;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.ytc__pl-done {
+  color: #69f0ae;
+  font-weight: 750;
+}
+
+.ytc__pl-wait {
+  color: #ffab40;
+  font-weight: 750;
+}
+
+/* playlist zaman damgası gauge'u (dikey: bar üstte, etiket altta) */
+.ytc__pl-gauge {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-top: 0.15rem;
+}
+
+.ytc__pl-gauge-bar {
+  height: 6px;
+  border-radius: 999px;
+  background: rgb(var(--ink) / 0.1);
+  overflow: hidden;
+}
+
+.ytc__pl-gauge-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  /* light modda (--ck:0%) daha koyu/az doygun; dark modda (--ck:100%) parlak */
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, #ffab40 var(--ck), #b9710a),
+    color-mix(in oklab, #ff8a80 var(--ck), #bd5447)
+  );
+  transition: width 0.45s ease;
+}
+
+.ytc__pl-gauge-bar--full > span {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, #69f0ae var(--ck), #0a8f55),
+    color-mix(in oklab, #00c853 var(--ck), #0a8f4d)
+  );
+}
+
+/* toplu işlem sürerken: bar boyunca akan shimmer */
+.ytc__pl-gauge-bar--busy {
+  position: relative;
+  background: rgb(var(--ink) / 0.12);
+}
+.ytc__pl-gauge-bar--busy > span {
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, #ffab40 var(--ck), #b9710a),
+    color-mix(in oklab, #ff8a80 var(--ck), #bd5447)
+  );
+  opacity: 0.55;
+}
+.ytc__pl-gauge-bar--busy::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: ytc-gauge-sweep 1.1s ease-in-out infinite;
+}
+@keyframes ytc-gauge-sweep {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+.ytc__pl-gauge-label--busy {
+  color: #ffd180;
+}
+
+.ytc__pl-gauge-label {
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.68rem;
+  font-weight: 800;
+  color: #ffab40;
+  white-space: nowrap;
+}
+
+/* tüm videolar damgalı → kapakta sağ üst yeşil check */
+.ytc__pl-done-mark {
+  position: absolute;
+  top: 0.45rem;
+  right: 0.45rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #69f0ae;
+  backdrop-filter: blur(2px);
+}
+
+.ytc__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  margin-top: 0.9rem;
+  font-size: 0.82rem;
+  color: var(--panel-muted, #94a3b8);
+  font-weight: 700;
+}
+
+.ytc__pager button {
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgb(var(--ink) / 0.12);
+  background: rgb(var(--ink) / 0.03);
+  color: inherit;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: border-color 0.2s, background 0.2s;
+}
+
+.ytc__pager button:hover:not(:disabled) {
+  border-color: rgb(var(--ink) / 0.25);
+  background: rgb(var(--ink) / 0.07);
+}
+
+.ytc__pager button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+/* playlist başlık + sayfa başına seçici */
+.ytc__card-head--pl {
+  align-items: center;
+}
+
+.ytc__pl-head-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.ytc__pl-head-title small {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.76rem;
+}
+
+.ytc__perpage {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.76rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+
+.ytc__seg {
+  display: inline-flex;
+  padding: 0.18rem;
+  gap: 0.15rem;
+  border-radius: 0.65rem;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.04);
+}
+
+.ytc__seg-btn {
+  min-width: 2rem;
+  padding: 0.22rem 0.5rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  color: var(--panel-muted, #94a3b8);
+  font-weight: 800;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 0.18s, color 0.18s, box-shadow 0.18s;
+}
+
+.ytc__seg-btn:hover {
+  color: var(--panel-text, #e8eef7);
+}
+
+.ytc__seg-btn--on {
+  background: linear-gradient(135deg, #ff5252, #e53935);
+  color: #fff;
+  box-shadow: 0 2px 8px rgba(255, 82, 82, 0.3);
+}
+
+/* videos header + bulk */
+.ytc__card-head--vid {
+  align-items: center;
+}
+
+.ytc__vid-head-title {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.ytc__vid-head-title small {
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.76rem;
+  font-weight: 650;
+}
+
+.ytc__bulk {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.ytc__bulk-prog {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 750;
+  color: #ffab40;
+}
+
+/* videos */
+.ytc__vids {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 0.6rem;
+}
+
+.ytc__vid {
+  padding: 0.6rem;
+  border-radius: 0.85rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.02);
+}
+
+.ytc__vid-row {
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+}
+
+.ytc__vid-thumb {
+  width: 6.5rem;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+  overflow: hidden;
+  background: #000;
+}
+
+.ytc__vid-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.ytc__vid-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.ytc__vid-meta strong {
+  display: block;
+  font-size: 0.88rem;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.ytc__vid-sub {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  margin-top: 0.35rem;
+}
+
+.ytc__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 800;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(var(--ink) / 0.1);
+  color: var(--panel-muted, #94a3b8);
+}
+
+.ytc__status--generated {
+  background: rgba(255, 171, 64, 0.2);
+  color: #ffab40;
+}
+
+.ytc__status--written {
+  background: rgba(105, 240, 174, 0.18);
+  color: color-mix(in oklab, #69f0ae var(--ck), #067349);
+}
+
+.ytc__status--error {
+  background: rgba(239, 83, 80, 0.18);
+  color: color-mix(in oklab, #ef9a9a var(--ck), #984044);
+}
+
+.ytc__status--external {
+  background: rgba(138, 180, 255, 0.18);
+  color: color-mix(in oklab, #8ab4ff var(--ck), #2a4d8f);
+}
+
+.ytc__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  padding: 0.12rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(var(--ink) / 0.08);
+  color: var(--panel-muted, #94a3b8);
+}
+
+.ytc__chip--warn {
+  background: rgba(255, 171, 64, 0.16);
+  color: #ffab40;
+}
+
+.ytc__vid-actions {
+  display: flex;
+  gap: 0.4rem;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+  .ytc__vid-row {
+    flex-wrap: wrap;
+  }
+  .ytc__vid-actions {
+    width: 100%;
+    justify-content: flex-start;
+  }
+}
+
+.ytc__btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  min-height: 2.1rem;
+  padding: 0.35rem 0.8rem;
+  border-radius: 0.6rem;
+  border: 1px solid rgb(var(--ink) / 0.14);
+  background: rgb(var(--ink) / 0.05);
+  color: inherit;
+  font-weight: 750;
+  font-size: 0.82rem;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.ytc__btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ytc__btn--primary {
+  background: linear-gradient(135deg, #ff5252, #e53935);
+  border-color: transparent;
+  color: #fff;
+}
+
+.ytc__btn--ghost {
+  background: transparent;
+  color: var(--panel-muted, #94a3b8);
+}
+
+/* "Üret" — üretim aksiyonu (sihir/amber) */
+.ytc__btn--gen {
+  background: color-mix(in srgb, #ffab40 16%, transparent);
+  border-color: color-mix(in srgb, #ffab40 45%, transparent);
+  color: color-mix(in oklab, #ffab40 var(--ck), #9a5a00);
+}
+
+.ytc__btn--gen:hover:not(:disabled) {
+  background: color-mix(in srgb, #ffab40 26%, transparent);
+  border-color: color-mix(in srgb, #ffab40 65%, transparent);
+}
+
+.ytc__btn--gen :deep(.v-icon) {
+  color: #ffab40;
+}
+
+.ytc__spin {
+  animation: ytc-spin 0.9s linear infinite;
+}
+
+/* iskelet (skeleton) yükleme */
+.ytc__skel {
+  display: block;
+  border-radius: 6px;
+  background: linear-gradient(
+    90deg,
+    rgb(var(--ink) / 0.06),
+    rgb(var(--ink) / 0.13),
+    rgb(var(--ink) / 0.06)
+  );
+  background-size: 200% 100%;
+  animation: ytc-sh 1.2s linear infinite;
+}
+
+.ytc__skel--head {
+  width: 11rem;
+  height: 1.1rem;
+  margin-bottom: 0.9rem;
+}
+
+.ytc__skel--sq {
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 0.75rem;
+  flex-shrink: 0;
+}
+
+.ytc__skel--bar {
+  flex: 1;
+  height: 1.6rem;
+}
+
+.ytc__skel-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+}
+
+.ytc__skel-toggle + .ytc__skel-toggle {
+  margin-top: 0.6rem;
+}
+
+.ytc__skel--thumb {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border-radius: 0;
+}
+
+.ytc__skel--title {
+  width: 80%;
+  height: 0.85rem;
+}
+
+.ytc__skel--line {
+  width: 45%;
+  height: 0.7rem;
+}
+
+.ytc__skel--vthumb {
+  width: 6.5rem;
+  flex-shrink: 0;
+  aspect-ratio: 16 / 9;
+  border-radius: 0.5rem;
+}
+
+.ytc__skel--btn {
+  width: 5rem;
+  height: 2.1rem;
+  border-radius: 0.6rem;
+  flex-shrink: 0;
+}
+
+.ytc__pl-card--skel {
+  cursor: default;
+  pointer-events: none;
+}
+
+.ytc__pl-card--skel .ytc__pl-body {
+  gap: 0.5rem;
+}
+
+@keyframes ytc-sh {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@keyframes ytc-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.ytc__preview {
+  margin: 0.6rem 0 0;
+  padding: 0.75rem 0.85rem;
+  border-radius: 0.6rem;
+  background: rgb(var(--ink) / 0.05);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  font-family: ui-monospace, "SF Mono", Menlo, monospace;
+  font-size: 0.78rem;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--panel-text, #e8eef7);
+  max-height: 22rem;
+  overflow: auto;
+}
+
+.ytc__toast {
+  position: fixed;
+  left: 50%;
+  bottom: 1.5rem;
+  transform: translateX(-50%);
+  z-index: 60;
+  padding: 0.7rem 1.1rem;
+  border-radius: 0.8rem;
+  background: #1f2937;
+  color: #fff;
+  font-weight: 700;
+  font-size: 0.86rem;
+  box-shadow: 0 10px 30px -10px rgba(0, 0, 0, 0.6);
+  max-width: 90vw;
+}
+
+.ytc-toast-enter-active,
+.ytc-toast-leave-active {
+  transition: opacity 0.25s, transform 0.25s;
+}
+
+.ytc-toast-enter-from,
+.ytc-toast-leave-to {
+  opacity: 0;
+  transform: translate(-50%, 0.5rem);
+}
+
+/* onay kutusu (modal) */
+.ytc__modal-wrap {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1.25rem;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(3px);
+}
+
+.ytc__modal {
+  width: min(27rem, 100%);
+  border-radius: 1.1rem;
+  background: var(--panel-bg, #121821);
+  border: 1px solid rgb(var(--ink) / 0.1);
+  box-shadow: 0 24px 60px -18px rgba(0, 0, 0, 0.7);
+  overflow: hidden;
+}
+
+/* üstte playlist kapağı */
+.ytc__modal-cover {
+  position: relative;
+  aspect-ratio: 16 / 7;
+  background: #000;
+}
+
+.ytc__modal-cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.ytc__modal-cover-fade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, transparent 35%, rgba(18, 24, 33, 0.95));
+}
+
+.ytc__modal-cover-ico {
+  position: absolute;
+  left: 50%;
+  bottom: -1.5rem;
+  transform: translateX(-50%);
+  width: 3rem;
+  height: 3rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: #ffab40;
+  color: #1a1206;
+  border: 3px solid var(--panel-bg, #121821);
+  box-shadow: 0 6px 16px -4px rgba(255, 171, 64, 0.5);
+}
+
+.ytc__modal-cover-ico--danger {
+  background: #ff5252;
+  color: #fff;
+  box-shadow: 0 6px 16px -4px rgba(255, 82, 82, 0.5);
+}
+
+.ytc__modal-ico {
+  width: 3.2rem;
+  height: 3.2rem;
+  margin: 1.5rem auto 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgba(255, 171, 64, 0.16);
+  color: #ffab40;
+}
+
+.ytc__modal-ico--danger {
+  background: rgba(255, 82, 82, 0.16);
+  color: #ff6b6b;
+}
+
+.ytc__modal-text {
+  padding: 1.6rem 1.4rem 0;
+  text-align: center;
+}
+
+.ytc__modal-title {
+  margin: 0 0 0.35rem;
+  font-size: 1.1rem;
+  font-weight: 850;
+}
+
+.ytc__modal-body {
+  margin: 0;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.88rem;
+  line-height: 1.5;
+}
+
+.ytc__modal-sub {
+  margin: 0.6rem 0 0;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: var(--panel-text, #e8eef7);
+  background: rgb(var(--ink) / 0.05);
+  border-radius: 0.6rem;
+  padding: 0.5rem 0.7rem;
+  word-break: break-word;
+}
+
+.ytc__modal-actions {
+  margin: 1.25rem 0 0;
+  padding: 0 1.4rem 1.3rem;
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.ytc__modal-actions-right {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.ytc__modal-actions .ytc__btn {
+  justify-content: center;
+}
+
+.ytc-modal-enter-active,
+.ytc-modal-leave-active {
+  transition: opacity 0.2s;
+}
+
+.ytc-modal-enter-active .ytc__modal,
+.ytc-modal-leave-active .ytc__modal {
+  transition: transform 0.2s, opacity 0.2s;
+}
+
+.ytc-modal-enter-from,
+.ytc-modal-leave-to {
+  opacity: 0;
+}
+
+.ytc-modal-enter-from .ytc__modal,
+.ytc-modal-leave-to .ytc__modal {
+  transform: translateY(0.8rem) scale(0.97);
+  opacity: 0;
+}
+</style>

@@ -1,0 +1,542 @@
+/**
+ * YouTube bölüm otomasyonu motoru — ayar, iş (job), jeton, playlist keşfi ve pipeline.
+ *
+ * Akış: keşfet (playlist videoları) → transkript çek → Gemini bölümleri üret → (onay-önce) kaydet →
+ * sahip "Yaz" deyince açıklamaya işle. autoWrite açıksa üretim sonrası otomatik yazar.
+ * Jetonlar kullanıcının gizli alanlarında (user_secrets: youtubeRefreshToken…). Yazma force-ssl ister.
+ */
+import { cacheDel } from "../../infra/cache";
+import { docCommit, docGet, docList, docQueryEq } from "../../infra/docStore";
+import {
+  getYoutubeOAuthConfig,
+  refreshYoutubeAccessToken,
+} from "../../integrations/youtube/youtubeOAuth";
+import { commitUser, getUser } from "../users/privateFields";
+import { AsrQuotaError, asrEnabled, asrTranscript } from "./asr";
+import { buildChapters, formatChapters, type Chapter, type TranscriptSegment } from "./chapters";
+import { writeChapters } from "./description";
+import { fetchTranscript } from "./transcript";
+
+export type ChapterPlaylist = { id: string; title: string };
+export type ChapterConfig = {
+  enabled: boolean;
+  autoWrite: boolean;
+  playlists: ChapterPlaylist[];
+  lastScanAt?: string | null;
+};
+export type ChapterJobStatus = "pending" | "queued" | "generated" | "written" | "skipped" | "error";
+export type ChapterJob = {
+  uid: string;
+  videoId: string;
+  title: string;
+  thumb?: string | null;
+  playlistId?: string | null;
+  status: ChapterJobStatus;
+  chapters?: Chapter[];
+  chaptersText?: string;
+  chapterCount?: number;
+  error?: string;
+  publishedAt?: string | null;
+  generatedAt?: string | null;
+  writtenAt?: string | null;
+};
+
+const cfgPath = (uid: string) => `yt_chapter_config/${uid}`;
+const jobPath = (videoId: string) => `yt_chapter_jobs/${videoId}`;
+
+const relinkError = () =>
+  createError({
+    statusCode: 409,
+    statusMessage: "youtube_relink",
+    data: {
+      code: "youtube_relink",
+      message: "YouTube kanalını 'yazma izniyle' yeniden bağlaman gerekiyor.",
+    },
+  });
+
+/* ----------------------------- Ayar (config) ----------------------------- */
+
+export async function getChapterConfig(uid: string): Promise<ChapterConfig> {
+  const d = await docGet(cfgPath(uid));
+  return {
+    enabled: !!d?.enabled,
+    autoWrite: !!d?.autoWrite,
+    playlists: Array.isArray(d?.playlists)
+      ? d!.playlists
+          .map((p: any) => ({ id: String(p?.id || "").trim(), title: String(p?.title || "").trim() }))
+          .filter((p: ChapterPlaylist) => p.id)
+      : [],
+    lastScanAt: d?.lastScanAt || null,
+  };
+}
+
+export async function setChapterConfig(
+  uid: string,
+  patch: Partial<ChapterConfig>
+): Promise<ChapterConfig> {
+  const cur = await getChapterConfig(uid);
+  const next: ChapterConfig = {
+    enabled: patch.enabled ?? cur.enabled,
+    autoWrite: patch.autoWrite ?? cur.autoWrite,
+    playlists: patch.playlists ?? cur.playlists,
+    lastScanAt: patch.lastScanAt ?? cur.lastScanAt ?? null,
+  };
+  await docCommit([{ type: "set", path: cfgPath(uid), data: { ...next, uid, updatedAt: new Date() } }]);
+  return next;
+}
+
+/* ------------------------------- İşler (jobs) ---------------------------- */
+
+export async function getJob(videoId: string): Promise<ChapterJob | null> {
+  const d = await docGet(jobPath(videoId));
+  return d ? (d as ChapterJob) : null;
+}
+
+export async function listJobs(uid: string): Promise<ChapterJob[]> {
+  const rows = await docQueryEq("yt_chapter_jobs", "uid", uid);
+  return rows
+    .map((r) => r.data as ChapterJob)
+    .sort((a, b) => String(b.publishedAt || "").localeCompare(String(a.publishedAt || "")));
+}
+
+async function saveJob(job: ChapterJob): Promise<ChapterJob> {
+  await docCommit([{ type: "set", path: jobPath(job.videoId), data: { ...job, updatedAt: new Date() } }]);
+  return job;
+}
+
+/* ------------------------------- Jeton ----------------------------------- */
+
+/** Kullanıcının güncel access token'ı; süresi geçmişse refresh token ile yeniler ve kaydeder. */
+export async function getOwnerAccessToken(uid: string): Promise<string> {
+  const user = await getUser(uid);
+  const refreshToken = String(user?.youtubeRefreshToken || "").trim();
+  const access = String(user?.youtubeAccessToken || "").trim();
+  const exp = Number(user?.youtubeTokenExpiresAt || 0);
+  if (access && exp && exp - Date.now() > 60_000) return access;
+  if (!refreshToken) throw relinkError();
+
+  const { clientId, clientSecret } = getYoutubeOAuthConfig();
+  let tok: { access_token: string; expires_in: number };
+  try {
+    tok = await refreshYoutubeAccessToken({ refreshToken, clientId, clientSecret });
+  } catch {
+    throw relinkError();
+  }
+  const newExp = Date.now() + (tok.expires_in || 3600) * 1000;
+  await commitUser(uid, { youtubeAccessToken: tok.access_token, youtubeTokenExpiresAt: newExp });
+  return tok.access_token;
+}
+
+/* --------------------------- Playlist keşfi ------------------------------ */
+
+type DiscoveredVideo = { id: string; title: string; publishedAt: string | null; thumb: string };
+
+/** Bir playlist'in videolarını (API anahtarı ile, kota: sayfa başı 1) listeler. */
+export async function fetchPlaylistVideos(
+  apiKey: string,
+  playlistId: string,
+  max = 50
+): Promise<DiscoveredVideo[]> {
+  const out: DiscoveredVideo[] = [];
+  let pageToken: string | undefined;
+  do {
+    const r = await $fetch<{
+      nextPageToken?: string;
+      items?: Array<{
+        contentDetails?: { videoId?: string };
+        snippet?: {
+          title?: string;
+          publishedAt?: string;
+          resourceId?: { videoId?: string };
+          thumbnails?: { medium?: { url?: string }; default?: { url?: string } };
+        };
+      }>;
+    }>("https://www.googleapis.com/youtube/v3/playlistItems", {
+      query: { part: "snippet,contentDetails", playlistId, maxResults: 50, pageToken, key: apiKey },
+      timeout: 12_000,
+    });
+    for (const it of r.items || []) {
+      const id = String(it.contentDetails?.videoId || it.snippet?.resourceId?.videoId || "").trim();
+      if (!/^[\w-]{11}$/.test(id)) continue;
+      out.push({
+        id,
+        title: String(it.snippet?.title || "").trim(),
+        publishedAt: it.snippet?.publishedAt || null,
+        thumb:
+          it.snippet?.thumbnails?.medium?.url ||
+          it.snippet?.thumbnails?.default?.url ||
+          `https://i.ytimg.com/vi/${id}/mqdefault.jpg`,
+      });
+    }
+    pageToken = r.nextPageToken;
+  } while (pageToken && out.length < max);
+  return out;
+}
+
+/**
+ * Bir açıklama metninde bölüm (chapter) amaçlı zaman damgası listesi var mı?
+ * Gevşek kural: her satırdaki damgaları sırayla topla; en uzun **kesintisiz artan** dizi ≥3 ise
+ * o bir bölüm listesidir (serpiştirilmiş tek tük damgaları elemek için). Bulunan damga sayısını döndürür.
+ * Not: YouTube'un bölüm çubuğunu GÖSTERMESİ için ilk damga 0:00 olmalı; burada onu şart koşmuyoruz
+ * çünkü 0:00'sız da olsa kullanıcı açıklamaya damga eklemişse "var" sayıyoruz.
+ */
+export function countDescriptionChapters(desc: string): number {
+  if (!desc) return 0;
+  const stamps: number[] = [];
+  for (const line of desc.split(/\r?\n/)) {
+    // satırda m:ss veya h:mm:ss biçiminde bir zaman damgası ara
+    const m = line.match(/(?:^|\s)(\d{1,2}):(\d{1,2})(?::(\d{1,2}))?(?=\s|$)/);
+    if (!m) continue;
+    const a = Number(m[1]);
+    const b = Number(m[2]);
+    const c = m[3] != null ? Number(m[3]) : null;
+    const secs = c != null ? a * 3600 + b * 60 + c : a * 60 + b;
+    stamps.push(secs);
+  }
+  if (stamps.length < 3) return 0;
+  // en uzun kesintisiz artan diziyi bul
+  let best = 1;
+  let run = 1;
+  for (let i = 1; i < stamps.length; i++) {
+    if (stamps[i]! > stamps[i - 1]!) {
+      run++;
+      if (run > best) best = run;
+    } else {
+      run = 1;
+    }
+  }
+  return best >= 3 ? best : 0;
+}
+
+/** Verilen video id'leri için açıklamaları çeker (videos.list: 50 id = 1 kota). id → açıklama. */
+export async function fetchVideoDescriptions(
+  apiKey: string,
+  ids: string[]
+): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const uniq = Array.from(new Set(ids.filter((x) => /^[\w-]{11}$/.test(x))));
+  for (let i = 0; i < uniq.length; i += 50) {
+    const batch = uniq.slice(i, i + 50);
+    const r = await $fetch<{
+      items?: Array<{ id?: string; snippet?: { description?: string } }>;
+    }>("https://www.googleapis.com/youtube/v3/videos", {
+      query: { part: "snippet", id: batch.join(","), maxResults: 50, key: apiKey },
+      timeout: 12_000,
+    });
+    for (const it of r.items || []) {
+      const id = String(it.id || "").trim();
+      if (id) out.set(id, String(it.snippet?.description || ""));
+    }
+  }
+  return out;
+}
+
+export type PlaylistStampGauge = { total: number; withStamps: number; missing: number };
+
+/**
+ * Bir playlist'te kaç videoda zaman damgası var/yok? (gauge için)
+ * "var" = bizim yazdığımız (written) VEYA açıklamada mevcut (countDescriptionChapters≥3).
+ * jobMap verilirse iş listesi tekrar çekilmez (toplu çağrıda kota tasarrufu).
+ */
+export async function playlistStampGauge(
+  apiKey: string,
+  playlistId: string,
+  jobMap: Map<string, ChapterJob>
+): Promise<PlaylistStampGauge> {
+  const vids = await fetchPlaylistVideos(apiKey, playlistId, 50);
+  let withStamps = 0;
+  const checkIds: string[] = [];
+  for (const v of vids) {
+    const job = jobMap.get(v.id);
+    if (job?.status === "written") withStamps++;
+    else checkIds.push(v.id);
+  }
+  if (checkIds.length) {
+    try {
+      const descs = await fetchVideoDescriptions(apiKey, checkIds);
+      for (const id of checkIds) {
+        if (countDescriptionChapters(descs.get(id) || "") >= 3) withStamps++;
+      }
+    } catch {
+      /* açıklama çekilemezse sadece written sayılır */
+    }
+  }
+  const total = vids.length;
+  return { total, withStamps, missing: Math.max(0, total - withStamps) };
+}
+
+/** Kanalın herkese açık playlist'leri (seçim ekranı için). */
+export async function fetchChannelPlaylists(
+  apiKey: string,
+  channelId: string,
+  max = 50
+): Promise<Array<{ id: string; title: string; itemCount: number; thumb: string }>> {
+  const out: Array<{ id: string; title: string; itemCount: number; thumb: string }> = [];
+  let pageToken: string | undefined;
+  do {
+    const r = await $fetch<{
+      nextPageToken?: string;
+      items?: Array<{
+        id?: string;
+        snippet?: { title?: string; thumbnails?: { medium?: { url?: string }; default?: { url?: string } } };
+        contentDetails?: { itemCount?: number };
+      }>;
+    }>("https://www.googleapis.com/youtube/v3/playlists", {
+      query: { part: "snippet,contentDetails", channelId, maxResults: 50, pageToken, key: apiKey },
+      timeout: 12_000,
+    });
+    for (const it of r.items || []) {
+      const id = String(it.id || "").trim();
+      if (!id) continue;
+      out.push({
+        id,
+        title: String(it.snippet?.title || "").trim(),
+        itemCount: Number(it.contentDetails?.itemCount || 0),
+        thumb: it.snippet?.thumbnails?.medium?.url || it.snippet?.thumbnails?.default?.url || "",
+      });
+    }
+    pageToken = r.nextPageToken;
+  } while (pageToken && out.length < max);
+  return out;
+}
+
+/* ------------------------------- Pipeline -------------------------------- */
+
+/** Bir video için transkript çekip bölümleri üretir, işi "generated" (ya da "error") olarak kaydeder. YAZMAZ. */
+export async function generateJob(
+  uid: string,
+  videoId: string,
+  meta: { title?: string; playlistId?: string | null; thumb?: string | null; publishedAt?: string | null } = {},
+  opts: { allowAsr?: boolean } = {}
+): Promise<ChapterJob> {
+  const token = await getOwnerAccessToken(uid);
+  const base: ChapterJob = {
+    uid,
+    videoId,
+    title: meta.title || "",
+    thumb: meta.thumb ?? null,
+    playlistId: meta.playlistId ?? null,
+    status: "pending",
+    publishedAt: meta.publishedAt ?? null,
+    generatedAt: new Date().toISOString(),
+  };
+
+  let segs: TranscriptSegment[] = [];
+  const { segments, reason } = await fetchTranscript(videoId, token, "tr");
+  segs = segments;
+  if (!segs.length) {
+    if (reason === "forbidden") throw relinkError();
+    // Altyazı yok/indirilemedi → ASR fallback'i (sesi çözümleme) devreye girebilir.
+    if (asrEnabled()) {
+      if (!opts.allowAsr) {
+        // İstek-anında ASR yapma (dakikalar sürer, isteği kilitler). Kuyruğa al; arka plan işler.
+        return saveJob({ ...base, status: "queued" });
+      }
+      try {
+        segs = await asrTranscript(videoId);
+      } catch (e) {
+        // Kota/yoğunluk → error değil; "queued" bırak, bir sonraki turda tekrar denensin.
+        if (e instanceof AsrQuotaError) return saveJob({ ...base, status: "queued", error: "kota_bekliyor" });
+        throw e;
+      }
+      if (!segs.length) return saveJob({ ...base, status: "error", error: "altyazi_yok" });
+    } else {
+      // no_track: YouTube bu videoda altyazı üretmemiş/kapalı; empty: parça indirilemedi
+      return saveJob({ ...base, status: "error", error: reason === "empty" ? "altyazi_inemedi" : "altyazi_yok" });
+    }
+  }
+
+  const durationSec = Math.floor(segs[segs.length - 1]!.s) + 10;
+  // Yoğunluk bazlı: ~6 dakikada bir dönüm noktası. 2 sa ≈ 20, 4 sa ≈ 40, 8 sa ≈ 80.
+  // En az 8; tavan 100 (uzun gameplay'de bile patlamaz ama 2 saatte 145 gibi saçmalık da olmaz).
+  const target = Math.min(100, Math.max(8, Math.round(durationSec / 360)));
+  const chapters = await buildChapters(segs, { durationSec, target, emoji: true, lang: "tr" });
+  if (chapters.length < 3) return saveJob({ ...base, status: "error", error: "bolum_uretilemedi" });
+
+  return saveJob({
+    ...base,
+    status: "generated",
+    chapters,
+    chaptersText: formatChapters(chapters),
+    chapterCount: chapters.length,
+  });
+}
+
+/** Üretilmiş bölümleri videonun açıklamasına yazar; işi "written" yapar. (Dışa dönük: sahip onaylı tetikler.) */
+export async function writeJob(uid: string, videoId: string): Promise<ChapterJob> {
+  const job = await getJob(videoId);
+  if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
+  if (!job.chapters?.length || job.chapters.length < 3) {
+    throw createError({ statusCode: 400, statusMessage: "once_uret" });
+  }
+  const token = await getOwnerAccessToken(uid);
+  const res = await writeChapters(videoId, job.chapters, token, {});
+  if (!res.ok) {
+    const reason = String(res.reason || "").toLowerCase();
+    if (reason.includes("scope") || reason.includes("permission") || reason.includes("insufficient") || reason.includes("forbidden")) {
+      throw relinkError();
+    }
+    throw createError({ statusCode: 502, statusMessage: "yazilamadi", data: { message: res.reason || "Açıklama güncellenemedi" } });
+  }
+  // Kartın "damga yok" sayacı 6 saat cache'li; yazınca hemen tazelensin
+  if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
+  return saveJob({ ...job, status: "written", writtenAt: new Date().toISOString() });
+}
+
+/** Bir videoyu "atla" (ya da atlamayı geri al). */
+export async function skipJob(
+  uid: string,
+  videoId: string,
+  skip: boolean,
+  meta: { title?: string; playlistId?: string | null; thumb?: string | null; publishedAt?: string | null } = {}
+): Promise<ChapterJob> {
+  const job = (await getJob(videoId)) || {
+    uid,
+    videoId,
+    title: meta.title || "",
+    thumb: meta.thumb ?? null,
+    playlistId: meta.playlistId ?? null,
+    status: "pending" as ChapterJobStatus,
+    publishedAt: meta.publishedAt ?? null,
+  };
+  if (job.uid !== uid) throw createError({ statusCode: 403, statusMessage: "forbidden" });
+  return saveJob({ ...job, status: skip ? "skipped" : "pending" });
+}
+
+/* --------------------------- Tarama (cron) ------------------------------- */
+
+/** Etkin playlist'leri tarar, yeni videolar için bölüm üretir; autoWrite açıksa yazar. */
+export async function scanAndProcess(
+  uid: string
+): Promise<{ scanned: number; created: number; written: number; errors: number }> {
+  const cfg = await getChapterConfig(uid);
+  if (!cfg.enabled || !cfg.playlists.length) return { scanned: 0, created: 0, written: 0, errors: 0 };
+  const { apiKey } = getYoutubeOAuthConfig();
+  if (!apiKey) return { scanned: 0, created: 0, written: 0, errors: 0 };
+
+  const existing = new Set((await listJobs(uid)).map((j) => j.videoId));
+  let scanned = 0;
+  let created = 0;
+  let written = 0;
+  let errors = 0;
+
+  for (const pl of cfg.playlists) {
+    let vids: DiscoveredVideo[] = [];
+    try {
+      vids = await fetchPlaylistVideos(apiKey, pl.id, 50);
+    } catch {
+      continue;
+    }
+    for (const v of vids) {
+      scanned++;
+      if (existing.has(v.id)) continue;
+      existing.add(v.id);
+      try {
+        const job = await generateJob(uid, v.id, {
+          title: v.title,
+          playlistId: pl.id,
+          thumb: v.thumb,
+          publishedAt: v.publishedAt,
+        });
+        if (job.status === "generated") {
+          created++;
+          if (cfg.autoWrite) {
+            try {
+              await writeJob(uid, v.id);
+              written++;
+            } catch {
+              errors++;
+            }
+          }
+        } else {
+          errors++;
+        }
+      } catch {
+        errors++;
+      }
+    }
+  }
+
+  await setChapterConfig(uid, { lastScanAt: new Date().toISOString() });
+  return { scanned, created, written, errors };
+}
+
+/** Bölüm otomasyonunu açmış (ve playlist seçmiş) tüm kullanıcılar. */
+export async function listEnabledChapterUsers(): Promise<string[]> {
+  const rows = await docList("yt_chapter_config");
+  return rows
+    .filter((r) => r.data?.enabled && Array.isArray(r.data?.playlists) && r.data.playlists.length)
+    .map((r) => String(r.data?.uid || r.id));
+}
+
+/** Cron girişi: etkin tüm kullanıcıları tarar. */
+export async function runChapterCron(): Promise<{
+  users: number;
+  created: number;
+  written: number;
+  errors: number;
+}> {
+  const uids = await listEnabledChapterUsers();
+  let created = 0;
+  let written = 0;
+  let errors = 0;
+  for (const uid of uids) {
+    try {
+      const r = await scanAndProcess(uid);
+      created += r.created;
+      written += r.written;
+      errors += r.errors;
+    } catch {
+      errors++;
+    }
+  }
+  return { users: uids.length, created, written, errors };
+}
+
+/**
+ * "queued" işleri (altyazısız → ASR bekleyen) arka planda çözümler. ASR ağır olduğu için tur başına
+ * az iş alınır (varsayılan 2). Kota'da iş "queued" kalır, sonraki turda tekrar denenir.
+ */
+export async function processAsrQueue(
+  maxPerRun = 2
+): Promise<{ processed: number; created: number; written: number; errors: number }> {
+  if (!asrEnabled()) return { processed: 0, created: 0, written: 0, errors: 0 };
+  const uids = await listEnabledChapterUsers();
+  let processed = 0;
+  let created = 0;
+  let written = 0;
+  let errors = 0;
+  for (const uid of uids) {
+    if (processed >= maxPerRun) break;
+    const cfg = await getChapterConfig(uid);
+    const queued = (await listJobs(uid)).filter((j) => j.status === "queued");
+    for (const job of queued) {
+      if (processed >= maxPerRun) break;
+      processed++;
+      try {
+        const r = await generateJob(
+          uid,
+          job.videoId,
+          { title: job.title, playlistId: job.playlistId, thumb: job.thumb, publishedAt: job.publishedAt },
+          { allowAsr: true }
+        );
+        if (r.status === "generated") {
+          created++;
+          if (cfg.autoWrite) {
+            try {
+              await writeJob(uid, job.videoId);
+              written++;
+            } catch {
+              errors++;
+            }
+          }
+        } else if (r.status !== "queued") {
+          errors++;
+        }
+      } catch {
+        errors++;
+      }
+    }
+  }
+  return { processed, created, written, errors };
+}

@@ -26,8 +26,11 @@ export default defineEventHandler((event) => {
     });
   }
 
+  // write=1: bölüm (chapter) otomasyonu için açıklamaya yazabilen force-ssl kapsamını da iste.
+  const write = String(getQuery(event).write || "") === "1";
+
   const redirectUri = youtubeOAuthRedirectUri(event);
   const state = encodeOAuthState(uid);
-  const url = buildGoogleAuthUrl({ clientId, redirectUri, state });
+  const url = buildGoogleAuthUrl({ clientId, redirectUri, state, write });
   return sendRedirect(event, url, 302);
 });

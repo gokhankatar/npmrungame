@@ -129,11 +129,14 @@ onMounted(async () => {
 
     if (!$db) throw new Error("Firestore yok");
 
-    const tokens = {
+    // ÖNEMLİ: Google tekrar bağlanmada (zaten izinli uygulama) bazen refresh_token DÖNDÜRMEZ.
+    // O durumda null yazıp mevcut refresh token'ı SİLMEMELİYİZ — yoksa access token süresi dolunca
+    // yenileyecek token kalmaz ve kullanıcı "tekrar izin ver" döngüsüne düşer.
+    const tokens: Record<string, unknown> = {
       youtubeAccessToken: data.accessToken,
-      youtubeRefreshToken: data.refreshToken,
       youtubeTokenExpiresAt: data.expiresAt,
     };
+    if (data.refreshToken) tokens.youtubeRefreshToken = data.refreshToken;
     const payload = {
       youtubeChannelId: data.channelId,
       youtubeTitle: data.title,
