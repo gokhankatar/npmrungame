@@ -31,6 +31,7 @@ export default defineEventHandler(async (event) => {
       chaptersText: job?.chaptersText || null,
       error: job?.error || null,
       writtenAt: job?.writtenAt || null,
+      progress: (job?.status === "queued" && job?.progress) || null,
     };
   });
 

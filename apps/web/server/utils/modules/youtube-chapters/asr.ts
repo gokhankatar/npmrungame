@@ -25,6 +25,21 @@ import type { TranscriptSegment } from "./chapters";
 const run = promisify(execFile);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * ASR ilerleme durumu — kuyruktaki işin "çözümleme kartı" için. Her aşamada çağrılır; motor bunu
+ * job dokümanına yazar, panel poll edip canlı gösterir.
+ * - hazirlik: süre hesaplanıyor · cozumleme: ses pencereler hâlinde çözülüyor · bolumleme: bölümler oluşuyor
+ */
+export type AsrProgress = {
+  stage: "hazirlik" | "cozumleme" | "bolumleme";
+  window: number; // tamamlanan pencere sayısı
+  windows: number; // toplam pencere
+  pct: number; // 0–100
+  startedAt: string; // ISO — kartın geçen süreyi göstermesi için
+  etaSec: number | null; // tahmini kalan saniye (bilinmiyorsa null)
+  segs: number; // o ana dek toplanan segment sayısı
+};
+
 /** Kota/yoğunluk (429/503) — iş error değil, "sonra tekrar dene" demektir. */
 export class AsrQuotaError extends Error {
   constructor(message = "asr_quota") {
@@ -154,13 +169,20 @@ async function transcribeWindow(videoId: string, startSec: number, endSec: numbe
  * Uçtan uca ASR transkripti. Videoyu indirmeden Gemini'ye pencereler hâlinde işletir.
  * Başarısızlıkta boş döner; kota'da AsrQuotaError fırlatır.
  */
-export async function asrTranscript(videoId: string): Promise<TranscriptSegment[]> {
+export async function asrTranscript(
+  videoId: string,
+  onProgress?: (p: AsrProgress) => void | Promise<void>
+): Promise<TranscriptSegment[]> {
   if (!asrEnabled()) return [];
   const t0 = Date.now();
+  const startedAt = new Date(t0).toISOString();
   console.log("[yt-asr] basliyor", videoId);
+  await onProgress?.({ stage: "hazirlik", window: 0, windows: 0, pct: 3, startedAt, etaSec: null, segs: 0 });
+
   const dur = await fetchDuration(videoId);
   const windows = dur > 0 ? Math.min(MAX_WINDOWS, Math.ceil(dur / WINDOW_SEC)) : MAX_WINDOWS;
   console.log("[yt-asr] sure", { videoId, sn: dur, pencere: windows });
+  await onProgress?.({ stage: "cozumleme", window: 0, windows, pct: 5, startedAt, etaSec: null, segs: 0 });
 
   const all: TranscriptSegment[] = [];
   for (let i = 0; i < windows; i++) {
@@ -173,6 +195,12 @@ export async function asrTranscript(videoId: string): Promise<TranscriptSegment[
       const inWin = segs.filter((s) => s.s >= start && s.s < end);
       all.push(...inWin);
       console.log("[yt-asr] pencere ok", { videoId, pencere: `${i + 1}/${windows}`, seg: inWin.length });
+      // İlerleme: pencereler %5–95 aralığına yayılır; ETA = (geçen/biten)×(kalan).
+      const done = i + 1;
+      const elapsed = (Date.now() - t0) / 1000;
+      const etaSec = done > 0 ? Math.max(0, Math.round((elapsed / done) * (windows - done))) : null;
+      const pct = Math.min(95, 5 + Math.round((done / windows) * 90));
+      await onProgress?.({ stage: "cozumleme", window: done, windows, pct, startedAt, etaSec, segs: all.length });
       // Süre bilinmiyorsa: boş pencere = video bitti say.
       if (dur <= 0 && !inWin.length) break;
     } catch (e) {
@@ -182,6 +210,7 @@ export async function asrTranscript(videoId: string): Promise<TranscriptSegment[
   }
 
   all.sort((a, b) => a.s - b.s);
+  await onProgress?.({ stage: "bolumleme", window: windows, windows, pct: 97, startedAt, etaSec: 0, segs: all.length });
   console.log("[yt-asr] tamam", { videoId, seg: all.length, sn: Math.round((Date.now() - t0) / 1000) });
   return all;
 }

@@ -12,7 +12,7 @@ import {
   refreshYoutubeAccessToken,
 } from "../../integrations/youtube/youtubeOAuth";
 import { commitUser, getUser } from "../users/privateFields";
-import { AsrQuotaError, asrEnabled, asrTranscript } from "./asr";
+import { AsrQuotaError, asrEnabled, asrTranscript, type AsrProgress } from "./asr";
 import { buildChapters, formatChapters, type Chapter, type TranscriptSegment } from "./chapters";
 import { writeChapters } from "./description";
 import { fetchTranscript } from "./transcript";
@@ -39,6 +39,7 @@ export type ChapterJob = {
   publishedAt?: string | null;
   generatedAt?: string | null;
   writtenAt?: string | null;
+  progress?: AsrProgress | null; // yalnızca status "queued" iken anlamlı — çözümleme kartı
 };
 
 const cfgPath = (uid: string) => `yt_chapter_config/${uid}`;
@@ -102,6 +103,16 @@ export async function listJobs(uid: string): Promise<ChapterJob[]> {
 async function saveJob(job: ChapterJob): Promise<ChapterJob> {
   await docCommit([{ type: "set", path: jobPath(job.videoId), data: { ...job, updatedAt: new Date() } }]);
   return job;
+}
+
+/**
+ * ASR ilerlemesini job dokümanına KISMİ yazar (yalnızca `progress` alanı; işin geri kalanına dokunmaz).
+ * Çözümleme sırasında pencere başına bir kez çağrılır. Hata yutulur — ilerleme kaydı kritik değil.
+ */
+async function saveAsrProgress(videoId: string, progress: AsrProgress): Promise<void> {
+  await docCommit([
+    { type: "set", path: jobPath(videoId), data: { progress, updatedAt: new Date() }, mask: ["progress", "updatedAt"] },
+  ]).catch(() => {});
 }
 
 /* ------------------------------- Jeton ----------------------------------- */
@@ -319,6 +330,7 @@ export async function generateJob(
     status: "pending",
     publishedAt: meta.publishedAt ?? null,
     generatedAt: new Date().toISOString(),
+    progress: null, // terminal durumlarda eski ilerleme kartını temizle (queued kaydı override eder)
   };
 
   let segs: TranscriptSegment[] = [];
@@ -332,8 +344,14 @@ export async function generateJob(
         // İstek-anında ASR yapma (dakikalar sürer, isteği kilitler). Kuyruğa al; arka plan işler.
         return saveJob({ ...base, status: "queued" });
       }
+      // Kuyruk işini "çözümleniyor" olarak işaretle (panel kartı için başlangıç ilerlemesi).
+      await saveJob({
+        ...base,
+        status: "queued",
+        progress: { stage: "hazirlik", window: 0, windows: 0, pct: 1, startedAt: new Date().toISOString(), etaSec: null, segs: 0 },
+      });
       try {
-        segs = await asrTranscript(videoId);
+        segs = await asrTranscript(videoId, (p) => saveAsrProgress(videoId, p));
       } catch (e) {
         // Kota/yoğunluk → error değil; "queued" bırak, bir sonraki turda tekrar denensin.
         if (e instanceof AsrQuotaError) return saveJob({ ...base, status: "queued", error: "kota_bekliyor" });

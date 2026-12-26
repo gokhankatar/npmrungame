@@ -33,6 +33,15 @@ type Cfg = {
 type PlStats = { written: number; generated: number; error: number; done: number };
 type PlGauge = { total: number; withStamps: number; missing: number };
 type Playlist = { id: string; title: string; itemCount: number; thumb: string; stats?: PlStats; gauge?: PlGauge | null };
+type AsrProgress = {
+  stage: "hazirlik" | "cozumleme" | "bolumleme";
+  window: number;
+  windows: number;
+  pct: number;
+  startedAt: string;
+  etaSec: number | null;
+  segs: number;
+};
 type VideoRow = {
   id: string;
   title: string;
@@ -43,6 +52,7 @@ type VideoRow = {
   chaptersText: string | null;
   error: string | null;
   writtenAt: string | null;
+  progress?: AsrProgress | null;
 };
 
 const loading = ref(true);
@@ -247,6 +257,71 @@ async function loadVideos() {
   } finally {
     videosLoading.value = false;
   }
+}
+
+/* ---- Çözümleme (ASR) ilerleme kartı: queued işleri canlı izle ---- */
+const nowMs = ref(Date.now());
+let pollTimer: ReturnType<typeof setInterval> | null = null;
+let clockTimer: ReturnType<typeof setInterval> | null = null;
+const hasQueued = computed(() => videos.value.some((v) => v.status === "queued"));
+
+/** jobs.get (yalnızca DB, YouTube kotası harcamaz) ile queued işlerin durum/ilerlemesini tazeler. */
+async function pollQueued() {
+  if (!hasQueued.value) return;
+  try {
+    const res = await authFetch<{ jobs: Array<Record<string, any>> }>("/api/youtube/chapters/jobs");
+    const byId = new Map(res.jobs.map((j) => [String(j.videoId), j]));
+    for (const v of videos.value) {
+      const j = byId.get(v.id);
+      if (!j) continue;
+      v.status = j.status || v.status;
+      v.chapterCount = j.chapterCount || 0;
+      v.chaptersText = j.chaptersText || null;
+      v.error = j.error || null;
+      v.writtenAt = j.writtenAt || null;
+      v.progress = j.status === "queued" ? (j.progress as AsrProgress) || null : null;
+    }
+  } catch {
+    // sessiz geç — bir sonraki turda tekrar dener
+  }
+}
+
+/** queued iş varsa 4 sn'de bir poll + 1 sn'de bir saat (geçen süre canlı); yoksa durdur. */
+function syncPolling() {
+  const want = hasQueued.value;
+  if (want && !pollTimer) {
+    pollTimer = setInterval(pollQueued, 4000);
+    clockTimer = setInterval(() => (nowMs.value = Date.now()), 1000);
+  } else if (!want && pollTimer) {
+    clearInterval(pollTimer);
+    pollTimer = null;
+    if (clockTimer) clearInterval(clockTimer);
+    clockTimer = null;
+  }
+}
+watch(hasQueued, syncPolling);
+
+const ASR_STAGE: Record<string, { label: string; icon: string }> = {
+  hazirlik: { label: tt("Hazırlanıyor"), icon: "mdi-cog-outline" },
+  cozumleme: { label: tt("Ses çözümleniyor"), icon: "mdi-waveform" },
+  bolumleme: { label: tt("Bölümler oluşturuluyor"), icon: "mdi-format-list-bulleted" },
+};
+/** İlerleme aşamasının etiket+ikonu; bilinmezse "hazırlanıyor"a düşer (her zaman tanımlı döner). */
+function asrStage(p?: AsrProgress | null): { label: string; icon: string } {
+  return ASR_STAGE[p?.stage || "hazirlik"] || { label: tt("Hazırlanıyor"), icon: "mdi-cog-outline" };
+}
+/** Saniyeyi "2 dk 5 sn" / "45 sn" gibi gösterir. */
+function fmtDur(sec: number): string {
+  const s = Math.max(0, Math.round(sec));
+  if (s < 60) return `${s} ${tt("sn")}`;
+  const m = Math.floor(s / 60);
+  const r = s % 60;
+  return r ? `${m} ${tt("dk")} ${r} ${tt("sn")}` : `${m} ${tt("dk")}`;
+}
+/** İşin başından beri geçen süre (canlı). */
+function elapsedOf(p: AsrProgress): number {
+  const t0 = Date.parse(p.startedAt || "");
+  return Number.isFinite(t0) ? (nowMs.value - t0) / 1000 : 0;
 }
 
 async function saveConfig(patch: Partial<Cfg>) {
@@ -507,7 +582,11 @@ onMounted(async () => {
     loading.value = false;
   }
 });
-onBeforeUnmount(() => window.removeEventListener("resize", onWinResize));
+onBeforeUnmount(() => {
+  window.removeEventListener("resize", onWinResize);
+  if (pollTimer) clearInterval(pollTimer);
+  if (clockTimer) clearInterval(clockTimer);
+});
 </script>
 
 <template>
@@ -962,6 +1041,53 @@ onBeforeUnmount(() => window.removeEventListener("resize", onWinResize));
                   <v-icon icon="mdi-undo" size="16" />
                   {{ tt("Geri al") }}
                 </button>
+              </div>
+            </div>
+
+            <!-- Çözümleme kartı: video altyazısız → ses Gemini ile çözülürken canlı ilerleme -->
+            <div v-if="v.status === 'queued'" class="ytc__asr">
+              <div class="ytc__asr-glow" aria-hidden="true" />
+              <div class="ytc__asr-head">
+                <span class="ytc__asr-spin" aria-hidden="true">
+                  <v-icon :icon="asrStage(v.progress).icon" size="18" />
+                </span>
+                <div class="ytc__asr-head-txt">
+                  <strong>{{ asrStage(v.progress).label }}</strong>
+                  <span class="ytc__asr-sub">
+                    {{ tt("Bu videoda hazır altyazı yok; konuşma sesten çözümleniyor.") }}
+                  </span>
+                </div>
+                <span v-if="v.progress" class="ytc__asr-pct">{{ Math.round(v.progress.pct) }}%</span>
+              </div>
+
+              <div class="ytc__asr-bar" :class="{ 'ytc__asr-bar--idle': !v.progress }">
+                <span
+                  class="ytc__asr-fill"
+                  :style="v.progress ? { width: Math.max(4, v.progress.pct) + '%' } : undefined"
+                />
+              </div>
+
+              <div class="ytc__asr-meta">
+                <span v-if="v.progress && v.progress.windows" class="ytc__asr-step">
+                  <v-icon icon="mdi-filmstrip" size="12" />
+                  {{ tt("Aşama") }} {{ v.progress.window }}/{{ v.progress.windows }}
+                </span>
+                <span v-if="v.progress && v.progress.segs" class="ytc__asr-step">
+                  <v-icon icon="mdi-text" size="12" />
+                  {{ v.progress.segs }} {{ tt("satır") }}
+                </span>
+                <span v-if="v.progress" class="ytc__asr-step">
+                  <v-icon icon="mdi-timer-outline" size="12" />
+                  {{ fmtDur(elapsedOf(v.progress)) }}
+                </span>
+                <span
+                  v-if="v.progress && v.progress.etaSec != null && v.progress.etaSec > 0"
+                  class="ytc__asr-step ytc__asr-step--eta"
+                >
+                  <v-icon icon="mdi-timer-sand" size="12" />
+                  {{ tt("tahmini kalan") }} ~{{ fmtDur(v.progress.etaSec) }}
+                </span>
+                <span v-else-if="!v.progress" class="ytc__asr-step">{{ tt("Sıraya alındı…") }}</span>
               </div>
             </div>
 
@@ -2007,6 +2133,130 @@ onBeforeUnmount(() => window.removeEventListener("resize", onWinResize));
 
 .ytc__spin {
   animation: ytc-spin 0.9s linear infinite;
+}
+
+/* ---- Çözümleme (ASR) kartı ---- */
+.ytc__asr {
+  position: relative;
+  overflow: hidden;
+  margin-top: 0.7rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 171, 64, 0.28);
+  background: linear-gradient(
+    180deg,
+    rgba(255, 171, 64, 0.1),
+    rgb(var(--ink) / 0.03)
+  );
+}
+.ytc__asr-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(60% 120% at 0% 0%, rgba(255, 171, 64, 0.16), transparent 70%);
+  animation: ytc-asr-breathe 3.2s ease-in-out infinite;
+}
+.ytc__asr-head {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.ytc__asr-spin {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  flex-shrink: 0;
+  border-radius: 50%;
+  color: #ffab40;
+  background: rgba(255, 171, 64, 0.16);
+  box-shadow: 0 0 0 0 rgba(255, 171, 64, 0.45);
+  animation: ytc-asr-pulse 1.8s ease-out infinite;
+}
+.ytc__asr-spin :deep(.v-icon) {
+  animation: ytc-spin 2.4s linear infinite;
+}
+.ytc__asr-head-txt {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+.ytc__asr-head-txt strong {
+  font-size: 0.86rem;
+  font-weight: 800;
+  color: color-mix(in oklab, #ffab40 var(--ck), #9a5a00);
+}
+.ytc__asr-sub {
+  font-size: 0.72rem;
+  color: var(--panel-muted, #94a3b8);
+}
+.ytc__asr-pct {
+  margin-left: auto;
+  font-size: 1.05rem;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, #ffab40 var(--ck), #9a5a00);
+}
+.ytc__asr-bar {
+  position: relative;
+  height: 7px;
+  margin: 0.7rem 0 0.55rem;
+  border-radius: 999px;
+  background: rgb(var(--ink) / 0.1);
+  overflow: hidden;
+}
+.ytc__asr-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffab40, #ffd27a);
+  box-shadow: 0 0 10px rgba(255, 171, 64, 0.5);
+  transition: width 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+/* ilerleme henüz yokken (sıraya yeni alındı): belirsiz kayan çubuk */
+.ytc__asr-bar--idle .ytc__asr-fill {
+  width: 35%;
+  animation: ytc-asr-indet 1.3s ease-in-out infinite;
+}
+.ytc__asr-meta {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.7rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+}
+.ytc__asr-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.ytc__asr-step--eta {
+  color: color-mix(in oklab, #ffab40 var(--ck), #9a5a00);
+}
+@keyframes ytc-asr-breathe {
+  0%, 100% { opacity: 0.55; }
+  50% { opacity: 1; }
+}
+@keyframes ytc-asr-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(255, 171, 64, 0.45); }
+  70% { box-shadow: 0 0 0 9px rgba(255, 171, 64, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(255, 171, 64, 0); }
+}
+@keyframes ytc-asr-indet {
+  0% { transform: translateX(-120%); }
+  100% { transform: translateX(340%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ytc__asr-glow,
+  .ytc__asr-spin,
+  .ytc__asr-spin :deep(.v-icon),
+  .ytc__asr-bar--idle .ytc__asr-fill {
+    animation: none;
+  }
 }
 
 /* iskelet (skeleton) yükleme */
