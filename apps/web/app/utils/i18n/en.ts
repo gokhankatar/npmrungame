@@ -1,5 +1,9 @@
 /** tt() sözlüğü: Türkçe metin → İngilizcesi. Yalnızca İngilizce seçilince iner. */
 export const EN: Record<string, string> = {
+  "Steam oyun detayların gizli olabilir": "Your Steam game details may be private",
+  "Kütüphaneni, başarımlarını ve oyun sürelerini burada gösterebilmemiz için Steam'de 'Oyun detayları'nı Herkese Açık yap.":
+    "Set 'Game details' to Public on Steam so we can show your library, achievements and playtime here.",
+  "Nasıl yapılır?": "How?",
   "Otomasyon": "Automation",
   "Kapalı": "Off",
   "Otomatik": "Automatic",

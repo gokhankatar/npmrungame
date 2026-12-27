@@ -1052,6 +1052,10 @@ let liveTimer: ReturnType<typeof setInterval> | undefined;
 onMounted(() => {
   liveTimer = setInterval(loadLive, 60_000);
   document.addEventListener("visibilitychange", loadLive);
+  try {
+    steamHintDismissed.value =
+      localStorage.getItem(STEAM_HINT_KEY) === "1";
+  } catch {}
 });
 onBeforeUnmount(() => {
   clearInterval(liveTimer);
@@ -1080,6 +1084,28 @@ async function loadExtras(uid: string) {
   if (uid !== targetUid.value) return;
   listHours.value = hours?.hours || {};
 }
+
+/** Kendi profilinde Steam bağlı ama hiç veri yoksa: gizlilik ayarı kapalı olabilir */
+const STEAM_HINT_KEY = "npmrungame.steamPrivacyHint.v1";
+const steamHintDismissed = ref(false);
+function dismissSteamHint() {
+  steamHintDismissed.value = true;
+  try {
+    localStorage.setItem(STEAM_HINT_KEY, "1");
+  } catch {}
+}
+const steamPrivacyHint = computed(
+  () =>
+    isSelf.value &&
+    platformTab.value === "steam" &&
+    !!profile.value?.steamId &&
+    !steamHintDismissed.value &&
+    !steamLoading.value &&
+    !steamError.value &&
+    !steamNowPlaying.value &&
+    !steamRecent.value.length &&
+    !visibleAchievements.value.length
+);
 
 function selectPlatform(tab: PlatformTab) {
   if (!linkedPlatforms.value.includes(tab)) return;
@@ -1546,6 +1572,53 @@ watch(
         >
           <h2>{{ tt("En son kazandığı başarım") }}</h2>
           <DiscoverFeedRow :item="lastAchFeedItem!" plain />
+        </section>
+
+        <section v-if="steamPrivacyHint" class="oprof__section oprof__privacy">
+          <div class="oprof__privacy-box">
+            <v-icon
+              icon="mdi-shield-lock-outline"
+              size="22"
+              class="oprof__privacy-ic"
+              aria-hidden="true"
+            />
+            <div class="oprof__privacy-body">
+              <strong>{{ tt("Steam oyun detayların gizli olabilir") }}</strong>
+              <p>
+                {{
+                  tt(
+                    "Kütüphaneni, başarımlarını ve oyun sürelerini burada gösterebilmemiz için Steam'de 'Oyun detayları'nı Herkese Açık yap."
+                  )
+                }}
+              </p>
+              <div class="oprof__privacy-actions">
+                <a
+                  href="https://steamcommunity.com/my/edit/settings"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="oprof__privacy-btn"
+                >
+                  <v-icon icon="mdi-steam" size="16" />
+                  {{ tt("Steam gizlilik ayarlarını aç") }}
+                  <v-icon icon="mdi-open-in-new" size="13" />
+                </a>
+                <NuxtLink
+                  to="/rehber/steam-gizlilik"
+                  class="oprof__privacy-link"
+                >
+                  {{ tt("Nasıl yapılır?") }}
+                </NuxtLink>
+              </div>
+            </div>
+            <button
+              type="button"
+              class="oprof__privacy-x"
+              :aria-label="tt('Kapat')"
+              @click="dismissSteamHint"
+            >
+              <v-icon icon="mdi-close" size="16" />
+            </button>
+          </div>
         </section>
 
         <section
@@ -2604,6 +2677,93 @@ watch(
   margin: 0 0 0.65rem;
   font-size: 0.95rem;
   font-weight: 850;
+}
+
+/* Kendi profilinde Steam gizliyse: yumuşak gri bilgi kutusu */
+.oprof__privacy-box {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.85rem 0.95rem;
+  border-radius: 0.85rem;
+  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.oprof__privacy-ic {
+  flex: 0 0 auto;
+  margin-top: 0.1rem;
+  color: #94a3b8;
+}
+.oprof__privacy-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.oprof__privacy-body strong {
+  display: block;
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+.oprof__privacy-body p {
+  margin: 0.25rem 0 0.6rem;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  color: rgba(226, 232, 240, 0.72);
+}
+.oprof__privacy-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.9rem;
+}
+.oprof__privacy-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.42rem 0.8rem;
+  border-radius: 0.6rem;
+  font-size: 0.82rem;
+  font-weight: 750;
+  color: #fff;
+  background: linear-gradient(135deg, #1b2838, #2a475e);
+  border: 1px solid rgba(102, 192, 244, 0.35);
+  text-decoration: none;
+  transition: filter 0.15s ease;
+}
+.oprof__privacy-btn:hover {
+  filter: brightness(1.12);
+}
+.oprof__privacy-link {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #66c0f4;
+  text-decoration: none;
+}
+.oprof__privacy-link:hover {
+  text-decoration: underline;
+}
+.oprof__privacy-x {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 0.5rem;
+  color: rgba(226, 232, 240, 0.55);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+.oprof__privacy-x:hover {
+  color: #fff;
+  background: rgba(148, 163, 184, 0.14);
+}
+@media (max-width: 560px) {
+  .oprof__privacy-btn {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
 }
 
 .oprof__ach--skel {
