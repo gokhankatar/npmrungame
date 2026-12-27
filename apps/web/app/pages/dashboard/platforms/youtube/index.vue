@@ -557,7 +557,7 @@ watch(
         >
           <span class="ythub__chapters-shine" aria-hidden="true" />
           <v-icon icon="mdi-star-four-points" size="18" class="ythub__chapters-star" />
-          <span class="ythub__chapters-label">{{ tt("Otomatik Zaman Damgası") }}</span>
+          <span class="ythub__chapters-label">{{ tt("Otomasyon") }}</span>
         </NuxtLink>
         <button
           type="button"

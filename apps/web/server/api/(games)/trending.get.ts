@@ -1,4 +1,6 @@
 import { cached, cacheGet, cacheSet, wantsFresh } from "../../utils/infra/cache";
+import { translateConfigured, translateToTurkish } from "../../utils/modules/translate/translateTr";
+import { gameFacts, steamToIgdb } from "../../utils/modules/library/timeToBeat";
 
 /**
  * "Dünyada şu an" — en çok oynanan 20 oyun + bu hafta en çok yükselenler.
@@ -37,6 +39,8 @@ export type TrendingGame = {
   shot?: string;
   /** Yalnızca haftanın yükseleni: türler (ilk 3) */
   genres?: string[];
+  /** Yalnızca haftanın yükseleni: Steam kısa açıklaması (Türkçe); geniş ekranda gösterilir */
+  summary?: string;
   /** Yalnızca haftanın yükseleni: Steam fiyatı (TRY); free: ücretsiz/demo, text: "₺249,00", discount: indirim % */
   price?: { free: boolean; text?: string; discount?: number };
   /**
@@ -44,6 +48,8 @@ export type TrendingGame = {
    * hls her oyunda var (Safari yerel, diğerleri hls.js); mp4 yalnızca eski/doğrulanmış direkt dosya varsa (daha hafif yol).
    */
   trailer?: { hls: string; mp4?: string };
+  /** Yalnızca yükselen: ana hikâye ortalama bitirme süresi (saat, IGDB); yoksa alanı sıra gösterir */
+  beat?: { main: number };
 };
 
 type TrendingPayload = {
@@ -70,24 +76,41 @@ async function chart(path: string): Promise<ChartRank[]> {
   return res?.response?.ranks || [];
 }
 
-async function appName(appId: number): Promise<string> {
-  const key = `steam:appname:v1:${appId}`;
-  const hit = await cacheGet<string>(key).catch(() => null);
+/** Oyun adı + demo mu (Steam type==="demo"); demo'lar hero'ya alınmaz. */
+type AppMeta = { name: string; demo: boolean };
+async function appMeta(appId: number): Promise<AppMeta> {
+  const key = `steam:appmeta:v1:${appId}`;
+  const hit = await cacheGet<AppMeta>(key).catch(() => null);
   if (hit) return hit;
   try {
-    const store = await $fetch<Record<string, { success?: boolean; data?: { name?: string } }>>(
+    const store = await $fetch<Record<string, { success?: boolean; data?: { name?: string; type?: string } }>>(
       "https://store.steampowered.com/api/appdetails",
       { query: { appids: appId, filters: "basic", l: "turkish" }, timeout: 6_000 }
     );
-    const name = String(store?.[String(appId)]?.data?.name || "").trim();
-    if (name) await cacheSet(key, name, NAME_TTL_SEC).catch(() => {});
-    return name;
+    const data = store?.[String(appId)]?.data;
+    const name = String(data?.name || "").trim();
+    const meta: AppMeta = { name, demo: String(data?.type || "").toLowerCase() === "demo" };
+    if (name) await cacheSet(key, meta, NAME_TTL_SEC).catch(() => {});
+    return meta;
+  } catch {
+    return { name: "", demo: false };
+  }
+}
+
+type LeadExtra = { shot: string; genres: string[]; summary?: string; price?: { free: boolean; text?: string; discount?: number }; trailer?: { hls: string; mp4?: string } };
+
+/** Steam'in İngilizce kısa açıklaması — Türkçe resmi metin var mı diye karşılaştırmak için */
+async function appShortEn(appId: number): Promise<string> {
+  try {
+    const store = await $fetch<Record<string, { data?: { short_description?: string } }>>(
+      "https://store.steampowered.com/api/appdetails",
+      { query: { appids: appId, filters: "basic", l: "english" }, timeout: 6_000 }
+    );
+    return String(store?.[String(appId)]?.data?.short_description || "").trim();
   } catch {
     return "";
   }
 }
-
-type LeadExtra = { shot: string; genres: string[]; price?: { free: boolean; text?: string; discount?: number }; trailer?: { hls: string; mp4?: string } };
 
 /** Direkt mp4 hâlâ var mı (eski trailer'larda var, yenilerde yalnızca HLS); kısa HEAD, hata = yok say */
 async function mp4Exists(url: string): Promise<boolean> {
@@ -105,7 +128,7 @@ async function mp4Exists(url: string): Promise<boolean> {
  * Tek appdetails isteği, 7 gün önbellek.
  */
 async function appLead(appId: number): Promise<LeadExtra> {
-  const key = `steam:applead:v4:${appId}`;
+  const key = `steam:applead:v6:${appId}`;
   const hit = await cacheGet<LeadExtra>(key).catch(() => null);
   if (hit) return hit;
   try {
@@ -114,6 +137,8 @@ async function appLead(appId: number): Promise<LeadExtra> {
         string,
         {
           data?: {
+            name?: string;
+            short_description?: string;
             screenshots?: { path_full?: string }[];
             movies?: { id?: number | string; highlight?: boolean; hls_h264?: string }[];
             genres?: { description?: string }[];
@@ -130,6 +155,19 @@ async function appLead(appId: number): Promise<LeadExtra> {
     const shots = data?.screenshots || [];
     const shot = String(shots[1]?.path_full || shots[0]?.path_full || "").split("?")[0] || "";
     const genres = (data?.genres || []).map((g) => String(g.description || "").trim()).filter(Boolean).slice(0, 3);
+    // Steam Türkçe metin yoksa İngilizceye düşer: İngilizcesiyle aynıysa modelle Türkçeye çevir (IGDB özetlerindeki gibi).
+    const rawTr = String(data?.short_description || "").trim();
+    let summary = rawTr.replace(/\s+/g, " ").trim().slice(0, 240);
+    if (rawTr && translateConfigured()) {
+      const rawEn = await appShortEn(appId);
+      if (rawEn && rawEn === rawTr) {
+        const out = await translateToTurkish([
+          { id: "s", text: rawEn, about: `oyun: ${data?.name || ""} (kısa tanıtım)` },
+        ]).catch(() => new Map<string, string>());
+        const trd = out.get("s");
+        if (trd) summary = trd.replace(/\s+/g, " ").trim().slice(0, 240);
+      }
+    }
     const po = data?.price_overview;
     const price: LeadExtra["price"] = data?.is_free
       ? { free: true }
@@ -145,7 +183,7 @@ async function appLead(appId: number): Promise<LeadExtra> {
       const mp4 = `https://cdn.cloudflare.steamstatic.com/steam/apps/${mid}/movie480.mp4`;
       trailer = (await mp4Exists(mp4)) ? { hls, mp4 } : { hls };
     }
-    const extra: LeadExtra = { shot, genres, ...(price ? { price } : {}), ...(trailer ? { trailer } : {}) };
+    const extra: LeadExtra = { shot, genres, ...(summary ? { summary } : {}), ...(price ? { price } : {}), ...(trailer ? { trailer } : {}) };
     await cacheSet(key, extra, NAME_TTL_SEC).catch(() => {});
     return extra;
   } catch {
@@ -214,27 +252,45 @@ async function build(): Promise<TrendingPayload> {
   const riserPool = base
     .filter((g) => g.rank > 3 && (g.delta == null || g.delta >= 5))
     .sort(byJump);
-  const candidates = [...new Map([...head, ...riserPool.slice(0, RISERS_N + 6)].map((g) => [g.appId, g])).values()];
+  const candidates = [...new Map([...head, ...riserPool.slice(0, RISERS_N + 10)].map((g) => [g.appId, g])).values()];
+  const demoBy = new Map<number, boolean>();
   await pool(candidates, 5, async (g) => {
-    g.name = await appName(g.appId);
+    const m = await appMeta(g.appId);
+    g.name = m.name;
+    demoBy.set(g.appId, m.demo);
   });
   const ok = (g: TrendingGame) => !!g.name && !NOT_GAMES.test(g.name);
   const top = head.filter(ok).slice(0, TOP_N);
-  // Yükselenler: en az 5 sıra atlayan ya da yeni giren; ilk 3 hariç (zaten listede belli)
-  const risers = riserPool.filter(ok).slice(0, RISERS_N);
+  // Yükselenler: en az 5 sıra atlayan ya da yeni giren; ilk 3 hariç. Demo'lar hero'ya alınmaz (Keşfet'te öne çıkmasın).
+  const okRiser = (g: TrendingGame) => ok(g) && !demoBy.get(g.appId);
+  const risers = riserPool.filter(okRiser).slice(0, RISERS_N);
 
   const all = [...new Map([...top, ...risers].map((g) => [g.appId, g])).values()];
   await pool(all, 5, async (g) => {
     if (g.current == null) g.current = await currentPlayers(g.appId);
   });
 
-  const lead = risers.find(ok);
-  if (lead) {
-    const ex = await appLead(lead.appId);
-    lead.shot = ex.shot;
-    lead.genres = ex.genres;
-    if (ex.price) lead.price = ex.price;
-    if (ex.trailer) lead.trailer = ex.trailer;
+  // Sinema banner'ı tüm yükselenleri dönüyor: her birine poster/trailer/özet/fiyat (appdetails 7 gün önbellekli)
+  await pool(risers.filter(ok), 3, async (g) => {
+    const ex = await appLead(g.appId);
+    g.shot = ex.shot;
+    g.genres = ex.genres;
+    if (ex.summary) g.summary = ex.summary;
+    if (ex.price) g.price = ex.price;
+    if (ex.trailer) g.trailer = ex.trailer;
+  });
+
+  // Ana hikâye bitirme süresi (IGDB, kalıcı önbellekli); yalnızca hikâyeli oyunlarda
+  try {
+    const steamMap = await steamToIgdb(risers.map((g) => g.appId));
+    const facts = await gameFacts([...new Set(steamMap.values())]);
+    for (const g of risers) {
+      const igId = steamMap.get(g.appId);
+      const f = igId ? facts.get(igId) : undefined;
+      if (f?.kind === "story" && f.ttb?.main) g.beat = { main: f.ttb.main };
+    }
+  } catch {
+    /* süre yoksa banner sırayı gösterir */
   }
 
   const named = (list: TrendingGame[]) =>
@@ -251,7 +307,7 @@ async function build(): Promise<TrendingPayload> {
 export default defineEventHandler(async (event) => {
   const fresh = wantsFresh(getQuery(event) as Record<string, unknown>);
   setHeader(event, "Cache-Control", "public, max-age=300, s-maxage=900, stale-while-revalidate=3600");
-  const { data } = await cached<TrendingPayload>("trending:v7", TTL_SEC, build, { fresh });
+  const { data } = await cached<TrendingPayload>("trending:v10", TTL_SEC, build, { fresh });
 
   const counts =
     (await cacheGet<Record<string, { n: number; p: string[] }>>(SITE_PLAYER_COUNTS_KEY).catch(() => null)) || {};

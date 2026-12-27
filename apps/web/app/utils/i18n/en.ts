@@ -1,5 +1,25 @@
 /** tt() sözlüğü: Türkçe metin → İngilizcesi. Yalnızca İngilizce seçilince iner. */
 export const EN: Record<string, string> = {
+  "Otomasyon": "Automation",
+  "Kapalı": "Off",
+  "Otomatik": "Automatic",
+  "Başlık": "Title",
+  "Açıklama modu": "Description mode",
+  "Başlık modu": "Title mode",
+  "Açıklama + bölümler": "Description + chapters",
+  "Kısa giriş, hashtag ve zaman damgalı bölümler açıklamaya işlenir.":
+    "A short intro, hashtags and timestamped chapters are written into the description.",
+  "Onay beklemeden doğrudan açıklamaya yazılır.": "Written straight to the description without approval.",
+  "Öneri üretilir; açıklamaya sen 'Yaz' deyince girer.":
+    "A suggestion is produced; it goes into the description when you hit 'Write'.",
+  "Bölümler üretilir ama otomatik yazılmaz; istersen panelden elle işlersin.":
+    "Chapters are produced but not written automatically; apply them by hand from the panel if you like.",
+  "Başlığın açıklayıcı kısmı iyileştirilir. #numara, oyun adı ve platform etiketi korunur.":
+    "The descriptive part of the title is improved. The #number, game name and platform tag are kept.",
+  "Onay beklemeden başlık otomatik güncellenir.": "The title is updated automatically without approval.",
+  "Öneri üretilir; başlığa sen 'Yaz' deyince girer.":
+    "A suggestion is produced; it goes into the title when you hit 'Write'.",
+  "Başlığa dokunulmaz.": "The title is left untouched.",
   "Bu ay kalan bölümleme hakkı": "Chapters left this month",
   "Bu ay: Sınırsız (kanal sahibi)": "This month: Unlimited (channel owner)",
   "Kuyruk": "Queue",
@@ -21,6 +41,9 @@ export const EN: Record<string, string> = {
   "Kuyruktan kaldırıldı": "Removed from queue",
   "iş temizlendi": "jobs cleared",
   "Önerip otomatik yaz (onaysız)": "Suggest and auto-write (no approval)",
+  "Otomatik tamamlamalar": "Auto-completions",
+  "Açıklamayı otomatik yaz (onaysız)": "Auto-write description (no approval)",
+  "Başlığı otomatik yaz (onaysız)": "Auto-write title (no approval)",
   "Açık: öneri açıklama onay beklemeden otomatik yazılır (bölümleri de içerir).": "On: the suggested description is written automatically without approval (includes chapters).",
   "Açık: öneri başlık onay beklemeden otomatik yazılır.": "On: the suggested title is written automatically without approval.",
   " Ona orta karar bağlanmışsın; burada da gidişatı ilk bölümler belirler.": " You were moderately into it; here too, the first chapters will decide.",
@@ -490,7 +513,7 @@ export const EN: Record<string, string> = {
   "Dükkân, restoran, para": "Shops, restaurants, money",
   "Dün": "Yesterday695|— earned",
   "Dünya geneli": "Worldwide",
-  "Dünya listesi": "World chart",
+  "Dünya sıralaması": "World rankings",
   "Dünyada bu hafta": "This week in the world",
   "Dünyada en çok oynanan oyunlar, anlık oyuncu sayıları ve geçen haftaya göre sıra değişimi — npmrungame'de kimlerin oynadığıyla birlikte.": "The most played games in the world, live player counts and rank changes since last week — together with who plays them on npmrungame.",
   "Dünyada şu an en çok oynanan": "Most played in the world right now",
@@ -649,6 +672,9 @@ export const EN: Record<string, string> = {
   "Haftanın skoru ve öne çıkan oyuncu": "Score of the week and featured player",
   "Haftanın yükseleni": "Riser of the week",
   "Haftanın yükseleni · dünya geneli": "Riser of the week · worldwide",
+  "Haftanın yükselenleri · dünya geneli": "This week's risers · worldwide",
+  "Haftanın yükselenleri": "This week's risers",
+  "Steam'de": "On Steam",
   "Haftanın yükseleni: {0}": "Riser of the week: {0}",
   "Hakkımızda": "About",
   "Hakkımızda – Oyun Takip Uygulaması | npmrungame": "About – Game Tracking App | npmrungame",

@@ -5,7 +5,7 @@ import { useWideLayout } from "~/composables/ui/useWideLayout";
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 useSeoMeta({
-  title: () => `${tt("Otomatik Zaman Damgası")} | npmrungame`,
+  title: () => `${tt("Otomasyon")} | npmrungame`,
   robots: "noindex, nofollow",
 });
 
@@ -445,6 +445,23 @@ async function saveConfig(patch: Partial<Cfg>) {
   }
 }
 
+/** Açıklama / Başlık şeritleri: üç durum (kapalı · öner · otomatik). Motor bayraklarına birebir oturur. */
+type TrackState = "off" | "suggest" | "auto";
+// Motor yalnızca "öner açık + otomatik açık" ise yazar; tek başına autoWrite* bayrağı iş yapmaz.
+const descState = computed<TrackState>(() =>
+  cfg.value.suggestDesc ? (cfg.value.autoWriteDesc ? "auto" : "suggest") : "off"
+);
+const titleState = computed<TrackState>(() =>
+  cfg.value.suggestTitle ? (cfg.value.autoWriteTitle ? "auto" : "suggest") : "off"
+);
+function setDesc(s: TrackState) {
+  // autoWrite (düz bölüm): artık açıklama şeridine katlandı, kapalı tutulur
+  saveConfig({ suggestDesc: s !== "off", autoWriteDesc: s === "auto", autoWrite: false });
+}
+function setTitle(s: TrackState) {
+  saveConfig({ suggestTitle: s !== "off", autoWriteTitle: s === "auto" });
+}
+
 async function togglePlaylist(p: Playlist) {
   const next = selectedSet.value.has(p.id)
     ? cfg.value.playlists.filter((x) => x.id !== p.id)
@@ -781,7 +798,7 @@ onBeforeUnmount(() => {
       <div class="ytc__head-main">
         <h1 class="ytc__title">
           <v-icon icon="mdi-timeline-clock-outline" size="26" />
-          {{ tt("Otomatik Zaman Damgası") }}
+          {{ tt("Otomasyon") }}
         </h1>
         <p class="ytc__lead">
           {{
@@ -790,43 +807,46 @@ onBeforeUnmount(() => {
             )
           }}
         </p>
-        <p v-if="quota && quota.unlimited" class="ytc__quota ytc__quota--unlim">
-          <v-icon icon="mdi-infinity" size="15" />
-          {{ tt("Bu ay: Sınırsız (kanal sahibi)") }}
-        </p>
-        <p v-else-if="quota" class="ytc__quota" :class="{ 'ytc__quota--empty': quota.left <= 0 }">
-          <v-icon icon="mdi-ticket-confirmation-outline" size="15" />
-          {{ tt("Bu ay kalan bölümleme hakkı") }}:
-          <strong>{{ quota.left }}</strong> / {{ quota.limit }}
-        </p>
-        <div
-          v-if="ytUnits"
-          class="ytc__ytq"
-          :class="{ 'ytc__ytq--full': ytUnits.blocked || ytUnits.used >= ytUnits.budget }"
-        >
-          <div class="ytc__ytq-head">
-            <v-icon :icon="ytUnits.blocked ? 'mdi-alert-circle-outline' : 'mdi-youtube'" size="15" />
-            <span>
-              {{ tt("YouTube günlük kota") }}:
-              <strong>~{{ ytUnits.used.toLocaleString() }}</strong> / {{ ytUnits.limit.toLocaleString() }} {{ tt("birim") }}
-            </span>
-            <span class="ytc__ytq-reset">{{ tt("TR ~11:00'de sıfırlanır") }}</span>
-          </div>
-          <div class="ytc__ytq-bar"><span :style="{ width: ytPct + '%' }" /></div>
-          <p class="ytc__ytq-note">
-            {{
-              ytUnits.blocked
-                ? tt("Kota dolu — yeni üretim/yazma durduruldu, sıfırlanınca açılır.")
-                : tt("Yaklaşık değer (bizim saydığımız); kesin rakam Google Console'da.")
-            }}
-          </p>
-        </div>
       </div>
       <NuxtLink to="/dashboard/platforms/youtube" class="ytc__back">
         <v-icon icon="mdi-chevron-left" size="18" />
         {{ tt("YouTube kanalım") }}
       </NuxtLink>
     </header>
+
+    <div v-if="isOwner && (quota || ytUnits)" class="ytc__quota-row">
+      <p v-if="quota && quota.unlimited" class="ytc__quota ytc__quota--unlim">
+        <v-icon icon="mdi-infinity" size="15" />
+        {{ tt("Bu ay: Sınırsız (kanal sahibi)") }}
+      </p>
+      <p v-else-if="quota" class="ytc__quota" :class="{ 'ytc__quota--empty': quota.left <= 0 }">
+        <v-icon icon="mdi-ticket-confirmation-outline" size="15" />
+        {{ tt("Bu ay kalan bölümleme hakkı") }}:
+        <strong>{{ quota.left }}</strong> / {{ quota.limit }}
+      </p>
+      <div
+        v-if="ytUnits"
+        class="ytc__ytq"
+        :class="{ 'ytc__ytq--full': ytUnits.blocked || ytUnits.used >= ytUnits.budget }"
+      >
+        <div class="ytc__ytq-head">
+          <v-icon :icon="ytUnits.blocked ? 'mdi-alert-circle-outline' : 'mdi-youtube'" size="15" />
+          <span>
+            {{ tt("YouTube günlük kota") }}:
+            <strong>~{{ ytUnits.used.toLocaleString() }}</strong> / {{ ytUnits.limit.toLocaleString() }} {{ tt("birim") }}
+          </span>
+          <span class="ytc__ytq-reset">{{ tt("TR ~11:00'de sıfırlanır") }}</span>
+        </div>
+        <div class="ytc__ytq-bar"><span :style="{ width: ytPct + '%' }" /></div>
+        <p class="ytc__ytq-note">
+          {{
+            ytUnits.blocked
+              ? tt("Kota dolu — yeni üretim/yazma durduruldu, sıfırlanınca açılır.")
+              : tt("Yaklaşık değer (bizim saydığımız); kesin rakam Google Console'da.")
+          }}
+        </p>
+      </div>
+    </div>
 
     <div v-if="!isOwner" class="ytc__state">
       {{ tt("Bu alan kanal sahibine özel.") }}
@@ -886,15 +906,15 @@ onBeforeUnmount(() => {
       <!-- Ayarlar -->
       <section class="ytc__card">
         <div class="ytc__card-head">
-          <h2>{{ tt("Otomasyon") }}</h2>
+          <h2>{{ tt("Otomatik tamamlamalar") }}</h2>
           <small v-if="cfg.lastScanAt">
             {{ tt("Son tarama") }}: {{ new Date(cfg.lastScanAt).toLocaleString("tr-TR") }}
           </small>
         </div>
 
-        <div class="ytc__auto-grid">
+        <!-- Ana şalter -->
         <div
-          class="ytc__toggle"
+          class="ytc__toggle ytc__toggle--master"
           :class="{ 'ytc__toggle--on': cfg.enabled }"
           role="switch"
           :aria-checked="cfg.enabled"
@@ -926,156 +946,67 @@ onBeforeUnmount(() => {
           </button>
         </div>
 
-        <div
-          class="ytc__toggle"
-          :class="{ 'ytc__toggle--on': cfg.autoWrite, 'ytc__toggle--dim': !cfg.enabled }"
-          role="switch"
-          :aria-checked="cfg.autoWrite"
-          @click="saveConfig({ autoWrite: !cfg.autoWrite })"
-        >
-          <span class="ytc__toggle-ico"><v-icon icon="mdi-robot-outline" size="22" /></span>
-          <div class="ytc__toggle-text">
-            <strong>
-              {{ tt("Onaysız tam otomatik yaz") }}
-              <span class="ytc__pill" :class="{ 'ytc__pill--warn': cfg.autoWrite }">
-                {{ cfg.autoWrite ? tt("AÇIK") : tt("KAPALI") }}
-              </span>
-            </strong>
-            <small v-if="cfg.autoWrite">
-              {{ tt("Dikkat: üretilen bölümler ONAY BEKLEMEDEN doğrudan açıklamaya yazılır.") }}
-            </small>
-            <small v-else>
-              {{ tt("Önerilen: bölümler üretilir, açıklamaya sen 'Yaz' deyince girer. (Ana şalter açık olmalı.)") }}
+        <!-- Üretilince ne yapılsın: iki şerit, her biri üç durumlu -->
+        <div class="ytc__tracks">
+          <!-- Açıklama -->
+          <div class="ytc__track" :class="{ 'ytc__track--dim': !cfg.enabled }">
+            <div class="ytc__track-top">
+              <div class="ytc__track-head">
+                <span class="ytc__toggle-ico"><v-icon icon="mdi-text-box-outline" size="22" /></span>
+                <div class="ytc__track-text">
+                  <strong>{{ tt("Açıklama + bölümler") }}</strong>
+                  <small>{{ tt("Kısa giriş, hashtag ve zaman damgalı bölümler açıklamaya işlenir.") }}</small>
+                </div>
+              </div>
+              <div class="ytc__seg" role="group" :aria-label="tt('Açıklama modu')">
+                <button type="button" class="ytc__seg-btn" :class="{ 'is-on': descState === 'off' }" @click="setDesc('off')">
+                  {{ tt("Kapalı") }}
+                </button>
+                <button type="button" class="ytc__seg-btn ytc__seg-btn--suggest" :class="{ 'is-on': descState === 'suggest' }" @click="setDesc('suggest')">
+                  {{ tt("Öner") }}
+                </button>
+                <button type="button" class="ytc__seg-btn ytc__seg-btn--warn" :class="{ 'is-on': descState === 'auto' }" @click="setDesc('auto')">
+                  {{ tt("Otomatik") }}
+                </button>
+              </div>
+            </div>
+            <small class="ytc__seg-hint" :class="{ 'ytc__seg-hint--warn': descState === 'auto' }">
+              <v-icon v-if="descState === 'auto'" icon="mdi-information-outline" size="15" />
+              <template v-if="descState === 'auto'">{{ tt("Onay beklemeden doğrudan açıklamaya yazılır.") }}</template>
+              <template v-else-if="descState === 'suggest'">{{ tt("Öneri üretilir; açıklamaya sen 'Yaz' deyince girer.") }}</template>
+              <template v-else>{{ tt("Bölümler üretilir ama otomatik yazılmaz; istersen panelden elle işlersin.") }}</template>
             </small>
           </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="cfg.autoWrite"
-            class="ytc__sw"
-            :class="{ 'ytc__sw--on': cfg.autoWrite }"
-            @click.stop="saveConfig({ autoWrite: !cfg.autoWrite })"
-          >
-            <span class="ytc__sw-dot" />
-          </button>
-        </div>
 
-        <div
-          class="ytc__toggle"
-          :class="{ 'ytc__toggle--on': cfg.suggestDesc }"
-          role="switch"
-          :aria-checked="cfg.suggestDesc"
-          @click="saveConfig({ suggestDesc: !cfg.suggestDesc })"
-        >
-          <span class="ytc__toggle-ico"><v-icon icon="mdi-text-box-outline" size="22" /></span>
-          <div class="ytc__toggle-text">
-            <strong>
-              {{ tt("Açıklama öner") }}
-              <span class="ytc__pill ytc__pill--soft">{{ tt("önerilen") }}</span>
-              <span class="ytc__pill" :class="{ 'ytc__pill--on': cfg.suggestDesc }">
-                {{ cfg.suggestDesc ? tt("AÇIK") : tt("KAPALI") }}
-              </span>
-            </strong>
-            <small>
-              {{ tt("Bölümlerle birlikte kısa giriş + hashtag önerir. Mevcut açıklaman korunur; sen 'Yaz' deyince girer.") }}
+          <!-- Başlık -->
+          <div class="ytc__track" :class="{ 'ytc__track--dim': !cfg.enabled }">
+            <div class="ytc__track-top">
+              <div class="ytc__track-head">
+                <span class="ytc__toggle-ico"><v-icon icon="mdi-format-title" size="22" /></span>
+                <div class="ytc__track-text">
+                  <strong>{{ tt("Başlık") }}</strong>
+                  <small>{{ tt("Başlığın açıklayıcı kısmı iyileştirilir. #numara, oyun adı ve platform etiketi korunur.") }}</small>
+                </div>
+              </div>
+              <div class="ytc__seg" role="group" :aria-label="tt('Başlık modu')">
+                <button type="button" class="ytc__seg-btn" :class="{ 'is-on': titleState === 'off' }" @click="setTitle('off')">
+                  {{ tt("Kapalı") }}
+                </button>
+                <button type="button" class="ytc__seg-btn ytc__seg-btn--suggest" :class="{ 'is-on': titleState === 'suggest' }" @click="setTitle('suggest')">
+                  {{ tt("Öner") }}
+                </button>
+                <button type="button" class="ytc__seg-btn ytc__seg-btn--warn" :class="{ 'is-on': titleState === 'auto' }" @click="setTitle('auto')">
+                  {{ tt("Otomatik") }}
+                </button>
+              </div>
+            </div>
+            <small class="ytc__seg-hint" :class="{ 'ytc__seg-hint--warn': titleState === 'auto' }">
+              <v-icon v-if="titleState === 'auto'" icon="mdi-information-outline" size="15" />
+              <template v-if="titleState === 'auto'">{{ tt("Onay beklemeden başlık otomatik güncellenir.") }}</template>
+              <template v-else-if="titleState === 'suggest'">{{ tt("Öneri üretilir; başlığa sen 'Yaz' deyince girer.") }}</template>
+              <template v-else>{{ tt("Başlığa dokunulmaz.") }}</template>
             </small>
           </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="cfg.suggestDesc"
-            class="ytc__sw"
-            :class="{ 'ytc__sw--on': cfg.suggestDesc }"
-            @click.stop="saveConfig({ suggestDesc: !cfg.suggestDesc })"
-          >
-            <span class="ytc__sw-dot" />
-          </button>
-        </div>
-        <div
-          v-if="cfg.suggestDesc"
-          class="ytc__subtoggle"
-          :class="{ 'ytc__subtoggle--on': cfg.autoWriteDesc }"
-          @click="saveConfig({ autoWriteDesc: !cfg.autoWriteDesc })"
-        >
-          <v-icon icon="mdi-robot-outline" size="17" />
-          <div class="ytc__subtoggle-text">
-            <strong>
-              {{ tt("Önerip otomatik yaz (onaysız)") }}
-              <span class="ytc__pill" :class="{ 'ytc__pill--warn': cfg.autoWriteDesc }">
-                {{ cfg.autoWriteDesc ? tt("AÇIK") : tt("KAPALI") }}
-              </span>
-            </strong>
-            <small>{{ tt("Açık: öneri açıklama onay beklemeden otomatik yazılır (bölümleri de içerir).") }}</small>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="cfg.autoWriteDesc"
-            class="ytc__sw ytc__sw--sm"
-            :class="{ 'ytc__sw--on': cfg.autoWriteDesc }"
-            @click.stop="saveConfig({ autoWriteDesc: !cfg.autoWriteDesc })"
-          >
-            <span class="ytc__sw-dot" />
-          </button>
-        </div>
-
-        <div
-          class="ytc__toggle"
-          :class="{ 'ytc__toggle--on': cfg.suggestTitle }"
-          role="switch"
-          :aria-checked="cfg.suggestTitle"
-          @click="saveConfig({ suggestTitle: !cfg.suggestTitle })"
-        >
-          <span class="ytc__toggle-ico"><v-icon icon="mdi-format-title" size="22" /></span>
-          <div class="ytc__toggle-text">
-            <strong>
-              {{ tt("Başlık öner") }}
-              <span class="ytc__pill" :class="{ 'ytc__pill--on': cfg.suggestTitle }">
-                {{ cfg.suggestTitle ? tt("AÇIK") : tt("KAPALI") }}
-              </span>
-            </strong>
-            <small>
-              {{ tt("Başlığın açıklayıcı kısmını iyileştirir. #numara, oyun adı ve platform etiketi korunur. Her zaman önce onay.") }}
-            </small>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="cfg.suggestTitle"
-            class="ytc__sw"
-            :class="{ 'ytc__sw--on': cfg.suggestTitle }"
-            @click.stop="saveConfig({ suggestTitle: !cfg.suggestTitle })"
-          >
-            <span class="ytc__sw-dot" />
-          </button>
-        </div>
-        <div
-          v-if="cfg.suggestTitle"
-          class="ytc__subtoggle"
-          :class="{ 'ytc__subtoggle--on': cfg.autoWriteTitle }"
-          @click="saveConfig({ autoWriteTitle: !cfg.autoWriteTitle })"
-        >
-          <v-icon icon="mdi-robot-outline" size="17" />
-          <div class="ytc__subtoggle-text">
-            <strong>
-              {{ tt("Önerip otomatik yaz (onaysız)") }}
-              <span class="ytc__pill" :class="{ 'ytc__pill--warn': cfg.autoWriteTitle }">
-                {{ cfg.autoWriteTitle ? tt("AÇIK") : tt("KAPALI") }}
-              </span>
-            </strong>
-            <small>{{ tt("Açık: öneri başlık onay beklemeden otomatik yazılır.") }}</small>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="cfg.autoWriteTitle"
-            class="ytc__sw ytc__sw--sm"
-            :class="{ 'ytc__sw--on': cfg.autoWriteTitle }"
-            @click.stop="saveConfig({ autoWriteTitle: !cfg.autoWriteTitle })"
-          >
-            <span class="ytc__sw-dot" />
-          </button>
-        </div>
         </div>
       </section>
 
@@ -1755,6 +1686,26 @@ onBeforeUnmount(() => {
   font-size: 0.9rem;
 }
 
+/* Aylık hak rozeti + günlük kota kartı yan yana (alt alta değil) */
+.ytc__quota-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  margin-top: 0.6rem;
+}
+.ytc__quota-row .ytc__quota,
+.ytc__quota-row .ytc__ytq {
+  margin: 0;
+}
+.ytc__quota-row .ytc__quota {
+  flex: 0 0 auto;
+}
+.ytc__quota-row .ytc__ytq {
+  flex: 0 1 auto;
+}
+
 .ytc__quota {
   display: inline-flex;
   align-items: center;
@@ -1947,20 +1898,121 @@ onBeforeUnmount(() => {
   margin-top: 0.6rem;
 }
 
-/* Otomasyon: geniş ekranda iki şalter yan yana (boş alan kalmasın) */
-.ytc__auto-grid {
+/* Ana şalter tam genişlik, altında iki eşit şerit */
+.ytc__toggle--master {
+  margin-bottom: 0.7rem;
+}
+
+.ytc__tracks {
   display: grid;
   gap: 0.6rem;
 }
-
-@media (min-width: 1200px) {
-  .ytc__auto-grid {
+@media (min-width: 900px) {
+  .ytc__tracks {
     grid-template-columns: 1fr 1fr;
   }
 }
 
-.ytc__auto-grid .ytc__toggle + .ytc__toggle {
-  margin-top: 0;
+.ytc__track {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  padding: 0.9rem 1rem;
+  border-radius: 0.9rem;
+  border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.03);
+  min-width: 0;
+  transition: opacity 0.25s;
+}
+.ytc__track--dim {
+  opacity: 0.55;
+}
+/* Metin solda, segment seçici sağda (sağdaki boşluk değerlenir) */
+.ytc__track-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.9rem;
+  flex-wrap: wrap;
+}
+.ytc__track-head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex: 1 1 13rem;
+  min-width: 0;
+}
+.ytc__track-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+.ytc__track-text strong {
+  font-size: 0.92rem;
+  font-weight: 800;
+}
+.ytc__track-text small {
+  font-size: 0.74rem;
+  opacity: 0.72;
+  line-height: 1.35;
+}
+
+/* Üç durumlu segment seçici: Kapalı · Öner · Otomatik (içeriğe göre, sağa yaslı) */
+.ytc__seg {
+  display: inline-flex;
+  flex: 0 0 auto;
+  gap: 0.2rem;
+  padding: 0.22rem;
+  border-radius: 0.7rem;
+  background: rgb(var(--ink) / 0.07);
+  border: 1px solid rgb(var(--ink) / 0.06);
+}
+.ytc__seg-btn {
+  min-width: 4.4rem;
+  padding: 0.48rem 0.7rem;
+  border-radius: 0.55rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--panel-muted, #94a3b8);
+  background: transparent;
+  cursor: pointer;
+  transition: background 0.2s, color 0.2s, box-shadow 0.2s;
+}
+.ytc__seg-btn:hover {
+  color: var(--panel-text, #e2e8f0);
+}
+.ytc__seg-btn.is-on {
+  color: #fff;
+  background: rgb(var(--ink) / 0.2);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.22);
+}
+.ytc__seg-btn--suggest.is-on {
+  background: linear-gradient(135deg, #2563eb, #0ea5e9);
+}
+.ytc__seg-btn--warn.is-on {
+  background: linear-gradient(135deg, #ef4444, #dc2626);
+}
+.ytc__seg-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-top: auto; /* iki kartta da alta hizalı dursun */
+  font-size: 0.73rem;
+  opacity: 0.7;
+  line-height: 1.35;
+  min-height: 1.1em;
+}
+/* Otomatik seçiliyken nötr bilgi kutusu (hata gibi görünmesin) */
+.ytc__seg-hint--warn {
+  opacity: 1;
+  color: var(--panel-muted, #94a3b8);
+  background: rgb(var(--ink) / 0.05);
+  border: 1px solid rgb(var(--ink) / 0.12);
+  border-radius: 0.55rem;
+  padding: 0.4rem 0.6rem;
+  font-weight: 600;
 }
 
 .ytc__toggle--on {
