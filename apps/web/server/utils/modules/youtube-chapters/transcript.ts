@@ -9,6 +9,7 @@
  *   başarısızlıkta boş döner, otomasyon "transkript yok" diye atlar ve loglar.
  */
 import type { TranscriptSegment } from "./chapters";
+import { markYtQuotaBlocked, spendYtUnits } from "./ytUnits";
 
 type CaptionTrack = { id: string; language: string; kind: string; name: string };
 export type TranscriptReason = "forbidden" | "quota" | "no_track" | "empty" | null;
@@ -34,6 +35,7 @@ export async function listCaptions(
         kind: String(i.snippet?.trackKind || "standard"),
         name: String(i.snippet?.name || ""),
       }));
+    await spendYtUnits(50); // captions.list
     return { tracks, forbidden: false, quota: false };
   } catch (e: any) {
     const status = Number(e?.status || e?.statusCode || e?.response?.status || 0);
@@ -44,6 +46,7 @@ export async function listCaptions(
       reason === "rateLimitExceeded" ||
       reason === "userRateLimitExceeded" ||
       reason === "dailyLimitExceeded";
+    if (quota) await markYtQuotaBlocked();
     // 403 (insufficientPermissions, kota değil) → force-ssl yok; 401 → jeton sorunu → relink.
     const forbidden = !quota && (status === 403 || status === 401);
     return { tracks: [], forbidden, quota };
@@ -87,8 +90,11 @@ export async function downloadCaption(trackId: string, accessToken: string): Pro
       responseType: "text",
       timeout: 15_000,
     });
+    await spendYtUnits(200); // captions.download (en pahalı çağrı)
     return typeof srt === "string" ? parseSrt(srt) : [];
-  } catch {
+  } catch (e: any) {
+    const reason = String(e?.data?.error?.errors?.[0]?.reason || e?.data?.error?.status || "");
+    if (reason === "quotaExceeded" || reason === "dailyLimitExceeded") await markYtQuotaBlocked();
     return [];
   }
 }

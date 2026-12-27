@@ -220,7 +220,11 @@ function errMsg(e: any): string {
     needRelink.value = true;
     return tt("YouTube kanalını 'yazma izniyle' yeniden bağlaman gerekiyor.");
   }
-  return e?.data?.message || e?.data?.data?.message || e?.message || tt("Bir hata oluştu.");
+  if (code === "youtube_quota" || status === 429) {
+    return tt("YouTube Data API kotası şu an dolu (Google tarafı). Pasifik gece yarısı (TR ~11:00) sıfırlanır; sonra tekrar dene.");
+  }
+  // Ayrıntılı sebep (data.data.message) genel statusMessage'dan (data.message) önce gelir.
+  return e?.data?.data?.message || e?.data?.message || e?.message || tt("Bir hata oluştu.");
 }
 
 async function loadConfig() {

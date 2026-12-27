@@ -3,6 +3,7 @@
  * Kullanıcının kendi metnine dokunmaz; bölüm bloğunu işaretler arasına yazar/günceller.
  */
 import { mergeIntoDescription, type Chapter, formatChapters } from "./chapters";
+import { markYtQuotaBlocked, spendYtUnits } from "./ytUnits";
 
 type VideoSnippet = {
   title: string;
@@ -13,21 +14,44 @@ type VideoSnippet = {
   defaultAudioLanguage?: string;
 };
 
-/** Videonun güncel snippet'ini okur (açıklamayı korumak için). */
-export async function getVideoSnippet(videoId: string, accessToken: string): Promise<VideoSnippet | null> {
-  const data = await $fetch<{ items?: Array<{ snippet?: VideoSnippet }> }>(
-    "https://www.googleapis.com/youtube/v3/videos",
-    {
-      query: { part: "snippet", id: videoId },
-      headers: { Authorization: `Bearer ${accessToken}` },
-      timeout: 12_000,
-    }
-  ).catch((e: any) => {
-    console.error("[yt-chapters-write] snippet okunamadı", { videoId, status: e?.data?.error?.code || e?.statusCode, reason: e?.data?.error?.message || e?.message });
-    return null;
-  });
-  const s = data?.items?.[0]?.snippet;
-  return s ? { ...s, description: s.description || "" } : null;
+/**
+ * Bir YouTube API hatasını tek kelimelik sebebe indirger: "quota" (günlük Data API kotası, geçici),
+ * "rate" (hız limiti), "forbidden" (izin/scope yok → relink), ya da ham mesaj.
+ */
+export function ytErrorReason(e: any): string {
+  const apiReason = String(e?.data?.error?.errors?.[0]?.reason || e?.data?.error?.status || "");
+  const msg = String(e?.data?.error?.message || e?.message || "");
+  const status = Number(e?.data?.error?.code || e?.statusCode || e?.status || 0);
+  if (apiReason === "quotaExceeded" || apiReason === "dailyLimitExceeded" || /exceeded your .*quota/i.test(msg)) return "quota";
+  if (apiReason === "rateLimitExceeded" || apiReason === "userRateLimitExceeded") return "rate";
+  if (status === 401 || apiReason === "authError") return "forbidden";
+  if (status === 403) return "forbidden";
+  return msg || "update_failed";
+}
+
+/** Videonun güncel snippet'ini okur (açıklamayı korumak için). Hata olursa sebebi de döner (ör. "quota"). */
+export async function getVideoSnippet(
+  videoId: string,
+  accessToken: string
+): Promise<{ snippet: VideoSnippet | null; reason?: string }> {
+  try {
+    const data = await $fetch<{ items?: Array<{ snippet?: VideoSnippet }> }>(
+      "https://www.googleapis.com/youtube/v3/videos",
+      {
+        query: { part: "snippet", id: videoId },
+        headers: { Authorization: `Bearer ${accessToken}` },
+        timeout: 12_000,
+      }
+    );
+    await spendYtUnits(1); // videos.list
+    const s = data?.items?.[0]?.snippet;
+    return { snippet: s ? { ...s, description: s.description || "" } : null };
+  } catch (e: any) {
+    const reason = ytErrorReason(e);
+    if (reason === "quota") await markYtQuotaBlocked();
+    console.error("[yt-chapters-write] snippet okunamadı", { videoId, status: e?.data?.error?.code || e?.statusCode, reason });
+    return { snippet: null, reason };
+  }
 }
 
 export type WriteResult = { ok: boolean; changed: boolean; reason?: string };
@@ -42,8 +66,8 @@ export async function updateSnippet(
   accessToken: string,
   patch: { title?: string; description?: string }
 ): Promise<WriteResult> {
-  const snippet = await getVideoSnippet(videoId, accessToken);
-  if (!snippet) return { ok: false, changed: false, reason: "video_not_found" };
+  const { snippet, reason: readReason } = await getVideoSnippet(videoId, accessToken);
+  if (!snippet) return { ok: false, changed: false, reason: readReason || "video_not_found" };
 
   const nextTitle = patch.title != null ? patch.title.replace(/[<>]/g, "").trim() : snippet.title;
   const nextDesc = patch.description != null ? patch.description.replace(/[<>]/g, "") : snippet.description;
@@ -67,9 +91,11 @@ export async function updateSnippet(
       },
       timeout: 15_000,
     });
+    await spendYtUnits(50); // videos.update
     return { ok: true, changed: true };
   } catch (e: any) {
-    const reason = e?.data?.error?.message || e?.message || "update_failed";
+    const reason = ytErrorReason(e);
+    if (reason === "quota") await markYtQuotaBlocked();
     const status = e?.data?.error?.code || e?.statusCode || e?.status;
     console.error("[yt-chapters-write] snippet güncellenemedi", { videoId, status, reason });
     return { ok: false, changed: false, reason };
@@ -87,8 +113,8 @@ export async function writeChapters(
   opts: { dryRun?: boolean } = {}
 ): Promise<WriteResult & { description?: string }> {
   if (chapters.length < 3) return { ok: false, changed: false, reason: "too_few_chapters" };
-  const snippet = await getVideoSnippet(videoId, accessToken);
-  if (!snippet) return { ok: false, changed: false, reason: "video_not_found" };
+  const { snippet, reason: readReason } = await getVideoSnippet(videoId, accessToken);
+  if (!snippet) return { ok: false, changed: false, reason: readReason || "video_not_found" };
 
   const nextDesc = mergeIntoDescription(snippet.description, formatChapters(chapters));
   if (nextDesc === snippet.description) return { ok: true, changed: false, description: nextDesc };
@@ -111,9 +137,11 @@ export async function writeChapters(
       },
       timeout: 15_000,
     });
+    await spendYtUnits(50); // videos.update
     return { ok: true, changed: true, description: nextDesc };
   } catch (e: any) {
-    const reason = e?.data?.error?.message || e?.message || "update_failed";
+    const reason = ytErrorReason(e);
+    if (reason === "quota") await markYtQuotaBlocked();
     const status = e?.data?.error?.code || e?.statusCode || e?.status;
     console.error("[yt-chapters-write] videos.update başarısız", { videoId, status, reason, descLen: nextDesc.length });
     return { ok: false, changed: false, reason };

@@ -11,6 +11,7 @@ export const EN: Record<string, string> = {
   "bölüm": "chapters",
   "Git": "Go",
   "Kuyrukta bekleyen iş yok — hepsi işlendi.": "Nothing in the queue — all caught up.",
+  "YouTube Data API kotası şu an dolu (Google tarafı). Pasifik gece yarısı (TR ~11:00) sıfırlanır; sonra tekrar dene.": "The YouTube Data API quota is currently exhausted (on Google's side). It resets at Pacific midnight (~11:00 TR); try again after that.",
   " Ona orta karar bağlanmışsın; burada da gidişatı ilk bölümler belirler.": " You were moderately into it; here too, the first chapters will decide.",
   " Ondan erken kopmuşsun, burada da tempo düşerse ara verebilirsin.": " You dropped it early, and if the pace slows here you might take a break too.",
   " Onu sardıysa bu da seni içinde tutar.": " If that one hooked you, this will keep you in too.",

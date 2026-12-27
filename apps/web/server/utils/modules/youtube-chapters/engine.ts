@@ -5,7 +5,7 @@
  * sahip "Yaz" deyince açıklamaya işle. autoWrite açıksa üretim sonrası otomatik yazar.
  * Jetonlar kullanıcının gizli alanlarında (user_secrets: youtubeRefreshToken…). Yazma force-ssl ister.
  */
-import { cacheDel } from "../../infra/cache";
+import { cacheDel, cacheGet, cacheSet } from "../../infra/cache";
 import { docCommit, docGet, docList, docQueryEq } from "../../infra/docStore";
 import {
   getYoutubeOAuthConfig,
@@ -17,7 +17,8 @@ import { ensureAsrQuota, spendAsrQuota } from "./asrQuota";
 import { buildChapters, formatChapters, type Chapter, type TranscriptSegment } from "./chapters";
 import { getVideoSnippet, updateSnippet, writeChapters } from "./description";
 import { buildSuggestions, gameNameFromPlaylist } from "./suggestions";
-import { fetchTranscript } from "./transcript";
+import { fetchTranscript, type TranscriptReason } from "./transcript";
+import { ytBudgetExceeded, ytQuotaBlocked } from "./ytUnits";
 
 export type ChapterPlaylist = { id: string; title: string };
 export type ChapterConfig = {
@@ -62,6 +63,42 @@ const relinkError = () =>
       message: "YouTube kanalını 'yazma izniyle' yeniden bağlaman gerekiyor.",
     },
   });
+
+/** Google günlük YouTube Data API kotası dolu (bizim tüketimden bağımsız; projenin Google tarafı sınırı). */
+const quotaError = () =>
+  createError({
+    statusCode: 429,
+    statusMessage: "youtube_quota",
+    data: {
+      code: "youtube_quota",
+      message:
+        "YouTube Data API kotası şu an dolu (Google tarafı — bizim kullanımımız değil). " +
+        "Günlük kota Pasifik gece yarısı (TR ~11:00) sıfırlanır; sonra tekrar deneyebilirsin.",
+    },
+  });
+
+/**
+ * Kota koruması: gerçek 403 "quota" görülmüşse (blok) ya da günlük bütçe aşılacaksa, API'ye hiç dokunmadan
+ * net hatayla dur. cost: bu işin tahmini birim maliyeti. İş başlamadan çağrılır.
+ */
+async function guardYtQuota(cost: number): Promise<void> {
+  if (await ytQuotaBlocked()) throw quotaError();
+  if (await ytBudgetExceeded(cost)) throw quotaError();
+}
+
+/* --------------------------- Transkript önbelleği ------------------------ */
+// Bir videonun altyazısı değişmez; captions.download ~200 birim. Bir kez çekip 30 gün sakla →
+// yeniden üretimde (ya da tekrar denemede) aynı videoya ikinci kez 200 birim ödeme.
+const transcriptCacheKey = (videoId: string) => `yt:transcript:v1:${videoId}`;
+const TRANSCRIPT_TTL_SEC = 30 * 86_400;
+
+async function getCachedTranscript(videoId: string): Promise<TranscriptSegment[] | null> {
+  const segs = await cacheGet<TranscriptSegment[]>(transcriptCacheKey(videoId)).catch(() => null);
+  return Array.isArray(segs) && segs.length ? segs : null;
+}
+async function setCachedTranscript(videoId: string, segs: TranscriptSegment[]): Promise<void> {
+  if (segs.length) await cacheSet(transcriptCacheKey(videoId), segs, TRANSCRIPT_TTL_SEC).catch(() => {});
+}
 
 /* ----------------------------- Ayar (config) ----------------------------- */
 
@@ -347,11 +384,20 @@ export async function generateJob(
     progress: null, // terminal durumlarda eski ilerleme kartını temizle (queued kaydı override eder)
   };
 
-  let segs: TranscriptSegment[] = [];
-  const { segments, reason } = await fetchTranscript(videoId, token, "tr");
-  segs = segments;
+  // Transkript önbellekte varsa YouTube kotası harcanmaz (en pahalı adım). Önce oraya bak.
+  let segs: TranscriptSegment[] = (await getCachedTranscript(videoId)) || [];
+  let reason: TranscriptReason = null;
   if (!segs.length) {
+    // Önbellek yok → API'den çekeceğiz: önce kota koruması (captions.list+download ≈ 250 birim).
+    await guardYtQuota(250);
+    const r = await fetchTranscript(videoId, token, "tr");
+    reason = r.reason;
     if (reason === "forbidden") throw relinkError();
+    if (reason === "quota") throw quotaError();
+    segs = r.segments;
+    if (segs.length) await setCachedTranscript(videoId, segs);
+  }
+  if (!segs.length) {
     // Altyazı yok/indirilemedi → ASR fallback'i (sesi çözümleme) devreye girebilir.
     if (asrEnabled()) {
       if (!opts.allowAsr) {
@@ -372,6 +418,7 @@ export async function generateJob(
         throw e;
       }
       if (!segs.length) return saveJob({ ...base, status: "error", error: "altyazi_yok" });
+      await setCachedTranscript(videoId, segs); // ASR pahalı; yeniden çözümleme olmasın
     } else {
       // no_track: YouTube bu videoda altyazı üretmemiş/kapalı; empty: parça indirilemedi
       return saveJob({ ...base, status: "error", error: reason === "empty" ? "altyazi_inemedi" : "altyazi_yok" });
@@ -399,7 +446,7 @@ export async function generateJob(
     const cfg = await getChapterConfig(uid);
     if (cfg.suggestTitle || cfg.suggestDesc) {
       const plTitle = cfg.playlists.find((p) => p.id === base.playlistId)?.title || base.title || "";
-      const snippet = await getVideoSnippet(videoId, token);
+      const { snippet } = await getVideoSnippet(videoId, token);
       const sug = await buildSuggestions(segs, {
         gameName: gameNameFromPlaylist(plTitle),
         origTitle: snippet?.title || base.title || "",
@@ -431,10 +478,12 @@ export async function writeJob(uid: string, videoId: string): Promise<ChapterJob
   if (!job.chapters?.length || job.chapters.length < 3) {
     throw createError({ statusCode: 400, statusMessage: "once_uret" });
   }
+  await guardYtQuota(51); // videos.list(1) + videos.update(50)
   const token = await getOwnerAccessToken(uid);
   const res = await writeChapters(videoId, job.chapters, token, {});
   if (!res.ok) {
     const reason = String(res.reason || "").toLowerCase();
+    if (reason === "quota" || reason === "rate" || reason.includes("exceeded your")) throw quotaError();
     if (reason.includes("scope") || reason.includes("permission") || reason.includes("insufficient") || reason.includes("forbidden")) {
       throw relinkError();
     }
@@ -445,9 +494,10 @@ export async function writeJob(uid: string, videoId: string): Promise<ChapterJob
   return saveJob({ ...job, status: "written", writtenAt: new Date().toISOString() });
 }
 
-/** Snippet yazımında izin/kapsam hatasını relink'e, diğerini 502'ye çevirir. */
+/** Snippet yazımında kota → 429, izin/kapsam → relink, diğerini 502'ye çevirir. */
 function throwWriteError(reason?: string): never {
   const r = String(reason || "").toLowerCase();
+  if (r === "quota" || r === "rate" || r.includes("exceeded your")) throw quotaError();
   if (r.includes("scope") || r.includes("permission") || r.includes("insufficient") || r.includes("forbidden")) {
     throw relinkError();
   }
@@ -459,6 +509,7 @@ export async function writeTitle(uid: string, videoId: string): Promise<ChapterJ
   const job = await getJob(videoId);
   if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
   if (!job.suggestedTitle) throw createError({ statusCode: 400, statusMessage: "baslik_yok" });
+  await guardYtQuota(51);
   const token = await getOwnerAccessToken(uid);
   const res = await updateSnippet(videoId, token, { title: job.suggestedTitle });
   if (!res.ok) throwWriteError(res.reason);
@@ -470,6 +521,7 @@ export async function writeSuggestedDescription(uid: string, videoId: string): P
   const job = await getJob(videoId);
   if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
   if (!job.suggestedDescription) throw createError({ statusCode: 400, statusMessage: "aciklama_yok" });
+  await guardYtQuota(51);
   const token = await getOwnerAccessToken(uid);
   const res = await updateSnippet(videoId, token, { description: job.suggestedDescription });
   if (!res.ok) throwWriteError(res.reason);
@@ -515,6 +567,8 @@ export async function scanAndProcess(
   if (!cfg.enabled || !cfg.playlists.length) return { scanned: 0, created: 0, written: 0, errors: 0 };
   const { apiKey } = getYoutubeOAuthConfig();
   if (!apiKey) return { scanned: 0, created: 0, written: 0, errors: 0 };
+  // Kota bloktaysa (gerçek 403 görülmüş) ya da günlük bütçe dolduysa bu turu hiç başlatma.
+  if ((await ytQuotaBlocked()) || (await ytBudgetExceeded(250))) return { scanned: 0, created: 0, written: 0, errors: 0 };
 
   const existing = new Set((await listJobs(uid)).map((j) => j.videoId));
   let scanned = 0;
@@ -536,6 +590,8 @@ export async function scanAndProcess(
       // Tur başına en çok MAX_NEW_PER_RUN yeni video işle; kalanlar sonraki cron turunda.
       // Kota patlamasını böler (ilk açılışta 50 videoyu tek seferde üretip yazmaz).
       if (processedNew >= MAX_NEW_PER_RUN) break outer;
+      // Tur ortasında kota dolduysa (ör. bir video ASR değil caption çekip tükettiyse) dur.
+      if (await ytQuotaBlocked()) break outer;
       existing.add(v.id);
       processedNew++;
       try {
