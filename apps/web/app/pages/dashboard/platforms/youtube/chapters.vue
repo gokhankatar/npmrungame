@@ -66,6 +66,8 @@ const pageError = ref("");
 const needRelink = ref(false);
 const linked = ref(false);
 const hasToken = ref(false);
+type Quota = { unlimited: boolean; limit: number; used: number; left: number; month: string; renewAt: string };
+const quota = ref<Quota | null>(null);
 const cfg = ref<Cfg>({ enabled: false, autoWrite: false, suggestTitle: false, suggestDesc: false, playlists: [] });
 const playlists = ref<Playlist[]>([]);
 const playlistsLoading = ref(false);
@@ -222,12 +224,13 @@ function errMsg(e: any): string {
 }
 
 async function loadConfig() {
-  const res = await authFetch<{ config: Cfg; linked: boolean; hasToken: boolean }>(
+  const res = await authFetch<{ config: Cfg; linked: boolean; hasToken: boolean; quota?: Quota }>(
     "/api/youtube/chapters/config"
   );
   cfg.value = res.config;
   linked.value = res.linked;
   hasToken.value = res.hasToken;
+  quota.value = res.quota ?? null;
 }
 
 async function loadPlaylists() {
@@ -680,6 +683,15 @@ onBeforeUnmount(() => {
               "Videolarının konuşmasından otomatik bölüm (chapter) üretir, onayınla açıklamaya yazar. Yeni videolar seçili playlist'lerde otomatik taranır."
             )
           }}
+        </p>
+        <p v-if="quota && quota.unlimited" class="ytc__quota ytc__quota--unlim">
+          <v-icon icon="mdi-infinity" size="15" />
+          {{ tt("Bu ay: Sınırsız (kanal sahibi)") }}
+        </p>
+        <p v-else-if="quota" class="ytc__quota" :class="{ 'ytc__quota--empty': quota.left <= 0 }">
+          <v-icon icon="mdi-ticket-confirmation-outline" size="15" />
+          {{ tt("Bu ay kalan bölümleme hakkı") }}:
+          <strong>{{ quota.left }}</strong> / {{ quota.limit }}
         </p>
       </div>
       <NuxtLink to="/dashboard/platforms/youtube" class="ytc__back">
@@ -1469,6 +1481,31 @@ onBeforeUnmount(() => {
   max-width: 46rem;
   line-height: 1.5;
   font-size: 0.9rem;
+}
+
+.ytc__quota {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin: 0.6rem 0 0;
+  padding: 0.3rem 0.65rem;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--panel-accent, #34d399) 35%, transparent);
+  background: color-mix(in srgb, var(--panel-accent, #34d399) 12%, transparent);
+  color: var(--panel-text, #e8eef7);
+  font-size: 0.8rem;
+  font-weight: 650;
+}
+.ytc__quota strong {
+  font-weight: 800;
+}
+.ytc__quota--unlim {
+  border-color: color-mix(in srgb, #a78bfa 40%, transparent);
+  background: color-mix(in srgb, #a78bfa 14%, transparent);
+}
+.ytc__quota--empty {
+  border-color: color-mix(in srgb, #f43f5e 45%, transparent);
+  background: color-mix(in srgb, #f43f5e 12%, transparent);
 }
 
 .ytc__state {

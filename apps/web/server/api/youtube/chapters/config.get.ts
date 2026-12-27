@@ -3,6 +3,7 @@ import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { requireUser } from "../../../utils/modules/auth/session";
 import { getUser } from "../../../utils/modules/users/privateFields";
 import { getChapterConfig } from "../../../utils/modules/youtube-chapters/engine";
+import { asrQuotaMe } from "../../../utils/modules/youtube-chapters/asrQuota";
 
 export default defineEventHandler(async (event) => {
   const uid = await requireUser(event);
@@ -10,11 +11,12 @@ export default defineEventHandler(async (event) => {
 
   const user = await getUser(uid);
   const channelId = String(user?.youtubeChannelId || "").trim();
-  const config = await getChapterConfig(uid);
+  const [config, quota] = await Promise.all([getChapterConfig(uid), asrQuotaMe(uid)]);
   return {
     config,
     channelId: channelId || null,
     linked: channelId.startsWith("UC"),
     hasToken: !!String(user?.youtubeRefreshToken || "").trim(),
+    quota,
   };
 });

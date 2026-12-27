@@ -13,6 +13,7 @@ import {
 } from "../../integrations/youtube/youtubeOAuth";
 import { commitUser, getUser } from "../users/privateFields";
 import { AsrQuotaError, asrEnabled, asrTranscript, type AsrProgress } from "./asr";
+import { ensureAsrQuota, spendAsrQuota } from "./asrQuota";
 import { buildChapters, formatChapters, type Chapter, type TranscriptSegment } from "./chapters";
 import { getVideoSnippet, updateSnippet, writeChapters } from "./description";
 import { buildSuggestions, gameNameFromPlaylist } from "./suggestions";
@@ -331,6 +332,8 @@ export async function generateJob(
   meta: { title?: string; playlistId?: string | null; thumb?: string | null; publishedAt?: string | null } = {},
   opts: { allowAsr?: boolean } = {}
 ): Promise<ChapterJob> {
+  // Aylık ücretsiz kota (sahip sınırsız). Hak yoksa iş yapılmadan 403.
+  await ensureAsrQuota(uid);
   const token = await getOwnerAccessToken(uid);
   const base: ChapterJob = {
     uid,
@@ -409,6 +412,13 @@ export async function generateJob(
     }
   } catch (e) {
     console.error("[yt-chapters] oneri uretilemedi", { videoId, msg: String((e as Error)?.message || e).slice(0, 120) });
+  }
+
+  // Başarılı bölümleme: aylık kotadan bir hak düş (sahip sınırsız → no-op).
+  try {
+    await spendAsrQuota(uid);
+  } catch (e) {
+    console.error("[yt-chapters] kota dusulemedi", { uid, msg: String((e as Error)?.message || e).slice(0, 120) });
   }
 
   return saveJob(finalJob);

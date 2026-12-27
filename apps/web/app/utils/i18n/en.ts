@@ -1,5 +1,7 @@
 /** tt() sözlüğü: Türkçe metin → İngilizcesi. Yalnızca İngilizce seçilince iner. */
 export const EN: Record<string, string> = {
+  "Bu ay kalan bölümleme hakkı": "Chapters left this month",
+  "Bu ay: Sınırsız (kanal sahibi)": "This month: Unlimited (channel owner)",
   " Ona orta karar bağlanmışsın; burada da gidişatı ilk bölümler belirler.": " You were moderately into it; here too, the first chapters will decide.",
   " Ondan erken kopmuşsun, burada da tempo düşerse ara verebilirsin.": " You dropped it early, and if the pace slows here you might take a break too.",
   " Onu sardıysa bu da seni içinde tutar.": " If that one hooked you, this will keep you in too.",
