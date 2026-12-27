@@ -4,6 +4,7 @@ import { requireUser } from "../../../utils/modules/auth/session";
 import { getUser } from "../../../utils/modules/users/privateFields";
 import { getChapterConfig } from "../../../utils/modules/youtube-chapters/engine";
 import { asrQuotaMe } from "../../../utils/modules/youtube-chapters/asrQuota";
+import { ytQuotaStatus } from "../../../utils/modules/youtube-chapters/ytUnits";
 
 export default defineEventHandler(async (event) => {
   const uid = await requireUser(event);
@@ -11,12 +12,13 @@ export default defineEventHandler(async (event) => {
 
   const user = await getUser(uid);
   const channelId = String(user?.youtubeChannelId || "").trim();
-  const [config, quota] = await Promise.all([getChapterConfig(uid), asrQuotaMe(uid)]);
+  const [config, quota, ytUnits] = await Promise.all([getChapterConfig(uid), asrQuotaMe(uid), ytQuotaStatus()]);
   return {
     config,
     channelId: channelId || null,
     linked: channelId.startsWith("UC"),
     hasToken: !!String(user?.youtubeRefreshToken || "").trim(),
     quota,
+    ytUnits,
   };
 });

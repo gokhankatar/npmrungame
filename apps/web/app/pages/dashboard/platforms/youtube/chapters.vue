@@ -68,6 +68,14 @@ const linked = ref(false);
 const hasToken = ref(false);
 type Quota = { unlimited: boolean; limit: number; used: number; left: number; month: string; renewAt: string };
 const quota = ref<Quota | null>(null);
+type YtUnits = { used: number; budget: number; limit: number; blocked: boolean; day: string };
+const ytUnits = ref<YtUnits | null>(null);
+// Günlük kota göstergesi: gösterilen oran bizim saydığımız birim / Google tavanı (10.000).
+const ytPct = computed(() => {
+  const u = ytUnits.value;
+  if (!u) return 0;
+  return Math.min(100, Math.round((u.used / u.limit) * 100));
+});
 const cfg = ref<Cfg>({ enabled: false, autoWrite: false, suggestTitle: false, suggestDesc: false, playlists: [] });
 const playlists = ref<Playlist[]>([]);
 const playlistsLoading = ref(false);
@@ -228,13 +236,14 @@ function errMsg(e: any): string {
 }
 
 async function loadConfig() {
-  const res = await authFetch<{ config: Cfg; linked: boolean; hasToken: boolean; quota?: Quota }>(
+  const res = await authFetch<{ config: Cfg; linked: boolean; hasToken: boolean; quota?: Quota; ytUnits?: YtUnits }>(
     "/api/youtube/chapters/config"
   );
   cfg.value = res.config;
   linked.value = res.linked;
   hasToken.value = res.hasToken;
   quota.value = res.quota ?? null;
+  ytUnits.value = res.ytUnits ?? null;
 }
 
 async function loadPlaylists() {
@@ -748,6 +757,28 @@ onBeforeUnmount(() => {
           {{ tt("Bu ay kalan bölümleme hakkı") }}:
           <strong>{{ quota.left }}</strong> / {{ quota.limit }}
         </p>
+        <div
+          v-if="ytUnits"
+          class="ytc__ytq"
+          :class="{ 'ytc__ytq--full': ytUnits.blocked || ytUnits.used >= ytUnits.budget }"
+        >
+          <div class="ytc__ytq-head">
+            <v-icon :icon="ytUnits.blocked ? 'mdi-alert-circle-outline' : 'mdi-youtube'" size="15" />
+            <span>
+              {{ tt("YouTube günlük kota") }}:
+              <strong>~{{ ytUnits.used.toLocaleString() }}</strong> / {{ ytUnits.limit.toLocaleString() }} {{ tt("birim") }}
+            </span>
+            <span class="ytc__ytq-reset">{{ tt("TR ~11:00'de sıfırlanır") }}</span>
+          </div>
+          <div class="ytc__ytq-bar"><span :style="{ width: ytPct + '%' }" /></div>
+          <p class="ytc__ytq-note">
+            {{
+              ytUnits.blocked
+                ? tt("Kota dolu — yeni üretim/yazma durduruldu, sıfırlanınca açılır.")
+                : tt("Yaklaşık değer (bizim saydığımız); kesin rakam Google Console'da.")
+            }}
+          </p>
+        </div>
       </div>
       <NuxtLink to="/dashboard/platforms/youtube" class="ytc__back">
         <v-icon icon="mdi-chevron-left" size="18" />
@@ -1627,6 +1658,61 @@ onBeforeUnmount(() => {
 .ytc__quota--empty {
   border-color: color-mix(in srgb, #f43f5e 45%, transparent);
   background: color-mix(in srgb, #f43f5e 12%, transparent);
+}
+
+/* YouTube günlük kota göstergesi */
+.ytc__ytq {
+  margin: 0.6rem 0 0;
+  padding: 0.55rem 0.75rem;
+  max-width: 460px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--panel-text, #e8eef7) 14%, transparent);
+  background: color-mix(in srgb, var(--panel-text, #e8eef7) 5%, transparent);
+}
+.ytc__ytq--full {
+  border-color: color-mix(in srgb, #f43f5e 45%, transparent);
+  background: color-mix(in srgb, #f43f5e 10%, transparent);
+}
+.ytc__ytq-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.8rem;
+  font-weight: 650;
+  color: var(--panel-text, #e8eef7);
+}
+.ytc__ytq-head strong {
+  font-weight: 800;
+}
+.ytc__ytq-reset {
+  margin-left: auto;
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.65;
+}
+.ytc__ytq-bar {
+  margin: 0.4rem 0 0.35rem;
+  height: 6px;
+  border-radius: 999px;
+  overflow: hidden;
+  background: color-mix(in srgb, var(--panel-text, #e8eef7) 12%, transparent);
+}
+.ytc__ytq-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--panel-accent, #34d399);
+  transition: width 0.3s ease;
+}
+.ytc__ytq--full .ytc__ytq-bar > span {
+  background: #f43f5e;
+}
+.ytc__ytq-note {
+  margin: 0;
+  font-size: 0.72rem;
+  opacity: 0.7;
+  color: var(--panel-text, #e8eef7);
 }
 
 .ytc__state {

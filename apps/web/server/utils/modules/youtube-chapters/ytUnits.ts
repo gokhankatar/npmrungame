@@ -12,6 +12,8 @@
 import { cacheGet, cacheHgetall, cacheHincr, cacheSet } from "../../infra/cache";
 
 const TZ = "America/Los_Angeles"; // Google YouTube kotası bu dilimde (gece yarısı) sıfırlanır
+/** Google günlük YouTube Data API tavanı (varsayılan). */
+export const YT_DAILY_LIMIT = 10_000;
 /** Günlük tavan 10.000; 9.000'de dur → diğer tüketiciler (channel/insights) ve pay için ~1.000 tampon. */
 export const YT_DAILY_BUDGET = 9_000;
 
@@ -68,4 +70,18 @@ export async function markYtQuotaBlocked(): Promise<void> {
 /** Bugün kota blokta mı (gerçek 403 görülmüş)? */
 export async function ytQuotaBlocked(): Promise<boolean> {
   return (await cacheGet<number>(blockKey())) === 1;
+}
+
+export type YtQuotaStatus = {
+  used: number; // bizim saydığımız birim (bölümleme için gerçeğe yakın; Google'ın tam sayısı değil)
+  budget: number; // güvenli günlük bütçe eşiği
+  limit: number; // Google tavanı
+  blocked: boolean; // gerçek 403 görülmüş mü
+  day: string; // Pasifik günü (YYYY-MM-DD)
+};
+
+/** Panelde göstermek için günlük YouTube kota durumu (owner). */
+export async function ytQuotaStatus(): Promise<YtQuotaStatus> {
+  const [used, blocked] = await Promise.all([ytUnitsToday(), ytQuotaBlocked()]);
+  return { used, budget: YT_DAILY_BUDGET, limit: YT_DAILY_LIMIT, blocked, day: ytDayKey() };
 }
