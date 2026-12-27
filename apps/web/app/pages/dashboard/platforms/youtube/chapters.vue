@@ -1694,6 +1694,7 @@ onBeforeUnmount(() => {
   gap: 0.75rem;
   flex-wrap: wrap;
   margin-top: 0.6rem;
+  margin-bottom: 1.25rem;
 }
 .ytc__quota-row .ytc__quota,
 .ytc__quota-row .ytc__ytq {
