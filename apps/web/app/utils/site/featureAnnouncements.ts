@@ -1,5 +1,6 @@
 /** Panele girince bir kez gösterilen özellik duyuruları */
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 
 export type FeatureAnnouncementBuiltIn = {
   id: string;
@@ -20,7 +21,7 @@ export type FeatureAnnouncementBuiltIn = {
   /** İkonlu maddeler (gövdenin altında) */
   steps?: { icon: string; key: string }[];
   /** İkon yerine 3D illüstrasyon sahnesi */
-  art?: "relax" | "fit";
+  art?: "relax" | "fit" | "youtube";
 };
 
 /** Owner’ın Firestore’dan yayınladığı duyuru */
@@ -53,7 +54,7 @@ export type FeatureAnnouncementDisplay = {
   secondaryTo?: string;
   autoCloseMs?: number;
   steps?: { icon: string; text: string }[];
-  art?: "relax" | "fit";
+  art?: "relax" | "fit" | "youtube";
 };
 
 export const FEATURE_ANNOUNCE_DOC = "feature_announcements";
@@ -95,6 +96,24 @@ export const FEATURE_ANNOUNCE_ACCENTS = [
  * Yeni büyük güncellemeler için owner paneli → Duyurular kullan.
  */
 export const FEATURE_ANNOUNCEMENTS: FeatureAnnouncementBuiltIn[] = [
+  {
+    id: "youtube-chapters-2026-12",
+    icon: "mdi-youtube",
+    accent: "#ef4444",
+    titleKey: "panel.announce.ytc.title",
+    bodyKey: "panel.announce.ytc.body",
+    ctaLabelKey: "panel.announce.ytc.cta",
+    ctaTo: "/dashboard/platforms/youtube/chapters",
+    priority: true,
+    art: "youtube",
+    // Özellik şimdilik yalnızca kanal sahibine açık; jeton sistemiyle herkese açılınca bu satır kaldırılacak
+    hideIf: (user) => !isChannelOwner(String(user?.uid || "")),
+    steps: [
+      { icon: "mdi-closed-caption-outline", key: "panel.announce.ytc.s1" },
+      { icon: "mdi-format-title", key: "panel.announce.ytc.s2" },
+      { icon: "mdi-youtube", key: "panel.announce.ytc.s3" },
+    ],
+  },
   {
     id: "play-fit-2026-12",
     icon: "mdi-auto-fix",

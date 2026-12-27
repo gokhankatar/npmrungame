@@ -1,6 +1,6 @@
 # Boşta otomatik veri doldurma (plan)
 
-**Durum:** Fikir (26 Aralık 2026). Önce YouTube/ASR + jeton işi bitecek, sonra sıraya girer.
+**Durum:** CANLI (27 Aralık 2026 — sürüm 11.7.1). Worker cron `backfill-catalog` (`8-59/20 * * * *`) → `/api/cron/backfill-catalog`; fire-and-forget + Redis kilidi. Oyun tarafı (IGDB `igdb_ttb`) devreye alındı; günlük özet maili TR 09:00 sonrası ilk turda bir önceki günün istatistikleriyle gider. Kod: `apps/web/server/utils/modules/catalog/backfill.ts`. TMDB/medya tarafı ileride.
 
 ## Amaç
 

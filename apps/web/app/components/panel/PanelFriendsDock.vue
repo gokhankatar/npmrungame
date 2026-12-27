@@ -4,16 +4,27 @@
  * Durum /api/friends/status'tan dakikada bir gelir (useFriendStatus). Mesajlar ve Arkadaşlarım sayfasında gizlenir.
  */
 import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";
+import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
+import { refreshChatConversations, setChatConversationRead } from "~/composables/social/useChatInbox";
+import { openThread, setChatState, type ChatThread } from "~/utils/social/chatStore";
+import {
+  CHAT_MAX_LEN,
+  CHAT_SEND_COOLDOWN_MS,
+  normalizeChatText,
+  type ChatMessage,
+} from "~/utils/social/chat";
 import { FRIEND_PLATFORMS, type FriendStatus } from "~/utils/social/friendStatus";
 import { FRIEND_STATE_RANK, friendStatusText } from "~/utils/social/friendStatusText";
 
 const { tx, locale } = useAppLocale();
 const route = useRoute();
+const _store = store();
 const { friends } = useFriendInbox();
 const { status, nowMs, loadStatus } = useFriendStatus();
 const en = computed(() => locale.value === "en");
+const meUid = computed(() => String(_store.user?.uid || ""));
 
 const hidden = computed(() => /^\/dashboard\/(messages|friends)(\/|$)/.test(route.path));
 const open = ref(false);
@@ -58,9 +69,145 @@ const label = computed(() =>
 const menuFor = ref<string | null>(null);
 const toggleMenu = (uid: string) => (menuFor.value = menuFor.value === uid ? null : uid);
 
+/* ── Kutu içi mini sohbet ── */
+const chatWith = ref<Row | null>(null);
+const msgs = ref<ChatMessage[]>([]);
+const chatLoading = ref(false);
+const chatError = ref("");
+const draft = ref("");
+const sending = ref(false);
+const sendError = ref("");
+const peerReadAt = ref(0);
+let thread: ChatThread | null = null;
+let lastSendAt = 0;
+const scroller = ref<HTMLElement | null>(null);
+const inputEl = ref<HTMLTextAreaElement | null>(null);
+
+const isFriend = (uid: string) => friends.value.some((f) => f.otherUid === uid);
+const isSeen = (m: ChatMessage) =>
+  m.from === meUid.value && !m.pending && m.createdAtMs <= peerReadAt.value;
+
+function fmtChatTime(ms: number) {
+  try {
+    return new Date(ms).toLocaleTimeString(en.value ? "en-US" : "tr-TR", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  } catch {
+    return "";
+  }
+}
+
+function scrollChatBottom(smooth = true) {
+  nextTick(() => {
+    const el = scroller.value;
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: smooth ? "smooth" : "auto" });
+  });
+}
+
+async function markChatRead() {
+  const o = chatWith.value?.uid;
+  if (!o) return;
+  try {
+    await setChatState(o, "read");
+    setChatConversationRead(o);
+  } catch {
+    /* sıradaki yoklamada */
+  }
+}
+
+function stopChat() {
+  thread?.stop();
+  thread = null;
+  peerReadAt.value = 0;
+}
+
+function openChat(r: Row) {
+  menuFor.value = null;
+  if (chatWith.value?.uid === r.uid) return;
+  stopChat();
+  chatWith.value = r;
+  msgs.value = [];
+  draft.value = "";
+  sendError.value = "";
+  chatError.value = "";
+  const me = meUid.value;
+  if (!me) return;
+  chatLoading.value = true;
+  thread = openThread(me, r.uid, {
+    onMessages(list) {
+      const grew = list.length > msgs.value.length;
+      const last = list[list.length - 1];
+      msgs.value = list;
+      chatLoading.value = false;
+      chatError.value = "";
+      if (last && grew) scrollChatBottom();
+      if (last && last.from !== me) void markChatRead();
+    },
+    onPeerRead: (ms) => (peerReadAt.value = Math.max(peerReadAt.value, ms)),
+    onTyping: () => {},
+    onError() {
+      chatLoading.value = false;
+      chatError.value = tx("panel.dock.chatFail");
+    },
+  });
+  void markChatRead();
+  nextTick(() => inputEl.value?.focus());
+}
+
+function backToList() {
+  stopChat();
+  chatWith.value = null;
+  msgs.value = [];
+  draft.value = "";
+  sendError.value = "";
+}
+
+async function sendMsg() {
+  const me = meUid.value;
+  const current = thread;
+  const other = chatWith.value?.uid;
+  if (!me || !current || !other || sending.value) return;
+  const text = normalizeChatText(draft.value);
+  if (!text) return;
+  if (text.length > CHAT_MAX_LEN) {
+    sendError.value = tx("panel.dock.tooLong");
+    return;
+  }
+  if (!isFriend(other)) {
+    sendError.value = tx("panel.dock.onlyFriends");
+    return;
+  }
+  const now = Date.now();
+  if (now - lastSendAt < CHAT_SEND_COOLDOWN_MS) return;
+  lastSendAt = now;
+  sending.value = true;
+  sendError.value = "";
+  draft.value = "";
+  try {
+    await current.send(text);
+    void refreshChatConversations(me);
+    scrollChatBottom();
+  } catch {
+    if (thread === current && !draft.value) draft.value = text;
+    sendError.value = tx("panel.dock.sendFail");
+  } finally {
+    sending.value = false;
+    nextTick(() => inputEl.value?.focus());
+  }
+}
+
+function onComposeKey(e: KeyboardEvent) {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    void sendMsg();
+  }
+}
+
 function close(focusBack = false) {
   open.value = false;
   menuFor.value = null;
+  backToList();
   if (focusBack) toggle.value?.focus();
 }
 function flip() {
@@ -68,8 +215,10 @@ function flip() {
   if (open.value) void loadStatus();
 }
 function onKey(e: KeyboardEvent) {
-  if (e.key === "Escape" && menuFor.value) menuFor.value = null;
-  else if (e.key === "Escape" && open.value) close(true);
+  if (e.key !== "Escape") return;
+  if (menuFor.value) menuFor.value = null;
+  else if (chatWith.value) backToList();
+  else if (open.value) close(true);
 }
 function onDown(e: PointerEvent) {
   if (open.value && root.value && !root.value.contains(e.target as Node)) close();
@@ -88,6 +237,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("keydown", onKey);
   document.removeEventListener("pointerdown", onDown);
   document.documentElement.style.overflow = "";
+  stopChat();
 });
 </script>
 
@@ -97,7 +247,65 @@ onBeforeUnmount(() => {
       <div v-if="open" class="fdock__back" aria-hidden="true" @click="close()" />
     </Transition>
     <Transition name="fdock-pop">
-      <section v-if="open" id="fdock-panel" class="fdock__panel" role="dialog" :aria-label="tx('panel.dock.title')">
+      <section v-if="open" id="fdock-panel" class="fdock__panel" :class="{ 'fdock__panel--chat': chatWith }" role="dialog" :aria-label="tx('panel.dock.title')">
+        <!-- ── Kutu içi mini sohbet ── -->
+        <template v-if="chatWith">
+          <header class="fdock__head fdock__head--chat">
+            <button type="button" class="fdock__cback" :aria-label="tx('panel.dock.back')" @click="backToList">
+              <v-icon icon="mdi-arrow-left" size="20" />
+            </button>
+            <span class="fdock__av fdock__av--sm" :data-state="chatWith.s?.state || 'away'">
+              <DiscoverAvatar :src="chatWith.photo" :name="chatWith.name" />
+              <i class="fdock__dot" aria-hidden="true" />
+            </span>
+            <strong class="fdock__cname">{{ chatWith.name }}</strong>
+            <NuxtLink :to="`/dashboard/messages?with=${chatWith.uid}`" class="fdock__full" :aria-label="tx('panel.dock.openFull')">
+              <v-icon icon="mdi-open-in-new" size="16" />
+            </NuxtLink>
+            <button type="button" class="fdock__x" :aria-label="tx('panel.dock.close')" @click="close(true)">
+              <v-icon icon="mdi-close" size="18" />
+            </button>
+          </header>
+
+          <div ref="scroller" class="fdock__chat">
+            <p v-if="chatLoading" class="fdock__chat-note">{{ tx("panel.dock.chatLoading") }}</p>
+            <p v-else-if="chatError" class="fdock__chat-note fdock__chat-note--err">{{ chatError }}</p>
+            <p v-else-if="!msgs.length" class="fdock__chat-note">{{ tx("panel.dock.chatEmpty") }}</p>
+            <template v-else>
+              <div
+                v-for="m in msgs"
+                :key="m.id"
+                class="fdock__msg"
+                :class="{ 'fdock__msg--me': m.from === meUid, 'fdock__msg--pending': m.pending }"
+              >
+                <span class="fdock__bubble">{{ m.text }}</span>
+                <time class="fdock__mt">
+                  {{ fmtChatTime(m.createdAtMs) }}
+                  <span v-if="isSeen(m)"> · {{ tx("panel.dock.seen") }}</span>
+                </time>
+              </div>
+            </template>
+          </div>
+
+          <form class="fdock__compose" @submit.prevent="sendMsg">
+            <textarea
+              ref="inputEl"
+              v-model="draft"
+              rows="1"
+              :maxlength="CHAT_MAX_LEN"
+              :placeholder="tx('panel.dock.composePh')"
+              class="fdock__input"
+              @keydown="onComposeKey"
+            />
+            <button type="submit" class="fdock__send" :disabled="sending || !draft.trim()" :aria-label="tx('panel.dock.sendMsg')">
+              <v-icon icon="mdi-send" size="18" />
+            </button>
+          </form>
+          <p v-if="sendError" class="fdock__cerr" role="alert">{{ sendError }}</p>
+        </template>
+
+        <!-- ── Arkadaş listesi ── -->
+        <template v-else>
         <header class="fdock__head">
           <strong>{{ tx("panel.dock.title") }}</strong>
           <span v-if="activeCount" class="fdock__sum">{{ tx("panel.dock.btnOnline").replace("{n}", String(activeCount)) }}</span>
@@ -153,10 +361,10 @@ onBeforeUnmount(() => {
                   aria-hidden="true"
                 />
                 <div v-if="menuFor === r.uid" :id="`fdock-menu-${r.uid}`" class="fdock__menu">
-                  <NuxtLink :to="`/dashboard/messages?with=${r.uid}`" class="fdock__act">
+                  <button type="button" class="fdock__act" @click="openChat(r)">
                     <v-icon icon="mdi-message-text-outline" size="17" />
                     {{ tx("panel.dock.sendMsg") }}
-                  </NuxtLink>
+                  </button>
                   <NuxtLink :to="`/oyuncu/${r.uid}`" class="fdock__act">
                     <v-icon icon="mdi-account-outline" size="17" />
                     {{ tx("panel.dock.profile") }}
@@ -168,6 +376,7 @@ onBeforeUnmount(() => {
         </div>
 
         <NuxtLink to="/dashboard/friends" class="fdock__all">{{ tx("panel.dock.all") }}</NuxtLink>
+        </template>
       </section>
     </Transition>
 
@@ -567,6 +776,164 @@ onBeforeUnmount(() => {
 }
 .fdock__all:hover {
   background: rgb(148 163 184 / 0.08);
+}
+
+/* ── Kutu içi mini sohbet ── */
+/* Sohbet açıkken kutu rahat/uzun olsun */
+.fdock__panel--chat {
+  height: min(33rem, calc(100dvh - 6rem));
+}
+.fdock__head--chat {
+  gap: 0.5rem;
+  padding: 0.6rem 0.5rem 0.6rem 0.4rem;
+}
+.fdock__cback {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  color: var(--panel-muted, #9fb0c4);
+}
+.fdock__cback:hover {
+  background: rgb(148 163 184 / 0.14);
+  color: var(--panel-text, #e8eef7);
+}
+.fdock__av--sm {
+  width: 2rem;
+  height: 2rem;
+}
+.fdock__av--sm[data-state="online"] .fdock__dot {
+  background: var(--on);
+}
+.fdock__av--sm[data-state="playing"] .fdock__dot {
+  background: var(--live);
+}
+.fdock__cname {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fdock__full {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--panel-muted, #9fb0c4);
+}
+.fdock__full:hover {
+  background: rgb(148 163 184 / 0.14);
+  color: var(--panel-text, #e8eef7);
+}
+.fdock__cback:focus-visible,
+.fdock__full:focus-visible,
+.fdock__send:focus-visible {
+  outline: 2px solid var(--panel-accent, #6ee7b7);
+  outline-offset: 1px;
+}
+.fdock__chat {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 0.35rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0.7rem 0.75rem;
+  min-height: 9rem;
+}
+.fdock__chat-note {
+  margin: auto;
+  color: var(--panel-muted, #9fb0c4);
+  font-size: 0.85rem;
+  text-align: center;
+}
+.fdock__chat-note--err {
+  color: #fb7185;
+}
+.fdock__msg {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  max-width: 82%;
+}
+.fdock__msg--me {
+  align-self: flex-end;
+  align-items: flex-end;
+}
+.fdock__bubble {
+  padding: 0.45rem 0.7rem;
+  border-radius: 1rem 1rem 1rem 0.3rem;
+  background: rgb(148 163 184 / 0.16);
+  color: var(--panel-text, #e8eef7);
+  font-size: 0.86rem;
+  line-height: 1.35;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+.fdock__msg--me .fdock__bubble {
+  border-radius: 1rem 1rem 0.3rem 1rem;
+  background: linear-gradient(135deg, #0f9d7a 0%, #0b7a8f 100%);
+  color: #fff;
+}
+.fdock__msg--pending .fdock__bubble {
+  opacity: 0.6;
+}
+.fdock__mt {
+  margin-top: 0.12rem;
+  padding: 0 0.3rem;
+  color: var(--panel-muted, #9fb0c4);
+  font-size: 0.66rem;
+}
+.fdock__compose {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border-top: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.2));
+}
+.fdock__input {
+  flex: 1;
+  max-height: 6rem;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.25));
+  border-radius: 0.8rem;
+  background: rgb(var(--ink) / 0.05);
+  color: var(--panel-text, #e8eef7);
+  font: inherit;
+  font-size: 0.86rem;
+  line-height: 1.35;
+  resize: none;
+}
+.fdock__input:focus-visible {
+  outline: none;
+  border-color: var(--panel-accent, #6ee7b7);
+}
+.fdock__send {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 50%;
+  background: var(--panel-accent, #34d399);
+  color: #05140e;
+  transition: opacity 0.15s ease;
+}
+.fdock__send:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.fdock__cerr {
+  margin: 0;
+  padding: 0 0.75rem 0.5rem;
+  color: #fb7185;
+  font-size: 0.75rem;
 }
 
 .fdock-pop-enter-active,

@@ -128,6 +128,27 @@ function onSecondary() {
           <img src="/media/announce/game.png" alt="" width="84" height="84" />
           <img src="/media/announce/sparkles.png" alt="" class="spark" width="36" height="36" />
         </div>
+        <div v-else-if="current.art === 'youtube'" class="feat-yt" aria-hidden="true">
+          <div class="feat-yt__screen">
+            <span class="feat-yt__play">
+              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+            <div class="feat-yt__bar">
+              <span class="feat-yt__progress" />
+              <i class="feat-yt__tick" style="left: 24%; animation-delay: 0.55s" />
+              <i class="feat-yt__tick" style="left: 46%; animation-delay: 1s" />
+              <i class="feat-yt__tick" style="left: 68%; animation-delay: 1.45s" />
+              <i class="feat-yt__tick" style="left: 86%; animation-delay: 1.9s" />
+            </div>
+          </div>
+          <img
+            src="/media/announce/sparkles.png"
+            alt=""
+            class="feat-yt__spark"
+            width="40"
+            height="40"
+          />
+        </div>
         <div v-else class="feat-ann__icon" aria-hidden="true">
           <v-icon :icon="current.icon" size="28" />
         </div>
@@ -212,6 +233,82 @@ function onSecondary() {
 @keyframes feat-fit-fill { from { stroke-dashoffset: 100; } }
 @keyframes feat-fit-float { 50% { transform: translateY(-6px) rotate(-5deg); } }
 @media (prefers-reduced-motion: reduce) { .feat-fit * { animation: none; } }
+
+/* YouTube: oto-bölüm sahnesi — kırmızı oynat + çubukta beliren bölüm işaretleri */
+.feat-yt { position: relative; display: grid; place-items: center; width: 11rem; height: 7rem; margin: 0 auto 0.7rem; }
+.feat-yt__screen {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 11rem;
+  height: 6.1rem;
+  border-radius: 0.85rem;
+  background: linear-gradient(158deg, #232a38, #0a0e16);
+  border: 1px solid rgb(255 255 255 / 0.09);
+  box-shadow: 0 14px 30px rgb(0 0 0 / calc(0.5 * var(--sh)));
+  overflow: hidden;
+}
+.feat-yt__play {
+  display: grid;
+  place-items: center;
+  width: 2.7rem;
+  height: 2.7rem;
+  border-radius: 999px;
+  background: var(--feat-accent);
+  animation: feat-yt-pulse 2.1s ease-out infinite;
+}
+.feat-yt__play svg { width: 1.3rem; height: 1.3rem; fill: #fff; margin-left: 2px; }
+@keyframes feat-yt-pulse {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--feat-accent) 55%, transparent); transform: scale(1); }
+  70% { box-shadow: 0 0 0 13px transparent; transform: scale(1.05); }
+  100% { box-shadow: 0 0 0 0 transparent; transform: scale(1); }
+}
+.feat-yt__bar {
+  position: absolute;
+  left: 0.55rem;
+  right: 0.55rem;
+  bottom: 0.55rem;
+  height: 5px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+}
+.feat-yt__progress {
+  position: absolute;
+  inset: 0;
+  width: 0;
+  border-radius: inherit;
+  background: var(--feat-accent);
+  box-shadow: 0 0 6px var(--feat-accent);
+  animation: feat-yt-fill 3.4s cubic-bezier(0.3, 0.7, 0.3, 1) infinite;
+}
+@keyframes feat-yt-fill { 0% { width: 0; } 68%, 100% { width: 100%; } }
+.feat-yt__tick {
+  position: absolute;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 0 6px var(--feat-accent);
+  transform: translate(-50%, -50%) scale(0);
+  opacity: 0;
+  animation: feat-yt-tick 3.4s ease-out infinite;
+}
+@keyframes feat-yt-tick {
+  0%, 8% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+  20% { transform: translate(-50%, -50%) scale(1.35); opacity: 1; }
+  30%, 100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+}
+.feat-yt__spark {
+  position: absolute;
+  top: -0.2rem;
+  right: 0.1rem;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.4));
+  animation: feat-spark 2.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) { .feat-yt * { animation: none; } .feat-yt__progress { width: 100%; } .feat-yt__tick { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+
 .feat-ann {
   position: fixed;
   inset: 0;
