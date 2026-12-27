@@ -268,6 +268,48 @@ async function loadVideos() {
   }
 }
 
+/* ---- Tüm işlerin kuyruğu (sayfa altı, playlist'ten bağımsız) ---- */
+type QueueJob = {
+  videoId: string;
+  title: string;
+  thumb?: string | null;
+  status: string;
+  playlistId?: string | null;
+  error?: string | null;
+  chapterCount?: number;
+  generatedAt?: string | null;
+  writtenAt?: string | null;
+  publishedAt?: string | null;
+};
+const allJobs = ref<QueueJob[]>([]);
+// Terminal olmayan = kuyrukta bekleyen iş (atlandı/yazıldı/zaten damgalı hariç).
+const QUEUE_STATUSES = ["queued", "pending", "generated", "error"];
+const queueJobs = computed(() =>
+  allJobs.value
+    .filter((j) => QUEUE_STATUSES.includes(j.status))
+    .sort((a, b) => String(b.generatedAt || "").localeCompare(String(a.generatedAt || "")))
+);
+const queueCounts = computed(() => {
+  const c = { queued: 0, pending: 0, generated: 0, error: 0 };
+  for (const j of allJobs.value) if (j.status in c) c[j.status as keyof typeof c]++;
+  return c;
+});
+// Kuyrukta aktif (ses çözülen / bekleyen) iş var mı — poll'u tetikler.
+const queueActive = computed(() => queueJobs.value.some((j) => j.status === "queued" || j.status === "pending"));
+
+/** Tüm işleri çeker (DB, kota harcamaz). Sayfa altı kuyruğu + canlı poll bunu kullanır. */
+async function loadQueue() {
+  try {
+    const res = await authFetch<{ jobs: QueueJob[] }>("/api/youtube/chapters/jobs");
+    allJobs.value = res.jobs || [];
+  } catch {
+    // sessiz geç
+  }
+}
+
+const playlistTitleOf = (id?: string | null) =>
+  (id && (cfg.value.playlists.find((p) => p.id === id)?.title || playlists.value.find((p) => p.id === id)?.title)) || "";
+
 /* ---- Çözümleme (ASR) ilerleme kartı: queued işleri canlı izle ---- */
 const nowMs = ref(Date.now());
 let pollTimer: ReturnType<typeof setInterval> | null = null;
@@ -276,9 +318,9 @@ const hasQueued = computed(() => videos.value.some((v) => v.status === "queued")
 
 /** jobs.get (yalnızca DB, YouTube kotası harcamaz) ile queued işlerin durum/ilerlemesini tazeler. */
 async function pollQueued() {
-  if (!hasQueued.value) return;
   try {
     const res = await authFetch<{ jobs: Array<Record<string, any>> }>("/api/youtube/chapters/jobs");
+    allJobs.value = res.jobs as QueueJob[]; // sayfa altı kuyruğunu da canlı tut
     const byId = new Map(res.jobs.map((j) => [String(j.videoId), j]));
     for (const v of videos.value) {
       const j = byId.get(v.id);
@@ -299,9 +341,9 @@ async function pollQueued() {
   }
 }
 
-/** queued iş varsa 4 sn'de bir poll + 1 sn'de bir saat (geçen süre canlı); yoksa durdur. */
+/** Kuyrukta/aktif iş varsa 4 sn'de bir poll + 1 sn'de bir saat (geçen süre canlı); yoksa durdur. */
 function syncPolling() {
-  const want = hasQueued.value;
+  const want = hasQueued.value || queueActive.value;
   if (want && !pollTimer) {
     pollTimer = setInterval(pollQueued, 4000);
     clockTimer = setInterval(() => (nowMs.value = Date.now()), 1000);
@@ -312,7 +354,7 @@ function syncPolling() {
     clockTimer = null;
   }
 }
-watch(hasQueued, syncPolling);
+watch([hasQueued, queueActive], syncPolling);
 
 const ASR_STAGE: Record<string, { label: string; icon: string }> = {
   hazirlik: { label: tt("Hazırlanıyor"), icon: "mdi-cog-outline" },
@@ -416,6 +458,7 @@ async function genVideo(v: VideoRow) {
     showToast(errMsg(e));
   } finally {
     busy.value = { ...busy.value, [v.id]: "" };
+    void loadQueue();
   }
 }
 
@@ -439,6 +482,7 @@ async function writeVideo(v: VideoRow) {
     v.writtenAt = res.job.writtenAt || null;
     showToast(tt("Açıklamaya yazıldı") + " ✅");
     loadPlaylists(); // kart "damga yok" sayacını tazele
+    loadQueue();
   } catch (e: any) {
     showToast(errMsg(e));
   } finally {
@@ -502,6 +546,7 @@ async function writeDescFor(v: VideoRow) {
     v.descWrittenAt = res.job.descWrittenAt || null;
     showToast(tt("Açıklama yazıldı") + " ✅");
     loadPlaylists();
+    loadQueue();
   } catch (e: any) {
     showToast(errMsg(e));
   } finally {
@@ -528,6 +573,7 @@ async function skipVideo(v: VideoRow, skip: boolean) {
     showToast(errMsg(e));
   } finally {
     busy.value = { ...busy.value, [v.id]: "" };
+    void loadQueue();
   }
 }
 
@@ -617,6 +663,7 @@ async function runPlaylist(write: boolean) {
   }
   bulk.value.running = false;
   loadPlaylists(); // playlist sayaçlarını tazele
+  loadQueue();
   if (stopped) {
     showToast(tt("Durduruldu — önce kanalı 'yazma izniyle' bağlaman gerekiyor."));
   } else if (fail && ok) {
@@ -655,7 +702,11 @@ onMounted(async () => {
   loading.value = true;
   try {
     await loadConfig();
-    if (linked.value) await loadPlaylists();
+    if (linked.value) {
+      await loadPlaylists();
+      await loadQueue();
+      syncPolling(); // başka playlist'te queued iş varsa canlı poll başlasın
+    }
   } catch (e: any) {
     pageError.value = errMsg(e);
   } finally {
@@ -904,7 +955,7 @@ onBeforeUnmount(() => {
             <h2>{{ tt("Playlist'ler") }}</h2>
             <small>{{ tt("Otomasyonda olanları işaretle; videolarını görmek için tıkla.") }}</small>
           </div>
-          <div v-if="playlists.length > PL_PAGE_OPTIONS[0]" class="ytc__perpage">
+          <div v-if="playlists.length > (PL_PAGE_OPTIONS[0] ?? 0)" class="ytc__perpage">
             <span>{{ tt("Sayfa başına") }}</span>
             <div class="ytc__seg">
               <button
@@ -1343,6 +1394,72 @@ onBeforeUnmount(() => {
           >
             <v-icon icon="mdi-chevron-right" size="18" />
           </button>
+        </div>
+      </section>
+
+      <!-- Kuyruk: tüm playlist'lerdeki bekleyen işlerim (seçili playlist'ten bağımsız) -->
+      <section class="ytc__card ytc__queue">
+        <div class="ytc__card-head">
+          <div class="ytc__vid-head-title">
+            <h2>{{ tt("Kuyruk") }}</h2>
+            <small>{{ tt("Tüm playlist'lerde bekleyen işlerin burada; iş bittikçe listeden düşer.") }}</small>
+          </div>
+          <span class="ytc__queue-count" :class="{ 'ytc__queue-count--zero': !queueJobs.length }">
+            <v-icon icon="mdi-tray-full" size="15" />
+            {{ queueJobs.length }} {{ tt("bekliyor") }}
+          </span>
+        </div>
+
+        <div v-if="queueJobs.length" class="ytc__queue-chips">
+          <span v-if="queueCounts.queued" class="ytc__qchip ytc__qchip--queued">
+            <v-icon icon="mdi-progress-clock" size="14" />{{ queueCounts.queued }} {{ tt("ses çözülüyor") }}
+          </span>
+          <span v-if="queueCounts.pending" class="ytc__qchip ytc__qchip--pending">
+            <v-icon icon="mdi-timer-sand" size="14" />{{ queueCounts.pending }} {{ tt("bekliyor") }}
+          </span>
+          <span v-if="queueCounts.generated" class="ytc__qchip ytc__qchip--generated">
+            <v-icon icon="mdi-eye-outline" size="14" />{{ queueCounts.generated }} {{ tt("onay bekliyor") }}
+          </span>
+          <span v-if="queueCounts.error" class="ytc__qchip ytc__qchip--error">
+            <v-icon icon="mdi-alert-circle-outline" size="14" />{{ queueCounts.error }} {{ tt("hata") }}
+          </span>
+        </div>
+
+        <ul v-if="queueJobs.length" class="ytc__queue-list">
+          <li v-for="j in queueJobs" :key="j.videoId" class="ytc__qitem" :data-k="statusOf(j.status).cls">
+            <a
+              :href="`https://www.youtube.com/watch?v=${j.videoId}`"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="ytc__qitem-thumb"
+            >
+              <img v-if="j.thumb" :src="j.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
+              <v-icon v-else icon="mdi-youtube" size="20" />
+            </a>
+            <div class="ytc__qitem-meta">
+              <strong>{{ j.title || j.videoId }}</strong>
+              <small>
+                <span class="ytc__qitem-badge" :class="`ytc__qitem-badge--${statusOf(j.status).cls}`">
+                  <v-icon :icon="statusOf(j.status).icon" size="13" />{{ statusOf(j.status).label }}
+                </span>
+                <template v-if="j.status === 'generated' && j.chapterCount"> · {{ j.chapterCount }} {{ tt("bölüm") }}</template>
+                <template v-if="j.status === 'error' && j.error"> · {{ j.error }}</template>
+                <template v-if="playlistTitleOf(j.playlistId)"> · {{ playlistTitleOf(j.playlistId) }}</template>
+              </small>
+            </div>
+            <button
+              v-if="j.playlistId && j.playlistId !== selectedId"
+              type="button"
+              class="ytc__btn ytc__btn--sm"
+              @click="selectedId = j.playlistId as string"
+            >
+              {{ tt("Git") }}
+            </button>
+          </li>
+        </ul>
+        <div v-else class="ytc__state ytc__state--sm">
+          <v-icon icon="mdi-check-circle-outline" size="22" color="#22c55e" />
+          {{ tt("Kuyrukta bekleyen iş yok — hepsi işlendi.") }}
         </div>
       </section>
     </template>
@@ -2930,5 +3047,117 @@ onBeforeUnmount(() => {
 .ytc-modal-leave-to .ytc__modal {
   transform: translateY(0.8rem) scale(0.97);
   opacity: 0;
+}
+
+/* ---- Kuyruk (tüm işlerim, sayfa altı) ---- */
+.ytc__queue-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.3rem 0.7rem;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #ffab40;
+  background: color-mix(in srgb, #ffab40 14%, transparent);
+  border: 1px solid color-mix(in srgb, #ffab40 32%, transparent);
+}
+.ytc__queue-count--zero {
+  color: #69f0ae;
+  background: color-mix(in srgb, #69f0ae 12%, transparent);
+  border-color: color-mix(in srgb, #69f0ae 30%, transparent);
+}
+.ytc__queue-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-bottom: 0.7rem;
+}
+.ytc__qchip {
+  --tone: #8ab4ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.26rem 0.6rem;
+  border-radius: 0.6rem;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 13%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tone) 28%, transparent);
+}
+.ytc__qchip--queued { --tone: #4dd0e1; }
+.ytc__qchip--pending { --tone: #ffab40; }
+.ytc__qchip--generated { --tone: #ff8a80; }
+.ytc__qchip--error { --tone: #ef5350; }
+.ytc__queue-list {
+  display: grid;
+  gap: 0.45rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ytc__qitem {
+  --tone: #8ab4ff;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0.65rem;
+  border-radius: 0.8rem;
+  background: rgb(var(--ink) / 0.03);
+  border: 1px solid rgb(var(--ink) / 0.08);
+  border-left: 3px solid color-mix(in srgb, var(--tone) 60%, transparent);
+}
+.ytc__qitem[data-k="pending"] { --tone: #ffab40; }
+.ytc__qitem[data-k="generated"] { --tone: #ff8a80; }
+.ytc__qitem[data-k="error"] { --tone: #ef5350; }
+.ytc__qitem-thumb {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 4rem;
+  height: 2.3rem;
+  border-radius: 0.4rem;
+  overflow: hidden;
+  background: rgb(var(--ink) / 0.08);
+  color: var(--panel-muted, #94a3b8);
+}
+.ytc__qitem-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.ytc__qitem-meta { min-width: 0; display: grid; gap: 0.15rem; }
+.ytc__qitem-meta strong {
+  font-size: 0.86rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ytc__qitem-meta small {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+  color: var(--panel-muted, #94a3b8);
+  font-size: 0.74rem;
+}
+.ytc__qitem-badge {
+  --tone: #8ab4ff;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: 999px;
+  font-weight: 700;
+  color: var(--tone);
+  background: color-mix(in srgb, var(--tone) 14%, transparent);
+}
+.ytc__qitem-badge--pending { --tone: #ffab40; }
+.ytc__qitem-badge--generated { --tone: #ff8a80; }
+.ytc__qitem-badge--written { --tone: #69f0ae; }
+.ytc__qitem-badge--error { --tone: #ef5350; }
+.ytc__btn--sm { padding: 0.3rem 0.75rem; font-size: 0.76rem; }
+@media (max-width: 560px) {
+  .ytc__qitem { grid-template-columns: auto minmax(0, 1fr); }
+  .ytc__qitem .ytc__btn--sm { display: none; }
 }
 </style>

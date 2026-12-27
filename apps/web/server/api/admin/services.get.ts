@@ -8,6 +8,7 @@ import { docCount, docList } from "../../utils/infra/docStore";
 import { userCaps } from "../../utils/modules/auth/roles";
 import { requireUser } from "../../utils/modules/auth/session";
 import { activeEndless, loadEndless } from "../../utils/modules/library/endlessConfig";
+import { catalogTotals } from "../../utils/modules/catalog/catalogTotals";
 
 const safe = <T>(p: Promise<T>) => p.catch(() => null);
 const skip = Promise.resolve(null);
@@ -24,7 +25,7 @@ export default defineEventHandler(async (event) => {
     owner ? safe(apiFetch<Array<{ pending?: number; hidden?: boolean }>>("/admin/quiz/games", { event })) : skip,
     has("page.desktop") ? safe(apiFetch<unknown[]>("/internal/auth/desktop-users")) : skip,
     owner ? safe(loadEndless().then(() => activeEndless().length)) : skip,
-    owner ? safe(Promise.all(["igdb_ttb", "igdb_name_map", "igdb_steam_map", "tmdb_media"].map((c) => docCount(c))).then((n) => n.reduce((a, b) => a + b, 0))) : skip,
+    owner ? safe(catalogTotals().then((t) => t.total)) : skip, // kart = katalog detay sayfasıyla AYNI toplam, tutarsızlık olmasın
     owner ? safe(docCount("account_deletions", { field: "status", value: "pending" })) : skip,
     owner ? safe(docList("referral_joins", ["status"])) : skip,
     owner ? safe(docCount("referral_bans")) : skip,

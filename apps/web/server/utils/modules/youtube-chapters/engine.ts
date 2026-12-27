@@ -568,6 +568,74 @@ export async function scanAndProcess(
   return { scanned, created, written, errors };
 }
 
+/* ------------------------------- Kuyruk özeti ---------------------------- */
+
+export type ChapterQueueItem = {
+  uid: string;
+  videoId: string;
+  title: string;
+  thumb?: string | null;
+  status: ChapterJobStatus;
+  playlistId?: string | null;
+  error?: string | null;
+  chapterCount?: number;
+  publishedAt?: string | null;
+  generatedAt?: string | null;
+  updatedAt?: string | null;
+};
+export type ChapterQueueOverview = {
+  counts: Record<ChapterJobStatus, number>;
+  pending: number; // terminal olmayan toplam (queued+pending+generated+error)
+  active: ChapterQueueItem[]; // terminal olmayan işler, en yeni önce (limit uygulanmış)
+  truncated: boolean; // active, pending'den kısa mı (limit aşıldı mı)
+};
+
+/** Terminal olmayan durumlar = "kuyrukta bekleyen iş" (atla/yazıldı hariç). */
+const ACTIVE_STATUSES: ChapterJobStatus[] = ["queued", "pending", "generated", "error"];
+
+/**
+ * Tüm kullanıcıların bölüm işlerini durumlara göre özetler ve bekleyen (terminal olmayan) işleri listeler.
+ * Admin "Dış Servisler" paneli ve sahip kuyruk görünümü için. Yalnızca DB okur (YouTube kotası harcamaz).
+ */
+export async function queueOverview(limit = 100): Promise<ChapterQueueOverview> {
+  const rows = await docList("yt_chapter_jobs");
+  const counts: Record<ChapterJobStatus, number> = {
+    pending: 0,
+    queued: 0,
+    generated: 0,
+    written: 0,
+    skipped: 0,
+    error: 0,
+  };
+  const active: ChapterQueueItem[] = [];
+  for (const r of rows) {
+    const j = r.data as ChapterJob;
+    const st = j.status;
+    if (st && st in counts) counts[st]++;
+    if (ACTIVE_STATUSES.includes(st)) {
+      active.push({
+        uid: String(j.uid || r.id),
+        videoId: j.videoId,
+        title: j.title || "",
+        thumb: j.thumb ?? null,
+        status: st,
+        playlistId: j.playlistId ?? null,
+        error: j.error ?? null,
+        chapterCount: j.chapterCount ?? 0,
+        publishedAt: j.publishedAt ?? null,
+        generatedAt: j.generatedAt ?? null,
+        updatedAt: (j as { updatedAt?: string }).updatedAt ?? null,
+      });
+    }
+  }
+  // En yeni önce (generatedAt yoksa updatedAt'e düş)
+  active.sort((a, b) =>
+    String(b.generatedAt || b.updatedAt || "").localeCompare(String(a.generatedAt || a.updatedAt || ""))
+  );
+  const pending = active.length;
+  return { counts, pending, active: active.slice(0, limit), truncated: pending > limit };
+}
+
 /** Bölüm otomasyonunu açmış (ve playlist seçmiş) tüm kullanıcılar. */
 export async function listEnabledChapterUsers(): Promise<string[]> {
   const rows = await docList("yt_chapter_config");
