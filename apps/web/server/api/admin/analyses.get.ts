@@ -15,7 +15,10 @@ export default defineEventHandler(async (event) => {
   const q = getQuery(event);
   if (q.view === "users") return analysisUsers();
   const before = Number(q.before) || undefined;
-  const type = q.type === "watch" || q.type === "play" || q.type === "scene" || q.type === "guide" ? (q.type as AnalysisType) : undefined;
+  const type =
+    q.type === "watch" || q.type === "play" || q.type === "scene" || q.type === "guide" || q.type === "youtube"
+      ? (q.type as AnalysisType)
+      : undefined;
   const who = /^[\w-]{6,128}$/.test(String(q.uid || "")) ? String(q.uid) : undefined;
   return listAnalyses({ before, type, uid: who, limit: 20 });
 });

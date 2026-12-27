@@ -28,7 +28,9 @@ type Cfg = {
   enabled: boolean;
   autoWrite: boolean;
   suggestTitle: boolean;
+  autoWriteTitle: boolean;
   suggestDesc: boolean;
+  autoWriteDesc: boolean;
   playlists: Array<{ id: string; title: string }>;
   lastScanAt?: string | null;
 };
@@ -76,7 +78,7 @@ const ytPct = computed(() => {
   if (!u) return 0;
   return Math.min(100, Math.round((u.used / u.limit) * 100));
 });
-const cfg = ref<Cfg>({ enabled: false, autoWrite: false, suggestTitle: false, suggestDesc: false, playlists: [] });
+const cfg = ref<Cfg>({ enabled: false, autoWrite: false, suggestTitle: false, autoWriteTitle: false, suggestDesc: false, autoWriteDesc: false, playlists: [] });
 const playlists = ref<Playlist[]>([]);
 const playlistsLoading = ref(false);
 const playlistsError = ref("");
@@ -317,6 +319,45 @@ async function loadQueue() {
     allJobs.value = res.jobs || [];
   } catch {
     // sessiz geç
+  }
+}
+
+// Çöp işler: hatalılar + "Private video" (silinmiş/özel) → toplu temizlenebilir.
+const staleCount = computed(
+  () => queueJobs.value.filter((j) => j.status === "error" || String(j.title || "").trim() === "Private video").length
+);
+const queueBusy = ref(false);
+
+/** Bir işi kuyruktan kaldırır (job'ı siler). */
+async function dismissOne(videoId: string) {
+  if (queueBusy.value) return;
+  queueBusy.value = true;
+  try {
+    await authFetch("/api/youtube/chapters/dismiss", { method: "POST", body: { videoId } });
+    allJobs.value = allJobs.value.filter((j) => j.videoId !== videoId);
+    showToast(tt("Kuyruktan kaldırıldı"));
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    queueBusy.value = false;
+  }
+}
+
+/** Hatalı + silinmiş/özel (çöp) işleri toplu temizler. */
+async function clearQueue() {
+  if (queueBusy.value) return;
+  queueBusy.value = true;
+  try {
+    const res = await authFetch<{ ok: boolean; removed: number }>("/api/youtube/chapters/dismiss", {
+      method: "POST",
+      body: { clear: true },
+    });
+    showToast(`${res.removed} ${tt("iş temizlendi")}`);
+    await loadQueue();
+  } catch (e: any) {
+    showToast(errMsg(e));
+  } finally {
+    queueBusy.value = false;
   }
 }
 
@@ -650,7 +691,8 @@ async function runPlaylist(write: boolean) {
       v.error = gen.job.error || null;
       if (gen.job.status === "generated") {
         if (write) {
-          const w = await authFetch<{ job: any }>("/api/youtube/chapters/write", {
+          // Config'e göre otomatik yaz: başlık (autoWriteTitle) + açıklama/bölüm. Bölümler her hâlükârda yazılır.
+          const w = await authFetch<{ job: any }>("/api/youtube/chapters/autowrite", {
             method: "POST",
             body: { videoId: v.id },
           });
@@ -949,6 +991,33 @@ onBeforeUnmount(() => {
             <span class="ytc__sw-dot" />
           </button>
         </div>
+        <div
+          v-if="cfg.suggestDesc"
+          class="ytc__subtoggle"
+          :class="{ 'ytc__subtoggle--on': cfg.autoWriteDesc }"
+          @click="saveConfig({ autoWriteDesc: !cfg.autoWriteDesc })"
+        >
+          <v-icon icon="mdi-robot-outline" size="17" />
+          <div class="ytc__subtoggle-text">
+            <strong>
+              {{ tt("Önerip otomatik yaz (onaysız)") }}
+              <span class="ytc__pill" :class="{ 'ytc__pill--warn': cfg.autoWriteDesc }">
+                {{ cfg.autoWriteDesc ? tt("AÇIK") : tt("KAPALI") }}
+              </span>
+            </strong>
+            <small>{{ tt("Açık: öneri açıklama onay beklemeden otomatik yazılır (bölümleri de içerir).") }}</small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="cfg.autoWriteDesc"
+            class="ytc__sw ytc__sw--sm"
+            :class="{ 'ytc__sw--on': cfg.autoWriteDesc }"
+            @click.stop="saveConfig({ autoWriteDesc: !cfg.autoWriteDesc })"
+          >
+            <span class="ytc__sw-dot" />
+          </button>
+        </div>
 
         <div
           class="ytc__toggle"
@@ -976,6 +1045,33 @@ onBeforeUnmount(() => {
             class="ytc__sw"
             :class="{ 'ytc__sw--on': cfg.suggestTitle }"
             @click.stop="saveConfig({ suggestTitle: !cfg.suggestTitle })"
+          >
+            <span class="ytc__sw-dot" />
+          </button>
+        </div>
+        <div
+          v-if="cfg.suggestTitle"
+          class="ytc__subtoggle"
+          :class="{ 'ytc__subtoggle--on': cfg.autoWriteTitle }"
+          @click="saveConfig({ autoWriteTitle: !cfg.autoWriteTitle })"
+        >
+          <v-icon icon="mdi-robot-outline" size="17" />
+          <div class="ytc__subtoggle-text">
+            <strong>
+              {{ tt("Önerip otomatik yaz (onaysız)") }}
+              <span class="ytc__pill" :class="{ 'ytc__pill--warn': cfg.autoWriteTitle }">
+                {{ cfg.autoWriteTitle ? tt("AÇIK") : tt("KAPALI") }}
+              </span>
+            </strong>
+            <small>{{ tt("Açık: öneri başlık onay beklemeden otomatik yazılır.") }}</small>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            :aria-checked="cfg.autoWriteTitle"
+            class="ytc__sw ytc__sw--sm"
+            :class="{ 'ytc__sw--on': cfg.autoWriteTitle }"
+            @click.stop="saveConfig({ autoWriteTitle: !cfg.autoWriteTitle })"
           >
             <span class="ytc__sw-dot" />
           </button>
@@ -1439,10 +1535,22 @@ onBeforeUnmount(() => {
             <h2>{{ tt("Kuyruk") }}</h2>
             <small>{{ tt("Tüm playlist'lerde bekleyen işlerin burada; iş bittikçe listeden düşer.") }}</small>
           </div>
-          <span class="ytc__queue-count" :class="{ 'ytc__queue-count--zero': !queueJobs.length }">
-            <v-icon icon="mdi-tray-full" size="15" />
-            {{ queueJobs.length }} {{ tt("bekliyor") }}
-          </span>
+          <div class="ytc__queue-head-actions">
+            <button
+              v-if="staleCount"
+              type="button"
+              class="ytc__btn ytc__btn--sm ytc__btn--danger"
+              :disabled="queueBusy"
+              @click="clearQueue"
+            >
+              <v-icon :icon="queueBusy ? 'mdi-loading' : 'mdi-broom'" size="14" :class="{ 'ytc__spin': queueBusy }" />
+              {{ tt("Temizle") }} ({{ staleCount }})
+            </button>
+            <span class="ytc__queue-count" :class="{ 'ytc__queue-count--zero': !queueJobs.length }">
+              <v-icon icon="mdi-tray-full" size="15" />
+              {{ queueJobs.length }} {{ tt("bekliyor") }}
+            </span>
+          </div>
         </div>
 
         <div v-if="queueJobs.length" class="ytc__queue-chips">
@@ -1482,14 +1590,26 @@ onBeforeUnmount(() => {
                 <template v-if="playlistTitleOf(j.playlistId)"> · {{ playlistTitleOf(j.playlistId) }}</template>
               </small>
             </div>
-            <button
-              v-if="j.playlistId && j.playlistId !== selectedId"
-              type="button"
-              class="ytc__btn ytc__btn--sm"
-              @click="selectedId = j.playlistId as string"
-            >
-              {{ tt("Git") }}
-            </button>
+            <div class="ytc__qitem-actions">
+              <button
+                v-if="j.playlistId && j.playlistId !== selectedId"
+                type="button"
+                class="ytc__btn ytc__btn--sm"
+                @click="selectedId = j.playlistId as string"
+              >
+                {{ tt("Git") }}
+              </button>
+              <button
+                type="button"
+                class="ytc__btn ytc__btn--sm ytc__btn--ghost"
+                :disabled="queueBusy"
+                :title="tt('Kuyruktan kaldır')"
+                @click="dismissOne(j.videoId)"
+              >
+                <v-icon icon="mdi-close" size="14" />
+                {{ tt("Kaldır") }}
+              </button>
+            </div>
           </li>
         </ul>
         <div v-else class="ytc__state ytc__state--sm">
@@ -1955,6 +2075,34 @@ onBeforeUnmount(() => {
 
 .ytc__sw--on .ytc__sw-dot {
   transform: translateX(1.4rem);
+}
+
+.ytc__sw--sm { width: 2.5rem; height: 1.4rem; }
+.ytc__sw--sm .ytc__sw-dot { width: 1rem; height: 1rem; top: 0.17rem; left: 0.17rem; }
+.ytc__sw--sm.ytc__sw--on .ytc__sw-dot { transform: translateX(1.08rem); }
+
+/* "öner" altındaki tam-otomatik alt anahtarı */
+.ytc__subtoggle {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0.4rem 0 0 1.9rem;
+  padding: 0.55rem 0.8rem;
+  border-radius: 12px;
+  border: 1px dashed rgb(var(--ink) / 0.16);
+  background: rgb(var(--ink) / 0.03);
+  cursor: pointer;
+}
+.ytc__subtoggle--on {
+  border-style: solid;
+  border-color: color-mix(in srgb, #ff5252 40%, transparent);
+  background: color-mix(in srgb, #ff5252 8%, transparent);
+}
+.ytc__subtoggle-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.15rem; }
+.ytc__subtoggle-text strong { font-size: 0.82rem; display: inline-flex; align-items: center; gap: 0.4rem; flex-wrap: wrap; }
+.ytc__subtoggle-text small { font-size: 0.73rem; opacity: 0.72; }
+@media (max-width: 560px) {
+  .ytc__subtoggle { margin-left: 0.5rem; }
 }
 
 /* stat / filter cards */
@@ -3246,8 +3394,25 @@ onBeforeUnmount(() => {
 .ytc__qitem-badge--written { --tone: #69f0ae; }
 .ytc__qitem-badge--error { --tone: #ef5350; }
 .ytc__btn--sm { padding: 0.3rem 0.75rem; font-size: 0.76rem; }
+.ytc__btn--danger {
+  border-color: color-mix(in srgb, #f43f5e 45%, transparent) !important;
+  color: #ff8a9a !important;
+}
+.ytc__btn--danger:hover:not(:disabled) {
+  background: color-mix(in srgb, #f43f5e 16%, transparent) !important;
+}
+.ytc__queue-head-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+.ytc__qitem-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
 @media (max-width: 560px) {
   .ytc__qitem { grid-template-columns: auto minmax(0, 1fr); }
-  .ytc__qitem .ytc__btn--sm { display: none; }
+  .ytc__qitem-actions { grid-column: 1 / -1; justify-content: flex-end; }
 }
 </style>

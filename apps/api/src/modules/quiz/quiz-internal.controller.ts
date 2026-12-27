@@ -48,4 +48,11 @@ export class QuizInternalController {
     await this.producer.enqueueRound(body.targets);
     return { ok: true, queued: true };
   }
+
+  /** 24 saatten uzun süredir onay bekleyen soruları otomatik yayınlar (zamanlayıcı çağırır) */
+  @Post("auto-approve")
+  @HttpCode(200)
+  async autoApprove() {
+    return { approved: await this.admin.autoApproveStale() };
+  }
 }

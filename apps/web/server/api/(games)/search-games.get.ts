@@ -89,7 +89,7 @@ const relevanceScore = (game: IgdbGameSearch, q: string, tokens: string[]) => {
         cursor = idx + t.length;
       }
       if (inOrder) score += 1_200;
-    } else if (tokens.length === 1 && name.includes(tokens[0])) {
+    } else if (tokens.length === 1 && name.includes(tokens[0]!)) {
       score += 1_500;
     }
 
@@ -224,9 +224,15 @@ async function searchViaIgdb(
     .map((g) => ({
       game: g,
       score: relevanceScore(g, q, tokens),
+      // Aynı isimli oyunlarda sıralamayı çıkış tarihine göre bozmak için (en yeni üstte)
+      primaryName: gameNames(g)[0] || "",
+      released: Number(g.first_release_date ?? 0),
     }))
     .filter((x) => x.score > 0)
-    .sort((a, b) => b.score - a.score);
+    // Önce isim eşleşmesi (skor); isim birebir aynıysa en yeni çıkan en üstte
+    .sort((a, b) =>
+      a.primaryName && a.primaryName === b.primaryName ? b.released - a.released : b.score - a.score
+    );
 
   const pageSlice = ranked.slice(0, page_size);
   const results = pageSlice.map((x) => mapIgdbGameToRawgShape(x.game));

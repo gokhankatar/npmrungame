@@ -35,6 +35,15 @@ export type TrendingGame = {
   position?: number;
   /** Yalnızca haftanın yükseleni: mağaza ekran görüntüsü */
   shot?: string;
+  /** Yalnızca haftanın yükseleni: türler (ilk 3) */
+  genres?: string[];
+  /** Yalnızca haftanın yükseleni: Steam fiyatı (TRY); free: ücretsiz/demo, text: "₺249,00", discount: indirim % */
+  price?: { free: boolean; text?: string; discount?: number };
+  /**
+   * Yalnızca haftanın yükseleni: arka plan trailer'ı (sessiz döngü).
+   * hls her oyunda var (Safari yerel, diğerleri hls.js); mp4 yalnızca eski/doğrulanmış direkt dosya varsa (daha hafif yol).
+   */
+  trailer?: { hls: string; mp4?: string };
 };
 
 type TrendingPayload = {
@@ -78,22 +87,69 @@ async function appName(appId: number): Promise<string> {
   }
 }
 
-/** Mağaza ekran görüntüsü (oyun içi, aydınlık): banner arka planı için; 7 gün önbellek. */
-async function appShot(appId: number): Promise<string> {
-  const key = `steam:appshot:v1:${appId}`;
-  const hit = await cacheGet<string>(key).catch(() => null);
-  if (hit != null) return hit;
+type LeadExtra = { shot: string; genres: string[]; price?: { free: boolean; text?: string; discount?: number }; trailer?: { hls: string; mp4?: string } };
+
+/** Direkt mp4 hâlâ var mı (eski trailer'larda var, yenilerde yalnızca HLS); kısa HEAD, hata = yok say */
+async function mp4Exists(url: string): Promise<boolean> {
   try {
-    const store = await $fetch<Record<string, { data?: { screenshots?: { path_full?: string }[] } }>>(
-      "https://store.steampowered.com/api/appdetails",
-      { query: { appids: appId, filters: "screenshots" }, timeout: 6_000 }
-    );
-    const list = store?.[String(appId)]?.data?.screenshots || [];
-    const url = String(list[1]?.path_full || list[0]?.path_full || "").split("?")[0];
-    await cacheSet(key, url, NAME_TTL_SEC).catch(() => {});
-    return url;
+    const r = await $fetch.raw(url, { method: "HEAD", timeout: 5_000 });
+    return r.status >= 200 && r.status < 300;
   } catch {
-    return "";
+    return false;
+  }
+}
+
+/**
+ * Haftanın yükseleni için zengin banner verisi: ekran görüntüsü + türler + arka plan trailer'ı.
+ * Trailer düz mp4/webm (Steam CDN, movie id'den kurulur) — sessiz döngü için <video>'da oynar.
+ * Tek appdetails isteği, 7 gün önbellek.
+ */
+async function appLead(appId: number): Promise<LeadExtra> {
+  const key = `steam:applead:v4:${appId}`;
+  const hit = await cacheGet<LeadExtra>(key).catch(() => null);
+  if (hit) return hit;
+  try {
+    const store = await $fetch<
+      Record<
+        string,
+        {
+          data?: {
+            screenshots?: { path_full?: string }[];
+            movies?: { id?: number | string; highlight?: boolean; hls_h264?: string }[];
+            genres?: { description?: string }[];
+            is_free?: boolean;
+            price_overview?: { final_formatted?: string; discount_percent?: number };
+          };
+        }
+      >
+    >("https://store.steampowered.com/api/appdetails", {
+      query: { appids: appId, filters: "basic,screenshots,movies,genres,price_overview", cc: "tr", l: "turkish" },
+      timeout: 7_000,
+    });
+    const data = store?.[String(appId)]?.data;
+    const shots = data?.screenshots || [];
+    const shot = String(shots[1]?.path_full || shots[0]?.path_full || "").split("?")[0] || "";
+    const genres = (data?.genres || []).map((g) => String(g.description || "").trim()).filter(Boolean).slice(0, 3);
+    const po = data?.price_overview;
+    const price: LeadExtra["price"] = data?.is_free
+      ? { free: true }
+      : po?.final_formatted
+        ? { free: false, text: String(po.final_formatted), ...(po.discount_percent ? { discount: po.discount_percent } : {}) }
+        : undefined;
+    const mv = data?.movies || [];
+    const pick = mv.find((m) => m.highlight) || mv[0];
+    const mid = pick?.id != null ? String(pick.id) : "";
+    const hls = String(pick?.hls_h264 || "").trim();
+    let trailer: { hls: string; mp4?: string } | undefined;
+    if (hls) {
+      const mp4 = `https://cdn.cloudflare.steamstatic.com/steam/apps/${mid}/movie480.mp4`;
+      trailer = (await mp4Exists(mp4)) ? { hls, mp4 } : { hls };
+    }
+    const extra: LeadExtra = { shot, genres, ...(price ? { price } : {}), ...(trailer ? { trailer } : {}) };
+    await cacheSet(key, extra, NAME_TTL_SEC).catch(() => {});
+    return extra;
+  } catch {
+    return { shot: "", genres: [] };
   }
 }
 
@@ -133,7 +189,7 @@ async function build(): Promise<TrendingPayload> {
   const liveBy = new Map(live.map((r) => [Number(r.appid), r]));
   const base = most
     .filter((r) => Number(r.appid) > 0 && Number(r.rank) > 0 && !NOT_GAME_IDS.has(Number(r.appid)))
-    .map((r) => {
+    .map((r): TrendingGame => {
       const appId = Number(r.appid);
       const rank = Number(r.rank);
       // Steam yeni girenlerde -1 döndürüyor → 0 (geçen hafta listede yoktu)
@@ -147,7 +203,7 @@ async function build(): Promise<TrendingPayload> {
         current: l?.concurrent_in_game != null ? Number(l.concurrent_in_game) : null,
         peakToday: Number(l?.peak_in_game ?? r.peak_in_game) || null,
         delta: lw > 0 ? lw - rank : null,
-      } satisfies TrendingGame;
+      };
     })
     .sort((a, b) => a.rank - b.rank);
 
@@ -173,7 +229,13 @@ async function build(): Promise<TrendingPayload> {
   });
 
   const lead = risers.find(ok);
-  if (lead) lead.shot = await appShot(lead.appId);
+  if (lead) {
+    const ex = await appLead(lead.appId);
+    lead.shot = ex.shot;
+    lead.genres = ex.genres;
+    if (ex.price) lead.price = ex.price;
+    if (ex.trailer) lead.trailer = ex.trailer;
+  }
 
   const named = (list: TrendingGame[]) =>
     list.map((g) => all.find((x) => x.appId === g.appId)!).filter((g) => !!g.name);
@@ -189,7 +251,7 @@ async function build(): Promise<TrendingPayload> {
 export default defineEventHandler(async (event) => {
   const fresh = wantsFresh(getQuery(event) as Record<string, unknown>);
   setHeader(event, "Cache-Control", "public, max-age=300, s-maxage=900, stale-while-revalidate=3600");
-  const { data } = await cached<TrendingPayload>("trending:v5", TTL_SEC, build, { fresh });
+  const { data } = await cached<TrendingPayload>("trending:v7", TTL_SEC, build, { fresh });
 
   const counts =
     (await cacheGet<Record<string, { n: number; p: string[] }>>(SITE_PLAYER_COUNTS_KEY).catch(() => null)) || {};

@@ -5,7 +5,7 @@
  */
 import { docBatchGet, docCommit, docQuery } from "../../infra/docStore";
 
-export type AnalysisType = "watch" | "play" | "scene" | "guide";
+export type AnalysisType = "watch" | "play" | "scene" | "guide" | "youtube";
 export type AnalysisResultRow = { t: string; m?: number; tag?: string };
 export type AnalysisLogRow = {
   id: string;
@@ -59,7 +59,7 @@ export async function listAnalyses(opts: { before?: number; limit?: number; type
       id: r.id,
       uid: String(d.uid || ""),
       at: Number(d.at) || 0,
-      type: d.type === "play" || d.type === "scene" || d.type === "guide" ? d.type : "watch",
+      type: d.type === "play" || d.type === "scene" || d.type === "guide" || d.type === "youtube" ? d.type : "watch",
       title: String(d.title || ""),
       detail: Array.isArray(d.detail) ? d.detail.map(String) : [],
       results: Array.isArray(d.results) ? d.results : [],
@@ -80,8 +80,8 @@ export async function analysisUsers(): Promise<{ users: AnalysisUserRow[]; scann
     const d = r.data as Record<string, any>;
     const uid = String(d.uid || "");
     if (!uid) continue;
-    const t: AnalysisType = d.type === "play" || d.type === "scene" || d.type === "guide" ? d.type : "watch";
-    const u = by.get(uid) || { uid, name: "", photo: null, total: 0, counts: { watch: 0, play: 0, scene: 0, guide: 0 }, lastAt: 0 };
+    const t: AnalysisType = d.type === "play" || d.type === "scene" || d.type === "guide" || d.type === "youtube" ? d.type : "watch";
+    const u = by.get(uid) || { uid, name: "", photo: null, total: 0, counts: { watch: 0, play: 0, scene: 0, guide: 0, youtube: 0 }, lastAt: 0 };
     u.total++;
     u.counts[t]++;
     u.lastAt = Math.max(u.lastAt, Number(d.at) || 0);

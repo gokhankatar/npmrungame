@@ -111,6 +111,10 @@ export const apiGenerate = (event: H3Event, t: QuizTarget) =>
 export const apiGenerateRound = (targets: QuizTarget[]) =>
   apiFetch<{ ok: boolean; queued: boolean }>("/internal/quiz/generate", { method: "POST", body: { targets } });
 
+/** 24 saatten uzun onay bekleyen soruları otomatik yayınlar; onaylanan sayıyı döndürür */
+export const apiAutoApproveStale = () =>
+  apiFetch<{ approved: number }>("/internal/quiz/auto-approve", { method: "POST" });
+
 /** Ad ve fotoğraf profilden gelir */
 export async function apiResults(event: H3Event): Promise<QuizScoreRow[]> {
   const rows = await apiFetch<QuizScoreRow[]>("/admin/quiz/results", { event });

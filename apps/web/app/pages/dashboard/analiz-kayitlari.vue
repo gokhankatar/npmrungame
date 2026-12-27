@@ -11,7 +11,7 @@ type Row = {
   id: string;
   uid: string;
   at: number;
-  type: "watch" | "play" | "scene" | "guide";
+  type: "watch" | "play" | "scene" | "guide" | "youtube";
   title: string;
   detail: string[];
   results: { t: string; m?: number; tag?: string }[];
@@ -31,8 +31,8 @@ const items = ref<Row[] | null>(null);
 const next = ref<number | null>(null);
 const failed = ref(false);
 const busy = ref(false);
-const type = ref<"" | "watch" | "play" | "scene" | "guide">("");
-type Kind = "watch" | "play" | "scene" | "guide";
+const type = ref<"" | "watch" | "play" | "scene" | "guide" | "youtube">("");
+type Kind = "watch" | "play" | "scene" | "guide" | "youtube";
 type UserRow = { uid: string; name: string; photo: string | null; total: number; counts: Record<Kind, number>; lastAt: number };
 const route = useRoute();
 const users = ref<UserRow[] | null>(null);
@@ -84,12 +84,12 @@ watch(uid, (u) => {
   next.value = null;
   if (u) void load();
 });
-const KINDS: Kind[] = ["watch", "scene", "play", "guide"];
+const KINDS: Kind[] = ["watch", "scene", "play", "guide", "youtube"];
 /** Ayrıntıda kayıtlar türüne göre gruplu (tek tür seçiliyse tek grup) */
 const groups = computed(() =>
   KINDS.map((k) => ({ k, rows: (items.value || []).filter((r) => r.type === k) })).filter((g) => g.rows.length)
 );
-function setType(t: "" | "watch" | "play" | "scene" | "guide") {
+function setType(t: "" | "watch" | "play" | "scene" | "guide" | "youtube") {
   if (type.value === t) return;
   type.value = t;
   items.value = null;
@@ -114,6 +114,7 @@ const TYPES = computed(() => [
   { k: "scene" as const, t: L("Sahne araması", "Scene search"), i: "mdi-text-search" },
   { k: "play" as const, t: L("Ne oynasam", "What to play"), i: "mdi-gamepad-variant-outline" },
   { k: "guide" as const, t: L("Rehber okuma", "Guide reads"), i: "mdi-compass-outline" },
+  { k: "youtube" as const, t: L("YouTube otomatik tamamlama", "YouTube auto-complete"), i: "mdi-youtube" },
 ]);
 const typeName = (k: string) => TYPES.value.find((x) => x.k === k)?.t || k;
 const typeIcon = (k: string) => TYPES.value.find((x) => x.k === k)?.i || "mdi-movie-open-outline";
@@ -235,7 +236,9 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
 .al__item--play { border-top-color: #a78bfa; }
 .al__item--scene { border-top-color: #f472b6; }
 .al__item--guide { border-top-color: #66c0f4; }
+.al__item--youtube { border-top-color: #ef4444; }
 .al__item--guide .al__type { background: rgb(102 192 244 / 0.15); color: #0284c7; }
+.al__item--youtube .al__type { background: rgb(239 68 68 / 0.15); color: #dc2626; }
 .al__item--scene .al__type { background: rgb(244 114 182 / 0.15); color: #db2777; }
 .al__who { display: flex; align-items: center; gap: 0.65rem; min-width: 0; }
 .al__who img, .al__ph { flex: none; width: 38px; height: 38px; border-radius: 999px; object-fit: cover; }
@@ -269,6 +272,7 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
 .al__chip--play { background: rgb(167 139 250 / 0.15); color: #8b5cf6; }
 .al__chip--scene { background: rgb(244 114 182 / 0.15); color: #db2777; }
 .al__chip--guide { background: rgb(102 192 244 / 0.15); color: #0284c7; }
+.al__chip--youtube { background: rgb(239 68 68 / 0.14); color: #dc2626; }
 .al__head { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
 .al__back { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.35rem 0.8rem 0.35rem 0.5rem; border-radius: 999px; font-size: 0.84rem; font-weight: 800; color: inherit; text-decoration: none; border: 1px solid rgb(148 163 184 / 0.25); }
 .al__back:hover { border-color: rgb(var(--brand-16) / 0.6); }
@@ -280,6 +284,7 @@ const score = (r: Row, m: number) => (r.type === "play" ? `${m.toLocaleString(en
 .al__gh--play { color: #8b5cf6; }
 .al__gh--scene { color: #db2777; }
 .al__gh--guide { color: #0284c7; }
+.al__gh--youtube { color: #dc2626; }
 .al__when { font-size: 0.74rem; opacity: 0.6; }
 .al__skel--u div { height: 7.5rem; }
 .al__pager { display: flex; justify-content: center; margin-top: 1.2rem; }

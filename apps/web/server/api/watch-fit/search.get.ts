@@ -49,6 +49,12 @@ export default defineEventHandler(async (event): Promise<WatchSearchHit[]> => {
       if (!seen.has(key)) hits.push({ key, score: 5 + Math.log10(Math.max(1, d.votes)), d });
     }
   }
-  hits.sort((a, b) => b.score - a.score);
+  // Önce isim eşleşmesi (skor); başlık birebir aynıysa en yeni yıl en üstte
+  hits.sort((a, b) => {
+    const an = norm(a.d.title);
+    const bn = norm(b.d.title);
+    if (an && an === bn) return (Number(b.d.year) || 0) - (Number(a.d.year) || 0);
+    return b.score - a.score;
+  });
   return hits.slice(0, 8).map(({ key, d }) => ({ key, kind: d.kind, title: d.title, year: d.year, poster: posterUrl(d.poster, "w92") }));
 });

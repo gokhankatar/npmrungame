@@ -7,6 +7,7 @@
  */
 import { cacheDel, cacheGet, cacheSet } from "../../infra/cache";
 import { docCommit, docGet, docList, docQueryEq } from "../../infra/docStore";
+import { logAnalysis } from "../analysis/analysisLog";
 import {
   getYoutubeOAuthConfig,
   refreshYoutubeAccessToken,
@@ -15,7 +16,7 @@ import { commitUser, getUser } from "../users/privateFields";
 import { AsrQuotaError, asrEnabled, asrTranscript, type AsrProgress } from "./asr";
 import { ensureAsrQuota, spendAsrQuota } from "./asrQuota";
 import { buildChapters, formatChapters, type Chapter, type TranscriptSegment } from "./chapters";
-import { getVideoSnippet, updateSnippet, writeChapters } from "./description";
+import { getVideoReadiness, getVideoSnippet, updateSnippet, writeChapters } from "./description";
 import { buildSuggestions, gameNameFromPlaylist } from "./suggestions";
 import { fetchTranscript, type TranscriptReason } from "./transcript";
 import { ytBudgetExceeded, ytQuotaBlocked } from "./ytUnits";
@@ -24,8 +25,10 @@ export type ChapterPlaylist = { id: string; title: string };
 export type ChapterConfig = {
   enabled: boolean;
   autoWrite: boolean;
-  suggestTitle: boolean; // bölümle birlikte başlık önerisi üret (her zaman onaylı yazılır)
+  suggestTitle: boolean; // bölümle birlikte başlık önerisi üret
+  autoWriteTitle: boolean; // öneri başlığı onaysız otomatik yaz (suggestTitle açıkken)
   suggestDesc: boolean; // bölümle birlikte açıklama (giriş+hashtag) önerisi üret
+  autoWriteDesc: boolean; // öneri açıklamayı onaysız otomatik yaz (suggestDesc açıkken)
   playlists: ChapterPlaylist[];
   lastScanAt?: string | null;
 };
@@ -86,6 +89,13 @@ async function guardYtQuota(cost: number): Promise<void> {
   if (await ytBudgetExceeded(cost)) throw quotaError();
 }
 
+/**
+ * Video işlenmeye hazır değil (hâlâ işleniyor / private / silinmiş). İŞ KAYDI OLUŞTURMAZ:
+ * statusMessage "video_<durum>" ile fırlatılır; tarama bunları sessizce atlar, manuel istek net mesaj gösterir.
+ */
+const notReadyError = (state: "isleniyor" | "private" | "yok", msg: string) =>
+  createError({ statusCode: 409, statusMessage: `video_${state}`, data: { code: `video_${state}`, message: msg } });
+
 /* --------------------------- Transkript önbelleği ------------------------ */
 // Bir videonun altyazısı değişmez; captions.download ~200 birim. Bir kez çekip 30 gün sakla →
 // yeniden üretimde (ya da tekrar denemede) aynı videoya ikinci kez 200 birim ödeme.
@@ -108,7 +118,9 @@ export async function getChapterConfig(uid: string): Promise<ChapterConfig> {
     enabled: !!d?.enabled,
     autoWrite: !!d?.autoWrite,
     suggestTitle: !!d?.suggestTitle,
+    autoWriteTitle: !!d?.autoWriteTitle,
     suggestDesc: !!d?.suggestDesc,
+    autoWriteDesc: !!d?.autoWriteDesc,
     playlists: Array.isArray(d?.playlists)
       ? d!.playlists
           .map((p: any) => ({ id: String(p?.id || "").trim(), title: String(p?.title || "").trim() }))
@@ -127,7 +139,9 @@ export async function setChapterConfig(
     enabled: patch.enabled ?? cur.enabled,
     autoWrite: patch.autoWrite ?? cur.autoWrite,
     suggestTitle: patch.suggestTitle ?? cur.suggestTitle,
+    autoWriteTitle: patch.autoWriteTitle ?? cur.autoWriteTitle,
     suggestDesc: patch.suggestDesc ?? cur.suggestDesc,
+    autoWriteDesc: patch.autoWriteDesc ?? cur.autoWriteDesc,
     playlists: patch.playlists ?? cur.playlists,
     lastScanAt: patch.lastScanAt ?? cur.lastScanAt ?? null,
   };
@@ -372,6 +386,14 @@ export async function generateJob(
   // Aylık ücretsiz kota (sahip sınırsız). Hak yoksa iş yapılmadan 403.
   await ensureAsrQuota(uid);
   const token = await getOwnerAccessToken(uid);
+
+  // Durum kapısı: yarı yüklenmiş/private/silinmiş videoyu İŞLEME ALMA (boşuna ASR + çöp kayıt olmasın).
+  // İş kaydı oluşturmadan fırlatır; tarama atlar, video hazır/public olunca sonraki turda işlenir.
+  const vr = await getVideoReadiness(videoId, token);
+  if (vr.state === "missing") throw notReadyError("yok", "Video bulunamadı (silinmiş ya da erişilemez olabilir).");
+  if (vr.state === "private") throw notReadyError("private", "Video özel (private). Herkese açık ya da liste dışı olunca işlenir.");
+  if (vr.state === "processing") throw notReadyError("isleniyor", "Video YouTube'da hâlâ işleniyor; işlenince otomatik denenecek.");
+
   const base: ChapterJob = {
     uid,
     videoId,
@@ -471,8 +493,19 @@ export async function generateJob(
   return saveJob(finalJob);
 }
 
+/** Sahibin yazım/otomatik-tamamlama geçmişi: Analiz kayıtları'na düşer (owner-only). Log hatası yazımı bozmaz. */
+function logYtWrite(uid: string, job: ChapterJob, action: string, auto: boolean, results: { t: string }[] = []) {
+  void logAnalysis({
+    uid,
+    type: "youtube",
+    title: job.title || job.videoId,
+    detail: [action, auto ? "Otomatik" : "Elle"],
+    results,
+  });
+}
+
 /** Üretilmiş bölümleri videonun açıklamasına yazar; işi "written" yapar. (Dışa dönük: sahip onaylı tetikler.) */
-export async function writeJob(uid: string, videoId: string): Promise<ChapterJob> {
+export async function writeJob(uid: string, videoId: string, auto = false): Promise<ChapterJob> {
   const job = await getJob(videoId);
   if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
   if (!job.chapters?.length || job.chapters.length < 3) {
@@ -491,6 +524,7 @@ export async function writeJob(uid: string, videoId: string): Promise<ChapterJob
   }
   // Kartın "damga yok" sayacı 6 saat cache'li; yazınca hemen tazelensin
   if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
+  logYtWrite(uid, job, "Bölümler yazıldı", auto, [{ t: `${job.chapters.length} bölüm` }]);
   return saveJob({ ...job, status: "written", writtenAt: new Date().toISOString() });
 }
 
@@ -505,7 +539,7 @@ function throwWriteError(reason?: string): never {
 }
 
 /** Önerilen başlığı videoya yazar (her zaman sahip onaylı). Açıklamaya DOKUNMAZ. */
-export async function writeTitle(uid: string, videoId: string): Promise<ChapterJob> {
+export async function writeTitle(uid: string, videoId: string, auto = false): Promise<ChapterJob> {
   const job = await getJob(videoId);
   if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
   if (!job.suggestedTitle) throw createError({ statusCode: 400, statusMessage: "baslik_yok" });
@@ -513,11 +547,12 @@ export async function writeTitle(uid: string, videoId: string): Promise<ChapterJ
   const token = await getOwnerAccessToken(uid);
   const res = await updateSnippet(videoId, token, { title: job.suggestedTitle });
   if (!res.ok) throwWriteError(res.reason);
+  logYtWrite(uid, job, "Başlık yazıldı", auto, [{ t: job.suggestedTitle }]);
   return saveJob({ ...job, titleWrittenAt: new Date().toISOString() });
 }
 
 /** Önerilen açıklamayı (giriş+bölümler+hashtag, kullanıcı metni korunarak) videoya yazar. */
-export async function writeSuggestedDescription(uid: string, videoId: string): Promise<ChapterJob> {
+export async function writeSuggestedDescription(uid: string, videoId: string, auto = false): Promise<ChapterJob> {
   const job = await getJob(videoId);
   if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
   if (!job.suggestedDescription) throw createError({ statusCode: 400, statusMessage: "aciklama_yok" });
@@ -528,7 +563,36 @@ export async function writeSuggestedDescription(uid: string, videoId: string): P
   // Öneri açıklama bölümleri de içerir → "damga yok" sayacı tazelensin, iş yazıldı sayılsın.
   if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
   const now = new Date().toISOString();
+  logYtWrite(uid, job, "Açıklama + bölümler yazıldı", auto, job.chapters?.length ? [{ t: `${job.chapters.length} bölüm` }] : []);
   return saveJob({ ...job, status: "written", writtenAt: job.writtenAt || now, descWrittenAt: now });
+}
+
+/**
+ * Config'e göre onaysız otomatik yazar (cron ve "Tümünü üret & yaz" ortak yolu):
+ *  - suggestTitle + autoWriteTitle → öneri başlığı yaz
+ *  - suggestDesc + autoWriteDesc → öneri açıklamayı yaz (bölümleri de içerir, düz bölüm-yazmanın yerine geçer)
+ *  - aksi hâlde autoWrite ya da forceChapters ise → düz bölümleri açıklamaya yaz
+ * forceChapters: kullanıcı "üret & yaz"a bastıysa açıklama/başlık otomatikleri kapalı olsa da bölümler yazılır.
+ */
+export async function autoWriteJob(
+  uid: string,
+  videoId: string,
+  opts: { forceChapters?: boolean } = {}
+): Promise<ChapterJob | null> {
+  const cfg = await getChapterConfig(uid);
+  const job = await getJob(videoId);
+  if (!job || job.uid !== uid) return null;
+
+  if (cfg.suggestTitle && cfg.autoWriteTitle && job.suggestedTitle) {
+    await writeTitle(uid, videoId, true);
+  }
+  if (cfg.suggestDesc && cfg.autoWriteDesc && job.suggestedDescription) {
+    return writeSuggestedDescription(uid, videoId, true); // bölümleri de içerir
+  }
+  if (cfg.autoWrite || opts.forceChapters) {
+    return writeJob(uid, videoId, true);
+  }
+  return getJob(videoId);
 }
 
 /** Bir videoyu "atla" (ya da atlamayı geri al). */
@@ -549,6 +613,31 @@ export async function skipJob(
   };
   if (job.uid !== uid) throw createError({ statusCode: 403, statusMessage: "forbidden" });
   return saveJob({ ...job, status: skip ? "skipped" : "pending" });
+}
+
+/** Bir işi kuyruktan tamamen siler (job dokümanını kaldırır). */
+export async function dismissJob(uid: string, videoId: string): Promise<void> {
+  const job = await getJob(videoId);
+  if (!job) return;
+  if (job.uid !== uid) throw createError({ statusCode: 403, statusMessage: "forbidden" });
+  await docCommit([{ type: "delete", path: jobPath(videoId) }]);
+  if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
+}
+
+/**
+ * Çöp işleri toplu temizler: hatalılar ve "Private video" (silinmiş/özel placeholder) kayıtları.
+ * Döndürür: silinen iş sayısı.
+ */
+export async function clearStaleJobs(uid: string): Promise<number> {
+  const jobs = await listJobs(uid);
+  const targets = jobs.filter(
+    (j) => j.status === "error" || String(j.title || "").trim() === "Private video"
+  );
+  if (!targets.length) return 0;
+  await docCommit(targets.map((j) => ({ type: "delete" as const, path: jobPath(j.videoId) })));
+  const pls = new Set(targets.map((j) => j.playlistId).filter(Boolean) as string[]);
+  await Promise.all([...pls].map((p) => cacheDel(`yt:chap-gauge:${p}`).catch(() => {})));
+  return targets.length;
 }
 
 /* --------------------------- Tarama (cron) ------------------------------- */
@@ -603,9 +692,10 @@ export async function scanAndProcess(
         });
         if (job.status === "generated") {
           created++;
-          if (cfg.autoWrite) {
+          // Otomatik yazma: bölüm / başlık / açıklama anahtarlarından biri açıksa config'e göre yaz.
+          if (cfg.autoWrite || cfg.autoWriteTitle || cfg.autoWriteDesc) {
             try {
-              await writeJob(uid, v.id);
+              await autoWriteJob(uid, v.id);
               written++;
             } catch {
               errors++;
@@ -614,7 +704,10 @@ export async function scanAndProcess(
         } else {
           errors++;
         }
-      } catch {
+      } catch (e: any) {
+        // Hazır değil/private/silinmiş video → iş kaydı yok, hata sayma, sessizce atla.
+        const sm = String(e?.statusMessage || e?.data?.code || "");
+        if (sm.startsWith("video_")) continue;
         errors++;
       }
     }

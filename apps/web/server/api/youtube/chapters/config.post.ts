@@ -14,7 +14,9 @@ export default defineEventHandler(async (event) => {
   if (typeof body.enabled === "boolean") patch.enabled = body.enabled;
   if (typeof body.autoWrite === "boolean") patch.autoWrite = body.autoWrite;
   if (typeof body.suggestTitle === "boolean") patch.suggestTitle = body.suggestTitle;
+  if (typeof body.autoWriteTitle === "boolean") patch.autoWriteTitle = body.autoWriteTitle;
   if (typeof body.suggestDesc === "boolean") patch.suggestDesc = body.suggestDesc;
+  if (typeof body.autoWriteDesc === "boolean") patch.autoWriteDesc = body.autoWriteDesc;
   if (Array.isArray(body.playlists)) {
     patch.playlists = body.playlists
       .map((p: any): ChapterPlaylist => ({ id: String(p?.id || "").trim(), title: String(p?.title || "").trim() }))

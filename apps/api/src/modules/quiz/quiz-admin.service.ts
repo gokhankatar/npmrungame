@@ -69,6 +69,19 @@ export class QuizAdminService {
     return this.questions(appId);
   }
 
+  /**
+   * Belirtilen süreden uzun süredir onay bekleyen soruları otomatik yayınlar (sahip onayı unutursa).
+   * Tek indeksli UPDATE; zamanlayıcı çağırır. Onaylanan soru sayısını döndürür.
+   */
+  async autoApproveStale(olderThanMs = 24 * 60 * 60 * 1000): Promise<number> {
+    const cutoff = new Date(Date.now() - olderThanMs);
+    const { count } = await this.prisma.quizQuestion.updateMany({
+      where: { status: "pending", createdAt: { lt: cutoff } },
+      data: { status: "approved" },
+    });
+    return count;
+  }
+
   async setHidden(appId: number, hidden: boolean) {
     const { count } = await this.prisma.quizGame.updateMany({ where: { appId, deleted: false }, data: { hidden } });
     if (!count) throw new NotFoundException("no_quiz");

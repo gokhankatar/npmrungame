@@ -29,6 +29,41 @@ export function ytErrorReason(e: any): string {
   return msg || "update_failed";
 }
 
+export type VideoReadiness = {
+  state: "ready" | "processing" | "private" | "missing";
+  reason?: string;
+};
+
+/**
+ * Videonun işlenmeye hazır olup olmadığını söyler (videos.list part=status, 1 birim).
+ *  - ready: işlenmiş + public/unlisted → işlenebilir
+ *  - processing: YouTube hâlâ işliyor (yeni yükleme) → bekle, sonra dene
+ *  - private: özel → public/unlisted olunca işlenir
+ *  - missing: silinmiş/başarısız/bulunamadı
+ * Durum okunamazsa (geçici hata) "ready" döner ki üretim gereksiz durmasın; kota hatası bloklar.
+ */
+export async function getVideoReadiness(videoId: string, accessToken: string): Promise<VideoReadiness> {
+  try {
+    const data = await $fetch<{ items?: Array<{ status?: { uploadStatus?: string; privacyStatus?: string } }> }>(
+      "https://www.googleapis.com/youtube/v3/videos",
+      { query: { part: "status", id: videoId }, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 12_000 }
+    );
+    await spendYtUnits(1); // videos.list
+    const st = data?.items?.[0]?.status;
+    if (!st) return { state: "missing" };
+    const up = String(st.uploadStatus || "").toLowerCase();
+    const pv = String(st.privacyStatus || "").toLowerCase();
+    if (up === "deleted" || up === "failed" || up === "rejected") return { state: "missing", reason: up };
+    if (pv === "private") return { state: "private" };
+    if (up && up !== "processed") return { state: "processing", reason: up };
+    return { state: "ready" };
+  } catch (e: any) {
+    const reason = ytErrorReason(e);
+    if (reason === "quota") await markYtQuotaBlocked();
+    return { state: "ready", reason }; // bilinmiyorsa engelleme; asıl sorun transkript adımında yakalanır
+  }
+}
+
 /** Videonun güncel snippet'ini okur (açıklamayı korumak için). Hata olursa sebebi de döner (ör. "quota"). */
 export async function getVideoSnippet(
   videoId: string,
