@@ -4,7 +4,7 @@
  * alanlar "<servis>", "<servis>:429" (istek sınırı), "<servis>:err" (5xx / ağ hatası). 3 web kopyası aynı hash'e yazar.
  * Sunucu durumu sayfası ve alarm buradan okur. psn-api gibi kütüphaneler de global fetch'i kullandığı için sayılır.
  */
-import { apiServiceOf, API_USAGE_KEY, API_USAGE_TTL_SEC } from "../utils/infra/apiUsage";
+import { apiServiceOf, API_USAGE_KEY, API_USAGE_TTL_SEC, youtubeApiUnits } from "../utils/infra/apiUsage";
 import { cacheHincr } from "../utils/infra/cache";
 
 const FLUSH_MS = 15_000;
@@ -15,19 +15,22 @@ export default defineNitroPlugin(() => {
   g.__apiUsagePatched = true;
 
   let buf = new Map<string, number>();
-  const bump = (field: string) => buf.set(field, (buf.get(field) || 0) + 1);
+  const bump = (field: string, n = 1) => buf.set(field, (buf.get(field) || 0) + n);
 
   const orig = g.fetch.bind(g);
   g.fetch = (async (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
     let svc: string | null = null;
+    let url = "";
     try {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
+      url = typeof input === "string" ? input : input instanceof URL ? input.href : (input as Request).url;
       svc = apiServiceOf(url);
     } catch {
       svc = null;
     }
     if (!svc) return orig(input, init);
-    bump(svc);
+    // YouTube: çağrı değil kota BİRİMİ say (search 100, yazma 50, altyazı indirme 200…). Diğerleri: +1.
+    const method = init?.method || (input instanceof Request ? input.method : undefined);
+    bump(svc, svc === "youtube" ? youtubeApiUnits(url, method) : 1);
     try {
       const res = await orig(input, init);
       if (res.status === 429) bump(`${svc}:429`);

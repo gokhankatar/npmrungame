@@ -29,10 +29,37 @@ export function apiServiceOf(url: string): ApiService | null {
 
 /**
  * Bilinen günlük sınır (yoksa null). Steam Web API anahtar başına günde 100.000 çağrı;
- * YouTube Data API günde 10.000 birim (çağrı başına 1–100 birim, burada çağrı sayılır).
+ * YouTube Data API günde 10.000 BİRİM (çağrı başına 1–200 birim). YouTube için sayaç çağrı değil
+ * birim biriktirir (bkz. youtubeApiUnits), böylece panel sayısı 10.000 birim sınırıyla doğrudan kıyaslanır.
  * PSN / Xbox resmî olmayan uçlar: sınır açıklanmıyor, 429 izlenir. IGDB saniyede 4 istek, günlük sınır yok.
  */
 export const API_DAILY_LIMIT: Partial<Record<ApiService, number>> = { steam: 100_000, youtube: 10_000 };
+
+/**
+ * Bir YouTube Data API çağrısının kota BİRİMİ (Google'ın resmî maliyet tablosu).
+ * list/get = 1, search = 100, captions.list = 50 / captions.download = 200,
+ * yazma (POST/PUT/DELETE, ör. videos.update) ≈ 50. Panelde YouTube'u gerçek birimle göstermek için.
+ */
+export function youtubeApiUnits(url: string, method?: string): number {
+  let path = "";
+  try {
+    path = new URL(url).pathname.toLowerCase();
+  } catch {
+    return 1;
+  }
+  const m = (method || "GET").toUpperCase();
+  if (path.includes("/search")) return 100;
+  if (path.includes("/captions")) {
+    // .../captions = list(50)/insert(400); .../captions/<id> = download(200)/update(450)/delete(50)
+    const collection = /\/captions\/?$/.test(path);
+    if (collection) return m === "GET" ? 50 : 400;
+    if (m === "GET") return 200;
+    if (m === "DELETE") return 50;
+    return 450;
+  }
+  if (m === "POST" || m === "PUT" || m === "DELETE") return 50;
+  return 1;
+}
 export const API_SERVICES: ApiService[] = ["steam", "psn", "xbox", "igdb", "itad", "youtube", "gemini"];
 
 export type ApiUsageDay = { date: string; calls: Record<string, number>; limited: Record<string, number>; errors: Record<string, number> };

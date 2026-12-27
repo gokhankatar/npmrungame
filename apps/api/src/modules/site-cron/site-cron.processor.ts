@@ -26,10 +26,10 @@ export const SITE_CRONS: Record<string, string> = {
   "price-watch": "25 */3 * * *",
   /** 5 dakikada bir: sunucu durumu, yedek ve dış servis sınırları; sorun çıkınca sahibine posta */
   "server-alarm": "2-59/5 * * * *",
-  /** 30 dakikada bir: YouTube bölüm otomasyonu — etkin playlist'lerde yeni video tara, bölüm üret/yaz */
-  "youtube-chapters": "11,41 * * * *",
-  /** 10 dakikada bir: altyazısız videolar için ASR kuyruğu (sadece YOUTUBE_ASR=1 iken iş yapar) */
-  "youtube-chapters-asr": "6-59/10 * * * *",
+  /** Saatte bir: YouTube bölüm otomasyonu — etkin playlist'lerde yeni video tara, bölüm üret/yaz (kota için seyreltildi) */
+  "youtube-chapters": "23 * * * *",
+  /** 20 dakikada bir: altyazısız videolar için ASR kuyruğu (sadece YOUTUBE_ASR=1 iken iş yapar) */
+  "youtube-chapters-asr": "6-59/20 * * * *",
   /** 20 dakikada bir: boşta katalog doldurma (eksik IGDB bitirme sürelerini sakinken doldur) */
   "backfill-catalog": "8-59/20 * * * *",
 };

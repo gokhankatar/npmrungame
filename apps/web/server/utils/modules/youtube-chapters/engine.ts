@@ -501,6 +501,12 @@ export async function skipJob(
 
 /* --------------------------- Tarama (cron) ------------------------------- */
 
+/**
+ * Bir tarama turunda işlenecek en çok YENİ video sayısı. Her yeni video bir transkript çekimi +
+ * (autoWrite ise) bir videos.update (~50 birim) demek; bu kap kota yakışını tur başına sınırlar.
+ */
+const MAX_NEW_PER_RUN = 6;
+
 /** Etkin playlist'leri tarar, yeni videolar için bölüm üretir; autoWrite açıksa yazar. */
 export async function scanAndProcess(
   uid: string
@@ -515,8 +521,9 @@ export async function scanAndProcess(
   let created = 0;
   let written = 0;
   let errors = 0;
+  let processedNew = 0;
 
-  for (const pl of cfg.playlists) {
+  outer: for (const pl of cfg.playlists) {
     let vids: DiscoveredVideo[] = [];
     try {
       vids = await fetchPlaylistVideos(apiKey, pl.id, 50);
@@ -526,7 +533,11 @@ export async function scanAndProcess(
     for (const v of vids) {
       scanned++;
       if (existing.has(v.id)) continue;
+      // Tur başına en çok MAX_NEW_PER_RUN yeni video işle; kalanlar sonraki cron turunda.
+      // Kota patlamasını böler (ilk açılışta 50 videoyu tek seferde üretip yazmaz).
+      if (processedNew >= MAX_NEW_PER_RUN) break outer;
       existing.add(v.id);
+      processedNew++;
       try {
         const job = await generateJob(uid, v.id, {
           title: v.title,
