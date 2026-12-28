@@ -1,9 +1,11 @@
 <script setup lang="ts">
 /**
- * Oynama planı: oyuncu Şu an oynadıklarım ve Radar'dan oyun seçer, sıralar; temposuna göre
+ * Oynama planı: oyuncu pop-up'tan (Şu an oynadıklarım, Radar ya da ada göre arama) oyun seçer, sıralar; temposuna göre
  * "şu oyunu şu tarihte bitirirsin" takvimi çıkar. Tempo otomatik takipten ölçülür (playTempo.ts).
  */
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import PlanBuilder from "~/components/play-plan/PlanBuilder.vue";
+import PlanEmpty from "~/components/play-plan/PlanEmpty.vue";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { planSchedule, remainingHours, goalHours, type PlanGoal, type PlanSlot } from "~/utils/games/playPlan";
@@ -14,7 +16,7 @@ definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
 type Candidate = {
   key: string;
-  list: "current" | "radar";
+  list: "current" | "radar" | "other";
   name: string;
   cover: string | null;
   release: string | null;
@@ -25,7 +27,7 @@ type Candidate = {
 };
 type PlanItem = { key: string; goal: PlanGoal; hours: number | null };
 type Plan = { v: 1; items: PlanItem[]; breakDays: number; updatedAt: number };
-type Res = { plan: Plan; candidates: Candidate[]; profile: TempoProfile; speed: { factor: number; samples: number }; now: number };
+type Res = { plan: Plan; candidates: Candidate[]; done: string[]; profile: TempoProfile; speed: { factor: number; samples: number }; now: number };
 
 const { tx, locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
@@ -39,7 +41,7 @@ const plan = ref<Plan | null>(null);
 const failed = ref(false);
 const saving = ref(false);
 const savedAt = ref(0);
-const tab = ref<"current" | "radar">("current");
+const builderOpen = ref(false);
 /** Yüklenemeyen kapaklar: yerine ikon */
 const broken = reactive(new Set<string>());
 
@@ -48,13 +50,15 @@ async function authHeaders() {
   return { Authorization: `Bearer ${token || ""}` };
 }
 
+async function fetchPlan() {
+  const r = (await $fetch("/api/play-plan", { headers: await authHeaders(), retry: 0, timeout: 20_000 })) as Res;
+  data.value = r;
+  plan.value = JSON.parse(JSON.stringify(r.plan));
+}
 async function load() {
   failed.value = false;
   try {
-    const r = (await $fetch("/api/play-plan", { headers: await authHeaders(), retry: 0, timeout: 20_000 })) as Res;
-    data.value = r;
-    plan.value = JSON.parse(JSON.stringify(r.plan));
-    if (!r.candidates.some((c) => c.list === "current")) tab.value = "radar";
+    await fetchPlan();
   } catch {
     failed.value = true;
   }
@@ -83,6 +87,22 @@ async function save() {
 function queueSave() {
   clearTimeout(saveTimer);
   saveTimer = setTimeout(save, 700);
+}
+/** Pop-up'ın seçtikleri: kaydet, sonra süreleriyle geri oku (adıyla eklenenlerin bilgisi sunucudan gelir) */
+async function buildPlan(keys: string[]): Promise<boolean> {
+  if (!plan.value) return false;
+  clearTimeout(saveTimer);
+  saveTimer = undefined;
+  const items = [...plan.value.items, ...keys.filter((k) => !inPlan.value.has(k)).map((key) => ({ key, goal: "main" as const, hours: null }))].slice(0, PLAN_MAX);
+  try {
+    await $fetch("/api/play-plan", { method: "PUT", body: { ...plan.value, items }, headers: await authHeaders(), retry: 0, timeout: 15_000 });
+    await fetchPlan();
+    failed.value = false;
+    savedAt.value = Date.now();
+    return true;
+  } catch {
+    return false;
+  }
 }
 onBeforeUnmount(() => {
   if (saveTimer) {
@@ -126,31 +146,53 @@ const lastLate = computed(() => {
   return ends.at(-1) ?? null;
 });
 
+const PLAN_MAX = 30;
 const inPlan = computed(() => new Set(plan.value?.items.map((i) => i.key) || []));
-const pool = computed(() => (data.value?.candidates || []).filter((c) => c.list === tab.value && !inPlan.value.has(c.key)));
-const counts = computed(() => {
-  const c = { current: 0, radar: 0 };
-  for (const g of data.value?.candidates || []) if (!inPlan.value.has(g.key)) c[g.list]++;
-  return c;
-});
+const doneSet = computed(() => new Set(data.value?.done || []));
+const builderGames = computed(() => (data.value?.candidates || []).map((c) => ({ key: c.key, list: c.list, name: c.name, cover: c.cover, igdbId: c.igdbId, note: noteOf(c) })));
+const emptyCovers = computed(() => (data.value?.candidates || []).map((c) => c.cover).filter((x): x is string => !!x).slice(0, 6));
+const builderResult = computed(() =>
+  rows.value.map((r, i) => ({
+    key: r.item.key,
+    name: r.game.name,
+    cover: r.game.cover,
+    end: r.slot?.end ? dateFmt(r.slot.end) : r.left ? L("Tarih çıkmadı", "No date") : L("Süresini sen yaz", "Enter its length"),
+    color: colorOf(i)!,
+  }))
+);
+const builderText = computed(() =>
+  lastEnd.value
+    ? L(`${rows.value.length} oyun, ${hrs(totalLeft.value)} kaldı. Hepsini ${dateFmt(lastEnd.value, true)} civarı bitirirsin.`, `${rows.value.length} games, ${hrs(totalLeft.value)} to go. All done by ${dateFmt(lastEnd.value, true)}.`)
+    : ""
+);
+function noteOf(c: Candidate) {
+  const out: string[] = [];
+  const main = goalHours(c.ttb, "main");
+  if (main) out.push(`${L("Hikâye", "Story")} ~${hrs(main * speed.value)}`);
+  else out.push(c.kind === "endless" ? L("Bitişi yok", "No ending") : L("Süre bilinmiyor", "Length unknown"));
+  if (c.playedMin) out.push(`${hrs(c.playedMin / 60)} ${L("oynandı", "played")}`);
+  if (c.release && daysFrom(c.release)! > 0) out.push(`${L("Çıkış", "Release")} ${dateFmt(c.release)}`);
+  return out.join(" · ");
+}
 
 // ---------------------------------------------------------------- düzenleme
-function add(c: Candidate) {
-  if (!plan.value || inPlan.value.has(c.key) || plan.value.items.length >= 30) return;
-  plan.value.items.push({ key: c.key, goal: "main", hours: null });
-  queueSave();
-}
-function remove(i: number) {
-  plan.value?.items.splice(i, 1);
-  queueSave();
-}
-function move(i: number, d: -1 | 1) {
+/** Ekrandaki satırın plandaki yeri: bilgisi gelmeyen oyun satır olmaz, sıra numaraları kayabilir */
+const at = (row: number) => (plan.value && rows.value[row] ? plan.value.items.indexOf(rows.value[row]!.item) : -1);
+function moveTo(fromRow: number, toRow: number) {
+  const from = at(fromRow), to = at(toRow);
   const items = plan.value?.items;
-  if (!items || i + d < 0 || i + d >= items.length) return;
-  const [x] = items.splice(i, 1);
-  items.splice(i + d, 0, x!);
+  if (!items || from < 0 || to < 0 || from === to) return;
+  const [x] = items.splice(from, 1);
+  items.splice(to, 0, x!);
   queueSave();
 }
+function remove(row: number) {
+  const i = at(row);
+  if (i < 0) return;
+  plan.value!.items.splice(i, 1);
+  queueSave();
+}
+const move = (row: number, d: -1 | 1) => moveTo(row, row + d);
 function setGoal(item: PlanItem, g: PlanGoal) {
   item.goal = g;
   queueSave();
@@ -171,11 +213,7 @@ const dragFrom = ref<number | null>(null);
 function onDrop(to: number) {
   const from = dragFrom.value;
   dragFrom.value = null;
-  const items = plan.value?.items;
-  if (from == null || !items || from === to) return;
-  const [x] = items.splice(from, 1);
-  items.splice(to, 0, x!);
-  queueSave();
+  if (from != null) moveTo(from, to);
 }
 
 // ---------------------------------------------------------------- biçim
@@ -218,6 +256,8 @@ const speedText = computed(() => {
 });
 const wdMax = computed(() => Math.max(1, ...(profile.value?.weekday || [1])));
 const recentMax = computed(() => Math.max(30, ...(profile.value?.recent.map((r) => r.min) || [0])));
+
+const recentTotal = computed(() => (profile.value?.recent || []).reduce((a, r) => a + r.min, 0));
 
 // zaman çizelgesi
 const span = computed(() => {
@@ -309,9 +349,13 @@ const pct = (g: Candidate, item: PlanItem) => {
             <h2><v-icon icon="mdi-pulse" size="17" />{{ L("Son 14 gün", "Last 14 days") }}</h2>
             <span class="pp__dim">{{ L("Bugün", "Today") }} {{ hrs(profile.todayMin / 60) }}</span>
           </header>
-          <div class="pp__recent">
-            <i v-for="d in profile.recent" :key="d.day" :style="{ height: `${Math.max(2, (d.min / recentMax) * 100)}%` }" :title="`${dateFmt(d.day)} · ${hrs(d.min / 60)}`" />
+          <div class="pp__wd pp__wd--recent">
+            <div v-for="d in profile.recent" :key="d.day" class="pp__wdcol" :title="`${dateFmt(d.day)} · ${hrs(d.min / 60)}`">
+              <i :style="{ height: `${Math.max(2, (d.min / recentMax) * 100)}%` }" />
+              <span>{{ Number(d.day.slice(8, 10)) }}</span>
+            </div>
           </div>
+          <p class="pp__muted">{{ recentTotal ? L(`14 günde toplam ${hrs(recentTotal / 60)}.`, `${hrs(recentTotal / 60)} in 14 days.`) : L("Son 14 günde ölçülen oynama yok.", "No playtime measured in the last 14 days.") }}</p>
         </article>
       </section>
 
@@ -321,7 +365,8 @@ const pct = (g: Candidate, item: PlanItem) => {
       <section class="pp__panel pp__plan">
         <header>
           <h2><v-icon icon="mdi-calendar-clock" size="17" />{{ L("Planım", "My plan") }}</h2>
-          <div class="pp__break">
+          <div v-if="rows.length" class="pp__break">
+            <button type="button" class="pp__new" :disabled="plan.items.length >= PLAN_MAX" @click="builderOpen = true"><v-icon icon="mdi-plus" size="17" />{{ L("Oyun ekle", "Add game") }}</button>
             <span>{{ L("Oyunlar arası mola", "Break between games") }}</span>
             <button type="button" :disabled="plan.breakDays <= 0" @click="setBreak(plan.breakDays - 1)">−</button>
             <b>{{ plan.breakDays }} {{ L("gün", plan.breakDays === 1 ? "day" : "days") }}</b>
@@ -337,7 +382,7 @@ const pct = (g: Candidate, item: PlanItem) => {
           </p>
         </div>
 
-        <p v-if="!rows.length" class="pp__empty">{{ L("Plan boş. Aşağıdan oyun ekle, sıraya koy.", "Your plan is empty. Add games below and order them.") }}</p>
+        <PlanEmpty v-if="!rows.length" :covers="emptyCovers" @create="builderOpen = true" />
 
         <ol v-else class="pp__list">
           <li
@@ -390,47 +435,29 @@ const pct = (g: Candidate, item: PlanItem) => {
         </ol>
 
         <div v-if="span && rows.some((r) => r.slot?.end)" class="pp__tl">
-          <div class="pp__tlaxis"><span v-for="m in months" :key="m.left" :style="{ left: `${m.left}%` }">{{ m.label }}</span></div>
+          <h3>{{ L("Hangi oyun ne zaman?", "Which game, when?") }}</h3>
+          <div class="pp__tlaxis"><div><span v-for="m in months" :key="m.left" :style="{ left: `${m.left}%` }">{{ m.label }}</span></div></div>
           <div v-for="(r, i) in rows" :key="r.item.key" class="pp__tlrow" :style="{ '--c': colorOf(i) }">
+            <div class="pp__tlname">
+              <b>{{ r.game.name }}</b>
+              <small>{{ r.slot?.end ? `${dateFmt(r.slot.start)} → ${dateFmt(r.slot.end)}` : L("Tarih çıkmadı", "No date") }}</small>
+            </div>
+            <div class="pp__tltrack">
+            <s v-for="m in months" :key="m.left" :style="{ left: `${m.left}%` }" />
             <template v-if="r.slot?.start && r.slot.end">
               <i class="pp__tlrange" :style="{ left: `${pos(r.slot.start)}%`, width: `${Math.max(0.6, pos(r.slot.endLate || r.slot.end) - pos(r.slot.start) + 100 / (span.len / 86_400_000))}%` }" />
               <i class="pp__tlbar" :style="{ left: `${pos(r.slot.start)}%`, width: `${Math.max(0.6, pos(r.slot.end) - pos(r.slot.start) + 100 / (span.len / 86_400_000))}%` }" :title="`${r.game.name}: ${dateFmt(r.slot.start)} → ${dateFmt(r.slot.end)}`" />
             </template>
+            </div>
           </div>
-          <p class="pp__muted">{{ L("Koyu çubuk beklenen süre, açık kısım yoğun haftalarda uzayabileceği kadar.", "Solid bar is the expected time; the light part is how far it may stretch in busy weeks.") }}</p>
+          <p class="pp__tlkey">
+            <span><i />{{ L("Bu günlerde oynarsın", "You play it here") }}</span>
+            <span><i data-late />{{ L("Haftaların yoğun geçerse buraya kadar uzar", "It can stretch this far in busy weeks") }}</span>
+          </p>
         </div>
       </section>
 
-      <!-- adaylar -->
-      <section class="pp__panel">
-        <header>
-          <h2><v-icon icon="mdi-plus" size="17" />{{ L("Plana ekle", "Add to plan") }}</h2>
-          <div class="pp__tabs" role="tablist">
-            <button type="button" role="tab" :aria-selected="tab === 'current'" @click="tab = 'current'">{{ tx("panel.nav.playing") }} <span>{{ counts.current }}</span></button>
-            <button type="button" role="tab" :aria-selected="tab === 'radar'" @click="tab = 'radar'">{{ L("Radar", "Radar") }} <span>{{ counts.radar }}</span></button>
-          </div>
-        </header>
-        <p v-if="!pool.length" class="pp__empty">
-          {{ tab === "current" ? L("Şu an oynadıklarında plana eklenmemiş oyun yok.", "Nothing left to add from your current games.") : L("Radarında plana eklenmemiş oyun yok.", "Nothing left to add from your radar.") }}
-          <NuxtLink :to="tab === 'current' ? '/dashboard/playing' : '/dashboard/radar'">{{ L("Listeye git", "Open list") }}</NuxtLink>
-        </p>
-        <ul v-else class="pp__pool">
-          <li v-for="c in pool" :key="c.key">
-            <button type="button" :disabled="plan.items.length >= 30" @click="add(c)">
-              <img v-if="c.cover && !broken.has(c.key)" :src="c.cover" alt="" loading="lazy" @error="broken.add(c.key)" />
-              <span v-else class="pp__cover--none"><v-icon icon="mdi-gamepad-variant-outline" size="22" /></span>
-              <span class="pp__pinfo">
-                <b>{{ c.name }}</b>
-                <small v-if="goalHours(c.ttb, 'main')">{{ L("Hikâye", "Story") }} ~{{ hrs((goalHours(c.ttb, "main") || 0) * speed) }}<template v-if="c.playedMin"> · {{ hrs(c.playedMin / 60) }} {{ L("oynandı", "played") }}</template></small>
-                <small v-else-if="c.kind === 'endless'">{{ L("Bitişi yok", "No ending") }}</small>
-                <small v-else>{{ L("Süre bilinmiyor", "Length unknown") }}</small>
-                <small v-if="c.release && daysFrom(c.release)! > 0" class="pp__soon"><v-icon icon="mdi-rocket-launch-outline" size="12" />{{ dateFmt(c.release) }}</small>
-              </span>
-              <v-icon icon="mdi-plus" size="20" class="pp__add" />
-            </button>
-          </li>
-        </ul>
-      </section>
+      <PlanBuilder v-model="builderOpen" :games="builderGames" :planned="inPlan" :done="doneSet" :room="PLAN_MAX - plan.items.length" :result="builderResult" :result-text="builderText" :build="buildPlan" />
     </template>
   </div>
 </template>
@@ -465,21 +492,20 @@ const pct = (g: Candidate, item: PlanItem) => {
 .pp__wdcol { display: flex; flex: 1; flex-direction: column; justify-content: flex-end; align-items: stretch; gap: 0.3rem; height: 100%; min-width: 0; }
 .pp__wdcol i { display: block; border-radius: 6px 6px 3px 3px; background: linear-gradient(#69f0ae, rgb(105 240 174 / 0.3)); transition: height 0.6s ease; }
 .pp__wdcol span { font-size: 0.7rem; text-align: center; opacity: 0.6; }
-.pp__recent { display: flex; align-items: flex-end; gap: 3px; height: 4.5rem; }
-.pp__recent i { flex: 1; min-width: 0; border-radius: 3px 3px 0 0; background: linear-gradient(#66c0f4, rgb(102 192 244 / 0.3)); }
+.pp__wd--recent { gap: 0.25rem; }
+.pp__wd--recent i { background: linear-gradient(#66c0f4, rgb(102 192 244 / 0.3)); }
 .pp__own input { width: 100%; padding: 0.45rem 0.7rem; border-radius: 0.6rem; font: inherit; font-size: 0.85rem; color: inherit; background: rgb(255 255 255 / 0.05); border: 1px solid rgb(255 255 255 / 0.12); outline: none; }
 .pp__own input:focus { border-color: #69f0ae; }
 
 .pp__break { display: inline-flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; }
 .pp__break span { opacity: 0.7; }
 .pp__break button { display: grid; place-items: center; width: 1.7rem; height: 1.7rem; border-radius: 50%; border: 1px solid rgb(255 255 255 / 0.15); color: inherit; background: rgb(255 255 255 / 0.05); font-size: 1rem; cursor: pointer; }
+.pp__break .pp__new { display: inline-flex; align-items: center; gap: 0.25rem; width: auto; margin-right: 0.6rem; padding: 0 0.85rem 0 0.6rem; border-radius: 999px; border-color: rgb(105 240 174 / 0.4); font-size: 0.8rem; font-weight: 800; color: #69f0ae; }
 .pp__break button:disabled { opacity: 0.35; cursor: default; }
 .pp__break b { min-width: 3.2rem; text-align: center; font-variant-numeric: tabular-nums; }
 .pp__sum { display: flex; align-items: center; gap: 0.7rem; padding: 0.75rem 0.95rem; border-radius: 0.9rem; color: #69f0ae; background: linear-gradient(90deg, rgb(105 240 174 / 0.12), rgb(105 240 174 / 0.03)); border: 1px solid rgb(105 240 174 / 0.25); }
 .pp__sum p { margin: 0; font-size: 0.9rem; line-height: 1.5; color: rgb(var(--v-theme-on-surface), 0.9); }
 .pp__sum b { color: #69f0ae; }
-.pp__empty { margin: 0.2rem 0; font-size: 0.86rem; opacity: 0.75; }
-.pp__empty a { margin-left: 0.4rem; color: #69f0ae; font-weight: 800; }
 
 .pp__list { display: grid; gap: 0.55rem; margin: 0; padding: 0; list-style: none; }
 .pp__list li { display: grid; grid-template-columns: auto auto minmax(0, 1fr) minmax(9rem, auto) auto; align-items: center; gap: 0.8rem; padding: 0.65rem 0.75rem; border-radius: 0.95rem; background: rgb(255 255 255 / 0.03); border: 1px solid rgb(255 255 255 / 0.07); border-left: 3px solid var(--c); cursor: grab; transition: background 0.2s, opacity 0.2s; }
@@ -512,37 +538,33 @@ const pct = (g: Candidate, item: PlanItem) => {
 .pp__acts button:disabled { opacity: 0.3; cursor: default; }
 .pp__acts .pp__del:hover { color: #f87171; background: rgb(248 113 113 / 0.12); }
 
-.pp__tl { display: grid; gap: 0.35rem; margin-top: 0.4rem; padding-top: 0.8rem; border-top: 1px dashed rgb(255 255 255 / 0.1); }
-.pp__tlaxis { position: relative; height: 1.1rem; }
-.pp__tlaxis span { position: absolute; top: 0; transform: translateX(-50%); font-size: 0.68rem; opacity: 0.55; white-space: nowrap; }
-.pp__tlrow { position: relative; height: 0.85rem; border-radius: 999px; background: rgb(255 255 255 / 0.03); }
-.pp__tlrow i { position: absolute; top: 0; bottom: 0; border-radius: 999px; }
-.pp__tlrange { background: var(--c); opacity: 0.22; }
-.pp__tlbar { background: var(--c); box-shadow: 0 0 12px color-mix(in srgb, var(--c) 45%, transparent); }
-
-.pp__tabs { display: inline-flex; padding: 0.2rem; gap: 0.2rem; border-radius: 999px; background: rgb(255 255 255 / 0.05); }
-.pp__tabs button { padding: 0.3rem 0.8rem; border: 0; border-radius: 999px; font-size: 0.78rem; font-weight: 750; color: inherit; background: none; cursor: pointer; opacity: 0.7; }
-.pp__tabs button[aria-selected="true"] { opacity: 1; color: #0b1220; background: #69f0ae; }
-.pp__tabs span { margin-left: 0.2rem; font-size: 0.7rem; opacity: 0.7; }
-.pp__pool { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.6rem; margin: 0; padding: 0; list-style: none; }
-.pp__pool button { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; width: 100%; padding: 0.55rem 0.7rem; border-radius: 0.9rem; text-align: left; color: inherit; background: rgb(255 255 255 / 0.03); border: 1px solid rgb(255 255 255 / 0.08); cursor: pointer; transition: border-color 0.2s, background 0.2s, transform 0.2s; }
-.pp__pool button:hover:not(:disabled) { border-color: rgb(105 240 174 / 0.45); background: rgb(105 240 174 / 0.05); transform: translateY(-1px); }
-.pp__pool button:disabled { opacity: 0.5; cursor: default; }
-.pp__pool img, .pp__pool .pp__cover--none { width: 2.6rem; height: 3.4rem; border-radius: 0.45rem; object-fit: cover; background: rgb(255 255 255 / 0.05); }
-.pp__pinfo { display: grid; gap: 0.1rem; min-width: 0; }
-.pp__pinfo b { font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pp__pinfo small { font-size: 0.72rem; opacity: 0.7; }
-.pp__soon { display: inline-flex; align-items: center; gap: 0.2rem; color: #a78bfa; opacity: 1 !important; }
-.pp__add { color: #69f0ae; }
+.pp__tl { --lab: 11.5rem; display: grid; gap: 0.55rem; margin-top: 0.4rem; padding-top: 0.9rem; border-top: 1px dashed rgb(148 163 184 / 0.25); }
+.pp__tl h3 { margin: 0; font-size: 0.92rem; font-weight: 800; }
+.pp__tlaxis { padding-left: calc(var(--lab) + 0.8rem); overflow: hidden; }
+.pp__tlaxis > div { position: relative; height: 1.1rem; }
+.pp__tlaxis span { position: absolute; top: 0; padding-left: 0.3rem; font-size: 0.74rem; opacity: 0.7; white-space: nowrap; }
+.pp__tlrow { display: grid; grid-template-columns: var(--lab) minmax(0, 1fr); align-items: center; gap: 0.8rem; }
+.pp__tlname { display: grid; min-width: 0; }
+.pp__tlname b { overflow: hidden; font-size: 0.82rem; text-overflow: ellipsis; white-space: nowrap; }
+.pp__tlname small { font-size: 0.74rem; opacity: 0.7; }
+.pp__tltrack { position: relative; height: 1.5rem; overflow: hidden; border-radius: 0.5rem; background: rgb(148 163 184 / 0.08); }
+.pp__tltrack s { position: absolute; top: 0; bottom: 0; width: 1px; background: rgb(148 163 184 / 0.28); }
+.pp__tltrack i { position: absolute; top: 0; bottom: 0; border-radius: 0.5rem; }
+.pp__tlrange { background: var(--c); opacity: 0.25; }
+.pp__tlbar { background: var(--c); }
+.pp__tlkey { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; margin: 0.2rem 0 0; font-size: 0.78rem; }
+.pp__tlkey span { display: inline-flex; align-items: center; gap: 0.45rem; opacity: 0.8; }
+.pp__tlkey i { flex: none; width: 1.5rem; height: 0.7rem; border-radius: 0.25rem; background: #69f0ae; }
+.pp__tlkey i[data-late] { opacity: 0.35; }
 
 .pp__skel { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr)); gap: 0.85rem; }
 .pp__skel div { height: 8rem; border-radius: 1.1rem; background: linear-gradient(90deg, rgb(255 255 255 / 0.04), rgb(255 255 255 / 0.09), rgb(255 255 255 / 0.04)); background-size: 200% 100%; animation: pp-sk 1.4s linear infinite; }
 @keyframes pp-sk { to { background-position: -200% 0; } }
 
-:global(.panel-shell[data-theme="light"] .pp__card), :global(.panel-shell[data-theme="light"] .pp__panel), :global(.panel-shell[data-theme="light"] .pp__list li), :global(.panel-shell[data-theme="light"] .pp__pool button) { background: rgb(15 23 42 / 0.035); border-color: rgb(15 23 42 / 0.1); }
+:global(.panel-shell[data-theme="light"] .pp__card), :global(.panel-shell[data-theme="light"] .pp__panel), :global(.panel-shell[data-theme="light"] .pp__list li) { background: rgb(15 23 42 / 0.035); border-color: rgb(15 23 42 / 0.1); }
 :global(.panel-shell[data-theme="light"] .pp__list li) { border-left-color: var(--c); }
-:global(.panel-shell[data-theme="light"] .pp__own input), :global(.panel-shell[data-theme="light"] .pp__goals button), :global(.panel-shell[data-theme="light"] .pp__acts button), :global(.panel-shell[data-theme="light"] .pp__tabs), :global(.panel-shell[data-theme="light"] .pp__tlrow), :global(.panel-shell[data-theme="light"] .pp__bar) { background: rgb(15 23 42 / 0.06); border-color: rgb(15 23 42 / 0.14); }
-:global(.panel-shell[data-theme="light"] .pp__sum b), :global(.panel-shell[data-theme="light"] .pp__saved), :global(.panel-shell[data-theme="light"] .pp__add), :global(.panel-shell[data-theme="light"] .pp__empty a) { color: #059669; }
+:global(.panel-shell[data-theme="light"] .pp__own input), :global(.panel-shell[data-theme="light"] .pp__goals button), :global(.panel-shell[data-theme="light"] .pp__acts button), :global(.panel-shell[data-theme="light"] .pp__bar) { background: rgb(15 23 42 / 0.06); border-color: rgb(15 23 42 / 0.14); }
+:global(.panel-shell[data-theme="light"] .pp__sum b), :global(.panel-shell[data-theme="light"] .pp__saved), :global(.panel-shell[data-theme="light"] .pp__new) { color: #059669; }
 :global(.panel-shell[data-theme="light"] .pp__sum) { color: #059669; }
 
 @media (max-width: 900px) {
@@ -558,6 +580,11 @@ const pct = (g: Candidate, item: PlanItem) => {
   .pp__card strong { font-size: 1.3rem; }
   .pp__card small { font-size: 0.72rem; }
   .pp__wd { height: 6rem; }
+  .pp__tl { --lab: 0rem; }
+  .pp__tlaxis { padding-left: 0; }
+  .pp__tlrow { grid-template-columns: minmax(0, 1fr); gap: 0.3rem; }
+  .pp__tlname { display: flex; align-items: baseline; justify-content: space-between; gap: 0.6rem; }
+  .pp__tlname small { flex: none; }
   .pp__list li { grid-template-columns: auto minmax(0, 1fr) auto; gap: 0.6rem; padding: 0.6rem; }
   .pp__num { display: none; }
   .pp__cover { width: 2.6rem; height: 3.5rem; }

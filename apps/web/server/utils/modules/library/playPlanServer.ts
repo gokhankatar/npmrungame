@@ -1,5 +1,5 @@
 /**
- * Oynama planı (sunucu): oyuncunun planı, aday oyunları (Şu an oynadıklarım + Radar), oyun başına
+ * Oynama planı (sunucu): oyuncunun planı, aday oyunları (Şu an oynadıklarım + Radar + adıyla eklediği), oyun başına
  * ortalama süreler ve oynanan süre, bitirme hızı ve tempo profili. Takvim sayfada kurulur (playPlan.ts):
  * sıra / hedef değişince anında güncellensin.
  *
@@ -8,7 +8,7 @@
  */
 import { apiFetch } from "../../integrations/api/apiClient";
 import { docGet, docList, type WriteOp } from "../../infra/docStore";
-import { gameFacts, normName, steamToIgdb, type GameFacts } from "./timeToBeat";
+import { gameFacts, igdbCardGames, normName, steamToIgdb, type GameFacts } from "./timeToBeat";
 import { listItemKey } from "~/utils/games/autoListId";
 import { extractSteamAppId } from "~/utils/platforms/steamMatch";
 import { cleanTtb, type TtbTimes } from "~/utils/games/completion";
@@ -24,7 +24,8 @@ export type StoredPlan = { v: 1; items: PlanItem[]; breakDays: number; updatedAt
 
 export type PlanCandidate = {
   key: string;
-  list: "current" | "radar";
+  /** other: listelerinde yok, oyuncu adını yazarak plana ekledi */
+  list: "current" | "radar" | "other";
   name: string;
   cover: string | null;
   release: string | null;
@@ -38,6 +39,8 @@ export type PlanCandidate = {
 export type PlanPayload = {
   plan: StoredPlan;
   candidates: PlanCandidate[];
+  /** Bitirdiği oyunlar (liste anahtarı ve IGDB numarası): plana eklenmez */
+  done: string[];
   profile: TempoProfile;
   speed: { factor: number; samples: number };
   now: number;
@@ -135,15 +138,22 @@ export async function loadPlan(uid: string): Promise<PlanPayload> {
   const current = (lists.current_games || []).map((r) => ({ g: r.game, list: "current" as const }));
   const radar = (lists.upcoming_games || []).map((r) => ({ g: r.game, list: "radar" as const }));
   const done = (lists.completed_games || []).slice(0, SPEED_SAMPLE_MAX).map((r) => r.game);
-  const doneKeys = new Set(done.map(listItemKey).filter(Boolean));
+  const doneKeys = new Set((lists.completed_games || []).map((r) => listItemKey(r.game)).filter(Boolean));
 
-  const rows: { g: Record<string, any>; list: "current" | "radar"; key: string }[] = [];
+  const rows: { g: Record<string, any>; list: PlanCandidate["list"]; key: string }[] = [];
   const seen = new Set<string>();
   for (const r of [...current, ...radar]) {
     const key = listItemKey(r.g);
     if (!key || seen.has(key) || doneKeys.has(key)) continue;
     seen.add(key);
     rows.push({ ...r, key });
+  }
+  // Listelerinde olmayan, adıyla eklenmiş oyunlar: ad ve kapak IGDB'den
+  const extra = plan.items.map((i) => i.key).filter((k) => /^\d+$/.test(k) && !seen.has(k) && !doneKeys.has(k));
+  const cards = extra.length ? await igdbCardGames(extra.map(Number)) : new Map<number, Record<string, any>>();
+  for (const key of extra) {
+    const g = cards.get(Number(key));
+    if (g) rows.push({ g, list: "other", key });
   }
 
   const apps = [...rows.map((r) => appOf(r.g)), ...done.map(appOf), ...played.steam.keys()].filter((a) => a > 0);
@@ -180,6 +190,7 @@ export async function loadPlan(uid: string): Promise<PlanPayload> {
   return {
     plan,
     candidates,
+    done: [...new Set([...doneKeys, ...done.map(igdbOf).filter((x) => x > 0).map(String)])],
     profile: tempoProfile(readTempo(scan?.tempo), now),
     speed: finishSpeed(samples),
     now,
