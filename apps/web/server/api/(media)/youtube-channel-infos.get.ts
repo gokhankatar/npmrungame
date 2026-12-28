@@ -1,3 +1,6 @@
+import { cached } from "../../utils/infra/cache";
+import { spendPublicYt } from "../../utils/integrations/youtube/youtubePublicGuard";
+
 export default defineEventHandler(async (event) => {
     const config = useRuntimeConfig();
 
@@ -11,18 +14,12 @@ export default defineEventHandler(async (event) => {
         });
     }
 
-    const data: any = await $fetch(
-        "https://www.googleapis.com/youtube/v3/channels",
-        {
-            params: {
-                part: "statistics",
-                id: channelId,
-                key: apiKey, 
-            },
-        }
-    );
-
-    return {
-        statistics: data?.items?.[0]?.statistics ?? null,
-    };
+    const { data } = await cached("yt:owner-stats:v1", 15 * 60, async () => {
+        await spendPublicYt(event, 1);
+        const r: any = await $fetch("https://www.googleapis.com/youtube/v3/channels", {
+            params: { part: "statistics", id: channelId, key: apiKey },
+        });
+        return { statistics: r?.items?.[0]?.statistics ?? null };
+    });
+    return data;
 });

@@ -3,6 +3,13 @@ import {
   refreshYoutubeAccessToken,
 } from "../../utils/integrations/youtube/youtubeOAuth";
 
+import { spendPublicYt } from "../../utils/integrations/youtube/youtubePublicGuard";
+import { cacheGet, cacheSet } from "../../utils/infra/cache";
+import { requireUser } from "../../utils/modules/auth/session";
+
+/** Abonelik listesi kullanıcı başına bu kadar saklanır */
+const FEED_TTL_SEC = 20 * 60;
+
 type SubItem = {
   snippet?: {
     title?: string;
@@ -88,6 +95,7 @@ async function resolveAccessToken(opts: {
 }
 
 export default defineEventHandler(async (event) => {
+  const uid = await requireUser(event);
   const body = await readBody<{
     accessToken?: string;
     refreshToken?: string | null;
@@ -115,6 +123,11 @@ export default defineEventHandler(async (event) => {
       statusMessage: "YOUTUBE_API_KEY eksik",
     });
   }
+
+  const cacheKey = `yt:subs-feed:v1:${uid}`;
+  const hit = await cacheGet<Record<string, unknown>>(cacheKey);
+  if (hit) return { success: true, data: hit, refreshedToken: null };
+  await spendPublicYt(event, max + 4); // kanal başına 1 + abonelik, kanal ve video listeleri
 
   try {
     const { accessToken, refreshed } = await resolveAccessToken({
@@ -236,50 +249,22 @@ export default defineEventHandler(async (event) => {
       return true;
     });
 
-    // Canlı: search=100 quota/kanal → sadece ilk 12 (günlük kotayı yakmamak için)
-    const liveCheckIds = channelIds.slice(0, 12);
-    await mapPool(liveCheckIds, 4, async (cid) => {
-      try {
-        const liveRes = await $fetch<{
-          items?: Array<{
-            id?: { videoId?: string };
-            snippet?: {
-              title?: string;
-              thumbnails?: {
-                medium?: { url?: string };
-                high?: { url?: string };
-              };
-            };
-          }>;
-        }>("https://www.googleapis.com/youtube/v3/search", {
-          query: {
-            part: "snippet",
-            channelId: cid,
-            eventType: "live",
-            type: "video",
-            maxResults: 1,
-            key: apiKey,
-          },
-          timeout: 10_000,
-        });
-        const liveItem = liveRes.items?.[0];
-        const videoId = String(liveItem?.id?.videoId || "").trim();
-        if (videoId) {
-          liveByChannel.set(cid, {
-            videoId,
-            title: String(liveItem?.snippet?.title || "Live").trim(),
-            thumb:
-              liveItem?.snippet?.thumbnails?.high?.url ||
-              liveItem?.snippet?.thumbnails?.medium?.url ||
-              `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
-            url: `https://www.youtube.com/watch?v=${videoId}`,
-          });
-        }
-      } catch {
-        /* ignore — quota / no live */
+    // Canlı yayın, kanalın yüklemelerinde en üstte görünür: search.list yerine son videonun durumuna bakılır (50 video = 1 birim).
+    const channelOfVideo = new Map<string, string>();
+    for (const [cid, latest] of latestByChannel) if (latest) channelOfVideo.set(latest.id, cid);
+    const videoIds = [...channelOfVideo.keys()];
+    if (videoIds.length) {
+      const vr = await $fetch<{ items?: Array<{ id?: string; snippet?: { liveBroadcastContent?: string } }> }>(
+        "https://www.googleapis.com/youtube/v3/videos",
+        { query: { part: "snippet", id: videoIds.slice(0, 50).join(","), key: apiKey }, timeout: 10_000 }
+      ).catch(() => null); // canlı bilgisi olmasa da liste gösterilir
+      for (const it of vr?.items || []) {
+        const cid = channelOfVideo.get(String(it.id || ""));
+        const latest = cid && latestByChannel.get(cid);
+        if (!cid || !latest || it.snippet?.liveBroadcastContent !== "live") continue;
+        liveByChannel.set(cid, { videoId: latest.id, title: latest.title, thumb: latest.thumb, url: latest.url });
       }
-      return true;
-    });
+    }
 
     const items = channelIds.map((cid) => {
       const ch = channelMap.get(cid);
@@ -321,15 +306,13 @@ export default defineEventHandler(async (event) => {
       return a.title.localeCompare(b.title, "tr");
     });
 
-    return {
-      success: true,
-      data: {
-        items,
-        liveCount: items.filter((i) => i.live).length,
-        count: items.length,
-      },
-      refreshedToken: refreshed,
+    const data = {
+      items,
+      liveCount: items.filter((i) => i.live).length,
+      count: items.length,
     };
+    await cacheSet(cacheKey, data, FEED_TTL_SEC);
+    return { success: true, data, refreshedToken: refreshed };
   } catch (error: any) {
     throw createError({
       statusCode: error?.statusCode || 502,

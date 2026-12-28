@@ -5,7 +5,7 @@
  * sahip "Yaz" deyince açıklamaya işle. autoWrite açıksa üretim sonrası otomatik yazar.
  * Jetonlar kullanıcının gizli alanlarında (user_secrets: youtubeRefreshToken…). Yazma force-ssl ister.
  */
-import { cacheDel, cacheGet, cacheSet } from "../../infra/cache";
+import { cacheDel, cacheGet, cacheSet, cacheSetNx } from "../../infra/cache";
 import { docCommit, docGet, docList, docQueryEq } from "../../infra/docStore";
 import { logAnalysis } from "../analysis/analysisLog";
 import {
@@ -33,6 +33,17 @@ export type ChapterConfig = {
   lastScanAt?: string | null;
 };
 export type ChapterJobStatus = "pending" | "queued" | "generated" | "written" | "skipped" | "error";
+/** chapters: düz bölümler · auto: ayara göre, bölümler her hâlükârda · config: yalnızca otomatik ayarı açık olanlar */
+export type PendingWrite = "chapters" | "auto" | "config";
+export type WriteAfter = "none" | PendingWrite;
+/** Kuyruktaki işin `error` değeri: YouTube günlük kotası bekleniyor (hata değil). */
+const YT_QUOTA_WAIT = "yt_kota";
+/** Yeni videonun otomatik altyazısı henüz çıkmamış: `nextCheckAt` gelince yeniden bakılır (hata değil). */
+const CAPTION_WAIT = "altyazi_bekliyor";
+/** Altyazı için yeniden bakma aralıkları (dk): ilk bakıştan 20 dk, 1 sa ve 2 sa sonra; yine yoksa sese geçilir. */
+const CAPTION_RETRY_MIN = [20, 40, 60];
+/** Bundan eski videoda altyazı beklenmez, doğrudan sese geçilir. */
+const CAPTION_WAIT_MAX_AGE_MS = 24 * 3_600_000;
 export type ChapterJob = {
   uid: string;
   videoId: string;
@@ -52,6 +63,13 @@ export type ChapterJob = {
   suggestedDescription?: string | null; // öneri açıklama (giriş+bölümler+hashtag, kullanıcı metni korunur)
   titleWrittenAt?: string | null; // başlık en son ne zaman yazıldı
   descWrittenAt?: string | null; // öneri açıklama en son ne zaman yazıldı
+  queuedAt?: string | null; // kuyruğa giriş anı; işler bu sırayla işlenir
+  writeAfter?: WriteAfter | null; // kuyruktaki iş üretilince ne yazılacak (kullanıcının baştaki seçimi)
+  pendingWrite?: PendingWrite | null; // üretildi ama kota doldu: kota açılınca yazılacak
+  captionTries?: number; // altyazı çıkmadığı için kaç kez ertelendi
+  nextCheckAt?: string | null; // bundan önce kuyrukta işlenmez (altyazı bekleniyor)
+  tries?: number; // kuyrukta kaç kez hata aldı
+  noCaptions?: boolean; // altyazı arandı, yok: kuyruktaki tekrar denemeler YouTube'a yeniden sormaz (50–250 birim)
 };
 
 const cfgPath = (uid: string) => `yt_chapter_config/${uid}`;
@@ -376,20 +394,72 @@ export async function fetchChannelPlaylists(
 
 /* ------------------------------- Pipeline -------------------------------- */
 
-/** Bir video için transkript çekip bölümleri üretir, işi "generated" (ya da "error") olarak kaydeder. YAZMAZ. */
+/**
+ * Bir video için transkript çekip bölümleri üretir, işi "generated" (ya da "error") olarak kaydeder. YAZMAZ.
+ * YouTube kotası doluysa hata vermez: işi "queued" kaydeder, processChapterQueue kota açılınca sırayla işler.
+ */
 export async function generateJob(
   uid: string,
   videoId: string,
-  meta: { title?: string; playlistId?: string | null; thumb?: string | null; publishedAt?: string | null } = {},
-  opts: { allowAsr?: boolean } = {}
+  meta: GenerateMeta = {},
+  opts: GenerateOpts = {}
 ): Promise<ChapterJob> {
+  // Aynı videoyu iki iş (elle + tarama/kuyruk) birden almasın: kota iki kez harcanırdı.
+  const lock = `yt:job-lock:v1:${videoId}`;
+  if (!(await cacheSetNx(lock, JOB_LOCK_SEC))) {
+    throw createError({
+      statusCode: 423,
+      statusMessage: "video_mesgul",
+      data: { code: "video_mesgul", message: "Bu video şu an zaten işleniyor." },
+    });
+  }
+  try {
+    return await generateUnlocked(uid, videoId, meta, opts);
+  } finally {
+    await cacheDel(lock).catch(() => {});
+  }
+}
+
+type GenerateMeta = { title?: string; playlistId?: string | null; thumb?: string | null; publishedAt?: string | null };
+type GenerateOpts = { allowAsr?: boolean; noCaptions?: boolean; writeAfter?: WriteAfter | null };
+const JOB_LOCK_SEC = 20 * 60; // iş çökerse kilit en geç bu sürede düşer
+
+async function generateUnlocked(uid: string, videoId: string, meta: GenerateMeta, opts: GenerateOpts): Promise<ChapterJob> {
   // Aylık ücretsiz kota (sahip sınırsız). Hak yoksa iş yapılmadan 403.
   await ensureAsrQuota(uid);
   const token = await getOwnerAccessToken(uid);
 
+  const existing = await getJob(videoId);
+  const queuedAt = (existing?.status === "queued" && existing.queuedAt) || new Date().toISOString();
+  const writeAfter = opts.writeAfter ?? null;
+  const waitForQuota = () =>
+    saveJob({
+      ...(existing?.uid === uid ? existing : {}),
+      uid,
+      videoId,
+      title: meta.title || existing?.title || "",
+      thumb: meta.thumb ?? existing?.thumb ?? null,
+      playlistId: meta.playlistId ?? existing?.playlistId ?? null,
+      publishedAt: meta.publishedAt ?? existing?.publishedAt ?? null,
+      status: "queued",
+      error: YT_QUOTA_WAIT,
+      progress: null,
+      pendingWrite: null,
+      noCaptions: !!opts.noCaptions,
+      queuedAt,
+      writeAfter,
+    });
+
+  // Transkript önbellekte varsa YouTube kotası harcanmaz (en pahalı adım). Önce oraya bak.
+  let segs: TranscriptSegment[] = (await getCachedTranscript(videoId)) || [];
+  // captions.list + download ≈ 250; ardından yazılacaksa onun payı da (51) baştan ayrılır.
+  const cost = (segs.length || opts.noCaptions ? 1 : 250) + (writeAfter && writeAfter !== "none" ? 51 : 0);
+  if ((await ytQuotaBlocked()) || (await ytBudgetExceeded(cost))) return waitForQuota();
+
   // Durum kapısı: yarı yüklenmiş/private/silinmiş videoyu İŞLEME ALMA (boşuna ASR + çöp kayıt olmasın).
   // İş kaydı oluşturmadan fırlatır; tarama atlar, video hazır/public olunca sonraki turda işlenir.
   const vr = await getVideoReadiness(videoId, token);
+  if (vr.reason === "quota") return waitForQuota();
   if (vr.state === "missing") throw notReadyError("yok", "Video bulunamadı (silinmiş ya da erişilemez olabilir).");
   if (vr.state === "private") throw notReadyError("private", "Video özel (private). Herkese açık ya da liste dışı olunca işlenir.");
   if (vr.state === "processing") throw notReadyError("isleniyor", "Video YouTube'da hâlâ işleniyor; işlenince otomatik denenecek.");
@@ -403,23 +473,36 @@ export async function generateJob(
     status: "pending",
     publishedAt: meta.publishedAt ?? null,
     generatedAt: new Date().toISOString(),
+    queuedAt,
+    writeAfter,
     progress: null, // terminal durumlarda eski ilerleme kartını temizle (queued kaydı override eder)
   };
 
-  // Transkript önbellekte varsa YouTube kotası harcanmaz (en pahalı adım). Önce oraya bak.
-  let segs: TranscriptSegment[] = (await getCachedTranscript(videoId)) || [];
   let reason: TranscriptReason = null;
-  if (!segs.length) {
-    // Önbellek yok → API'den çekeceğiz: önce kota koruması (captions.list+download ≈ 250 birim).
-    await guardYtQuota(250);
+  if (!segs.length && !opts.noCaptions) {
     const r = await fetchTranscript(videoId, token, "tr");
     reason = r.reason;
     if (reason === "forbidden") throw relinkError();
-    if (reason === "quota") throw quotaError();
     segs = r.segments;
+    // İndirme sırasında kota dolduysa sonuç "empty" görünür; altyazı yok sanıp sese geçme.
+    if (reason === "quota" || (!segs.length && (await ytQuotaBlocked()))) return waitForQuota();
     if (segs.length) await setCachedTranscript(videoId, segs);
   }
+  if (!segs.length && !opts.noCaptions && reason === "no_track") {
+    const tries = (existing?.status === "queued" && existing.captionTries) || 0;
+    const age = Date.now() - Date.parse(base.publishedAt || existing?.publishedAt || "");
+    if (tries < CAPTION_RETRY_MIN.length && age < CAPTION_WAIT_MAX_AGE_MS) {
+      return saveJob({
+        ...base,
+        status: "queued",
+        error: CAPTION_WAIT,
+        captionTries: tries + 1,
+        nextCheckAt: new Date(Date.now() + CAPTION_RETRY_MIN[tries]! * 60_000).toISOString(),
+      });
+    }
+  }
   if (!segs.length) {
+    base.noCaptions = true;
     // Altyazı yok/indirilemedi → ASR fallback'i (sesi çözümleme) devreye girebilir.
     if (asrEnabled()) {
       if (!opts.allowAsr) {
@@ -433,7 +516,7 @@ export async function generateJob(
         progress: { stage: "hazirlik", window: 0, windows: 0, pct: 1, startedAt: new Date().toISOString(), etaSec: null, segs: 0 },
       });
       try {
-        segs = await asrTranscript(videoId, (p) => saveAsrProgress(videoId, p));
+        segs = await asrTranscript(videoId, vr.durationSec || 0, (p) => saveAsrProgress(videoId, p));
       } catch (e) {
         // Kota/yoğunluk → error değil; "queued" bırak, bir sonraki turda tekrar denensin.
         if (e instanceof AsrQuotaError) return saveJob({ ...base, status: "queued", error: "kota_bekliyor" });
@@ -469,10 +552,12 @@ export async function generateJob(
     if (cfg.suggestTitle || cfg.suggestDesc) {
       const plTitle = cfg.playlists.find((p) => p.id === base.playlistId)?.title || base.title || "";
       const { snippet } = await getVideoSnippet(videoId, token);
+      // Mevcut metin okunamadıysa öneri kurma: kullanıcının açıklaması boş sanılıp üzerine yazılırdı.
+      if (!snippet) throw new Error("snippet_okunamadi");
       const sug = await buildSuggestions(segs, {
         gameName: gameNameFromPlaylist(plTitle),
-        origTitle: snippet?.title || base.title || "",
-        origDesc: snippet?.description || "",
+        origTitle: snippet.title || base.title || "",
+        origDesc: snippet.description || "",
         chaptersText,
         lang: "tr",
       });
@@ -525,7 +610,7 @@ export async function writeJob(uid: string, videoId: string, auto = false): Prom
   // Kartın "damga yok" sayacı 6 saat cache'li; yazınca hemen tazelensin
   if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
   logYtWrite(uid, job, "Bölümler yazıldı", auto, [{ t: `${job.chapters.length} bölüm` }]);
-  return saveJob({ ...job, status: "written", writtenAt: new Date().toISOString() });
+  return saveJob({ ...job, status: "written", pendingWrite: null, writtenAt: new Date().toISOString() });
 }
 
 /** Snippet yazımında kota → 429, izin/kapsam → relink, diğerini 502'ye çevirir. */
@@ -552,19 +637,20 @@ export async function writeTitle(uid: string, videoId: string, auto = false): Pr
 }
 
 /** Önerilen açıklamayı (giriş+bölümler+hashtag, kullanıcı metni korunarak) videoya yazar. */
-export async function writeSuggestedDescription(uid: string, videoId: string, auto = false): Promise<ChapterJob> {
+export async function writeSuggestedDescription(uid: string, videoId: string, auto = false, title: string | null = null): Promise<ChapterJob> {
   const job = await getJob(videoId);
   if (!job || job.uid !== uid) throw createError({ statusCode: 404, statusMessage: "job_yok" });
   if (!job.suggestedDescription) throw createError({ statusCode: 400, statusMessage: "aciklama_yok" });
   await guardYtQuota(51);
   const token = await getOwnerAccessToken(uid);
-  const res = await updateSnippet(videoId, token, { description: job.suggestedDescription });
+  const res = await updateSnippet(videoId, token, { description: job.suggestedDescription, ...(title ? { title } : {}) });
   if (!res.ok) throwWriteError(res.reason);
   // Öneri açıklama bölümleri de içerir → "damga yok" sayacı tazelensin, iş yazıldı sayılsın.
   if (job.playlistId) await cacheDel(`yt:chap-gauge:${job.playlistId}`).catch(() => {});
   const now = new Date().toISOString();
+  if (title) logYtWrite(uid, job, "Başlık yazıldı", auto, [{ t: title }]);
   logYtWrite(uid, job, "Açıklama + bölümler yazıldı", auto, job.chapters?.length ? [{ t: `${job.chapters.length} bölüm` }] : []);
-  return saveJob({ ...job, status: "written", writtenAt: job.writtenAt || now, descWrittenAt: now });
+  return saveJob({ ...job, status: "written", pendingWrite: null, writtenAt: job.writtenAt || now, descWrittenAt: now, ...(title ? { titleWrittenAt: now } : {}) });
 }
 
 /**
@@ -583,16 +669,37 @@ export async function autoWriteJob(
   const job = await getJob(videoId);
   if (!job || job.uid !== uid) return null;
 
-  if (cfg.suggestTitle && cfg.autoWriteTitle && job.suggestedTitle) {
-    await writeTitle(uid, videoId, true);
-  }
+  const title = cfg.suggestTitle && cfg.autoWriteTitle ? job.suggestedTitle : null;
   if (cfg.suggestDesc && cfg.autoWriteDesc && job.suggestedDescription) {
-    return writeSuggestedDescription(uid, videoId, true); // bölümleri de içerir
+    return writeSuggestedDescription(uid, videoId, true, title); // bölümleri de içerir; başlık aynı istekte (51 birim tasarruf)
   }
+  if (title) await writeTitle(uid, videoId, true);
   if (cfg.autoWrite || opts.forceChapters) {
     return writeJob(uid, videoId, true);
   }
   return getJob(videoId);
+}
+
+/** Hazır bölümleri yazar; YouTube kotası doluysa hata vermek yerine işi "kota açılınca yaz" diye işaretler. */
+export async function writeOrQueue(
+  uid: string,
+  videoId: string,
+  mode: PendingWrite,
+  auto = false
+): Promise<{ job: ChapterJob; queued: boolean }> {
+  try {
+    const job =
+      mode === "chapters"
+        ? await writeJob(uid, videoId, auto)
+        : await autoWriteJob(uid, videoId, { forceChapters: mode === "auto" });
+    if (!job) throw createError({ statusCode: 404, statusMessage: "job_yok" });
+    return { job: job.pendingWrite ? await saveJob({ ...job, pendingWrite: null }) : job, queued: false };
+  } catch (e: any) {
+    if (e?.statusMessage !== "youtube_quota") throw e;
+    const job = await getJob(videoId);
+    if (!job || job.uid !== uid) throw e;
+    return { job: await saveJob({ ...job, pendingWrite: mode }), queued: true };
+  }
 }
 
 /** Bir videoyu "atla" (ya da atlamayı geri al). */
@@ -682,6 +789,7 @@ export async function scanAndProcess(
       // Tur ortasında kota dolduysa (ör. bir video ASR değil caption çekip tükettiyse) dur.
       if (await ytQuotaBlocked()) break outer;
       existing.add(v.id);
+      if (await getJob(v.id)) continue; // tarama sürerken elle işlenmiş olabilir
       processedNew++;
       try {
         const job = await generateJob(uid, v.id, {
@@ -689,14 +797,16 @@ export async function scanAndProcess(
           playlistId: pl.id,
           thumb: v.thumb,
           publishedAt: v.publishedAt,
-        });
-        if (job.status === "generated") {
+        }, { writeAfter: "config" });
+        if (job.status === "queued") {
+          if (job.error === YT_QUOTA_WAIT) break outer; // kalanlar sonraki turda
+        } else if (job.status === "generated") {
           created++;
           // Otomatik yazma: bölüm / başlık / açıklama anahtarlarından biri açıksa config'e göre yaz.
           if (cfg.autoWrite || cfg.autoWriteTitle || cfg.autoWriteDesc) {
             try {
-              await autoWriteJob(uid, v.id);
-              written++;
+              const w = await writeOrQueue(uid, v.id, "config", true);
+              if (!w.queued) written++;
             } catch {
               errors++;
             }
@@ -817,51 +927,106 @@ export async function runChapterCron(): Promise<{
   return { users: uids.length, created, written, errors };
 }
 
+/** Kuyruk sırası: önce giren önce işlenir. */
+const queueOrder = (a: ChapterJob, b: ChapterJob) =>
+  String(a.queuedAt || a.generatedAt || "").localeCompare(String(b.queuedAt || b.generatedAt || ""));
+
+const MAX_QUEUE_TRIES = 5;
+
 /**
- * "queued" işleri (altyazısız → ASR bekleyen) arka planda çözümler. ASR ağır olduğu için tur başına
- * az iş alınır (varsayılan 2). Kota'da iş "queued" kalır, sonraki turda tekrar denenir.
+ * Bekleyen işleri arka planda, giriş sırasına göre işler. Üç adım:
+ *  1) Kota yüzünden yazılamamış hazır bölümler (video başına ~51 birim)
+ *  2) Kota bekleyen üretimler (altyazıdan, hızlı)
+ *  3) Altyazısı olmayanlar (ASR: ağır, tur başına az iş)
+ * YouTube kotası doluysa tur hiçbir şeye dokunmadan biter; işler sırasını korur.
  */
-export async function processAsrQueue(
-  maxPerRun = 2
+export async function processChapterQueue(
+  maxAsr = 2,
+  maxCaption = MAX_NEW_PER_RUN,
+  maxWrites = 20
 ): Promise<{ processed: number; created: number; written: number; errors: number }> {
-  if (!asrEnabled()) return { processed: 0, created: 0, written: 0, errors: 0 };
-  const uids = await listEnabledChapterUsers();
-  let processed = 0;
-  let created = 0;
-  let written = 0;
-  let errors = 0;
-  for (const uid of uids) {
-    if (processed >= maxPerRun) break;
-    const cfg = await getChapterConfig(uid);
-    const queued = (await listJobs(uid)).filter((j) => j.status === "queued");
-    for (const job of queued) {
-      if (processed >= maxPerRun) break;
-      processed++;
+  const out = { processed: 0, created: 0, written: 0, errors: 0 };
+  if (await ytQuotaBlocked()) return out;
+
+  const cfgs = new Map<string, ChapterConfig>();
+  const cfgOf = async (uid: string) => {
+    if (!cfgs.has(uid)) cfgs.set(uid, await getChapterConfig(uid));
+    return cfgs.get(uid)!;
+  };
+  const load = async (pick: (j: ChapterJob) => boolean) =>
+    (await docList("yt_chapter_jobs"))
+      .map((r) => r.data as ChapterJob)
+      .filter((j) => !!j?.uid && !!j.videoId && pick(j))
+      .sort(queueOrder);
+  // Taramadan gelen işler otomasyon kapatılınca bekler; elle başlatılanlar her durumda işlenir.
+  const allowed = async (mode: WriteAfter | null | undefined, uid: string) =>
+    (!!mode && mode !== "config") || (await cfgOf(uid)).enabled;
+
+  /** false = kota doldu, turu bitir. */
+  const write = async (uid: string, videoId: string, mode: PendingWrite): Promise<boolean> => {
+    try {
+      const r = await writeOrQueue(uid, videoId, mode, true);
+      if (r.queued) return false;
+      if (r.job.status === "written") out.written++;
+    } catch (e: any) {
+      console.error("[yt-queue] yazma hata", { videoId, msg: String(e?.message || e).slice(0, 160) });
+      out.errors++;
+      // Kota dışı hata: sonsuz denemesin, iş "onay bekliyor"da kalsın.
+      const job = await getJob(videoId);
+      if (job?.pendingWrite) await saveJob({ ...job, pendingWrite: null });
+    }
+    return true;
+  };
+
+  for (const job of (await load((j) => j.status === "generated" && !!j.pendingWrite)).slice(0, maxWrites)) {
+    if (!(await allowed(job.pendingWrite, job.uid))) continue;
+    if (!(await write(job.uid, job.videoId, job.pendingWrite!))) return out;
+  }
+
+  const runLane = async (asr: boolean, max: number) => {
+    let n = 0;
+    for (const listed of await load(
+      (j) => j.status === "queued" && !!j.noCaptions === asr && !(Date.parse(j.nextCheckAt || "") > Date.now())
+    )) {
+      if (n >= max) break;
+      const job = await getJob(listed.videoId); // tur sürerken kaldırılmış/atlanmış olabilir
+      if (!job || job.status !== "queued" || !(await allowed(job.writeAfter, job.uid))) continue;
+      n++;
+      out.processed++;
       try {
         const r = await generateJob(
-          uid,
+          job.uid,
           job.videoId,
           { title: job.title, playlistId: job.playlistId, thumb: job.thumb, publishedAt: job.publishedAt },
-          { allowAsr: true }
+          { allowAsr: asr, noCaptions: job.noCaptions, writeAfter: job.writeAfter }
         );
-        if (r.status === "generated") {
-          created++;
-          if (cfg.autoWrite) {
-            try {
-              await writeJob(uid, job.videoId);
-              written++;
-            } catch {
-              errors++;
-            }
-          }
-        } else if (r.status !== "queued") {
-          errors++;
+        if (r.status === "queued") {
+          if (r.error && r.error !== CAPTION_WAIT) break; // YouTube ya da ses çözümleme kotası dolu: sıradakiler de geçemez
+        } else if (r.status === "generated") {
+          out.created++;
+          const mode = job.writeAfter;
+          if (mode && mode !== "none" && !(await write(job.uid, job.videoId, mode))) break;
+        } else {
+          out.errors++;
         }
       } catch (e: any) {
-        console.error("[yt-asr-queue] is hata", { videoId: job.videoId, msg: String(e?.message || e).slice(0, 160) });
-        errors++;
+        const code = String(e?.statusMessage || "");
+        if (code === "video_mesgul") continue; // başka bir iş zaten ilgileniyor, sırası bozulmasın
+        console.error("[yt-queue] is hata", { videoId: job.videoId, msg: String(e?.message || e).slice(0, 160) });
+        out.errors++;
+        // Kalıcı sorunlu iş kuyruğun başını tıkamasın: ya hataya düşer ya sona geçer.
+        const waiting = code === "video_isleniyor" || code === "youtube_relink" || code === "asr_quota_exceeded";
+        const tries = (job.tries || 0) + (waiting ? 0 : 1);
+        const dead = code === "video_yok" || code === "video_private" || tries >= MAX_QUEUE_TRIES;
+        await saveJob(
+          dead
+            ? { ...job, status: "error", error: code || "uretilemedi", progress: null }
+            : { ...job, tries, progress: null, queuedAt: new Date().toISOString() }
+        );
       }
     }
-  }
-  return { processed, created, written, errors };
+  };
+  await runLane(false, maxCaption);
+  if (asrEnabled() && !(await ytQuotaBlocked())) await runLane(true, maxAsr);
+  return out;
 }

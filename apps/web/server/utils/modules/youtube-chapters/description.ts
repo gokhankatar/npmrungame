@@ -32,10 +32,18 @@ export function ytErrorReason(e: any): string {
 export type VideoReadiness = {
   state: "ready" | "processing" | "private" | "missing";
   reason?: string;
+  /** Video süresi (sn); okunamazsa yok */
+  durationSec?: number;
 };
 
+/** ISO 8601 süre ("PT2H3M4S", "P1DT2H") → saniye; tanınmazsa 0 */
+export function isoDurationSec(raw: string): number {
+  const m = raw.match(/^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/);
+  return m ? Number(m[1] || 0) * 86_400 + Number(m[2] || 0) * 3600 + Number(m[3] || 0) * 60 + Number(m[4] || 0) : 0;
+}
+
 /**
- * Videonun işlenmeye hazır olup olmadığını söyler (videos.list part=status, 1 birim).
+ * Videonun işlenmeye hazır olup olmadığını söyler ve süresini söyler (videos.list part=status,contentDetails, 1 birim).
  *  - ready: işlenmiş + public/unlisted → işlenebilir
  *  - processing: YouTube hâlâ işliyor (yeni yükleme) → bekle, sonra dene
  *  - private: özel → public/unlisted olunca işlenir
@@ -44,9 +52,9 @@ export type VideoReadiness = {
  */
 export async function getVideoReadiness(videoId: string, accessToken: string): Promise<VideoReadiness> {
   try {
-    const data = await $fetch<{ items?: Array<{ status?: { uploadStatus?: string; privacyStatus?: string } }> }>(
+    const data = await $fetch<{ items?: Array<{ status?: { uploadStatus?: string; privacyStatus?: string }; contentDetails?: { duration?: string } }> }>(
       "https://www.googleapis.com/youtube/v3/videos",
-      { query: { part: "status", id: videoId }, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 12_000 }
+      { query: { part: "status,contentDetails", id: videoId }, headers: { Authorization: `Bearer ${accessToken}` }, timeout: 12_000 }
     );
     await spendYtUnits(1); // videos.list
     const st = data?.items?.[0]?.status;
@@ -56,7 +64,7 @@ export async function getVideoReadiness(videoId: string, accessToken: string): P
     if (up === "deleted" || up === "failed" || up === "rejected") return { state: "missing", reason: up };
     if (pv === "private") return { state: "private" };
     if (up && up !== "processed") return { state: "processing", reason: up };
-    return { state: "ready" };
+    return { state: "ready", durationSec: isoDurationSec(String(data?.items?.[0]?.contentDetails?.duration || "")) || undefined };
   } catch (e: any) {
     const reason = ytErrorReason(e);
     if (reason === "quota") await markYtQuotaBlocked();

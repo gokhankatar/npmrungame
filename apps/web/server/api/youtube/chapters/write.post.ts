@@ -5,7 +5,7 @@
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { requireUser } from "../../../utils/modules/auth/session";
 import { rateLimit } from "../../../utils/modules/connector/companionHttp";
-import { writeJob } from "../../../utils/modules/youtube-chapters/engine";
+import { writeOrQueue } from "../../../utils/modules/youtube-chapters/engine";
 
 export default defineEventHandler(async (event) => {
   const uid = await requireUser(event);
@@ -16,6 +16,6 @@ export default defineEventHandler(async (event) => {
   const videoId = String(body.videoId || "").trim();
   if (!/^[\w-]{11}$/.test(videoId)) throw createError({ statusCode: 400, statusMessage: "videoId gerekli" });
 
-  const job = await writeJob(uid, videoId);
-  return { ok: true, job };
+  const { job, queued } = await writeOrQueue(uid, videoId, "chapters");
+  return { ok: true, queued, job };
 });

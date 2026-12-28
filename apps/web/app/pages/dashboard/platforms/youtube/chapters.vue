@@ -56,6 +56,8 @@ type VideoRow = {
   chaptersText: string | null;
   error: string | null;
   writtenAt: string | null;
+  pendingWrite?: string | null;
+  nextCheckAt?: string | null;
   progress?: AsrProgress | null;
   suggestedTitle?: string | null;
   suggestedDescription?: string | null;
@@ -230,7 +232,8 @@ function errMsg(e: any): string {
     needRelink.value = true;
     return tt("YouTube kanalını 'yazma izniyle' yeniden bağlaman gerekiyor.");
   }
-  if (code === "youtube_quota" || status === 429) {
+  if (status === 429 && code !== "youtube_quota") return tt("Çok hızlı gittin, bir dakika sonra tekrar dene.");
+  if (code === "youtube_quota") {
     return tt("YouTube Data API kotası şu an dolu (Google tarafı). Pasifik gece yarısı (TR ~11:00) sıfırlanır; sonra tekrar dene.");
   }
   // Ayrıntılı sebep (data.data.message) genel statusMessage'dan (data.message) önce gelir.
@@ -292,6 +295,9 @@ type QueueJob = {
   playlistId?: string | null;
   error?: string | null;
   chapterCount?: number;
+  pendingWrite?: string | null;
+  nextCheckAt?: string | null;
+  queuedAt?: string | null;
   generatedAt?: string | null;
   writtenAt?: string | null;
   publishedAt?: string | null;
@@ -311,6 +317,20 @@ const queueCounts = computed(() => {
 });
 // Kuyrukta aktif (ses çözülen / bekleyen) iş var mı — poll'u tetikler.
 const queueActive = computed(() => queueJobs.value.some((j) => j.status === "queued" || j.status === "pending"));
+
+/** YouTube kotası bekleyen iş (ses çözümleme değil). */
+const waitsQuota = (j: { status: string; error?: string | null }) => j.status === "queued" && j.error === "yt_kota";
+/** Yeni videonun altyazısı henüz çıkmamış; sistem birazdan yeniden bakacak. */
+const waitsCaption = (j: { status: string; error?: string | null }) => j.status === "queued" && j.error === "altyazi_bekliyor";
+const captionQueue = computed(() => allJobs.value.filter(waitsCaption).length);
+const quotaQueue = computed(() =>
+  allJobs.value
+    .filter(waitsQuota)
+    .sort((a, b) => String(a.queuedAt || a.generatedAt || "").localeCompare(String(b.queuedAt || b.generatedAt || "")))
+    .map((j) => j.videoId)
+);
+/** Kota kuyruğundaki sıra (1'den başlar); bilinmiyorsa 0. */
+const quotaPos = (videoId: string) => quotaQueue.value.indexOf(videoId) + 1;
 
 /** Tüm işleri çeker (DB, kota harcamaz). Sayfa altı kuyruğu + canlı poll bunu kullanır. */
 async function loadQueue() {
@@ -370,8 +390,13 @@ let pollTimer: ReturnType<typeof setInterval> | null = null;
 let clockTimer: ReturnType<typeof setInterval> | null = null;
 const hasQueued = computed(() => videos.value.some((v) => v.status === "queued"));
 
+let lastPoll = 0;
 /** jobs.get (yalnızca DB, YouTube kotası harcamaz) ile queued işlerin durum/ilerlemesini tazeler. */
 async function pollQueued() {
+  // Hepsi kotayı bekliyorsa saatlerce sürebilir: dakikada bir bakmak yeter.
+  const live = allJobs.value.some((j) => (j.status === "queued" && !waitsQuota(j) && !waitsCaption(j)) || j.status === "pending");
+  if (!live && Date.now() - lastPoll < 60_000) return;
+  lastPoll = Date.now();
   try {
     const res = await authFetch<{ jobs: Array<Record<string, any>> }>("/api/youtube/chapters/jobs");
     allJobs.value = res.jobs as QueueJob[]; // sayfa altı kuyruğunu da canlı tut
@@ -384,6 +409,8 @@ async function pollQueued() {
       v.chaptersText = j.chaptersText || null;
       v.error = j.error || null;
       v.writtenAt = j.writtenAt || null;
+      v.pendingWrite = j.pendingWrite || null;
+      v.nextCheckAt = j.nextCheckAt || null;
       v.progress = j.status === "queued" ? (j.progress as AsrProgress) || null : null;
       v.suggestedTitle = j.suggestedTitle || null;
       v.suggestedDescription = j.suggestedDescription || null;
@@ -491,6 +518,7 @@ async function genVideo(v: VideoRow) {
         playlistId: selectedId.value,
         thumb: v.thumb,
         publishedAt: v.publishedAt,
+        writeAfter: alsoWrite ? "chapters" : "none",
       },
     });
     const job = res.job;
@@ -498,6 +526,7 @@ async function genVideo(v: VideoRow) {
     v.chapterCount = job.chapterCount || 0;
     v.chaptersText = job.chaptersText || null;
     v.error = job.error || null;
+    v.nextCheckAt = job.nextCheckAt || null;
     v.suggestedTitle = job.suggestedTitle || null;
     v.suggestedDescription = job.suggestedDescription || null;
     v.titleWrittenAt = job.titleWrittenAt || null;
@@ -505,17 +534,26 @@ async function genVideo(v: VideoRow) {
     if (job.status === "generated") {
       if (alsoWrite) {
         busy.value = { ...busy.value, [v.id]: "write" };
-        const w = await authFetch<{ ok: boolean; job: any }>("/api/youtube/chapters/write", {
+        const w = await authFetch<{ ok: boolean; queued?: boolean; job: any }>("/api/youtube/chapters/write", {
           method: "POST",
           body: { videoId: v.id },
         });
         v.status = w.job.status;
         v.writtenAt = w.job.writtenAt || null;
-        showToast(tt("Üretildi ve açıklamaya yazıldı") + " ✅");
+        v.pendingWrite = w.job.pendingWrite || null;
+        showToast(w.queued ? tt(WRITE_QUEUED) : tt("Üretildi ve açıklamaya yazıldı") + " ✅");
       } else {
         openPreview.value = { ...openPreview.value, [v.id]: true };
         showToast(tt("Bölümler üretildi. Önizle ve 'Yaz' de."));
       }
+    } else if (job.status === "queued") {
+      showToast(
+        waitsQuota(job)
+          ? tt("YouTube kotası dolu, video sıraya alındı. Kota açılınca otomatik işlenecek.")
+          : waitsCaption(job)
+            ? tt("Altyazı henüz hazır değil. Birazdan otomatik olarak yeniden bakılacak.")
+          : tt("Bu videoda hazır altyazı yok, ses çözümleme sırasına alındı.")
+      );
     } else {
       showToast(
         job.error === "altyazi_yok"
@@ -533,6 +571,8 @@ async function genVideo(v: VideoRow) {
   }
 }
 
+const WRITE_QUEUED = "YouTube kotası dolu. Bölümler hazır, kota açılınca otomatik yazılacak.";
+
 async function writeVideo(v: VideoRow) {
   const r = await askConfirm({
     title: tt("Açıklamaya yazılsın mı?"),
@@ -545,13 +585,14 @@ async function writeVideo(v: VideoRow) {
   if (r !== "ok") return;
   busy.value = { ...busy.value, [v.id]: "write" };
   try {
-    const res = await authFetch<{ ok: boolean; job: any }>("/api/youtube/chapters/write", {
+    const res = await authFetch<{ ok: boolean; queued?: boolean; job: any }>("/api/youtube/chapters/write", {
       method: "POST",
       body: { videoId: v.id },
     });
     v.status = res.job.status;
     v.writtenAt = res.job.writtenAt || null;
-    showToast(tt("Açıklamaya yazıldı") + " ✅");
+    v.pendingWrite = res.job.pendingWrite || null;
+    showToast(res.queued ? tt(WRITE_QUEUED) : tt("Açıklamaya yazıldı") + " ✅");
     loadPlaylists(); // kart "damga yok" sayacını tazele
     loadQueue();
   } catch (e: any) {
@@ -661,7 +702,7 @@ const selectedPlaylist = computed(() => playlists.value.find((p) => p.id === sel
 
 /** Seçili playlist'teki tüm (yapılmamış) videoları sırayla işler. write=true ise açıklamaya da yazar. */
 async function runPlaylist(write: boolean) {
-  const targets = videos.value.filter((v) => v.status !== "written" && v.status !== "skipped");
+  const targets = videos.value.filter((v) => v.status !== "written" && v.status !== "skipped" && v.status !== "queued");
   if (!targets.length) {
     showToast(tt("İşlenecek video yok."));
     return;
@@ -695,27 +736,33 @@ async function runPlaylist(write: boolean) {
   bulk.value = { running: true, done: 0, total: targets.length, write };
   let ok = 0;
   let fail = 0;
+  let queued = 0;
   let stopped = false;
   for (const v of targets) {
     try {
       const gen = await authFetch<{ job: any }>("/api/youtube/chapters/generate", {
         method: "POST",
-        body: { videoId: v.id, title: v.title, playlistId: selectedId.value, thumb: v.thumb, publishedAt: v.publishedAt },
+        body: { videoId: v.id, title: v.title, playlistId: selectedId.value, thumb: v.thumb, publishedAt: v.publishedAt, writeAfter: write ? "auto" : "none" },
       });
       v.status = gen.job.status;
       v.chapterCount = gen.job.chapterCount || 0;
       v.chaptersText = gen.job.chaptersText || null;
       v.error = gen.job.error || null;
-      if (gen.job.status === "generated") {
+      v.nextCheckAt = gen.job.nextCheckAt || null;
+      if (gen.job.status === "queued") {
+        queued++;
+      } else if (gen.job.status === "generated") {
         if (write) {
           // Config'e göre otomatik yaz: başlık (autoWriteTitle) + açıklama/bölüm. Bölümler her hâlükârda yazılır.
-          const w = await authFetch<{ job: any }>("/api/youtube/chapters/autowrite", {
+          const w = await authFetch<{ queued?: boolean; job: any }>("/api/youtube/chapters/autowrite", {
             method: "POST",
             body: { videoId: v.id },
           });
           v.status = w.job.status;
           v.writtenAt = w.job.writtenAt || null;
-          if (w.job.status === "written") ok++;
+          v.pendingWrite = w.job.pendingWrite || null;
+          if (w.queued) queued++;
+          else if (w.job.status === "written") ok++;
           else fail++;
         } else {
           ok++;
@@ -738,6 +785,11 @@ async function runPlaylist(write: boolean) {
   loadQueue();
   if (stopped) {
     showToast(tt("Durduruldu — önce kanalı 'yazma izniyle' bağlaman gerekiyor."));
+  } else if (queued) {
+    showToast(
+      `${ok ? `${ok} ${tt("tamam")}, ` : ""}${queued} ${tt("video sıraya alındı, otomatik işlenecek")}` +
+        (fail ? `, ${fail} ${tt("başarısız")}` : "")
+    );
   } else if (fail && ok) {
     showToast(`${ok} ${tt("tamam")}, ${fail} ${tt("başarısız")} ⚠️`);
   } else if (fail && !ok) {
@@ -757,6 +809,17 @@ const STATUS: Record<string, { label: string; cls: string; icon: string }> = {
   skipped: { label: tt("Atlandı"), cls: "skipped", icon: "mdi-minus-circle-outline" },
   error: { label: tt("Hata"), cls: "error", icon: "mdi-alert-circle-outline" },
 };
+/** İşin gösterilecek durumu: kota beklemesi, ses çözümleme ve onaydan ayrı görünür. */
+function statusFor(j: { status: string; error?: string | null; pendingWrite?: string | null; nextCheckAt?: string | null }) {
+  if (waitsCaption(j)) {
+    const at = j.nextCheckAt ? new Date(j.nextCheckAt).toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" }) : "";
+    return { label: tt("Altyazı bekleniyor") + (at ? ` · ${at}` : ""), cls: "pending", icon: "mdi-closed-caption-outline" };
+  }
+  if (waitsQuota(j)) return { label: tt("Sırada · kota bekliyor"), cls: "pending", icon: "mdi-timer-sand" };
+  if (j.status === "generated" && j.pendingWrite)
+    return { label: tt("Hazır · kota açılınca yazılacak"), cls: "generated", icon: "mdi-timer-sand" };
+  return statusOf(j.status);
+}
 const statusOf = (s: string) => STATUS[s] || { label: s, cls: "none", icon: "mdi-circle-outline" };
 
 watch(selectedId, () => {
@@ -841,7 +904,7 @@ onBeforeUnmount(() => {
         <p class="ytc__ytq-note">
           {{
             ytUnits.blocked
-              ? tt("Kota dolu — yeni üretim/yazma durduruldu, sıfırlanınca açılır.")
+              ? tt("Kota dolu. Yeni işler sıraya alınır, kota açılınca otomatik işlenir.")
               : tt("Yaklaşık değer (bizim saydığımız); kesin rakam Google Console'da.")
           }}
         </p>
@@ -1204,13 +1267,16 @@ onBeforeUnmount(() => {
               <div class="ytc__vid-meta">
                 <strong>{{ v.title }}</strong>
                 <div class="ytc__vid-sub">
-                  <span class="ytc__status" :class="`ytc__status--${statusOf(v.status).cls}`">
-                    <v-icon :icon="statusOf(v.status).icon" size="13" />
-                    {{ statusOf(v.status).label }}
+                  <span class="ytc__status" :class="`ytc__status--${statusFor(v).cls}`">
+                    <v-icon :icon="statusFor(v).icon" size="13" />
+                    {{ statusFor(v).label }}
                   </span>
                   <span v-if="v.chapterCount" class="ytc__chip">
                     <v-icon icon="mdi-format-list-numbered" size="12" />
                     {{ v.chapterCount }} {{ tt("bölüm") }}
+                  </span>
+                  <span v-if="waitsQuota(v) && quotaPos(v.id)" class="ytc__chip">
+                    {{ tt("Kota sırası") }}: {{ quotaPos(v.id) }}
                   </span>
                   <span v-if="v.error === 'altyazi_yok'" class="ytc__chip ytc__chip--warn">
                     <v-icon icon="mdi-closed-caption-outline" size="12" />
@@ -1310,7 +1376,7 @@ onBeforeUnmount(() => {
             </div>
 
             <!-- Çözümleme kartı: video altyazısız → ses Gemini ile çözülürken canlı ilerleme -->
-            <div v-if="v.status === 'queued'" class="ytc__asr">
+            <div v-if="v.status === 'queued' && !waitsQuota(v) && !waitsCaption(v)" class="ytc__asr">
               <div class="ytc__asr-glow" aria-hidden="true" />
               <div class="ytc__asr-head">
                 <span class="ytc__asr-spin" aria-hidden="true">
@@ -1485,8 +1551,14 @@ onBeforeUnmount(() => {
         </div>
 
         <div v-if="queueJobs.length" class="ytc__queue-chips">
-          <span v-if="queueCounts.queued" class="ytc__qchip ytc__qchip--queued">
-            <v-icon icon="mdi-progress-clock" size="14" />{{ queueCounts.queued }} {{ tt("ses çözülüyor") }}
+          <span v-if="quotaQueue.length" class="ytc__qchip ytc__qchip--pending">
+            <v-icon icon="mdi-timer-sand" size="14" />{{ quotaQueue.length }} {{ tt("kota bekliyor") }}
+          </span>
+          <span v-if="captionQueue" class="ytc__qchip ytc__qchip--pending">
+            <v-icon icon="mdi-closed-caption-outline" size="14" />{{ captionQueue }} {{ tt("altyazı bekliyor") }}
+          </span>
+          <span v-if="queueCounts.queued > quotaQueue.length + captionQueue" class="ytc__qchip ytc__qchip--queued">
+            <v-icon icon="mdi-progress-clock" size="14" />{{ queueCounts.queued - quotaQueue.length - captionQueue }} {{ tt("ses çözülüyor") }}
           </span>
           <span v-if="queueCounts.pending" class="ytc__qchip ytc__qchip--pending">
             <v-icon icon="mdi-timer-sand" size="14" />{{ queueCounts.pending }} {{ tt("bekliyor") }}
@@ -1500,7 +1572,7 @@ onBeforeUnmount(() => {
         </div>
 
         <ul v-if="queueJobs.length" class="ytc__queue-list">
-          <li v-for="j in queueJobs" :key="j.videoId" class="ytc__qitem" :data-k="statusOf(j.status).cls">
+          <li v-for="j in queueJobs" :key="j.videoId" class="ytc__qitem" :data-k="statusFor(j).cls">
             <a
               :href="`https://www.youtube.com/watch?v=${j.videoId}`"
               target="_blank"
@@ -1513,9 +1585,10 @@ onBeforeUnmount(() => {
             <div class="ytc__qitem-meta">
               <strong>{{ j.title || j.videoId }}</strong>
               <small>
-                <span class="ytc__qitem-badge" :class="`ytc__qitem-badge--${statusOf(j.status).cls}`">
-                  <v-icon :icon="statusOf(j.status).icon" size="13" />{{ statusOf(j.status).label }}
+                <span class="ytc__qitem-badge" :class="`ytc__qitem-badge--${statusFor(j).cls}`">
+                  <v-icon :icon="statusFor(j).icon" size="13" />{{ statusFor(j).label }}
                 </span>
+                <template v-if="waitsQuota(j)"> · {{ tt("Kota sırası") }}: {{ quotaPos(j.videoId) }}</template>
                 <template v-if="j.status === 'generated' && j.chapterCount"> · {{ j.chapterCount }} {{ tt("bölüm") }}</template>
                 <template v-if="j.status === 'error' && j.error"> · {{ j.error }}</template>
                 <template v-if="playlistTitleOf(j.playlistId)"> · {{ playlistTitleOf(j.playlistId) }}</template>

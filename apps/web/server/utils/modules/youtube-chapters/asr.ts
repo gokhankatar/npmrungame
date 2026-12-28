@@ -9,20 +9,17 @@
  *
  * Neden indirme yok: yt-dlp ile ses indirme YouTube'un imza (nsig) kısıtı yüzünden 403 veriyor ya da
  * gerçek-zamanın ~2 katına kısılıyordu (2-3 sa video = ~70 dk). Gemini URL'i doğrudan işleyince
- * indirme/ffmpeg/403 tamamen ortadan kalkar. Toplam süre yalnızca yt-dlp metadata'sından (indirmesiz,
- * kısıtlanmaz) alınır.
+ * indirme/ffmpeg/403 tamamen ortadan kalkar. Toplam süre resmî API'den (videos.list) gelir; YouTube verisi
+ * API dışından alınmaz (geliştirici kuralları yasaklar).
  *
  * AĞIR iş (2-3 sa video ≈ birkaç dk, pencere başına ~15-25 sn): sadece arka planda (cron/worker)
  * çağrılmalı, istek-anında (sync) DEĞİL. Kota (429/503) gelirse AsrQuotaError fırlatır → çağıran işi
  * "kuyrukta" bırakıp sonra tekrar dener (günlük limit sıfırlanınca devam).
  *
- * SUNUCU GEREKSİNİMİ: yt-dlp (yalnızca süre için). Bayrak: YOUTUBE_ASR=1 (varsayılan kapalı) + GEMINI_API_KEY.
+ * Bayrak: YOUTUBE_ASR=1 (varsayılan kapalı) + GEMINI_API_KEY.
  */
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import type { TranscriptSegment } from "./chapters";
 
-const run = promisify(execFile);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /**
@@ -58,21 +55,6 @@ const MAX_WINDOWS = 24; // süre bilinmezse güvenlik tavanı (~6 saat)
 const RL_RETRIES = 5; // 429 (dakikalık hız limiti) için yeniden deneme sayısı
 const RL_WAIT_MS = 30_000; // her denemede bekleme (dakikalık kova resetlenince geçer)
 const asrModel = () => String(process.env.GEMINI_ASR_MODEL || "gemini-3.5-flash-lite").trim();
-
-/** Videonun toplam süresini yt-dlp metadata'sından alır (indirmesiz; nsig/403 kısıtına girmez). */
-async function fetchDuration(videoId: string): Promise<number> {
-  try {
-    const { stdout } = await run(
-      "yt-dlp",
-      ["--skip-download", "--no-warnings", "--no-playlist", "--print", "duration", `https://www.youtube.com/watch?v=${videoId}`],
-      { timeout: 60_000, maxBuffer: 1 << 20 }
-    );
-    const d = parseInt(String(stdout).trim(), 10);
-    return Number.isFinite(d) && d > 0 ? d : 0;
-  } catch {
-    return 0;
-  }
-}
 
 const SEG_SCHEMA = {
   type: "object",
@@ -167,10 +149,12 @@ async function transcribeWindow(videoId: string, startSec: number, endSec: numbe
 
 /**
  * Uçtan uca ASR transkripti. Videoyu indirmeden Gemini'ye pencereler hâlinde işletir.
+ * dur: video süresi (sn); 0 ise boş pencereye kadar ilerler.
  * Başarısızlıkta boş döner; kota'da AsrQuotaError fırlatır.
  */
 export async function asrTranscript(
   videoId: string,
+  dur: number,
   onProgress?: (p: AsrProgress) => void | Promise<void>
 ): Promise<TranscriptSegment[]> {
   if (!asrEnabled()) return [];
@@ -179,7 +163,6 @@ export async function asrTranscript(
   console.log("[yt-asr] basliyor", videoId);
   await onProgress?.({ stage: "hazirlik", window: 0, windows: 0, pct: 3, startedAt, etaSec: null, segs: 0 });
 
-  const dur = await fetchDuration(videoId);
   const windows = dur > 0 ? Math.min(MAX_WINDOWS, Math.ceil(dur / WINDOW_SEC)) : MAX_WINDOWS;
   console.log("[yt-asr] sure", { videoId, sn: dur, pencere: windows });
   await onProgress?.({ stage: "cozumleme", window: 0, windows, pct: 5, startedAt, etaSec: null, segs: 0 });

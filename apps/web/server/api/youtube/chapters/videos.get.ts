@@ -30,6 +30,8 @@ export default defineEventHandler(async (event) => {
       chapterCount: job?.chapterCount || 0,
       chaptersText: job?.chaptersText || null,
       error: job?.error || null,
+      nextCheckAt: job?.nextCheckAt || null,
+      pendingWrite: job?.pendingWrite || null,
       writtenAt: job?.writtenAt || null,
       progress: (job?.status === "queued" && job?.progress) || null,
       suggestedTitle: job?.suggestedTitle || null,

@@ -3,6 +3,8 @@ import {
   throwYoutubeUpstreamError,
 } from "../../utils/integrations/youtube/youtubeApi";
 
+import { allowYtFresh, isYtChannelId } from "../../utils/integrations/youtube/youtubePublicGuard";
+
 /** search.list yok — channel-hub ile aynı düşük kota yolu. */
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
@@ -10,22 +12,21 @@ export default defineEventHandler(async (event) => {
   const q = getQuery(event);
   const channelId = String(q.channelId || "").trim();
   const recentMax = Math.min(12, Math.max(5, Number(q.recent) || 10));
-  const fresh =
-    q.fresh === "1" || q.fresh === "true" || q.fresh === true;
 
   if (!apiKey) {
     throw createError({ statusCode: 500, statusMessage: "YOUTUBE_API_KEY eksik" });
   }
-  if (!channelId.startsWith("UC") || channelId.length < 10) {
+  if (!isYtChannelId(channelId)) {
     throw createError({ statusCode: 400, statusMessage: "Geçersiz channelId" });
   }
 
   try {
     const hub = await fetchChannelHub({
+      event,
       apiKey,
       channelId,
       listSize: recentMax,
-      fresh: Boolean(fresh),
+      fresh: await allowYtFresh(q, channelId),
     });
     return {
       success: true,

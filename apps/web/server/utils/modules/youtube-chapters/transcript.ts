@@ -95,6 +95,7 @@ export async function downloadCaption(trackId: string, accessToken: string): Pro
   } catch (e: any) {
     const reason = String(e?.data?.error?.errors?.[0]?.reason || e?.data?.error?.status || "");
     if (reason === "quotaExceeded" || reason === "dailyLimitExceeded") await markYtQuotaBlocked();
+    else await spendYtUnits(200); // başarısız istek de kota yer; tam bedeli belirsiz, bütçe için en kötüsü sayılır
     return [];
   }
 }

@@ -51,7 +51,9 @@ const busy = ref(false);
 const now = ref(Date.now());
 
 /** Kuyruk işinin insan-okur durum etiketi (TR/EN). */
-function qLabel(st: string): string {
+function qLabel(st: string, error?: string | null): string {
+  if (st === "queued" && error === "yt_kota") return L("kota bekliyor", "waiting for quota");
+  if (st === "queued" && error === "altyazi_bekliyor") return L("altyazı bekliyor", "waiting for captions");
   switch (st) {
     case "queued":
       return L("ses çözülüyor", "transcribing");
@@ -396,7 +398,7 @@ const memSpark = computed(() => spark(2));
         </header>
         <template v-if="chapterQueue && chapterQueue.pending">
           <div class="sv__qstats">
-            <span class="sv__qstat" data-k="queued"><b>{{ chapterQueue.counts.queued || 0 }}</b>{{ L("ses çözülüyor", "transcribing") }}</span>
+            <span class="sv__qstat" data-k="queued"><b>{{ chapterQueue.counts.queued || 0 }}</b>{{ L("sırada", "queued") }}</span>
             <span class="sv__qstat" data-k="pending"><b>{{ chapterQueue.counts.pending || 0 }}</b>{{ L("bekliyor", "pending") }}</span>
             <span class="sv__qstat" data-k="generated"><b>{{ chapterQueue.counts.generated || 0 }}</b>{{ L("onay bekliyor", "awaiting approval") }}</span>
             <span class="sv__qstat" data-k="error"><b>{{ chapterQueue.counts.error || 0 }}</b>{{ L("hata", "error") }}</span>
@@ -410,12 +412,12 @@ const memSpark = computed(() => spark(2));
               <div class="sv__qmeta">
                 <strong>{{ j.title || j.videoId }}</strong>
                 <small>
-                  {{ qLabel(j.status) }}
+                  {{ qLabel(j.status, j.error) }}
                   <template v-if="j.status === 'generated' && j.chapterCount"> · {{ j.chapterCount }} {{ L("bölüm", "chapters") }}</template>
                   <template v-if="j.status === 'error' && j.error"> · {{ j.error }}</template>
                 </small>
               </div>
-              <span class="sv__qtag" :data-k="j.status">{{ qLabel(j.status) }}</span>
+              <span class="sv__qtag" :data-k="j.status">{{ qLabel(j.status, j.error) }}</span>
             </li>
           </ul>
           <p v-if="chapterQueue.truncated" class="sv__muted">{{ L("İlk 100 iş gösteriliyor.", "Showing first 100 jobs.") }}</p>

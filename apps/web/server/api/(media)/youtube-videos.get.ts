@@ -6,6 +6,8 @@ import {
   type YtHubVideo,
 } from "../../utils/integrations/youtube/youtubeApi";
 
+import { allowYtFresh, isYtChannelId } from "../../utils/integrations/youtube/youtubePublicGuard";
+
 type TrendVideo = {
   id: string;
   title: string;
@@ -49,7 +51,7 @@ function uniqChannels(ids: string[], ownerId: string) {
   const out: string[] = [];
   for (const raw of ids) {
     const id = String(raw || "").trim();
-    if (!id.startsWith("UC") || id.length < 10) continue;
+    if (!isYtChannelId(id)) continue;
     if (id === ownerId) continue;
     if (seen.has(id)) continue;
     seen.add(id);
@@ -77,8 +79,6 @@ export default defineEventHandler(async (event) => {
     Math.max(1, Number(q.maxResults) || 6)
   );
   const shortsMax = Math.min(12, Math.max(0, Number(q.shortsMax) || 6));
-  const fresh =
-    q.fresh === "1" || q.fresh === "true" || q.fresh === true;
   const communityIds = uniqChannels(
     String(q.channels || "")
       .split(",")
@@ -86,7 +86,7 @@ export default defineEventHandler(async (event) => {
     ownerId
   ).slice(0, 10);
 
-  if (!ownerId || !apiKey) {
+  if (!isYtChannelId(ownerId) || !apiKey) {
     throw createError({
       statusCode: 500,
       statusMessage: "YouTube config eksik",
@@ -94,6 +94,7 @@ export default defineEventHandler(async (event) => {
     });
   }
 
+  const fresh = await allowYtFresh(q, ownerId);
   const thinKey = `yt:trend-mix:v6:${ownerId}:${[...communityIds].sort().join(",")}:${maxResults}:${shortsMax}`;
   if (!fresh) {
     const hit = await ytCacheGet<{
@@ -109,6 +110,7 @@ export default defineEventHandler(async (event) => {
 
   try {
     const ownerHub = await fetchChannelHub({
+      event,
       apiKey,
       channelId: ownerId,
       listSize: Math.max(maxResults, shortsMax, 8),
@@ -126,6 +128,7 @@ export default defineEventHandler(async (event) => {
       communityIds.map(async (id) => {
         try {
           const hub = await fetchChannelHub({
+            event,
             apiKey,
             channelId: id,
             listSize: 8,

@@ -4,13 +4,13 @@ import {
   ytCacheSet,
 } from "../../utils/integrations/youtube/youtubeApi";
 
+import { allowYtFresh, isYtChannelId, spendPublicYt } from "../../utils/integrations/youtube/youtubePublicGuard";
+
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
   const apiKey = String(config.youtube_api_key || "").trim();
   const q = getQuery(event);
   const channelId = String(q.channelId || "").trim();
-  const fresh =
-    q.fresh === "1" || q.fresh === "true" || q.fresh === true;
 
   if (!apiKey) {
     throw createError({
@@ -18,13 +18,14 @@ export default defineEventHandler(async (event) => {
       statusMessage: "YOUTUBE_API_KEY eksik",
     });
   }
-  if (!channelId.startsWith("UC") || channelId.length < 10) {
+  if (!isYtChannelId(channelId)) {
     throw createError({
       statusCode: 400,
       statusMessage: "Geçersiz channelId",
     });
   }
 
+  const fresh = await allowYtFresh(q, channelId);
   const cacheKey = `yt:stats:${channelId}`;
   if (!fresh) {
     const hit = await ytCacheGet<{ success: true; data: unknown }>(cacheKey);
@@ -34,6 +35,7 @@ export default defineEventHandler(async (event) => {
     }
   }
 
+  await spendPublicYt(event, 1);
   try {
     const data = await $fetch<{
       items?: Array<{

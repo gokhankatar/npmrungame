@@ -4,13 +4,13 @@ import {
 } from "../../utils/integrations/youtube/youtubeApi";
 
 /** Tek istek: kanal + insights + popüler/son videolar (search.list yok ≈ 3 kota). */
+import { allowYtFresh, isYtChannelId } from "../../utils/integrations/youtube/youtubePublicGuard";
+
 export default defineEventHandler(async (event) => {
   const config = useRuntimeConfig();
   const apiKey = String(config.youtube_api_key || "").trim();
   const q = getQuery(event);
   const channelId = String(q.channelId || "").trim();
-  const fresh =
-    q.fresh === "1" || q.fresh === "true" || q.fresh === true;
   const listSize = Math.min(12, Math.max(4, Number(q.maxResults) || 9));
 
   if (!apiKey) {
@@ -19,7 +19,7 @@ export default defineEventHandler(async (event) => {
       statusMessage: "YOUTUBE_API_KEY eksik",
     });
   }
-  if (!channelId.startsWith("UC") || channelId.length < 10) {
+  if (!isYtChannelId(channelId)) {
     throw createError({
       statusCode: 400,
       statusMessage: "Geçersiz channelId",
@@ -28,10 +28,11 @@ export default defineEventHandler(async (event) => {
 
   try {
     const data = await fetchChannelHub({
+      event,
       apiKey,
       channelId,
       listSize,
-      fresh: Boolean(fresh),
+      fresh: await allowYtFresh(q, channelId),
     });
     return { success: true, data };
   } catch (error: any) {

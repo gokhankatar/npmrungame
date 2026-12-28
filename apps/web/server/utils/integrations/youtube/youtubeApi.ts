@@ -1,6 +1,8 @@
 /** YouTube Data API yardımcıları — kota dostu (search.list ≈ 100 birim). */
 
+import type { H3Event } from "h3";
 import { cacheDelPrefix, cacheGet, cacheSet } from "../../infra/cache";
+import { spendPublicYt } from "./youtubePublicGuard";
 
 export const YT_HUB_CACHE_TTL_MS = 15 * 60 * 1000;
 export const YT_HUB_CACHE_TTL_SEC = Math.round(YT_HUB_CACHE_TTL_MS / 1000);
@@ -155,6 +157,7 @@ export type YtChannelHub = {
  * Kota: channels(1) + playlistItems(1) + videos(1) ≈ 3 birim (search yok).
  */
 export async function fetchChannelHub(opts: {
+  event: H3Event;
   apiKey: string;
   channelId: string;
   poolSize?: number;
@@ -170,6 +173,7 @@ export async function fetchChannelHub(opts: {
     const cached = await ytCacheGet<YtChannelHub>(cacheKey);
     if (cached) return { ...cached, cached: true };
   }
+  await spendPublicYt(opts.event, 3); // channels + playlistItems + videos
 
   const channelRes = await $fetch<{
     items?: Array<{

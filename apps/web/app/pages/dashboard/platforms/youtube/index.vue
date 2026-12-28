@@ -470,11 +470,13 @@ async function loadFollowing(force = false) {
   followingLoading.value = true;
   followingError.value = "";
   try {
+    const idToken = await useNuxtApp().$auth?.currentUser?.getIdToken?.();
     const res = await $fetch<{
       data?: { items?: SubFeedItem[]; liveCount?: number };
       refreshedToken?: { accessToken: string; expiresAt: number } | null;
     }>("/api/youtube/subscriptions-feed", {
       method: "POST",
+      headers: { Authorization: `Bearer ${idToken || ""}` },
       body: {
         accessToken,
         refreshToken: user.value?.youtubeRefreshToken || null,
