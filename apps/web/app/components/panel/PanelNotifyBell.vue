@@ -134,6 +134,18 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     void navigateTo(n.type !== "guide_ready" ? "/dashboard/oyun-rehberleri" : `/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
     return;
   }
+  if (n.type === "translate_request" || n.type === "translate_ok" || n.type === "translate_no") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo(n.type === "translate_request" ? "/dashboard/sunucu#ceviri" : "/turkce-altyazi");
+    return;
+  }
+  if (n.type === "tokens") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo("/dashboard/ne-oynasam");
+    return;
+  }
   if (n.type === "price_drop") {
     open.value = false;
     if (!n.read) void markRead(n.id);
@@ -335,6 +347,9 @@ const whenFull = (ms: number) =>
               <span v-else-if="n.type === 'quiz_invite'" class="pnb__av pnb__av--quiz">
                 <v-icon icon="mdi-head-question-outline" size="20" />
               </span>
+              <span v-else-if="n.type === 'tokens'" class="pnb__av pnb__av--tok">
+                <v-icon icon="mdi-gift-outline" size="20" />
+              </span>
               <span v-else-if="n.type === 'finished_sync'" class="pnb__av pnb__av--fin">
                 <v-icon icon="mdi-flag-checkered" size="20" />
               </span>
@@ -400,6 +415,17 @@ const whenFull = (ms: number) =>
               <p v-else-if="n.type === 'guide_ready'">{{ tx("panel.notify.guideReady").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'price_drop'">{{ priceLine(n) }}</p>
               <p v-else-if="n.type === 'guide_video'">{{ tx("panel.notify.guideVideo").replace("{game}", n.game || "") }}</p>
+              <p v-else-if="n.type === 'translate_request'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.translateRequest").replace("{game}", n.game || "") }}
+              </p>
+              <p v-else-if="n.type === 'translate_ok' || n.type === 'translate_no'">
+                {{ tx(n.type === "translate_ok" ? "panel.notify.translateOk" : "panel.notify.translateNo").replace("{game}", n.game || "") }}
+              </p>
+              <p v-else-if="n.type === 'tokens'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.tokens").replace("{n}", String(n.count || 1)) }}
+              </p>
               <p v-else-if="n.type === 'pixel_duel'">
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.pixelDuel") }}
@@ -541,6 +567,12 @@ const whenFull = (ms: number) =>
   display: grid;
   place-items: center;
   background: linear-gradient(135deg, #7c3aed, #db2777) !important;
+  color: #fff !important;
+}
+.pnb__av--tok {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #f59e0b, #ea580c) !important;
   color: #fff !important;
 }
 .pnb__av--fin {

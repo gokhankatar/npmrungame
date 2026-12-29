@@ -12,7 +12,7 @@ const START_PATH = "/dashboard";
 const SPLASH_MIN_MS = 1600;
 const SPLASH_MAX_MS = 15_000;
 
-function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair, onOpenSync, onUnread, onShow, onEpicConnect }) {
+function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair, onOpenSync, onUnread, onShow, onEpicConnect, translator }) {
   let win = null;
   let splash = null;
   /** Güncelleme sürerken sayfa yüklenmesi ekranı kapatmasın */
@@ -160,9 +160,17 @@ function createSite({ origin, version, iconPath, boundsFile, isQuitting, onPair,
     return true;
   });
 
+  ipcMain.handle("site:translate-list", (e) => (fromSite(e) ? translator().list() : []));
+  ipcMain.handle("site:translate-install", (e, pack) => fromSite(e) && translator().install(pack));
+  ipcMain.handle("site:translate-on", (e, r) => fromSite(e) && translator().setOn(String(r && r.slug), !!(r && r.on)));
+  ipcMain.on("site:translate-language", (e) => fromSite(e) && void shell.openExternal("ms-settings:regionlanguage"));
+
   return {
     create,
     show,
+    send(channel, data) {
+      if (win && !win.isDestroyed()) win.webContents.send(channel, data);
+    },
     window: () => win,
     /** null: güncelleme bitti ya da olmadı, siteye dön */
     updateScreen(state) {

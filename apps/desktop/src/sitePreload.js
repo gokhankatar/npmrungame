@@ -26,6 +26,23 @@ if (location.origin === arg("site-origin")) {
     openSync: () => ipcRenderer.send("site:open-sync"),
     /** Epic'i tek adımda bağla (1.0.2+): adımlar onEpicStep ile gelir */
     epicConnect: (code) => ipcRenderer.invoke("site:epic-connect", { code: String(code) }),
+    /** Türkçe çeviri (1.1.0+): paketi site verir, oyunla birlikte uygulama başlatır */
+    translate: {
+      list: () => ipcRenderer.invoke("site:translate-list"),
+      install: (pack) => ipcRenderer.invoke("site:translate-install", pack),
+      setOn: (slug, on) => ipcRenderer.invoke("site:translate-on", { slug: String(slug), on: !!on }),
+      openLanguageSettings: () => ipcRenderer.send("site:translate-language"),
+      onState: (cb) => {
+        const fn = () => cb();
+        ipcRenderer.on("translate-state", fn);
+        return () => ipcRenderer.off("translate-state", fn);
+      },
+      onUsage: (cb) => {
+        const fn = (_e, u) => cb(u);
+        ipcRenderer.on("translate-usage", fn);
+        return () => ipcRenderer.off("translate-usage", fn);
+      },
+    },
     onEpicStep: (cb) => {
       const fn = (_e, s) => cb(s);
       ipcRenderer.on("epic-step", fn);

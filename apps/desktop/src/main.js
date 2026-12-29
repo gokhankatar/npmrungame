@@ -9,7 +9,10 @@ const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
 const { startLocalAgent } = require("./localAgent.js");
 const { createSite } = require("./site.js");
 const { createBadge } = require("./badge.js");
-const { startEpicWatch } = require("./epicWatch.js");
+const { startEpicWatch, processNames } = require("./epicWatch.js");
+const { createTranslator } = require("./subtitle/manager.js");
+const { startSubtitles } = require("./subtitle/session.js");
+const { Memory } = require("./subtitle/memory.js");
 const { findOldShortcuts, removeOldShortcuts } = require("./oldShortcut.js");
 
 // Eski adı "npmrungame Connector": bağlantılar ve şifreli girişler aynı klasörde kalsın
@@ -201,6 +204,12 @@ const view = {
   hasLegendary: true,
   platforms: [],
 };
+
+let translator = null;
+/** Oyun ekranını okuyan yardımcı program (translator-core) */
+function translatorCorePath() {
+  return app.isPackaged ? path.join(process.resourcesPath, "translator-core.exe") : path.join(__dirname, "..", "bin", "translator", "translator-core.exe");
+}
 
 function legendaryBinPath() {
   const packaged = path.join(process.resourcesPath || "", "legendary.exe");
@@ -810,7 +819,22 @@ if (!app.requestSingleInstanceLock()) {
       process.argv.includes("--hidden") ||
       bootLink?.action === "sync";
     badge = createBadge(nativeImage, ICON);
+    translator = createTranslator({
+      dir: path.join(app.getPath("userData"), "translations"),
+      processNames: process.platform === "win32" ? processNames : async () => null,
+      onState: () => site && site.send("translate-state"),
+      onUsage: (slug, minutes) => site && site.send("translate-usage", { slug, minutes }),
+      start: ({ game, file, ...events }) =>
+        startSubtitles({
+          core: translatorCorePath(),
+          args: ["--process", game.processes.join(","), "--screen"],
+          memory: new Memory(file),
+          translate: () => Promise.reject(new Error("hafizada yok")),
+          ...events,
+        }),
+    });
     site = createSite({
+      translator: () => translator,
       origin: SITE_ORIGIN,
       version: app.getVersion(),
       iconPath: ICON,
@@ -876,6 +900,7 @@ if (!app.requestSingleInstanceLock()) {
 
   app.on("before-quit", () => {
     quitting = true;
+    if (translator) translator.stop();
     void session.defaultSession.cookies.flushStore().catch(() => {});
   });
   app.on("window-all-closed", () => {

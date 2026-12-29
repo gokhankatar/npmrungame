@@ -113,4 +113,4 @@ function startEpicWatch({ enabled, onClosed }) {
   return () => clearInterval(timer);
 }
 
-module.exports = { startEpicWatch, parseManifest, gameExes, parseTasklist, runningGames };
+module.exports = { startEpicWatch, processNames, parseManifest, gameExes, parseTasklist, runningGames };

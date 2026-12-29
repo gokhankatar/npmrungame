@@ -22,6 +22,10 @@ jobs:
           node-version: 22
           cache: npm
           cache-dependency-path: apps/desktop/package-lock.json
+      # Çeviri okuyucusu (translator-core)
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
       - run: npm ci
       - run: npm test
       # electron-builder dosyaları aynı anda yüklerken iki taslak açabiliyor: taslağı önce biz açalım

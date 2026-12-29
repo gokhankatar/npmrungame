@@ -20,6 +20,7 @@ import { parseTaste, type Taste } from "~/utils/play-fit/playFitTaste";
 import { docCommit, docGet, docGetMeta, docList, type WriteOp } from "../../infra/docStore";
 import { ownPlatforms } from "./playFitSuggest";
 import { logAnalysis } from "../analysis/analysisLog";
+import { profileName } from "../friends/liveFriendNotify";
 import { traitLabel } from "~/utils/play-fit/playFitText";
 import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
 
@@ -101,12 +102,22 @@ export async function fitAdminRows(uid?: string): Promise<Record<string, FitAdmi
   return Object.fromEntries(users.map((u) => [u.id, toAdminRow(countBadges(u.data.badges), byUid.get(u.id), isNew(u.createTime), u.id === SERVER_OWNER_UID)]));
 }
 
-/** Ek hakkı `was` değerinden `bonus` değerine çeker; o sırada yapılan analiz kaydı korunur */
-export async function setFitBonus(uid: string, bonus: number, was: number): Promise<FitAdminRow> {
+/** Ek hakkı `was` değerinden `bonus` değerine çeker; o sırada yapılan analiz kaydı korunur. Artışta üyeye aynı commit'te bildirim gider. */
+export async function setFitBonus(uid: string, bonus: number, was: number, fromUid: string): Promise<FitAdminRow> {
   const userMeta = await docGetMeta(`registered_users/${uid}`);
   if (!userMeta) throw createError({ statusCode: 404, statusMessage: "player_not_found" });
   const badges = countBadges(userMeta.data.badges);
   const welcome = isNew(userMeta.createTime);
+  const notify: WriteOp[] = [];
+  if (bonus > was && uid !== fromUid) {
+    const from = await docGet(`registered_users/${fromUid}`);
+    const now = Date.now();
+    notify.push({
+      type: "set",
+      path: `registered_users/${uid}/notifications/tokens_${now}`,
+      data: { type: "tokens", fromUid, fromName: from ? profileName(from) : "npmrungame", fromPhoto: from?.avatarUrl || from?.photoURL || null, count: bonus - was, read: false, createdAtMs: now },
+    });
+  }
   for (let attempt = 1; ; attempt++) {
     const meta = await docGetMeta(userPath(uid));
     // İlk denemede yazılmış ama cevabı kaybolmuş commit de buraya düşer
@@ -121,6 +132,7 @@ export async function setFitBonus(uid: string, bonus: number, was: number): Prom
           mask: ["bonus", "bonusAtMs"],
           ...(meta ? { ifRev: meta.rev } : { mustNotExist: true }),
         },
+        ...notify,
       ]);
       return toAdminRow(badges, { ...meta?.data, bonus }, welcome, uid === SERVER_OWNER_UID);
     } catch (e) {

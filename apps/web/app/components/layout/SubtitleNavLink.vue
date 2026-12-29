@@ -1,12 +1,12 @@
 <script setup lang="ts">
-/** Üst menüdeki "Türkçe Altyazı" bağlantısı. Geniş ekranda en solda çip olarak, mobil menüde düz satır */
+/** Üst menüdeki "Türkçe Çeviri" bağlantısı. Geniş ekranda en solda çip olarak, mobil menüde düz satır */
 defineProps<{ chip?: boolean }>();
 </script>
 
 <template>
   <NuxtLink to="/turkce-altyazi" class="snl" :class="{ 'snl--chip': chip }">
-    <v-icon v-if="chip" icon="mdi-subtitles-outline" size="16" />
-    <span class="snl__text">{{ tt("Türkçe Altyazı") }}<span class="snl__soon">{{ tt("Yakında") }}</span></span>
+    <v-icon v-if="chip" icon="mdi-translate" size="16" />
+    <span class="snl__text">{{ tt("Türkçe Çeviri") }}<span class="snl__soon">{{ tt("Yeni") }}</span></span>
   </NuxtLink>
 </template>
 

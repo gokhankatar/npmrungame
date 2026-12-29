@@ -27,7 +27,7 @@ Oyunun İngilizce altyazısını ekrandan okuyup oyunun üstünde Türkçe göst
 - [ ] **Aşama 2 — hafıza:** sunucu çeviri hafızası, oyun paketleri, yerel SQLite, yakın eşleşme, ön yükleme
 - [ ] **Aşama 3 — erişim:** rozet seviyesi kontrolü, kota, "kötü çeviri" bildirimi, oyun .exe tanıma
 - [ ] **Aşama 4 — kalite:** iyileştirme geçişi, sözlük, topluluk düzeltmeleri + "Çevirmen" rozeti, "Türkçesi hazır oyunlar" sayfası
-- Karar (20 Aralık 2026): en az **7. rozet seviyesi** kullanabilecek (`SUBTITLE_MIN_LEVEL`); tanıtım sayfası `/turkce-altyazi`
+- Karar (29 Aralık 2026): en az **10. rozet seviyesi** ya da 50 jetonu olan kullanabilecek; jetonu kanal sahibi verir (`SUBTITLE_MIN_LEVEL`); tanıtım sayfası `/turkce-altyazi`
 - [ ] Karar: ilk test oyunları, ücretsiz/premium, telif için hukuki görüş
 
 ## 1b. Kendi oyun kataloğumuz (taşıma ve masaüstü 1.0.0 bitince)

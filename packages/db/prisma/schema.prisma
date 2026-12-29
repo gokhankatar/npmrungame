@@ -34,6 +34,8 @@ model User {
   googleId      String?   @unique @map("google_id") @db.VarChar(64)
   photoUrl      String?   @map("photo_url") @db.VarChar(1000)
   lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
+  translations GameTranslationUser[]
+  translationRequests GameTranslationRequest[]
 
   @@map("users")
 }
@@ -334,4 +336,73 @@ model Doc {
 
   @@id([collection, id])
   @@map("docs")
+}
+
+// ---------------------------------------------------------------- oyun çevirisi
+
+/// Türkçesi hazırlanan oyun. Metin bir kez çevrilir, uygulama paketi buradan indirir.
+model GameTranslation {
+  /// Sitedeki oyun adresi (ör. rayman-legends-retold)
+  slug      String   @id @db.VarChar(120)
+  name      String
+  /// Windows'taki süreç adları (.exe olmadan): uygulama oyunu bununla tanır
+  processes String[]
+  /// Yalnızca açık oyunu üyeler görür
+  published Boolean  @default(false)
+  /// Metin değiştikçe artar; uygulama paketi yalnızca o zaman yeniden indirir
+  version   Int      @default(0)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  lines    GameTranslationLine[]
+  users    GameTranslationUser[]
+  requests GameTranslationRequest[]
+
+  @@map("game_translations")
+}
+
+model GameTranslationLine {
+  slug String
+  /// Ekrandan okunanla eşleşen sade hâl (küçük harf, yalnız harf ve rakam)
+  key  String
+  en   String
+  tr   String
+
+  game GameTranslation @relation(fields: [slug], references: [slug], onDelete: Cascade)
+
+  @@id([slug, key])
+  @@map("game_translation_lines")
+}
+
+/// Oyunun Türkçesini açmış üye ve kullanım süresi
+model GameTranslationUser {
+  slug       String
+  userId     String    @map("user_id") @db.VarChar(128)
+  openedAt   DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
+  minutes    Int       @default(0)
+  lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+
+  game GameTranslation @relation(fields: [slug], references: [slug], onDelete: Cascade)
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([slug, userId])
+  @@index([userId])
+  @@map("game_translation_users")
+}
+
+/// "Çeviriden faydalanmak istiyorum": seviyesi yetmeyen üyenin isteği, kanal sahibi karar verir
+model GameTranslationRequest {
+  slug      String
+  userId    String    @map("user_id") @db.VarChar(128)
+  /// "pending" | "approved" | "rejected"
+  status    String    @default("pending") @db.VarChar(16)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  decidedAt DateTime? @map("decided_at") @db.Timestamptz(3)
+
+  game GameTranslation @relation(fields: [slug], references: [slug], onDelete: Cascade)
+  user User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([slug, userId])
+  @@index([status, createdAt])
+  @@map("game_translation_requests")
 }

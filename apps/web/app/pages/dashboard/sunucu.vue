@@ -1,7 +1,9 @@
 <script setup lang="ts">
 /** Sunucu durumu (yalnızca site sahibi): işlemci, bellek, disk, konteynerler, SSH güvenliği. Veri 5 dakikada bir sunucudan gelir */
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
+import AdminTranslate from "~/components/admin/AdminTranslate.vue";
 import store from "~/store/store";
+import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 
@@ -390,6 +392,8 @@ const memSpark = computed(() => spark(2));
           <p v-else class="sv__muted">{{ L("Yedek zamanlayıcısı henüz kurulmadı (docker/db-backup.md).", "The backup timer isn't installed yet (docker/db-backup.md).") }}</p>
         </section>
       </div>
+
+      <AdminTranslate v-if="isChannelOwner(_store.user?.uid)" />
 
       <section class="sv__panel sv__q">
         <header>

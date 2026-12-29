@@ -1,26 +1,83 @@
 <script setup lang="ts">
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import { useGameTranslation } from "~/composables/desktop/useGameTranslation";
 import store from "~/store/store";
 import { levelFromXp, SUBTITLE_MIN_LEVEL, xpForLevel } from "~/utils/badges/badges";
+import { desktopApp } from "~/utils/desktop/desktopApp";
 
 definePageMeta({ layout: false });
 /* Title/description: useSiteSeo + STATIC_ROUTE_SEO */
 
 const STEPS = [
-  { icon: "mdi-text-recognition", title: tt("Altyazıyı okur"), text: tt("Oyunun ekranındaki İngilizce altyazıyı sen oynarken okur.") },
-  { icon: "mdi-translate", title: tt("Türkçeye çevirir"), text: tt("Önceki repliklere ve karaktere bakar; kelime kelime değil, konuşma diliyle çevirir.") },
-  { icon: "mdi-subtitles-outline", title: tt("Yerine yazar"), text: tt("Türkçesi oyunun üstünde, altyazının durduğu yerde çıkar.") },
+  { icon: "mdi-text-recognition", title: tt("Ekranı okur"), text: tt("Oyundaki İngilizce menüleri, ipuçlarını ve altyazıları sen oynarken okur.") },
+  { icon: "mdi-translate", title: tt("Türkçesini bulur"), text: tt("Oyunun metni önceden çevrildi ve bilgisayarına indi; oynarken beklemezsin.") },
+  { icon: "mdi-subtitles-outline", title: tt("Yerine yazar"), text: tt("Türkçesi oyunun üstünde, İngilizcesinin durduğu yerde çıkar.") },
 ] as const;
 const NOTES = [
   { icon: "mdi-shield-check-outline", title: tt("Oyun dosyalarına dokunmaz"), text: tt("Yama ya da mod değil: oyunun üstünde duran ayrı bir pencere.") },
-  { icon: "mdi-account-group-outline", title: tt("Bir kez çevrilen herkese hazır"), text: tt("Bir oyuncunun gördüğü replik saklanır, sonraki oyuncuya beklemeden gelir.") },
-  { icon: "mdi-microsoft-windows", title: tt("Windows uygulamamızın içinde"), text: tt("Ayrı bir program kurmayacaksın; uygulamamızın güncellemesiyle gelecek.") },
+  { icon: "mdi-account-group-outline", title: tt("Bir kez çevrilen herkese hazır"), text: tt("Her oyunun metni bir kez çevrilir, açan herkes aynı çeviriyi indirir.") },
+  { icon: "mdi-microsoft-windows", title: tt("Windows uygulamamızın içinde"), text: tt("Ayrı bir program kurmazsın; oyunu açınca çeviri kendiliğinden başlar.") },
 ] as const;
+
+/* Metni önceden çevrilen oyunlar. Ortak hafıza gelince sunucudan okunacak */
+const IMG = "https://images.igdb.com/igdb/image/upload";
+const GAMES = [
+  { slug: "rayman-legends-retold", name: "Rayman Legends Retold", cover: `${IMG}/t_cover_big_2x/coc5tb.jpg`, art: `${IMG}/t_1080p/sc13lgn.jpg`, texts: "2.700+" },
+] as const;
+
+const { bridge, games, allowed, installed, sync, readInstalled, open, request } = useGameTranslation();
+const inApp = !!desktopApp();
+const busy = ref("");
+const note = ref("");
+
+type Action = { icon: string; text: string; run?: () => Promise<unknown>; to?: string };
+/** Kartın düğmesi: ne yazar, basılınca ne olur */
+function action(slug: string): Action {
+  if (!loggedIn.value) return { icon: "mdi-login", text: tt("Kullanmak için giriş yap"), to: "/auth/login" };
+  const g = games.value[slug];
+  if (!g) return { icon: "mdi-timer-sand", text: tt("Deneniyor, yakında açılacak") };
+  if (g.opened) {
+    if (!inApp) return { icon: "mdi-microsoft-windows", text: tt("Sana açık · Windows uygulamasını aç"), to: "/indir" };
+    if (!bridge) return { icon: "mdi-refresh", text: tt("Sana açık · Uygulamayı güncelle"), to: "/indir" };
+    const here = installed.value[slug];
+    if (!here) return { icon: "mdi-download", text: tt("Çeviriyi indir"), run: sync };
+    if (here.running) return { icon: "mdi-check-circle-outline", text: tt("Şu an oyunda çalışıyor") };
+    return here.on
+      ? { icon: "mdi-check-circle-outline", text: tt("Hazır, oyunu başlatman yeterli") }
+      : { icon: "mdi-translate", text: tt("Türkçeyi aç"), run: () => turn(slug, true) };
+  }
+  if (allowed.value) return { icon: "mdi-translate", text: tt("Türkçeyi aç"), run: () => open(slug).then(sync) };
+  if (g.request === "pending") return { icon: "mdi-timer-sand", text: tt("İsteğin iletildi, onay bekliyor") };
+  return {
+    icon: "mdi-gift-outline",
+    text: tt("Çeviriden faydalanmak istiyorum"),
+    run: async () => {
+      if ((await request(slug)).request === "rejected") note.value = tt("Önceki isteğin onaylanmadı. Bir hafta sonra yeniden isteyebilirsin.");
+      await sync();
+    },
+  };
+}
+const turn = (slug: string, on: boolean) => bridge!.setOn(slug, on).then(readInstalled);
+async function act(slug: string) {
+  const a = action(slug);
+  if (a.to) return void navigateTo(a.to);
+  if (!a.run || busy.value) return;
+  busy.value = slug;
+  note.value = "";
+  try {
+    await a.run();
+  } catch {
+    note.value = tt("Şu an olmadı, birazdan tekrar dene.");
+  } finally {
+    busy.value = "";
+  }
+}
 
 const _store = store();
 const loggedIn = computed(() => !!_store.user?.uid);
 const xp = computed(() => Number((_store.user as Record<string, unknown> | null)?.badgeXp) || 0);
 const level = computed(() => levelFromXp(xp.value).level);
+watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => {}), { immediate: true });
 const need = xpForLevel(SUBTITLE_MIN_LEVEL);
 const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
 </script>
@@ -47,10 +104,10 @@ const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
 
     <main class="sub__main">
       <section class="sub__hero">
-        <p class="sub__soon"><span class="sub__dot" aria-hidden="true" />{{ tt("Yakında") }}</p>
-        <h1>{{ tt("Türkçesi olmayan oyunlara Türkçe altyazı") }}</h1>
+        <p class="sub__soon"><span class="sub__dot" aria-hidden="true" />{{ tt("Yeni") }}</p>
+        <h1>{{ tt("Türkçesi olmayan oyunlara Türkçe çeviri") }}</h1>
         <p class="sub__lead">
-          {{ tt("Oyunun İngilizce altyazısını anında Türkçeye çeviren bir özellik hazırlıyoruz. Yama beklemeden, sevdiğin hikâyeyi kendi dilinde oynayacaksın.") }}
+          {{ tt("Menüler, ipuçları ve altyazılar oynarken Türkçe olur. Yama yok: Windows uygulamamızda oyunun Türkçesini aç, sonra oyunu başlat.") }}
         </p>
       </section>
 
@@ -65,8 +122,46 @@ const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
         <figcaption>{{ tt("Temsili görüntü") }}</figcaption>
       </figure>
 
+      <section aria-labelledby="sub-games">
+        <h2 id="sub-games">{{ tt("Türkçesi hazır oyunlar") }}</h2>
+        <ul class="sub__games">
+          <li v-for="g in GAMES" :key="g.slug" class="sub__game">
+            <img class="sub__game-art" :src="g.art" alt="" loading="lazy" />
+            <img class="sub__game-cover" :src="g.cover" :alt="g.name" width="264" height="352" loading="lazy" />
+            <div class="sub__game-body">
+              <h3>{{ g.name }}</h3>
+              <p>{{ tt("Menüler, ipuçları ve altyazılar Türkçe.") }}</p>
+              <ul class="sub__chips">
+                <li><v-icon icon="mdi-translate" size="16" />{{ tt("{0} metin çevrildi", [g.texts]) }}</li>
+                <li><v-icon icon="mdi-lightning-bolt" size="16" />{{ tt("Oynarken beklemeden") }}</li>
+                <li><v-icon icon="mdi-microsoft-windows" size="16" />PC</li>
+              </ul>
+              <ClientOnly>
+                <div class="sub__game-act">
+                  <button type="button" class="sub__btn sub__game-btn" :disabled="!(action(g.slug).run || action(g.slug).to) || !!busy" @click="act(g.slug)">
+                    <v-icon :icon="action(g.slug).icon" size="18" />
+                    {{ action(g.slug).text }}
+                  </button>
+                  <button v-if="installed[g.slug]?.on" type="button" class="sub__game-off" @click="turn(g.slug, false)">{{ tt("Kapat") }}</button>
+                </div>
+              </ClientOnly>
+              <p v-if="installed[g.slug]?.problem" class="sub__game-note" role="status">
+                {{
+                  installed[g.slug]!.problem === "ocr_language"
+                    ? tt("Çevirinin çalışması için Windows'a İngilizce dil paketi eklenmeli.")
+                    : tt("Windows'ta İngilizce dil paketi yok, bazı yazılar çevrilmeyebilir. Eklersen daha iyi çalışır.")
+                }}
+                <button type="button" class="sub__game-link" @click="bridge?.openLanguageSettings()">{{ tt("Dil ayarlarını aç") }}</button>
+              </p>
+              <p v-if="inApp && installed[g.slug]?.on" class="sub__game-note">{{ tt("Oyunu kenarlıksız pencere (Borderless Window) modunda ve İngilizce oyna. Oyundayken Ctrl + Shift + F9 çeviriyi gizler / gösterir.") }}</p>
+              <p v-if="note" class="sub__game-note" role="status">{{ note }}</p>
+            </div>
+          </li>
+        </ul>
+      </section>
+
       <section aria-labelledby="sub-how">
-        <h2 id="sub-how">{{ tt("Nasıl çalışacak?") }}</h2>
+        <h2 id="sub-how">{{ tt("Nasıl çalışıyor?") }}</h2>
         <ol class="sub__grid">
           <li v-for="s in STEPS" :key="s.title" class="sub__card">
             <v-icon :icon="s.icon" size="26" />
@@ -79,8 +174,8 @@ const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
       <section class="sub__gate" aria-labelledby="sub-gate">
         <span class="sub__lvl" aria-hidden="true"><small>{{ tt("Seviye") }}</small>{{ SUBTITLE_MIN_LEVEL }}</span>
         <div class="sub__gate-body">
-          <h2 id="sub-gate">{{ tt("Kimler kullanabilecek?") }}</h2>
-          <p>{{ tt("Türkçe altyazı, rozet seviyesi en az {0} olan üyelere açılacak. Rozet kazandıkça seviyen yükselir.", [SUBTITLE_MIN_LEVEL]) }}</p>
+          <h2 id="sub-gate">{{ tt("Kimler kullanabilir?") }}</h2>
+          <p>{{ tt("Rozet seviyesi en az {0} olan üyeler çeviriyi doğrudan açar. Seviyen yetmiyorsa oyunun kartından istek gönderebilirsin.", [SUBTITLE_MIN_LEVEL]) }}</p>
           <ClientOnly>
             <template v-if="loggedIn">
               <p class="sub__mine">
@@ -109,7 +204,7 @@ const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
       </section>
 
       <section class="sub__end">
-        <p>{{ tt("Uygulamamızı şimdiden kurarsan özellik hazır olduğunda güncellemeyle sana da gelir.") }}</p>
+        <p>{{ tt("Çeviri Windows uygulamamızda çalışır. Uygulama kendini günceller.") }}</p>
         <NuxtLink to="/indir" class="sub__btn">
           <v-icon icon="mdi-microsoft-windows" size="18" />
           {{ tt("Windows uygulaması") }}
@@ -335,6 +430,113 @@ const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
   font-size: 0.92rem;
   line-height: 1.5;
 }
+.sub__games,
+.sub__chips {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sub__games {
+  display: grid;
+  gap: 1rem;
+}
+/* Kart her temada koyu: yazı oyun görselinin üstünde */
+.sub__game {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  gap: 1.75rem;
+  padding: 1.75rem;
+  overflow: hidden;
+  border-radius: 1.25rem;
+  border: 1px solid rgb(255 255 255 / 0.14);
+  background: #070b14;
+  color: #fff;
+}
+.sub__game::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, rgb(7 11 20 / 0.95) 20%, rgb(7 11 20 / 0.72) 60%, rgb(7 11 20 / 0.25));
+}
+.sub__game-art {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.sub__game-cover {
+  flex: none;
+  width: 11rem;
+  height: auto;
+  border-radius: 0.8rem;
+  box-shadow: 0 18px 40px rgb(0 0 0 / 0.55);
+}
+.sub__game-body {
+  min-width: 0;
+}
+.sub__game h3 {
+  margin: 0;
+  font-size: clamp(1.3rem, 3.4vw, 2rem);
+  font-weight: 900;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.sub__game p {
+  margin: 0.5rem 0 1rem;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
+.sub__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.sub__chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.35rem 0.7rem;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.13);
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+.sub__chips :deep(.v-icon) {
+  color: #6ee7b7;
+}
+.sub .sub__game-btn {
+  margin-top: 1.25rem;
+  border: 0;
+  cursor: pointer;
+}
+.sub .sub__game-btn:disabled {
+  cursor: default;
+}
+.sub__game-act {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem 1rem;
+}
+.sub__game-off,
+.sub__game-link {
+  min-height: 2.5rem;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: underline;
+}
+.sub__game-off {
+  margin-top: 1.25rem;
+}
+.sub__game .sub__game-note {
+  margin: 0.7rem 0 0;
+  font-size: 0.86rem;
+}
 .sub__gate {
   display: flex;
   flex-wrap: wrap;
@@ -458,6 +660,25 @@ const unlocked = computed(() => level.value >= SUBTITLE_MIN_LEVEL);
   }
   .sub__grid {
     grid-template-columns: 1fr;
+  }
+  .sub__game {
+    gap: 1rem;
+    padding: 1.1rem;
+    align-items: flex-start;
+  }
+  .sub__game::before {
+    background: rgb(7 11 20 / 0.82);
+  }
+  .sub__game-cover {
+    width: 5.5rem;
+  }
+  .sub__chips li {
+    padding: 0.3rem 0.6rem;
+    font-size: 0.74rem;
+  }
+  .sub .sub__game-btn {
+    padding: 0.65rem 0.8rem;
+    font-size: 0.8rem;
   }
   .sub__screen {
     aspect-ratio: 4 / 3;

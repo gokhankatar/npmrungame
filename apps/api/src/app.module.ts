@@ -18,6 +18,7 @@ import { HealthModule } from "./modules/health/health.module.js";
 import { ListsModule } from "./modules/lists/lists.module.js";
 import { QuizModule } from "./modules/quiz/quiz.module.js";
 import { SecretsModule } from "./modules/secrets/secrets.module.js";
+import { TranslationsModule } from "./modules/translations/translations.module.js";
 import { UsersModule } from "./modules/users/users.module.js";
 
 @Module({
@@ -45,6 +46,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     SecretsModule,
     ChatModule,
     DocsModule,
+    TranslationsModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

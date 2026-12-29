@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'" />
+    <style>
+      html, body { margin: 0; height: 100%; overflow: hidden; background: transparent; }
+      /* Zemin, alttaki İngilizce yazıyı örter */
+      #box {
+        position: absolute; transform: translate(-50%, -50%); box-sizing: border-box; display: flex; align-items: center; justify-content: center;
+        padding: 0.35em 0.9em; border-radius: 0.5em; background: rgb(10 12 18 / 0.96); color: #fff; text-align: center; text-wrap: balance;
+        font: 600 28px/1.25 "Segoe UI", sans-serif; opacity: 0; transition: opacity 90ms;
+      }
+      #box.on, #hello.on { opacity: 1; }
+      #hello {
+        position: absolute; top: 3vh; left: 50%; transform: translateX(-50%); padding: 0.55em 1.1em; border-radius: 2em; background: rgb(10 12 18 / 0.92); color: #fff;
+        font: 600 max(15px, 1.7vh)/1.3 "Segoe UI", sans-serif; white-space: nowrap; opacity: 0; transition: opacity 250ms;
+      }
+      .item {
+        position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 3px;
+        text-align: center; white-space: nowrap; font: 600 16px/1.15 "Segoe UI", sans-serif;
+      }
+      .item.left { justify-content: flex-start; text-align: left; }
+      .item.many { white-space: normal; text-wrap: balance; }
+    </style>
+  </head>
+  <body>
+    <div id="items"></div>
+    <div id="hello" role="status"></div>
+    <div id="box" role="status"></div>
+    <script src="overlay.js"></script>
+  </body>
+</html>

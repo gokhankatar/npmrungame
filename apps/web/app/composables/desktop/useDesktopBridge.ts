@@ -1,5 +1,6 @@
 import { collection, doc, getDoc, getDocs, limit, orderBy, query, where, type Db } from "~/data/docs";
 import { useChatInbox, useChatLive } from "~/composables/social/useChatInbox";
+import { useGameTranslation } from "~/composables/desktop/useGameTranslation";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { desktopApp } from "~/utils/desktop/desktopApp";
 import { mergeToasts, notifyOff, toastFor } from "~/utils/desktop/desktopNotify";
@@ -14,6 +15,8 @@ const SKEW_MS = 5 * 60_000;
 const CATCH_UP_MS = 30 * 60_000;
 const SEEN_KEY = "npmrungame.desktop.notify-seen";
 const SEEN_MAX = 100;
+/** Yeni çeviri sürümü bu aralıkla sorulur */
+const TRANSLATE_MS = 60 * 60_000;
 
 type Seen = { uid: string; atMs: number; keys: string[] };
 
@@ -25,6 +28,7 @@ export function useDesktopBridge() {
   const router = useRouter();
   const { tx } = useAppLocale();
   const { unreadCount } = useChatInbox();
+  const translation = useGameTranslation();
   const uid = () => $auth.currentUser?.uid ?? null;
 
   useChatLive(uid);
@@ -73,6 +77,8 @@ export function useDesktopBridge() {
       if (seen.keys.includes(key)) continue;
       seen.keys.push(key);
       const t = toastFor(n, tx);
+      // İstek onaylandı: paket hemen insin
+      if (n.type === "translate_ok") syncTranslations();
       if (t && !n.read && !first && !off.includes(t.group)) toasts.push(t);
     }
     localStorage.setItem(SEEN_KEY, JSON.stringify({ uid: me, atMs: now, keys: seen.keys.slice(-SEEN_MAX) }));
@@ -80,6 +86,11 @@ export function useDesktopBridge() {
     if (card) app!.notify({ title: card.title, body: card.body, path: card.path });
   }
 
+  const syncTranslations = () => {
+    if (uid() && translation.bridge) void translation.sync().catch(() => {});
+  };
+
+  let translateTimer: ReturnType<typeof setInterval> | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
   let offs: (() => void)[] = [];
   onMounted(() => {
@@ -93,11 +104,20 @@ export function useDesktopBridge() {
       $auth.onAuthStateChanged(run),
       onLive("inbox", run),
       onLive("ready", run),
+      $auth.onAuthStateChanged(syncTranslations),
     ];
+    if (translation.bridge) {
+      offs.push(
+        translation.bridge.onState(() => void translation.readInstalled()),
+        translation.bridge.onUsage(({ slug, minutes }) => void translation.sendUsage(slug, minutes).catch(() => {}))
+      );
+      translateTimer = setInterval(syncTranslations, TRANSLATE_MS);
+    }
     timer = setInterval(() => !liveReady.value && run(), POLL_MS);
   });
   onUnmounted(() => {
     clearInterval(timer);
+    clearInterval(translateTimer);
     offs.forEach((off) => off());
   });
 }

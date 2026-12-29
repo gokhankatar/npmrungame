@@ -64,7 +64,7 @@ export type LiveNotifyResult = {
   seeded?: boolean;
 };
 
-function profileName(d: Record<string, any>) {
+export function profileName(d: Record<string, any>) {
   const full = [d.firstName, d.lastName].filter(Boolean).join(" ").trim();
   return full || String(d.displayName || d.username || "").trim() || "Oyuncu";
 }

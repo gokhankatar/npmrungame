@@ -31,9 +31,9 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
     description: "npmrungame masaüstü uygulamasını indir.",
   },
   {
-    name: "Türkçe Altyazı",
+    name: "Türkçe Çeviri",
     path: "/turkce-altyazi",
-    description: "Oyunlara anlık Türkçe altyazı: yakında Windows uygulamamızda.",
+    description: "Türkçesi olmayan oyunların menüleri ve altyazıları Windows uygulamamızda Türkçe.",
   },
   {
     name: "İletişim",

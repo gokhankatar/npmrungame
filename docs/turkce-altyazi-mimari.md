@@ -1,7 +1,21 @@
 # Türkçe altyazı (oyun içi anlık çeviri) — mimari notları
 
-**Durum:** Araştırma bitti, geliştirme Windows makinede başlayacak · 2026-12-18
+**Durum:** Aşama 0 sürüyor (`apps/desktop/translator-core/`) · 2026-12-29
 **Öncelik:** TODO'daki 1 numaralı iş
+
+## Kararlar (29 Aralık 2026)
+
+- **Yama değil, oyundan bağımsız program.** Oyun dosyası değişmez; güncelleme çeviriyi bozmaz, her oyunda aynı uygulama çalışır.
+- **Bir kez çevrilir, herkese gelir.** Çeviriler sunucudaki ortak hafızada durur (bölüm 5). Aynı replik ikinci kez modele sorulmaz.
+- **Hızlandırıcı: oyun metni.** Dosyası okunabilen oyunlarda İngilizce metnin tamamı oyuncunun kendi kurulumundan okunup oynamadan önce çevrilebilir. Ekrandan okunan replik bu listeyle eşleştirilir: bekleme kalkar, okuma hataları düzelir. Dosyalar yalnızca okunur. Okunamayan oyunda ekran okuma tek başına yeter.
+- **Veri PostgreSQL'de.** Aşağıda Firestore koleksiyonu olarak geçen yerler kendi tablolarımız olacak (`packages/db`), uçlar `apps/api` üzerinden.
+- **Erişim:** en az **10. seviye** ya da **50 jeton** (oyun başına harcanıyor mu, karar bekliyor). Jetonu kanal sahibi yönetim panelinden istediği kişiye istediği kadar verir (örnek yapı: `playFitQuota.ts` içindeki `bonus`). Denetim sunucuda.
+- **Akış:** motor mevcut masaüstü uygulamasının içinde. Oyun başına bir kez "Türkçeyi aç"; sonra oyun açılınca kendiliğinden başlar, kapanınca durur.
+- **Kullanım takibi (yalnız kanal sahibi, Sunucu sayfası):** kim, hangi oyun, kaç dakika, son kullanım, hafızadan / modelden gelen replik sayısı. Uygulama dakikada bir sinyal gönderir; süre yalnızca oyun önde ve çeviri açıkken sayılır. Ekran görüntüsü gönderilmez. Gizlilik sayfasına eklenecek.
+- **İstek ve onay:** seviyesi yetmeyen üye "Çeviriden faydalanmak istiyorum" der, kanal sahibine bildirim gider; Sunucu sayfasındaki "Oyun çevirisi" kartından onaylanır ya da reddedilir (ret sonrası 7 gün bekleme). Onay oyunu üyeye açar.
+- **Yapıldı (yerel, canlıda değil):** tablolar `game_translations*`, api `modules/translations`, site `api/translate/*` + `api/admin/translate`, yükleme `apps/desktop/scripts/upload-translation.js`. **Kaldı:** masaüstünde paketi indirme + oyunla otomatik başlama + kurulum dosyası, 50 jetonla açma, kalite turu, gizlilik sayfası, telif görüşü.
+- **İlk hedef oyun:** Rayman Legends Retold. Türkçe desteği yok; motoru ve dosya biçimi oyun kurulunca bakılacak.
+- **OCR dili:** Windows'ta İngilizce OCR kurulu olmayabilir. Türkçe OCR ile de ölçülüyor.
 
 ## Windows'ta buradan başla
 
@@ -215,7 +229,9 @@ Model seçimi ve maliyet, prototipte gerçek oyun replikleriyle ölçülerek yap
 
 ## Karar bekleyenler
 
-- ~~Kaç numaralı rozet seviyesi kullanabilecek?~~ En az **7** (Gökhan, 20 Aralık 2026). Kodda `SUBTITLE_MIN_LEVEL` (`apps/web/app/utils/badges/badges.ts`).
+- ~~Kaç numaralı rozet seviyesi kullanabilecek?~~ En az **10** ya da 50 jeton (Gökhan, 29 Aralık 2026).
+- 50 jeton oyun başına harcanıyor mu, yoksa sahip olmak yetiyor mu?
+- Kodda `SUBTITLE_MIN_LEVEL` (`apps/web/app/utils/badges/badges.ts`).
 - İlk test oyunları hangileri? (Farklı font tiplerinden 3 oyun önerilir.)
 - Ücretsiz mi, ileride ücretli/premium mu?
 - Telif için hukuki görüş.

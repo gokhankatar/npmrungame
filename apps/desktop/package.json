@@ -1,6 +1,6 @@
 {
   "name": "npmrungame-desktop",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "private": true,
   "description": "npmrungame masaüstü uygulaması: site, bildirimler, Epic ve Nintendo eşitleme.",
   "main": "src/main.js",
@@ -10,8 +10,9 @@
     "start": "electron .",
     "test": "node --test \"test/*.test.js\"",
     "fetch-legendary": "node scripts/fetch-legendary.mjs",
-    "dist": "npm run fetch-legendary && electron-builder --win --publish never",
-    "release": "npm run fetch-legendary && electron-builder --win --publish always"
+    "build-core": "dotnet publish translator-core -c Release -p:Ship=true -o bin/translator --nologo -v q",
+    "dist": "npm run fetch-legendary && npm run build-core && electron-builder --win --publish never",
+    "release": "npm run fetch-legendary && npm run build-core && electron-builder --win --publish always"
   },
   "dependencies": {
     "electron-updater": "^6.8.11"
@@ -34,6 +35,10 @@
       {
         "from": "bin/legendary.exe",
         "to": "legendary.exe"
+      },
+      {
+        "from": "bin/translator/translator-core.exe",
+        "to": "translator-core.exe"
       }
     ],
     "protocols": [

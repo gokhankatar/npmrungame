@@ -15,6 +15,6 @@ export default defineEventHandler((event) =>
     if (!/^[\w-]{1,128}$/.test(uid) || !ok(body.bonus) || !ok(body.was)) {
       throw createError({ statusCode: 400, statusMessage: "bad_request" });
     }
-    return setFitBonus(uid, body.bonus, body.was);
+    return setFitBonus(uid, body.bonus, body.was, me);
   })
 );

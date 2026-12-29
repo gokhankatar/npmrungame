@@ -94,6 +94,9 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   else if (n.type === "gift_request") void navigateTo("/dashboard/kampanya-yonetimi");
   else if (n.type === "gift_result" || n.type === "gift_invite" || n.type === "gift_approved" || n.type === "gift_rejected" || n.type === "gift_warn") void navigateTo("/dashboard/oyun-hediyesi");
   else if (n.type === "guide_review" || n.type === "guide_video") void navigateTo("/dashboard/oyun-rehberleri");
+  else if (n.type === "translate_request") void navigateTo("/dashboard/sunucu#ceviri");
+  else if (n.type === "translate_ok" || n.type === "translate_no") void navigateTo("/turkce-altyazi");
+  else if (n.type === "tokens") void navigateTo("/dashboard/ne-oynasam");
   else if (n.type === "price_drop") void navigateTo("/dashboard/radar");
   else if (n.type === "guide_ready") void navigateTo(`/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
   else if (n.type === "pixel_duel" || n.type === "pixel_result") void navigateTo(`/dashboard/piksel-avi?duel=${encodeURIComponent(n.duelId || "")}`);
@@ -259,6 +262,14 @@ function notifText(n: (typeof notifications.value)[number]) {
         .replace("{shop}", n.shop || "Steam")
         .replace("{price}", n.price ? priceText(n.price, n.currency ?? null, locale.value === "en") : "")
         .replace("{cut}", String(n.cut || ""));
+    case "translate_request":
+      return tx("panel.notify.translateRequest").replace("{game}", n.game || "");
+    case "translate_ok":
+      return tx("panel.notify.translateOk").replace("{game}", n.game || "");
+    case "translate_no":
+      return tx("panel.notify.translateNo").replace("{game}", n.game || "");
+    case "tokens":
+      return tx("panel.notify.tokens").replace("{n}", String(n.count || 1));
     case "pixel_duel":
       return tx("panel.notify.pixelDuel");
     case "pixel_result":
@@ -459,6 +470,9 @@ onMounted(() => {
           <span v-else-if="n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video'" class="ncenter__av ncenter__av--guide">
             <v-icon icon="mdi-book-open-variant" size="20" />
           </span>
+          <span v-else-if="n.type === 'tokens'" class="ncenter__av ncenter__av--tok">
+            <v-icon icon="mdi-gift-outline" size="22" />
+          </span>
           <span v-else-if="n.type === 'price_drop'" class="ncenter__av ncenter__av--price">
             <v-icon icon="mdi-tag-heart-outline" size="20" />
           </span>
@@ -598,6 +612,12 @@ onMounted(() => {
   place-items: center;
   background: linear-gradient(135deg, #16a34a, #0ea5e9) !important;
   color: #fff !important;
+}
+.ncenter__av--tok {
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #f59e0b, #ea580c);
+  color: #fff;
 }
 .ncenter__av--quiz {
   display: grid;

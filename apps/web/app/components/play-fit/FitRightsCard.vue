@@ -9,6 +9,10 @@ const row = ref<FitAdminRow | null>(null);
 const busy = ref(false);
 const msg = ref("");
 const failed = ref(false);
+const MAX = 1000; // sunucudaki FIT_MAX_BONUS
+const amount = ref<number | string>(5);
+const n = computed(() => Math.floor(Number(amount.value)) || 0);
+const canGive = computed(() => !!row.value && n.value > 0 && row.value.bonus + n.value <= MAX);
 
 async function refresh() {
   failed.value = false;
@@ -42,7 +46,7 @@ async function give(n: number) {
   msg.value = "";
   try {
     row.value = await setBonus(props.uid, bonus, was);
-    msg.value = bonus > was ? `${bonus - was} jeton verildi.` : tt(`{0} ek jeton geri alındı.`, [was - bonus]);
+    msg.value = bonus > was ? tt("{0} jeton gönderildi, bildirimi gitti.", [bonus - was]) : tt(`{0} ek jeton geri alındı.`, [was - bonus]);
   } catch (e: any) {
     const changed = e?.data?.statusMessage === "bonus_changed";
     await refresh();
@@ -68,8 +72,10 @@ async function give(n: number) {
       <div v-if="row.unlimited" class="frc__left"><strong>∞</strong><span>{{ tt("Sınırsız") }}</span></div>
       <div v-else class="frc__left"><strong>{{ row.left }}</strong><span>/ {{ row.allowance }} {{ tt("kaldı") }}</span></div>
       <div class="frc__btns">
-        <button type="button" :disabled="busy || !row.bonus" :title="tt('Verdiğin ek jetonlardan 1 tane geri al')" :aria-label="tt('Bir ek jetonu geri al')" @click="give(-1)">−1</button>
-        <button v-for="n in [1, 3, 5]" :key="n" type="button" class="add" :disabled="busy" :aria-label="`${n} jeton ver`" @click="give(n)">+{{ n }}</button>
+        <button v-for="q in [5, 10, 50]" :key="q" type="button" :aria-pressed="n === q" @click="amount = q">{{ q }}</button>
+        <input v-model="amount" type="number" inputmode="numeric" min="1" :max="MAX" :aria-label="tt('Jeton sayısı')" @keydown.enter="canGive && give(n)" />
+        <button type="button" class="add" :disabled="busy || !canGive" @click="give(n)">{{ tt("Gönder") }}</button>
+        <button type="button" :disabled="busy || !row.bonus || n < 1" :title="tt('Verdiğin ek jetonlardan bu kadarını geri al')" @click="give(-n)">{{ tt("Geri al") }}</button>
       </div>
     </template>
   </section>
@@ -85,8 +91,10 @@ async function give(n: number) {
 .frc__left { display: flex; align-items: baseline; gap: 0.35rem; }
 .frc__left strong { font-size: 1.9rem; font-weight: 900; line-height: 1; font-variant-numeric: tabular-nums; }
 .frc__left span { color: var(--panel-muted, #94a3b8); font-size: 0.86rem; }
-.frc__btns { display: flex; gap: 0.4rem; }
-.frc__btns button { min-width: 2.9rem; min-height: 2.6rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.35)); border-radius: 99px; font-weight: 800; }
+.frc__btns { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+.frc__btns input { width: 5.2rem; min-height: 2.6rem; padding: 0 0.7rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.35)); border-radius: 99px; background: transparent; color: inherit; font-weight: 700; text-align: center; }
+.frc__btns [aria-pressed="true"] { border-color: color-mix(in oklab, #10b981 var(--gk), var(--gt)); }
+.frc__btns button { padding: 0 0.85rem; min-width: 2.9rem; min-height: 2.6rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.35)); border-radius: 99px; font-weight: 800; }
 .frc__btns .add { border-color: transparent; background: color-mix(in srgb, #34d399 var(--gk), var(--gb)); color: color-mix(in srgb, #04150e var(--gk), #fff); }
 .frc__btns button:hover:not(:disabled) { filter: brightness(1.12); }
 .frc__btns button:disabled { opacity: 0.4; }

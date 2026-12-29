@@ -45,7 +45,11 @@ export type FriendNotifType =
   | "guide_review"
   | "guide_ready"
   | "guide_video"
-  | "price_drop";
+  | "price_drop"
+  | "tokens"
+  | "translate_request"
+  | "translate_ok"
+  | "translate_no";
 
 export type FriendNotification = {
   id: string;
@@ -68,7 +72,7 @@ export type FriendNotification = {
   /** suggestion_reply: cevap metni + önerinin başı */
   message?: string;
   snippet?: string;
-  /** finished_sync: listede olmayan bitirilmiş oyun sayısı + ilk birkaç ad · year_recap: yıl özetindeki oyun sayısı */
+  /** finished_sync: listede olmayan bitirilmiş oyun sayısı + ilk birkaç ad · year_recap: yıl özetindeki oyun sayısı · tokens: gelen jeton */
   count?: number;
   games?: string[];
   /** pixel_duel / pixel_result: düello (sonuçta sıra `count`ta) */
@@ -340,7 +344,11 @@ export function useFriendInbox() {
             type !== "guide_review" &&
             type !== "guide_ready" &&
             type !== "guide_video" &&
-            type !== "price_drop"
+            type !== "price_drop" &&
+            type !== "tokens" &&
+            type !== "translate_request" &&
+            type !== "translate_ok" &&
+            type !== "translate_no"
           ) {
             continue;
           }
