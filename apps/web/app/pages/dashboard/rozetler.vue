@@ -17,6 +17,9 @@ import {
   rarityPct,
   type BadgeMap,
 } from "~/utils/badges/badges";
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
+import { LINK_NAMES, LINK_PLATFORMS, LINK_TOKENS, LINK_TOKENS_TOTAL, type LinkPlatform } from "~/utils/play-fit/linkTokens";
+import type { FitMe } from "~/utils/play-fit/playFit";
 import store from "~/store/store";
 
 definePageMeta({
@@ -32,6 +35,7 @@ useSeoMeta({
   robots: "noindex, nofollow",
 });
 
+const NuxtLink = resolveComponent("NuxtLink");
 const { $db, $auth } = useNuxtApp() as any;
 const { waitForAuth } = useAuthReady();
 const _store = store();
@@ -79,6 +83,44 @@ const sections = computed(() =>
   })).filter((s) => s.list.length)
 );
 
+/* hesap bağlama jetonları */
+const LINK_ICON: Record<LinkPlatform, string> = { youtube: "mdi-youtube", psn: "mdi-sony-playstation", nintendo: "mdi-nintendo-switch", epic: EPIC_GAMES_ICON, steam: "mdi-steam", xbox: "mdi-microsoft-xbox" };
+const fit = ref<FitMe | null>(null);
+type LinkRowState = "got" | "wait" | "no" | "claim" | "open";
+const linkRows = computed(() =>
+  LINK_PLATFORMS.map((id) => {
+    const a = fit.value?.accounts;
+    const connected = !!a?.connected.includes(id);
+    const state: LinkRowState = fit.value?.links[id] ? "got" : !connected ? "open" : (a?.claims[id] ?? "claim");
+    return { id, name: LINK_NAMES[id], icon: LINK_ICON[id], n: LINK_TOKENS[id], got: state === "got", connected, state };
+  })
+);
+const claiming = ref<LinkPlatform | null>(null);
+const claimMsg = ref("");
+async function claim(id: LinkPlatform) {
+  if (claiming.value) return;
+  claiming.value = id;
+  claimMsg.value = "";
+  try {
+    const token = await $auth?.currentUser?.getIdToken?.();
+    const { state } = await $fetch<{ state: string }>("/api/play-fit/link-claim", { method: "POST", body: { platform: id }, headers: { Authorization: `Bearer ${token || ""}` }, retry: 0 });
+    claimMsg.value =
+      state === "given"
+        ? en.value ? `${LINK_TOKENS[id]} tokens added to your account.` : `${LINK_TOKENS[id]} jeton hesabına eklendi.`
+        : en.value ? "Request sent. You'll get a notification when it's approved." : "Talebin gönderildi. Onaylanınca bildirim gelecek.";
+    await loadFit();
+  } catch {
+    claimMsg.value = en.value ? "Couldn't send the request, try again." : "Talep gönderilemedi, tekrar dene.";
+  } finally {
+    claiming.value = null;
+  }
+}
+const linkSum = computed(() => linkRows.value.reduce((s, r) => s + (r.got ? r.n : 0), 0));
+async function loadFit() {
+  const token = await $auth?.currentUser?.getIdToken?.().catch(() => null);
+  if (token) fit.value = await $fetch<FitMe>("/api/play-fit/me", { headers: { Authorization: `Bearer ${token}` } }).catch(() => null);
+}
+
 /* seviye halkası */
 const R = 54;
 const CIRC = 2 * Math.PI * R;
@@ -112,6 +154,7 @@ onMounted(async () => {
     loading.value = false;
     return;
   }
+  void loadFit();
   try {
     await readDoc(uid);
   } catch {
@@ -202,6 +245,42 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
           · {{ pctText(rarest.pct < 1 ? rarest.pct.toFixed(1) : Math.round(rarest.pct)) }}
         </p>
       </div>
+    </section>
+
+    <!-- hesap bağla, jeton kazan -->
+    <section id="jeton" class="rz__tok" aria-labelledby="rz-tok">
+      <header>
+        <span class="rz__coin rz__coin--lg" aria-hidden="true"><v-icon icon="mdi-star" size="22" /></span>
+        <div>
+          <h2 id="rz-tok">{{ en ? "Link accounts, earn tokens" : "Hesap bağla, jeton kazan" }}</h2>
+          <p>
+            {{
+              en
+                ? "Each platform pays once, the moment you link it. Use tokens in What to play and What to watch. With 50 tokens in your account, Turkish translations unlock too."
+                : "Her platform, bağladığın anda bir kez jeton verir. Jetonları Ne oynasam ve Ne izlesem'de kullanırsın. Hesabında 50 jeton varsa Türkçe çeviriler de açılır."
+            }}
+          </p>
+        </div>
+        <p v-if="fit" class="rz__tok-sum">
+          <strong>{{ linkSum }}<small>/ {{ LINK_TOKENS_TOTAL }}</small></strong>
+          <span>{{ en ? "earned by linking" : "bağlayarak kazandığın" }}</span>
+        </p>
+      </header>
+      <ul>
+        <li v-for="r in linkRows" :key="r.id">
+          <component :is="r.state === 'open' ? NuxtLink : 'div'" v-bind="r.state === 'open' ? { to: '/dashboard/account?tab=platforms' } : {}" class="rz__link" :class="{ 'rz__link--got': r.got }" :data-p="r.id">
+            <span class="rz__link-ico" aria-hidden="true"><v-icon :icon="r.icon" size="24" /></span>
+            <b>{{ r.name }}</b>
+            <span class="rz__link-n"><span class="rz__coin" aria-hidden="true"><v-icon icon="mdi-star" size="12" /></span>{{ r.n }}<span class="rz__sr"> {{ en ? "tokens" : "jeton" }}</span></span>
+            <small v-if="r.got"><v-icon icon="mdi-check-circle" size="15" /> {{ r.connected ? (en ? "Linked, tokens earned" : "Bağlı, jeton alındı") : en ? "Tokens earned" : "Jeton alındı" }}</small>
+            <button v-else-if="r.state === 'claim'" type="button" class="rz__claim" :disabled="!!claiming" @click="claim(r.id)">{{ claiming === r.id ? (en ? "Sending…" : "Gönderiliyor…") : en ? "Claim tokens" : "Jetonu talep et" }}</button>
+            <small v-else-if="r.state === 'wait'"><v-icon icon="mdi-clock-outline" size="15" /> {{ en ? "Linked, awaiting approval" : "Bağlı, onay bekliyor" }}</small>
+            <small v-else-if="r.state === 'no'"><v-icon icon="mdi-link-variant" size="15" /> {{ en ? "Linked, not approved" : "Bağlı, onaylanmadı" }}</small>
+            <small v-else>{{ en ? "Link" : "Bağla" }} <v-icon icon="mdi-arrow-right" size="15" /></small>
+          </component>
+        </li>
+      </ul>
+      <p v-if="claimMsg" class="rz__claim-msg" role="status">{{ claimMsg }}</p>
     </section>
 
     <div class="rz__bar">
@@ -492,6 +571,212 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   font-weight: 850;
 }
 
+.rz__tok {
+  margin-top: 1rem;
+  padding: clamp(1rem, 2.5vw, 1.4rem);
+  border-radius: 1.5rem;
+  border: 1px solid rgb(245 158 11 / 0.28);
+  background: radial-gradient(60% 130% at 0% 0%, rgb(245 158 11 / 0.13), transparent 65%), color-mix(in srgb, #0c121e var(--dk), #fff);
+  scroll-margin-top: 5rem;
+}
+
+.rz__tok header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.rz__tok header > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.rz__tok h2 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 900;
+  color: color-mix(in oklab, #f1f5f9 var(--tn), #0f172a);
+}
+
+.rz__tok header div p {
+  max-width: 44rem;
+  margin: 0.25rem 0 0;
+  font-size: 0.86rem;
+  line-height: 1.5;
+  color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220);
+}
+
+.rz__tok-sum {
+  flex: none;
+  margin: 0;
+  text-align: right;
+}
+
+.rz__tok-sum strong {
+  display: block;
+  font-size: 1.8rem;
+  font-weight: 950;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+  color: color-mix(in oklab, #fcd34d var(--ck), #92400e);
+}
+
+.rz__tok-sum small {
+  margin-left: 0.3rem;
+  font-size: 0.9rem;
+}
+
+.rz__tok-sum span {
+  font-size: 0.78rem;
+  color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220);
+}
+
+.rz__coin {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 1.25rem;
+  height: 1.25rem;
+  border-radius: 50%;
+  background: radial-gradient(circle at 32% 26%, #fff7d6, #fcd34d 42%, #d97706);
+  box-shadow: inset 0 0 0 2px rgb(146 64 14 / 0.4);
+  color: #92400e;
+}
+
+.rz__coin--lg {
+  width: 2.75rem;
+  height: 2.75rem;
+  box-shadow: inset 0 0 0 3px rgb(146 64 14 / 0.45), 0 4px 12px rgb(0 0 0 / 0.3);
+}
+
+.rz__tok ul {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 0.7rem;
+  margin: 1.1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.rz__link {
+  --pc: #94a3b8;
+  display: grid;
+  justify-items: center;
+  gap: 0.3rem;
+  height: 100%;
+  padding: 0.95rem 0.5rem 0.8rem;
+  border-radius: 1.1rem;
+  border: 1px solid rgb(var(--ink) / 0.1);
+  background: rgb(var(--ink) / 0.03);
+  color: color-mix(in oklab, #e2e8f0 var(--tn), #0f172a);
+  text-align: center;
+  text-decoration: none;
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.rz__link[data-p="youtube"] { --pc: #ff0033; }
+.rz__link[data-p="psn"] { --pc: #0070d1; }
+.rz__link[data-p="nintendo"] { --pc: #e60012; }
+.rz__link[data-p="epic"] { --pc: #3f3f46; }
+.rz__link[data-p="steam"] { --pc: #1b6fa8; }
+.rz__link[data-p="xbox"] { --pc: #107c10; }
+
+a.rz__link:hover {
+  border-color: rgb(245 158 11 / 0.55);
+  background: rgb(245 158 11 / 0.08);
+}
+
+a.rz__link:focus-visible {
+  outline: 2px solid #f59e0b;
+  outline-offset: 2px;
+}
+
+.rz__link--got {
+  border-color: rgb(245 158 11 / 0.45);
+  background: rgb(245 158 11 / 0.1);
+}
+
+.rz__claim {
+  position: relative;
+  overflow: hidden;
+  min-height: 2.75rem;
+  margin-top: 0.2rem;
+  padding: 0 0.7rem;
+  border-radius: 99px;
+  background: linear-gradient(180deg, #fde68a, #f59e0b);
+  color: #451a03;
+  font-size: 0.8rem;
+  white-space: nowrap;
+  font-weight: 850;
+  animation: rz-claim 2.4s ease-in-out infinite;
+}
+.rz__claim::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 35%, rgb(255 255 255 / 0.75) 50%, transparent 65%);
+  transform: translateX(-110%);
+  animation: rz-shine 2.4s ease-in-out infinite;
+}
+.rz__claim:hover { filter: brightness(1.08); }
+.rz__claim:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.rz__claim:disabled { opacity: 0.7; animation: none; }
+@keyframes rz-claim {
+  50% { box-shadow: 0 0 0 5px rgb(245 158 11 / 0.2); }
+}
+@keyframes rz-shine {
+  60%, 100% { transform: translateX(110%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .rz__claim, .rz__claim::after { animation: none; }
+}
+.rz__claim-msg { margin: 0.8rem 0 0; font-size: 0.9rem; font-weight: 700; text-align: center; }
+
+.rz__link-ico {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 0.85rem;
+  background: var(--pc);
+  color: #fff;
+}
+
+.rz__link b {
+  font-size: 0.86rem;
+  font-weight: 800;
+}
+
+.rz__link-n {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 1.25rem;
+  font-weight: 950;
+  font-variant-numeric: tabular-nums;
+}
+
+.rz__link small {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: color-mix(in oklab, #a7b2c2 var(--tk), #0b1220);
+}
+
+.rz__link--got small {
+  color: color-mix(in oklab, #fcd34d var(--ck), #92400e);
+}
+
+.rz__sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
 .rz__bar {
   display: flex;
   flex-wrap: wrap;
@@ -577,7 +862,23 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   to { background-position: -200% 0; }
 }
 
+@media (max-width: 960px) {
+  .rz__tok ul {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 600px) {
+  .rz__tok header {
+    flex-wrap: wrap;
+  }
+  .rz__tok-sum {
+    width: 100%;
+    text-align: left;
+  }
+  .rz__tok ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
   .rz__hero {
     flex-direction: column;
     text-align: center;

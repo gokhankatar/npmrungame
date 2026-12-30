@@ -112,7 +112,7 @@ onMounted(async () => {
         refreshToken: string | null;
         expiresAt: number;
       };
-    }>("/api/youtube/oauth/ticket", { query: { ticket } });
+    }>("/api/youtube/oauth/ticket", { query: { ticket }, headers: { Authorization: `Bearer ${await authUser.getIdToken()}` } });
 
     const data = res.data;
     if (!data?.channelId) {

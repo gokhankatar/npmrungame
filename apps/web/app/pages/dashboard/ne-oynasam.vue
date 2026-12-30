@@ -337,6 +337,9 @@ async function openSaved(id: number) {
   }
 }
 
+/** Çubuk ve "/ toplam" yalnızca az jetonda okunur; hesap bağlayan üyede yüzlerce olabilir */
+const fewTokens = computed(() => (me.value?.allowance ?? 0) <= 10);
+
 onMounted(async () => {
   await loadMe();
   const id = Number(route.query.oyun);
@@ -355,11 +358,11 @@ onMounted(async () => {
             <span>{{ L("Sınırsız jeton · site sahibi", "Unlimited tokens · site owner") }}</span>
           </template>
           <template v-else>
-            <strong>{{ me.left }}<small>/ {{ me.allowance }}</small></strong>
-            <span>{{ L(`jetonun kaldı · ${FIT_RENEW_DAYS} günde ${me.allowance} jeton`, `${me.left === 1 ? "token" : "tokens"} left · ${me.allowance} every ${FIT_RENEW_DAYS} days`) }}</span>
+            <strong>{{ me.left }}<small v-if="fewTokens">/ {{ me.allowance }}</small></strong>
+            <span>{{ L(`jetonun kaldı · ${FIT_RENEW_DAYS} günde ${me.base} jeton yenilenir`, `${me.left === 1 ? "token" : "tokens"} left · ${me.base} renew every ${FIT_RENEW_DAYS} days`) }}</span>
           </template>
         </div>
-        <i v-if="!me.unlimited" aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" :style="{ '--i': n }" /></i>
+        <i v-if="!me.unlimited && fewTokens" aria-hidden="true"><u v-for="n in me.allowance" :key="n" :class="{ on: n <= me.left }" :style="{ '--i': n }" /></i>
         <small v-if="renewDay" class="no__renew"><v-icon icon="mdi-timer-sand" size="14" />{{ L(`Sıradaki jetonun ${renewDay} günü gelir`, `Next one returns on ${renewDay}`) }}</small>
       </div>
     </header>

@@ -19,6 +19,9 @@ type Stats = {
   endless: { active: number } | null;
   catalog: { total: number } | null;
   deletions: { pending: number } | null;
+  translate: { pending: number; votes: number } | null;
+  ytQueue: { pending: number } | null;
+  claims: { pending: number } | null;
   gift: { players: number; pending: number; removed: number } | null;
 };
 type Card = {
@@ -128,6 +131,30 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
     tone: "#fbbf24",
     stat: null,
   },
+  "/dashboard/oyun-cevirisi": {
+    desc: tx("panel.services.translateDesc"),
+    tone: "#fb923c",
+    stat: () => {
+      const v = stats.value?.translate;
+      return v ? { text: fill("panel.services.translateStat", { n: v.pending, v: v.votes }), hot: v.pending > 0 } : null;
+    },
+  },
+  "/dashboard/youtube-kuyrugu": {
+    desc: tx("panel.services.ytQueueDesc"),
+    tone: "#ef4444",
+    stat: () => {
+      const y = stats.value?.ytQueue;
+      return y ? { text: fill("panel.services.ytQueueStat", { n: y.pending }), hot: y.pending > 0 } : null;
+    },
+  },
+  "/dashboard/jeton-talepleri": {
+    desc: tx("panel.services.claimsDesc"),
+    tone: "#facc15",
+    stat: () => {
+      const c = stats.value?.claims;
+      return c ? { text: fill("panel.services.claimsStat", { n: c.pending }), hot: c.pending > 0 } : null;
+    },
+  },
   "/dashboard/mail-deneme": {
     desc: tx("panel.services.mailDemoDesc"),
     tone: "#38bdf8",
@@ -165,8 +192,8 @@ const cards = computed<Card[]>(() => {
 
 /** Kartların grubu (menü sırası grubun içinde korunur) */
 const GROUPS: { key: string; icon: string; to: string[] }[] = [
-  { key: "panel.services.groupMembers", icon: "mdi-account-group-outline", to: ["/dashboard/suggestions", "/dashboard/support", "/dashboard/roller", "/dashboard/hesap-silme", "/dashboard/masaustu-kullanicilari"] },
-  { key: "panel.services.groupContent", icon: "mdi-layers-outline", to: ["/dashboard/quiz-sorulari", "/dashboard/oyun-rehberleri", "/dashboard/katalog", "/dashboard/sonu-olmayan-oyunlar", "/dashboard/roadmap", "/dashboard/announcements"] },
+  { key: "panel.services.groupMembers", icon: "mdi-account-group-outline", to: ["/dashboard/suggestions", "/dashboard/support", "/dashboard/roller", "/dashboard/jeton-talepleri", "/dashboard/hesap-silme", "/dashboard/masaustu-kullanicilari"] },
+  { key: "panel.services.groupContent", icon: "mdi-layers-outline", to: ["/dashboard/quiz-sorulari", "/dashboard/oyun-cevirisi", "/dashboard/youtube-kuyrugu", "/dashboard/oyun-rehberleri", "/dashboard/katalog", "/dashboard/sonu-olmayan-oyunlar", "/dashboard/roadmap", "/dashboard/announcements"] },
   { key: "panel.services.groupInsight", icon: "mdi-chart-box-outline", to: ["/dashboard/traffic", "/dashboard/analiz-kayitlari", "/dashboard/sunucu", "/dashboard/yapay-zeka"] },
   { key: "panel.services.groupGrowth", icon: "mdi-bullhorn-outline", to: ["/dashboard/kampanya-yonetimi", "/dashboard/mail-deneme"] },
 ];

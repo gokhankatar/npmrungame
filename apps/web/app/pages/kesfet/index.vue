@@ -1051,7 +1051,10 @@ async function onModAction(
           aria-labelledby="disc-pins"
         >
           <div class="disc__section-head">
-            <h2 id="disc-pins" class="disc__h2">{{ tt("Topluluk") }}</h2>
+            <h2 id="disc-pins" class="disc__h2">
+              <v-icon icon="mdi-star-outline" size="22" />
+              {{ tt("Öne çıkanlar") }}
+            </h2>
             <p class="disc__section-lead">
               {{ tt("Haftanın skoru ve öne çıkan oyuncu") }}
             </p>
@@ -1095,10 +1098,10 @@ async function onModAction(
           aria-labelledby="disc-players"
         >
           <div class="disc__section-head">
-            <h2 id="disc-players" class="disc__h2">{{ tt("Oyuncular") }}</h2>
-            <p class="disc__section-lead">
-              {{ tt("Kart puanına göre yüksekten düşüğe") }}
-            </p>
+            <h2 id="disc-players" class="disc__h2">
+              <v-icon icon="mdi-account-group" size="22" />
+              {{ tt("Topluluk") }}
+            </h2>
           </div>
           <div v-if="players.length" class="disc__grid">
             <article
@@ -1205,6 +1208,7 @@ async function onModAction(
                 <div
                   v-if="
                     p.playerCardScore != null ||
+                    p.rankPlatinum ||
                     p.psnTrophyLevel ||
                     p.completedGames.length
                   "
@@ -1218,8 +1222,11 @@ async function onModAction(
                       icon="mdi-card-account-details-outline"
                       size="13"
                     />
-                    {{ tt("Kart puanı") }} {{ p.playerCardScore }} ·
                     {{ cardTitle(p.playerCardScore) }}
+                  </span>
+                  <span v-if="p.rankPlatinum" class="disc__stat-plat" :title="tt('PlayStation platinleri ve %100 bitirilen oyunlar')">
+                    <v-icon icon="mdi-trophy" size="13" />
+                    {{ tt("{0} platin", [p.rankPlatinum]) }}
                   </span>
                   <span v-if="p.psnTrophyLevel">
                     <v-icon icon="mdi-trophy-outline" size="13" />
@@ -2581,6 +2588,33 @@ async function onModAction(
   border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35)) !important;
   background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1)) !important;
   color: color-mix(in oklab, #69f0ae var(--gk), var(--gt)) !important;
+}
+
+/* Platin: metal üstünden parlaklık geçer */
+.disc__card-stats .disc__stat-plat {
+  position: relative;
+  overflow: hidden;
+  border-color: rgb(186 230 253 / 0.6);
+  background: linear-gradient(120deg, #e0f2fe, #a5c9ee 55%, #dbeafe);
+  color: #0c2d57;
+  font-weight: 850;
+}
+
+.disc__stat-plat::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.95) 50%, transparent 70%);
+  transform: translateX(-110%);
+  animation: disc-plat-shine 3s ease-in-out infinite;
+}
+
+@keyframes disc-plat-shine {
+  55%, 100% { transform: translateX(110%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .disc__stat-plat::after { animation: none; }
 }
 
 .disc__section--board {

@@ -1,8 +1,8 @@
 import { assertCronRequest } from "../../utils/infra/cronAuth";
 import { runCampaign } from "../../utils/modules/mail/campaign";
 
-/** Dakikada bir: başlatılmış duyuru varsa sıradaki üyelere gönderir (admin panelindeki "Duyuru postası") */
+/** Yarım saatte bir: açıksa platform bağlamamış üyelere hatırlatma (yönetim > Mail deneme). Masaüstü duyurusu buradan gitmez */
 export default defineEventHandler((event) => {
   assertCronRequest(event);
-  return runCampaign();
+  return runCampaign("link");
 });

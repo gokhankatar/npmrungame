@@ -8,6 +8,7 @@
 import { requireUser, siteOrigin } from "../../utils/modules/auth/session";
 import { rateLimit } from "../../utils/modules/connector/companionHttp";
 import { cacheSetNx } from "../../utils/infra/cache";
+import { grantLinkTokensSafe } from "../../utils/modules/play-fit/linkTokens";
 import { docCommit } from "../../utils/infra/docStore";
 
 const OP = "https://steamcommunity.com/openid/login";
@@ -72,5 +73,6 @@ export default defineEventHandler(async (event) => {
   await docCommit([
     { type: "set", path: `registered_users/${uid}`, data: { steamId, updatedAt: new Date() }, mask: ["steamId", "updatedAt"], mustExist: true },
   ]);
+  await grantLinkTokensSafe(uid, { platform: "steam", accountId: steamId });
   return { steamId };
 });

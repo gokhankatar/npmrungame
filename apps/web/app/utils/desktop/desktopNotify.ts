@@ -38,13 +38,17 @@ export function toastFor(n: Record<string, any>, tx: (key: string) => string): (
       return { group: "quiz", title: tx("panel.notify.quizInviteTitle"), body: tx("panel.notify.quizInviteText"), path: "/dashboard/quiz" };
     case "badge":
       return { group: "badge", title, body: tx("panel.notify.badgeEarned"), path: "/dashboard/rozetler" };
+    case "link_claim":
+      return { group: "suggestion", title, body: tx("panel.notify.linkClaim").replace("{game}", n.gameName || ""), path: "/dashboard/jeton-talepleri" };
     case "translate_request":
-      return { group: "suggestion", title, body: tx("panel.notify.translateRequest").replace("{game}", n.gameName || ""), path: "/dashboard/sunucu#ceviri" };
+      return { group: "suggestion", title, body: tx("panel.notify.translateRequest").replace("{game}", n.gameName || ""), path: "/dashboard/oyun-cevirisi" };
     case "translate_ok":
     case "translate_no":
       return { group: "library", title: "npmrungame", body: tx(n.type === "translate_ok" ? "panel.notify.translateOk" : "panel.notify.translateNo").replace("{game}", n.gameName || ""), path: "/turkce-altyazi" };
     case "tokens":
-      return { group: "badge", title, body: tx("panel.notify.tokens").replace("{n}", String(n.count || 1)), path: "/dashboard/ne-oynasam" };
+      return n.games?.length
+        ? { group: "badge", title, body: tx("panel.notify.linkTokens").replace("{n}", String(n.count || 1)).replace("{p}", n.games.join(", ")), path: "/dashboard/rozetler#jeton" }
+        : { group: "badge", title, body: tx("panel.notify.tokens").replace("{n}", String(n.count || 1)), path: "/dashboard/ne-oynasam" };
     case "suggestion_reply":
       return { group: "suggestion", title, body: `${tx("panel.notify.suggestionReply")} ${n.message || ""}`, path: "/dashboard/notifications" };
     case "finished_sync":

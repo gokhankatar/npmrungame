@@ -58,7 +58,7 @@ Sırada: Türkçesi olmayan oyunlara Türkçe altyazı. ${SITE}/turkce-altyazi
 Kurarken Windows mavi bir ekran gösterirse "Ek bilgi"ye, sonra "Yine de çalıştır"a bas.
 Duyuru almak istemiyorsan: ${stop}`;
 
-async function image(name: string) {
+export async function mailImage(name: string) {
   const raw = await useStorage("assets:server").getItemRaw<Uint8Array>(`mail/${name}`);
   if (!raw) throw new Error(`posta görseli yok: ${name}`);
   return Buffer.from(raw);
@@ -66,7 +66,7 @@ async function image(name: string) {
 
 /** Aynı turdaki postalar için bir kez hazırlanır; stopPath kişiye özel "duyuru istemiyorum" adresi */
 export async function desktopMail() {
-  const [ekran, logo] = await Promise.all([image("masaustu.jpg"), image("logo.png")]);
+  const [ekran, logo] = await Promise.all([mailImage("masaustu.jpg"), mailImage("logo.png")]);
   const attachments = [
     { filename: "npmrungame.jpg", content: ekran, cid: "ekran", contentDisposition: "inline" as const },
     { filename: "logo.png", content: logo, cid: "logo", contentDisposition: "inline" as const },

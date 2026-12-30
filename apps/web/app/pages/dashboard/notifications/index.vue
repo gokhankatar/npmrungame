@@ -94,9 +94,10 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   else if (n.type === "gift_request") void navigateTo("/dashboard/kampanya-yonetimi");
   else if (n.type === "gift_result" || n.type === "gift_invite" || n.type === "gift_approved" || n.type === "gift_rejected" || n.type === "gift_warn") void navigateTo("/dashboard/oyun-hediyesi");
   else if (n.type === "guide_review" || n.type === "guide_video") void navigateTo("/dashboard/oyun-rehberleri");
-  else if (n.type === "translate_request") void navigateTo("/dashboard/sunucu#ceviri");
+  else if (n.type === "link_claim") void navigateTo("/dashboard/jeton-talepleri");
+  else if (n.type === "translate_request") void navigateTo("/dashboard/oyun-cevirisi");
   else if (n.type === "translate_ok" || n.type === "translate_no") void navigateTo("/turkce-altyazi");
-  else if (n.type === "tokens") void navigateTo("/dashboard/ne-oynasam");
+  else if (n.type === "tokens") void navigateTo(n.games?.length ? "/dashboard/rozetler#jeton" : "/dashboard/ne-oynasam");
   else if (n.type === "price_drop") void navigateTo("/dashboard/radar");
   else if (n.type === "guide_ready") void navigateTo(`/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
   else if (n.type === "pixel_duel" || n.type === "pixel_result") void navigateTo(`/dashboard/piksel-avi?duel=${encodeURIComponent(n.duelId || "")}`);
@@ -262,6 +263,8 @@ function notifText(n: (typeof notifications.value)[number]) {
         .replace("{shop}", n.shop || "Steam")
         .replace("{price}", n.price ? priceText(n.price, n.currency ?? null, locale.value === "en") : "")
         .replace("{cut}", String(n.cut || ""));
+    case "link_claim":
+      return tx("panel.notify.linkClaim").replace("{game}", n.game || "");
     case "translate_request":
       return tx("panel.notify.translateRequest").replace("{game}", n.game || "");
     case "translate_ok":
@@ -269,7 +272,7 @@ function notifText(n: (typeof notifications.value)[number]) {
     case "translate_no":
       return tx("panel.notify.translateNo").replace("{game}", n.game || "");
     case "tokens":
-      return tx("panel.notify.tokens").replace("{n}", String(n.count || 1));
+      return tx(n.games?.length ? "panel.notify.linkTokens" : "panel.notify.tokens").replace("{n}", String(n.count || 1)).replace("{p}", (n.games || []).join(", "));
     case "pixel_duel":
       return tx("panel.notify.pixelDuel");
     case "pixel_result":

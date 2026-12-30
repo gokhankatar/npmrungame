@@ -137,13 +137,19 @@ function onItemClick(n: (typeof notifications.value)[number]) {
   if (n.type === "translate_request" || n.type === "translate_ok" || n.type === "translate_no") {
     open.value = false;
     if (!n.read) void markRead(n.id);
-    void navigateTo(n.type === "translate_request" ? "/dashboard/sunucu#ceviri" : "/turkce-altyazi");
+    void navigateTo(n.type === "translate_request" ? "/dashboard/oyun-cevirisi" : "/turkce-altyazi");
+    return;
+  }
+  if (n.type === "link_claim") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo("/dashboard/jeton-talepleri");
     return;
   }
   if (n.type === "tokens") {
     open.value = false;
     if (!n.read) void markRead(n.id);
-    void navigateTo("/dashboard/ne-oynasam");
+    void navigateTo(n.games?.length ? "/dashboard/rozetler#jeton" : "/dashboard/ne-oynasam");
     return;
   }
   if (n.type === "price_drop") {
@@ -167,6 +173,9 @@ function onItemClick(n: (typeof notifications.value)[number]) {
   if (canRespond(n) || n.read) return;
   void markRead(n.id);
 }
+
+const tokensLine = (n: { count?: number; games?: string[] }) =>
+  tx(n.games?.length ? "panel.notify.linkTokens" : "panel.notify.tokens").replace("{n}", String(n.count || 1)).replace("{p}", (n.games || []).join(", "));
 
 const PLATFORM_ICON: Record<string, string> = {
   steam: "mdi-steam",
@@ -415,6 +424,10 @@ const whenFull = (ms: number) =>
               <p v-else-if="n.type === 'guide_ready'">{{ tx("panel.notify.guideReady").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'price_drop'">{{ priceLine(n) }}</p>
               <p v-else-if="n.type === 'guide_video'">{{ tx("panel.notify.guideVideo").replace("{game}", n.game || "") }}</p>
+              <p v-else-if="n.type === 'link_claim'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.linkClaim").replace("{game}", n.game || "") }}
+              </p>
               <p v-else-if="n.type === 'translate_request'">
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.translateRequest").replace("{game}", n.game || "") }}
@@ -424,7 +437,7 @@ const whenFull = (ms: number) =>
               </p>
               <p v-else-if="n.type === 'tokens'">
                 <strong>{{ n.fromName }}</strong>
-                {{ tx("panel.notify.tokens").replace("{n}", String(n.count || 1)) }}
+                {{ tokensLine(n) }}
               </p>
               <p v-else-if="n.type === 'pixel_duel'">
                 <strong>{{ n.fromName }}</strong>

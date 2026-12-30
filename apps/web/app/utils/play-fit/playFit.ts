@@ -9,6 +9,7 @@
  * 4. İkisi + genel puan + seri/stüdyo geçmişi + uzunluk uyumu → 1..10.
  */
 import type { GameKind, TtbTimes } from "../games/completion";
+import type { LinkClaimState, LinkGrants, LinkPlatform } from "./linkTokens";
 import type { Taste } from "./playFitTaste";
 
 /* ------------------------------------------------------------------ haklar */
@@ -54,6 +55,12 @@ export type FitListItem = { igdbId: number; name: string; cover: string | null; 
 export type FitMe = {
   badges: number;
   allowance: number;
+  /** 30 günde yenilenen kısım */
+  base: number;
+  /** Hesap bağlayarak kazandıkları (bir kerelik) */
+  links: LinkGrants;
+  /** Bağlı hesaplar ve jeton talepleri (yalnızca /api/play-fit/me doldurur) */
+  accounts?: { connected: LinkPlatform[]; claims: Partial<Record<LinkPlatform, LinkClaimState>> };
   used: number;
   left: number;
   /** Sıradaki hakkın geri geleceği an (ms); hepsi duruyorsa null */
@@ -69,8 +76,8 @@ export type FitMe = {
 
 export type FitPickItem = { id: number; name: string; cover: string | null; year: number | null };
 
-/** Yönetimde bir oyuncunun hak durumu. base: 30 günlük rozet hakkı, bonus: verilen ek hak, used: bugüne kadarki analiz */
-export type FitAdminRow = { badges: number; base: number; allowance: number; used: number; left: number; bonus: number; unlimited?: boolean };
+/** Yönetimde bir oyuncunun hak durumu. base: 30 günlük rozet hakkı, bonus: verilen ek hak, links: hesap bağlama jetonları, used: bugüne kadarki analiz */
+export type FitAdminRow = { badges: number; base: number; allowance: number; used: number; left: number; bonus: number; links: number; unlimited?: boolean };
 
 /* ------------------------------------------------------------------ girdiler */
 

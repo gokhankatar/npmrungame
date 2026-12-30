@@ -110,6 +110,7 @@ async function connect() {
     }>("/api/psn/link", {
       method: "POST",
       body: { npsso },
+      headers: { Authorization: `Bearer ${(await $auth?.currentUser?.getIdToken?.()) || ""}` },
     });
 
     const d = res?.data;

@@ -54,7 +54,7 @@ test("okuma: profil herkese açık; bildirim, arkadaşlık ve platform verisi sa
 });
 
 test("sunucunun kendi kayıtları tarayıcıya tamamen kapalı", () => {
-  for (const c of ["ops", "user_private", "rank_scan_state", "discover_scan_state", "rank_dirty", "companion_devices", "companion_pairs", "companion_sync_logs", "play_fit", "igdb_ttb", "quiz_games", "yok"]) {
+  for (const c of ["ops", "user_private", "rank_scan_state", "discover_scan_state", "rank_dirty", "companion_devices", "companion_pairs", "companion_sync_logs", "play_fit", "link_rewards", "link_claims", "igdb_ttb", "quiz_games", "yok"]) {
     for (const a of [ali, staff, owner]) assert.ok(!sees(a, `${c}/x`) && !sees(a, c, "list") && !ok(a, `${c}/x`, null, { a: 1 }), c);
   }
 });

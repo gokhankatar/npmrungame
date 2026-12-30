@@ -12,6 +12,8 @@ import { API_DAILY_LIMIT, apiUsageDays } from "../../infra/apiUsage";
 
 const STATE_KEY = "server:alarm:v1";
 const REMIND_MS = 6 * 3600_000;
+/** Yavaş dolan alan: her 6 saatte bir hatırlatmak gereksiz */
+const REMIND_SLOW_MS = 3 * 86_400_000;
 
 export type ServerAlarm = { id: string; level: "warn" | "crit"; text: string };
 type State = { active: Record<string, { since: number; mailed: number; text: string; level: ServerAlarm["level"] }>; checkedAt: number };
@@ -42,8 +44,10 @@ export async function collectAlarms(now = Date.now()): Promise<ServerAlarm[]> {
   if (!b) out.push({ id: "backup-missing", level: "warn", text: "Veritabanı yedeği bilgisi yok (yedek zamanlayıcısı kurulmamış ya da 3 gündür çalışmıyor)." });
   else {
     if (!b.ok) out.push({ id: "backup-fail", level: "crit", text: `Son veritabanı yedeği başarısız: ${b.error || "bilinmeyen hata"}.` });
-    if (now - Number(b.lastOkMs || 0) > 26 * 3600_000) out.push({ id: "backup-old", level: "crit", text: "26 saattir başarılı veritabanı yedeği yok." });
-    if (b.offsite === "fail") out.push({ id: "backup-offsite", level: "warn", text: "Yedeğin sunucu dışı kopyası gönderilemedi." });
+    if (now - Number(b.lastOkMs || 0) > 13 * 3600_000) out.push({ id: "backup-old", level: "crit", text: "13 saattir başarılı veritabanı yedeği yok (6 saatte bir alınmalı)." });
+    if (b.offsite === "fail") out.push({ id: "backup-offsite", level: "warn", text: "Yedeğin Google Drive kopyası gönderilemedi (alan dolmuş ya da izin düşmüş olabilir)." });
+    const offPct = Number(b.offTotal) > 0 ? (100 * Number(b.offUsed)) / Number(b.offTotal) : 0;
+    if (offPct >= 80) out.push({ id: "backup-space", level: offPct >= 95 ? "crit" : "warn", text: `Yedeklerin durduğu Google Drive %${Math.floor(offPct)} dolu (${gb(b.offUsed)} / ${gb(b.offTotal)}). Dolarsa yeni yedek kopyalanamaz; para çekilmez.` });
   }
 
   const [today] = (await apiUsageDays(1).catch(() => [])).slice(-1);
@@ -82,7 +86,7 @@ export async function runServerAlarm() {
       fresh.push(a);
       active[a.id] = { since: now, mailed: now, text: a.text, level: a.level };
     } else {
-      const due = now - was.mailed >= REMIND_MS;
+      const due = now - was.mailed >= (a.id === "backup-space" ? REMIND_SLOW_MS : REMIND_MS);
       if (due) remind.push(a);
       active[a.id] = { ...was, text: a.text, level: a.level, mailed: due ? now : was.mailed };
     }

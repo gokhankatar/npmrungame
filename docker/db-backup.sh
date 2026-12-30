@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Veritabanı yedeği: her gece (systemd zamanlayıcısı) PostgreSQL'in tam dökümünü alır, doğrular, eskileri siler
+# Veritabanı yedeği: 6 saatte bir (systemd zamanlayıcısı) PostgreSQL'in tam dökümünü alır, doğrular, eskileri siler
 # ve sonucu Redis'e "server:backup:v1" anahtarıyla yazar (Sunucu durumu sayfası + alarm okur).
-# Saklama: son 7 gün + son 4 pazar. İsteğe bağlı sunucu dışı kopya: /etc/npmrungame-backup.env içinde
+# Saklama (sunucuda ve dışarıda aynı): son 8 yedek + son 14 günün son yedeği + son 4 pazar. İsteğe bağlı sunucu dışı kopya: /etc/npmrungame-backup.env içinde
 # RCLONE_REMOTE=uzak:klasor (rclone kurulu ve ayarlı olmalı). Kurulum: docker/db-backup.md
 set -uo pipefail
 
@@ -30,20 +30,46 @@ else
 fi
 [ "$OK" = 1 ] || rm -f "$FILE.tmp"
 
-# Saklama: son 7 dosya + pazar günü alınanlardan son 4'ü
-cd "$DIR"
-KEEP=$( { ls -1t db-*.dump 2>/dev/null | head -7; for f in $(ls -1t db-*.dump 2>/dev/null); do d=${f:3:8}; [ "$(date -d "$d" +%u 2>/dev/null)" = 7 ] && echo "$f"; done | head -4; } | sort -u)
-for f in db-*.dump; do [ -e "$f" ] || continue; echo "$KEEP" | grep -qx "$f" || rm -f "$f"; done
+# Adları okur (db-YYYYMMDD-HHMM.dump), saklanacakları yazar: son 8 yedek, son 14 günün ve son 4 pazarın son yedeği
+keep_list() {
+  local f d day="" n=0 days=0 sundays=0 keep
+  while read -r f; do
+    [[ "$f" =~ ^db-([0-9]{8})-[0-9]{4}\.dump$ ]] || continue
+    d=${BASH_REMATCH[1]}; keep=0; n=$((n + 1))
+    [ "$n" -le 8 ] && keep=1
+    if [ "$d" != "$day" ]; then
+      day=$d; days=$((days + 1))
+      [ "$days" -le 14 ] && keep=1
+      if [ "$(date -d "$d" +%u)" = 7 ]; then sundays=$((sundays + 1)); [ "$sundays" -le 4 ] && keep=1; fi
+    fi
+    [ "$keep" = 1 ] && echo "$f"
+  done < <(sort -r)
+}
 
-# Sunucu dışı kopya (ayarlıysa)
-OFFSITE="off"
-if [ "$OK" = 1 ] && [ -n "${RCLONE_REMOTE:-}" ] && command -v rclone >/dev/null; then
-  if rclone copy "$FILE" "$RCLONE_REMOTE" --quiet 2>> "$DIR/last-error.log" \
-    && rclone delete "$RCLONE_REMOTE" --min-age 35d --quiet 2>> "$DIR/last-error.log"; then
+cd "$DIR" || exit 1
+KEEP=$(ls -1 db-*.dump 2>/dev/null | keep_list)
+for f in db-*.dump; do [ -e "$f" ] || continue; grep -qxF "$f" <<< "$KEEP" || rm -f "$f"; done
+
+# Sunucu dışı kopya (ayarlıysa). Çöp kutusu da alandan yer: silinen eski yedek doğrudan gider
+OFFSITE="off"; OFF_USED=0; OFF_TOTAL=0; OFF_COUNT=0
+if [ "$OK" = 1 ] && [ -n "${RCLONE_REMOTE:-}" ]; then
+  OFFSITE="fail"
+  RC=(rclone --config "${RCLONE_CONF:-/root/.config/rclone/rclone.conf}" --quiet --timeout 60s --retries 3 --drive-use-trash=false)
+  if "${RC[@]}" copy "$FILE" "$RCLONE_REMOTE" 2>> "$DIR/last-error.log" \
+    && REMOTE=$("${RC[@]}" lsf "$RCLONE_REMOTE" 2>> "$DIR/last-error.log") \
+    && grep -qxF "$(basename "$FILE")" <<< "$REMOTE"; then
     OFFSITE="ok"
-  else
-    OFFSITE="fail"
+    KEEP=$(keep_list <<< "$REMOTE")
+    OFF_COUNT=$(grep -c . <<< "$KEEP")
+    while read -r f; do
+      [[ "$f" == db-*.dump ]] && ! grep -qxF "$f" <<< "$KEEP" && "${RC[@]}" deletefile "$RCLONE_REMOTE/$f" < /dev/null 2>> "$DIR/last-error.log"
+    done <<< "$REMOTE"
   fi
+  # Alan: dolmaya yaklaşınca site sahibine posta gider (serverAlarm.ts)
+  ABOUT=$("${RC[@]}" about "$RCLONE_REMOTE" --json 2>> "$DIR/last-error.log" | tr -d ' \n\t')
+  num() { grep -oE "\"$1\":[0-9]+" <<< "$ABOUT" | head -1 | grep -oE '[0-9]+$' || echo 0; }
+  OFF_TOTAL=$(num total); OFF_FREE=$(num free)
+  [ "$OFF_TOTAL" -gt 0 ] && OFF_USED=$((OFF_TOTAL - OFF_FREE))
 fi
 
 SIZE=$( [ "$OK" = 1 ] && stat -c %s "$FILE" || echo 0 )
@@ -54,9 +80,9 @@ LAST_OK_MS=$( [ -n "$LAST_OK" ] && echo $(( $(stat -c %Y "$LAST_OK") * 1000 )) |
 NOW_MS=$(( $(date +%s) * 1000 ))
 TOOK=$(( $(date +%s) - START ))
 
-printf '{"atMs":%s,"ok":%s,"error":"%s","file":"%s","size":%s,"count":%s,"total":%s,"lastOkMs":%s,"tookS":%s,"offsite":"%s"}' \
+printf '{"atMs":%s,"ok":%s,"error":"%s","file":"%s","size":%s,"count":%s,"total":%s,"lastOkMs":%s,"tookS":%s,"offsite":"%s","offUsed":%s,"offTotal":%s,"offCount":%s}' \
   "$NOW_MS" "$( [ "$OK" = 1 ] && echo true || echo false )" "$ERR" "$( [ "$OK" = 1 ] && basename "$FILE" )" \
-  "$SIZE" "$COUNT" "${TOTAL:-0}" "$LAST_OK_MS" "$TOOK" "$OFFSITE" \
+  "$SIZE" "$COUNT" "${TOTAL:-0}" "$LAST_OK_MS" "$TOOK" "$OFFSITE" "$OFF_USED" "$OFF_TOTAL" "$OFF_COUNT" \
   | docker exec -i "$REDIS" redis-cli -x SETEX server:backup:v1 259200 > /dev/null
 
 [ "$OK" = 1 ]

@@ -1,5 +1,6 @@
 import { authenticateDevice, ingest, type Device } from "../../utils/modules/connector/companion";
 import { assertCompanionAvailable, rateLimit, toHttpError } from "../../utils/modules/connector/companionHttp";
+import { grantLinkTokensSafe } from "../../utils/modules/play-fit/linkTokens";
 import { appendSyncLogSafe, triggerHeader } from "../../utils/modules/connector/companionSyncLog";
 import { INGEST_LIMITS } from "../../../shared/platforms/ingest";
 
@@ -43,6 +44,7 @@ export default defineEventHandler(async (event) => {
     const syncId = String(getHeader(event, "idempotency-key") || "");
     setResponseHeader(event, "Cache-Control", "no-store");
     const res = await ingest(device, body, syncId);
+    if (res.count > 0) await grantLinkTokensSafe(device.uid, { platform: device.platform });
     if (!res.idempotent) {
       await appendSyncLogSafe(device.uid, device.platform, {
         status: "uploaded",

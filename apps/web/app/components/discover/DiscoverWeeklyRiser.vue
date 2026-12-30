@@ -180,6 +180,16 @@ function select(i: number) {
   idx.value = ((i % n) + n) % n;
   progress.value = 0; // sayaç ve halka sıfırlanır
 }
+/** Dar ekranda şerit kayar: seçilen afiş görünmüyorsa oraya kaydırılır (sayfa yerinden oynamaz) */
+const strip = ref<HTMLElement | null>(null);
+watch(idx, async (i) => {
+  await nextTick();
+  const box = strip.value, el = box?.children[i] as HTMLElement | undefined;
+  if (!box || !el) return;
+  const b = box.getBoundingClientRect(), r = el.getBoundingClientRect();
+  if (r.left >= b.left && r.right <= b.right) return;
+  box.scrollBy({ left: r.left - b.left - (b.width - r.width) / 2, behavior: reducedMotion() ? "auto" : "smooth" });
+});
 const next = () => select(idx.value + 1);
 const prev = () => select(idx.value - 1);
 
@@ -333,7 +343,7 @@ onBeforeUnmount(() => {
           <v-icon icon="mdi-chevron-right" size="20" />
         </button>
       </div>
-      <div class="cine__posters">
+      <div ref="strip" class="cine__posters">
         <button
           v-for="(g, i) in risers"
           :key="g.appId"
@@ -773,6 +783,26 @@ onBeforeUnmount(() => {
     max-width: none;
     width: 100%;
     margin-top: 1rem;
+  }
+  /* Kartın kenarından kenarına kayan şerit */
+  .cine__posters {
+    --pad: clamp(1.4rem, 3.4vw, 2.8rem);
+    box-sizing: border-box;
+    width: calc(100% + 2 * var(--pad));
+    margin-inline: calc(-1 * var(--pad));
+    padding-inline: var(--pad);
+    scroll-padding-inline: var(--pad);
+    scroll-snap-type: x proximity;
+    overscroll-behavior-x: contain;
+  }
+  .cine__poster {
+    scroll-snap-align: start;
+  }
+  /* Başlığın üstüne binmesin diye kendi satırında */
+  .cine__live {
+    position: static;
+    align-self: flex-end;
+    margin-bottom: 0.8rem;
   }
   .cine__summary {
     display: none;

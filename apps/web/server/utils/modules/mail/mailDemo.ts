@@ -6,10 +6,10 @@ import { GIFT_REJECT_REASONS, giftRejectReason, isGiftRejectReason, type GiftRej
 import { createAppMailer } from "../../infra/mailer";
 import { asDemo, sendFarewell, sendGiftDecision, sendGiftWarn, sendLoginCode, sendPasswordChanged, sendRegisterCode, sendResetLink } from "../auth/authMail";
 import { signupMail } from "../auth/signupMail";
-import { sendTest as sendDesktopTest } from "./campaign";
+import { sendTest } from "./campaign";
 import { contactMail } from "./contactMail";
 
-export const MAIL_DEMO_IDS = ["register", "reset", "password_changed", "login_code", "gift_warn", "gift_approved", "gift_rejected", "farewell", "desktop", "signup", "contact"] as const;
+export const MAIL_DEMO_IDS = ["register", "reset", "password_changed", "login_code", "gift_warn", "gift_approved", "gift_rejected", "farewell", "link", "desktop", "signup", "contact"] as const;
 export type MailDemoId = (typeof MAIL_DEMO_IDS)[number];
 export const isMailDemo = (v: unknown): v is MailDemoId => MAIL_DEMO_IDS.includes(v as MailDemoId);
 
@@ -40,8 +40,9 @@ export async function sendMailDemo(id: MailDemoId, ownerUid: string, to: string,
       return tagged((t) => sendGiftDecision(t, name, false, site, giftRejectReason(isGiftRejectReason(reason) ? reason : GIFT_REJECT_REASONS[0]!.id).text.tr), to);
     case "farewell":
       return tagged((t) => sendFarewell(t, name), to);
+    case "link":
     case "desktop":
-      return sendDesktopTest(ownerUid);
+      return sendTest(id, ownerUid);
     case "signup":
       return sendRaw(to, signupMail({ id: ownerUid, data: { displayName: "Örnek Oyuncu", email: "ornek.oyuncu@example.com" } }, Date.now(), 1234));
     case "contact":

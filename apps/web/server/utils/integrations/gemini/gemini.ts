@@ -7,7 +7,10 @@ export const geminiKey = () => String(process.env.GEMINI_API_KEY || "").trim();
 /** Yoğunlukta (503) sırayla denenir */
 export const MODELS = ["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"];
 
-/** Tek soru, şemaya uyan JSON yanıt. Hata ya da boş yanıtta fırlatır. */
+/**
+ * Tek soru, şemaya uyan JSON yanıt. Hata ya da boş yanıtta fırlatır.
+ * Servis yoğunsa (503) 2–5 sn bekleyip bir kez daha dener; toplam süre yine `timeout`u aşmaz.
+ */
 export async function askModel(
   model: string,
   prompt: string,
@@ -15,6 +18,26 @@ export async function askModel(
   schema: object,
   thinking: "low" | "medium" | "high" = "high",
   kind: AiKind = "other"
+): Promise<unknown> {
+  const start = Date.now();
+  try {
+    return await askOnce(model, prompt, timeout, schema, thinking, kind);
+  } catch (e) {
+    const wait = 2_000 + Math.random() * 3_000;
+    const left = timeout - (Date.now() - start) - wait;
+    if ((e as { statusCode?: number }).statusCode !== 503 || left < 8_000) throw e;
+    await new Promise((r) => setTimeout(r, wait));
+    return askOnce(model, prompt, Math.round(left), schema, thinking, kind);
+  }
+}
+
+async function askOnce(
+  model: string,
+  prompt: string,
+  timeout: number,
+  schema: object,
+  thinking: "low" | "medium" | "high",
+  kind: AiKind
 ): Promise<unknown> {
   let usage: Usage | undefined;
   try {

@@ -1,6 +1,6 @@
 # Veritabanı yedeği
 
-`db-backup.sh` her gece 04:10'da (Türkiye saati) PostgreSQL'in tam dökümünü alır (`pg_dump -Fc`), `pg_restore --list` ile doğrular, `/var/backups/npmrungame/` altına yazar (yalnızca root okur). Saklama: son 7 gün + son 4 pazar. Sonuç Redis'te `server:backup:v1` (3 gün); **Servisler → Sunucu durumu** sayfası gösterir, alarm 26 saatten eski ya da hatalı yedekte posta atar.
+`db-backup.sh` 6 saatte bir (Türkiye saatiyle 04:10, 10:10, 16:10, 22:10) PostgreSQL'in tam dökümünü alır (`pg_dump -Fc`), `pg_restore --list` ile doğrular, `/var/backups/npmrungame/` altına yazar (yalnızca root okur). Saklama: son 8 yedek + son 14 günün ve son 4 pazarın son yedeği (en çok 26 dosya). Sonuç Redis'te `server:backup:v1` (3 gün); **Servisler → Sunucu durumu** sayfası gösterir, alarm 13 saatten eski ya da hatalı yedekte, kopya gitmeyince ve Drive %80 dolunca posta atar.
 
 Yedek aynı diskte durur: yanlış silme, bozuk göç ya da hatalı betiğe karşı korur, **diskin kendisi giderse korumaz**. Bunun için sunucu dışı kopya (aşağıda) açılmalı.
 
@@ -23,10 +23,10 @@ EOF
 
 cat > /etc/systemd/system/npmrungame-backup.timer <<'EOF'
 [Unit]
-Description=npmrungame veritabanı yedeği (her gece)
+Description=npmrungame veritabanı yedeği (6 saatte bir)
 
 [Timer]
-OnCalendar=*-*-* 01:10:00 UTC
+OnCalendar=*-*-* 01,07,13,19:10:00 UTC
 Persistent=true
 
 [Install]
@@ -53,18 +53,22 @@ docker compose up -d --wait api worker web
 
 Tek tablo: `pg_restore … -t tablo_adi`. Denemek için ayrı bir veritabanına yükle: `createdb -U npmrungame deneme` → `pg_restore -d deneme …`.
 
-## Sunucu dışı kopya (isteğe bağlı, ücretsiz)
+## Sunucu dışı kopya (Google Drive, ücretsiz)
 
-`rclone` herhangi bir depoya kopyalar. Ücretsiz seçenekler: Cloudflare R2 (10 GB), Backblaze B2 (10 GB), Google Drive (15 GB). Hesabı ve erişim anahtarını sahibi açar; betik şifre görmez.
+Yedek `rclone` ile Drive'a gider ve gitmeden önce sunucuda şifrelenir (rclone `crypt`): Google dosyanın içini göremez. rclone'un izni `drive.file`: yalnızca kendi yüklediği dosyaları görür. Ücretsiz 15 GB, Gmail ve Fotoğraflar ile ortaktır; dolarsa para çekilmez, yeni kopya gitmez ve posta gelir.
+
+Şifre anahtarı `/root/.config/rclone/rclone.conf` içindedir. **Sunucu kaybolursa yedekler anahtarsız açılamaz**: sahibi dosyanın bir kopyasını sunucu dışında saklar.
 
 ```bash
 apt install -y rclone
-rclone config                      # ör. "yedek" adında bir uzak tanımla
-echo 'RCLONE_REMOTE=yedek:npmrungame-db' > /etc/npmrungame-backup.env && chmod 600 /etc/npmrungame-backup.env
+# Google izni tarayıcıdan: bilgisayarda  ssh -L 53682:127.0.0.1:53682 root@<sunucu>  açıkken, çıkan adrese girilir
+rclone config create gdrive drive scope=drive.file --drive-use-trash=false --auth-no-open-browser
+rclone config create yedek crypt remote=gdrive:npmrungame-yedek password="$(openssl rand -base64 32)" password2="$(openssl rand -base64 32)" --obscure > /dev/null
+echo 'RCLONE_REMOTE=yedek:' > /etc/npmrungame-backup.env && chmod 600 /etc/npmrungame-backup.env
 systemctl start npmrungame-backup.service
 ```
 
-Uzaktaki 35 günden eski dosyalar silinir.
+Drive'dan geri almak: `rclone lsf yedek:` → `rclone copy yedek:db-….dump .` (başka makinede önce `rclone.conf` yerine konur).
 
 ## Kaldırma
 

@@ -22,6 +22,7 @@ type RedisLike = {
   ) => Promise<[string, string[]]>;
   on: (ev: string, fn: (err: Error) => void) => void;
   hincrby: (key: string, field: string, by: number) => Promise<number>;
+  hset: (key: string, fields: Record<string, string | number>) => Promise<number>;
   hgetall: (key: string) => Promise<Record<string, string>>;
   expire: (key: string, sec: number) => Promise<number>;
 };
@@ -182,6 +183,18 @@ export async function cacheHincr(key: string, pairs: [string, number][], ttlSec:
     await redis.expire(key, ttlSec);
   } catch (e) {
     console.warn("[cache] hincr failed", key, e);
+  }
+}
+
+/** Hash alanlarını yazar (Redis yoksa sessizce atlar) */
+export async function cacheHset(key: string, pairs: [string, string | number][], ttlSec: number): Promise<void> {
+  const redis = await getRedis();
+  if (!redis || !pairs.length) return;
+  try {
+    await redis.hset(key, Object.fromEntries(pairs));
+    await redis.expire(key, ttlSec);
+  } catch (e) {
+    console.warn("[cache] hset failed", key, e);
   }
 }
 

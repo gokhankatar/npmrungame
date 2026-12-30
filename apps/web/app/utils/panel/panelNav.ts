@@ -395,6 +395,27 @@ export const adminServiceItems: PanelNavItem[] = [
     ownerOnly: true,
   },
   {
+    title: "Oyun çevirisi",
+    titleKey: "panel.services.translate",
+    to: "/dashboard/oyun-cevirisi",
+    icon: "mdi-translate",
+    ownerOnly: true,
+  },
+  {
+    title: "YouTube kuyruğu",
+    titleKey: "panel.services.ytQueue",
+    to: "/dashboard/youtube-kuyrugu",
+    icon: "mdi-youtube",
+    ownerOnly: true,
+  },
+  {
+    title: "Jeton talepleri",
+    titleKey: "panel.services.claims",
+    to: "/dashboard/jeton-talepleri",
+    icon: "mdi-star-circle-outline",
+    ownerOnly: true,
+  },
+  {
     title: "Mail deneme",
     titleKey: "panel.services.mailDemo",
     to: "/dashboard/mail-deneme",

@@ -32,6 +32,7 @@ import {
   type WriteOp,
 } from "../../infra/docStore";
 import { countGameLists } from "../library/gameLists";
+import { sweepLinkTokens } from "../play-fit/linkTokens";
 import { quizPlayer, quizPlayers } from "../quiz/quizTotals";
 import { getUser, listUsers } from "../users/privateFields";
 import { apiFetch } from "../../integrations/api/apiClient";
@@ -86,6 +87,9 @@ const USER_FIELDS = [
   "psnTrophyLevel",
   "xboxGamerscore",
   "youtubeChannelId",
+  "psnAccountId",
+  "psnOnlineId",
+  "xboxXuid",
 ];
 
 type UserRow = { uid: string; d: Record<string, any>; createTime?: string };
@@ -377,7 +381,7 @@ export async function runBadgePass(opts: { force?: boolean; deadline?: number } 
     quizPlayers().catch(() => null),
     docList("rank_scan_state", ["steam"]).catch(() => []),
     docList("discover_scan_state", ["track"]).catch(() => []),
-    docList("play_fit", ["games"]).catch(() => []),
+    docList("play_fit", ["games", "links"]).catch(() => []),
     docList("app_ratings", ["stars"]).catch(() => []),
     ...FEEDBACK.map((c) => docList(c, ["uid"]).catch(() => [])),
   ]);
@@ -446,6 +450,9 @@ export async function runBadgePass(opts: { force?: boolean; deadline?: number } 
   } catch (e: any) {
     res.errors.push(`write:${String(e?.message || e).slice(0, 80)}`);
   }
+  await sweepLinkTokens(users, new Map(fits.map((f) => [f.id, f.data])), ctx.epic, ctx.nintendo, deadline)
+    .then((r) => res.errors.push(...r.errors))
+    .catch((e: any) => res.errors.push(`link:${String(e?.message || e).slice(0, 80)}`));
   const board = buildBoard(rows, await avatarMap());
   await cacheSet(BADGE_BOARD_KEY, board, BOARD_TTL_SEC).catch(() => {});
   if (res.written) await cacheDel(cacheKeys.discoverHome()).catch(() => {});

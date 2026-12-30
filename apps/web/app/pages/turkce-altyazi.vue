@@ -1,5 +1,7 @@
 <script setup lang="ts">
+import GiftNavLink from "~/components/layout/GiftNavLink.vue";
 import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import TranslationVotes from "~/components/translate/TranslationVotes.vue";
 import { useGameTranslation } from "~/composables/desktop/useGameTranslation";
 import store from "~/store/store";
 import { SUBTITLE_MIN_LEVEL, SUBTITLE_MIN_TOKENS, xpForLevel } from "~/utils/badges/badges";
@@ -125,6 +127,10 @@ async function doIt(slug: string, run: () => Promise<unknown>) {
 
 const _store = store();
 const loggedIn = computed(() => !!_store.user?.uid);
+/** Menüde "Panele dön": sunucu çizimiyle uyuşsun diye sayfa açıldıktan sonra */
+const mounted = ref(false);
+onMounted(() => (mounted.value = true));
+const signedIn = computed(() => mounted.value && loggedIn.value);
 /** Oturum ve üyenin oyunları belli olana dek kartta iskelet durur ("giriş yap" ya da "yakında" bir an görünmesin) */
 const authChecked = ref(false);
 const failed = ref(false);
@@ -147,9 +153,12 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
         <span>npmrungame</span>
       </NuxtLink>
       <nav class="sub__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
+        <GiftNavLink chip />
         <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
         <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
         <NuxtLink to="/indir">{{ tt("Windows uygulaması") }}</NuxtLink>
+        <NuxtLink v-if="signedIn" to="/dashboard" class="sub__cta"><v-icon icon="mdi-view-dashboard-outline" size="16" /> {{ tt("Panele dön") }}</NuxtLink>
+        <NuxtLink v-else to="/basla" class="sub__cta"><v-icon icon="mdi-rocket-launch" size="16" /> {{ tt("Başla") }}</NuxtLink>
       </nav>
       <PublicNavMenu />
     </header>
@@ -258,6 +267,8 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
         </ul>
       </section>
 
+      <TranslationVotes />
+
       <section aria-labelledby="sub-how">
         <h2 id="sub-how">{{ tt("Nasıl çalışıyor?") }}</h2>
         <ol class="sub__grid">
@@ -349,7 +360,10 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
 }
 .sub__nav-links {
   display: flex;
-  gap: 1rem;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.6rem 1rem;
 }
 .sub__nav-links a {
   color: var(--text);
@@ -359,6 +373,15 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
 }
 .sub__nav-links a:hover {
   color: var(--accent);
+}
+.sub__nav-links a.sub__cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.45rem 0.9rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
+  color: color-mix(in srgb, #04130d var(--gk), #fff);
 }
 .sub__main {
   display: grid;

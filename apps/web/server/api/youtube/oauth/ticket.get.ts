@@ -1,6 +1,8 @@
 import { consumeYoutubeLinkTicket } from "../../../utils/integrations/youtube/youtubeOAuth";
+import { accountOf } from "../../../utils/modules/auth/session";
+import { grantLinkTokensSafe } from "../../../utils/modules/play-fit/linkTokens";
 
-export default defineEventHandler((event) => {
+export default defineEventHandler(async (event) => {
   const ticket = String(getQuery(event).ticket || "").trim();
   if (!ticket) {
     throw createError({ statusCode: 400, statusMessage: "ticket gerekli" });
@@ -13,6 +15,10 @@ export default defineEventHandler((event) => {
       statusMessage: "Ticket geçersiz veya süresi dolmuş",
     });
   }
+
+  // Hesap OAuth ile doğrulandı; bağlantıyı başlatan üyenin kendisi istiyorsa jetonu verilir
+  const me = await accountOf(event).catch(() => null);
+  if (me && me.uid === data.uid) await grantLinkTokensSafe(me.uid, { platform: "youtube", accountId: data.channelId });
 
   return {
     success: true,

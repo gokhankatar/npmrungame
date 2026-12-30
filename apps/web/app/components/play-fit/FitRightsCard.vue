@@ -62,7 +62,7 @@ async function give(n: number) {
     <div class="frc__copy">
       <h2 id="frc-title">{{ tt("Jeton") }}</h2>
       <p v-if="row">
-        {{ row.used }} {{ tt("analiz yaptı.") }} {{ row.badges }} {{ tt("rozetten 30 günde") }} {{ row.base }} {{ tt("jeton") }}<template v-if="row.bonus">{{ tt(", senden") }} {{ row.bonus }} {{ tt("ek jeton") }}</template>.
+        {{ row.used }} {{ tt("analiz yaptı.") }} {{ row.badges }} {{ tt("rozetten 30 günde") }} {{ row.base }} {{ tt("jeton") }}<template v-if="row.bonus">{{ tt(", senden") }} {{ row.bonus }} {{ tt("ek jeton") }}</template><template v-if="row.links">{{ tt(", hesap bağlamadan") }} {{ row.links }} {{ tt("jeton") }}</template>.
       </p>
       <p v-else-if="failed">{{ tt("Jetonlar yüklenemedi.") }} <button type="button" class="frc__link" @click="refresh">{{ tt("Tekrar dene") }}</button></p>
       <p v-else>{{ tt("Yükleniyor…") }}</p>

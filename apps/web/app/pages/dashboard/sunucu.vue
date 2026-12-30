@@ -1,9 +1,8 @@
 <script setup lang="ts">
 /** Sunucu durumu (yalnızca site sahibi): işlemci, bellek, disk, konteynerler, SSH güvenliği. Veri 5 dakikada bir sunucudan gelir */
+import AdminApiErrors from "~/components/admin/AdminApiErrors.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
-import AdminTranslate from "~/components/admin/AdminTranslate.vue";
 import store from "~/store/store";
-import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useRoleCaps } from "~/composables/admin/useRoleCaps";
 
@@ -25,13 +24,11 @@ type Status = {
   security: { fail2ban: boolean; banned: number; bannedTotal: number; failedNow: number; bannedIps: string[]; sshFails24h: number; topSources: [string, number][] };
   hist: [number, number, number][];
 };
-type Backup = { atMs: number; ok: boolean; error: string; file: string; size: number; count: number; total: number; lastOkMs: number; tookS: number; offsite: "off" | "ok" | "fail" };
+type Backup = { atMs: number; ok: boolean; error: string; file: string; size: number; count: number; total: number; lastOkMs: number; tookS: number; offsite: "off" | "ok" | "fail"; /** Drive alanı (bayt) ve oradaki yedek sayısı */ offUsed?: number; offTotal?: number; offCount?: number };
 type UsageDay = { date: string; calls: Record<string, number>; limited: Record<string, number>; errors: Record<string, number> };
 type ApiUsage = { days: UsageDay[]; services: string[]; limits: Record<string, number> };
 type Alarm = { id: string; since: number; text: string; level: "warn" | "crit" };
 type Alarms = { checkedAt: number | null; active: Alarm[] };
-type QueueItem = { uid: string; videoId: string; title: string; thumb?: string | null; status: string; playlistId?: string | null; error?: string | null; chapterCount?: number; publishedAt?: string | null; generatedAt?: string | null; updatedAt?: string | null };
-type ChapterQueue = { counts: Record<string, number>; pending: number; active: QueueItem[]; truncated: boolean };
 
 const { tx, locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
@@ -47,28 +44,9 @@ const missing = ref(false);
 const backup = ref<Backup | null>(null);
 const usage = ref<ApiUsage | null>(null);
 const alarms = ref<Alarms | null>(null);
-const chapterQueue = ref<ChapterQueue | null>(null);
 const failed = ref(false);
 const busy = ref(false);
 const now = ref(Date.now());
-
-/** Kuyruk işinin insan-okur durum etiketi (TR/EN). */
-function qLabel(st: string, error?: string | null): string {
-  if (st === "queued" && error === "yt_kota") return L("kota bekliyor", "waiting for quota");
-  if (st === "queued" && error === "altyazi_bekliyor") return L("altyazı bekliyor", "waiting for captions");
-  switch (st) {
-    case "queued":
-      return L("ses çözülüyor", "transcribing");
-    case "pending":
-      return L("bekliyor", "pending");
-    case "generated":
-      return L("onay bekliyor", "awaiting approval");
-    case "error":
-      return L("hata", "error");
-    default:
-      return st;
-  }
-}
 
 async function load() {
   if (busy.value) return;
@@ -76,12 +54,11 @@ async function load() {
   failed.value = false;
   try {
     const token = await $auth?.currentUser?.getIdToken?.();
-    const r = (await $fetch("/api/admin/server-status", { headers: { Authorization: `Bearer ${token || ""}` }, retry: 0, timeout: 15_000 })) as { status?: Status; missing?: boolean; backup?: Backup | null; apiUsage?: ApiUsage; alarms?: Alarms; chapterQueue?: ChapterQueue | null };
+    const r = (await $fetch("/api/admin/server-status", { headers: { Authorization: `Bearer ${token || ""}` }, retry: 0, timeout: 15_000 })) as { status?: Status; missing?: boolean; backup?: Backup | null; apiUsage?: ApiUsage; alarms?: Alarms };
     s.value = r.status ?? null;
     backup.value = r.backup ?? null;
     usage.value = r.apiUsage ?? null;
     alarms.value = r.alarms ?? null;
-    chapterQueue.value = r.chapterQueue ?? null;
     missing.value = !!r.missing;
   } catch {
     failed.value = true;
@@ -181,11 +158,33 @@ function since(ms: number | null | undefined) {
 const backupTone = computed(() => {
   const b = backup.value;
   if (!b) return "warn";
-  if (!b.ok || now.value - b.lastOkMs > 26 * 3600_000) return "bad";
+  if (!b.ok || now.value - b.lastOkMs > 13 * 3600_000) return "bad";
   return b.offsite === "ok" ? "ok" : "warn";
 });
 
+/** Yedek kartları: renk durumu gösterir (yeşil iyi, sarı dikkat, kırmızı sorun) */
+const backupCards = computed(() => {
+  const b = backup.value;
+  if (!b) return [];
+  const bad = backupTone.value === "bad";
+  const pct = b.offTotal ? Math.floor((100 * (b.offUsed || 0)) / b.offTotal) : 0;
+  const off = {
+    ok: { icon: pct >= 80 ? "mdi-cloud-alert" : "mdi-cloud-check", color: pct >= 80 ? "#fbbf24" : "#34d399", value: L(`${b.offCount || 0} yedek`, `${b.offCount || 0} backups`), sub: b.offTotal ? L(`Drive'ın %${pct} kadarı dolu`, `Drive is ${pct}% full`) : L("Google Drive'da", "on Google Drive") },
+    off: { icon: "mdi-cloud-off-outline", color: "#fbbf24", value: L("Kapalı", "Off"), sub: L("disk bozulursa yedek de gider", "a disk failure would take the backup too") },
+    fail: { icon: "mdi-cloud-alert", color: "#fb7185", value: L("Gitmedi", "Failed"), sub: L("son kopya gönderilemedi", "the last copy wasn't sent") },
+  }[b.offsite];
+  return [
+    { icon: bad ? "mdi-alert-circle-outline" : "mdi-database-check-outline", color: bad ? "#fb7185" : "#34d399", label: L("Son başarılı yedek", "Last good backup"), value: since(b.lastOkMs), sub: b.ok ? L("6 saatte bir alınır", "taken every 6 hours") : b.error },
+    { icon: "mdi-database", color: "#60a5fa", label: L("Yedeğin boyutu", "Backup size"), value: mb(b.size), sub: L(`${b.tookS} saniyede alındı`, `taken in ${b.tookS} seconds`) },
+    { icon: "mdi-archive-outline", color: "#c084fc", label: L("Saklanan yedek", "Kept backups"), value: String(b.count), sub: L(`toplam ${mb(b.total)}`, `${mb(b.total)} in total`) },
+    { ...off, label: L("Sunucu dışı kopya", "Off-site copy") },
+  ];
+});
+
 /* ---------- Dış servisler ---------- */
+/** Açık hata penceresi: servis, "" = hepsi, null = kapalı */
+const errorsOf = ref<string | null>(null);
+const errorServices = computed(() => apiRows.value.map((r) => ({ svc: r.svc, name: r.name, icon: r.icon, color: r.color, week: r.weekErrors })));
 const API_META: Record<string, { name: string; icon: string; color: string; note: [string, string] }> = {
   steam: { name: "Steam", icon: "mdi-steam", color: "#66c0f4", note: ["Günde 100.000 çağrı (anahtar başına, ücretsiz)", "100,000 calls a day per key (free)"] },
   psn: { name: "PlayStation", icon: "mdi-sony-playstation", color: "#4f8bff", note: ["Resmî olmayan uç; sınır açıklanmıyor, 429 izlenir", "Unofficial API; no published limit, watch 429s"] },
@@ -211,6 +210,7 @@ const apiRows = computed(() => {
       calls,
       limited: today.limited[svc] || 0,
       errors: today.errors[svc] || 0,
+      weekErrors: u.days.reduce((a, d) => a + (d.errors[svc] || 0) + (d.limited[svc] || 0), 0),
       weekTotal: week.reduce((a, b) => a + b, 0),
       bars: week.map((n) => Math.round((n / max) * 100)),
       limit,
@@ -357,7 +357,7 @@ const memSpark = computed(() => spark(2));
             <li v-for="r in apiRows" :key="r.svc" :style="{ '--ac': r.color }">
               <span class="sv__aico"><v-icon :icon="r.icon" size="18" /></span>
               <div class="sv__ainfo">
-                <strong>{{ r.name }}<em v-if="r.limited" class="sv__a429">{{ r.limited }}× 429</em><em v-if="r.errors" class="sv__aerr">{{ r.errors }} {{ L("hata", "errors") }}</em></strong>
+                <strong>{{ r.name }}<button v-if="r.weekErrors" type="button" class="sv__aerrs" :aria-label="L(`${r.name} hatalarını gör`, `See ${r.name} errors`)" @click="errorsOf = r.svc"><em v-if="r.limited" class="sv__a429">{{ r.limited }}× 429</em><em v-if="r.errors" class="sv__aerr">{{ r.errors }} {{ L("hata", "errors") }}</em><em v-if="!r.limited && !r.errors" class="sv__aold">{{ L(`7 günde ${r.weekErrors} hata`, `${r.weekErrors} errors in 7 days`) }}</em><v-icon icon="mdi-chevron-right" size="16" /></button></strong>
                 <small>{{ L(r.note[0], r.note[1]) }}</small>
                 <div v-if="r.limit" class="sv__alimit"><i :style="{ width: `${r.limitPct}%` }" :data-t="r.limitPct >= 80 ? 'bad' : r.limitPct >= 50 ? 'warn' : 'ok'" /></div>
               </div>
@@ -372,63 +372,20 @@ const memSpark = computed(() => spark(2));
         <section class="sv__panel sv__bk" :data-tone="backupTone">
           <header>
             <h2><v-icon icon="mdi-backup-restore" size="18" />{{ L("Veritabanı yedeği", "Database backup") }}</h2>
-            <span class="sv__pill" :data-on="backupTone === 'ok'">{{ !backup ? L("kurulmadı", "not set up") : backup.ok ? L("başarılı", "ok") : L("başarısız", "failed") }}</span>
+            <span class="sv__pill" :data-on="!!backup?.ok && backupTone !== 'bad'">{{ !backup ? L("kurulmadı", "not set up") : backup.ok ? L("başarılı", "ok") : L("başarısız", "failed") }}</span>
           </header>
           <template v-if="backup">
-            <div class="sv__bkbig">
-              <span class="sv__bkico"><v-icon :icon="backup.ok ? 'mdi-database-check-outline' : 'mdi-alert-circle-outline'" size="26" /></span>
-              <div>
-                <strong>{{ since(backup.lastOkMs) }}</strong>
-                <small>{{ L("son başarılı yedek", "last good backup") }}<template v-if="!backup.ok"> · {{ backup.error }}</template></small>
-              </div>
-            </div>
-            <div class="sv__nums">
-              <div><strong>{{ mb(backup.size) }}</strong><small>{{ L("son döküm", "last dump") }} · {{ backup.tookS }} {{ L("sn", "s") }}</small></div>
-              <div><strong>{{ backup.count }}</strong><small>{{ L("saklanan yedek", "kept backups") }} · {{ mb(backup.total) }}</small></div>
-              <div :data-k="backup.offsite === 'fail' ? 'fail' : ''"><strong><v-icon :icon="backup.offsite === 'off' ? 'mdi-cloud-off-outline' : 'mdi-cloud-upload-outline'" size="20" /></strong><small>{{ backup.offsite === "ok" ? L("sunucu dışı kopya var", "off-site copy ok") : backup.offsite === "fail" ? L("sunucu dışı kopya gitmedi", "off-site copy failed") : L("sunucu dışı kopya kapalı", "no off-site copy") }}</small></div>
-            </div>
-            <p class="sv__muted">{{ L("Her gece 04:10'da alınır ve doğrulanır; son 7 gün + 4 pazar saklanır. 26 saattir yedek yoksa alarm gelir.", "Taken and verified nightly at 04:10; last 7 days + 4 Sundays kept. Alarm if none for 26 hours.") }}<template v-if="backup.offsite === 'off'">&nbsp;{{ L("Yedek şimdilik aynı diskte: disk giderse korumaz.", "For now it's on the same disk: it won't survive a disk loss.") }}</template></p>
+            <ul class="sv__bks">
+              <li v-for="c in backupCards" :key="c.label" :style="{ '--c': c.color }">
+                <span><v-icon :icon="c.icon" size="26" /></span>
+                <p><small>{{ c.label }}</small><strong>{{ c.value }}</strong><small>{{ c.sub }}</small></p>
+              </li>
+            </ul>
+            <p class="sv__muted">{{ L("Son 8 yedek, son 14 günün ve 4 pazarın birer yedeği saklanır. 13 saat yedek alınmazsa, kopya gitmezse ya da Drive %80 dolarsa posta gelir.", "Keeps the last 8 backups plus one for each of the last 14 days and 4 Sundays. You get an email if there's no backup for 13 hours, a copy fails or Drive is 80% full.") }}</p>
           </template>
           <p v-else class="sv__muted">{{ L("Yedek zamanlayıcısı henüz kurulmadı (docker/db-backup.md).", "The backup timer isn't installed yet (docker/db-backup.md).") }}</p>
         </section>
       </div>
-
-      <AdminTranslate v-if="isChannelOwner(_store.user?.uid)" />
-
-      <section class="sv__panel sv__q">
-        <header>
-          <h2><v-icon icon="mdi-youtube" size="18" />{{ L("Kuyrukta bekleyen işler", "Queued jobs") }}</h2>
-          <span class="sv__pill" :data-on="!chapterQueue || chapterQueue.pending === 0">{{ chapterQueue ? chapterQueue.pending : 0 }} {{ L("bekliyor", "waiting") }}</span>
-        </header>
-        <template v-if="chapterQueue && chapterQueue.pending">
-          <div class="sv__qstats">
-            <span class="sv__qstat" data-k="queued"><b>{{ chapterQueue.counts.queued || 0 }}</b>{{ L("sırada", "queued") }}</span>
-            <span class="sv__qstat" data-k="pending"><b>{{ chapterQueue.counts.pending || 0 }}</b>{{ L("bekliyor", "pending") }}</span>
-            <span class="sv__qstat" data-k="generated"><b>{{ chapterQueue.counts.generated || 0 }}</b>{{ L("onay bekliyor", "awaiting approval") }}</span>
-            <span class="sv__qstat" data-k="error"><b>{{ chapterQueue.counts.error || 0 }}</b>{{ L("hata", "error") }}</span>
-          </div>
-          <ul class="sv__qlist">
-            <li v-for="j in chapterQueue.active" :key="j.videoId" :data-k="j.status">
-              <a :href="`https://www.youtube.com/watch?v=${j.videoId}`" target="_blank" rel="noopener noreferrer" class="sv__qthumb">
-                <img v-if="j.thumb" :src="j.thumb" alt="" referrerpolicy="no-referrer" loading="lazy" />
-                <v-icon v-else icon="mdi-youtube" size="18" />
-              </a>
-              <div class="sv__qmeta">
-                <strong>{{ j.title || j.videoId }}</strong>
-                <small>
-                  {{ qLabel(j.status, j.error) }}
-                  <template v-if="j.status === 'generated' && j.chapterCount"> · {{ j.chapterCount }} {{ L("bölüm", "chapters") }}</template>
-                  <template v-if="j.status === 'error' && j.error"> · {{ j.error }}</template>
-                </small>
-              </div>
-              <span class="sv__qtag" :data-k="j.status">{{ qLabel(j.status, j.error) }}</span>
-            </li>
-          </ul>
-          <p v-if="chapterQueue.truncated" class="sv__muted">{{ L("İlk 100 iş gösteriliyor.", "Showing first 100 jobs.") }}</p>
-        </template>
-        <p v-else-if="chapterQueue" class="sv__muted">{{ L("Kuyrukta bekleyen iş yok — hepsi işlendi.", "Nothing waiting — all caught up.") }}</p>
-        <p v-else class="sv__muted">{{ L("Kuyruk bilgisi alınamadı.", "Queue data unavailable.") }}</p>
-      </section>
 
       <section class="sv__panel">
         <header>
@@ -451,6 +408,7 @@ const memSpark = computed(() => spark(2));
         </ul>
       </section>
     </template>
+    <AdminApiErrors :svc="errorsOf" :services="errorServices" @close="errorsOf = null" />
   </div>
 </template>
 
@@ -563,7 +521,11 @@ const memSpark = computed(() => spark(2));
 .sv__ainfo { display: grid; gap: 0.15rem; min-width: 0; }
 .sv__ainfo strong { display: flex; align-items: center; gap: 0.4rem; font-size: 0.88rem; }
 .sv__ainfo small { font-size: 0.72rem; opacity: 0.6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sv__a429, .sv__aerr { padding: 0 0.4rem; border-radius: 999px; font-style: normal; font-size: 0.66rem; font-weight: 800; }
+.sv__aerrs { position: relative; display: inline-flex; align-items: center; gap: 0.3rem; white-space: nowrap; }
+.sv__aerrs::after { content: ""; position: absolute; inset: -0.8rem -0.4rem; }
+.sv__aerrs:hover em { filter: brightness(1.25); }
+.sv__aold { color: inherit; background: rgb(148 163 184 / 0.18); }
+.sv__a429, .sv__aerr, .sv__aold { padding: 0 0.4rem; border-radius: 999px; font-style: normal; font-size: 0.66rem; font-weight: 800; }
 .sv__a429 { color: #fbbf24; background: rgb(251 191 36 / 0.14); }
 .sv__aerr { color: #fb7185; background: rgb(244 63 94 / 0.14); }
 .sv__alimit { height: 4px; margin-top: 0.2rem; border-radius: 999px; background: rgb(255 255 255 / 0.08); overflow: hidden; }
@@ -576,12 +538,14 @@ const memSpark = computed(() => spark(2));
 .sv__anum { display: grid; justify-items: end; line-height: 1.15; font-variant-numeric: tabular-nums; }
 .sv__anum b { font-size: 1rem; font-weight: 900; }
 .sv__anum small { font-size: 0.68rem; opacity: 0.6; }
-.sv__bkbig { display: flex; align-items: center; gap: 0.8rem; margin-bottom: 0.8rem; }
-.sv__bkico { display: grid; place-items: center; width: 3rem; height: 3rem; border-radius: 0.9rem; color: #69f0ae; background: rgb(105 240 174 / 0.12); }
-.sv__bk[data-tone="warn"] .sv__bkico { color: #fbbf24; background: rgb(251 191 36 / 0.12); }
-.sv__bk[data-tone="bad"] .sv__bkico { color: #fb7185; background: rgb(244 63 94 / 0.12); }
-.sv__bkbig strong { display: block; font-size: 1.35rem; font-weight: 900; }
-.sv__bkbig small { font-size: 0.78rem; opacity: 0.65; }
+.sv__bks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.7rem; margin: 0 0 0.8rem; padding: 0; list-style: none; }
+.sv__bks li { display: flex; align-items: center; gap: 0.85rem; padding: 1rem; border: 1px solid rgb(148 163 184 / 0.2); border-radius: 1rem; background: rgb(148 163 184 / 0.06); }
+.sv__bks li > span { flex: none; display: grid; place-items: center; width: 3.1rem; height: 3.1rem; border-radius: 0.95rem; background: color-mix(in srgb, var(--c) 18%, transparent); color: color-mix(in oklab, var(--c) max(65%, var(--gk)), #0f172a); }
+.sv__bks p { display: grid; gap: 0.1rem; min-width: 0; margin: 0; }
+.sv__bks strong { font-size: 1.45rem; font-weight: 900; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.sv__bks small { font-size: 0.78rem; line-height: 1.35; opacity: 0.75; overflow-wrap: anywhere; }
+@media (max-width: 1250px) { .sv__bks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .sv__bks { grid-template-columns: minmax(0, 1fr); } }
 :global(.panel-shell[data-theme="light"] .sv__apis li) { background: rgb(15 23 42 / 0.035); border-color: rgb(15 23 42 / 0.08); }
 :global(.panel-shell[data-theme="light"] .sv__alarms li) { background: rgb(255 255 255 / 0.6); }
 @media (max-width: 520px) { .sv__apis li { grid-template-columns: auto minmax(0, 1fr) auto; } .sv__week { display: none; } }
@@ -609,24 +573,4 @@ const memSpark = computed(() => spark(2));
 @media (prefers-reduced-motion: reduce) { .sv__live, .sv__spin, .sv__skel div, .sv__dot { animation: none; } }
 
 /* ---- YouTube bölüm kuyruğu (owner) ---- */
-.sv__qstats { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-bottom: 0.2rem; }
-.sv__qstat { --k: #94a3b8; display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.28rem 0.6rem; border-radius: 0.6rem; font-size: 0.74rem; font-weight: 700; color: var(--k); background: color-mix(in srgb, var(--k) 15%, transparent); border: 1px solid color-mix(in srgb, var(--k) 30%, transparent); }
-.sv__qstat b { font-size: 0.9rem; font-weight: 900; }
-.sv__qstat[data-k="queued"] { --k: #66c0f4; }
-.sv__qstat[data-k="generated"] { --k: #fbbf24; }
-.sv__qstat[data-k="error"] { --k: #f87171; }
-.sv__qlist { display: grid; gap: 0.4rem; margin: 0; padding: 0; list-style: none; max-height: 24rem; overflow-y: auto; }
-.sv__qlist li { --k: #94a3b8; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 0.7rem; padding: 0.45rem 0.6rem; border-radius: 0.75rem; background: rgb(255 255 255 / 0.035); border: 1px solid color-mix(in srgb, var(--k) 22%, rgb(255 255 255 / 0.06)); }
-.sv__qlist li[data-k="queued"] { --k: #66c0f4; }
-.sv__qlist li[data-k="generated"] { --k: #fbbf24; }
-.sv__qlist li[data-k="error"] { --k: #f87171; }
-.sv__qthumb { flex: none; display: grid; place-items: center; width: 3.4rem; height: 2rem; border-radius: 0.4rem; overflow: hidden; color: var(--k); background: color-mix(in srgb, var(--k) 16%, transparent); }
-.sv__qthumb img { width: 100%; height: 100%; object-fit: cover; }
-.sv__qmeta { min-width: 0; display: grid; gap: 0.1rem; }
-.sv__qmeta strong { font-size: 0.82rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sv__qmeta small { font-size: 0.72rem; opacity: 0.62; }
-.sv__qtag { flex: none; padding: 0.2rem 0.55rem; border-radius: 999px; font-size: 0.68rem; font-weight: 800; color: var(--k); background: color-mix(in srgb, var(--k) 15%, transparent); border: 1px solid color-mix(in srgb, var(--k) 32%, transparent); white-space: nowrap; }
-@media (max-width: 520px) { .sv__qlist li { grid-template-columns: auto minmax(0, 1fr); } .sv__qtag { display: none; } }
-:global(.panel-shell[data-theme="light"] .sv__qlist li) { background: rgb(15 23 42 / 0.035); }
-:global(.panel-shell[data-theme="light"] .sv__qstat), :global(.panel-shell[data-theme="light"] .sv__qtag) { color: color-mix(in srgb, var(--k) 72%, #0f172a); }
 </style>

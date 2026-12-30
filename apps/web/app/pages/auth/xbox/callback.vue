@@ -109,7 +109,7 @@ onMounted(async () => {
         refreshToken: string | null;
         expiresAt: number;
       };
-    }>("/api/xbox/oauth/ticket", { query: { ticket } });
+    }>("/api/xbox/oauth/ticket", { query: { ticket }, headers: { Authorization: `Bearer ${await authUser.getIdToken()}` } });
 
     const data = res.data;
     if (!data?.xuid) {

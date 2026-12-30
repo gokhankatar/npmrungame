@@ -13,12 +13,15 @@
  * - Ne izlesem de aynı jetonları kullanır: harcanan jeton haritada `w<zaman>` anahtarıyla durur, oyun listesinde görünmez.
  * - Site sahibinin jetonu sınırsız: harcama yine kaydedilir ama hak düşmez.
  * - `bonus`: kanal sahibinin yönetim panelinden verdiği ek hak (sayı). Yenilenmez; ondan harcanan kayıt `b: true` taşır.
+ * - `links`: hesap bağlama jetonları (linkTokens.ts); ek hak gibi bir kez harcanır.
  */
 import { parseBadgeMap } from "~/utils/badges/badges";
 import { fitAllowance, fitNextTier, fitRights, FIT_TIERS, FIT_WELCOME_FROM, FIT_WELCOME_TOTAL, type FitAdminRow, type FitListItem, type FitMe, type FitResult } from "~/utils/play-fit/playFit";
+import { linkTokensOf, parseLinks } from "~/utils/play-fit/linkTokens";
 import { parseTaste, type Taste } from "~/utils/play-fit/playFitTaste";
 import { docCommit, docGet, docGetMeta, docList, type WriteOp } from "../../infra/docStore";
 import { ownPlatforms } from "./playFitSuggest";
+import { linkState } from "./linkClaims";
 import { logAnalysis } from "../analysis/analysisLog";
 import { profileName } from "../friends/liveFriendNotify";
 import { traitLabel } from "~/utils/play-fit/playFitText";
@@ -47,7 +50,7 @@ async function whoIs(uid: string): Promise<Who> {
 }
 const baseOf = (badges: number, d: Record<string, any> | null | undefined) => Math.max(fitAllowance(badges), d?.starter === true ? 1 : 0);
 const rightsOf = (who: Pick<Who, "badges" | "welcome" | "owner">, d: Record<string, any> | null | undefined) => {
-  const r = fitRights(baseOf(who.badges, d), bonusOf(d) + (who.welcome ? WELCOME_EXTRA : 0), Object.values(gamesOf(d)));
+  const r = fitRights(baseOf(who.badges, d), bonusOf(d) + linkTokensOf(d?.links) + (who.welcome ? WELCOME_EXTRA : 0), Object.values(gamesOf(d)));
   return who.owner ? { ...r, left: UNLIMITED_LEFT, baseLeft: UNLIMITED_LEFT, renewAt: null } : r;
 };
 
@@ -57,6 +60,8 @@ function toMe({ badges, linked, welcome, owner }: Who, d: Record<string, any> | 
   return {
     badges,
     allowance,
+    base: baseOf(badges, d),
+    links: parseLinks(d?.links),
     used: Object.keys(games).length,
     left,
     renewAt,
@@ -72,8 +77,8 @@ function toMe({ badges, linked, welcome, owner }: Who, d: Record<string, any> | 
 }
 
 export async function fitMe(uid: string): Promise<FitMe> {
-  const [who, d] = await Promise.all([whoIs(uid), docGet(userPath(uid))]);
-  return toMe(who, d);
+  const [who, d, accounts] = await Promise.all([whoIs(uid), docGet(userPath(uid)), linkState(uid)]);
+  return { ...toMe(who, d), accounts };
 }
 
 /** Anket cevaplarını saklar; platformu bağlı değilse başlangıç hakkı açılır (bir kez) */
@@ -88,7 +93,7 @@ export async function saveTaste(uid: string, taste: Taste): Promise<FitMe> {
 export const FIT_MAX_BONUS = 1000;
 function toAdminRow(badges: number, d: Record<string, any> | null | undefined, welcome = false, owner = false): FitAdminRow {
   const { allowance, used, left } = toMe({ badges, linked: true, welcome, owner }, d);
-  return { badges, base: baseOf(badges, d), allowance, used, left, bonus: bonusOf(d), ...(owner ? { unlimited: true } : {}) };
+  return { badges, base: baseOf(badges, d), allowance, used, left, bonus: bonusOf(d), links: linkTokensOf(d?.links), ...(owner ? { unlimited: true } : {}) };
 }
 
 /** uid verilirse yalnızca o oyuncu, yoksa tüm kayıtlı oyuncular */
@@ -97,7 +102,7 @@ export async function fitAdminRows(uid?: string): Promise<Record<string, FitAdmi
     const [user, d] = await Promise.all([docGetMeta(`registered_users/${uid}`), docGet(userPath(uid))]);
     return user ? { [uid]: toAdminRow(countBadges(user.data.badges), d, isNew(user.createTime), uid === SERVER_OWNER_UID) } : {};
   }
-  const [users, fits] = await Promise.all([docList("registered_users", ["badges"]), docList("play_fit", ["games", "bonus"])]);
+  const [users, fits] = await Promise.all([docList("registered_users", ["badges"]), docList("play_fit", ["games", "bonus", "links", "starter"])]);
   const byUid = new Map(fits.map((f) => [f.id, f.data]));
   return Object.fromEntries(users.map((u) => [u.id, toAdminRow(countBadges(u.data.badges), byUid.get(u.id), isNew(u.createTime), u.id === SERVER_OWNER_UID)]));
 }

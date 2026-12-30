@@ -8,7 +8,7 @@ import { GIFT_REJECT_REASONS, type GiftRejectReasonId } from "~/utils/referral/r
 
 definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
 
-type Id = "register" | "reset" | "password_changed" | "login_code" | "gift_warn" | "gift_approved" | "gift_rejected" | "farewell" | "desktop" | "signup" | "contact";
+type Id = "register" | "reset" | "password_changed" | "login_code" | "gift_warn" | "gift_approved" | "gift_rejected" | "farewell" | "link" | "desktop" | "signup" | "contact";
 type Card = { id: Id; icon: string; tone: string; title: string; who: string; desc: string };
 
 const { tx, locale } = useAppLocale();
@@ -42,6 +42,7 @@ const GROUPS = computed<{ t: string; items: Card[] }[]>(() => [
   {
     t: L("Duyuru ve site sahibine gelenler", "Announcements and owner mail"),
     items: [
+      { id: "link", icon: "mdi-link-variant", tone: "#fcd34d", title: L("Platformunu bağla", "Link a platform"), who: L("Bir haftadır platform bağlamayana", "To members with no platform after a week"), desc: L("Hangi platformun kaç jeton verdiğini anlatan hatırlatma. Gönderimi yukarıdan açılır.", "A reminder listing the tokens each platform gives. Turn it on above.") },
       { id: "desktop", icon: "mdi-monitor-dashboard", tone: "#a78bfa", title: L("Masaüstü uygulaması duyurusu", "Desktop app announcement"), who: L("Bütün üyelere (toplu)", "To all members (bulk)"), desc: L("Toplu duyuru postasının kendisi; \"istemiyorum\" bağlantısı dahil.", "The bulk announcement itself, unsubscribe link included.") },
       { id: "signup", icon: "mdi-account-plus-outline", tone: "#2dd4bf", title: L("Yeni üye bildirimi", "New member alert"), who: L("Sana", "To you"), desc: L("Biri kaydolunca sana gelen posta (örnek üyeyle).", "The email you get when someone signs up (sample member).") },
       { id: "contact", icon: "mdi-message-text-outline", tone: "#f472b6", title: L("İletişim formu mesajı", "Contact form message"), who: L("Sana", "To you"), desc: L("İletişim sayfasından yazılan mesaj (örnek ziyaretçiyle).", "A message from the contact page (sample visitor).") },
@@ -73,12 +74,35 @@ async function send(id: Id) {
   }
 }
 
+/* ---- platform hatırlatması: otomatik gönderim ---- */
+type Campaign = { status: "idle" | "running" | "paused" | "done"; error: string; pending: number; sent: number; failed: number; optedOut: number };
+const link = ref<Campaign | null>(null);
+const linkBusy = ref(false);
+const linkErr = ref("");
+const linkOn = computed(() => link.value?.status === "running");
+async function callLink(action?: "start" | "stop") {
+  if (linkBusy.value) return;
+  linkBusy.value = true;
+  linkErr.value = "";
+  try {
+    const headers = { Authorization: `Bearer ${(await $auth?.currentUser?.getIdToken?.()) || ""}` };
+    link.value = action
+      ? ((await $fetch("/api/admin/mail", { method: "POST", body: { kind: "link", action }, headers, retry: 0 })) as Campaign)
+      : ((await $fetch("/api/admin/mail", { query: { kind: "link" }, headers })) as Campaign);
+  } catch {
+    linkErr.value = L("Sunucudan cevap alınamadı, tekrar dene.", "No answer from the server, try again.");
+  } finally {
+    linkBusy.value = false;
+  }
+}
+
 watch(
   () => _store.user?.uid,
   async (uid) => {
     if (!uid) return;
     await roleCaps.load();
     if (!roleCaps.owner.value) void router.replace("/dashboard");
+    else void callLink();
   },
   { immediate: true }
 );
@@ -90,6 +114,22 @@ watch(
     <p class="md__lead">
       {{ L("Projedeki her e-posta türünü gerçek kalıbıyla, örnek verilerle kendi adresine gönder. Başkasına gitmez; konunun başında [Deneme] yazar.", "Send every email type, with its real template and sample data, to your own address. Nobody else gets it; the subject starts with [Deneme].") }}
     </p>
+
+    <section class="md__auto" :class="{ on: linkOn }" aria-labelledby="md-auto">
+      <span class="md__ic"><v-icon icon="mdi-link-variant" size="22" /></span>
+      <div class="md__auto-copy">
+        <h2 id="md-auto">{{ L("Platform hatırlatması", "Platform reminder") }} <em v-if="link">{{ linkOn ? L("Açık", "On") : L("Kapalı", "Off") }}</em></h2>
+        <p>{{ L("Kaydolalı bir haftayı geçmiş ve hiç platform bağlamamış üyelere kendiliğinden gider. Herkese yalnızca bir kez, 10.00 ile 21.00 arasında.", "Goes automatically to members who joined over a week ago and haven't linked anything. Once per member, between 10:00 and 21:00 Türkiye time.") }}</p>
+        <p v-if="link" class="md__auto-n">
+          <b>{{ link.pending }}</b> {{ L("üye sırada", "waiting") }} · <b>{{ link.sent }}</b> {{ L("üyeye gitti", "sent") }}<template v-if="link.failed"> · <b>{{ link.failed }}</b> {{ L("gitmedi", "failed") }}</template>
+        </p>
+        <p v-if="linkErr || link?.error" class="md__err" role="alert">{{ linkErr || link?.error }}</p>
+      </div>
+      <button v-if="link" type="button" class="md__send" :disabled="linkBusy" @click="callLink(linkOn ? 'stop' : 'start')">
+        <v-icon :icon="linkOn ? 'mdi-pause' : 'mdi-play'" size="18" /> {{ linkOn ? L("Durdur", "Stop") : L(`Başlat (${link.pending} üye)`, `Start (${link.pending} members)`) }}
+      </button>
+      <button v-else-if="linkErr" type="button" class="md__send" @click="callLink()">{{ L("Tekrar dene", "Try again") }}</button>
+    </section>
 
     <section v-for="g in GROUPS" :key="g.t" class="md__group">
       <h2>{{ g.t }}</h2>
@@ -127,6 +167,16 @@ watch(
 <style scoped>
 .md { width: 100%; max-width: 1144px; margin-inline: auto; display: grid; gap: 1.2rem; }
 .md__lead { margin: -0.4rem 0 0; max-width: 46rem; font-size: 0.92rem; line-height: 1.55; opacity: 0.75; }
+.md__auto { --tone: #fcd34d; display: flex; align-items: center; gap: 1rem; padding: 1.1rem; border-radius: 18px; border: 1px solid rgb(148 163 184 / 0.22); background: linear-gradient(120deg, rgb(245 158 11 / 0.12), transparent 60%); }
+.md__auto.on { --tone: #4ade80; border-color: rgb(74 222 128 / 0.45); }
+.md__auto-copy { flex: 1; min-width: 0; }
+.md__auto h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0; font-size: 1.05rem; font-weight: 800; }
+.md__auto h2 em { padding: 0.1rem 0.6rem; border-radius: 99px; background: rgb(148 163 184 / 0.2); font-size: 0.76rem; font-style: normal; }
+.md__auto.on h2 em { background: #15803d; color: #fff; }
+.md__auto p { margin: 0.25rem 0 0; font-size: 0.88rem; line-height: 1.5; }
+.md__auto-n b { font-variant-numeric: tabular-nums; }
+.md__auto .md__send { flex: none; }
+:global(.panel-shell[data-theme="light"] .md__auto .md__ic) { color: #92400e; }
 .md__group { display: grid; gap: 0.7rem; }
 .md__group h2 { margin: 0.4rem 0 0; font-size: 0.82rem; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; opacity: 0.6; }
 .md__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 0.8rem; }
@@ -149,6 +199,8 @@ watch(
 :global(.panel-shell[data-theme="light"] .md__ok) { color: #15803d; }
 :global(.panel-shell[data-theme="light"] .md__err) { color: #b91c1c; }
 @media (max-width: 600px) {
+  .md__auto { flex-wrap: wrap; }
+  .md__auto-copy { flex-basis: 70%; }
   .md__send { width: 100%; justify-content: center; }
 }
 </style>

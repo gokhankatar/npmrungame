@@ -47,6 +47,7 @@ export type FriendNotifType =
   | "guide_video"
   | "price_drop"
   | "tokens"
+  | "link_claim"
   | "translate_request"
   | "translate_ok"
   | "translate_no";
@@ -72,7 +73,7 @@ export type FriendNotification = {
   /** suggestion_reply: cevap metni + önerinin başı */
   message?: string;
   snippet?: string;
-  /** finished_sync: listede olmayan bitirilmiş oyun sayısı + ilk birkaç ad · year_recap: yıl özetindeki oyun sayısı · tokens: gelen jeton */
+  /** finished_sync: listede olmayan bitirilmiş oyun sayısı + ilk birkaç ad · year_recap: yıl özetindeki oyun sayısı · tokens: gelen jeton; hesap bağlamadan geldiyse `games` platform adları */
   count?: number;
   games?: string[];
   /** pixel_duel / pixel_result: düello (sonuçta sıra `count`ta) */
@@ -346,6 +347,7 @@ export function useFriendInbox() {
             type !== "guide_video" &&
             type !== "price_drop" &&
             type !== "tokens" &&
+            type !== "link_claim" &&
             type !== "translate_request" &&
             type !== "translate_ok" &&
             type !== "translate_no"
@@ -379,7 +381,7 @@ export function useFriendInbox() {
             message: data.message ? String(data.message) : undefined,
             snippet: data.snippet ? String(data.snippet) : undefined,
             count: Number(data.count) || undefined,
-            games: Array.isArray(data.games) ? data.games.map(String).slice(0, 3) : undefined,
+            games: Array.isArray(data.games) ? data.games.map(String).slice(0, type === "tokens" ? 6 : 3) : undefined,
             duelId: data.duelId ? String(data.duelId) : undefined,
             price: Number(data.price) > 0 ? Number(data.price) : undefined,
             currency: data.currency ? String(data.currency) : null,

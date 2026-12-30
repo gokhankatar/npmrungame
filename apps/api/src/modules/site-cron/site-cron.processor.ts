@@ -32,6 +32,8 @@ export const SITE_CRONS: Record<string, string> = {
   "youtube-chapters-asr": "6-59/20 * * * *",
   /** 20 dakikada bir: boşta katalog doldurma (eksik IGDB bitirme sürelerini sakinken doldur) */
   "backfill-catalog": "8-59/20 * * * *",
+  /** Yarım saatte bir: bir haftadır platform bağlamamış üyeye hatırlatma postası (site sahibi açtıysa, gündüz) */
+  "mail-campaign": "14-59/30 * * * *",
 };
 
 @Processor(SITE_CRON, { concurrency: Object.keys(SITE_CRONS).length, lockDuration: TIMEOUT_MS + 30_000 })

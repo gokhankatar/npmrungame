@@ -8,6 +8,7 @@ import { docCount, docList } from "../../utils/infra/docStore";
 import { userCaps } from "../../utils/modules/auth/roles";
 import { requireUser } from "../../utils/modules/auth/session";
 import { activeEndless, loadEndless } from "../../utils/modules/library/endlessConfig";
+import { queueOverview } from "../../utils/modules/youtube-chapters/engine";
 import { catalogTotals } from "../../utils/modules/catalog/catalogTotals";
 
 const safe = <T>(p: Promise<T>) => p.catch(() => null);
@@ -19,7 +20,7 @@ export default defineEventHandler(async (event) => {
   setHeader(event, "Cache-Control", "private, no-store");
   const has = (c: (typeof caps)[number]) => caps.includes(c);
 
-  const [suggestions, support, quiz, desktop, endless, catalog, deletions, giftPlayers, giftRemoved] = await Promise.all([
+  const [suggestions, support, quiz, desktop, endless, catalog, deletions, giftPlayers, giftRemoved, votes, requests, ytQueue, claims] = await Promise.all([
     has("suggestions.read") ? safe(docList("dev_suggestions", ["status"])) : skip,
     has("support.read") ? safe(docList("support_tickets", ["status"])) : skip,
     owner ? safe(apiFetch<Array<{ pending?: number; hidden?: boolean }>>("/admin/quiz/games", { event })) : skip,
@@ -29,6 +30,10 @@ export default defineEventHandler(async (event) => {
     owner ? safe(docCount("account_deletions", { field: "status", value: "pending" })) : skip,
     owner ? safe(docList("referral_joins", ["status"])) : skip,
     owner ? safe(docCount("referral_bans")) : skip,
+    owner ? safe(docCount("translate_votes")) : skip,
+    owner ? safe(apiFetch<{ requests: unknown[] }>("/internal/translations/overview").then((o) => o.requests.length)) : skip,
+    owner ? safe(queueOverview(1).then((o) => o.pending)) : skip,
+    owner ? safe(docCount("link_claims", { field: "state", value: "wait" })) : skip,
   ]);
 
   return {
@@ -42,6 +47,9 @@ export default defineEventHandler(async (event) => {
     endless: endless === null ? null : { active: endless },
     catalog: catalog === null ? null : { total: catalog },
     deletions: deletions === null ? null : { pending: deletions },
+    translate: votes === null || requests === null ? null : { pending: requests, votes },
+    ytQueue: ytQueue === null ? null : { pending: ytQueue },
+    claims: claims === null ? null : { pending: claims },
     gift: giftPlayers === null ? null : {
       players: giftPlayers.filter((j) => j.data.status !== "pending").length,
       pending: giftPlayers.filter((j) => j.data.status === "pending").length,
