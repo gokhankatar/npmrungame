@@ -25,6 +25,7 @@ export const ROLE_CAPS = [
   "notifications",
   // Site: her kutuda okumak ve işaretlemek / silmek ayrı (okuma açıksa sayfa menüde görünür)
   "discover",
+  "forum",
   "support.read",
   "support.write",
   "suggestions.read",

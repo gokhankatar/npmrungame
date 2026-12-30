@@ -48,6 +48,7 @@ export type FriendNotifType =
   | "price_drop"
   | "tokens"
   | "link_claim"
+  | "forum_review"
   | "translate_request"
   | "translate_ok"
   | "translate_no";
@@ -348,6 +349,7 @@ export function useFriendInbox() {
             type !== "price_drop" &&
             type !== "tokens" &&
             type !== "link_claim" &&
+            type !== "forum_review" &&
             type !== "translate_request" &&
             type !== "translate_ok" &&
             type !== "translate_no"

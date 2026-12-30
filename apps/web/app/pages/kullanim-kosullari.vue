@@ -41,6 +41,7 @@ useSeoMeta({
     <h2>{{ tt("4. İçerik ve davranış") }}</h2>
     <ul>
       <li>{{ tt("Keşfet, mesaj ve önerilerde yasa dışı, nefret veya spam içerik yasaktır.") }}</li>
+      <li>{{ tt("Forumda yazdıklarından sen sorumlusun. Yasa dışı içerik, hakaret, korsan oyun bağlantısı ve reklam yasaktır; bunları uyarmadan gizleyebilir ya da silebiliriz.") }}</li>
       <li>{{ tt("Başkalarının gizliliğine saygı gösterirsin.") }}</li>
       <li>{{ tt("Hizmeti bozacak otomatik saldırı / aşırı yük yasaktır.") }}</li>
     </ul>

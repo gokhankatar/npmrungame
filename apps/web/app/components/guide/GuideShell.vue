@@ -1,7 +1,6 @@
 <script setup lang="ts">
 /** Oyun rehberi sayfalarının iskeleti: arka plan, üst menü, ortalanmış içerik */
-import GiftNavLink from "~/components/layout/GiftNavLink.vue";
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 </script>
 
 <template>
@@ -15,13 +14,7 @@ import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="gs__links pnm-desktop" :aria-label="tt('Ana menü')">
-        <GiftNavLink chip />
-        <NuxtLink to="/oyun-rehberi">{{ tt("Uçtan uca rehberler") }}</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink to="/basla" class="gs__cta">{{ tt("Başla") }}</NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
     <main class="gs__main">
       <slot />
@@ -39,8 +32,4 @@ import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 .gs__nav { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .gs__brand { display: inline-flex; align-items: center; gap: 0.55rem; color: inherit; text-decoration: none; font-weight: 850; }
 .gs__brand img { border-radius: 0.55rem; }
-.gs__links { display: flex; align-items: center; gap: 0.85rem; flex-wrap: wrap; }
-.gs__links a { color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98)); text-decoration: none; font-size: 0.9rem; font-weight: 650; }
-.gs__links a:hover { color: color-mix(in oklab, #fff var(--tn), #0f172a); }
-.gs__cta { padding: 0.4rem 0.85rem; border-radius: 999px; background: rgba(102, 192, 244, 0.16); font-weight: 800 !important; }
 </style>

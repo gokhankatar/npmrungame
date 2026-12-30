@@ -20,5 +20,7 @@ Disallow: /auth/forgot-password
 Disallow: /auth/reset-password
 Disallow: /profile/
 Disallow: /game-detail/
+Disallow: /forum/yeni
 
 Sitemap: https://www.npmrungame.com/sitemap.xml
+Sitemap: https://www.npmrungame.com/sitemap-forum.xml

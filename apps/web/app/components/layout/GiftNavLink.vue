@@ -1,19 +1,9 @@
 <script setup lang="ts">
-/**
- * Üst menüdeki "Oyun hediyesi" bağlantısı (kampanya sayfası /oyun-hediyesi). Geniş ekranda çip, mobil menüde düz satır.
- * GIFT_LIVE kapalıyken yalnızca site sahibi görür; kampanya bittikten 14 gün sonra kendiliğinden kalkar.
- */
-import { isChannelOwner } from "~/utils/games/channelOwnerGames";
-import { GIFT_ENDS_AT, GIFT_LIVE } from "~/utils/referral/referral";
+/** Üst menüdeki "Oyun hediyesi" çipi (kampanya sayfası /oyun-hediyesi). Ne zaman göründüğü: useGiftVisible */
+import { useGiftVisible } from "~/composables/ui/useGiftVisible";
 
 defineProps<{ chip?: boolean }>();
-
-const { waitForAuth } = useAuthReady();
-const owner = ref(false);
-onMounted(async () => {
-  if (!GIFT_LIVE) owner.value = isChannelOwner((await waitForAuth().catch(() => null)) || undefined);
-});
-const show = computed(() => Date.now() < GIFT_ENDS_AT + 14 * 86_400_000 && (GIFT_LIVE || owner.value));
+const show = useGiftVisible();
 </script>
 
 <template>

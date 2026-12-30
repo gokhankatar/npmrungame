@@ -1,10 +1,9 @@
 <script setup lang="ts">
-import GiftNavLink from "~/components/layout/GiftNavLink.vue";
-import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
 /**
  * SEO landing — Google sitelink / zengin sonuç için crawlable anasayfa.
  * Girişli kullanıcı da burayı görebilir; panelden dönüş mümkün.
  */
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import { collection, getDocs, type Db } from "~/data/docs";
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import { CHANNEL_OWNER_UID } from "~/utils/games/channelOwnerGames";
@@ -16,28 +15,11 @@ definePageMeta({
 
 const { waitForAuth } = useAuthReady();
 const { $db } = useNuxtApp();
-const route = useRoute();
 const isLoggedIn = ref(false);
-const navOpen = ref(false);
-const heroWords = tt("Oyun Takip Uygulaması").split(" ");
-
-function closeNav() {
-  navOpen.value = false;
-}
-
-watch(navOpen, (open) => {
-  if (!import.meta.client) return;
-  document.documentElement.style.overflow = open ? "hidden" : "";
-});
-
-watch(
-  () => route.path,
-  () => closeNav()
-);
+const heroLines = [tt("Tüm oyun hayatın."), tt("Tek bir profilde.")].map((l) => l.split(" "));
 
 onUnmounted(() => {
   if (import.meta.client) {
-    document.documentElement.style.overflow = "";
     window.removeEventListener("resize", syncShortCols);
   }
 });
@@ -156,7 +138,7 @@ onMounted(async () => {
       <div class="land__veil" />
           </div>
 
-    <header class="land__nav" :class="{ 'land__nav--open': navOpen }">
+    <header class="land__nav">
       <NuxtLink to="/" class="land__brand" :aria-label="tt('npmrungame anasayfa')">
         <img
           src="/media/brand/oyuntakip-logo.png"
@@ -171,122 +153,26 @@ onMounted(async () => {
         </span>
       </NuxtLink>
 
-      <button
-        type="button"
-        class="land__menu-btn"
-        :aria-expanded="navOpen"
-        aria-controls="land-nav-panel"
-        :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
-        @click="navOpen = !navOpen"
-      >
-        <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
-      </button>
-
-      <nav class="land__nav-links land__nav-links--desktop" :aria-label="tt('Ana menü')">
-        <GiftNavLink chip />
-        <SubtitleNavLink chip />
-        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink
-          v-if="isLoggedIn"
-          to="/dashboard"
-          class="land__cta-sm"
-        >
-          <v-icon icon="mdi-view-dashboard-outline" size="16" />
-          {{ tt("Panele dön") }}
-        </NuxtLink>
-        <NuxtLink v-else to="/basla" class="land__cta-sm">
-          <v-icon icon="mdi-rocket-launch" size="16" />
-          {{ tt("Başla") }}
-        </NuxtLink>
-      </nav>
+      <PublicNavBar />
     </header>
-
-    <div
-      v-if="navOpen"
-      id="land-nav-panel"
-      class="land__nav-sheet"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="tt('Menü')"
-    >
-      <div class="land__nav-sheet__head">
-        <NuxtLink to="/" class="land__brand" @click="closeNav">
-          <img
-            src="/media/brand/oyuntakip-logo.png"
-            alt=""
-            class="land__logo"
-            width="40"
-            height="40"
-          />
-          <span class="land__brand-text">
-            <strong>npmrungame</strong>
-            <small>{{ tt("Oyun Takip Uygulaması") }}</small>
-          </span>
-        </NuxtLink>
-        <button
-          type="button"
-          class="land__menu-btn"
-          :aria-label="tt('Menüyü kapat')"
-          @click="closeNav"
-        >
-          <v-icon icon="mdi-close" size="22" />
-        </button>
-                </div>
-      <nav class="land__nav-sheet__links" :aria-label="tt('Mobil menü')">
-        <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
-        <GiftNavLink @click="closeNav" />
-        <SubtitleNavLink @click="closeNav" />
-        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink
-          v-if="isLoggedIn"
-          to="/dashboard"
-          class="land__cta-sm"
-          @click="closeNav"
-        >
-          <v-icon icon="mdi-view-dashboard-outline" size="16" />
-          {{ tt("Panele dön") }}
-        </NuxtLink>
-        <NuxtLink v-else to="/basla" class="land__cta-sm" @click="closeNav">
-          <v-icon icon="mdi-rocket-launch" size="16" />
-          {{ tt("Başla") }}
-        </NuxtLink>
-      </nav>
-      <div class="land__nav-sheet__prefs">
-        <CommonAppPreferences variant="inline" />
-              </div>
-              </div>
 
     <main>
       <section class="land__hero">
         <div class="land__hero-copy">
-        <p class="land__eyebrow">{{ tt("Oyun takip · başarım · oynama süresi") }}</p>
+        <p class="land__eyebrow">{{ tt("Oyun takip uygulaması · başarım · oynama süresi") }}</p>
         <h1 class="land__title">
-          <span class="land__title-main" :aria-label="tt('Oyun Takip Uygulaması')">
-            <span
-              v-for="(word, i) in heroWords"
-              :key="word"
-              class="land__word"
-              :style="{ '--i': i }"
-              aria-hidden="true"
-              >{{ word }}</span
-            >
+          <span class="land__title-main" :aria-label="heroLines.flat().join(' ')">
+            <span v-for="(line, l) in heroLines" :key="l" class="land__line" :class="{ 'land__line--accent': l }" aria-hidden="true">
+              <span v-for="(word, i) in line" :key="i" class="land__word" :style="{ '--i': l * 3 + i }">{{ word }}</span>
+            </span>
           </span>
         </h1>
-        <p class="land__lead">
-          {{ tt("Tüm platformlardaki") }}
-          <span class="land__chip"
-            ><v-icon icon="mdi-gamepad-variant-outline" size="15" />{{ tt("oyunların") }}</span
-          >,
-          <span class="land__chip"
-            ><v-icon icon="mdi-trophy-outline" size="15" />{{ tt("başarımların") }}</span
-          >
-          {{ tt("ve") }}
-          <span class="land__chip"
-            ><v-icon icon="mdi-clock-outline" size="15" />{{ tt("oynama sürelerin") }}</span
-          >
-          {{ tt("tek panelde. Kaç saat oynadığını, hangi seviyede olduğunu gör; oyuncu kartını paylaş ve diğer oyuncularla kıyasla.") }}
-        </p>
+        <p class="land__lead">{{ tt("Oyunlarını, başarımlarını ve oynama sürelerini tek yerde topla. Oyuncu kimliğini oluştur, senin gibi oyuncuları keşfet.") }}</p>
+        <ul class="land__chips">
+          <li><v-icon icon="mdi-gamepad-variant-outline" size="17" />{{ tt("Oyun Kütüphanesi") }}</li>
+          <li><v-icon icon="mdi-trophy-outline" size="17" />{{ tt("Başarımlar") }}</li>
+          <li><v-icon icon="mdi-clock-outline" size="17" />{{ tt("Oynama Süreleri") }}</li>
+        </ul>
         <div class="land__actions">
           <NuxtLink
             v-if="isLoggedIn"
@@ -479,6 +365,7 @@ onMounted(async () => {
           <div class="land__foot-col">
             <h4>{{ tt("Keşfet") }}</h4>
             <NuxtLink to="/kesfet">{{ tt("Oyuncular") }}</NuxtLink>
+            <NuxtLink to="/forum">{{ tt("Forum") }}</NuxtLink>
             <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
             <NuxtLink to="/basla">{{ tt("Başla") }}</NuxtLink>
         </div>
@@ -575,22 +462,6 @@ main,
   padding: 1.25rem 1.25rem 0;
 }
 
-.land__menu-btn {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-left: auto;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(var(--ink) / 0.16);
-  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
-  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
-  cursor: pointer;
-  position: relative;
-  z-index: 60;
-}
-
 .land__brand {
   display: inline-flex;
   align-items: center;
@@ -628,143 +499,6 @@ main,
   border-radius: 50%;
   object-fit: cover;
   border: 0;
-}
-
-.land__nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.35rem 0.9rem;
-}
-
-.land__nav-links a {
-  color: var(--land-muted);
-  text-decoration: none;
-  font-size: 0.88rem;
-  font-weight: 600;
-}
-
-.land__nav-links a:hover {
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
-}
-
-.land__nav-sheet {
-  display: none;
-}
-
-@media (max-width: 720px) {
-  .land__menu-btn {
-    display: inline-flex;
-  }
-
-  .land__nav-links--desktop {
-    display: none !important;
-  }
-
-  .land__nav-sheet {
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: 100dvh;
-    z-index: 50;
-    padding: 1.15rem 1.25rem 2rem;
-    background: color-mix(in srgb, #070b14 var(--dk), #fff);
-    box-sizing: border-box;
-  }
-
-  .land__nav-sheet__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .land__nav-sheet__links {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    flex: 1;
-  }
-
-  .land__nav-sheet__links a {
-    display: flex;
-    align-items: center;
-    padding: 1rem 1rem;
-    border-radius: 0.9rem;
-    color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
-    text-decoration: none;
-    font-size: 1.15rem;
-    font-weight: 750;
-    letter-spacing: -0.02em;
-    border: 1px solid rgb(var(--ink) / 0.08);
-    background: rgb(var(--ink) / 0.03);
-  }
-
-  .land__nav-sheet__links a:hover {
-    background: rgb(var(--ink) / 0.06);
-  }
-
-  .land__nav-sheet__links .land__cta-sm {
-    justify-content: center;
-    margin-top: 0.75rem;
-    min-height: 3rem;
-    border-radius: 0.9rem;
-    color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%,
-      color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%,
-      color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%
-    ) !important;
-    border: 1px solid rgb(var(--ink) / 0.22);
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
-      0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
-  }
-
-  .land__nav-sheet__links .land__cta-sm :deep(.v-icon) {
-    color: #04150e;
-  }
-
-  .land__nav-sheet__prefs {
-    margin-top: auto;
-    padding-top: 1.25rem;
-    padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-}
-
-.land__cta-sm {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.95rem 0.45rem 0.75rem;
-  border-radius: 999px;
-  font-weight: 800 !important;
-  letter-spacing: -0.02em;
-  color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
-  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%, color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%);
-  border: 1px solid rgb(var(--ink) / 0.22);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
-    0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
-  transition:
-    transform 0.15s ease,
-    filter 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.land__cta-sm:hover {
-  color: #04150e !important;
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, rgba(110, 231, 183, 0.45) var(--gk), rgb(37 99 235 / 0.45)),
-    0 10px 24px color-mix(in srgb, rgba(16, 185, 129, 0.38) var(--gk), rgb(37 99 235 / 0.38));
 }
 
 .land__hero {
@@ -814,11 +548,20 @@ main,
 
 .land__title-main {
   display: block;
-  font-size: clamp(2.35rem, 8.2vw, 5rem);
+  font-size: clamp(1.9rem, 8.2vw, 3.5rem);
   font-weight: 900;
   letter-spacing: -0.055em;
-  line-height: 1.02;
-  max-width: 14ch;
+  line-height: 1.06;
+}
+
+.land__line {
+  display: block;
+}
+
+/* İkinci satır düz vurgu renginde */
+.land__line--accent {
+  --word-top: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt));
+  --word-end: color-mix(in oklab, #34d399 var(--gk), var(--gt));
 }
 
 .land__word {
@@ -834,7 +577,7 @@ main,
       transparent 62%
     )
       -150% 0 / 250% 100% no-repeat,
-    linear-gradient(180deg, color-mix(in oklab, #fff var(--tn), #0f172a) 18%, color-mix(in oklab, #a7f3d0 var(--gk), var(--gt)) 78%, color-mix(in oklab, #34d399 var(--gk), var(--gt)) 100%);
+    linear-gradient(180deg, var(--word-top, color-mix(in oklab, #fff var(--tn), #0f172a)) 45%, var(--word-end, color-mix(in oklab, #fff var(--tn), #0f172a)) 100%);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -893,24 +636,30 @@ main,
   animation: land-rise 0.7s ease 0.08s both;
 }
 
-.land__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.32rem;
-  margin: 0.12rem 0;
-  padding: 0.12rem 0.6rem 0.12rem 0.45rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.35) var(--gk), rgb(37 99 235 / 0.35));
-  background: color-mix(in srgb, rgb(52 211 153 / 0.12) var(--gk), rgb(37 99 235 / 0.12));
-  color: color-mix(in oklab, #d1fae5 var(--gk), var(--gt));
-  font-size: 0.92em;
-  font-weight: 700;
-  line-height: 1.5;
-  white-space: nowrap;
-  vertical-align: baseline;
+.land__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 1.15rem 0 0;
+  padding: 0;
+  list-style: none;
+  animation: land-rise 0.7s ease 0.12s both;
 }
 
-.land__chip .v-icon {
+.land__chips li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 0.65rem;
+  border: 1px solid color-mix(in srgb, rgb(52 211 153 / 0.28) var(--gk), rgb(37 99 235 / 0.3));
+  background: color-mix(in srgb, rgb(52 211 153 / 0.08) var(--gk), rgb(37 99 235 / 0.08));
+  font-size: 0.9rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.land__chips .v-icon {
   color: var(--land-accent);
 }
 

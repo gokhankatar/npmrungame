@@ -22,6 +22,7 @@ type Stats = {
   translate: { pending: number; votes: number } | null;
   ytQueue: { pending: number } | null;
   claims: { pending: number } | null;
+  forum: { topics: number; waiting: number } | null;
   gift: { players: number; pending: number; removed: number } | null;
 };
 type Card = {
@@ -155,6 +156,14 @@ const META: Record<string, Omit<Card, "key" | "to" | "icon" | "title">> = {
       return c ? { text: fill("panel.services.claimsStat", { n: c.pending }), hot: c.pending > 0 } : null;
     },
   },
+  "/dashboard/forum-yonetimi": {
+    desc: tx("panel.services.forumDesc"),
+    tone: "#a78bfa",
+    stat: () => {
+      const f = stats.value?.forum;
+      return f ? { text: fill("panel.services.forumStat", { n: f.waiting, t: f.topics }), hot: f.waiting > 0 } : null;
+    },
+  },
   "/dashboard/mail-deneme": {
     desc: tx("panel.services.mailDemoDesc"),
     tone: "#38bdf8",
@@ -193,7 +202,7 @@ const cards = computed<Card[]>(() => {
 /** Kartların grubu (menü sırası grubun içinde korunur) */
 const GROUPS: { key: string; icon: string; to: string[] }[] = [
   { key: "panel.services.groupMembers", icon: "mdi-account-group-outline", to: ["/dashboard/suggestions", "/dashboard/support", "/dashboard/roller", "/dashboard/jeton-talepleri", "/dashboard/hesap-silme", "/dashboard/masaustu-kullanicilari"] },
-  { key: "panel.services.groupContent", icon: "mdi-layers-outline", to: ["/dashboard/quiz-sorulari", "/dashboard/oyun-cevirisi", "/dashboard/youtube-kuyrugu", "/dashboard/oyun-rehberleri", "/dashboard/katalog", "/dashboard/sonu-olmayan-oyunlar", "/dashboard/roadmap", "/dashboard/announcements"] },
+  { key: "panel.services.groupContent", icon: "mdi-layers-outline", to: ["/dashboard/forum-yonetimi", "/dashboard/quiz-sorulari", "/dashboard/oyun-cevirisi", "/dashboard/youtube-kuyrugu", "/dashboard/oyun-rehberleri", "/dashboard/katalog", "/dashboard/sonu-olmayan-oyunlar", "/dashboard/roadmap", "/dashboard/announcements"] },
   { key: "panel.services.groupInsight", icon: "mdi-chart-box-outline", to: ["/dashboard/traffic", "/dashboard/analiz-kayitlari", "/dashboard/sunucu", "/dashboard/yapay-zeka"] },
   { key: "panel.services.groupGrowth", icon: "mdi-bullhorn-outline", to: ["/dashboard/kampanya-yonetimi", "/dashboard/mail-deneme"] },
 ];

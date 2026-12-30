@@ -94,6 +94,7 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   else if (n.type === "gift_request") void navigateTo("/dashboard/kampanya-yonetimi");
   else if (n.type === "gift_result" || n.type === "gift_invite" || n.type === "gift_approved" || n.type === "gift_rejected" || n.type === "gift_warn") void navigateTo("/dashboard/oyun-hediyesi");
   else if (n.type === "guide_review" || n.type === "guide_video") void navigateTo("/dashboard/oyun-rehberleri");
+  else if (n.type === "forum_review") void navigateTo("/dashboard/forum-yonetimi");
   else if (n.type === "link_claim") void navigateTo("/dashboard/jeton-talepleri");
   else if (n.type === "translate_request") void navigateTo("/dashboard/oyun-cevirisi");
   else if (n.type === "translate_ok" || n.type === "translate_no") void navigateTo("/turkce-altyazi");
@@ -263,6 +264,8 @@ function notifText(n: (typeof notifications.value)[number]) {
         .replace("{shop}", n.shop || "Steam")
         .replace("{price}", n.price ? priceText(n.price, n.currency ?? null, locale.value === "en") : "")
         .replace("{cut}", String(n.cut || ""));
+    case "forum_review":
+      return tx("panel.notify.forumReview");
     case "link_claim":
       return tx("panel.notify.linkClaim").replace("{game}", n.game || "");
     case "translate_request":

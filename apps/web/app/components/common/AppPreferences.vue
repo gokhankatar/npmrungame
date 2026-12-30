@@ -6,8 +6,8 @@ import { useAppTheme } from "~/composables/ui/useAppTheme";
 
 withDefaults(
   defineProps<{
-    /** dropdown: app bar · inline: panel sidebar */
-    variant?: "dropdown" | "inline";
+    /** dropdown: app bar · inline: panel sidebar · rows: mobil menüde etiketli iki satır */
+    variant?: "dropdown" | "inline" | "rows";
   }>(),
   { variant: "dropdown" }
 );
@@ -42,7 +42,7 @@ const currentLocaleLabel = computed(
 );
 
 const currentTheme = computed(
-  () => themes.find((th) => th.id === preference.value) ?? themes[2]
+  () => themes.find((th) => th.id === preference.value) ?? themes[2]!
 );
 
 function toggleMenu(menu: "lang" | "theme") {
@@ -119,6 +119,26 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
             />
           </svg>
         </button>
+      </div>
+    </div>
+
+    <!-- Etiketli satırlar (mobil menü) -->
+    <div v-else-if="variant === 'rows'" class="prefs-rows">
+      <div class="prefs-rows__row" role="group" :aria-label="tx('prefs.language')">
+        <v-icon icon="mdi-web" size="20" />
+        <span>{{ tx("prefs.language") }}</span>
+        <div class="prefs-rows__seg">
+          <button v-for="item in locales" :key="item.id" type="button" :aria-pressed="locale === item.id" @click="setLocale(item.id)"><CommonLocaleFlag :locale="item.id" class="prefs-flag" />{{ item.label }}</button>
+        </div>
+      </div>
+      <div class="prefs-rows__row" role="group" :aria-label="tx('prefs.theme')">
+        <v-icon icon="mdi-theme-light-dark" size="20" />
+        <span>{{ tx("prefs.theme") }}<small>{{ tx(currentTheme.labelKey) }}</small></span>
+        <div class="prefs-rows__seg">
+          <button v-for="item in themes" :key="item.id" type="button" :title="tx(item.labelKey)" :aria-label="tx(item.labelKey)" :aria-pressed="preference === item.id" @click="setTheme(item.id)">
+            <svg class="prefs-svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" :d="themeIconPaths[item.id]" /></svg>
+          </button>
+        </div>
       </div>
     </div>
 
@@ -257,6 +277,7 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
         class="prefs-skel prefs-skel--inline"
         aria-hidden="true"
       />
+      <div v-else-if="variant === 'rows'" class="prefs-skel prefs-skel--rows" aria-hidden="true" />
       <div v-else class="prefs-skel prefs-skel--dd" aria-hidden="true">
         <span /><span />
       </div>
@@ -403,6 +424,19 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   box-shadow: 0 1px 3px rgb(15 23 42 / 0.1);
 }
 
+/* —— Etiketli satırlar (mobil menü) —— */
+.prefs-rows { overflow: hidden; border: 1px solid rgb(var(--ink) / 0.1); border-radius: 1.15rem; background: rgb(var(--ink) / 0.035); }
+.prefs-rows__row { display: flex; align-items: center; gap: 0.8rem; min-height: 3.6rem; padding: 0.35rem 0.45rem 0.35rem 1rem; }
+.prefs-rows__row + .prefs-rows__row { border-top: 1px solid rgb(var(--ink) / 0.08); }
+.prefs-rows__row > .v-icon { opacity: 0.7; }
+.prefs-rows__row > span { flex: 1; min-width: 0; font-size: 0.96rem; font-weight: 700; line-height: 1.25; }
+.prefs-rows__row small { display: block; font-size: 0.78rem; font-weight: 600; opacity: 0.7; }
+.prefs-rows__seg { display: flex; gap: 0.2rem; padding: 0.2rem; border-radius: 0.85rem; background: rgb(var(--ink) / 0.07); }
+.prefs-rows__seg button { display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 2.9rem; height: 2.5rem; padding: 0 0.7rem; border-radius: 0.68rem; color: color-mix(in oklab, #a8b5c8 var(--tk), #475569); font-size: 0.85rem; font-weight: 800; transition: background 0.15s, color 0.15s; }
+.prefs-rows__seg button[aria-pressed="true"] { background: color-mix(in srgb, #2b3a52 var(--dk), #fff); color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt)); box-shadow: 0 1px 4px rgb(0 0 0 / 0.18); }
+.prefs-rows__seg button:focus-visible { outline: 2px solid #34d399; outline-offset: 2px; }
+.prefs-rows__seg .prefs-svg { width: 1.2rem; height: 1.2rem; }
+
 /* —— Dropdown (app bar) — dark-first —— */
 .prefs-dd {
   display: flex;
@@ -544,6 +578,12 @@ onUnmounted(() => document.removeEventListener("click", onDocumentClick));
   width: 12rem;
   border-radius: 0.75rem;
   border: 1px solid rgb(var(--ink) / 0.08);
+  background: rgb(var(--ink) / 0.05);
+}
+
+.prefs-skel--rows {
+  height: 7.3rem;
+  border-radius: 1.15rem;
   background: rgb(var(--ink) / 0.05);
 }
 

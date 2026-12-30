@@ -1,5 +1,5 @@
 import type { H3Event } from "h3";
-import { capsFor, normalizeRolePerms, ROLE_CAPS, type RoleCap, type RolePerms } from "../../../../../../packages/shared/src/rolePerms";
+import { capsFor, normalizeRolePerms, ROLE_CAPS, staffKind, type RoleCap, type RolePerms } from "../../../../../../packages/shared/src/rolePerms";
 import { docCommit, docGet } from "../../infra/docStore";
 import { requireUser } from "./session";
 import { SERVER_OWNER_UID } from "../../integrations/ga4/ga4";
@@ -25,6 +25,12 @@ async function roleOf(uid: string): Promise<string> {
 /** Kullanıcı "üst yönetici" mi? */
 export async function isSeniorUid(uid: string): Promise<boolean> {
   return SENIOR_ROLES.has((await roleOf(uid)).toLowerCase());
+}
+
+/** Forumda 24 saatte açılabilecek konu: moderatör 10, yönetici 5, üye 1; site sahibi sınırsız (null) */
+export async function forumTopicsPerDay(uid: string): Promise<number | null> {
+  if (uid === SERVER_OWNER_UID) return null;
+  return { senior: 10, manager: 5, member: 1 }[staffKind(await roleOf(uid)) ?? "member"];
 }
 
 /** Site sahibi ya da yönetici mi? */

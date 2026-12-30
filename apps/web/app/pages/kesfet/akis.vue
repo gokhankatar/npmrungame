@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import PanelNotifyBell from "~/components/panel/PanelNotifyBell.vue";
 import DiscoverFeedRow from "~/components/discover/DiscoverFeedRow.vue";
 import DiscoverKesfetSkeleton from "~/components/discover/DiscoverKesfetSkeleton.vue";
@@ -31,25 +32,6 @@ const {
 
 const route = useRoute();
 const router = useRouter();
-const navOpen = ref(false);
-
-function closeNav() {
-  navOpen.value = false;
-}
-
-watch(navOpen, (open) => {
-  if (!import.meta.client) return;
-  document.documentElement.style.overflow = open ? "hidden" : "";
-});
-
-watch(
-  () => route.path,
-  () => closeNav()
-);
-
-onUnmounted(() => {
-  if (import.meta.client) document.documentElement.style.overflow = "";
-});
 
 function parseFilter(raw: unknown): DiscoverFeedFilter {
   const v = String(raw || "all");
@@ -144,55 +126,8 @@ watch([totalPages, page], ([tp, p]) => {
           <small>{{ tt("akış") }}</small>
         </span>
       </NuxtLink>
-      <div class="akis__nav-end">
-        <PanelNotifyBell v-if="meUid" variant="bar" />
-        <button
-          type="button"
-          class="akis__menu-btn"
-          :aria-expanded="navOpen"
-          aria-controls="akis-nav-panel"
-          :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
-          @click="navOpen = !navOpen"
-        >
-          <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
-        </button>
-        <nav class="akis__nav-links" :aria-label="tt('Akış menü')">
-          <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-          <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
-          <NuxtLink v-if="meUid" to="/dashboard" class="akis__cta"
-            >{{ tt("Panele dön") }}</NuxtLink
-          >
-          <NuxtLink v-else to="/basla" class="akis__cta">{{ tt("Başla") }}</NuxtLink>
-        </nav>
-      </div>
+      <PublicNavBar><PanelNotifyBell v-if="meUid" variant="bar" /></PublicNavBar>
     </header>
-
-    <div
-      v-if="navOpen"
-      id="akis-nav-panel"
-      class="akis__sheet"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="tt('Menü')"
-    >
-      <nav class="akis__sheet-links" :aria-label="tt('Mobil menü')">
-        <NuxtLink to="/kesfet" @click="closeNav">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink
-          v-if="meUid"
-          to="/dashboard"
-          class="akis__cta"
-          @click="closeNav"
-          >{{ tt("Panele dön") }}</NuxtLink
-        >
-        <NuxtLink v-else to="/basla" class="akis__cta" @click="closeNav"
-          >{{ tt("Başla") }}</NuxtLink
-        >
-      </nav>
-      <div class="akis__sheet-prefs">
-        <CommonAppPreferences variant="inline" />
-      </div>
-    </div>
 
     <main class="akis__main">
       <header class="akis__hero">
@@ -310,10 +245,8 @@ watch([totalPages, page], ([tp, p]) => {
     radial-gradient(60% 50% at 20% 0%, color-mix(in srgb, rgba(52, 211, 153, 0.14) var(--gk), rgb(37 99 235 / 0.14)), transparent 55%),
     linear-gradient(180deg, color-mix(in srgb, rgba(4, 7, 13, 0.55) var(--dk), rgb(245 247 250 / 0.65)), color-mix(in srgb, #04070d var(--dk), rgb(245 247 250 / 1)) 72%);
 }
-
 .akis__nav,
-.akis__main,
-.akis__sheet {
+.akis__main {
   position: relative;
   z-index: 1;
 }
@@ -327,12 +260,6 @@ watch([totalPages, page], ([tp, p]) => {
   max-width: max(880px * var(--wide-k, 1), var(--wide-min, 0px));
   margin: 0 auto;
   padding: 1rem 1.25rem;
-}
-
-.akis__nav-end {
-  display: flex;
-  align-items: center;
-  gap: 0.55rem;
 }
 
 .akis__brand {
@@ -368,76 +295,6 @@ watch([totalPages, page], ([tp, p]) => {
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: color-mix(in oklab, rgba(110, 231, 183, 0.85) var(--gk), color-mix(in srgb, var(--gt) 100%, transparent));
-}
-
-.akis__nav-links {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.akis__nav-links a {
-  color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98));
-  text-decoration: none;
-  font-size: 0.86rem;
-  font-weight: 700;
-}
-
-.akis__nav-links a:hover,
-.akis__nav-links a.router-link-active {
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
-}
-
-.akis__cta {
-  padding: 0.45rem 0.85rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, rgba(52, 211, 153, 0.16) var(--gk), rgb(37 99 235 / 0.16));
-  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
-  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt)) !important;
-}
-
-.akis__menu-btn {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(var(--ink) / 0.16);
-  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
-  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
-  cursor: pointer;
-}
-
-.akis__sheet {
-  position: fixed;
-  inset: 0;
-  z-index: 50;
-  display: grid;
-  align-content: start;
-  gap: 1rem;
-  padding: 5.5rem 1.25rem 1.5rem;
-  background: color-mix(in srgb, rgba(4, 7, 13, 0.96) var(--dk), rgb(255 255 255 / 0.96));
-}
-
-.akis__sheet-links {
-  display: grid;
-  gap: 0.55rem;
-}
-
-.akis__sheet-links a {
-  display: block;
-  padding: 0.85rem 1rem;
-  border-radius: 0.85rem;
-  border: 1px solid rgb(var(--ink) / 0.1);
-  background: color-mix(in srgb, rgba(8, 12, 20, 0.8) var(--dk), rgb(255 255 255 / 0.8));
-  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
-  text-decoration: none;
-  font-weight: 750;
-}
-
-.akis__sheet-prefs {
-  padding-top: 0.5rem;
 }
 
 .akis__main {
@@ -623,14 +480,6 @@ watch([totalPages, page], ([tp, p]) => {
   color: color-mix(in oklab, #fff var(--tn), #0f172a);
   font-size: 1rem;
 }
-
-@media (max-width: 760px) {
-  .akis__menu-btn {
-    display: inline-flex;
-  }
-
-  .akis__nav-links {
-    display: none;
-  }
-}
+/* Ortak menü sığsın diye üst şerit içerikten geniş */
+.akis__nav { max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px)); }
 </style>

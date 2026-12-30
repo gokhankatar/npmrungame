@@ -13,6 +13,7 @@ import { AiUsageModule } from "./modules/ai-usage/ai-usage.module.js";
 import { AuthApiModule } from "./modules/auth/auth-api.module.js";
 import { ChatModule } from "./modules/chat/chat.module.js";
 import { DocsModule } from "./modules/docs/docs.module.js";
+import { ForumModule } from "./modules/forum/forum.module.js";
 import { GuidesModule } from "./modules/guides/guides.module.js";
 import { HealthModule } from "./modules/health/health.module.js";
 import { ListsModule } from "./modules/lists/lists.module.js";
@@ -47,6 +48,7 @@ import { UsersModule } from "./modules/users/users.module.js";
     ChatModule,
     DocsModule,
     TranslationsModule,
+    ForumModule,
   ],
   providers: [
     { provide: APP_FILTER, useClass: AllExceptionsFilter },

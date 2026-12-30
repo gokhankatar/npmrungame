@@ -43,6 +43,9 @@ useSeoMeta({
         <strong>{{ tt("Çeviri oylaması:") }}</strong> {{ tt("Oy verdiğin oyun. Üye olmadan oy verirsen kişi başına tek oy kuralı için bu tarayıcıya bir çerez bırakılır, IP adresin ve ülken kaydedilir. Bunları yalnızca site yönetimi görür; herkese açık sayfada yalnızca oy sayıları durur.") }}
       </li>
       <li>
+        <strong>{{ tt("Forum:") }}</strong> {{ tt("Açtığın konular, cevapların, beğenilerin ve şikâyetlerin. Konu ve cevapların kullanıcı adınla herkese açıktır, arama motorlarında çıkabilir. Hesabın silinirse yazıların kalır ama adın kaldırılır.") }}
+      </li>
+      <li>
         <strong>{{ tt("İletişim formu:") }}</strong> {{ tt("ad, e-posta ve mesajın (yanıt için).") }}
       </li>
       <li>

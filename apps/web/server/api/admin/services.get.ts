@@ -20,7 +20,7 @@ export default defineEventHandler(async (event) => {
   setHeader(event, "Cache-Control", "private, no-store");
   const has = (c: (typeof caps)[number]) => caps.includes(c);
 
-  const [suggestions, support, quiz, desktop, endless, catalog, deletions, giftPlayers, giftRemoved, votes, requests, ytQueue, claims] = await Promise.all([
+  const [suggestions, support, quiz, desktop, endless, catalog, deletions, giftPlayers, giftRemoved, votes, requests, ytQueue, claims, forum] = await Promise.all([
     has("suggestions.read") ? safe(docList("dev_suggestions", ["status"])) : skip,
     has("support.read") ? safe(docList("support_tickets", ["status"])) : skip,
     owner ? safe(apiFetch<Array<{ pending?: number; hidden?: boolean }>>("/admin/quiz/games", { event })) : skip,
@@ -34,6 +34,7 @@ export default defineEventHandler(async (event) => {
     owner ? safe(apiFetch<{ requests: unknown[] }>("/internal/translations/overview").then((o) => o.requests.length)) : skip,
     owner ? safe(queueOverview(1).then((o) => o.pending)) : skip,
     owner ? safe(docCount("link_claims", { field: "state", value: "wait" })) : skip,
+    has("forum") ? safe(apiFetch<{ topics: number; pending: number; waiting: number }>("/internal/forum/counts")) : skip,
   ]);
 
   return {
@@ -50,6 +51,8 @@ export default defineEventHandler(async (event) => {
     translate: votes === null || requests === null ? null : { pending: requests, votes },
     ytQueue: ytQueue === null ? null : { pending: ytQueue },
     claims: claims === null ? null : { pending: claims },
+    // Şikâyetler yalnızca site sahibinin kuyruğunda
+    forum: forum && { topics: forum.topics, waiting: owner ? forum.waiting : forum.pending },
     gift: giftPlayers === null ? null : {
       players: giftPlayers.filter((j) => j.data.status !== "pending").length,
       pending: giftPlayers.filter((j) => j.data.status === "pending").length,

@@ -4,7 +4,7 @@
  * sayfalı canlı sıralama (rozet puanı), nasıl katılınır ve kurallar. Girişliysen kendi satırın vurgulanır.
  * Site sahibi sıralamada katılımcıyı eleyebilir ya da geri alabilir.
  */
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { GIFT_ENDS_AT, GIFT_GAMES, GIFT_PAGE_SIZE, REF_CAMPAIGN_CODE, REF_MEMBER_CODE, REF_MIN_PLAYERS, type GiftBoard, type PublicGiftBoard } from "~/utils/referral/referral";
@@ -312,12 +312,7 @@ const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="36" height="36" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="og__links pnm-desktop">
-        <NuxtLink to="/kesfet">{{ L("Keşfet", "Discover") }}</NuxtLink>
-        <NuxtLink to="/rehber">{{ L("Rehberler", "Guides") }}</NuxtLink>
-        <NuxtLink to="/dashboard">{{ L("Panel", "Dashboard") }}</NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <main id="detay" class="og__main">
@@ -463,19 +458,16 @@ const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
 }
 .og__glow { position: absolute; inset: 0 0 auto; height: 44rem; pointer-events: none; background: radial-gradient(50% 60% at 15% 10%, rgb(74 222 128 / 0.16), transparent 70%), radial-gradient(45% 60% at 90% 20%, rgb(167 139 250 / 0.16), transparent 70%); }
 .og__nav, .og__main { position: relative; max-width: 74rem; margin: 0 auto; padding: 1rem 1.25rem; }
-.og__nav, .og__brand, .og__links { display: flex; align-items: center; }
+.og__nav,
+.og__brand { display: flex; align-items: center; }
 .og__nav { justify-content: space-between; }
 .og__brand { gap: 0.65rem; color: inherit; font-weight: 800; text-decoration: none; }
 .og__brand img { border-radius: 50%; }
-.og__links { gap: 1.4rem; }
-.og__links a { color: var(--soft); font-size: 0.9rem; font-weight: 700; text-decoration: none; }
-.og__links a:hover { color: var(--acc); }
 .og__main { display: flex; flex-direction: column; gap: 1.4rem; padding-bottom: 4rem; }
 
 
 .og__banner { position: relative; isolation: isolate; overflow: hidden; min-height: 100vh; min-height: 100svh; display: flex; }
-.og__banner + .og__nav { position: absolute; top: 0; left: 0; right: 0; z-index: 5; color: #f1f5f9; }
-.og__banner + .og__nav .og__links a { color: #e2e8f0; text-shadow: 0 1px 8px rgb(0 0 0 / 0.6); }
+.og__banner + .og__nav { position: absolute; top: 0; left: 0; right: 0; z-index: 5; color: #f1f5f9; --sitenav-ink: #e2e8f0; --sitenav-ink-on: #86efac; --sitenav-shadow: 0 1px 8px rgb(0 0 0 / 0.6); }
 .og__banner-bg { position: absolute; inset: 0; z-index: -1; background: #05080f; }
 .og__slices { position: absolute; inset: 0 -8%; display: flex; }
 .og__slice { position: relative; flex: 1; overflow: hidden; transform: skewX(-14deg); border-right: 3px solid rgb(74 222 128 / 0.55); box-shadow: 0 0 30px rgb(74 222 128 / 0.35); }
@@ -523,7 +515,6 @@ const fmt = (n: number) => n.toLocaleString(en.value ? "en-US" : "tr-TR");
 .og__hero h1 { margin: 0 0 0.9rem; font-size: clamp(2rem, 5vw, 4rem); font-weight: 900; line-height: 1.05; letter-spacing: -0.02em; }
 .og__hero h1 span { color: var(--acc); }
 .og__lead { margin: 0 auto 1.3rem; max-width: 46rem; font-size: 1rem; line-height: 1.65; color: var(--soft); }
-.og__cta { display: flex; flex-wrap: wrap; align-items: center; gap: 0.8rem; }
 .og__code { display: inline-flex; align-items: center; gap: 0.9rem; height: 56px; padding: 0 1.1rem 0 1.3rem; border-radius: 14px; border: 1.5px dashed color-mix(in oklab, var(--acc) 60%, transparent); background: rgb(74 222 128 / 0.06); color: inherit; cursor: pointer; transition: border-color 0.2s, background 0.2s, box-shadow 0.2s; }
 .og__code:hover { background: rgb(74 222 128 / 0.1); box-shadow: 0 0 28px -8px rgb(74 222 128 / 0.6); }
 .og__code.done { border-style: solid; border-color: var(--acc); }

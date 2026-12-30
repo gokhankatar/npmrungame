@@ -41,6 +41,8 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 - **Dış servis hataları:** ayrıntı Redis'te `apierr:v1:<gün>` (kaç kez) ve `apierrts:v1:<gün>` (son an, `ok|` = düzeldi), 9 gün durur; arayüzü Sunucu durumu → Dış servisler. "API hatalarına bak" denirse canlıdaki bu iki kaydı oku (yalnızca okuma). Kayda anahtar, jeton ya da kullanıcı adı yazma (`server/utils/infra/apiErrors.ts`).
 - **IGDB:** `apps/web/server/utils/integrations/igdb/igdb.ts`, bitirme süreleri ve eşleştirme `apps/web/server/utils/modules/library/timeToBeat.ts`.
 - **Masaüstü uygulaması:** `apps/desktop/` — Windows (Electron). Siteyi kendi penceresinde açar, bildirim gösterir, PlayStation kodunu kendisi alır, Epic + Nintendo verisini kullanıcının PC'sinden okur (eski adı Connector; `appId` ve veri klasörü aynı kalmalı). Site ile köprü: `apps/web/app/utils/desktop/desktopApp.ts`. Türkçe altyazı bu uygulamaya modül olarak eklenecek. Ayrıntı: `apps/desktop/README.md`.
+- **Forum:** `/forum`; kurallar ve sınırlar `apps/api/src/modules/forum`, sayfalar `apps/web/app/pages/forum`. `forum` yetkisi yalnızca bekleyen yazıyı onaylar; gizleme, silme, kilitleme ve şikâyetler site sahibinde.
+- **Herkese açık üst menü:** tek yerde, `apps/web/app/components/layout/PublicNavBar.vue` (mobil: `PublicNavMenu.vue`). Sayfaya ayrı menü yazma.
 - **Dil (TR/EN):** panel metinleri `tx("anahtar")`, diğer sayfalar `tt("Türkçe metin")` (`apps/web/app/utils/tt.ts`); İngilizcesi `utils/i18n/en.ts` sözlüğüne eklenir. Veritabanına yazılan metne `tt` koyma, gösterirken çevir. Sunucunun kullandığı `app/utils` dosyalarında `tt` yok.
 - **İkonlar:** MDI 5.x (yeni ikon kullanmadan önce adın bu sürümde olduğunu kontrol et).
 

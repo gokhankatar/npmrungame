@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import GiftNavLink from "~/components/layout/GiftNavLink.vue";
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import TranslationVotes from "~/components/translate/TranslationVotes.vue";
 import { useGameTranslation } from "~/composables/desktop/useGameTranslation";
 import store from "~/store/store";
@@ -130,7 +129,6 @@ const loggedIn = computed(() => !!_store.user?.uid);
 /** Menüde "Panele dön": sunucu çizimiyle uyuşsun diye sayfa açıldıktan sonra */
 const mounted = ref(false);
 onMounted(() => (mounted.value = true));
-const signedIn = computed(() => mounted.value && loggedIn.value);
 /** Oturum ve üyenin oyunları belli olana dek kartta iskelet durur ("giriş yap" ya da "yakında" bir an görünmesin) */
 const authChecked = ref(false);
 const failed = ref(false);
@@ -152,15 +150,7 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="sub__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
-        <GiftNavLink chip />
-        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink to="/indir">{{ tt("Windows uygulaması") }}</NuxtLink>
-        <NuxtLink v-if="signedIn" to="/dashboard" class="sub__cta"><v-icon icon="mdi-view-dashboard-outline" size="16" /> {{ tt("Panele dön") }}</NuxtLink>
-        <NuxtLink v-else to="/basla" class="sub__cta"><v-icon icon="mdi-rocket-launch" size="16" /> {{ tt("Başla") }}</NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <main class="sub__main">
@@ -357,31 +347,6 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
 }
 .sub__brand img {
   border-radius: 50%;
-}
-.sub__nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 0.6rem 1rem;
-}
-.sub__nav-links a {
-  color: var(--text);
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 650;
-}
-.sub__nav-links a:hover {
-  color: var(--accent);
-}
-.sub__nav-links a.sub__cta {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
-  color: color-mix(in srgb, #04130d var(--gk), #fff);
 }
 .sub__main {
   display: grid;
@@ -1008,4 +973,6 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
     animation: none;
   }
 }
+/* Ortak menü sığsın diye üst şerit içerikten geniş */
+.sub__nav { max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px)); }
 </style>

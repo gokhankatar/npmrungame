@@ -1,23 +1,7 @@
 <script setup lang="ts">
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 definePageMeta({
   layout: false,
-});
-
-const route = useRoute();
-const navOpen = ref(false);
-function closeNav() {
-  navOpen.value = false;
-}
-watch(navOpen, (open) => {
-  if (!import.meta.client) return;
-  document.documentElement.style.overflow = open ? "hidden" : "";
-});
-watch(
-  () => route.path,
-  () => closeNav()
-);
-onUnmounted(() => {
-  if (import.meta.client) document.documentElement.style.overflow = "";
 });
 
 const features = [
@@ -71,67 +55,8 @@ const features = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <button
-        type="button"
-        class="about__menu-btn"
-        :aria-expanded="navOpen"
-        aria-controls="about-nav-panel"
-        :aria-label="navOpen ? tt('Menüyü kapat') : tt('Menüyü aç')"
-        @click="navOpen = !navOpen"
-      >
-        <v-icon :icon="navOpen ? 'mdi-close' : 'mdi-menu'" size="22" />
-      </button>
-      <nav class="about__nav-links about__nav-links--desktop" :aria-label="tt('Ana menü')">
-        <NuxtLink to="/rehber">{{ tt("Rehber") }}</NuxtLink>
-        <NuxtLink to="/iletisim">{{ tt("İletişim") }}</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink to="/basla" class="about__cta-sm">
-          <v-icon icon="mdi-rocket-launch" size="16" />
-          {{ tt("Başla") }}
-        </NuxtLink>
-      </nav>
+      <PublicNavBar />
     </header>
-
-    <div
-      v-if="navOpen"
-      id="about-nav-panel"
-      class="about__nav-sheet"
-      role="dialog"
-      aria-modal="true"
-      :aria-label="tt('Menü')"
-    >
-      <div class="about__nav-sheet__head">
-        <NuxtLink to="/" class="about__brand" @click="closeNav">
-          <img
-            src="/media/brand/oyuntakip-logo.png"
-            alt=""
-            width="40"
-            height="40"
-          />
-          <span>npmrungame</span>
-        </NuxtLink>
-        <button
-          type="button"
-          class="about__menu-btn"
-          :aria-label="tt('Menüyü kapat')"
-          @click="closeNav"
-        >
-          <v-icon icon="mdi-close" size="22" />
-        </button>
-      </div>
-      <nav class="about__nav-sheet__links" :aria-label="tt('Mobil menü')">
-        <NuxtLink to="/rehber" @click="closeNav">{{ tt("Rehber") }}</NuxtLink>
-        <NuxtLink to="/iletisim" @click="closeNav">{{ tt("İletişim") }}</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar" @click="closeNav">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink to="/basla" class="about__cta-sm" @click="closeNav">
-          <v-icon icon="mdi-rocket-launch" size="16" />
-          {{ tt("Başla") }}
-        </NuxtLink>
-      </nav>
-      <div class="about__nav-sheet__prefs">
-        <CommonAppPreferences variant="inline" />
-      </div>
-    </div>
 
     <main class="about__main">
       <section class="about__hero">
@@ -294,153 +219,12 @@ const features = [
   border: 1px solid rgb(var(--ink) / 0.18);
 }
 
-.about__menu-btn {
-  display: none;
-  align-items: center;
-  justify-content: center;
-  width: 2.5rem;
-  height: 2.5rem;
-  margin-left: auto;
-  border-radius: 0.75rem;
-  border: 1px solid rgb(var(--ink) / 0.16);
-  background: color-mix(in srgb, rgba(8, 12, 20, 0.72) var(--dk), rgb(255 255 255 / 0.72));
-  color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
-  cursor: pointer;
-  position: relative;
-  z-index: 60;
-}
-
-.about__nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.85rem;
-}
-
-.about__nav-links a {
-  color: var(--muted);
-  text-decoration: none;
-  font-size: 0.88rem;
-  font-weight: 600;
-}
-
-.about__nav-links a:hover {
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
-}
-
-.about__nav-sheet {
-  display: none;
-}
-
 @media (max-width: 720px) {
-  .about__menu-btn {
-    display: inline-flex;
-  }
 
   .about__nav {
     position: relative;
     z-index: 30;
   }
-
-  .about__nav-links--desktop {
-    display: none !important;
-  }
-
-  .about__nav-sheet {
-    display: flex;
-    flex-direction: column;
-    position: fixed;
-    inset: 0;
-    width: 100%;
-    height: 100%;
-    min-height: 100dvh;
-    z-index: 50;
-    padding: 1.15rem 1.25rem 2rem;
-    background: color-mix(in srgb, #070b14 var(--dk), #fff);
-    box-sizing: border-box;
-  }
-
-  .about__nav-sheet__head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 1.5rem;
-  }
-
-  .about__nav-sheet__links {
-    display: flex;
-    flex-direction: column;
-    gap: 0.35rem;
-    flex: 1;
-  }
-
-  .about__nav-sheet__links a {
-    display: flex;
-    align-items: center;
-    padding: 1rem 1rem;
-    border-radius: 0.9rem;
-    color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
-    text-decoration: none;
-    font-size: 1.15rem;
-    font-weight: 750;
-    border: 1px solid rgb(var(--ink) / 0.08);
-    background: rgb(var(--ink) / 0.03);
-  }
-
-  .about__nav-sheet__links .about__cta-sm {
-    justify-content: center;
-    margin-top: 0.75rem;
-    min-height: 3rem;
-    border-radius: 0.9rem;
-    color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
-    background: linear-gradient(
-      135deg,
-      color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%,
-      color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%,
-      color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%
-    ) !important;
-    border: 1px solid rgb(var(--ink) / 0.22);
-    box-shadow:
-      0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
-      0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
-  }
-
-  .about__nav-sheet__links .about__cta-sm :deep(.v-icon) {
-    color: #04150e;
-  }
-
-  .about__nav-sheet__prefs {
-    margin-top: auto;
-    padding-top: 1.25rem;
-    padding-bottom: env(safe-area-inset-bottom, 0);
-  }
-}
-
-.about__cta-sm {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.95rem 0.45rem 0.75rem;
-  border-radius: 999px;
-  font-weight: 800 !important;
-  letter-spacing: -0.02em;
-  color: color-mix(in srgb, #04150e var(--gk), #fff) !important;
-  background: linear-gradient(135deg, color-mix(in srgb, #6ee7b7 var(--gk), var(--gb)) 0%, color-mix(in srgb, #34d399 var(--gk), var(--gb)) 45%, color-mix(in srgb, #10b981 var(--gk), var(--gb)) 100%);
-  border: 1px solid rgb(var(--ink) / 0.22);
-  box-shadow:
-    0 0 0 1px color-mix(in srgb, rgba(52, 211, 153, 0.25) var(--gk), rgb(37 99 235 / 0.25)),
-    0 8px 20px color-mix(in srgb, rgba(16, 185, 129, 0.28) var(--gk), rgb(37 99 235 / 0.28));
-  transition:
-    transform 0.15s ease,
-    filter 0.15s ease,
-    box-shadow 0.15s ease;
-}
-
-.about__cta-sm:hover {
-  color: #04150e !important;
-  filter: brightness(1.06);
-  transform: translateY(-1px);
 }
 
 .about__main {
@@ -741,4 +525,6 @@ const features = [
     transform: translateX(70%);
   }
 }
+/* Ortak menü sığsın diye üst şerit içerikten geniş */
+.about__nav { max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px)); }
 </style>

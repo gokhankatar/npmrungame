@@ -73,7 +73,7 @@ export const APP_ROLE_OPTIONS: Array<{
 }> = [
   { value: "user", labelTr: "Kullanıcı", labelEn: "User" },
   { value: "manager", labelTr: "Yönetici", labelEn: "Manager" },
-  { value: "senior", labelTr: "Üst yönetici", labelEn: "Senior manager" },
+  { value: "senior", labelTr: "Moderatör", labelEn: "Moderator" },
 ];
 
 export function roleLabelTr(role: unknown): string {

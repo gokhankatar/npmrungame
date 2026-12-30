@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import GiftNavLink from "~/components/layout/GiftNavLink.vue";
-import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import { addListGame, getListDocs } from "~/utils/games/listStore";
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 import {
   SITE_NAME,
   SITE_URL,
@@ -407,23 +405,7 @@ useHead(() => ({
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="mp__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
-        <GiftNavLink chip />
-        <SubtitleNavLink chip />
-        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/en-cok-oynananlar" class="mp__active">
-          {{ tt("En çok oynananlar") }}
-        </NuxtLink>
-        <NuxtLink v-if="signedIn" to="/dashboard" class="mp__cta-sm">
-          <v-icon icon="mdi-view-dashboard-outline" size="16" />
-          {{ tt("Panele dön") }}
-        </NuxtLink>
-        <NuxtLink v-else to="/basla" class="mp__cta-sm">
-          <v-icon icon="mdi-rocket-launch" size="16" />
-          {{ tt("Başla") }}
-        </NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <main class="mp__main">
@@ -881,32 +863,6 @@ useHead(() => ({
 }
 .mp__brand img {
   border-radius: 50%;
-}
-.mp__nav-links {
-  display: flex;
-  align-items: center;
-  gap: 1.1rem;
-  flex-wrap: wrap;
-  justify-content: flex-end;
-}
-.mp__nav-links a {
-  color: var(--mp-muted);
-  text-decoration: none;
-  font-weight: 700;
-  font-size: 0.9rem;
-}
-.mp__nav-links a:hover,
-.mp__nav-links a.mp__active {
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
-}
-.mp__cta-sm {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.45rem 0.9rem;
-  border-radius: 999px;
-  background: linear-gradient(135deg, color-mix(in srgb, #34d399 var(--gk), var(--gb)), color-mix(in srgb, #10b981 var(--gk), var(--gb)));
-  color: color-mix(in srgb, #04130d var(--gk), #fff) !important;
 }
 @media (max-width: 640px) {
   .mp__hide-sm {

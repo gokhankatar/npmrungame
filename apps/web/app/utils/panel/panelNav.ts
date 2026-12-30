@@ -45,6 +45,12 @@ export const panelNavItems: PanelNavItem[] = [
     icon: "mdi-compass-outline",
   },
   {
+    title: "Forum",
+    titleKey: "panel.nav.forum",
+    to: "/forum",
+    icon: "mdi-forum-outline",
+  },
+  {
     title: "Oyunlarım",
     titleKey: "panel.nav.myGames",
     icon: "mdi-gamepad-variant-outline",
@@ -414,6 +420,13 @@ export const adminServiceItems: PanelNavItem[] = [
     to: "/dashboard/jeton-talepleri",
     icon: "mdi-star-circle-outline",
     ownerOnly: true,
+  },
+  {
+    title: "Forum yönetimi",
+    titleKey: "panel.services.forum",
+    to: "/dashboard/forum-yonetimi",
+    icon: "mdi-forum-outline",
+    cap: "forum",
   },
   {
     title: "Mail deneme",

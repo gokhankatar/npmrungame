@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
+
 const platforms = [
   { icon: "mdi-steam", label: "Steam" },
   { icon: "mdi-microsoft-xbox", label: "Xbox" },
   { icon: "mdi-sony-playstation", label: "PSN" },
+  { icon: EPIC_GAMES_ICON, label: "Epic" },
   { icon: "mdi-nintendo-switch", label: "Switch" },
 ];
 
@@ -12,7 +15,7 @@ const outputs = [
   { icon: "mdi-card-account-details-outline", label: tt("Oyuncu kartı") },
 ];
 
-const chipX = [14, 38, 62, 86];
+const chipX = [10, 30, 50, 70, 90];
 const outX = [17, 50, 83];
 </script>
 
@@ -173,7 +176,7 @@ const outX = [17, 50, 83];
   top: 9%;
   flex-direction: column;
   gap: 0.15rem;
-  min-width: 4.2rem;
+  min-width: 3.9rem;
   padding: 0.55rem 0.5rem;
   color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
 }
@@ -395,8 +398,8 @@ const outX = [17, 50, 83];
 
 @media (max-width: 420px) {
   .flow__chip {
-    min-width: 3.4rem;
-    padding: 0.4rem 0.3rem;
+    min-width: 3.1rem;
+    padding: 0.4rem 0.25rem;
   }
 
   .flow__out {

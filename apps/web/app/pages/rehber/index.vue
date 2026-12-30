@@ -1,7 +1,5 @@
 <script setup lang="ts">
-import GiftNavLink from "~/components/layout/GiftNavLink.vue";
-import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import GuideContactCta from "~/components/layout/GuideContactCta.vue";
 definePageMeta({
   layout: false,
@@ -136,13 +134,7 @@ const guides = [
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guides__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
-        <GiftNavLink chip />
-        <SubtitleNavLink chip />
-        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink to="/basla" class="guides__cta">{{ tt("Başla") }}</NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <main class="guides__main">
@@ -258,34 +250,6 @@ const guides = [
   border-radius: 0.55rem;
 }
 
-.guides__nav-links {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-}
-
-.guides__nav-links a {
-  color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98));
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 650;
-}
-
-.guides__nav-links a:hover {
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
-}
-
-.guides__cta {
-  padding: 0.4rem 0.85rem;
-  border-radius: 999px;
-  background: rgba(102, 192, 244, 0.16);
-  color: color-mix(in oklab, #d7eefc var(--tn), #0f172a);
-  text-decoration: none;
-  font-weight: 800;
-  font-size: 0.88rem;
-}
-
 .guides__eyebrow {
   margin: 1rem 0 0;
   font-size: 0.75rem;
@@ -365,4 +329,6 @@ const guides = [
 .guides__arrow {
   color: color-mix(in oklab, #66c0f4 var(--ck), #006894);
 }
+/* Ortak menü sığsın diye üst şerit içerikten geniş */
+.guides__nav { max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px)); }
 </style>

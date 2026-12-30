@@ -19,23 +19,27 @@ model User {
   updatedAt   DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   lastSeenAt  DateTime? @map("last_seen_at") @db.Timestamptz(3)
 
-  quizPlayer   QuizPlayer?
-  quizAttempts QuizAttempt[]
-  quizProgress QuizProgress[]
-  quizSeen     QuizSeen[]
-  listItems    ListItem[]
-  secrets      UserSecret[]
-  sessions     Session[]
+  quizPlayer     QuizPlayer?
+  quizAttempts   QuizAttempt[]
+  quizProgress   QuizProgress[]
+  quizSeen       QuizSeen[]
+  listItems      ListItem[]
+  secrets        UserSecret[]
+  sessions       Session[]
   trustedDevices TrustedDevice[]
 
   /// Argon2id ya da Firebase'den gelen özet (packages/db/src/password.ts). Boşsa yalnızca Google ile girilir
-  passwordHash  String?   @map("password_hash")
-  emailVerified Boolean   @default(false) @map("email_verified")
-  googleId      String?   @unique @map("google_id") @db.VarChar(64)
-  photoUrl      String?   @map("photo_url") @db.VarChar(1000)
-  lastLoginAt   DateTime? @map("last_login_at") @db.Timestamptz(3)
-  translations GameTranslationUser[]
+  passwordHash        String?                  @map("password_hash")
+  emailVerified       Boolean                  @default(false) @map("email_verified")
+  googleId            String?                  @unique @map("google_id") @db.VarChar(64)
+  photoUrl            String?                  @map("photo_url") @db.VarChar(1000)
+  lastLoginAt         DateTime?                @map("last_login_at") @db.Timestamptz(3)
+  translations        GameTranslationUser[]
   translationRequests GameTranslationRequest[]
+  forumTopics         ForumTopic[]
+  forumReplies        ForumReply[]
+  forumLikes          ForumLike[]
+  forumReports        ForumReport[]
 
   @@map("users")
 }
@@ -201,10 +205,10 @@ enum GameList {
 }
 
 model ListItem {
-  userId    String   @map("user_id") @db.VarChar(128)
+  userId    String    @map("user_id") @db.VarChar(128)
   list      GameList
   /// Oyundan türeyen sabit kimlik (auto_…) aynı oyunun iki kez eklenmesini önler
-  id        String   @db.VarChar(200)
+  id        String    @db.VarChar(200)
   /// Kartta gösterilen oyun bilgisi; kaynağa göre (RAWG, IGDB, Steam, PSN) alanları değişir
   game      Json
   createdAt DateTime? @map("created_at") @db.Timestamptz(3)
@@ -422,4 +426,99 @@ model GameTranslationRequest {
   @@id([slug, userId])
   @@index([status, createdAt])
   @@map("game_translation_requests")
+}
+
+// ---------------------------------------------------------------- forum
+
+/// Konu. Yazarı hesabını silerse konu ve cevaplar kalır, adı "Silinmiş üye" olur
+model ForumTopic {
+  id         Int       @id @default(autoincrement())
+  /// soru · tartisma · coop · ceviri
+  kind       String    @db.VarChar(16)
+  title      String    @db.VarChar(140)
+  /// Düz metin; HTML hiçbir yerde yorumlanmaz
+  body       String
+  /// IGDB oyunu (isteğe bağlı); adı ve kapağı açıldığı andaki hâliyle
+  gameId     Int?      @map("game_id")
+  gameName   String?   @map("game_name") @db.VarChar(200)
+  gameCover  String?   @map("game_cover") @db.VarChar(300)
+  /// Kartın arka planı: oyunun yatay görseli
+  gameArt    String?   @map("game_art") @db.VarChar(300)
+  authorId   String?   @map("author_id") @db.VarChar(128)
+  /// open · pending (onay bekliyor) · hidden
+  status     String    @default("open") @db.VarChar(16)
+  locked     Boolean   @default(false)
+  /// Yayındaki cevap ve beğeni sayısı (liste hızlı olsun diye burada da durur)
+  replyCount Int       @default(0) @map("reply_count")
+  likeCount  Int       @default(0) @map("like_count")
+  viewCount  Int       @default(0) @map("view_count")
+  lastPostAt DateTime  @default(now()) @map("last_post_at") @db.Timestamptz(3)
+  createdAt  DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  editedAt   DateTime? @map("edited_at") @db.Timestamptz(3)
+
+  author  User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  replies ForumReply[]
+  likes   ForumLike[]
+  reports ForumReport[]
+
+  @@index([status, lastPostAt(sort: Desc)])
+  @@index([gameId])
+  @@index([authorId, createdAt])
+  @@map("forum_topics")
+}
+
+model ForumReply {
+  id        Int       @id @default(autoincrement())
+  topicId   Int       @map("topic_id")
+  body      String
+  authorId  String?   @map("author_id") @db.VarChar(128)
+  status    String    @default("open") @db.VarChar(16)
+  likeCount Int       @default(0) @map("like_count")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  editedAt  DateTime? @map("edited_at") @db.Timestamptz(3)
+
+  topic   ForumTopic    @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  author  User?         @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  likes   ForumLike[]
+  reports ForumReport[]
+
+  @@index([topicId, status, id])
+  @@index([authorId, createdAt])
+  @@map("forum_replies")
+}
+
+/// Beğeni: konu ya da cevap (ikisinden biri dolu)
+model ForumLike {
+  id      Int    @id @default(autoincrement())
+  userId  String @map("user_id") @db.VarChar(128)
+  topicId Int?   @map("topic_id")
+  replyId Int?   @map("reply_id")
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic ForumTopic? @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  reply ForumReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+  @@unique([userId, replyId])
+  @@map("forum_likes")
+}
+
+/// Şikâyet: konu ya da cevap. Karar verilince closedAt dolar
+model ForumReport {
+  id        Int       @id @default(autoincrement())
+  userId    String    @map("user_id") @db.VarChar(128)
+  topicId   Int?      @map("topic_id")
+  replyId   Int?      @map("reply_id")
+  reason    String    @db.VarChar(300)
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  closedAt  DateTime? @map("closed_at") @db.Timestamptz(3)
+
+  user  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  topic ForumTopic? @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  reply ForumReply? @relation(fields: [replyId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, topicId])
+  @@unique([userId, replyId])
+  @@index([closedAt, createdAt])
+  @@map("forum_reports")
 }

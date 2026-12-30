@@ -1,6 +1,6 @@
 <script setup lang="ts">
 /** Windows uygulamasının indirme sayfası. Dosya: /api/connector/download (GitHub'daki son sürüm) */
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import { useAppDownload } from "~/composables/ui/useAppDownload";
 import { desktopApp } from "~/utils/desktop/desktopApp";
 
@@ -39,12 +39,7 @@ onBeforeUnmount(() => (started.value = false));
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="36" height="36" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="dl__links pnm-desktop">
-        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/rehber">{{ tt("Rehberler") }}</NuxtLink>
-        <NuxtLink to="/dashboard">{{ tt("Panel") }}</NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <main class="dl__main">
@@ -135,8 +130,7 @@ onBeforeUnmount(() => (started.value = false));
   padding: 1rem 1.25rem;
 }
 .dl__nav,
-.dl__brand,
-.dl__links {
+.dl__brand {
   display: flex;
   align-items: center;
 }
@@ -152,18 +146,6 @@ onBeforeUnmount(() => (started.value = false));
 .dl__brand img,
 .dl__wincopy img {
   border-radius: 50%;
-}
-.dl__links {
-  gap: 1.4rem;
-}
-.dl__links a {
-  color: var(--soft);
-  font-size: 0.9rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-.dl__links a:hover {
-  color: var(--acc);
 }
 .dl__hero {
   display: grid;
@@ -335,4 +317,6 @@ onBeforeUnmount(() => (started.value = false));
     justify-content: center;
   }
 }
+/* Ortak menü sığsın diye üst şerit içerikten geniş */
+.dl__nav { max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px)); }
 </style>

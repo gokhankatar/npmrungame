@@ -1,13 +1,11 @@
 <script setup lang="ts">
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import { addDoc, collection, serverTimestamp } from "~/data/docs";
 import { VForm } from "vuetify/components";
 import { type FeedbackMessageOnContact } from "~/composables/core/interfaces";
 import { footer_social_links } from "~/utils/site/Footer_Links";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";
 import warningImg from "~/assets/img/warning_anim.gif";
-import GiftNavLink from "~/components/layout/GiftNavLink.vue";
-import SubtitleNavLink from "~/components/layout/SubtitleNavLink.vue";
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
 
 const { $db } = useNuxtApp();
 const display = useDisplay();
@@ -114,14 +112,7 @@ const handleForm = async () => {
         <img src="/media/brand/oyuntakip-logo.png" alt="" width="40" height="40" />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="ct__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
-        <GiftNavLink chip />
-        <SubtitleNavLink chip />
-        <NuxtLink to="/en-cok-oynananlar">{{ tt("En çok oynananlar") }}</NuxtLink>
-        <NuxtLink to="/rehber">{{ L("S.S.S.", "FAQ") }}</NuxtLink>
-        <NuxtLink to="/basla" class="ct__cta">{{ tt("Başla") }}</NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <div class="ct__wrap">
@@ -379,29 +370,6 @@ const handleForm = async () => {
 }
 .ct__brand img {
   border-radius: 0.55rem;
-}
-.ct__nav-links {
-  display: flex;
-  align-items: center;
-  gap: 0.85rem;
-  flex-wrap: wrap;
-}
-.ct__nav-links a {
-  color: color-mix(in oklab, rgba(232, 238, 247, 0.78) var(--tn), rgb(11 18 32 / 0.98));
-  text-decoration: none;
-  font-size: 0.9rem;
-  font-weight: 650;
-}
-.ct__nav-links a:hover {
-  color: color-mix(in oklab, #fff var(--tn), #0f172a);
-}
-.ct__nav-links a.ct__cta {
-  padding: 0.4rem 0.85rem;
-  border-radius: 999px;
-  background: rgba(102, 192, 244, 0.16);
-  color: color-mix(in oklab, #d7eefc var(--tn), #0f172a);
-  font-weight: 800;
-  font-size: 0.88rem;
 }
 
 .ct__wrap {

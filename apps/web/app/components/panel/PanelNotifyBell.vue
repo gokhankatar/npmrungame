@@ -140,6 +140,12 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     void navigateTo(n.type === "translate_request" ? "/dashboard/oyun-cevirisi" : "/turkce-altyazi");
     return;
   }
+  if (n.type === "forum_review") {
+    open.value = false;
+    if (!n.read) void markRead(n.id);
+    void navigateTo("/dashboard/forum-yonetimi");
+    return;
+  }
   if (n.type === "link_claim") {
     open.value = false;
     if (!n.read) void markRead(n.id);
@@ -424,6 +430,10 @@ const whenFull = (ms: number) =>
               <p v-else-if="n.type === 'guide_ready'">{{ tx("panel.notify.guideReady").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'price_drop'">{{ priceLine(n) }}</p>
               <p v-else-if="n.type === 'guide_video'">{{ tx("panel.notify.guideVideo").replace("{game}", n.game || "") }}</p>
+              <p v-else-if="n.type === 'forum_review'">
+                <strong>{{ n.fromName }}</strong>
+                {{ tx("panel.notify.forumReview") }}
+              </p>
               <p v-else-if="n.type === 'link_claim'">
                 <strong>{{ n.fromName }}</strong>
                 {{ tx("panel.notify.linkClaim").replace("{game}", n.game || "") }}

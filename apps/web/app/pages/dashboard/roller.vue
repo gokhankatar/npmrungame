@@ -64,12 +64,18 @@ const SECTIONS: { key: string; icon: string; rows: Row[] }[] = [
     icon: "mdi-web",
     rows: [{ cap: "discover", icon: "mdi-compass-outline" }],
   },
+  {
+    key: "forum",
+    icon: "mdi-forum-outline",
+    rows: [{ cap: "forum", icon: "mdi-check-circle-outline" }],
+  },
 ];
 /** Tabloda olmayan, yalnızca site sahibinin işleri (bilgi için) */
 const OWNER_ONLY = [
   { key: "roles", icon: "mdi-shield-key-outline" },
   { key: "assign", icon: "mdi-account-key-outline" },
   { key: "announcements", icon: "mdi-bullhorn-outline" },
+  { key: "forum", icon: "mdi-forum-outline" },
   { key: "quiz", icon: "mdi-head-question-outline" },
   { key: "roadmapEdit", icon: "mdi-map-marker-path" },
   { key: "endless", icon: "mdi-infinity" },

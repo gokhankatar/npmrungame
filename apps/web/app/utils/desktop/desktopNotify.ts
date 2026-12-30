@@ -38,6 +38,8 @@ export function toastFor(n: Record<string, any>, tx: (key: string) => string): (
       return { group: "quiz", title: tx("panel.notify.quizInviteTitle"), body: tx("panel.notify.quizInviteText"), path: "/dashboard/quiz" };
     case "badge":
       return { group: "badge", title, body: tx("panel.notify.badgeEarned"), path: "/dashboard/rozetler" };
+    case "forum_review":
+      return { group: "suggestion", title, body: tx("panel.notify.forumReview"), path: "/dashboard/forum-yonetimi" };
     case "link_claim":
       return { group: "suggestion", title, body: tx("panel.notify.linkClaim").replace("{game}", n.gameName || ""), path: "/dashboard/jeton-talepleri" };
     case "translate_request":

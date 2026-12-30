@@ -243,7 +243,7 @@ watch(
 );
 
 function roleLabel(role: string) {
-  if (role === "senior") return "Üst yönetici";
+  if (role === "senior") return "Moderatör";
   if (role === "manager") return "Yönetici";
   return "Kullanıcı";
 }
@@ -829,7 +829,7 @@ async function confirmBanBulkDelete() {
                         v-else-if="p.role === 'senior'"
                         class="owner-players__badge owner-players__badge--mgr"
                       >
-                        üst yönetici
+                        moderatör
                       </span>
                       <span
                         v-else-if="p.role === 'manager'"

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 /** Türkçe Çeviriler sayfası: istenen oyunu arayıp oy verme ve herkese açık sıralama. Kişi başına tek oy */
+import WavingFlagTr from "~/components/translate/WavingFlagTr.vue";
 import type { VoteBoard, VoteGame, VoteHit } from "~/utils/translate/votes";
 
 const { $auth } = useNuxtApp() as any;
@@ -14,6 +15,8 @@ const busy = ref(0);
 const note = ref<{ text: string; bad?: boolean } | null>(null);
 const all = ref(false);
 const FIRST = 6;
+/** Banner görseli (IGDB, Final Fantasy VII Rebirth): sol yarısı karanlık, yazı üstüne oturur */
+const ART = "https://images.igdb.com/igdb/image/upload/t_1080p/ar6by1.jpg";
 
 const games = computed(() => (all.value ? board.value?.games : board.value?.games.slice(0, FIRST)) ?? []);
 const top = computed(() => board.value?.games[0]?.n || 1);
@@ -79,32 +82,36 @@ async function vote(g: VoteGame) {
 
 <template>
   <section class="tv" aria-labelledby="tv-title">
-    <header>
-      <h2 id="tv-title">{{ tt("Türkçesini istediğin bir oyun var mı?") }}</h2>
-      <p>{{ tt("Adını yaz, listeden seç. Sıradaki çeviride en çok istenenlere bakarız. Herkesin tek oyu var, istersen başka oyuna taşırsın.") }}</p>
-    </header>
+    <div class="tv__banner">
+      <img class="tv__art" :src="ART" alt="" width="1920" height="1080" loading="lazy" />
+      <header>
+        <WavingFlagTr class="tv__flag" />
+        <h2 id="tv-title">{{ tt("Türkçesini istediğin bir oyun var mı?") }}</h2>
+        <p>{{ tt("Adını yaz, listeden seç. Sıradaki çeviride en çok istenenlere bakarız. Herkesin tek oyu var, istersen başka oyuna taşırsın.") }}</p>
+      </header>
 
-    <div class="tv__search">
-      <v-icon icon="mdi-magnify" size="22" />
-      <input v-model="q" type="search" autocomplete="off" maxlength="60" :placeholder="tt('Oyun adı yaz')" :aria-label="tt('Çevirisini istediğin oyunu ara')" />
-      <v-progress-circular v-if="searching" indeterminate size="18" width="2" />
+      <div class="tv__search">
+        <v-icon icon="mdi-magnify" size="22" />
+        <input v-model="q" type="search" autocomplete="off" maxlength="60" :placeholder="tt('Oyun adı yaz')" :aria-label="tt('Çevirisini istediğin oyunu ara')" />
+        <v-progress-circular v-if="searching" indeterminate size="18" width="2" />
+      </div>
+      <ul v-if="hits.length" class="tv__hits">
+        <li v-for="h in hits" :key="h.id">
+          <button type="button" :disabled="h.ready || !!busy || board?.mine === h.id" @click="vote(h)">
+            <img v-if="h.cover" :src="h.cover" alt="" loading="lazy" /><span v-else class="tv__nocover"><v-icon icon="mdi-gamepad-variant-outline" size="18" /></span>
+            <b>{{ h.name }}<small v-if="h.year">{{ h.year }}</small></b>
+            <em>{{ h.ready ? tt("Çevirisi hazır") : board?.mine === h.id ? tt("Oy verdin") : tt("Oy ver") }}</em>
+          </button>
+        </li>
+      </ul>
+      <p v-else-if="searched && !searching" class="tv__muted">{{ tt("Bu adla bir bilgisayar oyunu bulamadık. İngilizce adını dene.") }}</p>
+      <p v-if="note" class="tv__note" :class="{ bad: note.bad }" role="status"><v-icon :icon="note.bad ? 'mdi-alert-circle-outline' : 'mdi-check-circle'" size="18" />{{ note.text }}</p>
+      <p v-if="board && !board.total" class="tv__first"><v-icon icon="mdi-thumb-up-outline" size="17" />{{ tt("Henüz oy yok, ilk oyu sen ver.") }}</p>
     </div>
-    <ul v-if="hits.length" class="tv__hits">
-      <li v-for="h in hits" :key="h.id">
-        <button type="button" :disabled="h.ready || !!busy || board?.mine === h.id" @click="vote(h)">
-          <img v-if="h.cover" :src="h.cover" alt="" loading="lazy" /><span v-else class="tv__nocover"><v-icon icon="mdi-gamepad-variant-outline" size="18" /></span>
-          <b>{{ h.name }}<small v-if="h.year">{{ h.year }}</small></b>
-          <em>{{ h.ready ? tt("Çevirisi hazır") : board?.mine === h.id ? tt("Oy verdin") : tt("Oy ver") }}</em>
-        </button>
-      </li>
-    </ul>
-    <p v-else-if="searched && !searching" class="tv__muted">{{ tt("Bu adla bir bilgisayar oyunu bulamadık. İngilizce adını dene.") }}</p>
-    <p v-if="note" class="tv__note" :class="{ bad: note.bad }" role="status"><v-icon :icon="note.bad ? 'mdi-alert-circle-outline' : 'mdi-check-circle'" size="18" />{{ note.text }}</p>
 
     <p v-if="failed" class="tv__muted">{{ tt("Oylar yüklenemedi.") }} <button type="button" class="tv__more" @click="load">{{ tt("Tekrar dene") }}</button></p>
     <ol v-else-if="!board" class="tv__list" aria-hidden="true"><li v-for="n in 3" :key="n" class="tv__sk" /></ol>
-    <p v-else-if="!board.total" class="tv__muted">{{ tt("Henüz oy yok, ilk oyu sen ver.") }}</p>
-    <template v-else>
+    <template v-else-if="board.total">
       <h3>{{ tt("En çok istenenler") }} <span>{{ tt("{0} oy", [board.total]) }}</span></h3>
       <ol class="tv__list">
         <li v-for="(g, i) in games" :key="g.id" :class="{ mine: board.mine === g.id }">
@@ -128,16 +135,23 @@ async function vote(g: VoteGame) {
 
 <style scoped>
 .tv { display: grid; gap: 1rem; }
-.tv h2 { margin: 0; font-size: 1.35rem; font-weight: 850; }
-.tv header p { max-width: 46rem; margin: 0.35rem 0 0; color: var(--muted); line-height: 1.55; }
+/* Banner her temada koyu: yazı görselin karanlık yarısında durur */
+.tv__banner { --dk: 100%; --ck: 100%; --tk: 100%; --ink: 255 255 255; --text: #fff; --muted: #c3cddc; --accent: #6ee7b7; position: relative; display: grid; align-content: center; gap: 1rem; min-height: clamp(19rem, 30vw, 24rem); padding: clamp(1.25rem, 3.5vw, 2.75rem); overflow: hidden; isolation: isolate; border-radius: 1.6rem; background: #05070d; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.12), 0 30px 60px -34px rgb(0 0 0 / 0.8); color: #fff; }
+.tv .tv__art { position: absolute; z-index: -2; top: 0; right: 0; width: min(100%, 60rem); height: 100%; max-height: 30rem; border-radius: 0; object-fit: cover; object-position: 100% 35%; -webkit-mask: linear-gradient(90deg, transparent, #000 35%) intersect, linear-gradient(180deg, #000 24rem, transparent 30rem); mask: linear-gradient(90deg, transparent, #000 35%) intersect, linear-gradient(180deg, #000 24rem, transparent 30rem); }
+.tv__banner::before { content: ""; position: absolute; z-index: -1; inset: 0; background: linear-gradient(90deg, #05070d 20%, rgb(5 7 13 / 0.78) 52%, rgb(5 7 13 / 0.05) 78%); }
+.tv__banner > :not(.tv__art) { width: min(100%, max(33rem, 46%)); }
+.tv__flag { margin-bottom: 1.1rem; }
+.tv h2 { margin: 0; font-size: clamp(1.55rem, 3.4vw, 2.35rem); font-weight: 900; letter-spacing: -0.025em; line-height: 1.15; text-wrap: balance; }
+.tv header p { margin: 0.6rem 0 0; color: var(--muted); line-height: 1.6; }
+.tv__first { display: flex; align-items: center; gap: 0.45rem; color: var(--muted); font-size: 0.9rem; font-weight: 650; }
 .tv h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0.4rem 0 0; font-size: 1rem; font-weight: 800; }
 .tv h3 span, .tv__muted { color: var(--muted); font-size: 0.88rem; font-weight: 600; }
 .tv p { margin: 0; }
-.tv__search { display: flex; align-items: center; gap: 0.7rem; padding: 0 1.1rem; border: 1px solid rgb(var(--ink) / 0.2); border-radius: 1rem; background: color-mix(in srgb, rgb(10 16 27 / 0.75) var(--dk), #fff); }
+.tv__search { display: flex; align-items: center; gap: 0.7rem; padding: 0 1.1rem; border: 1px solid rgb(var(--ink) / 0.2); border-radius: 1rem; background: color-mix(in srgb, rgb(10 16 27 / 0.82) var(--dk), #fff); backdrop-filter: blur(8px); }
 .tv__search:focus-within { border-color: var(--accent); }
 .tv__search input { flex: 1; min-width: 0; height: 3.3rem; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 1rem; font-weight: 600; }
 .tv__hits, .tv__list { display: grid; gap: 0.5rem; margin: 0; padding: 0; list-style: none; }
-.tv__hits { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tv__hits { grid-template-columns: minmax(0, 1fr); max-height: 21rem; overflow-y: auto; padding: 0.4rem; border-radius: 1rem; background: rgb(10 16 27 / 0.86); }
 .tv__hits button { display: flex; align-items: center; gap: 0.8rem; width: 100%; padding: 0.55rem 0.9rem 0.55rem 0.55rem; border-radius: 0.9rem; background: rgb(var(--ink) / 0.06); text-align: left; }
 .tv__hits button:hover:not(:disabled) { background: rgb(var(--ink) / 0.13); }
 .tv__hits button:disabled { opacity: 0.6; }
@@ -163,7 +177,11 @@ async function vote(g: VoteGame) {
 .tv__more { justify-self: start; font-weight: 750; text-decoration: underline; text-underline-offset: 3px; }
 .tv button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (max-width: 720px) {
-  .tv__hits { grid-template-columns: minmax(0, 1fr); }
+  /* Dar ekranda görsel üstte, yazı altında */
+  .tv__banner { align-content: end; padding-top: 11rem; }
+  .tv .tv__art { width: 100%; height: 14rem; object-position: 82% 40%; -webkit-mask: linear-gradient(180deg, #000 55%, transparent); mask: linear-gradient(180deg, #000 55%, transparent); }
+  .tv__banner::before { background: none; }
+  .tv__banner > :not(.tv__art) { width: 100%; }
   .tv__list li { grid-template-columns: 1.2rem auto minmax(0, 1fr) auto; gap: 0.7rem; padding: 0.6rem 0.7rem; }
   .tv__list button { grid-column: 1 / -1; }
 }

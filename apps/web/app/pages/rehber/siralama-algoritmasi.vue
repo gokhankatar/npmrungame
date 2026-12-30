@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 import GuideContactCta from "~/components/layout/GuideContactCta.vue";
 import {
   RANK_WEIGHTS as W,
@@ -147,15 +147,7 @@ const faq = [
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="guide__nav-links pnm-desktop" :aria-label="tt('Ana menü')">
-        <NuxtLink to="/rehber">{{ tt("Rehberler") }}</NuxtLink>
-        <NuxtLink to="/kesfet">{{ tt("Keşfet") }}</NuxtLink>
-        <NuxtLink to="/basla" class="guide__cta-sm">
-          <v-icon icon="mdi-rocket-launch" size="16" />
-          {{ tt("Başla") }}
-        </NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <main class="guide__main">
@@ -369,30 +361,6 @@ const faq = [
 
 .guide__brand img {
   border-radius: 50%;
-}
-
-.guide__nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.65rem;
-  align-items: center;
-}
-
-.guide__nav-links a {
-  color: var(--g-muted);
-  text-decoration: none;
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
-.guide__cta-sm {
-  display: inline-flex !important;
-  align-items: center;
-  gap: 0.3rem;
-  padding: 0.4rem 0.75rem;
-  border-radius: 999px;
-  background: color-mix(in srgb, rgba(105, 240, 174, 0.16) var(--gk), rgb(37 99 235 / 0.16));
-  color: color-mix(in oklab, #d1fae5 var(--gk), var(--gt)) !important;
 }
 
 .guide__main {
@@ -727,4 +695,6 @@ const faq = [
     grid-column: 2;
   }
 }
+/* Ortak menü sığsın diye üst şerit içerikten geniş */
+.guide__nav { max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px)); }
 </style>

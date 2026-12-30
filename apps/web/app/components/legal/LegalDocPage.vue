@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import PublicNavMenu from "~/components/layout/PublicNavMenu.vue";
+import PublicNavBar from "~/components/layout/PublicNavBar.vue";
 
 defineProps<{
   eyebrow: string;
@@ -26,13 +26,7 @@ defineProps<{
         />
         <span>npmrungame</span>
       </NuxtLink>
-      <nav class="legal__nav-links pnm-desktop" :aria-label="tt('Yasal menü')">
-        <NuxtLink to="/gizlilik">{{ tt("Gizlilik") }}</NuxtLink>
-        <NuxtLink to="/kullanim-kosullari">{{ tt("Koşullar") }}</NuxtLink>
-        <NuxtLink to="/cerez-politikasi">{{ tt("Çerezler") }}</NuxtLink>
-        <NuxtLink to="/iletisim" class="legal__cta-sm">{{ tt("İletişim") }}</NuxtLink>
-      </nav>
-      <PublicNavMenu />
+      <PublicNavBar />
     </header>
 
     <main class="legal__main">
@@ -121,33 +115,6 @@ defineProps<{
 .legal__brand img {
   border-radius: 999px;
   border: 1px solid rgb(var(--ink) / 0.14);
-}
-
-.legal__nav-links {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.65rem 0.85rem;
-}
-
-.legal__nav-links a {
-  color: var(--legal-muted);
-  text-decoration: none;
-  font-size: 0.82rem;
-  font-weight: 700;
-}
-
-.legal__nav-links a:hover,
-.legal__nav-links a.router-link-active {
-  color: var(--legal-accent);
-}
-
-.legal__cta-sm {
-  padding: 0.3rem 0.65rem !important;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, rgba(52, 211, 153, 0.35) var(--gk), rgb(37 99 235 / 0.35));
-  background: color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1));
-  color: color-mix(in oklab, #6ee7b7 var(--gk), var(--gt)) !important;
 }
 
 .legal__main {
@@ -255,4 +222,6 @@ defineProps<{
 .legal__more a:hover {
   color: var(--legal-accent);
 }
+/* Ortak menü sığsın diye üst şerit içerikten geniş */
+.legal__nav { max-width: max(1180px * var(--wide-k, 1), var(--wide-min, 0px)); }
 </style>

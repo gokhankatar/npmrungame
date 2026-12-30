@@ -103,7 +103,7 @@ async function setPlayerRole(role: AppUserRole) {
     }
     roleMsg.value =
       role === "senior"
-        ? "Üst yönetici yapıldı (site trafiğini de görür) — kullanıcıya bildirim gitti."
+        ? "Moderatör yapıldı (site trafiğini de görür) — kullanıcıya bildirim gitti."
         : role === "manager"
           ? "Yönetici yapıldı — kullanıcıya bildirim gitti."
           : "Rol kullanıcıya düşürüldü — bildirim gitti.";
