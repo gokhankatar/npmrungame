@@ -213,7 +213,7 @@ watch(loggedIn, (on) => on && import.meta.client && void sync().catch(() => (fai
                 </div>
                 <div v-if="hasPatch(g)" class="sub__box sub__patch">
                   <h4 class="sub__way"><span>2</span>{{ tt("Yamayı indirerek") }}</h4>
-                  <p class="sub__way-text">{{ tt("Ubisoft Connect'ten indirilen oyunun Aralık 2026 sürümü için hazırlandı. Oyunun metin dosyasını değiştirir, istersen geri alırsın.") }}</p>
+                  <p class="sub__way-text">{{ tt("Ubisoft Connect'ten indirilen oyunun 11059809 sürümü için hazırlandı. Oyunun metin dosyasını değiştirir, istersen geri alırsın.") }}</p>
                   <button v-if="canPatch(g.slug)" type="button" class="sub__btn sub__game-btn" :disabled="!!busy" @click="doIt(g.slug, () => getPatch(g.slug))">
                     <v-icon icon="mdi-download" size="18" />
                     {{ tt("Yamayı indir ({0} MB)", [sizeOf(g.slug)]) }}

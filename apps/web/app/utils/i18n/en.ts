@@ -1856,7 +1856,7 @@ export const EN: Record<string, string> = {
   "Oyunu nereden indirdiğin ve sürümü fark etmez. Oyun dosyaları değişmez, çeviri güncellenince kendiliğinden gelir.": "It doesn't matter where you got the game or which version it is. Game files stay as they are, and updates to the translation arrive by themselves.",
   "Yamayı indirerek": "With the patch",
   "Yama Steam sürümünde denenmedi. Dosyayı tanımazsa oyuna dokunmaz.": "The patch has not been tested on the Steam version. If it does not recognise the file, it leaves the game alone.",
-  "Ubisoft Connect'ten indirilen oyunun Aralık 2026 sürümü için hazırlandı. Oyunun metin dosyasını değiştirir, istersen geri alırsın.": "Made for the December 2026 version from Ubisoft Connect. It changes the game text file, and you can undo it.",
+  "Ubisoft Connect'ten indirilen oyunun 11059809 sürümü için hazırlandı. Oyunun metin dosyasını değiştirir, istersen geri alırsın.": "Made for version 11059809 from Ubisoft Connect. It changes the game text file, and you can undo it.",
   "Yamayı indir ({0} MB)": "Download the patch ({0} MB)",
   "Seviye {0} ya da {1} jeton gerekir": "Requires level {0} or {1} tokens",
   "Yama indi. Kurmak için aşağıdaki adımları izle.": "Patch downloaded. Follow the steps below to install it.",
