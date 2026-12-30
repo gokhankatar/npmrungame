@@ -65,6 +65,12 @@ export const useSiteSeo = () => {
 
   useHead({ htmlAttrs: { lang: useState<string>(LOCALE_STATE) } });
 
+  // Varsayılan asıl adres sayfanın kendisi: kendi canonical'ını yazmayan sayfa anasayfayı göstermesin.
+  // Sayfalardan önce çalışır, sayfanın kendi yazdığı bunu ezer
+  const selfUrl = () => buildPageUrl(route.path.replace(/\/+$/, "") || "/");
+  useHead({ link: [{ rel: "canonical", href: selfUrl }] });
+  useSeoMeta({ ogUrl: selfUrl });
+
   const applyForCurrentRoute = () => {
     const staticSeo = resolveStaticRouteSeo(route.path);
     const opts = override.value ?? staticSeo;
