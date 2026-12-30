@@ -48,7 +48,7 @@ const STEAM_AVATARS_TTL_SEC = 12 * 60 * 60;
  * Avatar önceliği: profil fotoğrafı → Steam avatarı → PSN avatarı.
  * Sunucuda bir kez çözülür; istemci sonradan değiştirmez (titreme / geç yükleme yok).
  */
-async function fillPlatformAvatars(
+export async function fillPlatformAvatars(
   rows: { uid: string; photoURL: string | null; steamId: string | null }[],
   psnAvatars: Map<string, string>
 ) {

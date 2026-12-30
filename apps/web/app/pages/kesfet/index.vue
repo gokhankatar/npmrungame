@@ -15,6 +15,7 @@ import DiscoverRichMoneyBg from "~/components/discover/DiscoverRichMoneyBg.vue";
 import DiscoverActivities from "~/components/discover/DiscoverActivities.vue";
 import DiscoverFinishes from "~/components/discover/DiscoverFinishes.vue";
 import DiscoverPlatinums from "~/components/discover/DiscoverPlatinums.vue";
+import DiscoverPlayers, { type PlayerModAction } from "~/components/discover/DiscoverPlayers.vue";
 import DiscoverAvatar from "~/components/discover/DiscoverAvatar.vue";
 import {
   DISCOVER_FEED_PREVIEW,
@@ -47,63 +48,12 @@ const {
   finishes,
   platinums,
   canModerate,
+  modSettings,
   loadDiscover,
   sendFriendRequest,
   acceptFriend,
   removeFriend,
 } = useDiscoverSocial();
-
-/** Keşfet kapak: kırık URL → sonraki aday */
-const coverFailIndex = ref<Record<string, number>>({});
-
-function coverCandidatesOf(item: {
-  cover?: string | null;
-  coverCandidates?: string[];
-}) {
-  if (item.coverCandidates?.length) return item.coverCandidates;
-  const c = String(item.cover || "").trim();
-  return c ? [c] : [];
-}
-
-function coverSrc(key: string, item: { cover?: string | null; coverCandidates?: string[] }) {
-  const candidates = coverCandidatesOf(item);
-  if (!candidates.length) return "";
-  const idx = coverFailIndex.value[key] || 0;
-  return candidates[Math.min(idx, candidates.length - 1)] || "";
-}
-
-function onCoverError(
-  key: string,
-  item: { cover?: string | null; coverCandidates?: string[] }
-) {
-  const candidates = coverCandidatesOf(item);
-  const cur = coverFailIndex.value[key] || 0;
-  if (cur < candidates.length - 1) {
-    coverFailIndex.value = { ...coverFailIndex.value, [key]: cur + 1 };
-  } else {
-    coverFailIndex.value = { ...coverFailIndex.value, [key]: candidates.length };
-  }
-}
-
-function coverExhausted(
-  key: string,
-  item: { cover?: string | null; coverCandidates?: string[] }
-) {
-  const candidates = coverCandidatesOf(item);
-  if (!candidates.length) return true;
-  return (coverFailIndex.value[key] || 0) >= candidates.length;
-}
-
-function thumbKey(uid: string, gameId: string) {
-  return `thumb:${uid}:${gameId}`;
-}
-
-function playerBannerGame(p: {
-  currentGames: Array<{ cover?: string | null; coverCandidates?: string[] }>;
-  completedGames: Array<{ cover?: string | null; coverCandidates?: string[] }>;
-}) {
-  return p.currentGames[0] || p.completedGames[0] || null;
-}
 
 const {
   busy: modBusy,
@@ -150,6 +100,9 @@ function groupSince(g: { players: { playingSinceMs?: number | null }[] }) {
   const t = Math.min(...g.players.map((p) => p.playingSinceMs || Infinity));
   return Number.isFinite(t) ? liveSince(t) : "";
 }
+
+/** Oyuncu kartlarındaki "… oynuyor" */
+const livePlaying = computed(() => Object.fromEntries(liveNow.value.filter((p) => p.playingNow).map((p) => [p.uid, p.playingNow!])));
 
 const liveCount = computed(() => liveNow.value.length);
 
@@ -457,10 +410,10 @@ function showToast(msg: string) {
 async function onFriendAction(
   uid: string,
   action: "add" | "accept" | "cancel"
-) {
+): Promise<boolean> {
   if (!meUid.value) {
     await navigateTo("/basla");
-    return;
+    return false;
   }
   busyUid.value = uid;
   try {
@@ -477,16 +430,32 @@ async function onFriendAction(
       await refreshInbox();
       showToast(tt("İstek kaldırıldı"));
     }
+    return true;
   } catch {
     showToast(tt("İşlem başarısız — giriş yapıp tekrar dene"));
+    return false;
   } finally {
     busyUid.value = null;
   }
 }
 
+/** Keşfet verisi birkaç dakika önbellekte kalır: yönetim işlemi ekrana hemen yansısın */
+function applyMod(uid: string, action: PlayerModAction) {
+  const m = modSettings.value;
+  if (!m) return;
+  const next = { ...m };
+  if (action === "hide") next.hiddenUids = [...new Set([...m.hiddenUids, uid])];
+  else if (action === "unhide") next.hiddenUids = m.hiddenUids.filter((x) => x !== uid);
+  else if (action === "report" && !m.reports.some((r) => r.uid === uid)) next.reports = [...m.reports, { uid } as (typeof m.reports)[number]];
+  else if (action === "clearReport") next.reports = m.reports.filter((r) => r.uid !== uid);
+  else if (action === "feature" || action === "unfeature") next.featuredUid = action === "feature" ? uid : null;
+  else if (action === "week" || action === "unweek") next.weekScoreUid = action === "week" ? uid : null;
+  modSettings.value = next;
+}
+
 async function onModAction(
   uid: string,
-  action: "hide" | "unhide" | "report" | "clearReport" | "feature" | "unfeature" | "week" | "unweek"
+  action: PlayerModAction
 ) {
   if (!canModerate.value || !meUid.value) return;
   try {
@@ -515,7 +484,9 @@ async function onModAction(
       await setWeekScore(null);
       showToast(tt("Haftanın skoru kaldırıldı"));
     }
-    await loadDiscover();
+    applyMod(uid, action);
+    await loadDiscover({ silent: true });
+    applyMod(uid, action);
   } catch {
     showToast(tt("Moderasyon kaydı yazılamadı"));
   }
@@ -998,307 +969,15 @@ async function onModAction(
 
         <DiscoverActivities />
 
-        <section
-          class="disc__section disc__section--players"
-          aria-labelledby="disc-players"
-        >
-          <div class="disc__section-head">
-            <h2 id="disc-players" class="disc__h2">
-              <v-icon icon="mdi-account-group" size="22" />
-              {{ tt("Topluluk") }}
-            </h2>
-          </div>
-          <div v-if="players.length" class="disc__grid">
-            <article
-              v-for="(p, i) in players"
-              :key="p.uid"
-              class="disc__card"
-              :class="{
-                'disc__card--live': !!p.playingNow,
-                'disc__card--hidden': p.modHidden,
-                'disc__card--featured': p.isFeatured,
-              }"
-              :style="{ '--i': i }"
-            >
-              <NuxtLink
-                :to="`/oyuncu/${p.uid}`"
-                class="disc__card-hit"
-                :aria-label="tt(`{0} profili`, [p.displayName])"
-              >
-                <div
-                  v-if="playerBannerGame(p)"
-                  class="disc__card-banner"
-                >
-                  <img
-                    v-if="
-                      playerBannerGame(p) &&
-                      !coverExhausted(
-                        `banner:${p.uid}`,
-                        playerBannerGame(p)!
-                      ) &&
-                      coverSrc(`banner:${p.uid}`, playerBannerGame(p)!)
-                    "
-                    class="disc__banner-img"
-                    :src="coverSrc(`banner:${p.uid}`, playerBannerGame(p)!)"
-                    alt=""
-                    loading="lazy"
-                    @error="
-                      onCoverError(`banner:${p.uid}`, playerBannerGame(p)!)
-                    "
-                  />
-                </div>
-                <div
-                  v-if="p.playerCardScore != null"
-                  class="disc__rank"
-                  :title="tt(`Kart puanı {0}`, [p.playerCardYear || '']).trim()"
-                >
-                  <strong>{{ p.playerCardScore }}</strong>
-                </div>
-                <div
-                  v-if="
-                    p.isFeatured || p.isWeekScore || p.modHidden || p.modReported
-                  "
-                  class="disc__flags"
-                >
-                  <span v-if="p.isFeatured" class="disc__flag disc__flag--feat"
-                    >{{ tt("Öne çıkan") }}</span
-                  >
-                  <span
-                    v-if="p.isWeekScore"
-                    class="disc__flag disc__flag--week"
-                    >{{ tt("Haftanın skoru") }}</span
-                  >
-                  <span v-if="p.modHidden" class="disc__flag disc__flag--hide"
-                    >{{ tt("Gizli") }}</span
-                  >
-                  <span
-                    v-if="p.modReported"
-                    class="disc__flag disc__flag--report"
-                    >{{ tt("Bildirildi") }}</span
-                  >
-                </div>
-                <div class="disc__card-head">
-                  <DiscoverAvatar :src="p.photoURL" :name="p.displayName" class="disc__av disc__av--lg" />
-                  <div class="disc__card-who">
-                    <strong>{{ p.displayName }}</strong>
-                    <span
-                      v-if="p.steamId || p.psnOnlineId || p.youtubeChannelId"
-                      class="disc__plats"
-                    >
-                      <v-icon v-if="p.steamId" icon="mdi-steam" size="14" />
-                      <v-icon
-                        v-if="p.psnOnlineId"
-                        icon="mdi-sony-playstation"
-                        size="14"
-                      />
-                      <v-icon
-                        v-if="p.youtubeChannelId"
-                        icon="mdi-youtube"
-                        size="14"
-                      />
-                      <template v-if="p.psnOnlineId">{{
-                        p.psnOnlineId
-                      }}</template>
-                    </span>
-                    <span v-else class="disc__plats">@{{ p.username }}</span>
-                  </div>
-                </div>
-
-                <p v-if="p.playingNow" class="disc__now">
-                  <span class="disc__live-dot" />
-                  <span class="disc__now-src">Steam</span>
-                  {{ p.playingNow }}
-                </p>
-
-                <div
-                  v-if="
-                    p.playerCardScore != null ||
-                    p.rankPlatinum ||
-                    p.psnTrophyLevel ||
-                    p.completedGames.length
-                  "
-                  class="disc__card-stats"
-                >
-                  <span
-                    v-if="p.playerCardScore != null"
-                    class="disc__stat-score"
-                  >
-                    <v-icon
-                      icon="mdi-card-account-details-outline"
-                      size="13"
-                    />
-                    {{ cardTitle(p.playerCardScore) }}
-                  </span>
-                  <span v-if="p.rankPlatinum" class="disc__stat-plat" :title="tt('PlayStation platinleri ve %100 bitirilen oyunlar')">
-                    <v-icon icon="mdi-trophy" size="13" />
-                    {{ tt("{0} platin", [p.rankPlatinum]) }}
-                  </span>
-                  <span v-if="p.psnTrophyLevel">
-                    <v-icon icon="mdi-trophy-outline" size="13" />
-                    Lv {{ p.psnTrophyLevel }}
-                  </span>
-                  <span v-if="p.completedGames.length">
-                    <v-icon icon="mdi-flag-checkered" size="13" />
-                    {{ p.completedGames.length }}{{ tt("+ bitirme") }}
-                  </span>
-                </div>
-
-                <div
-                  v-if="p.currentGames.length || p.completedGames.length"
-                  class="disc__thumbs"
-                >
-                  <img
-                    v-for="g in [
-                      ...p.currentGames,
-                      ...p.completedGames,
-                    ].slice(0, 4)"
-                    :key="`${p.uid}-${g.id}-${coverFailIndex[thumbKey(p.uid, g.id)] || 0}`"
-                    :src="coverSrc(thumbKey(p.uid, g.id), g)"
-                    :alt="g.name"
-                    :title="g.name"
-                    loading="lazy"
-                    @error="onCoverError(thumbKey(p.uid, g.id), g)"
-                  />
-                </div>
-              </NuxtLink>
-
-              <div class="disc__card-actions" @click.stop>
-                <button
-                  v-if="p.friendStatus === 'none'"
-                  type="button"
-                  class="disc__btn disc__btn--ok"
-                  :disabled="busyUid === p.uid"
-                  @click="onFriendAction(p.uid, 'add')"
-                >
-                  <v-icon icon="mdi-account-plus-outline" size="16" />
-                  {{ tt("Arkadaş ekle") }}
-                </button>
-                <button
-                  v-else-if="p.friendStatus === 'pending_out'"
-                  type="button"
-                  class="disc__btn"
-                  :disabled="busyUid === p.uid"
-                  @click="onFriendAction(p.uid, 'cancel')"
-                >
-                  {{ tt("İstek gönderildi") }}
-                </button>
-                <button
-                  v-else-if="p.friendStatus === 'pending_in'"
-                  type="button"
-                  class="disc__btn disc__btn--ok"
-                  :disabled="busyUid === p.uid"
-                  @click="onFriendAction(p.uid, 'accept')"
-                >
-                  <v-icon icon="mdi-check" size="16" />
-                  {{ tt("İsteği kabul et") }}
-                </button>
-                <span
-                  v-else
-                  class="disc__btn disc__btn--friends"
-                  aria-hidden="true"
-                >
-                  <v-icon icon="mdi-account-check" size="16" />
-                  {{ tt("Arkadaşlar") }}
-                </span>
-              </div>
-
-              <div
-                v-if="canModerate"
-                class="disc__mod"
-                @click.stop
-              >
-                <button
-                  v-if="!p.modHidden"
-                  type="button"
-                  class="disc__mod-btn"
-                  :disabled="modBusy"
-                  :title="tt('Keşfet’ten gizle (bayrak)')"
-                  @click="onModAction(p.uid, 'hide')"
-                >
-                  <v-icon icon="mdi-eye-off-outline" size="15" />
-                  {{ tt("Gizle") }}
-                </button>
-                <button
-                  v-else
-                  type="button"
-                  class="disc__mod-btn"
-                  :disabled="modBusy"
-                  @click="onModAction(p.uid, 'unhide')"
-                >
-                  <v-icon icon="mdi-eye-outline" size="15" />
-                  {{ tt("Göster") }}
-                </button>
-                <button
-                  v-if="!p.modReported"
-                  type="button"
-                  class="disc__mod-btn"
-                  :disabled="modBusy"
-                  @click="onModAction(p.uid, 'report')"
-                >
-                  <v-icon icon="mdi-flag-outline" size="15" />
-                  {{ tt("Bildir") }}
-                </button>
-                <button
-                  v-else-if="isOwner"
-                  type="button"
-                  class="disc__mod-btn"
-                  :disabled="modBusy"
-                  @click="onModAction(p.uid, 'clearReport')"
-                >
-                  <v-icon icon="mdi-flag-remove-outline" size="15" />
-                  {{ tt("Bildirimi temizle") }}
-                </button>
-                <template v-if="isOwner">
-                  <button
-                    v-if="!p.isFeatured"
-                    type="button"
-                    class="disc__mod-btn disc__mod-btn--pin"
-                    :disabled="modBusy"
-                    @click="onModAction(p.uid, 'feature')"
-                  >
-                    <v-icon icon="mdi-pin-outline" size="15" />
-                    {{ tt("Öne çıkar") }}
-                  </button>
-                  <button
-                    v-else
-                    type="button"
-                    class="disc__mod-btn disc__mod-btn--pin"
-                    :disabled="modBusy"
-                    @click="onModAction(p.uid, 'unfeature')"
-                  >
-                    <v-icon icon="mdi-pin-off-outline" size="15" />
-                    {{ tt("Pin kaldır") }}
-                  </button>
-                  <button
-                    v-if="!p.isWeekScore"
-                    type="button"
-                    class="disc__mod-btn disc__mod-btn--pin"
-                    :disabled="modBusy"
-                    @click="onModAction(p.uid, 'week')"
-                  >
-                    <v-icon icon="mdi-star-outline" size="15" />
-                    {{ tt("Haftanın skoru") }}
-                  </button>
-                  <button
-                    v-else
-                    type="button"
-                    class="disc__mod-btn disc__mod-btn--pin"
-                    :disabled="modBusy"
-                    @click="onModAction(p.uid, 'unweek')"
-                  >
-                    <v-icon icon="mdi-star-off-outline" size="15" />
-                    {{ tt("Skor pin kaldır") }}
-                  </button>
-                </template>
-              </div>
-            </article>
-          </div>
-          <div v-else class="disc__empty-card">
-            <v-icon icon="mdi-account-search-outline" size="36" />
-            <strong>{{ tt("Başka oyuncu yok") }}</strong>
-            <span>{{ tt("Platform bağlı oyuncular burada görünür.") }}</span>
-          </div>
-        </section>
+        <DiscoverPlayers
+          :live="livePlaying"
+          :can-moderate="canModerate"
+          :is-owner="isOwner"
+          :mod-busy="modBusy"
+          :mod="modSettings"
+          :friend-action="onFriendAction"
+          :mod-action="onModAction"
+        />
       </template>
 
     </main>
@@ -2138,20 +1817,6 @@ async function onModAction(
   background: rgb(var(--ink) / 0.04);
 }
 
-.disc__now-src {
-  display: inline-block;
-  margin-right: 0.35rem;
-  padding: 0.05rem 0.35rem;
-  border-radius: 999px;
-  background: rgba(102, 192, 244, 0.18);
-  color: color-mix(in oklab, #9ed8f7 var(--ck), #00698f);
-  font-size: 0.65rem;
-  font-weight: 800;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  vertical-align: middle;
-}
-
 .disc__feed {
   display: grid;
   grid-template-columns: 1fr;
@@ -2180,17 +1845,6 @@ async function onModAction(
 .disc__feed-who strong {
   font-size: 0.88rem;
   font-weight: 800;
-}
-
-.disc__banner-img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center;
-  z-index: 0;
-  pointer-events: none;
 }
 
 .disc__chip {
@@ -2223,153 +1877,6 @@ async function onModAction(
   border-color: rgba(251, 191, 36, 0.45);
   color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
   background: rgba(251, 191, 36, 0.14);
-}
-
-.disc__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16.5rem, 1fr));
-  gap: 1rem;
-}
-
-.disc__card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding: 1rem;
-  border-radius: 1.2rem;
-  border: 1px solid var(--disc-line);
-  background:
-    radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, rgba(52, 211, 153, 0.1) var(--gk), rgb(37 99 235 / 0.1)), transparent 55%),
-    var(--disc-card);
-  backdrop-filter: blur(8px);
-  overflow: hidden;
-  cursor: pointer;
-  transition:
-    border-color 0.15s ease,
-    transform 0.15s ease;
-  animation: disc-rise 0.45s ease both;
-  animation-delay: calc(var(--i, 0) * 0.05s);
-}
-
-.disc__card-hit {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  flex: 1;
-  min-width: 0;
-  color: inherit;
-  text-decoration: none;
-}
-
-.disc__card-hit:focus-visible {
-  outline: 2px solid color-mix(in srgb, rgba(105, 240, 174, 0.65) var(--gk), rgb(37 99 235 / 0.65));
-  outline-offset: 2px;
-  border-radius: 0.6rem;
-}
-
-.disc__rank {
-  position: absolute;
-  top: 0.65rem;
-  right: 0.65rem;
-  z-index: 2;
-  display: inline-flex;
-  align-items: baseline;
-  gap: 0.3rem;
-  padding: 0.28rem 0.58rem;
-  border-radius: 999px;
-  border: 1px solid color-mix(in srgb, rgba(105, 240, 174, 0.4) var(--gk), rgb(37 99 235 / 0.4));
-  background: color-mix(in srgb, rgba(4, 7, 13, 0.82) var(--dk), rgb(255 255 255 / 0.82));
-  backdrop-filter: blur(6px);
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 6px 16px rgb(0 0 0 / calc(0.35 * var(--sh)));
-}
-
-.disc__rank em {
-  font-style: normal;
-  font-size: 0.68rem;
-  font-weight: 850;
-  color: color-mix(in oklab, rgba(232, 238, 247, 0.62) var(--tn), rgb(11 18 32 / 0.82));
-}
-
-.disc__rank strong {
-  font-size: 1rem;
-  font-weight: 950;
-  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt));
-  letter-spacing: -0.02em;
-}
-
-.disc__rank span {
-  white-space: nowrap;
-  font-size: 0.72rem;
-  font-weight: 850;
-  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
-}
-
-.disc__card-banner {
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4.5rem;
-  overflow: hidden;
-  opacity: 0.35;
-  mask-image: linear-gradient(180deg, #000 20%, transparent);
-  pointer-events: none;
-}
-
-.disc__card-banner .disc__banner-img {
-  opacity: 1;
-}
-
-.disc__card-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.4rem;
-}
-
-.disc__card-stats span {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 999px;
-  border: 1px solid rgba(251, 191, 36, 0.28);
-  background: rgba(251, 191, 36, 0.08);
-  color: color-mix(in oklab, #fbbf24 var(--ck), #7b5b01);
-  font-size: 0.72rem;
-  font-weight: 750;
-}
-
-.disc__stat-score {
-  border-color: color-mix(in srgb, rgba(105, 240, 174, 0.35) var(--gk), rgb(37 99 235 / 0.35)) !important;
-  background: color-mix(in srgb, rgba(105, 240, 174, 0.1) var(--gk), rgb(37 99 235 / 0.1)) !important;
-  color: color-mix(in oklab, #69f0ae var(--gk), var(--gt)) !important;
-}
-
-/* Platin: metal üstünden parlaklık geçer */
-.disc__card-stats .disc__stat-plat {
-  position: relative;
-  overflow: hidden;
-  border-color: rgb(186 230 253 / 0.6);
-  background: linear-gradient(120deg, #e0f2fe, #a5c9ee 55%, #dbeafe);
-  color: #0c2d57;
-  font-weight: 850;
-}
-
-.disc__stat-plat::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.95) 50%, transparent 70%);
-  transform: translateX(-110%);
-  animation: disc-plat-shine 3s ease-in-out infinite;
-}
-
-@keyframes disc-plat-shine {
-  55%, 100% { transform: translateX(110%); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .disc__stat-plat::after { animation: none; }
 }
 
 .disc__section--board {
@@ -2796,155 +2303,6 @@ async function onModAction(
   color: color-mix(in oklab, rgba(110, 231, 183, 0.45) var(--gk), color-mix(in srgb, var(--gt) 65%, transparent));
 }
 
-.disc__card:hover {
-  transform: translateY(-2px);
-  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.3) var(--gk), rgb(37 99 235 / 0.3));
-}
-
-.disc__card--live {
-  border-color: rgba(52, 211, 153, 0.4);
-}
-
-.disc__card-head {
-  position: relative;
-  z-index: 1;
-  display: flex;
-  align-items: center;
-  gap: 0.7rem;
-  margin-top: 0.35rem;
-}
-
-.disc__card-who strong {
-  display: block;
-  font-size: 0.95rem;
-  font-weight: 850;
-}
-
-.disc__plats {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-  margin-top: 0.2rem;
-  color: var(--disc-faint);
-  font-size: 0.74rem;
-  font-weight: 650;
-}
-
-.disc__now {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0;
-  color: var(--disc-accent-soft);
-  font-size: 0.82rem;
-  font-weight: 750;
-}
-
-.disc__thumbs {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.35rem;
-}
-
-.disc__thumbs img {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  object-fit: cover;
-  border-radius: 0.4rem;
-  border: 1px solid rgb(var(--ink) / 0.08);
-}
-
-.disc__card-actions {
-  margin-top: auto;
-  padding-top: 0.15rem;
-}
-
-.disc__card--hidden {
-  opacity: 0.72;
-  border-style: dashed;
-}
-
-.disc__card--featured {
-  border-color: rgba(251, 191, 36, 0.4);
-}
-
-.disc__flags {
-  position: relative;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.3rem;
-}
-
-.disc__flag {
-  display: inline-flex;
-  padding: 0.12rem 0.45rem;
-  border-radius: 999px;
-  font-size: 0.64rem;
-  font-weight: 850;
-  letter-spacing: 0.02em;
-  border: 1px solid transparent;
-}
-
-.disc__flag--feat {
-  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
-  border-color: rgba(251, 191, 36, 0.4);
-  background: rgba(251, 191, 36, 0.12);
-}
-
-.disc__flag--week {
-  color: color-mix(in oklab, #a7f3d0 var(--gk), var(--gt));
-  border-color: color-mix(in srgb, rgba(52, 211, 153, 0.4) var(--gk), rgb(37 99 235 / 0.4));
-  background: color-mix(in srgb, rgba(52, 211, 153, 0.12) var(--gk), rgb(37 99 235 / 0.12));
-}
-
-.disc__flag--hide {
-  color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220);
-  border-color: rgba(148, 163, 184, 0.35);
-  background: rgba(148, 163, 184, 0.1);
-}
-
-.disc__flag--report {
-  color: color-mix(in oklab, #fda4af var(--ck), #983e4e);
-  border-color: rgba(251, 113, 133, 0.4);
-  background: rgba(251, 113, 133, 0.12);
-}
-
-.disc__mod {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.35rem;
-  margin-top: 0.35rem;
-  padding-top: 0.55rem;
-  border-top: 1px solid rgba(148, 163, 184, 0.12);
-}
-
-.disc__mod-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  min-height: 1.7rem;
-  padding: 0.2rem 0.5rem;
-  border-radius: 0.55rem;
-  border: 1px solid rgba(148, 163, 184, 0.22);
-  background: color-mix(in srgb, rgba(8, 12, 20, 0.55) var(--dk), rgb(255 255 255 / 0.55));
-  color: var(--disc-muted);
-  font: inherit;
-  font-size: 0.68rem;
-  font-weight: 750;
-  cursor: pointer;
-}
-
-.disc__mod-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.disc__mod-btn--pin {
-  color: color-mix(in oklab, #fde68a var(--ck), #715f09);
-  border-color: rgba(251, 191, 36, 0.3);
-}
-
 .disc__pins {
   display: grid;
   gap: 0.75rem;
@@ -3100,12 +2458,6 @@ async function onModAction(
 
 .disc__btn--ok:hover:not(:disabled) {
   background: rgba(52, 211, 153, 0.22);
-}
-
-.disc__btn--friends {
-  border-color: rgba(96, 165, 250, 0.4);
-  background: rgba(59, 130, 246, 0.14);
-  color: color-mix(in oklab, #93c5fd var(--ck), #2b639c);
 }
 
 .disc__req-row {

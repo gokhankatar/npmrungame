@@ -24,6 +24,7 @@ import BadgeMedal from "~/components/badges/BadgeMedal.vue";
 import AllBadgesDialog from "~/components/badges/AllBadgesDialog.vue";
 import BadgeDetailDialog from "~/components/badges/BadgeDetailDialog.vue";
 import { BADGES, badgesFor, badgeXpFor, levelFromXp, parseBadgeMap, type BadgeMap } from "~/utils/badges/badges";
+import ProfileCommon from "~/components/profile/ProfileCommon.vue";
 import ProfileHero from "~/components/profile/ProfileHero.vue";
 import type { PlayerShowcaseGame } from "~/utils/platforms/playerPlatform";
 import GameCover from "~/components/profile/GameCover.vue";
@@ -1426,6 +1427,8 @@ watch(
             </template>
           </div>
         </section>
+
+        <ProfileCommon v-if="meUid && !isSelf" :uid="profile.uid" />
 
         <section v-if="chips.length" class="oprof__section">
           <h2>{{ tt("Platformlar") }}</h2>
