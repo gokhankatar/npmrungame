@@ -19,8 +19,8 @@ ERR=""
 
 # -Fc: sıkıştırılmış özel biçim (pg_restore ile tek tablo da geri yüklenebilir)
 if docker exec "$PG" pg_dump -U npmrungame -d npmrungame -Fc -Z 6 > "$FILE.tmp" 2> "$DIR/last-error.log"; then
-  # Doğrulama: dosya okunabiliyor ve içinde tablo var
-  if docker exec -i "$PG" pg_restore --list < "$FILE.tmp" 2>> "$DIR/last-error.log" | grep -q "TABLE DATA"; then
+  # Doğrulama: dosya okunabiliyor ve içinde tablo var (grep -q erken kapanır, pipefail sağlam yedeği bozuk sayardı)
+  if docker exec -i "$PG" pg_restore --list < "$FILE.tmp" 2>> "$DIR/last-error.log" | grep "TABLE DATA" > /dev/null; then
     mv "$FILE.tmp" "$FILE" && chmod 600 "$FILE"
   else
     OK=0; ERR="doğrulama başarısız"
