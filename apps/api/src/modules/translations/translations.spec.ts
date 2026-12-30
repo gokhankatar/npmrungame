@@ -28,6 +28,8 @@ dbTest("içe aktarma: yalnızca değişen satır sürümü artırır, eski satı
   assert.deepEqual(await tr.import("rayman", { ...game, lines: [line("back", "Geri"), line("on", "Açık"), line("on", "Açık")] }), { changed: 2, version: 1 });
   assert.deepEqual(await tr.import("rayman", { ...game, lines: [line("back", "Geri")] }), { changed: 0, version: 1 });
   assert.deepEqual(await tr.import("rayman", { ...game, lines: [line("back", "Geri dön")] }), { changed: 1, version: 2 });
+  // Başka mağazanın program adı eklenince de uygulamalar yeniden indirir
+  assert.deepEqual(await tr.import("rayman", { ...game, processes: ["Rayman", "RaymanSteam"], lines: [line("back", "Geri dön")] }), { changed: 0, version: 3 });
   assert.equal(await prisma.gameTranslationLine.count(), 2);
 });
 
@@ -69,4 +71,21 @@ dbTest("istek: bir kez düşer, onay oyunu açar, ret bir hafta bekletir", async
   assert.equal((await tr.request("rayman", "b")).created, true);
   const o = await tr.overview();
   assert.deepEqual([o.requests.length, o.users.map((u) => u.uid)], [1, ["a"]]);
+});
+
+dbTest("yama yalnızca açan üyeye iner, indirme anı kaydedilir", async () => {
+  await tr.import("rayman", { ...game, lines: [line("back", "Geri")] });
+  await prisma.user.create({ data: { id: "u" } });
+  const file = Buffer.from([0x50, 0x4b, 0, 255]);
+  await assert.rejects(tr.setPatch("yok", "a.zip", file), { status: 404 });
+  assert.equal((await tr.games("u", true))[0]!.patch, null);
+  await tr.open("rayman", "u");
+  await assert.rejects(tr.patch("rayman", "u"), { status: 404 });
+  await tr.setPatch("rayman", "a.zip", Buffer.from("eski"));
+  await tr.setPatch("rayman", "a.zip", file);
+  await assert.rejects(tr.patch("rayman", "baska"), { status: 403 });
+  assert.equal((await tr.overview()).users[0]!.patchAtMs, null);
+  assert.deepEqual(await tr.patch("rayman", "u"), { fileName: "a.zip", data: file.toString("base64") });
+  assert.deepEqual((await tr.games("u", true))[0]!.patch, { fileName: "a.zip", size: 4 });
+  assert.ok((await tr.overview()).users[0]!.patchAtMs);
 });

@@ -45,3 +45,6 @@ apps/web/public/media/campaign/
 
 # Yerel model önbelleği (sahne araması)
 .models
+
+# Oyun yamaları (üyelere özel; veritabanında durur, açık repoya girmez)
+docs/game-translations/

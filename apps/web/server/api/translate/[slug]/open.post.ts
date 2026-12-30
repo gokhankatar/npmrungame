@@ -1,4 +1,4 @@
-/** POST /api/translate/:slug/open → oyunun Türkçesini açar (bir kez). Seviyesi yetmeyene 403 level_low */
+/** POST /api/translate/:slug/open → oyunun Türkçesini açar (bir kez). Seviyesi ve jetonu yetmeyene 403 level_low */
 import { apiFetch } from "../../../utils/integrations/api/apiClient";
 import { slugOf, translateAccess, translateUser, visibleGame } from "../../../utils/modules/translate/translate";
 

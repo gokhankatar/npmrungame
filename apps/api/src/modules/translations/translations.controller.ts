@@ -2,7 +2,7 @@ import { Body, Controller, Get, HttpCode, Inject, Param, Post, Query, UseGuards 
 import { Public } from "../../common/auth/decorators.js";
 import { InternalGuard } from "../../common/auth/internal.guard.js";
 import { ZodPipe } from "../../common/pipes/zod.pipe.js";
-import { decideBody, importBody, openBody, publishBody, slugParam, uidParam, usageBody, type ImportBody } from "./translations.dto.js";
+import { decideBody, importBody, openBody, patchBody, publishBody, slugParam, uidParam, usageBody, type ImportBody } from "./translations.dto.js";
 import { TranslationsService } from "./translations.service.js";
 
 const Slug = () => Param("slug", new ZodPipe(slugParam));
@@ -45,6 +45,17 @@ export class TranslationsController {
   @Get(":slug/pack/:uid")
   pack(@Slug() slug: string, @Param("uid", new ZodPipe(uidParam)) uid: string) {
     return this.tr.pack(slug, uid);
+  }
+
+  @Get(":slug/patch/:uid")
+  patch(@Slug() slug: string, @Param("uid", new ZodPipe(uidParam)) uid: string) {
+    return this.tr.patch(slug, uid);
+  }
+
+  @Post(":slug/patch")
+  @HttpCode(200)
+  setPatch(@Slug() slug: string, @Body(new ZodPipe(patchBody)) { fileName, data }: { fileName: string; data: string }) {
+    return this.tr.setPatch(slug, fileName, Buffer.from(data, "base64"));
   }
 
   @Post(":slug/usage")

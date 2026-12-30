@@ -6,7 +6,7 @@ import { formatNotifTime } from "~/utils/social/notifTime";
 type Base = { slug: string; game: string; uid: string };
 type Overview = {
   requests: (Base & { atMs: number })[];
-  users: (Base & { minutes: number; openedAtMs: number; lastUsedAtMs: number | null })[];
+  users: (Base & { minutes: number; openedAtMs: number; lastUsedAtMs: number | null; patchAtMs: number | null })[];
   people: Record<string, { name: string; photo: string | null }>;
 };
 const { authGet, quizFetch } = useQuiz();
@@ -78,7 +78,7 @@ async function decide(r: Base, approve: boolean) {
           <DiscoverAvatar :src="who(u.uid).photo" :name="who(u.uid).name" class="atr__av" />
           <div class="atr__txt">
             <p><NuxtLink :to="`/oyuncu/${u.uid}`">{{ who(u.uid).name }}</NuxtLink></p>
-            <small>{{ u.game }} · {{ u.lastUsedAtMs ? ago(u.lastUsedAtMs) : tt("henüz oynamadı") }}</small>
+            <small>{{ u.game }} · {{ u.lastUsedAtMs ? ago(u.lastUsedAtMs) : u.patchAtMs ? tt("uygulamayla oynamadı") : tt("henüz oynamadı") }}<template v-if="u.patchAtMs"> · {{ tt("yamayı indirdi: {0}", [ago(u.patchAtMs)]) }}</template></small>
           </div>
           <strong class="atr__time">{{ time(u.minutes) }}</strong>
         </li>

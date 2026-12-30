@@ -1,18 +1,20 @@
 /** Oyun çevirisi: kimin açabileceğine site karar verir, metin ve kayıtlar apps/api'de */
 import type { H3Event } from "h3";
-import { levelFromXp, SUBTITLE_MIN_LEVEL } from "~/utils/badges/badges";
+import { levelFromXp, SUBTITLE_MIN_LEVEL, SUBTITLE_MIN_TOKENS } from "~/utils/badges/badges";
 import { isChannelOwner } from "~/utils/games/channelOwnerGames";
 import { docCommit, docGet } from "../../infra/docStore";
 import { apiFetch } from "../../integrations/api/apiClient";
 import { requireUser } from "../auth/session";
 import { rateLimit } from "../connector/companionHttp";
 import { profileName } from "../friends/liveFriendNotify";
+import { fitMe } from "../play-fit/playFitQuota";
 
-export type TranslateGame = { slug: string; name: string; processes: string[]; published: boolean; version: number; lines: number; opened: boolean; minutes: number; request: "pending" | "approved" | "rejected" | null };
+export type TranslateGame = { slug: string; name: string; processes: string[]; published: boolean; version: number; lines: number; opened: boolean; minutes: number; request: "pending" | "approved" | "rejected" | null; patch: { fileName: string; size: number } | null };
 
 export async function translateUser(event: H3Event, max = 30) {
   const uid = await requireUser(event);
-  rateLimit(`translate:${uid}`, max, 60_000);
+  // Sınırı farklı olan uçların sayacı ayrı: sayfayı yenilemek indirme hakkını yemesin
+  rateLimit(`translate:${max}:${uid}`, max, 60_000);
   setHeader(event, "Cache-Control", "private, no-store");
   return uid;
 }
@@ -32,9 +34,13 @@ export async function visibleGame(uid: string, slug: string): Promise<TranslateG
   return g;
 }
 
-export async function translateAccess(uid: string): Promise<{ level: number; need: number; allowed: boolean }> {
-  const level = levelFromXp(Number((await docGet(`registered_users/${uid}`))?.badgeXp) || 0).level;
-  return { level, need: SUBTITLE_MIN_LEVEL, allowed: isChannelOwner(uid) || level >= SUBTITLE_MIN_LEVEL };
+/** Seviye ya da jeton yeter. Jeton yalnızca seviye yetmeyince okunur (yettiyse null) */
+export async function translateAccess(uid: string): Promise<{ level: number; xp: number; tokens: number | null; allowed: boolean }> {
+  const xp = Number((await docGet(`registered_users/${uid}`))?.badgeXp) || 0;
+  const { level } = levelFromXp(xp);
+  if (isChannelOwner(uid) || level >= SUBTITLE_MIN_LEVEL) return { level, xp, tokens: null, allowed: true };
+  const tokens = (await fitMe(uid)).left;
+  return { level, xp, tokens, allowed: tokens >= SUBTITLE_MIN_TOKENS };
 }
 
 export async function memberCard(uid: string): Promise<{ name: string; photo: string | null }> {

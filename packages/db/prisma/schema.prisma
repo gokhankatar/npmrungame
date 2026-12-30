@@ -357,8 +357,23 @@ model GameTranslation {
   lines    GameTranslationLine[]
   users    GameTranslationUser[]
   requests GameTranslationRequest[]
+  patch    GameTranslationPatch?
 
   @@map("game_translations")
+}
+
+/// Uygulamasız kullanım: üyenin indirip kurduğu yama (zip). Herkese açık adresi yok
+model GameTranslationPatch {
+  slug      String   @id
+  fileName  String   @map("file_name") @db.VarChar(120)
+  size      Int
+  sha256    String   @db.Char(64)
+  data      Bytes
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  game GameTranslation @relation(fields: [slug], references: [slug], onDelete: Cascade)
+
+  @@map("game_translation_patches")
 }
 
 model GameTranslationLine {
@@ -381,6 +396,8 @@ model GameTranslationUser {
   openedAt   DateTime  @default(now()) @map("opened_at") @db.Timestamptz(3)
   minutes    Int       @default(0)
   lastUsedAt DateTime? @map("last_used_at") @db.Timestamptz(3)
+  /// Yamayı en son indirdiği an
+  patchAt    DateTime? @map("patch_at") @db.Timestamptz(3)
 
   game GameTranslation @relation(fields: [slug], references: [slug], onDelete: Cascade)
   user User            @relation(fields: [userId], references: [id], onDelete: Cascade)

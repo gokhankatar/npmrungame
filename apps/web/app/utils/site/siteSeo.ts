@@ -48,7 +48,7 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
     path: "/turkce-altyazi",
     title: "Oyunlara Türkçe çeviri: menüler ve altyazılar | npmrungame",
     description:
-      "Türkçesi olmayan oyunların menülerini, ipuçlarını ve altyazılarını oynarken Türkçe gör. npmrungame Windows uygulamasında, yama yok, oyun dosyalarına dokunmaz. İlk oyun: Rayman Legends Retold.",
+      "Türkçesi olmayan oyunların menülerini, ipuçlarını ve altyazılarını oynarken Türkçe gör. npmrungame Windows uygulamasıyla ya da yamayı indirerek. İlk oyun: Rayman Legends Retold.",
   },
   {
     path: "/iletisim",

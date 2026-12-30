@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../infra/prisma/prisma.service.js";
 import type { ImportBody } from "./translations.dto.js";
@@ -14,7 +15,7 @@ export class TranslationsService {
     const rows = await this.prisma.gameTranslation.findMany({
       where: all ? {} : { published: true },
       orderBy: { name: "asc" },
-      include: { _count: { select: { lines: true } }, users: { where: { userId: uid ?? "" }, select: { minutes: true } }, requests: { where: { userId: uid ?? "" }, select: { status: true } } },
+      include: { _count: { select: { lines: true } }, users: { where: { userId: uid ?? "" }, select: { minutes: true } }, requests: { where: { userId: uid ?? "" }, select: { status: true } }, patch: { select: { fileName: true, size: true } } },
     });
     return rows.map((g) => ({
       slug: g.slug,
@@ -26,6 +27,7 @@ export class TranslationsService {
       opened: g.users.length > 0,
       minutes: g.users[0]?.minutes ?? 0,
       request: g.requests[0]?.status ?? null,
+      patch: g.patch,
     }));
   }
 
@@ -73,7 +75,7 @@ export class TranslationsService {
     ]);
     return {
       requests: requests.map((r) => ({ slug: r.slug, game: r.game.name, uid: r.userId, atMs: r.createdAt.getTime() })),
-      users: users.map((u) => ({ slug: u.slug, game: u.game.name, uid: u.userId, minutes: u.minutes, openedAtMs: u.openedAt.getTime(), lastUsedAtMs: u.lastUsedAt?.getTime() ?? null })),
+      users: users.map((u) => ({ slug: u.slug, game: u.game.name, uid: u.userId, minutes: u.minutes, openedAtMs: u.openedAt.getTime(), lastUsedAtMs: u.lastUsedAt?.getTime() ?? null, patchAtMs: u.patchAt?.getTime() ?? null })),
     };
   }
 
@@ -84,23 +86,42 @@ export class TranslationsService {
     return { slug, name: g.name, processes: g.processes, version: g.version, lines };
   }
 
+  /** Yama dosyası, yalnızca oyunu açmış üyeye; indirdiği an kaydedilir */
+  async patch(slug: string, uid: string) {
+    await this.game(slug);
+    if (!(await this.prisma.gameTranslationUser.count({ where: { slug, userId: uid } }))) throw new ForbiddenException("not_opened");
+    const p = await this.prisma.gameTranslationPatch.findUnique({ where: { slug } });
+    if (!p) throw new NotFoundException("patch_not_found");
+    await this.prisma.gameTranslationUser.updateMany({ where: { slug, userId: uid }, data: { patchAt: new Date() } });
+    return { fileName: p.fileName, data: Buffer.from(p.data).toString("base64") };
+  }
+
+  async setPatch(slug: string, fileName: string, file: Buffer) {
+    await this.game(slug);
+    const row = { fileName, size: file.length, sha256: createHash("sha256").update(file).digest("hex"), data: new Uint8Array(file) };
+    await this.prisma.gameTranslationPatch.upsert({ where: { slug }, create: { slug, ...row }, update: row });
+    return { size: row.size, sha256: row.sha256 };
+  }
+
   async usage(slug: string, uid: string, minutes: number): Promise<void> {
     const r = await this.prisma.gameTranslationUser.updateMany({ where: { slug, userId: uid }, data: { minutes: { increment: minutes }, lastUsedAt: new Date() } });
     if (!r.count) throw new ForbiddenException("not_opened");
   }
 
-  /** Gelen satırlar eklenir ya da güncellenir, listede olmayan eski satır kalır. Değişen varsa sürüm artar */
+  /** Gelen satırlar eklenir ya da güncellenir, listede olmayan eski satır kalır. Satır ya da süreç adı değiştiyse sürüm artar (uygulamalar paketi yeniden alır) */
   async import(slug: string, { name, processes, lines }: ImportBody) {
     const keys = lines.map((l) => l.key);
     return this.prisma.$transaction(
       async (tx) => {
+        const old = await tx.gameTranslation.findUnique({ where: { slug }, select: { processes: true } });
         await tx.gameTranslation.upsert({ where: { slug }, create: { slug, name, processes }, update: { name, processes } });
         const changed = await tx.$executeRaw`
           INSERT INTO game_translation_lines (slug, key, en, tr)
           SELECT DISTINCT ON (x.k) ${slug}, x.k, x.e, x.t FROM unnest(${keys}::text[], ${lines.map((l) => l.en)}::text[], ${lines.map((l) => l.tr)}::text[]) AS x(k, e, t)
           ON CONFLICT (slug, key) DO UPDATE SET en = EXCLUDED.en, tr = EXCLUDED.tr
           WHERE (game_translation_lines.en, game_translation_lines.tr) IS DISTINCT FROM (EXCLUDED.en, EXCLUDED.tr)`;
-        const g = await tx.gameTranslation.update({ where: { slug }, data: changed ? { version: { increment: 1 } } : {} });
+        const renamed = !!old && old.processes.join() !== processes.join();
+        const g = await tx.gameTranslation.update({ where: { slug }, data: changed || renamed ? { version: { increment: 1 } } : {} });
         return { changed, version: g.version };
       },
       { timeout: 30_000 }

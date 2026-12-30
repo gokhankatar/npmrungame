@@ -6,7 +6,7 @@ import { memberCard, translateUser } from "../../utils/modules/translate/transla
 type Row = { slug: string; game: string; uid: string };
 export type TranslateOverview = {
   requests: (Row & { atMs: number })[];
-  users: (Row & { minutes: number; openedAtMs: number; lastUsedAtMs: number | null })[];
+  users: (Row & { minutes: number; openedAtMs: number; lastUsedAtMs: number | null; patchAtMs: number | null })[];
 };
 
 export default defineEventHandler(async (event) => {

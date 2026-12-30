@@ -12,4 +12,6 @@ export const importBody = z.strictObject({
   lines: z.array(z.strictObject({ key: text, en: text, tr: text })).min(1).max(20_000),
 });
 export const publishBody = z.strictObject({ published: z.boolean() });
+/** data: zip dosyası (base64), en çok ~6 MB */
+export const patchBody = z.strictObject({ fileName: z.string().regex(/^[\w.-]{1,110}\.zip$/), data: z.base64().min(1).max(8_000_000) });
 export type ImportBody = z.infer<typeof importBody>;

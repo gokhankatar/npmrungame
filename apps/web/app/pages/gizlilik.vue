@@ -37,7 +37,7 @@ useSeoMeta({
         <strong>{{ tt("Bağlı platformlar:") }}</strong> {{ tt("Steam ID; PlayStation, Xbox ve YouTube için bağlantı anahtarları (token); masaüstü uygulamamızla bağlarsan Epic Games ve Nintendo oyun, süre ve başarım bilgilerin. Bağlantı anahtarlarını diğer üyeler göremez; yalnızca senin verilerini çekmek için kullanılır.") }}
       </li>
       <li>
-        <strong>{{ tt("Oyun çevirisi:") }}</strong> {{ tt("Oyun çevirisini kullanırsan hangi oyunu açtığın, çeviriyle kaç dakika oynadığın ve gönderdiğin istek. Ekran görüntün ve ekrandan okunan yazılar bilgisayarından çıkmaz.") }}
+        <strong>{{ tt("Oyun çevirisi:") }}</strong> {{ tt("Oyun çevirisini kullanırsan hangi oyunu açtığın, çeviriyle kaç dakika oynadığın, gönderdiğin istek ve yamayı ne zaman indirdiğin. Ekran görüntün ve ekrandan okunan yazılar bilgisayarından çıkmaz.") }}
       </li>
       <li>
         <strong>{{ tt("İletişim formu:") }}</strong> {{ tt("ad, e-posta ve mesajın (yanıt için).") }}

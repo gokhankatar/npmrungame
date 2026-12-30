@@ -33,7 +33,7 @@ export const MAIN_NAV_SCHEMA: NavSchemaItem[] = [
   {
     name: "Türkçe Çeviri",
     path: "/turkce-altyazi",
-    description: "Türkçesi olmayan oyunların menüleri ve altyazıları Windows uygulamamızda Türkçe.",
+    description: "Türkçesi olmayan oyunların menüleri ve altyazıları Türkçe: Windows uygulamamızla ya da yamayla.",
   },
   {
     name: "İletişim",
