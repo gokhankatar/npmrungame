@@ -24,3 +24,4 @@ Disallow: /forum/yeni
 
 Sitemap: https://www.npmrungame.com/sitemap.xml
 Sitemap: https://www.npmrungame.com/sitemap-forum.xml
+Sitemap: https://www.npmrungame.com/sitemap-rehber.xml
