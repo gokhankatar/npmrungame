@@ -17,7 +17,7 @@ function when(ms) {
 }
 
 function platformLabel(p) {
-  return p === "nintendo" ? "Nintendo" : p === "epic" ? "Epic" : "Platform";
+  return { epic: "Epic", nintendo: "Nintendo", ubisoft: "Ubisoft" }[p] || "Platform";
 }
 
 function render(s) {
@@ -52,6 +52,7 @@ function render(s) {
   const extra =
     (s.platforms || []).length > 1 ? ` · Ayrıca: ${(s.platforms || []).filter((p) => p !== s.platform).map(platformLabel).join(", ")}` : "";
   $("ready-sub").textContent = `${s.server} · ${s.lastCount ? s.lastCount + " oyun · " : ""}${when(s.lastSyncAtMs)}${extra}`;
+  $("ubi-note").hidden = s.platform !== "ubisoft";
   $("b-sync").disabled = s.busy;
   $("c-auto").checked = !!s.autoStart;
 
@@ -85,7 +86,7 @@ $("c-consent-nintendo").onchange = () => {
 };
 $("c-auto").onchange = (e) => api.setAutoStart(e.target.checked);
 $("b-disc").onclick = () => {
-  if (confirm("Bu platformun bağlantısı kesilsin mi? Yerel giriş bu bilgisayardan silinir.")) api.disconnect();
+  if (confirm("Bu platformun bağlantısı kesilsin mi? Bu bilgisayardaki kaydı silinir.")) api.disconnect();
 };
 
 api.onState(render);

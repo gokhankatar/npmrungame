@@ -34,7 +34,7 @@ useSeoMeta({
         <strong>{{ tt("Panel içerikleri:") }}</strong> {{ tt("oyun listelerin (oynuyor, bitirdi, radar, backlog, bu yıl), hedefler, quiz sonuçların, puanların, rozetlerin, arkadaşlıkların, mesajların ve keşfet tercihlerin.") }}
       </li>
       <li>
-        <strong>{{ tt("Bağlı platformlar:") }}</strong> {{ tt("Steam ID; PlayStation, Xbox ve YouTube için bağlantı anahtarları (token); masaüstü uygulamamızla bağlarsan Epic Games ve Nintendo oyun, süre ve başarım bilgilerin. Bağlantı anahtarlarını diğer üyeler göremez; yalnızca senin verilerini çekmek için kullanılır.") }}
+        <strong>{{ tt("Bağlı platformlar:") }}</strong> {{ tt("Steam ID; PlayStation, Xbox ve YouTube için bağlantı anahtarları (token); masaüstü uygulamamızla bağlarsan Epic Games ve Nintendo oyun, süre ve başarım bilgilerin, bilgisayarında kurulu Ubisoft oyunların, kazandığın başarımlar ve uygulamanın ölçtüğü oynama süren. Bağlantı anahtarlarını diğer üyeler göremez; yalnızca senin verilerini çekmek için kullanılır.") }}
       </li>
       <li>
         <strong>{{ tt("Oyun çevirisi:") }}</strong> {{ tt("Oyun çevirisini kullanırsan hangi oyunu açtığın, çeviriyle kaç dakika oynadığın, gönderdiğin istek ve yamayı ne zaman indirdiğin. Ekran görüntün ve ekrandan okunan yazılar bilgisayarından çıkmaz.") }}

@@ -2,7 +2,7 @@
 import type { ForumKind } from "~/utils/forum/forum";
 import { quizErrorCode } from "~/composables/quiz/useQuiz";
 import { formatNotifFull, formatNotifTime } from "~/utils/social/notifTime";
-import { buildPageUrl, DEFAULT_OG_IMAGE, SITE_NAME } from "~/utils/site/siteSeo";
+import { buildPageUrl, SITE_NAME } from "~/utils/site/siteSeo";
 
 /** Tür görselleri (IGDB): Portal 2, Outer Wilds, It Takes Two, Rayman Legends. {s} yerine boyut gelir */
 const ART = "https://images.igdb.com/igdb/image/upload/{s}";
@@ -56,8 +56,10 @@ type ForumSeo = {
   article?: { published: string; modified: string };
 };
 /** Başlık, açıklama, canonical, paylaşım görseli ve zengin sonuç verisi (konum yolu + sayfanın nesnesi) */
-export function useForumSeo(o: () => ForumSeo) {
-  const image = () => o().image?.replace("t_720p", "t_1080p") || DEFAULT_OG_IMAGE;
+export function useForumSeo(read: () => ForumSeo) {
+  const o = headText(read);
+  // Görsel yoksa sitenin paylaşım görseli kalır (useSiteSeo)
+  const image = () => o().image?.replace("t_720p", "t_1080p") || undefined;
   useSeoMeta({
     title: () => o().title,
     description: () => o().description,

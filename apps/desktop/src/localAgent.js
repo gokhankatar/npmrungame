@@ -1,10 +1,12 @@
 "use strict";
 /**
  * Site → Connector yerel köprü (yalnızca 127.0.0.1).
- * Epic/Nintendo sayfası açılınca sessizce «şimdi senkronla» tetikler.
+ * Epic / Nintendo / Ubisoft sayfası açılınca sessizce «şimdi senkronla» tetikler.
  * Derin bağlantı penceresi / OS diyaloğu yok.
  */
 const http = require("node:http");
+
+const { PLATFORMS } = require("./pure.js");
 
 const PORT = 17432;
 const HOST = "127.0.0.1";
@@ -97,6 +99,8 @@ function startLocalAgent(api) {
           ok: true,
           version: snap.version || "",
           platforms: snap.platforms || [],
+          // 1.2.0+: bu sürümün bağlayabildiği platformlar (site eski sürümde güncelleme ister)
+          supports: PLATFORMS,
           epicLoggedIn: !!snap.epicLoggedIn,
           nintendoLoggedIn: !!snap.nintendoLoggedIn,
           busy: !!snap.busy,
@@ -115,7 +119,7 @@ function startLocalAgent(api) {
         const body = (await readJson(req)) || {};
         // "all": bağlı tüm platformlar sırayla (0.2.3+)
         const wantsAll = body.platform === "all" && !!api.runSyncAll;
-        const platform = ["epic", "nintendo"].includes(body.platform)
+        const platform = PLATFORMS.includes(body.platform)
           ? body.platform
           : undefined;
         const key = wantsAll ? "_every" : platform || "_all";

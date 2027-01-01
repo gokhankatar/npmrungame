@@ -338,7 +338,7 @@ function coverFailed(g: MpGame) {
 }
 
 const title = tt("En Çok Oynanan Oyunlar – Kim Kaç Saat Oynadı? | npmrungame");
-const description = computed(() => {
+const description = headText(() => {
   const t = top.value;
   const lead = t
     ? tt(`En çok oynanan oyun {0}: {1} saat. `, [t.name, nf(t.totalHours)])
@@ -353,17 +353,13 @@ useSeoMeta({
   ogTitle: title,
   ogDescription: description,
   ogType: "website",
-  ogUrl: buildPageUrl("/en-cok-oynananlar"),
   ogSiteName: SITE_NAME,
   twitterCard: "summary_large_image",
   twitterTitle: title,
   twitterDescription: description,
-  ogImage: () => top.value?.hero || `${SITE_URL}/og-image-v3.jpg`,
-  twitterImage: () => top.value?.hero || `${SITE_URL}/og-image-v3.jpg`,
 });
 
 useHead(() => ({
-  link: [{ rel: "canonical", href: buildPageUrl("/en-cok-oynananlar") }],
   script: games.value.length
     ? [
         {
@@ -372,7 +368,7 @@ useHead(() => ({
             "@context": "https://schema.org",
             "@type": "ItemList",
             name: tt("npmrungame — En çok oynanan oyunlar"),
-            description: description.value,
+            description: description(),
             url: buildPageUrl("/en-cok-oynananlar"),
             numberOfItems: games.value.length,
             itemListElement: games.value.slice(0, 20).map((g, i) => ({

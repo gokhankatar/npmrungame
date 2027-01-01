@@ -5,10 +5,10 @@ import { readSyncLog } from "../../utils/modules/connector/companionSyncLog";
 import { docGet } from "../../utils/infra/docStore";
 import type { Platform } from "../../../shared/platforms/types";
 
-const PLATFORMS: Platform[] = ["epic", "nintendo"];
+const PLATFORMS: Platform[] = ["epic", "nintendo", "ubisoft"];
 
 /**
- * Kullanıcının Epic / Nintendo connector senkron durumu + günlüğü.
+ * Kullanıcının Epic / Nintendo / Ubisoft connector senkron durumu + günlüğü.
  * Bağlı olmayan platform `linked: false` döner (sayfa / menü gizler).
  */
 export default defineEventHandler(async (event) => {

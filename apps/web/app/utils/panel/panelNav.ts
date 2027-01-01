@@ -23,7 +23,7 @@ export type PanelNavItem = {
   cap?: RoleCap;
   /** Servisler: içinde en az bir kart görünen herkes */
   staffAccess?: boolean;
-  /** Yalnızca Epic / Nintendo connector bağlı kullanıcı görür */
+  /** Yalnızca Epic / Nintendo / Ubisoft connector bağlı kullanıcı görür */
   connectorOnly?: boolean;
   /** Grup hızlı erişim önerilerinde gösterilmez */
   noQuickAccess?: boolean;
@@ -79,7 +79,7 @@ export const panelNavItems: PanelNavItem[] = [
         to: "/dashboard/target-2026",
         icon: "mdi-calendar-check",
       },
-      // Yıl özeti yalnızca açık olduğu dönemde (15 Aralık – 31 Ocak) menüde
+      // Yıl özeti yalnızca açık olduğu dönemde (15 – 31 Aralık) menüde
       ...(recapOpen()
         ? [
             {
@@ -221,6 +221,12 @@ export const panelNavItems: PanelNavItem[] = [
         titleKey: "panel.nav.platforms.nintendo",
         to: "/dashboard/platforms/nintendo",
         icon: "mdi-nintendo-switch",
+      },
+      {
+        title: "Ubisoft",
+        titleKey: "panel.nav.platforms.ubisoft",
+        to: "/dashboard/platforms/ubisoft",
+        icon: "mdi-ubisoft",
       },
       {
         title: "PlayStation",

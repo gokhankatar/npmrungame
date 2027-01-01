@@ -78,6 +78,8 @@ export default defineNuxtConfig({
       // SSR: navigasyon fallback yok — sadece asset/runtime cache
       navigateFallback: undefined,
       globPatterns: ["**/*.{js,css,html,png,svg,ico,webp,jpg,jpeg,woff2}"],
+      // Paylaşım görsellerini yalnızca önizleme robotları ister: telefona indirilmesin
+      globIgnores: ["**/node_modules/**/*", "og/**", "og-image-v3.jpg"],
       runtimeCaching: [
         {
           urlPattern: /^https:\/\/fonts\.googleapis\.com\/.*/i,
@@ -202,36 +204,10 @@ export default defineNuxtConfig({
         { property: "og:site_name", content: "npmrungame" },
         { property: "og:locale", content: "tr_TR" },
         { property: "og:type", content: "website" },
-        {
-          property: "og:title",
-          content: "Oyun Takip Uygulaması | npmrungame",
-        },
-        {
-          property: "og:description",
-          content:
-            "Oyun takip uygulaması: oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et, oyuncu kartını paylaş, diğer oyuncularla kıyasla.",
-        },
-        { property: "og:url", content: "https://www.npmrungame.com" },
-        { property: "og:image", content: "https://www.npmrungame.com/og-image-v3.jpg" },
-        { property: "og:image:secure_url", content: "https://www.npmrungame.com/og-image-v3.jpg" },
-        { property: "og:image:type", content: "image/jpeg" },
-        { property: "og:image:width", content: "1200" },
-        { property: "og:image:height", content: "630" },
-        {
-          property: "og:image:alt",
-          content: "npmrungame — oyun takip uygulaması: oyunlar, başarımlar, oynama süresi ve oyuncu kartı",
-        },
+        // Sayfaya ve dile göre asıl değerler: composables/site/useSiteSeo.ts
+        { property: "og:image", content: "https://www.npmrungame.com/og/tr/home-v1.jpg" },
         { name: "twitter:card", content: "summary_large_image" },
-        {
-          name: "twitter:title",
-          content: "Oyun Takip Uygulaması | npmrungame",
-        },
-        {
-          name: "twitter:description",
-          content:
-            "Oyun takip uygulaması: oyunlarını, başarımlarını ve oynama sürelerini tek panelde takip et, oyuncu kartını paylaş, diğer oyuncularla kıyasla.",
-        },
-        { name: "twitter:image", content: "https://www.npmrungame.com/og-image-v3.jpg" },
+        { name: "twitter:image", content: "https://www.npmrungame.com/og/tr/home-v1.jpg" },
       ],
       link: [
         { rel: "icon", type: "image/x-icon", href: "/favicon.ico", sizes: "any" },

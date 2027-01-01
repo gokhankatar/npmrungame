@@ -5,6 +5,9 @@
  */
 
 const SCHEME = "npmrungame";
+/** Uygulama üzerinden eşitlenen platformlar */
+const PLATFORM_NAMES = { epic: "Epic", nintendo: "Nintendo", ubisoft: "Ubisoft" };
+const PLATFORMS = Object.keys(PLATFORM_NAMES);
 const PROD_ORIGINS = ["https://www.npmrungame.com", "https://npmrungame.com"];
 const MAX_BYTES = 3_800_000;
 
@@ -25,7 +28,7 @@ function isAllowedServer(server, { allowLocal = false } = {}) {
 
 /**
  * npmrungame://pair?code=ABCD2345&server=https%3A%2F%2Fwww.npmrungame.com
- * npmrungame://sync?platform=nintendo
+ * npmrungame://sync?platform=nintendo (epic | nintendo | ubisoft)
  * Dönüş: { action, ... } | null
  */
 function parseDeepLink(raw, opts = {}) {
@@ -42,7 +45,7 @@ function parseDeepLink(raw, opts = {}) {
     const platform = String(u.searchParams.get("platform") || "")
       .trim()
       .toLowerCase();
-    if (platform && platform !== "epic" && platform !== "nintendo") return null;
+    if (platform && !PLATFORMS.includes(platform)) return null;
     return { action: "sync", platform: platform || null };
   }
 
@@ -256,6 +259,8 @@ function snapshotFingerprint(body) {
     .map((g) => {
       const a = g.achievements || {};
       const unlocked = Array.isArray(a.items) ? a.items.filter((i) => i && i.unlocked).length : -1;
+      // Ubisoft kaydında app_name yok: kimlik + ölçülen süre + başarım sayısı
+      if (g.app_name === undefined && g.id !== undefined) return `${g.id}|${g.title}|${g.seconds}|${(g.unlocked || []).length}`;
       return `${g.app_name}|${a.status || ""}|${unlocked}`;
     })
     .sort();
@@ -273,6 +278,8 @@ function snapshotFingerprint(body) {
 
 module.exports = {
   SCHEME,
+  PLATFORMS,
+  PLATFORM_NAMES,
   EPIC_SCAN_RULES,
   planEpicAchievementScan,
   snapshotFingerprint,

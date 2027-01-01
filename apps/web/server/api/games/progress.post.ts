@@ -7,7 +7,7 @@
  *          bare: kayıtta dikey kapak, yıl ya da tür yok → yanıtta IGDB'den "card" gelir
  *          IGDB kimliği yoksa (Steam'den eklenen oyun) Steam kimliğinden eşlenir; yanıt satırı "key" ile döner
  *   steam?: [{ appId, min, last? }]                                       (en fazla 400; Steam'de oynananlar)
- *   named?: [{ platform: "psn" | "xbox" | "epic" | "nintendo", name, min: number | null, got?, total?, last? }]  (en fazla 600)
+ *   named?: [{ platform: "psn" | "xbox" | "epic" | "nintendo" | "ubisoft", name, min: number | null, got?, total?, last? }]  (en fazla 600)
  *   last: platformun bildirdiği son oynama zamanı (ms)
  *   steamLinked?: boolean  (kendi Steam hesabı bağlı; canlı listede olmayan oyunlar son ölçümden eklenir)
  * }
@@ -23,8 +23,8 @@ import { gameFacts, igdbCardGames, normName, steamToIgdb, type GameFacts } from 
 
 type Item = { key: string; id: number; appId: number; name: string; bare: boolean };
 type SteamRow = { appId: number; min: number; last: number | null };
-type Named = "psn" | "xbox" | "epic" | "nintendo";
-const NAMED: Named[] = ["psn", "xbox", "epic", "nintendo"];
+type Named = "psn" | "xbox" | "epic" | "nintendo" | "ubisoft";
+const NAMED: Named[] = ["psn", "xbox", "epic", "nintendo", "ubisoft"];
 type NamedRow = { platform: Named; name: string; min: number | null; got?: number; total?: number; last: number | null };
 
 export type ProgressSource = {
@@ -86,7 +86,7 @@ export function fillFromSnap(steam: SteamRow[], named: NamedRow[], scan: Record<
  * Steam ölçümü gerekli: kütüphane listesi Aile Paylaşımı ile oynanan oyunları içermiyor.
  */
 async function playerRows(player: string): Promise<{ steam: SteamRow[]; named: NamedRow[] }> {
-  const imports = async (platform: "epic" | "nintendo"): Promise<NamedRow[]> =>
+  const imports = async (platform: "epic" | "nintendo" | "ubisoft"): Promise<NamedRow[]> =>
     (await docList(`user_platform_games/${player}/${platform}`, ["title", "playtimeSeconds", "lastPlayedDate", "achievements"])).map(
       ({ data: d }) => ({
         platform,
@@ -98,13 +98,14 @@ async function playerRows(player: string): Promise<{ steam: SteamRow[]; named: N
       })
     );
   // Bir kaynak okunamazsa diğerleri yine gösterilsin
-  const [scan, epic, nintendo] = await Promise.all([
+  const [scan, epic, nintendo, ubisoft] = await Promise.all([
     docGet(`discover_scan_state/${player}`).catch(() => null),
     imports("epic").catch(() => []),
     imports("nintendo").catch(() => []),
+    imports("ubisoft").catch(() => []),
   ]);
   const { steam, consoles } = snapRows(scan);
-  return { steam, named: [...consoles, ...epic, ...nintendo].filter((x) => x.name) };
+  return { steam, named: [...consoles, ...epic, ...nintendo, ...ubisoft].filter((x) => x.name) };
 }
 
 export default defineEventHandler(async (event) => {

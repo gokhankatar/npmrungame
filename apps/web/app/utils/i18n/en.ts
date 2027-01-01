@@ -1509,7 +1509,6 @@ export const EN: Record<string, string> = {
   "{0} oyun. Tek yıl.": "{0} games. One year.",
   "Tarayıcın video kaydını desteklemiyor. Chrome ya da Edge ile dene.": "Your browser can't record video. Try Chrome or Edge.",
   "Yüklenemedi, biraz sonra yeniden dene.": "Could not load, try again shortly.",
-  "Yıl özeti 15 Aralık'ta açılır.": "Year in review opens on December 15.",
   "Yıl özeti videon için az kaldı": "Almost there for your recap video",
   "Rozet seviyen en az {0} olmalı ve bu yıl en az {1} oyun bitirmiş olmalısın.": "You need badge level {0} or higher and at least {1} games finished this year.",
   "Rozet seviyesi": "Badge level",
@@ -1572,7 +1571,7 @@ export const EN: Record<string, string> = {
   "Steam hesabını bağla, profilini herkese açık yap; oynama sürelerin otomatik olarak buraya yansısın.": "Connect your Steam account and make your profile public; your playtime shows up here automatically.",
   "Steam hub’a dön": "Back to the Steam hub",
   "Steam ID bulunamadı.": "Steam ID not found.",
-  "Steam ID; PlayStation, Xbox ve YouTube için bağlantı anahtarları (token); masaüstü uygulamamızla bağlarsan Epic Games ve Nintendo oyun, süre ve başarım bilgilerin. Bağlantı anahtarlarını diğer üyeler göremez; yalnızca senin verilerini çekmek için kullanılır.": "Steam ID; connection keys (tokens) for PlayStation, Xbox and YouTube; and, if you connect with our desktop app, your Epic Games and Nintendo games, playtime and achievements. Other members can't see the connection keys; they're used only to fetch your own data.",
+  "Steam ID; PlayStation, Xbox ve YouTube için bağlantı anahtarları (token); masaüstü uygulamamızla bağlarsan Epic Games ve Nintendo oyun, süre ve başarım bilgilerin, bilgisayarında kurulu Ubisoft oyunların, kazandığın başarımlar ve uygulamanın ölçtüğü oynama süren. Bağlantı anahtarlarını diğer üyeler göremez; yalnızca senin verilerini çekmek için kullanılır.": "Steam ID; connection keys (tokens) for PlayStation, Xbox and YouTube; and, if you connect with our desktop app, your Epic Games and Nintendo games, playtime and achievements, the Ubisoft games installed on your PC, the achievements you've earned in them and the playtime the app measures. Other members can't see the connection keys; they're used only to fetch your own data.",
   "Steam istek listesi ve başarımların npmrungame’de görünmesi için Game details ve Wishlist’i Public yap — adım adım rehber.": "Set Game details to Public so your Steam wishlist and achievements show on npmrungame — a step-by-step guide.",
   "Steam istek listesi, başarımlar ve oyun detaylarını npmrungame panelinde görmek için gizlilik ayarlarını nasıl herkese açık yaparsın — adım adım.": "How to make your Steam privacy settings public so your wishlist, achievements and game details show in the npmrungame panel — step by step.",
   "Steam istemcisinde veya tarayıcıda profil gizlilik ayarlarına gir.": "Go to your profile privacy settings in the Steam client or browser.",
@@ -1835,8 +1834,8 @@ export const EN: Record<string, string> = {
   "Yeni mesaj": "New message",
   "PlayStation bir girişle bağlanır": "PlayStation links with one sign-in",
   "Sony'nin sayfasından giriş yaparsın, kod kopyalamak gerekmez.": "You sign in on Sony's page, with no code to copy.",
-  "Epic ve Nintendo kendiliğinden güncellenir": "Epic and Nintendo stay up to date",
-  "Epic oyununu kapattıktan kısa süre sonra yeni başarımların hesabına gelir.": "New achievements reach your account shortly after you close an Epic game.",
+  "Epic, Nintendo ve Ubisoft kendiliğinden güncellenir": "Epic, Nintendo and Ubisoft stay up to date",
+  "Epic ya da Ubisoft oyununu kapatınca yeni başarımların kısa sürede hesabına gelir. Ubisoft oyunlarında oynadığın süreyi uygulama ölçer.": "Close an Epic or Ubisoft game and your new achievements arrive shortly. For Ubisoft games the app also tracks your playtime.",
   "Bildirimler Windows'ta çıkar": "Notifications on Windows",
   "Pencere kapalıyken de mesajları ve oyuna giren arkadaşlarını görürsün.": "See messages and friends who start playing, even with the window closed.",
   "Kendini günceller": "Updates itself",
@@ -2197,4 +2196,10 @@ export const EN: Record<string, string> = {
   "En çok ortak tür": "Top shared genre",
   "Ortak arkadaş": "Mutual friends",
   "ve {0} oyun daha": "and {0} more games",
+  "Windows uygulamasını indir | npmrungame": "Download the Windows app | npmrungame",
+  "npmrungame Windows uygulaması: panelin kendi penceresinde, PlayStation tek girişle bağlanır, Epic, Nintendo ve Ubisoft kendiliğinden güncellenir. Ücretsiz.":
+    "The npmrungame Windows app: your dashboard in its own window, one sign-in for PlayStation, and automatic updates for Epic, Nintendo and Ubisoft. Free.",
+  "Oyunlara Türkçe çeviri: menüler ve altyazılar | npmrungame": "Turkish translations for games: menus and subtitles | npmrungame",
+  "Türkçesi olmayan oyunların menülerini, ipuçlarını ve altyazılarını oynarken Türkçe gör. npmrungame Windows uygulamasıyla ya da yamayı indirerek. İlk oyun: Rayman Legends Retold.":
+    "See menus, hints and subtitles in Turkish while you play games that don't support it, with the npmrungame Windows app or a downloadable patch. First game: Rayman Legends Retold.",
 };

@@ -24,6 +24,7 @@ const PLATFORM_ICON: Record<string, string> = {
   xbox: "mdi-microsoft-xbox",
   epic: "mdi-gamepad-variant-outline",
   nintendo: "mdi-nintendo-switch",
+  ubisoft: "mdi-ubisoft",
 };
 const LABEL_ICON: Record<string, string> = {
   playing: "mdi-play",
@@ -41,7 +42,7 @@ const playedText = computed(() => {
   if (h == null) return "";
   return hoursText(h, en.value).replace(/ sa$/, " saat");
 });
-const PLATFORM: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox: "Xbox", epic: "Epic Games", nintendo: "Nintendo" };
+const PLATFORM: Record<string, string> = { steam: "Steam", psn: "PlayStation", xbox: "Xbox", epic: "Epic Games", nintendo: "Nintendo", ubisoft: "Ubisoft" };
 const TONE: Record<string, string> = {
   story: "green",
   all_achievements: "gold",

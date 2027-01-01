@@ -1,12 +1,11 @@
+import { withLang } from "./ogImages";
+
 export const SITE_URL = "https://www.npmrungame.com";
 export const SITE_NAME = "npmrungame";
 
-/** WhatsApp / Facebook için önerilen boyut (1200×630) */
-export const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image-v3.jpg`;
+/** WhatsApp / Facebook için önerilen boyut; görseller ve hangi sayfada çıktıkları: ogImages.ts */
 export const OG_IMAGE_WIDTH = 1200;
 export const OG_IMAGE_HEIGHT = 630;
-export const OG_IMAGE_ALT =
-  "npmrungame — oyun takip uygulaması: oyunlar, başarımlar, oynama süresi ve oyuncu kartı";
 
 export type SiteSeoOptions = {
   title: string;
@@ -42,7 +41,7 @@ export const STATIC_ROUTE_SEO: RouteSeoEntry[] = [
     path: "/indir",
     title: "Windows uygulamasını indir | npmrungame",
     description:
-      "npmrungame Windows uygulaması: panelin kendi penceresinde, PlayStation tek girişle bağlanır, Epic ve Nintendo kendiliğinden güncellenir. Ücretsiz.",
+      "npmrungame Windows uygulaması: panelin kendi penceresinde, PlayStation tek girişle bağlanır, Epic, Nintendo ve Ubisoft kendiliğinden güncellenir. Ücretsiz.",
   },
   {
     path: "/turkce-altyazi",
@@ -193,6 +192,14 @@ export const resolveStaticRouteSeo = (path: string): SiteSeoOptions | null => {
 
   return null;
 };
+
+/** İngilizcesi de Google'a açık sayfalar (?lang=en). Forum ve rehber yazıları yazıldığı dilde tek adrestir */
+const LOCALIZED_EXTRA = ["/kesfet/akis", "/oyun-hediyesi", "/oyun-rehberi"];
+export const isLocalizedPath = (path: string) =>
+  LOCALIZED_EXTRA.includes(path) || STATIC_ROUTE_SEO.some((r) => r.path === path && !r.noIndex);
+
+/** Paylaşılan link: İngilizce kullananınkine ?lang=en eklenir (önizleme o dilde çıksın) */
+export const shareUrl = (url: string) => withLang(url, isEnglish() ? "en" : "tr");
 
 export const buildPageUrl = (path = "/") => {
   const normalized = path.startsWith("/") ? path : `/${path}`;

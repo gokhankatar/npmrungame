@@ -1,9 +1,9 @@
 /**
- * Epic / Nintendo sağlayıcı sözleşmesi (taşıma katmanından bağımsız).
+ * Epic / Nintendo / Ubisoft sağlayıcı sözleşmesi (taşıma katmanından bağımsız).
  * Hem sunucu (Nitro) hem istemci ve testler tarafından göreli import ile kullanılır.
  */
 
-export type Platform = "epic" | "nintendo";
+export type Platform = "epic" | "nintendo" | "ubisoft";
 
 /** Verinin nereden geldiği. Sadece sunucu `provider_api` / `companion_sync` yazabilir. */
 export type SourceKind = "provider_api" | "companion_sync" | "manual_import";
@@ -25,7 +25,7 @@ export type NintendoSystem = "switch" | "switch2" | "unknown";
 
 export interface ProviderGame {
   platform: Platform;
-  /** Epic: sandbox namespace · Nintendo: titleId */
+  /** Epic: sandbox namespace · Nintendo: titleId · Ubisoft: kurulum kimliği */
   externalGameId: string;
   title: string;
   /** Nintendo: switch | switch2 | unknown · Epic: "" */
@@ -39,7 +39,9 @@ export interface ProviderGame {
   /** ambiguous gibi ayrıntılar */
   playtimeNote?: string;
   /** Sürenin kaynağı: sağlayıcı raporu değil, Playnite'ın yerel sayacı olabilir (ayrı etiketlenir) */
-  playtimeSource?: "provider" | "playnite_local";
+  playtimeSource?: "provider" | "playnite_local" | "app_measured";
+  /** Ubisoft: süreyi ölçen bilgisayar → saniye */
+  byPc?: Record<string, number>;
   /** ISO 8601 (Nintendo ham zaman damgası) */
   firstPlayedAt?: string | null;
   lastPlayedAt?: string | null;

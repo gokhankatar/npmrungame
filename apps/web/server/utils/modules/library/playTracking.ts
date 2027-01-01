@@ -11,7 +11,7 @@
  * Güvenlik:
  * - Çift kayıt: otomatik kayıtlar sabit kimlikle (auto_<anahtar>) "yoksa yaz" koşuluyla yazılır.
  *   Sayfa (istemci) aynı kimliği transaction'la kullanır; aynı anda yazsalar bile ikincisi reddedilir.
- * - Yanlış eşleşme: kimliksiz platformlarda (PSN/Xbox/Epic/Nintendo) yalnızca birebir aynı ad eşleşir.
+ * - Yanlış eşleşme: kimliksiz platformlarda (PSN/Xbox/Epic/Nintendo/Ubisoft) yalnızca birebir aynı ad eşleşir.
  * - Liste okumaları yalnızca o an oynanan oyun varken yapılır (boşta oyuncuya Firestore okuması yok).
  *
  * Durum: play_track_state/{uid} { v, at, snap: { "platform:anahtar": dakika } } (yalnızca sunucu).
@@ -41,7 +41,7 @@ const MAX_ADDS = 3;
 const AUTO_MIN_SAMPLES = 2;
 const IMPORT_DAYS = 3;
 
-export type TrackPlatform = "steam" | "psn" | "xbox" | "epic" | "nintendo";
+export type TrackPlatform = "steam" | "psn" | "xbox" | "epic" | "nintendo" | "ubisoft";
 export type PlayedTitle = {
   platform: TrackPlatform;
   name: string;
@@ -147,7 +147,7 @@ export function titlesForItem(
 export async function importTitles(uid: string, now: number): Promise<PlayedTitle[]> {
   const since = new Date(now - IMPORT_DAYS * 86_400_000).toISOString().slice(0, 10);
   const out: PlayedTitle[] = [];
-  for (const platform of ["epic", "nintendo"] as const) {
+  for (const platform of ["epic", "nintendo", "ubisoft"] as const) {
     const rows = await docQueryGte(`user_platform_games/${uid}/${platform}`, "lastPlayedDate", since, 40).catch(() => []);
     for (const r of rows) {
       const d = r.data || {};

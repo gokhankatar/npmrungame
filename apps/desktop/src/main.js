@@ -4,7 +4,7 @@ const fs = require("node:fs");
 const { app, dialog, BrowserWindow, Tray, Menu, ipcMain, safeStorage, shell, nativeImage, session, Notification, powerMonitor } = require("electron");
 const { pathToFileURL } = require("node:url");
 const { createCore } = require("./core.js");
-const { SCHEME, findDeepLinkArg, extractAuthCode, updateToastXml } = require("./pure.js");
+const { SCHEME, PLATFORM_NAMES, findDeepLinkArg, extractAuthCode, updateToastXml } = require("./pure.js");
 const { CLIENT_ID, parseNintendoCallback } = require("./nintendo.js");
 const { startLocalAgent } = require("./localAgent.js");
 const { createSite } = require("./site.js");
@@ -25,9 +25,9 @@ const ICON = path.join(__dirname, "ui", "icon.png");
 
 // localhost da kabul: yerel Setup ile test; canlı site yalnızca prod origin gönderir
 const ALLOW_LOCAL = true;
-/** Epic + Nintendo: tepside arka plan senkron aralığı (PC açık + Connector çalışıyor olmalı) */
-/** Epic: başarımlar Keşfet akışına hızlı düşsün. Nintendo: başarım yok, seyrek yeter. */
-const SYNC_EVERY_MS = { epic: 20 * 60 * 1000, nintendo: 60 * 60 * 1000 };
+/** Tepside arka plan senkron aralığı (PC açık + Connector çalışıyor olmalı) */
+/** Epic: başarımlar Keşfet akışına hızlı düşsün. Nintendo ve Ubisoft: başarım yok, seyrek yeter. */
+const SYNC_EVERY_MS = { epic: 20 * 60 * 1000, nintendo: 60 * 60 * 1000, ubisoft: 60 * 60 * 1000 };
 /** Zamanlayıcının kontrol aralığı (senkron yalnızca SYNC_EVERY_MS dolunca başlar) */
 const TICK_MS = 5 * 60 * 1000;
 const EPIC_LOGIN_URL =
@@ -35,7 +35,7 @@ const EPIC_LOGIN_URL =
   encodeURIComponent("https://www.epicgames.com/id/api/redirect?clientId=34a02cf8f4414e29b15921876da36f9a&responseType=code");
 const NPF_SCHEME = `npf${CLIENT_ID}`;
 
-/** Epic / Nintendo eşitleme penceresi (eski Connector ekranı); yalnızca gerekince açılır */
+/** Eşitleme penceresi (eski Connector ekranı); yalnızca gerekince açılır */
 let win = null;
 let site = null;
 let tray = null;
@@ -255,6 +255,8 @@ async function refreshLogin() {
 function isActiveLoggedIn() {
   if (view.platform === "nintendo") return view.nintendoLoggedIn;
   if (view.platform === "epic") return view.epicLoggedIn;
+  // Ubisoft'ta hesap girişi yok
+  if (view.platform === "ubisoft") return true;
   return false;
 }
 
@@ -308,7 +310,7 @@ function createWindow(hidden = false) {
     show: !hidden,
     resizable: false,
     maximizable: false,
-    title: "Epic ve Nintendo eşitleme",
+    title: "Oyun eşitleme",
     icon: ICON,
     backgroundColor: "#0b1018",
     autoHideMenuBar: true,
@@ -340,7 +342,7 @@ async function trayMenu() {
     Menu.buildFromTemplate([
       { label: "npmrungame'i aç", click: () => site.show() },
       ...(update.state === "downloaded" ? [{ label: `Yeni sürümü kur (${update.version})`, click: () => requestUpdate() }] : []),
-      { label: "Epic ve Nintendo eşitleme", click: showWindow },
+      { label: "Oyun eşitleme", click: showWindow },
       { label: "Şimdi eşitle", click: () => void syncPlatforms({ force: true, manual: true }) },
       { type: "separator" },
       {
@@ -437,7 +439,7 @@ async function syncPlatforms({ force = false, manual = false } = {}) {
       if (!(await core.isEpicLoggedIn())) continue;
     } else if (plat === "nintendo") {
       if (!(await core.isNintendoLoggedIn())) continue;
-    } else continue;
+    } else if (plat !== "ubisoft") continue;
     await runSync(plat, { manual });
   }
 }
@@ -451,7 +453,7 @@ async function runSync(platform, opts = { manual: true }) {
   await push();
   try {
     const r = await core.sync({ ...(platform ? { platform } : {}), manual: opts.manual !== false });
-    const label = r.platform === "nintendo" ? "Nintendo" : "Epic";
+    const label = PLATFORM_NAMES[r.platform] || "Platform";
     view.message = r.skipped
       ? `${label}: değişiklik yok, güncel.`
       : `${label}: ${r.count} oyun senkronlandı.`;
@@ -480,7 +482,9 @@ async function confirmPair() {
     pendingPair = null;
     applyAutoStart(true);
     await refreshLogin();
-    if (pairedPlatform === "nintendo") {
+    if (pairedPlatform === "ubisoft") {
+      view.message = "Eşleşti. Oyunların okunuyor…";
+    } else if (pairedPlatform === "nintendo") {
       view.message = view.nintendoLoggedIn
         ? "Eşleşti. İlk senkron başlıyor…"
         : "Eşleşti. Şimdi Nintendo Account ile giriş yap.";
@@ -871,6 +875,15 @@ if (!app.requestSingleInstanceLock()) {
       onClosed: async () => {
         for (let i = 0; i < 60 && view.busy; i++) await new Promise((r) => setTimeout(r, 2000));
         await runSync("epic", { manual: false });
+      },
+    });
+
+    // Ubisoft süresini uygulama ölçer; oyun kapanınca siteye gider
+    core.watchUbisoft({
+      enabled: async () => !!((await core.loadAll()).platforms || {}).ubisoft,
+      onClosed: async () => {
+        for (let i = 0; i < 60 && view.busy; i++) await new Promise((r) => setTimeout(r, 2000));
+        await runSync("ubisoft", { manual: false });
       },
     });
 

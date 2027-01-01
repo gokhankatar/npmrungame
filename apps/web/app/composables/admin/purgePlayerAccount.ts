@@ -38,8 +38,8 @@ async function batchDeleteRefs(
 /** Oyuncunun tüm oyun listelerini sil */
 async function deleteUserGameLists(db: Db, uid: string) {
   await clearLists(uid);
-  // Epic / Nintendo (manuel + companion) verileri ve bağlantı durumu
-  for (const platform of ["epic", "nintendo"]) {
+  // Epic / Nintendo / Ubisoft (manuel + companion) verileri ve bağlantı durumu
+  for (const platform of ["epic", "nintendo", "ubisoft"]) {
     await deleteDoc(doc(db, "platform_connections", `${uid}_${platform}`)).catch(() => {});
     const snap = await getDocs(
       collection(db, "user_platform_games", uid, platform)

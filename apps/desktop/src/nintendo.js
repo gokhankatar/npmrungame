@@ -193,7 +193,7 @@ function migrateConnectorConfig(j) {
   if (j.platforms && typeof j.platforms === "object") {
     return {
       autoStart: j.autoStart !== false,
-      active: j.active === "nintendo" || j.active === "epic" ? j.active : null,
+      active: typeof j.active === "string" ? j.active : null,
       platforms: j.platforms,
     };
   }

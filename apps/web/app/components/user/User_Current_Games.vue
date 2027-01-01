@@ -22,12 +22,7 @@
       />
 
 
-      <PanelEmptyState
-        v-if="!isLoading && games.length === 0"
-        icon="mdi-play-circle-outline"
-        :title="tx('panel.empty.playing.title')"
-        :description="tx('panel.empty.playing.auto')"
-      />
+      <PanelListEmpty v-if="!isLoading && games.length === 0" kind="playing" :games="completedList" />
 
       <template v-else>
         <div class="playing-wide-list">
@@ -239,7 +234,7 @@
 import { getListDocs, patchListGame, removeListGame } from "~/utils/games/listStore";
 import _ from "lodash";
 import { serverTimestamp } from "~/data/docs";
-import PanelEmptyState from "~/components/panel/PanelEmptyState.vue";
+import PanelListEmpty from "~/components/panel/PanelListEmpty.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import SteamNowPlaying from "~/components/panel/SteamNowPlaying.vue";
 import successfullyDoneImg from "~/assets/img/successfully_done_anim.gif";

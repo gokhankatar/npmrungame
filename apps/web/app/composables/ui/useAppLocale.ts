@@ -31,6 +31,9 @@ export function useAppLocale() {
     const stored = localStorage.getItem(LOCALE_KEY);
     if (stored === "tr" || stored === "en") {
       void setLocale(stored);
+    } else if (new URLSearchParams(location.search).has("lang")) {
+      // Dil linkten geldi: sayfa yenilenince de aynı kalsın
+      void setLocale(locale.value);
     } else {
       document.documentElement.lang = resolveLocale(locale.value);
     }

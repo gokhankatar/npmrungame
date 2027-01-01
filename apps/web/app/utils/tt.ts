@@ -36,6 +36,16 @@ export function dateLocale() {
   return isEnglish() ? "en-US" : "tr-TR";
 }
 
+/**
+ * <head> metinleri: sunucu bunları sayfa çizildikten SONRA okur, o anda dil bilinmez ve tt Türkçe kalır.
+ * Sunucuda hemen hesaplanır, tarayıcıda dil değişince yenilenir.
+ */
+export function headText<T>(fn: () => T): () => T {
+  if (!import.meta.server) return fn;
+  const now = fn();
+  return () => now;
+}
+
 /** Yüzde: Türkçede %45, İngilizcede 45% */
 export function pctText(n: unknown) {
   return isEnglish() ? `${n}%` : `%${n}`;

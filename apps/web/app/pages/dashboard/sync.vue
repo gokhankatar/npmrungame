@@ -358,6 +358,7 @@ const PLAT_META: Record<
     icon: "mdi-nintendo-switch",
     href: "/dashboard/platforms/nintendo",
   },
+  ubisoft: { name: "Ubisoft", icon: "mdi-ubisoft", href: "/dashboard/platforms/ubisoft" },
 };
 
 /** Connector'ın son çalışması: gönderim veya "değişiklik yok" kontrolü */
@@ -418,7 +419,7 @@ const STATUS_ICON: Record<ConnectorSyncLogEntry["status"], string> = {
 /** Günlük satırının açıklaması: "37 oyun · tüm başarımlar ve oynama saatleri tarandı…" */
 function rowDetail(platform: ConnectorSyncPlatform, e: ConnectorSyncLogEntry) {
   const scope = tx(
-    platform === "nintendo" ? "panel.sync.scopePlaytime" : "panel.sync.scopeFull",
+    platform !== "epic" ? "panel.sync.scopePlaytime" : "panel.sync.scopeFull",
   );
   const tail = tx(
     e.status === "uploaded" ? "panel.sync.detailUploaded" : "panel.sync.detailUnchanged",
@@ -575,6 +576,7 @@ async function syncNow(p: LinkedInfo) {
       <div class="sy__empty-links">
         <NuxtLink to="/dashboard/platforms/epic">Epic Games</NuxtLink>
         <NuxtLink to="/dashboard/platforms/nintendo">Nintendo</NuxtLink>
+        <NuxtLink to="/dashboard/platforms/ubisoft">Ubisoft</NuxtLink>
       </div>
     </div>
 
@@ -853,6 +855,9 @@ async function syncNow(p: LinkedInfo) {
 }
 .sy-card[data-plat="nintendo"] {
   --plat: #e60012;
+}
+.sy-card[data-plat="ubisoft"] {
+  --plat: #3b82f6;
 }
 .sy-card--skel {
   min-height: 15rem;

@@ -48,12 +48,7 @@
         }}
       </p>
 
-      <PanelEmptyState
-        v-if="!isLoading && games.length === 0"
-        icon="mdi-trophy-outline"
-        :title="tx('panel.empty.completed.title')"
-        :description="tx('panel.empty.completed.body')"
-      />
+      <PanelListEmpty v-if="!isLoading && games.length === 0" kind="completed" />
 
       <PanelEmptyState
         v-else-if="!isLoading && listSearch.trim() && filteredGames.length === 0"

@@ -114,7 +114,7 @@ import {
   getTop10ShareUrl,
   incrementTop10ViewCount,
 } from "~/composables/games/useTop10";
-import { buildPageUrl, DEFAULT_OG_IMAGE } from "~/utils/site/siteSeo";
+import { buildPageUrl, shareUrl as langUrl } from "~/utils/site/siteSeo";
 
 definePageMeta({
   layout: "bare",
@@ -123,7 +123,7 @@ definePageMeta({
 const route = useRoute();
 const { $db } = useNuxtApp();
 const display = useDisplay();
-const { setPageSeo } = useSiteSeo();
+const { setPageSeo } = usePageSeo();
 
 const smallScreen = computed(() => display.smAndDown.value);
 const slug = computed(() => String(route.params.slug ?? ""));
@@ -141,7 +141,6 @@ watch(
         title: tt("Top 9 Listesi | npmrungame"),
         description: tt("npmrungame Top 9 oyun listesi."),
         path: `/top-10/${slug.value}`,
-        image: DEFAULT_OG_IMAGE,
       });
       return;
     }
@@ -152,20 +151,19 @@ watch(
     const cover =
       value.games.find((g) => g.cover_image || g.background_image)
         ?.cover_image ||
-      value.games.find((g) => g.background_image)?.background_image ||
-      DEFAULT_OG_IMAGE;
+      value.games.find((g) => g.background_image)?.background_image;
     setPageSeo({
       title: `${value.title} | npmrungame Top 9`,
       description: tt(`{0} listesi: {1} ve daha fazlası. Kendi Top 9'unu oluştur.`, [value.username, names]),
       path: `/top-10/${slug.value}`,
-      image: String(cover),
+      image: cover ? String(cover) : undefined,
       imageAlt: tt(`{0} — Top 9 oyun listesi`, [value.title]),
     });
   },
   { immediate: true }
 );
 
-const shareUrl = computed(() => buildPageUrl(`/top-10/${slug.value}`));
+const shareUrl = computed(() => langUrl(buildPageUrl(`/top-10/${slug.value}`)));
 
 const twitterShareUrl = computed(() => {
   if (!list.value) return "#";

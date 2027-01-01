@@ -97,6 +97,23 @@ dbTest("sayılar: her liste için, boş olan sıfır", async () => {
   assert.deepEqual(await lists.counts("u"), { current_games: 0, completed_games: 0, target_2026_games: 0, upcoming_games: 2, to_play_games: 0 });
 });
 
+dbTest("bu yıl sayısı önceki yılları saymaz, kayıtlar durur", async () => {
+  await lists.add("u", { list: "target_2026_games", game: { name: "yeni" } });
+  await lists.add("u", { list: "target_2026_games", game: { name: "eski" } }, Date.now() - 370 * 86_400_000);
+  assert.equal((await lists.counts("u")).target_2026_games, 1);
+  assert.equal((await lists.read("u", ALL, true)).target_2026_games!.length, 2);
+});
+
+dbTest("Radar taraması eşleştirme alanlarını ve tarihi verir", async () => {
+  await lists.add("u", { list: "upcoming_games", itemId: "a", game: { name: "A", id: "steam_10", released: "2027-04-29" } });
+  await lists.add("u", { list: "upcoming_games", itemId: "b", game: { name: "B", id: "auto_7", igdbId: 7, releaseDate: "", released: "TBA" } });
+  const rows = (await lists.allOf("upcoming_games")).sort((x, y) => x.id.localeCompare(y.id));
+  assert.deepEqual(rows, [
+    { uid: "u", id: "a", name: "A", steamAppId: 10, igdbId: null, releaseDate: "2027-04-29" },
+    { uid: "u", id: "b", name: "B", steamAppId: null, igdbId: 7, releaseDate: null },
+  ]);
+});
+
 dbTest("hesap silinince yalnızca onun listeleri gider", async () => {
   for (const list of ALL) await lists.add("u", { list, game: { name: "a" } });
   await lists.add("baska", { list: "current_games", game: { name: "c" } });

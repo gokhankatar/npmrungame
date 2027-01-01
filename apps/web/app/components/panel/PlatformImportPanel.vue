@@ -15,7 +15,7 @@ import {
   type ImportParseResult,
   type ImportPlatform,
 } from "~/utils/platforms/platformImport";
-import { requestConnectorLocalSync } from "~/utils/platforms/connectorLocal";
+import { compareVersions, forgetConnectorLocalState, pingConnectorLocal, requestConnectorLocalSync } from "~/utils/platforms/connectorLocal";
 import { desktopApp, type EpicStep } from "~/utils/desktop/desktopApp";
 
 const props = defineProps<{
@@ -35,6 +35,7 @@ const filter = ref("");
 const visible = ref(100);
 
 const isNintendo = computed(() => props.platform === "nintendo");
+const isUbisoft = computed(() => props.platform === "ubisoft");
 
 const fmt = (key: string, vars: Record<string, string | number> = {}) =>
   Object.entries(vars).reduce(
@@ -87,7 +88,7 @@ const connectorLink = computed(() =>
     ? `npmrungame://pair?code=${encodeURIComponent(pair.value.code)}&server=${encodeURIComponent(origin.value)}`
     : ""
 );
-const heroIcon = computed(() => (isNintendo.value ? "mdi-nintendo-switch" : EPIC_GAMES_ICON));
+const heroIcon = computed(() => ({ epic: EPIC_GAMES_ICON, nintendo: "mdi-nintendo-switch", ubisoft: "mdi-ubisoft" })[props.platform]);
 const wizard = ref(false);
 const copied = ref(false);
 const connectedNow = ref(false);
@@ -191,7 +192,7 @@ const LIVE_STEPS = ["pair", "login", "verify", "sync"] as const;
 type LiveStepName = (typeof LIVE_STEPS)[number];
 const live = ref<{ step: EpicStep["step"]; at: LiveStepName; error: string; count: number; progress: EpicStep["progress"] } | null>(null);
 let offLive: (() => void) | null = null;
-const inAppEpic = () => !isNintendo.value && !!desktopApp()?.epicConnect;
+const inAppEpic = () => props.platform === "epic" && !!desktopApp()?.epicConnect;
 
 function liveState(s: LiveStepName): "done" | "active" | "error" | "todo" {
   const l = live.value;
@@ -290,8 +291,23 @@ async function startInAppEpic() {
   if (!ok) live.value = { ...live.value!, step: "error", error: tx("panel.import.live.noBridge") };
 }
 
+/** Ubisoft 1.2.0 ile geldi: eski uygulama kodu boşa harcar, önce güncelleme istenir */
+const UBISOFT_MIN_APP = "1.2.0";
+const oldApp = ref(false);
+async function ubisoftNeedsUpdate() {
+  const inApp = desktopApp();
+  if (inApp) return compareVersions(inApp.version, UBISOFT_MIN_APP) < 0;
+  forgetConnectorLocalState();
+  const h = await pingConnectorLocal(1500);
+  return !!h?.ok && !h.supports?.includes("ubisoft");
+}
+
 async function startConnect() {
   if (inAppEpic()) return startInAppEpic();
+  if (isUbisoft.value) {
+    oldApp.value = await ubisoftNeedsUpdate();
+    if (oldApp.value) return;
+  }
   live.value = null;
   connectedNow.value = false;
   devicePaired.value = false;
@@ -354,7 +370,7 @@ onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", refreshOnFocus);
 });
 const openAch = ref("");
-const showAch = computed(() => !isNintendo.value && imp.games.value.some((g) => g.achievements));
+const showAch = computed(() => props.platform === "epic" && imp.games.value.some((g) => g.achievements));
 const achState = (s?: string) =>
   s === "unsupported"
     ? tx("panel.import.achNone")
@@ -392,14 +408,14 @@ const deviceRows = computed(() =>
 
 /** "Aldığımız veriler" satırları: bağlıysa gerçek yetenek durumu, değilse bağlanınca */
 const dataRows = computed(() => {
-  const keys = isNintendo.value
+  const keys = props.platform !== "epic"
     ? ["library", "playtime", "lastPlayed"]
     : ["library", "achievements", "playtime", "lastPlayed"];
   const caps = (conn.value?.capabilities || {}) as Record<string, string>;
   return keys.map((k) => ({
     k,
     value: conn.value
-      ? tx(`panel.import.data.state.${["known", "unsupported", "unavailable"].includes(caps[k]) ? caps[k] : "unknown"}`)
+      ? tx(`panel.import.data.state.${["known", "unsupported", "unavailable"].includes(caps[k] || "") ? caps[k] : "unknown"}`)
       : tx("panel.import.data.afterConnect"),
   }));
 });
@@ -412,7 +428,6 @@ const pageSyncHint = ref("");
 /** Connector tepsideyse sayfa açılışında sessiz senkron (Epic + Nintendo) */
 async function triggerLocalPageSync() {
   if (!status.value?.companion?.enabled || !conn.value) return;
-  if (props.platform !== "epic" && props.platform !== "nintendo") return;
   const before = Number(conn.value.lastSyncAtMs || 0);
   const res = await requestConnectorLocalSync(props.platform, {
     lastSyncAtMs: before,
@@ -594,11 +609,15 @@ const dateTime = (ms: number) =>
       </p>
     </section>
 
+    <p v-if="oldApp" class="pip-notice" role="status">
+      {{ tx("panel.ubisoft.oldApp") }}
+      <NuxtLink to="/dashboard/sync">{{ tx("panel.ubisoft.goUpdate") }}</NuxtLink>
+    </p>
     <!-- Bağlı değil: logolu tanıtım kartı (uygulama açılınca sihirbaz aşağıdaki karta geçer) -->
     <PlatformConnectHero
       v-if="showHero"
-      :platform="isNintendo ? 'nintendo' : 'epic'"
-      :title="tx(isNintendo ? 'panel.import.connect.nintendo' : 'panel.import.connect.epic')"
+      :platform="platform"
+      :title="tx(`panel.import.connect.${platform}`)"
       :description="tx(`panel.import.${platform}.blurbLinked`)"
       :cta-text="tx('panel.import.connect.go')"
       cta-icon="mdi-link-variant"
@@ -610,7 +629,7 @@ const dateTime = (ms: number) =>
         <template v-if="!conn">
           <v-icon :icon="heroIcon" size="46" class="pip-hero__icon" />
           <h2 class="pip-hero__title">
-            {{ tx(isNintendo ? "panel.import.connect.nintendo" : "panel.import.connect.epic") }}
+            {{ tx(`panel.import.connect.${platform}`) }}
           </h2>
           <p class="pip-hero__sub">{{ tx(`panel.import.${platform}.blurbLinked`) }}</p>
         </template>
@@ -725,7 +744,7 @@ const dateTime = (ms: number) =>
                   size="18"
                   :class="{ 'pip-spin': devicePaired && !connectedNow }"
                 />
-                {{ tx(isNintendo ? "panel.import.loader.s2n" : "panel.import.loader.s2") }}
+                {{ tx(isUbisoft ? "panel.import.loader.s2u" : isNintendo ? "panel.import.loader.s2n" : "panel.import.loader.s2") }}
               </li>
               <li :class="connectedNow ? 'is-done' : 'is-todo'">
                 <v-icon :icon="connectedNow ? 'mdi-check-circle' : 'mdi-circle-outline'" size="18" />
@@ -737,7 +756,7 @@ const dateTime = (ms: number) =>
             </p>
           </div>
           <p class="pip-muted pip-risk">
-            {{ tx(isNintendo ? "panel.import.comp.riskNintendo" : "panel.import.comp.risk") }}
+            {{ tx(isUbisoft ? "panel.import.data.note.ubisoft" : isNintendo ? "panel.import.comp.riskNintendo" : "panel.import.comp.risk") }}
           </p>
         </div>
 
@@ -764,7 +783,7 @@ const dateTime = (ms: number) =>
     <!-- Epic / Nintendo: Xbox/PSN tarzı kapaklı hub -->
     <EpicLibraryHub
       v-if="showLibraryHub"
-      :platform="isNintendo ? 'nintendo' : 'epic'"
+      :platform="platform"
       :games="imp.games.value"
       :sync-text="conn ? syncText : ''"
       :page-sync-hint="pageSyncHint"

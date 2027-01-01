@@ -3,8 +3,8 @@ import {
   buildPageUrl,
   SITE_NAME,
   SITE_URL,
-  DEFAULT_OG_IMAGE,
 } from "~/utils/site/siteSeo";
+import { ogImageFor } from "~/utils/site/ogImages";
 
 export type NavSchemaItem = {
   name: string;
@@ -121,7 +121,7 @@ export const buildSiteSchemaGraph = () => {
           width: 360,
           height: 360,
         },
-        image: DEFAULT_OG_IMAGE,
+        image: ogImageFor("/", "tr").url,
         description:
           "Oyun takip uygulaması: tüm platformlardaki oyunlar, başarımlar ve oynama süreleri tek panelde; oyuncu kartı, Top 9 ve oyuncu kıyaslama.",
         sameAs,
@@ -159,7 +159,7 @@ export const buildSiteSchemaGraph = () => {
         about: { "@id": `${SITE_URL}/#organization` },
         primaryImageOfPage: {
           "@type": "ImageObject",
-          url: DEFAULT_OG_IMAGE,
+          url: ogImageFor(item.path, "tr").url,
         },
       })),
     ],

@@ -7,7 +7,7 @@
  * resmi platform verisi gibi gösterilmez.
  */
 
-export type ImportPlatform = "epic" | "nintendo";
+export type ImportPlatform = "epic" | "nintendo" | "ubisoft";
 
 export const IMPORT_PLATFORMS: ImportPlatform[] = ["epic", "nintendo"];
 

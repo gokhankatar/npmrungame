@@ -1,3 +1,4 @@
+import { shareUrl } from "~/utils/site/siteSeo";
 import {
   collection,
   doc,
@@ -131,5 +132,5 @@ export const incrementTop10ViewCount = async (db: Db, uid: string) => {
 
 export const getTop10ShareUrl = (slug: string) => {
   if (!import.meta.client) return `/top-10/${slug}`;
-  return `${window.location.origin}/top-10/${slug}`;
+  return shareUrl(`${window.location.origin}/top-10/${slug}`);
 };

@@ -1,13 +1,12 @@
 /** Yıl özeti: koşullar, açık olduğu tarih aralığı ve veri biçimi (sunucu + tarayıcı ortak) */
-export const RECAP_YEAR = 2026;
+/** İçinde bulunulan yıl (Türkiye saati) */
+export const recapYear = (now = Date.now()) => new Date(now + 3 * 3600_000).getUTCFullYear();
 export const RECAP_MIN_LEVEL = 7;
 export const RECAP_MIN_GAMES = 10;
 
-/** 15 Aralık – 31 Ocak (Türkiye saati) */
+/** 15 – 31 Aralık (Türkiye saati). Yeni yıl girince kapanır, her Aralık kendiliğinden açılır */
 export function recapOpen(now = Date.now()) {
-  const from = Date.UTC(RECAP_YEAR, 11, 14, 21);
-  const to = Date.UTC(RECAP_YEAR + 1, 0, 31, 21);
-  return now >= from && now < to;
+  return now >= Date.UTC(recapYear(now), 11, 14, 21);
 }
 
 export type RecapGame = {

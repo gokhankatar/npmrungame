@@ -18,6 +18,8 @@ export type ConnectorLocalHealth = {
   ok: boolean;
   version?: string;
   platforms?: string[];
+  /** 1.2.0+: bu sürümün bağlayabildiği platformlar */
+  supports?: string[];
   epicLoggedIn?: boolean;
   nintendoLoggedIn?: boolean;
   busy?: boolean;
@@ -158,7 +160,7 @@ function markClientSyncAt(platform: string) {
 
 /** Sunucu lastSync veya bu oturumdaki son istek çok yeniyse true */
 export function isPageSyncOnCooldown(
-  platform: "epic" | "nintendo",
+  platform: "epic" | "nintendo" | "ubisoft",
   lastSyncAtMs?: number | null
 ): boolean {
   const now = Date.now();
@@ -198,7 +200,7 @@ export async function pingConnectorLocal(
  * Sessiz senkron. Ajan yoksa / cooldown’daysa null.
  */
 export async function requestConnectorLocalSync(
-  platform: "epic" | "nintendo",
+  platform: "epic" | "nintendo" | "ubisoft",
   opts?: { lastSyncAtMs?: number | null }
 ): Promise<{ started: boolean; skipped?: boolean; reason?: string; via?: string } | null> {
   if (!import.meta.client) return null;

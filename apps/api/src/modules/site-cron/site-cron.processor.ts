@@ -24,6 +24,8 @@ export const SITE_CRONS: Record<string, string> = {
   "media-sync": "3-59/10 * * * *",
   /** 3 saatte bir: Radar'daki oyunların Steam fiyatı, indirimde zil bildirimi */
   "price-watch": "25 */3 * * *",
+  /** 6 saatte bir: Radar'daki oyunların çıkış tarihi; belli olunca ya da değişince zil bildirimi */
+  "release-watch": "50 1-23/6 * * *",
   /** 5 dakikada bir: sunucu durumu, yedek ve dış servis sınırları; sorun çıkınca sahibine posta */
   "server-alarm": "2-59/5 * * * *",
   /** Saatte bir: YouTube bölüm otomasyonu — etkin playlist'lerde yeni video tara, bölüm üret/yaz (kota için seyreltildi) */

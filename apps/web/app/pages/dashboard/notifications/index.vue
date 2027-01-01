@@ -4,6 +4,7 @@ import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { formatNotifFull, formatNotifTime } from "~/utils/social/notifTime";
+import { formatReleaseDate } from "~/utils/games/upcomingGames";
 import { priceText } from "~/utils/radar/priceAlert";
 
 definePageMeta({
@@ -99,7 +100,7 @@ function onItemTap(n: Notif, ev: MouseEvent) {
   else if (n.type === "translate_request") void navigateTo("/dashboard/oyun-cevirisi");
   else if (n.type === "translate_ok" || n.type === "translate_no") void navigateTo("/turkce-altyazi");
   else if (n.type === "tokens") void navigateTo(n.games?.length ? "/dashboard/rozetler#jeton" : "/dashboard/ne-oynasam");
-  else if (n.type === "price_drop") void navigateTo("/dashboard/radar");
+  else if (n.type === "price_drop" || n.type === "release_date") void navigateTo("/dashboard/radar");
   else if (n.type === "guide_ready") void navigateTo(`/oyun-rehberi/${encodeURIComponent(n.slug || "")}`);
   else if (n.type === "pixel_duel" || n.type === "pixel_result") void navigateTo(`/dashboard/piksel-avi?duel=${encodeURIComponent(n.duelId || "")}`);
   else if (n.type === "profile_view" || n.type === "friend_accepted") void navigateTo(`/oyuncu/${n.fromUid}`);
@@ -264,6 +265,10 @@ function notifText(n: (typeof notifications.value)[number]) {
         .replace("{shop}", n.shop || "Steam")
         .replace("{price}", n.price ? priceText(n.price, n.currency ?? null, locale.value === "en") : "")
         .replace("{cut}", String(n.cut || ""));
+    case "release_date":
+      return tx(n.moved ? "panel.notify.releaseMoved" : "panel.notify.releaseSet")
+        .replace("{game}", n.game || "")
+        .replace("{date}", n.date ? formatReleaseDate(n.date) : "");
     case "forum_review":
       return tx("panel.notify.forumReview");
     case "link_claim":
@@ -450,7 +455,7 @@ onMounted(() => {
         }"
         :data-type="n.type"
         @click="onItemTap(n, $event)"
-        :style="(n.type === 'friend_live' || n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video' || n.type === 'price_drop') && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
+        :style="(n.type === 'friend_live' || n.type === 'guide_review' || n.type === 'guide_ready' || n.type === 'guide_video' || n.type === 'price_drop' || n.type === 'release_date') && n.gameImage ? { '--nbg': `url(${n.gameImage})` } : undefined"
       >
         <button
           type="button"
@@ -482,6 +487,9 @@ onMounted(() => {
           <span v-else-if="n.type === 'price_drop'" class="ncenter__av ncenter__av--price">
             <v-icon icon="mdi-tag-heart-outline" size="20" />
           </span>
+          <span v-else-if="n.type === 'release_date'" class="ncenter__av ncenter__av--price">
+            <v-icon icon="mdi-calendar-star" size="20" />
+          </span>
           <span v-else-if="n.type === 'year_recap'" class="ncenter__av ncenter__av--recap">
             <v-icon icon="mdi-movie-open-star-outline" size="20" />
           </span>
@@ -502,7 +510,7 @@ onMounted(() => {
         <div class="ncenter__body">
           <div class="ncenter__row">
             <p>
-              <strong>{{ n.type === "quiz_invite" ? tx("panel.notify.quizInviteTitle") : n.type === "finished_sync" ? tx("panel.notify.finishedSyncTitle") : n.type === "year_recap" ? tx("panel.notify.recapTitle") : n.type === "price_drop" ? tx("panel.notify.priceTitle") : n.fromName }}</strong>
+              <strong>{{ n.type === "quiz_invite" ? tx("panel.notify.quizInviteTitle") : n.type === "finished_sync" ? tx("panel.notify.finishedSyncTitle") : n.type === "year_recap" ? tx("panel.notify.recapTitle") : n.type === "price_drop" ? tx("panel.notify.priceTitle") : n.type === "release_date" ? tx("panel.notify.releaseTitle") : n.fromName }}</strong>
               <span class="ncenter__txt">{{ notifText(n) }}</span>
               <em v-if="n.isTest"> (test)</em>
             </p>
@@ -1057,7 +1065,8 @@ onMounted(() => {
 .ncenter__item[data-type="guide_review"]::after,
 .ncenter__item[data-type="guide_ready"]::after,
 .ncenter__item[data-type="guide_video"]::after,
-.ncenter__item[data-type="price_drop"]::after {
+.ncenter__item[data-type="price_drop"]::after,
+.ncenter__item[data-type="release_date"]::after {
   content: "";
   position: absolute;
   z-index: -1;

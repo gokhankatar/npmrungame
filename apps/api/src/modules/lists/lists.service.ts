@@ -33,19 +33,26 @@ export class ListsService {
     return out;
   }
 
-  /** Bir listedeki tüm oyuncuların oyunları, yalnızca eşleştirme alanları (fiyat alarmı: Radar). En fazla `max` satır */
-  async allOf(list: GameList, max = 50_000): Promise<{ uid: string; id: string; name: string; steamAppId: number | null; igdbId: number | null }[]> {
+  /** Bir listedeki tüm oyuncuların oyunları, yalnızca eşleştirme alanları (Radar: fiyat alarmı, çıkış tarihi). En fazla `max` satır */
+  async allOf(list: GameList, max = 50_000): Promise<{ uid: string; id: string; name: string; steamAppId: number | null; igdbId: number | null; releaseDate: string | null }[]> {
     const rows = await this.prisma.listItem.findMany({ where: { list }, select: { userId: true, id: true, game: true }, take: max });
     return rows.map((r) => {
       const g = (r.game || {}) as Record<string, unknown>;
       const gid = String(g.id ?? "");
       const app = Number(g.steamAppId) || Number(gid.match(/^steam_(\d+)$/)?.[1] || 0);
-      return { uid: r.userId, id: r.id, name: String(g.name || ""), steamAppId: app > 0 ? app : null, igdbId: /^\d+$/.test(gid) ? Number(gid) : null };
+      const day = [g.releaseDate, g.released].find((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}/.test(d)) ?? null;
+      return { uid: r.userId, id: r.id, name: String(g.name || ""), steamAppId: app > 0 ? app : null, igdbId: Number(g.igdbId) || (/^\d+$/.test(gid) ? Number(gid) : null), releaseDate: day };
     });
   }
 
   async counts(uid: string): Promise<Record<GameList, number>> {
-    const rows = await this.prisma.listItem.groupBy({ by: ["list"], where: { userId: uid }, _count: true });
+    // "Bu yıl" listesi her yılı tutar: yalnızca içinde bulunulan yıl (Türkiye saati) sayılır
+    const yearStart = new Date(Date.UTC(new Date(Date.now() + 3 * 3600_000).getUTCFullYear(), 0, 1) - 3 * 3600_000);
+    const rows = await this.prisma.listItem.groupBy({
+      by: ["list"],
+      where: { userId: uid, OR: [{ list: { not: GameList.target_2026_games } }, { createdAt: { gte: yearStart } }] },
+      _count: true,
+    });
     const of = new Map(rows.map((r) => [r.list, r._count]));
     return Object.fromEntries(Object.values(GameList).map((l) => [l, of.get(l) ?? 0])) as Record<GameList, number>;
   }

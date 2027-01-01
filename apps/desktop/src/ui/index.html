@@ -6,7 +6,7 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self'"
     />
-    <title>Epic ve Nintendo eşitleme</title>
+    <title>Oyun eşitleme</title>
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
@@ -14,7 +14,7 @@
       <header class="brand">
         <img src="icon.png" alt="" width="40" height="40" />
         <div>
-          <h1>Epic ve Nintendo eşitleme</h1>
+          <h1>Oyun eşitleme</h1>
           <p id="ver" class="muted"></p>
         </div>
       </header>
@@ -26,11 +26,11 @@
       <section id="v-idle" class="card" hidden>
         <h2>Hesabını bağla</h2>
         <p>
-          Bu uygulama Epic veya Nintendo oyun geçmişini <b>kendi bilgisayarından</b> okuyup npmrungame hesabına
+          Bu uygulama Epic, Nintendo veya Ubisoft oyunlarını <b>kendi bilgisayarından</b> okuyup npmrungame hesabına
           gönderir.
         </p>
         <ol class="steps">
-          <li>npmrungame'de <b>Platformlar → Epic</b> veya <b>Nintendo</b> sayfasını aç.</li>
+          <li>npmrungame'de <b>Platformlar</b> altında <b>Epic</b>, <b>Nintendo</b> veya <b>Ubisoft</b> sayfasını aç.</li>
           <li><b>Hesabını bağla</b> butonuna bas.</li>
           <li>Burası otomatik açılır; geri kalanı kolay.</li>
         </ol>
@@ -108,6 +108,10 @@
         </div>
         <label class="check"><input id="c-auto" type="checkbox" /> Windows ile başlat; arka planda otomatik eşitle</label>
         <p class="muted">Pencereyi kapatırsan uygulama saatin yanında çalışmaya devam eder.</p>
+        <p id="ubi-note" class="note" hidden>
+          Ubisoft hesabına girilmez. Kurulu oyunların okunur; oynama süren uygulama açıkken ölçülür, bağlamadan önceki süre
+          görünmez. Bağlantıyı burada kesersen ölçülen süre de bu bilgisayardan silinir.
+        </p>
         <button id="b-disc" class="btn btn--danger">Bu platformun bağlantısını kes</button>
       </section>
     </main>

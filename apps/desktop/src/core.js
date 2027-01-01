@@ -5,7 +5,8 @@
  * Gizlilik:
  * - Epic: Legendary belirteci yalnızca yerel LEGENDARY_CONFIG_PATH; sunucuya gönderilmez.
  * - Nintendo: session token DPAPI ile connector.json içinde; sunucuya ASLA gönderilmez.
- * - Yalnızca okuma; Epic/Nintendo'ya yazma yok.
+ * - Ubisoft: hesaba girilmez; kurulu oyunlar ve uygulamanın ölçtüğü süre gönderilir (ubisoft.js).
+ * - Yalnızca okuma; platformlara yazma yok.
  */
 const { execFile } = require("node:child_process");
 const { randomBytes } = require("node:crypto");
@@ -13,6 +14,7 @@ const fs = require("node:fs/promises");
 const path = require("node:path");
 const { promisify } = require("node:util");
 const {
+  PLATFORMS: PLATFORM_LIST,
   fitBody,
   planEpicAchievementScan,
   slimAchievements,
@@ -25,11 +27,12 @@ const {
   fetchPlayHistories,
   migrateConnectorConfig,
 } = require("./nintendo.js");
+const { createUbisoft } = require("./ubisoft.js");
 
 const run = promisify(execFile);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const EPIC_LIBRARY_HOST = "library-service.live.use1a.on.epicgames.com";
-const PLATFORMS = new Set(["epic", "nintendo"]);
+const PLATFORMS = new Set(PLATFORM_LIST);
 
 /** Aynı anda kaç Legendary başarım süreci (fazlası Epic'te captcha/engel riski) */
 const ACH_CONCURRENCY = 3;
@@ -45,6 +48,10 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
   const cfgFile = path.join(dataDir, "connector.json");
   /** Oyun başına son başarım sonucu + o andaki oynama süresi (gizli bilgi yok) */
   const achCacheFile = path.join(dataDir, "epic-ach-cache.json");
+
+  const ubisoft = createUbisoft({ dataDir });
+  /** Son Ubisoft gönderimi: değişiklik yoksa tekrar gönderilmez (uygulama yeniden açılınca sıfırlanır) */
+  const ubisoftSent = { lastUpload: null };
 
   async function legendary(argv, timeout = 120_000) {
     try {
@@ -140,10 +147,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
       if (slot) platforms[k] = slot;
     }
     let active = root.active && platforms[root.active] ? root.active : null;
-    if (!active) {
-      if (platforms.epic) active = "epic";
-      else if (platforms.nintendo) active = "nintendo";
-    }
+    if (!active) active = PLATFORM_LIST.find((p) => platforms[p]) || null;
     return { autoStart: root.autoStart !== false, active, platforms };
   }
 
@@ -194,7 +198,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     const r = await post(server, "/api/companion/redeem", {}, { code, deviceName: deviceName || "Connector" });
     const platform = r.platform;
     if (!PLATFORMS.has(platform)) {
-      throw new Error("Bu kod desteklenmeyen bir platform için. Epic veya Nintendo sayfasından kod al.");
+      throw new Error("Bu kod desteklenmeyen bir platform için. Uygulamayı güncelleyip tekrar dene.");
     }
     const all = await loadAll();
     const prev = all.platforms[platform] || {};
@@ -215,6 +219,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
 
   async function forget(platform) {
     if (!platform || platform === "epic") await clearAchCache();
+    if (!platform || platform === "ubisoft") await ubisoft.clear();
     if (!platform) {
       await fs.rm(cfgFile, { force: true });
       return;
@@ -222,7 +227,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     const all = await loadAll();
     delete all.platforms[platform];
     if (all.active === platform) {
-      all.active = all.platforms.epic ? "epic" : all.platforms.nintendo ? "nintendo" : null;
+      all.active = PLATFORM_LIST.find((p) => all.platforms[p]) || null;
     }
     if (!Object.keys(all.platforms).length) {
       await fs.rm(cfgFile, { force: true });
@@ -436,7 +441,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
    * Değişiklik yoksa gönderimi atlar (Firestore'da her gönderim ~2× oyun sayısı yazma).
    * force: kullanıcı elle "Şimdi senkronla" dedi veya ilk hızlı gönderim.
    */
-  async function uploadIfChanged(cfg, body, countHint, cache, { force = false } = {}) {
+  async function uploadIfChanged(cfg, body, countHint, cache, { force = false, save = saveAchCache } = {}) {
     const fp = snapshotFingerprint(body);
     const last = cache.lastUpload;
     const now = Date.now();
@@ -454,7 +459,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     }
     const r = await uploadSnapshot(cfg, body, countHint);
     cache.lastUpload = { fp, deviceId: cfg.deviceId, atMs: Date.now() };
-    await saveAchCache(cache);
+    await save(cache);
     return r;
   }
 
@@ -607,6 +612,15 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     return uploadSnapshot(cfg, body, history.playHistories.length);
   }
 
+  /** Ubisoft: giriş yok; kurulu oyunlar + bu bilgisayarda ölçülen süre */
+  async function syncUbisoft({ manual = false } = {}) {
+    const cfg = await loadCfg("ubisoft");
+    if (!cfg) throw new Error("Önce siteden Ubisoft eşleştir");
+    onProgress({ phase: "library" });
+    const body = await ubisoft.snapshot();
+    return uploadIfChanged(cfg, body, body.games.length, ubisoftSent, { force: manual, save: async () => {} });
+  }
+
   async function sync(opts = {}) {
     if (syncing) throw new Error("Senkron zaten çalışıyor");
     const all = await loadAll();
@@ -616,6 +630,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     currentTrigger = opts.manual ? "manual" : "auto";
     try {
       if (platform === "nintendo") return await syncNintendo();
+      if (platform === "ubisoft") return await syncUbisoft(opts);
       return await syncEpic(opts);
     } catch (e) {
       const message = String((e && e.message) || e).slice(0, 200);
@@ -654,6 +669,7 @@ function createCore({ dataDir, legendaryBin, store, onProgress = () => {} }) {
     beginNintendoLogin,
     completeNintendoLogin,
     sync,
+    watchUbisoft: ubisoft.watch,
     isSyncing: () => syncing,
   };
 }

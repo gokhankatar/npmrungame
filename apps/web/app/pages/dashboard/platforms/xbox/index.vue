@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shareUrl } from "~/utils/site/siteSeo";
 import { toPng } from "html-to-image";
 import PlatformConnectHero from "~/components/platforms/PlatformConnectHero.vue";
 import PlatformCardSkeleton from "~/components/panel/PlatformCardSkeleton.vue";
@@ -395,7 +396,7 @@ async function deliverPlayerCard(
     "{y}",
     String(cardYear.value)
   );
-  const site = "https://npmrungame.com";
+  const site = shareUrl("https://www.npmrungame.com");
 
   if (mode === "download") {
     downloadPlayerCardPng(dataUrl);

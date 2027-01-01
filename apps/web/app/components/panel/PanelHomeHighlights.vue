@@ -3,7 +3,7 @@ import { getListDocs } from "~/utils/games/listStore";
 import store from "~/store/store";
 import { resolveGameCardImage } from "~/composables/data/handleData";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
-import { getFinishedMs, getGameTimestampMs } from "~/utils/games/gameYear";
+import { getFinishedMs, getGameTimestampMs, isFinishedThisYear } from "~/utils/games/gameYear";
 
 type GameRow = Record<string, any> & { firestoreId: string };
 
@@ -54,12 +54,13 @@ async function load() {
 
   loading.value = true;
   try {
-    const [current, completed, yearList] = await Promise.all([
+    const [current, completed, yearAll] = await Promise.all([
       loadList("current_games"),
       loadList("completed_games"),
       loadList("target_2026_games"),
     ]);
 
+    const yearList = yearAll.filter((g) => isFinishedThisYear(g));
     playingTotal.value = current.length;
     const sortedPlaying = [...current].sort((a, b) => sortMs(b) - sortMs(a));
     nowPlaying.value = sortedPlaying[0] ?? null;

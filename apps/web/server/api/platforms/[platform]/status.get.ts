@@ -18,7 +18,9 @@ export default defineEventHandler(async (event) => {
     reason:
       platform === "epic"
         ? "Epic'in oyuncu kütüphanesi için resmi, üçüncü tarafa açık bir istemci yok; launcher kimliğini taklit etmiyoruz."
-        : "Nintendo hesabı için resmi, üçüncü tarafa açık bir geçmiş API'si yok; Nintendo uygulamasının kimliğini taklit etmiyoruz.",
+        : platform === "ubisoft"
+          ? "Ubisoft'un oyuncu kütüphanesi için resmi, üçüncü tarafa açık bir API'si yok; hesabına girmiyoruz."
+          : "Nintendo hesabı için resmi, üçüncü tarafa açık bir geçmiş API'si yok; Nintendo uygulamasının kimliğini taklit etmiyoruz.",
   };
 
   if (!companionEnabled) {

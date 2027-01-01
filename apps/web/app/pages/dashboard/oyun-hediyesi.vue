@@ -3,6 +3,7 @@
  * Oyun hediyesi, panel: senin durumun (katıldın mı, kaçıncısın), kodun ve paylaşımı.
  * Sıralamanın kendisi herkese açık sayfada: /oyun-hediyesi
  */
+import { shareUrl } from "~/utils/site/siteSeo";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelUserAvatar from "~/components/panel/PanelUserAvatar.vue";
 import { GIFT_ENDS_AT, GIFT_GAMES, REF_CAMPAIGN_CODE, REF_LEN, REF_MEMBER_CODE, REF_MIN_PLAYERS, giftRejectReason, normalizeRefCode, type GiftBoard } from "~/utils/referral/referral";
@@ -95,7 +96,7 @@ const myXp = computed(() => {
 
 const myCode = computed(() => board.value?.me.code || "");
 const isCampaign = computed(() => myCode.value === REF_CAMPAIGN_CODE);
-const link = (code: string) => `${location.origin}/auth/register?ref=${code}`;
+const link = (code: string) => shareUrl(`${location.origin}/auth/register?ref=${code}`);
 const copied = ref("");
 async function copy(what: string, key: string) {
   try {

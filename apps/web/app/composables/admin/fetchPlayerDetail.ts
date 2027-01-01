@@ -21,7 +21,7 @@ import {
   normalizeAppRole,
   type AppUserRole,
 } from "~/utils/admin/userRoles";
-import { getFinishedMs, getGameTimestampMs } from "~/utils/games/gameYear";
+import { getFinishedMs, getGameTimestampMs, isFinishedThisYear } from "~/utils/games/gameYear";
 import { resolveYearlyGameGoal } from "~/utils/games/yearlyGoal";
 import { fetchUserEmails } from "~/utils/auth/privateProfile";
 
@@ -199,7 +199,7 @@ export async function fetchPlayerLists(
         const snap = await getListDocs(uid, key);
         // Oyuncunun kendi sayfasıyla aynı sıra: bitirilenlerde son bitirdiği, diğerlerinde son eklediği başta
         const at = key === "completed_games" || key === "target_2026_games" ? getFinishedMs : (g: any) => getGameTimestampMs(g) ?? 0;
-        const games = snap.docs.map((d) => mapGameDoc(d)).sort((a, b) => at(b) - at(a));
+        const games = snap.docs.map((d) => mapGameDoc(d)).filter((g) => key !== "target_2026_games" || isFinishedThisYear(g)).sort((a, b) => at(b) - at(a));
         lists[key] = games;
         counts[key] = games.length;
       } catch {

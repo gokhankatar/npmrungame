@@ -1,6 +1,6 @@
 # npmrungame masaüstü uygulaması
 
-Windows uygulaması (Electron). Siteyi kendi penceresinde açar; Epic ve Nintendo verisini **kullanıcının kendi
+Windows uygulaması (Electron). Siteyi kendi penceresinde açar; Epic, Nintendo ve Ubisoft verisini **kullanıcının kendi
 bilgisayarından** okuyup hesabına gönderir. Eski adı npmrungame Connector.
 
 ## Neler yapar
@@ -8,6 +8,7 @@ bilgisayarından** okuyup hesabına gönderir. Eski adı npmrungame Connector.
 - **Google ile giriş:** kullanıcının tarayıcısında `/uygulama-giris` açılır, onaylayınca `npmrungame://login?code=…` ile uygulamaya döner. Kod tek kullanımlıktır ve yalnız isteği başlatan uygulamada geçerlidir.
 - **PlayStation:** Sony'nin giriş sayfasını açar, bağlantı kodunu (NPSSO) kendisi alır.
 - **Epic ve Nintendo:** sitede **Bağla** → `npmrungame://pair?code=…&server=…` → onay → eşitleme. Günde bir yenilenir; Epic oyunu kapanınca yaklaşık bir dakika sonra da eşitlenir.
+- **Ubisoft (1.2.0):** hesaba girilmez. Kurulu oyunlar Windows kayıt defterinden okunur, süreyi uygulama ölçer (30 sn'de bir açık programlara bakar, `ubisoft.json`); oyun kapanınca eşitlenir. Kazanılan başarımlar Ubisoft'un yerel kaydından (`spool/<hesap>/<oyun>.spool`, numara + tarih) okunur; adları ve toplamı site, aynı numaraları kullanan Steam listesinden bulur. Bilgisayarda birden çok Ubisoft hesabı varsa başarım okunmaz. Geçmiş süre ve kurulu olmayan oyunlar alınamaz. Steam / Epic'ten alınmış Ubisoft oyunları atlanır. Birden fazla bilgisayarın süresi sunucuda toplanır (`pcId`).
 - **Bildirim, tepsi menüsü, Windows ile başlama, kendini güncelleme.**
 - Google Analytics uygulamada çalışmaz, çerez kutusu da çıkmaz.
 
@@ -21,6 +22,7 @@ bilgisayarından** okuyup hesabına gönderir. Eski adı npmrungame Connector.
 | `src/badge.js` | Okunmamış mesaj olunca simgelere kırmızı nokta |
 | `src/psn.js` | PlayStation giriş penceresi |
 | `src/epicWatch.js` | Epic oyunu kapandı mı |
+| `src/ubisoft.js` | Ubisoft: kurulu oyunlar ve süre ölçümü |
 | `src/core.js`, `src/nintendo.js`, `src/localAgent.js` | Epic / Nintendo eşitleme |
 | `src/pure.js` | Testli saf yardımcılar |
 
@@ -28,7 +30,7 @@ Köprünün site tarafı: `apps/web/app/utils/desktop/desktopApp.ts`. Eski uygul
 
 ## Gizlilik
 - Parolalar ve çerezler sunucumuza gitmez. Cihaz belirteci ve Nintendo oturum belirteci Windows DPAPI (`safeStorage`) ile şifrelenir.
-- Epic ve Nintendo yalnızca okunur. Legendary yalnız uygulamanın veri klasörünü kullanır.
+- Epic ve Nintendo yalnızca okunur. Ubisoft'un oturum, sahiplik ve ayar dosyalarına dokunulmaz. Legendary yalnız uygulamanın veri klasörünü kullanır.
 
 ## Geliştirme
 ```powershell

@@ -1,6 +1,6 @@
 <script setup lang="ts">
-/** Özet: "Yıl özetin hazır" kartı. Yalnızca açık dönemde (15 Aralık – 31 Ocak) ve şartları tutan üyeye çizilir. */
-import { RECAP_YEAR, recapOpen, type RecapData } from "~/utils/recap/recapRules";
+/** Özet: "Yıl özetin hazır" kartı. Yalnızca açık dönemde (15 – 31 Aralık) ve şartları tutan üyeye çizilir. */
+import { recapOpen, recapYear, type RecapData } from "~/utils/recap/recapRules";
 
 const { $auth } = useNuxtApp() as any;
 const data = ref<(RecapData & { open: true }) | null>(null);
@@ -34,7 +34,7 @@ onMounted(async () => {
     <div class="prc__copy">
       <p class="prc__eyebrow">
         <v-icon icon="mdi-movie-open-star-outline" size="15" />
-        npmrungame · {{ RECAP_YEAR }}
+        npmrungame · {{ recapYear() }}
       </p>
       <h2 class="prc__title">{{ tt("Yıl özetin hazır") }} 🎬</h2>
       <p class="prc__lead">

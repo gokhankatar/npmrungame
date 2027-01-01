@@ -1,6 +1,6 @@
 import { sharedFetch } from "~/utils/common/sharedFetch";
 
-export type ConnectorSyncPlatform = "epic" | "nintendo";
+export type ConnectorSyncPlatform = "epic" | "nintendo" | "ubisoft";
 
 export type ConnectorSyncLogEntry = {
   atMs: number;
@@ -29,10 +29,11 @@ export type ConnectorSyncInfo =
 export const CONNECTOR_SYNC_EVERY_MS: Record<ConnectorSyncPlatform, number> = {
   epic: 20 * 60 * 1000,
   nintendo: 60 * 60 * 1000,
+  ubisoft: 60 * 60 * 1000,
 };
 
 /**
- * Epic / Nintendo connector senkron durumu + günlüğü.
+ * Epic / Nintendo / Ubisoft connector senkron durumu + günlüğü.
  * Menü (yalnız bağlı kullanıcıya göster) ve Senkronizasyonlar sayfası paylaşır.
  */
 export function useConnectorSync() {

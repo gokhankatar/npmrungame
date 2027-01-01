@@ -77,7 +77,8 @@ useForumSeo(() => {
       ? tt("{0} hakkında soru sor, takıldığın yeri anlat, birlikte oynayacak arkadaş bul. Oyuncuların {0} konuları ve cevapları.", [gameName.value])
       : tt(kind.value ? FORUM_KIND_META[kind.value].desc : "Oyun sorunu sor, tartışmaya katıl, birlikte oynayacak arkadaş bul. npmrungame oyuncu topluluğunun forumu."),
     path: `${route.path}${page.value > 1 ? `?sayfa=${page.value}` : ""}`,
-    image: data.value?.topics.find((t) => t.gameArt)?.gameArt,
+    // Oyun sayfasında oyunun görseli, forumun kendisinde sitenin paylaşım görseli
+    image: game.value ? data.value?.topics.find((t) => t.gameArt)?.gameArt : null,
     // Arama ve başka sıralama Google'da tekrar sayfa olmasın; oyun sayfası tek konuyla konunun kopyası olurdu
     index: !term.value && sort.value === "son" && !!data.value?.topics.length && (!game.value || total > 1),
     crumbs: [

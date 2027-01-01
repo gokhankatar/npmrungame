@@ -31,7 +31,7 @@ export type GameProgress = {
 export type FinaleState = { known: boolean; done: boolean; at: number | null; name: string | null };
 export type GameCardInfo = { cover: string | null; released: string | null; genres: readonly { name: string; slug?: string }[] };
 
-type Platform = "steam" | "psn" | "xbox" | "epic" | "nintendo";
+type Platform = "steam" | "psn" | "xbox" | "epic" | "nintendo" | "ubisoft";
 type Source = { platform: Platform; name?: string; minutes: number | null; appId?: number; ach?: { got: number; total: number } | null; last?: number | null };
 type Row = { key: string; id: number; facts: { ttb: TtbTimes | null; kind: GameKind } | null; sources: Source[]; card?: GameCardInfo };
 
@@ -88,6 +88,7 @@ export function useGameProgress() {
   const xbox = useXboxAuth();
   const epicImp = usePlatformImport("epic");
   const nintendoImp = usePlatformImport("nintendo");
+  const ubisoftImp = usePlatformImport("ubisoft");
 
   const byId = ref<Record<string, GameProgress>>({});
   const loading = ref(false);
@@ -163,8 +164,8 @@ export function useGameProgress() {
       }));
   }
 
-  /** Epic / Nintendo: masaüstü senkronuyla gelen oyunlar (süre saniye) */
-  async function importRows(imp: ReturnType<typeof usePlatformImport>, platform: "epic" | "nintendo") {
+  /** Epic / Nintendo / Ubisoft: masaüstü senkronuyla gelen oyunlar (süre saniye) */
+  async function importRows(imp: ReturnType<typeof usePlatformImport>, platform: "epic" | "nintendo" | "ubisoft") {
     await imp.load().catch(() => {});
     return imp.games.value
       .filter((g) => g.title)
@@ -213,12 +214,13 @@ export function useGameProgress() {
       const steamId = String((player ? player.steamId : (_store.user as any)?.steamId) || "").trim();
       const timings: Record<string, number | string> = {};
       const t0 = Date.now();
-      const [steam, psnList, xboxList, epicList, nintendoList] = await Promise.all([
+      const [steam, psnList, xboxList, epicList, nintendoList, ubisoftList] = await Promise.all([
         within(steamRows(steamId), PLATFORM_MS, [], "steam", timings),
         player ? [] : within(psnRows(), PLATFORM_MS, [], "psn", timings),
         player ? [] : within(xboxRows(), PLATFORM_MS, [], "xbox", timings),
         player ? [] : within(importRows(epicImp, "epic"), PLATFORM_MS, [], "epic", timings),
         player ? [] : within(importRows(nintendoImp, "nintendo"), PLATFORM_MS, [], "nintendo", timings),
+        player ? [] : within(importRows(ubisoftImp, "ubisoft"), PLATFORM_MS, [], "ubisoft", timings),
       ]);
       const token = await $auth?.currentUser?.getIdToken?.();
       const res = await $fetch<{ rows: Row[] }>("/api/games/progress", {
@@ -228,7 +230,7 @@ export function useGameProgress() {
           items: list,
           steam,
           steamLinked: /^\d{17}$/.test(steamId),
-          named: [...psnList, ...xboxList, ...epicList, ...nintendoList],
+          named: [...psnList, ...xboxList, ...epicList, ...nintendoList, ...ubisoftList],
           player: player?.uid,
         },
         retry: 0,

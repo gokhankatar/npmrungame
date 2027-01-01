@@ -3,7 +3,7 @@
  * ortalama süreler ve oynanan süre, bitirme hızı ve tempo profili. Takvim sayfada kurulur (playPlan.ts):
  * sıra / hedef değişince anında güncellensin.
  *
- * Oynanan süre: takip cron'unun son ölçümü (Steam / PSN / Xbox, en fazla 15 dk eski) + masaüstü senkronu (Epic / Nintendo).
+ * Oynanan süre: takip cron'unun son ölçümü (Steam / PSN / Xbox, en fazla 15 dk eski) + masaüstü senkronu (Epic / Nintendo / Ubisoft).
  * Plan: play_plans/{uid} (yalnızca sunucu yazar).
  */
 import { apiFetch } from "../../integrations/api/apiClient";
@@ -90,7 +90,7 @@ async function playedOf(uid: string, scan: Record<string, any> | null): Promise<
     else if (c) put(normName(c[2]!.replace(/_/g, " ")), m);
   }
   const imports = await Promise.all(
-    (["epic", "nintendo"] as const).map((p) => docList(`user_platform_games/${uid}/${p}`, ["title", "playtimeSeconds"]).catch(() => []))
+    (["epic", "nintendo", "ubisoft"] as const).map((p) => docList(`user_platform_games/${uid}/${p}`, ["title", "playtimeSeconds"]).catch(() => []))
   );
   for (const rows of imports) {
     for (const { data: d } of rows) {

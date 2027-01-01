@@ -4,6 +4,7 @@ import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { useFriendInbox } from "~/composables/social/useFriendInbox";
 import { useFeatureAnnouncements } from "~/composables/site/useFeatureAnnouncements";
 import { formatNotifFull, formatNotifTime } from "~/utils/social/notifTime";
+import { formatReleaseDate } from "~/utils/games/upcomingGames";
 import { priceText } from "~/utils/radar/priceAlert";
 
 withDefaults(
@@ -158,7 +159,7 @@ function onItemClick(n: (typeof notifications.value)[number]) {
     void navigateTo(n.games?.length ? "/dashboard/rozetler#jeton" : "/dashboard/ne-oynasam");
     return;
   }
-  if (n.type === "price_drop") {
+  if (n.type === "price_drop" || n.type === "release_date") {
     open.value = false;
     if (!n.read) void markRead(n.id);
     void navigateTo("/dashboard/radar");
@@ -198,7 +199,11 @@ function onLiveOpen(n: (typeof notifications.value)[number]) {
 const BELL_MAX = 10;
 const bellItems = computed(() => [...notifications.value].sort((a, b) => (b.createdAtMs || 0) - (a.createdAtMs || 0)).slice(0, BELL_MAX));
 
-const isGuide = (n: (typeof notifications.value)[number]) => n.type === "guide_review" || n.type === "guide_ready" || n.type === "guide_video" || n.type === "price_drop";
+const isGuide = (n: (typeof notifications.value)[number]) => n.type === "guide_review" || n.type === "guide_ready" || n.type === "guide_video" || n.type === "price_drop" || n.type === "release_date";
+const releaseLine = (n: (typeof notifications.value)[number]) =>
+  tx(n.moved ? "panel.notify.releaseMoved" : "panel.notify.releaseSet")
+    .replace("{game}", n.game || "")
+    .replace("{date}", n.date ? formatReleaseDate(n.date) : "");
 const priceLine = (n: (typeof notifications.value)[number]) =>
   tx(n.low ? "panel.notify.priceLow" : "panel.notify.priceCut")
     .replace("{game}", n.game || "")
@@ -371,6 +376,9 @@ const whenFull = (ms: number) =>
               <span v-else-if="n.type === 'price_drop'" class="pnb__av pnb__av--price">
                 <v-icon icon="mdi-tag-heart-outline" size="19" />
               </span>
+              <span v-else-if="n.type === 'release_date'" class="pnb__av pnb__av--price">
+                <v-icon icon="mdi-calendar-star" size="19" />
+              </span>
               <span v-else-if="isGuide(n)" class="pnb__av pnb__av--guide">
                 <v-icon icon="mdi-book-open-variant" size="19" />
               </span>
@@ -429,6 +437,7 @@ const whenFull = (ms: number) =>
               <p v-else-if="n.type === 'guide_review'">{{ tx("panel.notify.guideReview").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'guide_ready'">{{ tx("panel.notify.guideReady").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'price_drop'">{{ priceLine(n) }}</p>
+              <p v-else-if="n.type === 'release_date'">{{ releaseLine(n) }}</p>
               <p v-else-if="n.type === 'guide_video'">{{ tx("panel.notify.guideVideo").replace("{game}", n.game || "") }}</p>
               <p v-else-if="n.type === 'forum_review'">
                 <strong>{{ n.fromName }}</strong>

@@ -4,7 +4,7 @@ import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
 import { usePlatformYearHours } from "~/composables/platforms/usePlatformYearHours";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
-import { getGameTimestampMs } from "~/utils/games/gameYear";
+import { getGameTimestampMs, isFinishedThisYear } from "~/utils/games/gameYear";
 import {
   DEFAULT_MONTHLY_GAME_GOAL,
   MAX_MONTHLY_GAME_GOAL,
@@ -63,7 +63,7 @@ async function load() {
       const ms = getGameTimestampMs(d.data());
       return ms != null && ms >= start;
     }).length;
-    yearDone.value = yearList.size;
+    yearDone.value = yearList.docs.filter((d) => isFinishedThisYear(d.data())).length;
   } finally {
     loading.value = false;
   }

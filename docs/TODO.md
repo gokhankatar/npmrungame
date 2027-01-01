@@ -81,6 +81,7 @@ Epic / Nintendo sayfalarında Connector'ın kullanıcı PC'sinde **yok** ya da *
 - [x] **Oyun temposu kaydı** (yerelde bitti; takip turunda `discover_scan_state.tempo`, `app/utils/games/playTempo.ts`): kayıtlı her oyuncunun oynama temposu (haftalık saat, oynadığı günler, oturum uzunluğu, bitirme hızı) bir yerde düzenli tutulsun; oynama planı ve ileride Keşfet'te bir alan bunu kullanır
 - [x] **Oyuncu Kimliği** (yerelde bitti; yalnızca üyeler, Asistan → `/dashboard/oyuncu-kimligi`, `/kimlik` oraya yönlenir; anasayfada bölüm): bağlı tüm platformlardan (Steam, PSN, Xbox, Epic, Nintendo) paylaşılabilir kart (arşetip, kütüphane değeri, açılmamış oyunlar, Türkçe oyunlar, backlog ve bitirme yılı); 1080×1920 PNG indirme
 - [x] **Radar fiyat alarmı** (yerelde bitti; worker 3 saatte bir `/api/cron/price-watch`): Radar'daki oyun Steam TR ya da Epic, GOG, Microsoft Store, Ubisoft, EA, Battle.net'te (IsThereAnyDeal) %20+ indirime girince ya da en düşük fiyatını görünce bildirim. PlayStation Store ve eShop'un fiyat servisi yok
+- [x] **Radar çıkış tarihi takibi** (worker 6 saatte bir `/api/cron/release-watch`): tarih IGDB'den, orada kesin gün yoksa Steam'den yenilenir; belli olunca ya da değişince bildirim gider
 - [ ] Radar'da fiyat rozetleri (en düşük fiyat / şu an indirimde, `priceWatchOf`) ve "Türkçe destekli" rozeti
 - [ ] Tempo eşleşmesi, co-op ortağı, Bitirme Ligi: [`yol-haritasi-tempo-eslesme.md`](yol-haritasi-tempo-eslesme.md)
 - [ ] **Keşfet vitrini:** popüler oyunlar için premium kaydırıcı (shader geçişli; uiinitiative "shaders slider" fikir olarak, kendi kodumuzla)
@@ -117,4 +118,4 @@ Bölüm üretirken opsiyonel otomatik **başlık** ve **açıklama** önerisi (t
 
 ## Kararlar (yapılmayacaklar)
 
-- Ubisoft / Epic tersine mühendislikle "hesap bağla → kütüphane" senkronu yapılmayacak (resmi API yok, ToS / ban riski). Epic ve Nintendo Connector üzerinden çalışıyor.
+- Ubisoft / Epic tersine mühendislikle "hesap bağla → kütüphane" senkronu yapılmayacak (resmi API yok, ToS / ban riski). Epic ve Nintendo Connector üzerinden çalışıyor. Ubisoft (1 Ocak 2027): hesaba girmeden, masaüstü uygulaması kurulu oyunları ve kazanılan başarımları okuyor, süreyi kendisi ölçüyor; sıralama, rozet ve bağlama jetonuna girmez.

@@ -4,20 +4,22 @@ import { useAppLocale } from "~/composables/ui/useAppLocale";
 import type { StoredPlatformGame } from "~/composables/platforms/usePlatformImport";
 import { EPIC_GAMES_ICON } from "~/utils/panel/panelNav";
 
-/** Epic / Nintendo kütüphanesi: Xbox/PlayStation sayfalarıyla aynı düzen (özet + kapaklı ızgara). */
+/** Epic / Nintendo / Ubisoft kütüphanesi: Xbox/PlayStation sayfalarıyla aynı düzen (özet + kapaklı ızgara). */
 const props = withDefaults(
   defineProps<{
     games: StoredPlatformGame[];
     syncText?: string;
     /** Connector yerel senkron durumu (sayfa açılışı) */
     pageSyncHint?: string;
-    platform?: "epic" | "nintendo";
+    platform?: "epic" | "nintendo" | "ubisoft";
   }>(),
   { platform: "epic", pageSyncHint: "" }
 );
 const { tx, locale } = useAppLocale();
+const NuxtLink = resolveComponent("NuxtLink");
 const manageOpen = ref(false);
-const isNintendo = computed(() => props.platform === "nintendo");
+/** Nintendo ve Ubisoft'ta süre ve son oynama öne çıkar (Ubisoft başarımları ayrıca gösterilir) */
+const noAch = computed(() => props.platform !== "epic");
 
 const search = ref("");
 const sort = ref<"recent" | "name" | "progress" | "hours">("recent");
@@ -71,7 +73,8 @@ const rows = computed<Row[]>(() =>
     const items = a?.items || [];
     const unlockedItems = items.filter((i) => i.unlocked === true);
     const total = known ? a!.total || 0 : 0;
-    const unlocked = known ? a!.unlocked || 0 : 0;
+    // Ubisoft: oyunun tam listesi bulunamadıysa yalnızca kazanılan sayısı bilinir
+    const unlocked = a?.state === "known" ? a.unlocked || 0 : 0;
     const lastPlayedMs = g.lastPlayedDate
       ? Date.parse(
           g.lastPlayedDate.length === 10
@@ -117,7 +120,7 @@ const stats = computed(() => {
   }
   return {
     games: rows.value.length,
-    unlocked: withAch.reduce((s, r) => s + r.unlocked, 0),
+    unlocked: (props.platform === "ubisoft" ? rows.value : withAch).reduce((s, r) => s + r.unlocked, 0),
     xp: withAch.reduce((s, r) => s + r.xp, 0),
     seconds: secs,
     lastPlayed,
@@ -136,7 +139,7 @@ const filtered = computed(() => {
     list.sort((a, b) => (b.seconds || 0) - (a.seconds || 0) || a.title.localeCompare(b.title));
   } else if (sort.value === "progress") {
     list.sort((a, b) => Number(b.known) - Number(a.known) || b.pct - a.pct || a.title.localeCompare(b.title));
-  } else if (isNintendo.value) {
+  } else if (noAch.value) {
     list.sort(
       (a, b) =>
         b.lastPlayedMs - a.lastPlayedMs ||
@@ -154,19 +157,19 @@ const filtered = computed(() => {
   return list;
 });
 
-const brandTitle = computed(() =>
-  isNintendo.value ? "Nintendo" : "Epic Games"
-);
-const brandIcon = computed(() =>
-  isNintendo.value ? "mdi-nintendo-switch" : EPIC_GAMES_ICON
-);
-const gameHref = (r: Row) =>
-  isNintendo.value
-    ? `/dashboard/platforms/nintendo/games/${encodeURIComponent(r.id)}`
-    : `/dashboard/platforms/epic/games/${encodeURIComponent(r.id)}`;
+const BRAND = {
+  epic: { title: "Epic Games", icon: EPIC_GAMES_ICON, tint: "#26bbff" },
+  nintendo: { title: "Nintendo", icon: "mdi-nintendo-switch", tint: "#e60012" },
+  ubisoft: { title: "Ubisoft", icon: "mdi-ubisoft", tint: "#3b82f6" },
+};
+const brandTitle = computed(() => BRAND[props.platform].title);
+const brandIcon = computed(() => BRAND[props.platform].icon);
+/** Ubisoft oyununun sayfası yalnızca başarım varsa açılır */
+const hasPage = (r: Row) => props.platform !== "ubisoft" || r.unlocked > 0;
+const gameHref = (r: Row) => `/dashboard/platforms/${props.platform}/games/${encodeURIComponent(r.id)}`;
 
 watch(
-  isNintendo,
+  noAch,
   (n) => {
     if (n && sort.value === "progress") sort.value = "hours";
     if (!n && sort.value === "hours") sort.value = "progress";
@@ -178,7 +181,7 @@ watch(
 <template>
   <div class="ep-hub" :data-platform="platform">
     <section class="ep-banner" :class="{ 'ep-banner--art k-dark': lastRow }">
-      <PlatformHeroArt :game="lastRow?.title" :fallback="lastRow?.img" :tint="isNintendo ? '#e60012' : '#26bbff'" :logo="brandIcon" fade />
+      <PlatformHeroArt :game="lastRow?.title" :fallback="lastRow?.img" :tint="BRAND[platform].tint" :logo="manageOpen ? undefined : brandIcon" fade />
       <div class="ep-banner__top">
         <span class="ep-banner__logo"><v-icon :icon="brandIcon" size="26" /></span>
         <div class="ep-banner__id">
@@ -211,7 +214,7 @@ watch(
           <strong>{{ stats.games }}</strong>
           <span>{{ tx("panel.epic.stat.games") }}</span>
         </li>
-        <template v-if="!isNintendo">
+        <template v-if="!noAch">
           <li>
             <strong>{{ nf.format(stats.unlocked) }}</strong>
             <span>{{ tx("panel.epic.stat.unlocked") }}</span>
@@ -222,6 +225,10 @@ watch(
           </li>
         </template>
         <template v-else>
+          <li v-if="platform === 'ubisoft' && stats.unlocked > 0">
+            <strong>{{ nf.format(stats.unlocked) }}</strong>
+            <span>{{ tt("Başarım") }}</span>
+          </li>
           <li v-if="stats.switchSec > 0">
             <strong>{{ hoursLabel(stats.switchSec) }}</strong>
             <span>Switch</span>
@@ -250,13 +257,13 @@ watch(
       <div class="ep-sort" role="group" :aria-label="tx('panel.epic.sort')">
         <button type="button" :class="{ on: sort === 'recent' }" @click="sort = 'recent'">
           {{
-            isNintendo
+            noAch
               ? tx("panel.nintendo.sortRecent")
               : tx("panel.epic.sortRecent")
           }}
         </button>
         <button
-          v-if="isNintendo"
+          v-if="noAch"
           type="button"
           :class="{ on: sort === 'hours' }"
           @click="sort = 'hours'"
@@ -281,7 +288,7 @@ watch(
     <ul v-else class="ep-grid">
       <li v-for="r in filtered" :key="r.id">
         <NuxtLink
-          v-if="!isNintendo"
+          v-if="!noAch"
           :to="gameHref(r)"
           class="ep-card"
         >
@@ -311,11 +318,11 @@ watch(
             <span v-else class="ep-card__noach">{{ tx("panel.epic.noAch") }}</span>
           </div>
         </NuxtLink>
-        <NuxtLink v-else :to="gameHref(r)" class="ep-card">
+        <component :is="hasPage(r) ? NuxtLink : 'div'" v-else :to="hasPage(r) ? gameHref(r) : undefined" class="ep-card" :class="{ 'ep-card--static': !hasPage(r) }">
           <div class="ep-card__media">
             <img v-if="r.img" :src="r.img" :alt="r.title" loading="lazy" referrerpolicy="no-referrer" />
             <div v-else class="ep-card__ph" aria-hidden="true">
-              <v-icon icon="mdi-nintendo-switch" size="28" />
+              <v-icon :icon="brandIcon" size="28" />
             </div>
             <span v-if="systemLabel(r.system)" class="ep-card__sys">{{ systemLabel(r.system) }}</span>
           </div>
@@ -331,15 +338,23 @@ watch(
                 {{ dateFmt(r.lastPlayed) }}
               </span>
             </div>
-            <span class="ep-card__noach">{{ tx("panel.nintendo.noAch") }}</span>
+            <span v-if="platform === 'nintendo'" class="ep-card__noach">{{ tx("panel.nintendo.noAch") }}</span>
+            <div v-else-if="r.known" class="ep-card__ach">
+              <div class="ep-card__bar"><span :style="{ width: `${r.pct}%` }" /></div>
+              <span>{{ r.unlocked }}/{{ r.total }} · {{ pctText(r.pct) }}</span>
+            </div>
+            <span v-else-if="r.unlocked" class="ep-card__noach">{{ r.unlocked }} {{ tt("başarım") }}</span>
+            <span v-else-if="!hoursLabel(r.seconds)" class="ep-card__noach">{{ tx("panel.ubisoft.noTime") }}</span>
           </div>
-        </NuxtLink>
+        </component>
       </li>
     </ul>
   </div>
 </template>
 
 <style scoped>
+.ep-hub[data-platform="nintendo"] { --pb: 230 0 18; --pl: #ff8a95; --pd: #a92941; }
+.ep-hub[data-platform="ubisoft"] { --pb: 59 130 246; --pl: #8ab8ff; --pd: #1d4fa8; }
 .ep-hub {
   display: flex;
   flex-direction: column;
@@ -372,6 +387,25 @@ watch(
   .ep-banner--art {
     padding: 4rem 0.9rem 2.4rem;
   }
+  .ep-banner--art:has(.ep-stats > li:nth-child(3):last-child) {
+    padding-bottom: 4.4rem;
+  }
+  /* Üç bilgi tek satıra sığar; alta düşen, görselin silinen kenarında okunmuyordu */
+  .ep-banner--art .ep-stats:has(> li:nth-child(3):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .ep-banner--art .ep-stats:has(> li:nth-child(3):last-child) li {
+    padding: 0 0 0 0.5rem;
+  }
+  .ep-banner--art .ep-stats:has(> li:nth-child(3):last-child) span {
+    font-size: 0.58rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+  .ep-banner--art .ep-stats:has(> li:nth-child(3):last-child) strong {
+    font-size: 0.9rem;
+    white-space: nowrap;
+  }
 }
 .ep-banner--art > :not(.pha) {
   position: relative;
@@ -388,10 +422,10 @@ watch(
     radial-gradient(120% 140% at 0% 0%, rgb(38 187 255 / 0.14), transparent 55%),
     color-mix(in srgb, rgb(10 14 22 / 0.78) var(--dk), rgb(255 255 255 / 0.78));
 }
-.ep-hub[data-platform="nintendo"] .ep-banner {
-  border-color: rgb(230 0 18 / 0.28);
+.ep-hub:not([data-platform="epic"]) .ep-banner {
+  border-color: rgb(var(--pb) / 0.28);
   background:
-    radial-gradient(120% 140% at 0% 0%, rgb(230 0 18 / 0.16), transparent 55%),
+    radial-gradient(120% 140% at 0% 0%, rgb(var(--pb) / 0.16), transparent 55%),
     color-mix(in srgb, rgb(10 14 22 / 0.78) var(--dk), rgb(255 255 255 / 0.78));
 }
 .ep-banner__top {
@@ -410,10 +444,10 @@ watch(
   background: rgb(var(--ink) / 0.05);
   color: color-mix(in oklab, #e8eef7 var(--tn), #0f172a);
 }
-.ep-hub[data-platform="nintendo"] .ep-banner__logo {
-  color: color-mix(in oklab, #ff6b7a var(--ck), #ab243c);
-  border-color: rgb(230 0 18 / 0.35);
-  background: rgb(230 0 18 / 0.12);
+.ep-hub:not([data-platform="epic"]) .ep-banner__logo {
+  color: color-mix(in oklab, var(--pl) var(--ck), var(--pd));
+  border-color: rgb(var(--pb) / 0.35);
+  background: rgb(var(--pb) / 0.12);
 }
 .ep-banner__id {
   display: flex;
@@ -458,10 +492,10 @@ watch(
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
-.ep-hub[data-platform="nintendo"] .ep-banner__ok {
-  background: rgb(230 0 18 / 0.14);
-  border-color: rgb(230 0 18 / 0.35);
-  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
+.ep-hub:not([data-platform="epic"]) .ep-banner__ok {
+  background: rgb(var(--pb) / 0.14);
+  border-color: rgb(var(--pb) / 0.35);
+  color: color-mix(in oklab, var(--pl) var(--ck), var(--pd));
 }
 .ep-banner__gear {
   display: grid;
@@ -479,10 +513,10 @@ watch(
   color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
   border-color: rgb(38 187 255 / 0.45);
 }
-.ep-hub[data-platform="nintendo"] .ep-banner__gear:hover,
-.ep-hub[data-platform="nintendo"] .ep-banner__gear.on {
-  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
-  border-color: rgb(230 0 18 / 0.45);
+.ep-hub:not([data-platform="epic"]) .ep-banner__gear:hover,
+.ep-hub:not([data-platform="epic"]) .ep-banner__gear.on {
+  color: color-mix(in oklab, var(--pl) var(--ck), var(--pd));
+  border-color: rgb(var(--pb) / 0.45);
 }
 .ep-banner__manage {
   padding: 0.8rem;
@@ -514,8 +548,8 @@ watch(
   padding: 0 0.4rem 0 0.9rem;
   border-left: 2px solid rgb(38 187 255 / 0.35);
 }
-.ep-hub[data-platform="nintendo"] .ep-stats li {
-  border-left-color: rgb(230 0 18 / 0.4);
+.ep-hub:not([data-platform="epic"]) .ep-stats li {
+  border-left-color: rgb(var(--pb) / 0.4);
 }
 .ep-stats span {
   font-size: 0.66rem;
@@ -577,9 +611,9 @@ watch(
   background: rgb(38 187 255 / 0.16);
   color: color-mix(in oklab, #7fd6ff var(--ck), #026a8d);
 }
-.ep-hub[data-platform="nintendo"] .ep-sort button.on {
-  background: rgb(230 0 18 / 0.16);
-  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
+.ep-hub:not([data-platform="epic"]) .ep-sort button.on {
+  background: rgb(var(--pb) / 0.16);
+  color: color-mix(in oklab, var(--pl) var(--ck), var(--pd));
 }
 .ep-empty {
   margin: 0;
@@ -610,8 +644,8 @@ watch(
   border-color: rgb(38 187 255 / 0.45);
   transform: translateY(-1px);
 }
-.ep-hub[data-platform="nintendo"] .ep-card:hover {
-  border-color: rgb(230 0 18 / 0.45);
+.ep-hub:not([data-platform="epic"]) .ep-card:hover {
+  border-color: rgb(var(--pb) / 0.45);
 }
 .ep-card--static {
   cursor: default;
@@ -636,8 +670,8 @@ watch(
   place-items: center;
   color: color-mix(in oklab, #4b7396 var(--ck), #286595);
 }
-.ep-hub[data-platform="nintendo"] .ep-card__ph {
-  color: #8a4a52;
+.ep-hub:not([data-platform="epic"]) .ep-card__ph {
+  color: color-mix(in srgb, var(--pl) 55%, #64748b);
 }
 .ep-card__sys {
   position: absolute;
@@ -686,10 +720,10 @@ watch(
   font-weight: 750;
   white-space: nowrap;
 }
-.ep-hub[data-platform="nintendo"] .ep-chip {
-  border-color: rgb(230 0 18 / 0.35);
-  background: rgb(230 0 18 / 0.12);
-  color: color-mix(in oklab, #ff8a95 var(--ck), #a92941);
+.ep-hub:not([data-platform="epic"]) .ep-chip {
+  border-color: rgb(var(--pb) / 0.35);
+  background: rgb(var(--pb) / 0.12);
+  color: color-mix(in oklab, var(--pl) var(--ck), var(--pd));
 }
 .ep-chip em {
   font-style: normal;

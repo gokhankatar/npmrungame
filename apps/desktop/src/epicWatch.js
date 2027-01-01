@@ -13,6 +13,8 @@ const RESCAN_MS = 30 * 60_000;
 /** Epic süreyi oyun kapandıktan biraz sonra yazar */
 const SETTLE_MS = 60_000;
 const MAX_DEPTH = 5;
+/** Epic'in kurulum kayıtları */
+const EPIC_MANIFESTS = path.join(process.env.ProgramData || "C:\\ProgramData", "Epic", "EpicGamesLauncher", "Data", "Manifests");
 /** Oyun klasörlerinde bulunan ama oyunun kendisi olmayan programlar */
 const HELPER = /crash|report|redist|setup|unins|install|easyanticheat|battleye|beservice|helper|prereq|dxweb|vc_?redist|updater|webhelper|cefprocess|launcher/i;
 
@@ -84,7 +86,6 @@ const processNames = () =>
 /** enabled(): Epic bağlı mı. onClosed(oyunAdı): oyun kapandı ve süre oturdu */
 function startEpicWatch({ enabled, onClosed }) {
   if (process.platform !== "win32") return () => {};
-  const manifestDir = path.join(process.env.ProgramData || "C:\\ProgramData", "Epic", "EpicGamesLauncher", "Data", "Manifests");
   let byExe = new Map();
   let scannedAt = 0;
   let open = new Set();
@@ -95,7 +96,7 @@ function startEpicWatch({ enabled, onClosed }) {
     try {
       if (!(await enabled())) return void (open = new Set());
       if (Date.now() - scannedAt > RESCAN_MS) {
-        byExe = await installedGames(manifestDir);
+        byExe = await installedGames(EPIC_MANIFESTS);
         scannedAt = Date.now();
       }
       if (!byExe.size) return;
@@ -113,4 +114,4 @@ function startEpicWatch({ enabled, onClosed }) {
   return () => clearInterval(timer);
 }
 
-module.exports = { startEpicWatch, processNames, parseManifest, gameExes, parseTasklist, runningGames };
+module.exports = { EPIC_MANIFESTS, startEpicWatch, processNames, parseManifest, gameExes, parseTasklist, runningGames };

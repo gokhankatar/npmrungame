@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { shareUrl } from "~/utils/site/siteSeo";
 import { getListDocs } from "~/utils/games/listStore";
 import { sharedFetch } from "~/utils/common/sharedFetch";
 import { usePlatformYearHours } from "~/composables/platforms/usePlatformYearHours";
@@ -11,7 +12,7 @@ import { usePsnAuth } from "~/composables/platforms/usePsnAuth";
 import { useSteamHub } from "~/composables/platforms/useSteamHub";
 import { useUserProfile } from "~/composables/auth/useUserProfile";
 import { resolveGameCardImage } from "~/composables/data/handleData";
-import { getGameTimestampMs } from "~/utils/games/gameYear";
+import { getGameTimestampMs, isFinishedThisYear } from "~/utils/games/gameYear";
 import { resolveMonthlyGameGoal } from "~/utils/games/monthlyGoal";
 import {
   calendarYearBounds,
@@ -493,7 +494,7 @@ async function load() {
     ]);
 
     const completedRows = completed.docs.map((d) => d.data());
-    yearDone.value = yearList.size;
+    yearDone.value = yearList.docs.filter((d) => isFinishedThisYear(d.data())).length;
 
     const periodStart = startOfPeriod(period.value).getTime();
     const monthStart = startOfPeriod("month").getTime();
@@ -1163,7 +1164,7 @@ async function deliverYearCard(
     "{y}",
     String(yearCardYear.value)
   );
-  const site = "https://npmrungame.com";
+  const site = shareUrl("https://www.npmrungame.com");
 
   if (mode === "download") {
     downloadYearCardPng(dataUrl);

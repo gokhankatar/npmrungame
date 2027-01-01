@@ -10,13 +10,13 @@ import { createRecapVideo, createVerticalFrame, RECAP_H, RECAP_VH, RECAP_VW, REC
 import type { RecapMusic } from "~/utils/recap/recapMusic";
 import { loadRecapTrack, recapMusic, type MusicFn } from "~/utils/recap/recapTrack";
 import { exportVideo, ExportUnsupported, recordMp4Realtime, type ExportContainer, type ExportOptions, type ExportStage } from "~/utils/recap/recapExport";
-import type { RecapData } from "~/utils/recap/recapRules";
+import { recapOpen, recapYear, type RecapData } from "~/utils/recap/recapRules";
 
-definePageMeta({ layout: "panel", ssr: false, middleware: "auth" });
+definePageMeta({ layout: "panel", ssr: false, middleware: ["auth", () => (recapOpen() ? undefined : navigateTo("/dashboard", { replace: true }))] });
 
 const _store = store();
 const { $auth } = useNuxtApp() as any;
-const year = 2026;
+const year = recapYear();
 useSeoMeta({ title: () => `${tt("{0} yıl özetin", [year])} | npmrungame`, robots: "noindex, nofollow" });
 
 type Res = ({ open: true } & RecapData) | { open: false };
@@ -74,7 +74,7 @@ const data = computed(() => (res.value && res.value.open ? res.value : null));
 function labels(): RecapLabels {
   const loc = isEnglish() ? "en-US" : "tr-TR";
   const months = Array.from({ length: 12 }, (_, m) => {
-    const s = new Date(2026, m, 15).toLocaleDateString(loc, { month: "long" });
+    const s = new Date(year, m, 15).toLocaleDateString(loc, { month: "long" });
     return s.charAt(0).toLocaleUpperCase(loc) + s.slice(1);
   });
   return {
@@ -459,9 +459,6 @@ const pct = computed(() => (duration.value ? (now.value / duration.value) * 100 
     <!-- Yükleniyor -->
     <div v-if="!res && !failed" class="yo__frame yo__frame--skel" />
     <p v-else-if="failed" class="yo__msg">{{ tt("Yüklenemedi, biraz sonra yeniden dene.") }}</p>
-
-    <!-- Dönem dışı -->
-    <p v-else-if="res && !res.open" class="yo__msg">{{ tt("Yıl özeti 15 Aralık'ta açılır.") }}</p>
 
     <!-- Koşul sağlanmadı -->
     <section v-else-if="data && !data.eligible" class="yo__locked">

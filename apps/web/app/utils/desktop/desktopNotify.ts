@@ -1,4 +1,5 @@
 /** Masaüstü uygulamasında hangi olaylar Windows bildirimi olur. "Profiline bakıldı" bilerek yok, yalnızca zilde durur. */
+import { formatReleaseDate } from "~/utils/games/upcomingGames";
 import type { DesktopApp } from "~/utils/desktop/desktopApp";
 
 export const NOTIFY_GROUPS = ["message", "live", "friend", "quiz", "badge", "suggestion", "library"] as const;
@@ -59,6 +60,13 @@ export function toastFor(n: Record<string, any>, tx: (key: string) => string): (
         title: tx("panel.notify.finishedSyncTitle"),
         body: tx("panel.notify.finishedSyncText").replace("{n}", String(n.count || "")),
         path: "/dashboard",
+      };
+    case "release_date":
+      return {
+        group: "library",
+        title: tx("panel.notify.releaseTitle"),
+        body: tx(n.moved ? "panel.notify.releaseMoved" : "panel.notify.releaseSet").replace("{game}", n.gameName || "").replace("{date}", n.date ? formatReleaseDate(n.date) : ""),
+        path: "/dashboard/radar",
       };
     case "year_recap":
       return { group: "library", title: tx("panel.notify.recapTitle"), body: tx("panel.notify.recapText").replace("{n}", String(n.count || "")), path: "/dashboard/yil-ozeti" };

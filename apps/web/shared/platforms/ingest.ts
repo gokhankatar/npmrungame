@@ -6,6 +6,7 @@ import {
   type EpicPlaytimeRecord,
 } from "./epic";
 import { normalizeNintendoHistory } from "./nintendo";
+import { normalizeUbisoftLocal } from "./ubisoft";
 import { asDateOnly, asIso, toSeconds, type Platform, type ProviderGame, type Snapshot } from "./types";
 
 /**
@@ -44,6 +45,13 @@ export function buildSnapshotFromIngest(
       { source: "companion_sync", observedAt }
     );
     return snap.complete ? { ok: true, snapshot: snap } : { ok: false, error: "incomplete" };
+  }
+
+  if (platform === "ubisoft") {
+    if (body.format !== "ubisoft_local") return { ok: false, error: "bad_format" };
+    if (Array.isArray(body.games) && body.games.length > INGEST_LIMITS.maxGames) return { ok: false, error: "too_many" };
+    const snap = normalizeUbisoftLocal(body, observedAt);
+    return snap ? { ok: true, snapshot: snap } : { ok: false, error: "bad_games" };
   }
 
   // epic

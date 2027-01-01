@@ -2,11 +2,11 @@
  * Yıl özeti videosunun verisi: "Bu yıl bitirdiklerim" ay ay, kapaklar, oynama süreleri, %100'ler.
  *
  * Video tarayıcıda üretilir (canvas + WebAudio); sunucu yalnızca bu küçük veriyi hazırlar ve 10 dakika saklar.
- * Koşul: rozet seviyesi ≥ RECAP_MIN_LEVEL ve bu yıl ≥ RECAP_MIN_GAMES oyun. Görünür olduğu aralık: 15 Aralık – 31 Ocak.
+ * Koşul: rozet seviyesi ≥ RECAP_MIN_LEVEL ve bu yıl ≥ RECAP_MIN_GAMES oyun. Görünür olduğu aralık: 15 – 31 Aralık.
  * Koşul ilk sağlandığında zile bir kez "Yıl özetin hazır" düşer (registered_users/{uid}/notifications/year_recap_{yıl}).
  */
 import { levelFromXp } from "~/utils/badges/badges";
-import { RECAP_MIN_GAMES, RECAP_MIN_LEVEL, RECAP_YEAR, recapOpen } from "~/utils/recap/recapRules";
+import { RECAP_MIN_GAMES, RECAP_MIN_LEVEL, recapOpen, recapYear } from "~/utils/recap/recapRules";
 import type { RecapData, RecapGame } from "~/utils/recap/recapRules";
 import type { FriendPlatform } from "~/utils/social/friendStatus";
 import type { PlayerPlatformGame } from "~/utils/platforms/playerPlatform";
@@ -40,11 +40,12 @@ const igdbCover = (u: string | null) => (u && /images\.igdb\.com\/.*\/t_cover_/.
 const smaller = (u: string | null) => (u ? u.replace(/^https:\/\/media\.rawg\.io\/media\/(?!resize\/|crop\/)/, "https://media.rawg.io/media/resize/1280/-/") : null);
 
 async function build(uid: string): Promise<RecapData> {
+  const year = recapYear();
   const d = (await getUser(uid)) || {};
   const level = levelFromXp(Number(d.badgeXp) || 0).level;
   const rows = (await readGameList(uid, YEAR_LIST).catch(() => []))
     .map(({ data }) => ({ name: String(data.name || "").trim(), at: dateOf(data), wide: https(data.background_image), cover: https(data.cover_image) }))
-    .filter((r) => r.name && new Date(r.at || Date.now()).getFullYear() === RECAP_YEAR)
+    .filter((r) => r.name && new Date(r.at || Date.now()).getFullYear() === year)
     .sort((a, b) => a.at - b.at);
 
   // Aynı oyun iki kez eklenmişse ("Resident Evil Requiem" / "Resident Evil 9: Requiem") bir kez sayılır: aynı IGDB oyunu ya da aynı kapak
@@ -59,7 +60,7 @@ async function build(uid: string): Promise<RecapData> {
   });
 
   const base = {
-    year: RECAP_YEAR,
+    year,
     need: { level: RECAP_MIN_LEVEL, games: RECAP_MIN_GAMES },
     have: { level, games: uniq.length },
     player: { name: String(d.displayName || d.username || "Oyuncu"), photo: https(d.avatarUrl) || https(d.photoURL) },
@@ -113,7 +114,7 @@ async function build(uid: string): Promise<RecapData> {
 /** 10 dakika saklanır; fresh ile yeniden (oyun ekleyince video güncellensin) */
 export async function yearRecap(uid: string, fresh = false): Promise<RecapData | null> {
   if (!recapOpen()) return null;
-  const { data } = await cached(`recap:year:v3:${RECAP_YEAR}:${uid}`, 600, () => build(uid), { fresh });
+  const { data } = await cached(`recap:year:v3:${recapYear()}:${uid}`, 600, () => build(uid), { fresh });
   if (data.eligible) await notifyOnce(uid, data).catch(() => {});
   return data;
 }

@@ -8,6 +8,7 @@ import {
   setDoc,
   type Db,
 } from "~/data/docs";
+import { recapOpen } from "~/utils/recap/recapRules";
 import { liveReady, onLive, useLiveConnection } from "~/utils/live/liveSocket";
 import { useAuthReady } from "~/composables/auth/useAuthReady";
 import { pollChatConversations } from "~/composables/social/useChatInbox";
@@ -46,6 +47,7 @@ export type FriendNotifType =
   | "guide_ready"
   | "guide_video"
   | "price_drop"
+  | "release_date"
   | "tokens"
   | "link_claim"
   | "forum_review"
@@ -88,6 +90,9 @@ export type FriendNotification = {
   currency?: string | null;
   cut?: number;
   low?: boolean;
+  /** release_date: Radar'daki oyunun çıkış günü (YYYY-MM-DD); moved: daha önce bilinen tarih değişti */
+  date?: string;
+  moved?: boolean;
 };
 
 export type FriendSocialRow = {
@@ -334,7 +339,8 @@ export function useFriendInbox() {
             type !== "profile_view" &&
             type !== "suggestion_reply" &&
             type !== "finished_sync" &&
-            type !== "year_recap" &&
+            // Yıl özeti kapanınca bildirimi de gösterilmez (açılacak sayfa yok)
+            !(type === "year_recap" && recapOpen()) &&
             type !== "pixel_duel" &&
             type !== "pixel_result" &&
             type !== "gift_result" &&
@@ -347,6 +353,7 @@ export function useFriendInbox() {
             type !== "guide_ready" &&
             type !== "guide_video" &&
             type !== "price_drop" &&
+            type !== "release_date" &&
             type !== "tokens" &&
             type !== "link_claim" &&
             type !== "forum_review" &&
@@ -375,7 +382,7 @@ export function useFriendInbox() {
             slug: data.slug ? String(data.slug) : undefined,
             gameImage: data.gameImage
               ? String(data.gameImage)
-              : (type === "guide_review" || type === "guide_ready" || type === "guide_video" || type === "price_drop") && Number(data.appId) > 0
+              : (type === "guide_review" || type === "guide_ready" || type === "guide_video" || type === "price_drop" || type === "release_date") && Number(data.appId) > 0
                 ? `https://cdn.cloudflare.steamstatic.com/steam/apps/${Number(data.appId)}/header.jpg`
                 : null,
             badgeId: data.badgeId ? String(data.badgeId) : undefined,
@@ -389,6 +396,8 @@ export function useFriendInbox() {
             currency: data.currency ? String(data.currency) : null,
             cut: Number(data.cut) || undefined,
             low: data.low === true,
+            date: /^\d{4}-\d{2}-\d{2}$/.test(String(data.date || "")) ? String(data.date) : undefined,
+            moved: data.moved === true,
             shop: data.shop ? String(data.shop).slice(0, 40) : undefined,
             platform:
               data.platform === "psn" || data.platform === "xbox" || data.platform === "steam"

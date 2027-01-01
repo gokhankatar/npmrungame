@@ -73,12 +73,7 @@
         @cancel="exitBulkMode"
       />
 
-      <PanelEmptyState
-        v-if="!isLoading && games.length === 0"
-        icon="mdi-calendar-check"
-        :title="tx('panel.empty.target2026.title')"
-        :description="tx('panel.empty.target2026.body')"
-      />
+      <PanelListEmpty v-if="!isLoading && games.length === 0" kind="year" :games="older" :last-year="lastYear" />
 
       <PanelEmptyState
         v-else-if="!isLoading && listSearch.trim() && filteredGames.length === 0"
@@ -344,6 +339,10 @@ watch(sortMode, () => {
   page.value = 1;
 });
 
+/** Önceki yılların oyunları: boş sayfanın arka planı ve "geçen yıl N oyun" cümlesi */
+const older = ref<any[]>([]);
+const lastYear = ref(0);
+
 const getGames = async () => {
   if (!_store.user?.uid || !$db) return;
 
@@ -358,6 +357,8 @@ const getGames = async () => {
 
     const thisYear = gamesList.filter((g) => isFinishedThisYear(g));
     applySort(thisYear);
+    older.value = gamesList.filter((g) => !isFinishedThisYear(g));
+    lastYear.value = gamesList.filter((g) => isFinishedThisYear(g, new Date().getFullYear() - 1)).length;
   } catch (error) {
     if (!isAbortError(error)) console.error("Error getting games:", error);
   } finally {
