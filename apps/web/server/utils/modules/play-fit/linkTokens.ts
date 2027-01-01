@@ -4,7 +4,8 @@
  * - Kayıt play_fit/{uid}.links içinde: platform başına bir kez. `bonus`tan ayrı durur, yönetimdeki "geri al" buna dokunmaz.
  * - Aynı platform hesabı ikinci bir üyeye jeton kazandırmaz: link_rewards/{platform}_{özet}. Özet tek yönlüdür ve üye
  *   kimliği tutulmaz; hesap silinip yeniden açılınca da geçerli kalır.
- * - Epic ve Nintendo hesabının kimliği bize gelmiyor (yalnızca oyun listesi), onlarda yalnızca üye başına sınır var.
+ * - Epic, Nintendo ve Ubisoft hesabının kimliği bize gelmiyor (yalnızca oyun listesi), onlarda yalnızca üye başına sınır var.
+ * - Ubisoft'ta ayrıca en az bir oyun oynanmış olmalı (süresi ya da başarımı gelmiş): hesaba girilmeden bağlanıyor.
  * - Hesap kimliği SUNUCUNUN doğruladığı yerden verilmeli. Profildeki psnAccountId, xboxXuid ve youtubeChannelId'yi tarayıcı
  *   yazar, kanıt değildir; bu yüzden onlara yalnızca eski üyelerin tek seferlik taramasında bakılır.
  */
@@ -61,11 +62,15 @@ type Member = { uid: string; d: Record<string, any>; createTime?: string };
 const text = (v: unknown) => String(v || "").trim();
 
 /** Profilinde görünen bağlantılar. `all` yalnızca ilk taramada: PlayStation, Xbox ve YouTube alanları da sayılır */
-export function linkedAccounts(d: Record<string, any>, companion: { epic: boolean; nintendo: boolean }, all: boolean): LinkedAccount[] {
+/** ubisoft: bağlı ve en az bir oyunu oynanmış */
+export type CompanionLinks = { epic: boolean; nintendo: boolean; ubisoft: boolean };
+
+export function linkedAccounts(d: Record<string, any>, companion: CompanionLinks, all: boolean): LinkedAccount[] {
   const out: LinkedAccount[] = [];
   if (/^\d{17}$/.test(text(d.steamId))) out.push({ platform: "steam", accountId: text(d.steamId) });
   if (companion.epic) out.push({ platform: "epic" });
   if (companion.nintendo) out.push({ platform: "nintendo" });
+  if (companion.ubisoft) out.push({ platform: "ubisoft" });
   if (!all) return out;
   const psn = text(d.psnAccountId) || (text(d.psnOnlineId) && `ad:${text(d.psnOnlineId).toLowerCase()}`);
   if (psn) out.push({ platform: "psn", accountId: psn });
@@ -78,14 +83,14 @@ export function linkedAccounts(d: Record<string, any>, companion: { epic: boolea
  * Rozet turunda: özellikten önce bağlanmış hesaplar (ilk turda hepsi) ve bağlantı anında jetonu verilememiş olanlar.
  * Aynı platform hesabı iki üyede varsa önce kayıt olan alır.
  */
-export async function sweepLinkTokens(members: Member[], fits: Map<string, any>, epic: Map<string, number>, nintendo: Map<string, number>, deadline: number) {
+export async function sweepLinkTokens(members: Member[], fits: Map<string, any>, epic: Map<string, number>, nintendo: Map<string, number>, ubisoft: Set<string>, deadline: number) {
   const first = !(await docGet(STATE_PATH))?.firstScanAtMs;
   const errors: string[] = [];
   let given = 0, skipped = 0;
   const age = (m: Member) => Date.parse(m.createTime || "") || Date.now();
   for (const m of [...members].sort((a, b) => age(a) - age(b))) {
     const have = parseLinks(fits.get(m.uid)?.links);
-    const todo = linkedAccounts(m.d, { epic: epic.has(m.uid), nintendo: nintendo.has(m.uid) }, first).filter((a) => !have[a.platform]);
+    const todo = linkedAccounts(m.d, { epic: epic.has(m.uid), nintendo: nintendo.has(m.uid), ubisoft: ubisoft.has(m.uid) }, first).filter((a) => !have[a.platform]);
     if (!todo.length) continue;
     if (Date.now() > deadline) {
       skipped++;

@@ -1,6 +1,6 @@
 {
   "name": "npmrungame-desktop",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "private": true,
   "description": "npmrungame masaüstü uygulaması: site, bildirimler, Epic, Nintendo ve Ubisoft eşitleme.",
   "main": "src/main.js",

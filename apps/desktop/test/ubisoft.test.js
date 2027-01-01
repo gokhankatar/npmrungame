@@ -4,7 +4,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
-const { createUbisoft, gameTitle, parseInstalls, ubisoftExes, addPlay, buildBody, parseSpool, readUnlocks, localDay, emptyState, MAX_STEP_MS } = require("../src/ubisoft.js");
+const { createUbisoft, gameTitle, parseInstalls, ubisoftExes, addPlay, addFocus, buildBody, parseSpool, readUnlocks, localDay, emptyState, MAX_STEP_MS } = require("../src/ubisoft.js");
 const { parseDeepLink, snapshotFingerprint } = require("../src/pure.js");
 
 test("bitişik ad ayrılır, düzgün ad korunur", () => {
@@ -43,6 +43,29 @@ test("süre birikir; uyku aralığı eklenmez; silinen oyunun süresi kalır", (
   const b = buildBody(s, [{ id: "2", title: "Far Cry 6" }]);
   assert.deepEqual(b.games.map((g) => [g.id, g.seconds, g.lastPlayedDate]), [["1", 60, "2027-01-01"], ["2", 0, null]]);
   assert.equal(localDay(now), "2027-01-01");
+});
+
+test("önceki süre Windows kaydından gelir, ölçülen süreyle iki kez sayılmaz", () => {
+  const H = 3_600_000;
+  const s = emptyState();
+  const game = (focus) => [{ id: "1", title: "Rayman", focus }];
+  const hours = () => buildBody(s, game(0)).games[0].seconds / 3600;
+  addFocus(s, game(4 * H));
+  assert.equal(hours(), 4);
+  assert.deepEqual([buildBody(s, game(0)).games[0].firstPlayedAt, buildBody(s, game(0)).games[0].lastPlayedDate], [null, null]);
+  // Uygulama açıkken 1 saat: Windows da aynı saati yazar
+  for (let i = 0; i < 120; i++) addPlay(s, ["1"], new Map([["1", "Rayman"]]), 30_000, 1_800_000_000_000 + i * 30_000);
+  addFocus(s, game(5 * H));
+  assert.equal(hours(), 5);
+  // Uygulama kapalıyken 2 saat daha
+  addFocus(s, game(7 * H));
+  assert.equal(hours(), 7);
+  // Windows kaydı sıfırlandı; oyun silindi
+  addFocus(s, game(0));
+  assert.equal(hours(), 7);
+  assert.equal(buildBody(s, []).games[0].seconds, 7 * 3600);
+  // Açıp kapatma oynama sayılmaz
+  assert.deepEqual(addFocus(emptyState(), game(20_000)).games, {});
 });
 
 test("başarım kaydı numara + tarih olarak okunur; bozuk kayıt ve birden çok hesap atlanır", async () => {

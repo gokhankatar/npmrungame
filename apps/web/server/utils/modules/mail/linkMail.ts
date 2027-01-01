@@ -11,11 +11,12 @@ const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
 const FEATURES = [
   ["🎯", "Sıradaki oyununu bul", "Ne oynasam, oynadığın oyunlara bakıp bir oyunun sana ne kadar uyacağını söyler."],
   ["🏅", "Rozet kazan, seviye atla", "Saatlerin ve başarımların rozete dönüşür, sıralamada yerini alırsın."],
-  ["📊", "Bütün oyunların tek yerde", "Steam, PlayStation, Xbox, Epic ve Nintendo kütüphanen yan yana durur."],
+  ["📊", "Bütün oyunların tek yerde", "Steam, PlayStation, Xbox, Epic, Nintendo ve Ubisoft kütüphanen yan yana durur."],
   ["🇹🇷", "Oyunları Türkçe oyna", "Hesabında 50 jeton olunca Türkçe çevirilerimiz sana açılır."],
 ];
-const COLOR: Record<string, string> = { youtube: "#ff5c77", psn: "#5cb3ff", nintendo: "#ff6b70", epic: "#d4d4d8", steam: "#7cc4ee", xbox: "#6fcf6f" };
-const cell = (p: (typeof LINK_PLATFORMS)[number]) => `<td width="33%" align="center" style="padding:5px"><div style="padding:14px 4px;border-radius:14px;background:#101a28;border:1px solid #1d2a3a">
+const COLOR: Record<string, string> = { youtube: "#ff5c77", psn: "#5cb3ff", nintendo: "#ff6b70", epic: "#d4d4d8", steam: "#7cc4ee", xbox: "#6fcf6f", ubisoft: "#7db4ff" };
+/** Satırda tek kalan kart satırı doldurur */
+const cell = (p: (typeof LINK_PLATFORMS)[number], _i: number, row: unknown[]) => `<td ${row.length === 1 ? 'colspan="3"' : 'width="33%"'} align="center" style="padding:5px"><div style="padding:14px 4px;border-radius:14px;background:#101a28;border:1px solid #1d2a3a">
               <div style="color:${COLOR[p]};font-size:13px;font-weight:700">${LINK_NAMES[p]}</div><div style="padding-top:4px;color:#fcd34d;font-size:23px;font-weight:800">+${LINK_TOKENS[p]}</div></div></td>`;
 
 const html = (stop: string, hi: string) => `<!doctype html>
@@ -35,7 +36,7 @@ const html = (stop: string, hi: string) => `<!doctype html>
     <tr><td style="padding:20px 19px 4px">
       <p style="margin:0 0 8px;text-align:center;color:#e8eef7;font-size:15px;font-weight:700">Bağladığın her platform jeton kazandırır</p>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-        ${[0, 3].map((i) => `<tr>${LINK_PLATFORMS.slice(i, i + 3).map(cell).join("")}</tr>`).join("\n        ")}
+        ${[0, 3, 6].map((i) => `<tr>${LINK_PLATFORMS.slice(i, i + 3).map(cell).join("")}</tr>`).join("\n        ")}
       </table>
     </td></tr>
     <tr><td align="center" style="padding:20px 28px 10px">

@@ -376,7 +376,7 @@ export async function runBadgePass(opts: { force?: boolean; deadline?: number } 
   for (const j of joins) invited.set(String(j.data.by), (invited.get(String(j.data.by)) || 0) + 1);
   const [usersRaw, conns, top10s, quizzes, rankScans, playScans, fits, ratings, ...feedback] = await Promise.all([
     listUsers(USER_FIELDS),
-    docList("platform_connections", ["uid", "platform", "count"]),
+    docList("platform_connections", ["uid", "platform", "count", "played"]),
     docList("user_top10_lists", ["games"]).catch(() => []),
     quizPlayers().catch(() => null),
     docList("rank_scan_state", ["steam"]).catch(() => []),
@@ -450,7 +450,7 @@ export async function runBadgePass(opts: { force?: boolean; deadline?: number } 
   } catch (e: any) {
     res.errors.push(`write:${String(e?.message || e).slice(0, 80)}`);
   }
-  await sweepLinkTokens(users, new Map(fits.map((f) => [f.id, f.data])), ctx.epic, ctx.nintendo, deadline)
+  await sweepLinkTokens(users, new Map(fits.map((f) => [f.id, f.data])), ctx.epic, ctx.nintendo, new Set(conns.filter((c) => c.data.platform === "ubisoft" && num(c.data.played) > 0).map((c) => String(c.data.uid))), deadline)
     .then((r) => res.errors.push(...r.errors))
     .catch((e: any) => res.errors.push(`link:${String(e?.message || e).slice(0, 80)}`));
   const board = buildBoard(rows, await avatarMap());

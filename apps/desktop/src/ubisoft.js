@@ -4,7 +4,8 @@
  *
  * - Ubisoft hesabına girilmez; oturum, sahiplik ve ayar dosyalarına dokunulmaz.
  * - Kazanılan başarımlar Ubisoft'un yerel kaydından okunur (yalnızca numara + tarih; adları site bulur).
- * - Ubisoft geçmiş süreyi bilgisayarda açık tutmaz: süre yalnızca bağlandıktan sonra birikir.
+ * - Ubisoft geçmiş süreyi bilgisayarda açık tutmaz: önceki süre Windows'un kaydından (UserAssist: pencerenin
+ *   ön planda kaldığı süre) alınır. Yalnızca oyun klasörleriyle eşleşen satırlar okunur, öteki programlara bakılmaz.
  * - Steam / Epic'ten alınan Ubisoft oyunları atlanır (süreleri zaten o platformdan geliyor).
  */
 const fs = require("node:fs/promises");
@@ -17,6 +18,8 @@ const POLL_MS = 30_000;
 const RESCAN_MS = 30 * 60_000;
 /** İki ölçüm arası bundan uzunsa bilgisayar uyumuştur: o aralık oynanmış sayılmaz */
 const MAX_STEP_MS = 90_000;
+/** Bundan kısa Windows kaydı oynama sayılmaz (açıp kapatma) */
+const MIN_FOCUS_MS = 60_000;
 const MAX_DEPTH = 5;
 /** Oyunla gelen ama oyun olmayan araç klasörleri */
 const TOOL_DIR = /^(tools?|steambot|support|redist.*|_commonredist|directx|easyanticheat|battleye)$/i;
@@ -29,12 +32,31 @@ const SCRIPT = `
 $b = 'HKLM:\\SOFTWARE\\WOW6432Node\\Ubisoft\\Launcher'
 $u = 'HKLM:\\SOFTWARE\\WOW6432Node\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\Uplay Install '
 if (!(Test-Path $b)) { '{"launcher":false,"games":[]}'; exit 0 }
+$pf = @{}
+$pf['{7C5A40EF-A0FB-4BFC-874A-C0F2E0B9FA8E}'] = [Environment]::GetFolderPath('ProgramFilesX86')
+$pf['{6D809377-6AF0-444B-8957-A3773F02200E}'] = [Environment]::GetFolderPath('ProgramFiles')
+function Enc($s) { -join ($s.ToCharArray() | ForEach-Object { $c = [int]$_
+  if ($c -ge 65 -and $c -le 90) { [char](($c - 52) % 26 + 65) } elseif ($c -ge 97 -and $c -le 122) { [char](($c - 84) % 26 + 97) } else { $_ } }) }
+$ua = @(Get-Item 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\UserAssist\\*\\Count' -ErrorAction SilentlyContinue)
+function Focus($dir) {
+  try {
+    $d = $dir.Replace('/', '\\').TrimEnd('\\') + '\\'
+    if ($d.Length -lt 6) { return 0 }
+    $want = @(Enc $d)
+    foreach ($id in $pf.Keys) { $r = $pf[$id] + '\\'; if ($d.StartsWith($r, 'OrdinalIgnoreCase')) { $want += Enc ($id + '\\' + $d.Substring($r.Length)) } }
+    $sum = 0
+    foreach ($k in $ua) { foreach ($n in $k.GetValueNames()) { foreach ($w in $want) {
+      if ($n.StartsWith($w, 'OrdinalIgnoreCase')) { $v = $k.GetValue($n); if ($v -is [byte[]] -and $v.Length -ge 72) { $sum += [BitConverter]::ToUInt32($v, 12) } }
+    } } }
+    return $sum
+  } catch { return 0 }
+}
 $g = @()
 if (Test-Path "$b\\Installs") {
   $g = @(Get-ChildItem "$b\\Installs" -ErrorAction Stop | ForEach-Object {
     $id = $_.PSChildName
     $n = (Get-ItemProperty ($u + $id) -ErrorAction SilentlyContinue).DisplayName
-    @{ id = [string]$id; dir = [string]$_.GetValue('InstallDir'); name = [string]$n }
+    @{ id = [string]$id; dir = [string]$_.GetValue('InstallDir'); name = [string]$n; focus = [double](Focus ([string]$_.GetValue('InstallDir'))) }
   })
 }
 ConvertTo-Json -InputObject @{ launcher = $true; games = $g } -Depth 3 -Compress
@@ -56,7 +78,7 @@ function gameTitle(name, dir) {
 
 const normDir = (d) => path.win32.normalize(String(d || "")).replace(/[\\/]+$/, "").toLowerCase();
 
-/** Betik çıktısı → { launcher, games: [{ id, title, dir }] }. Okunamazsa null (boş liste SAYILMAZ) */
+/** Betik çıktısı → { launcher, games: [{ id, title, dir, focus }] } (focus: ms). Okunamazsa null (boş liste SAYILMAZ) */
 function parseInstalls(out, epicDirs = []) {
   let j;
   try {
@@ -72,7 +94,7 @@ function parseInstalls(out, epicDirs = []) {
     if (!g || !/^\d{1,10}$/.test(String(g.id)) || !dir) continue;
     if (/[\\/]steamapps[\\/]/i.test(dir) || epic.has(normDir(dir))) continue;
     const title = gameTitle(g.name, dir);
-    if (title) games.push({ id: String(g.id), title, dir });
+    if (title) games.push({ id: String(g.id), title, dir, focus: Number(g.focus) > 0 ? Number(g.focus) : 0 });
   }
   return { launcher: j.launcher, games };
 }
@@ -189,8 +211,22 @@ function addPlay(state, openIds, titles, stepMs, now) {
     const g = state.games[id] || { title: titles.get(id) || "", ms: 0, firstAt: now, lastAt: now };
     g.title = titles.get(id) || g.title;
     g.ms += ms;
+    g.firstAt ||= now;
     g.lastAt = now;
     state.games[id] = g;
+  }
+  return state;
+}
+
+/**
+ * Uygulamanın ölçmediği süre (`base`): Windows'un kaydı ölçülenden ne kadar fazlaysa o kadar.
+ * Aynı saat iki kez sayılmaz; Windows kaydı silinirse önceki değer kalır.
+ */
+function addFocus(state, installs) {
+  for (const { id, title, focus } of installs) {
+    if (!(focus >= MIN_FOCUS_MS)) continue;
+    const g = (state.games[id] ||= { title, ms: 0, firstAt: 0, lastAt: 0 });
+    g.base = Math.max(g.base || 0, focus - g.ms);
   }
   return state;
 }
@@ -198,7 +234,7 @@ function addPlay(state, openIds, titles, stepMs, now) {
 /** Kurulu oyunlar + daha önce ölçülmüş (sonradan silinmiş) oyunlar → siteye giden gövde */
 function buildBody(state, installs, unlocks = new Map()) {
   const ids = new Map(installs.map((g) => [g.id, g.title]));
-  for (const [id, g] of Object.entries(state.games)) if (!ids.has(id) && g.ms > 0) ids.set(id, g.title);
+  for (const [id, g] of Object.entries(state.games)) if (!ids.has(id) && g.ms + (g.base || 0) > 0) ids.set(id, g.title);
   const games = [...ids].map(([id, title]) => {
     const g = state.games[id];
     const played = !!g && g.ms > 0;
@@ -208,8 +244,9 @@ function buildBody(state, installs, unlocks = new Map()) {
     return {
       id,
       title,
-      seconds: played ? Math.round(g.ms / 1000) : 0,
-      firstPlayedAt: played ? new Date(g.firstAt).toISOString() : null,
+      seconds: g ? Math.round((g.ms + (g.base || 0)) / 1000) : 0,
+      // Önceden de oynanmışsa ilk oynama günü bilinmez
+      firstPlayedAt: played && !g.base ? new Date(g.firstAt).toISOString() : null,
       lastPlayedDate: lastAt ? localDay(lastAt) : null,
       unlocked,
     };
@@ -252,6 +289,7 @@ function createUbisoft({ dataDir, io = {} }) {
     if (!r) throw new Error("Ubisoft oyunları okunamadı. Birazdan tekrar denenecek.");
     const s = await load();
     if (!r.launcher && !Object.keys(s.games).length) throw new Error("Bu bilgisayarda Ubisoft Connect bulunamadı.");
+    addFocus(s, r.games);
     await save();
     return buildBody(s, r.games, await unlocks());
   }
@@ -317,4 +355,4 @@ function createUbisoft({ dataDir, io = {} }) {
   return { snapshot, clear, watch };
 }
 
-module.exports = { createUbisoft, gameTitle, parseInstalls, ubisoftExes, addPlay, buildBody, parseSpool, readUnlocks, localDay, emptyState, readInstalls, MAX_STEP_MS };
+module.exports = { createUbisoft, gameTitle, parseInstalls, ubisoftExes, addPlay, addFocus, buildBody, parseSpool, readUnlocks, localDay, emptyState, readInstalls, MAX_STEP_MS };

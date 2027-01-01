@@ -1,7 +1,8 @@
 /**
  * Paylaşılan response cache.
  * - REDIS_URL yoksa: process-içi memory (dev)
- * - REDIS_URL varsa: ioredis (canlıda Upstash — Vercel’de Docker Redis yok)
+ * - REDIS_URL varsa: ioredis. Bellek yalnızca Redis'e ulaşılamadığında kullanılır:
+ *   sitenin birden çok kopyası var, kopyanın belleği silinen veriyi eski haliyle gösterirdi.
  */
 
 type MemoryRow = { value: string; exp: number };
@@ -121,7 +122,8 @@ export async function cacheGet<T = unknown>(key: string): Promise<T | null> {
     try {
       const raw = await redis.get(key);
       redisFailStreak = 0;
-      if (raw) return JSON.parse(raw) as T;
+      memDel(key);
+      return raw ? (JSON.parse(raw) as T) : null;
     } catch (e) {
       redisFailStreak += 1;
       console.warn("[cache] get failed", key, e);
@@ -144,15 +146,19 @@ export async function cacheSet(
   ttlSec: number
 ): Promise<void> {
   const raw = JSON.stringify(value);
-  memSet(key, raw, ttlSec);
 
   const redis = await getRedis();
-  if (!redis) return;
+  if (!redis) {
+    memSet(key, raw, ttlSec);
+    return;
+  }
   try {
     if (ttlSec > 0) await redis.set(key, raw, "EX", ttlSec);
     else await redis.set(key, raw);
     redisFailStreak = 0;
+    memDel(key);
   } catch (e) {
+    memSet(key, raw, ttlSec);
     redisFailStreak += 1;
     console.warn("[cache] set failed", key, e);
     if (redisFailStreak >= 2) disableRedis(e);

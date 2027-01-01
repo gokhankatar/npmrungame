@@ -44,8 +44,8 @@ export default defineEventHandler(async (event) => {
     const syncId = String(getHeader(event, "idempotency-key") || "");
     setResponseHeader(event, "Cache-Control", "no-store");
     const res = await ingest(device, body, syncId);
-    // Ubisoft'ta hesaba girilmez, yani hesap kanıtı yok: bağlama jetonu verilmez
-    if (res.count > 0 && device.platform !== "ubisoft") await grantLinkTokensSafe(device.uid, { platform: device.platform });
+    // Ubisoft'ta hesaba girilmez: jeton için en az bir oyun oynanmış olmalı
+    if (device.platform === "ubisoft" ? Number(res.played) > 0 : res.count > 0) await grantLinkTokensSafe(device.uid, { platform: device.platform });
     if (!res.idempotent) {
       await appendSyncLogSafe(device.uid, device.platform, {
         status: "uploaded",

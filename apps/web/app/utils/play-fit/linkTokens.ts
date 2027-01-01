@@ -2,12 +2,12 @@
  * Hesap bağlama jetonları: her platform üye başına bir kez, kalıcı (30 günde yenilenmez).
  * Hesap kaldırılınca geri alınmaz, yeniden bağlanınca tekrar verilmez. Yazan: server/utils/modules/play-fit/linkTokens.ts
  */
-export const LINK_TOKENS = { youtube: 150, psn: 100, nintendo: 100, epic: 75, steam: 50, xbox: 50 } as const;
+export const LINK_TOKENS = { youtube: 150, psn: 100, nintendo: 100, epic: 75, steam: 50, xbox: 50, ubisoft: 50 } as const;
 export type LinkPlatform = keyof typeof LINK_TOKENS;
 export const LINK_PLATFORMS = Object.keys(LINK_TOKENS) as LinkPlatform[];
 export const LINK_TOKENS_TOTAL = LINK_PLATFORMS.reduce((n, p) => n + LINK_TOKENS[p], 0);
 
-export const LINK_NAMES: Record<LinkPlatform, string> = { youtube: "YouTube", psn: "PlayStation", nintendo: "Nintendo", epic: "Epic Games", steam: "Steam", xbox: "Xbox" };
+export const LINK_NAMES: Record<LinkPlatform, string> = { youtube: "YouTube", psn: "PlayStation", nintendo: "Nintendo", epic: "Epic Games", steam: "Steam", xbox: "Xbox", ubisoft: "Ubisoft" };
 
 /** platform → verilen jeton ve anı */
 export type LinkGrants = Partial<Record<LinkPlatform, { n: number; at: number }>>;

@@ -1,6 +1,6 @@
 /**
  * "Jetonu talep et": hesabı bağlı görünen ama bağlama jetonu gelmemiş üye.
- *  - Steam, Epic ve Nintendo bağlantısını sunucu yazar: jeton hemen verilir.
+ *  - Steam, Epic, Nintendo ve Ubisoft bağlantısını sunucu yazar: jeton hemen verilir.
  *  - PlayStation, Xbox ve YouTube bilgisini tarayıcı yazar (kanıt değil), aynı hesap başka üyede de kullanılmış olabilir:
  *    talep site sahibine düşer, onaylayınca jeton gider.
  * link_claims/{uid}_{platform}: { uid, platform, atMs, state: "wait" | "no" }. Verilince silinir. Tarayıcıya kapalı koleksiyon.
@@ -16,9 +16,9 @@ export const isLinkPlatform = (v: unknown): v is LinkPlatform => LINK_PLATFORMS.
 
 /** Üyenin profilinde bağlı görünen hesaplar; `sure` = bağlantıyı sunucu yazdı */
 async function accountsOf(uid: string, user?: Record<string, any> | null) {
-  const epic = `platform_connections/${uid}_epic`, nintendo = `platform_connections/${uid}_nintendo`;
-  const [d, conn] = await Promise.all([user ?? docGet(`registered_users/${uid}`), docBatchGet([epic, nintendo])]);
-  const companion = { epic: conn.has(epic), nintendo: conn.has(nintendo) };
+  const epic = `platform_connections/${uid}_epic`, nintendo = `platform_connections/${uid}_nintendo`, ubisoft = `platform_connections/${uid}_ubisoft`;
+  const [d, conn] = await Promise.all([user ?? docGet(`registered_users/${uid}`), docBatchGet([epic, nintendo, ubisoft])]);
+  const companion = { epic: conn.has(epic), nintendo: conn.has(nintendo), ubisoft: Number(conn.get(ubisoft)?.played) > 0 };
   const sure = new Set(linkedAccounts(d || {}, companion, false).map((a) => a.platform));
   return linkedAccounts(d || {}, companion, true).map((a) => ({ ...a, sure: sure.has(a.platform) }));
 }

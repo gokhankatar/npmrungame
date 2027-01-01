@@ -2,6 +2,7 @@ import { asDateOnly, asIso, toSeconds, type AchievementSummary, type ProviderAch
 
 /**
  * Ubisoft: masaüstü uygulaması kurulu oyunları okur, süreyi kendisi ölçer (Ubisoft'un bildirdiği süre DEĞİL).
+ * Bağlamadan önceki süre, Windows'un oyun penceresi için tuttuğu kayıttan gelir; uygulama ikisini toplayıp yollar.
  * Başarımlar: uygulama kazanılanların numarasını ve tarihini yollar; adlar ve toplam sunucuda eklenir (ubisoftAchievements.ts).
  * Süre bilgisayara ait olduğu için her bilgisayarın payı ayrı saklanır ve toplanır.
  */

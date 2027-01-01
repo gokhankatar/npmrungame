@@ -169,6 +169,8 @@ export interface PublishResult {
   idempotent: boolean;
   count: number;
   syncId: string;
+  /** Ubisoft: süresi ya da başarımı olan oyun sayısı (bağlama jetonu buna bakar) */
+  played?: number;
 }
 
 /**
@@ -209,6 +211,7 @@ export async function publishSnapshot(
     throw new CompanionError(422, "empty_snapshot_rejected");
   }
 
+  const played = snapshot.records.filter((g) => Number(g.playtimeSeconds) > 0 || Number(g.achievements?.unlocked) > 0).length;
   const ops: WriteOp[] = snapshot.records.map((g) => ({
     type: "set",
     path: `${GAMES_ROOT}/${uid}/${platform}/${gameDocId(syncId, g)}`,
@@ -272,6 +275,7 @@ export async function publishSnapshot(
             deviceId: device.id,
             deviceName: device.name,
             count: snapshot.records.length,
+            ...(platform === "ubisoft" ? { played } : {}),
             capabilities: snapshot.capabilities,
             coverage: snapshot.coverage ?? null,
             warnings: snapshot.warnings.slice(0, 10),
@@ -300,7 +304,7 @@ export async function publishSnapshot(
       console.warn("[companion] epic feed publish failed", uid, e?.message || e)
     );
   }
-  return { idempotent: false, count: snapshot.records.length, syncId };
+  return { idempotent: false, count: snapshot.records.length, syncId, played };
 }
 
 /** Diğer bilgisayarların sürelerini, başarım adlarını ve kapakları ekler (kapak IGDB'den, adı birebir tutan oyuna) */

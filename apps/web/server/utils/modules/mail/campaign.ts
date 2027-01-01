@@ -68,7 +68,7 @@ async function recipients(kind: CampaignKind) {
   const oldEnough = Date.now() - LINK_AFTER_DAYS * DAY_MS;
   /** Tarihi bilinmeyen üyeye gönderilmez */
   const wanted = (u: (typeof users)[number]) =>
-    !link || (Date.parse(u.createTime || "") < oldEnough && !synced.has(u.id) && !linkedAccounts(u.data, { epic: false, nintendo: false }, true).length);
+    !link || (Date.parse(u.createTime || "") < oldEnough && !synced.has(u.id) && !linkedAccounts(u.data, { epic: false, nintendo: false, ubisoft: false }, true).length);
   const members = users.flatMap((u) => {
     const email = String(u.data.email || "").trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || blocked.has(u.id) || seen.has(email)) return [];

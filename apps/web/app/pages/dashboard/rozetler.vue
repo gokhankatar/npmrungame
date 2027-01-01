@@ -84,7 +84,7 @@ const sections = computed(() =>
 );
 
 /* hesap bağlama jetonları */
-const LINK_ICON: Record<LinkPlatform, string> = { youtube: "mdi-youtube", psn: "mdi-sony-playstation", nintendo: "mdi-nintendo-switch", epic: EPIC_GAMES_ICON, steam: "mdi-steam", xbox: "mdi-microsoft-xbox" };
+const LINK_ICON: Record<LinkPlatform, string> = { youtube: "mdi-youtube", psn: "mdi-sony-playstation", nintendo: "mdi-nintendo-switch", epic: EPIC_GAMES_ICON, steam: "mdi-steam", xbox: "mdi-microsoft-xbox", ubisoft: "mdi-ubisoft" };
 const fit = ref<FitMe | null>(null);
 type LinkRowState = "got" | "wait" | "no" | "claim" | "open";
 const linkRows = computed(() =>
@@ -276,7 +276,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
             <button v-else-if="r.state === 'claim'" type="button" class="rz__claim" :disabled="!!claiming" @click="claim(r.id)">{{ claiming === r.id ? (en ? "Sending…" : "Gönderiliyor…") : en ? "Claim tokens" : "Jetonu talep et" }}</button>
             <small v-else-if="r.state === 'wait'"><v-icon icon="mdi-clock-outline" size="15" /> {{ en ? "Linked, awaiting approval" : "Bağlı, onay bekliyor" }}</small>
             <small v-else-if="r.state === 'no'"><v-icon icon="mdi-link-variant" size="15" /> {{ en ? "Linked, not approved" : "Bağlı, onaylanmadı" }}</small>
-            <small v-else>{{ en ? "Link" : "Bağla" }} <v-icon icon="mdi-arrow-right" size="15" /></small>
+            <small v-else>{{ r.id === "ubisoft" ? (en ? "Link, play a game" : "Bağla, bir oyun oyna") : en ? "Link" : "Bağla" }} <v-icon icon="mdi-arrow-right" size="15" /></small>
           </component>
         </li>
       </ul>
@@ -651,7 +651,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 
 .rz__tok ul {
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(7, minmax(0, 1fr));
   gap: 0.7rem;
   margin: 1.1rem 0 0;
   padding: 0;
@@ -662,6 +662,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
   --pc: #94a3b8;
   display: grid;
   justify-items: center;
+  align-content: start;
   gap: 0.3rem;
   height: 100%;
   padding: 0.95rem 0.5rem 0.8rem;
@@ -680,6 +681,7 @@ const fmt = (n: number) => new Intl.NumberFormat(en.value ? "en-US" : "tr-TR").f
 .rz__link[data-p="epic"] { --pc: #3f3f46; }
 .rz__link[data-p="steam"] { --pc: #1b6fa8; }
 .rz__link[data-p="xbox"] { --pc: #107c10; }
+.rz__link[data-p="ubisoft"] { --pc: #0070ff; }
 
 a.rz__link:hover {
   border-color: rgb(245 158 11 / 0.55);
@@ -865,6 +867,10 @@ a.rz__link:focus-visible {
 @media (max-width: 960px) {
   .rz__tok ul {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  /* Son satırda tek kalan kart satırı doldurur */
+  .rz__tok li:last-child:nth-child(3n + 1) {
+    grid-column: 1 / -1;
   }
 }
 
