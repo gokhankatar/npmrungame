@@ -67,6 +67,8 @@ Genel yapılacaklar listesi: [`docs/TODO.md`](docs/TODO.md).
 
 ## Dokümanlar
 
+`docs/` repoda yok (repo herkese açık, `.gitignore`'da): yalnızca Gökhan'ın bilgisayarında durur. Klasör yoksa ona sor, `git add -f` ile ekleme.
+
 | Dosya | İçerik |
 |---|---|
 | [`docs/TODO.md`](docs/TODO.md) | Yapılacaklar |

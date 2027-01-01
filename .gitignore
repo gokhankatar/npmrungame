@@ -48,3 +48,6 @@ apps/web/public/media/campaign/
 
 # Oyun yamaları (üyelere özel; veritabanında durur, açık repoya girmez)
 docs/game-translations/
+
+# Planlar ve notlar: repo herkese açık, yalnızca bilgisayarda durur
+/docs/
