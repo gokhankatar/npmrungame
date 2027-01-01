@@ -52,11 +52,14 @@ import {
 } from "../library/playTracking";
 import { readTempo, recordTempo, type TempoState } from "~/utils/games/playTempo";
 import { resolveSteamAchievementIcon } from "../../integrations/steam/steamAchievementIcon";
+import { nextPresence, type LiveCheck } from "~/utils/social/livePresence";
+import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
 import { rankDirtyOp } from "../ranking/rankDirty";
 import { type LiveNotifyResult, runLiveFriendNotify } from "../friends/liveFriendNotify";
 import { requireSteamApiKey, steamGet, steamHeaderUrl } from "../../integrations/steam/steamApi";
 import {
   fetchXboxAchievements,
+  fetchXboxPresence,
   fetchXboxTitleHistory,
   xboxSessionFromMsa,
 } from "../../integrations/xbox/xboxApi";
@@ -133,6 +136,8 @@ type PlatformScan = {
   played?: PlayedTitle[];
   /** Steam: son 2 haftanın toplam oynaması (dakika) */
   steam2w?: number;
+  /** PSN / Xbox: şu an oyunda mı */
+  live?: LiveCheck;
 };
 
 // ---------------------------------------------------------------- yardımcılar
@@ -397,7 +402,8 @@ async function scanPsn(
   prev: Fingerprint | undefined,
   forceAll: boolean,
   now: number,
-  withPlayed = false
+  withPlayed: boolean,
+  showLive: boolean
 ): Promise<PlatformScan> {
   const tokenPatch: Record<string, unknown> = {};
   const boot = await bootstrapPsnTokens(
@@ -518,7 +524,20 @@ async function scanPsn(
       /* süre alınamazsa takip bu turda PSN'siz çalışır */
     }
   }
-  return { rows, fp, deepTitles: ids.length, tokenPatch, played };
+
+  // Canlı durum: gizleyen oyuncuya hiç sorulmaz
+  let live: LiveCheck = showLive ? undefined : null;
+  if (showLive) {
+    try {
+      const pr = await fetchPsnPresence(tokens, d.psnAccountId);
+      if (pr.refreshed) psnTokenPatch(pr.refreshed, tokenPatch);
+      const game = pr.data?.game;
+      live = game?.name ? { platform: "psn", game: game.name, iconUrl: game.iconUrl } : null;
+    } catch {
+      /* sorulamadı: eski kayıt süresi dolana kadar kalır */
+    }
+  }
+  return { rows, fp, deepTitles: ids.length, tokenPatch, played, live };
 }
 
 // ---------------------------------------------------------------- Xbox
@@ -527,7 +546,8 @@ async function scanXbox(
   d: Record<string, any>,
   prev: Fingerprint | undefined,
   forceAll: boolean,
-  now: number
+  now: number,
+  showLive: boolean
 ): Promise<PlatformScan> {
   const tokenPatch: Record<string, unknown> = {};
   const bundle = await xboxSessionFromMsa({
@@ -604,7 +624,13 @@ async function scanXbox(
         : null,
       finale: async () => listFinale(`xbox:${t.titleId}`, t.name, xboxEarned(await fetchXboxAchievements(bundle.session, String(t.titleId))), { timeout: FINALE_ASK_MS }),
     }));
-  return { rows, fp, deepTitles: ids.length, tokenPatch, played };
+  const live: LiveCheck = showLive
+    ? await fetchXboxPresence(bundle.session).then(
+        ({ game }) => (game?.name ? { platform: "xbox" as const, game: game.name, iconUrl: game.iconUrl } : null),
+        () => undefined
+      )
+    : null;
+  return { rows, fp, deepTitles: ids.length, tokenPatch, played, live };
 }
 
 // ---------------------------------------------------------------- kilit
@@ -696,6 +722,7 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
         "psnAccessToken",
         "psnRefreshToken",
         "psnTokenExpiresAt",
+        "psnAccountId",
         "xboxAccessToken",
         "xboxRefreshToken",
         "xboxTokenExpiresAt",
@@ -776,13 +803,14 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
       const found: AchRow[] = [];
       const userPatch: Record<string, unknown> = {};
 
+      const showLive = resolveDiscoverPrivacy(u.data).showLive;
       const jobs: Array<[Plat, () => Promise<PlatformScan>]> = [];
       if (u.steamId) {
         const sid = u.steamId;
         jobs.push(["steam", () => scanSteam(sid, u.state.fp.steam, forceAll, nowPlaying.get(sid), now)]);
       }
-      if (u.hasPsn) jobs.push(["psn", () => scanPsn(u.data, u.state.fp.psn, forceAll, now, trackDue)]);
-      if (u.hasXbox) jobs.push(["xbox", () => scanXbox(u.data, u.state.fp.xbox, forceAll, now)]);
+      if (u.hasPsn) jobs.push(["psn", () => scanPsn(u.data, u.state.fp.psn, forceAll, now, trackDue, showLive)]);
+      if (u.hasXbox) jobs.push(["xbox", () => scanXbox(u.data, u.state.fp.xbox, forceAll, now, showLive)]);
 
       // Platformlar paralel: biri yavaşsa diğerlerini bekletmesin
       const settled = await Promise.allSettled(jobs.map(([, fn]) => fn()));
@@ -802,6 +830,14 @@ export async function runDiscoverAchievementCron(): Promise<DiscoverAchCronResul
           errors.push(`${plat}:${u.uid}:${next.errors[plat]}`);
         }
       });
+
+      const checks = settled.flatMap((s, i): LiveCheck[] => (jobs[i]![0] === "steam" ? [] : [s.status === "fulfilled" ? s.value.live : undefined]));
+      const presence = nextPresence(u.data.livePresence, checks, now);
+      if (presence !== undefined) {
+        userPatch.livePresence = presence;
+        // Canlı listesi bu turun sonunda aynı kayıttan kurulur
+        u.data.livePresence = presence;
+      }
 
       // Otomatik oyun takibi: Şu an oynadıklarım'a ekleme ve süreyle bitirme
       if (trackDue) {

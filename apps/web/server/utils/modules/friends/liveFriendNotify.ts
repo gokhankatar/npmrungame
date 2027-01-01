@@ -3,7 +3,7 @@
  * Başarım cron'u (5 dk) her turda çağırır.
  *
  *  - Canlı kaynağı: Steam GetPlayerSummaries (herkese açık) + PSN/Xbox
- *    `livePresence` (oyuncu sitedeyken istemci yazar). Keşfet "canlı" gizliyse yok sayılır.
+ *    `livePresence` (aynı cron, oyuncunun bağlantısıyla sorup yazar). Keşfet "canlı" gizliyse yok sayılır.
  *  - Durum `ops/live_notify` belgesinde: kim şu an ne oynuyor + son bildirilen oyun.
  *  - Aynı oyun için aynı oyuncudan en fazla LIVE_RENOTIFY_MS'de bir bildirim.
  *  - Bildirim belgesi oyuncu başına tek (`live_<uid>`): yenisi eskisinin üstüne
@@ -11,7 +11,7 @@
  *  - İlk çalışmada (durum yokken) sadece durum kaydedilir, toplu bildirim gitmez.
  */
 import { resolveDiscoverPrivacy } from "~/utils/social/discoverPrivacy";
-import { parseLivePresence } from "~/utils/social/livePresence";
+import { nextSince, parseLivePresence, type LiveSince } from "~/utils/social/livePresence";
 import { docCommit, docGet, docList, type WriteOp } from "../../infra/docStore";
 import { searchSteamStoreAppId, steamHeaderUrl, steamHeadersFor } from "../../integrations/steam/steamApi";
 import { cacheSet } from "../../infra/cache";
@@ -53,7 +53,7 @@ const MAX_EVENTS_PER_RUN = 25;
 
 type LiveNow = { game: string; platform: "steam" | "psn" | "xbox"; image: string | null };
 type StateDoc = {
-  players?: Record<string, { game: string; atMs: number }>;
+  players?: Record<string, LiveSince>;
   notified?: Record<string, { game: string; atMs: number }>;
 };
 
@@ -125,11 +125,7 @@ export async function runLiveFriendNotify(
     /* görsel bulunamazsa klasik adres kalır */
   }
 
-  const players: StateDoc["players"] = {};
-  for (const [uid, c] of current) {
-    const prev = prevPlayers[uid];
-    players[uid] = { game: c.game, atMs: prev && prev.game === c.game ? prev.atMs : now };
-  }
+  const players = nextSince(prevPlayers, new Map([...current].map(([uid, c]) => [uid, c.game])), now);
 
   // Panel "Şu an canlıda" kadrosu → Redis (hata olursa bildirim akışı etkilenmez)
   try {

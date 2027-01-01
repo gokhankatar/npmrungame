@@ -11,7 +11,6 @@ const { locale } = useAppLocale();
 // Site geneli JSON-LD (<head>) — bileşen değil: boş şablon hydration kaydırıyordu
 useSiteJsonLd();
 // PSN / Xbox'ta oynanan oyunu Keşfet "canlı" için Firestore'a yazar (giriş + bağlı hesap varsa)
-useLivePresenceReporter();
 // Windows uygulamasında bildirimler (tarayıcıda iş yapmaz)
 useDesktopBridge();
 const route = useRoute();

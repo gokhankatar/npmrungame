@@ -324,7 +324,6 @@ export const cacheKeys = {
     `psn:completed-suggest:${subject}:${lang}`,
   xboxAchievements: (xuid: string, titleId: string) =>
     `xbox:achievements:${xuid}:${titleId}`,
-  xboxPresence: (xuid: string) => `xbox:presence:${xuid}`,
   /** Keşfet home snapshot — kısa TTL, cron invalidate */
   discoverHome: () => `discover:home:v1`,
   fxUsdTry: () => `fx:usd-try`,
