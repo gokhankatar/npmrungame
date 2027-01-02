@@ -24,7 +24,8 @@ function matchScreen(lines, find) {
     }
     for (let n = chain.length; n > 0; n--) {
       const part = chain.slice(0, n);
-      const hit = find(part.map((l) => l.key).join(" "));
+      const key = part.map((l) => l.key).join(" ");
+      const hit = find(key);
       if (!hit) continue;
       const x = Math.min(...part.map((l) => l.x));
       const y = Math.min(...part.map((l) => l.y));
@@ -32,7 +33,7 @@ function matchScreen(lines, find) {
       const bottom = Math.max(...part.map((l) => l.y + l.h));
       // Üstünde/altında aynı soldan başlayan ama ortası farklı yazı varsa sütun sola dayalıdır
       const left = lines.some((l) => !part.includes(l) && Math.abs(l.x - x) < 0.5 * l.h && Math.abs(l.x + l.w / 2 - (x + right) / 2) > l.h);
-      found.push({ tr: hit.tr, left, x, y, w: right - x, h: bottom - y, rows: n, lineH: Math.max(...part.map((l) => l.h)), bg: first.bg, fg: first.fg });
+      found.push({ key, tr: hit.tr, left, x, y, w: right - x, h: bottom - y, rows: n, lineH: Math.max(...part.map((l) => l.h)), bg: first.bg, fg: first.fg });
       break;
     }
   }

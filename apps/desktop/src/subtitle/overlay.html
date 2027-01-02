@@ -19,7 +19,9 @@
       .item {
         position: absolute; box-sizing: border-box; display: flex; align-items: center; justify-content: center; overflow: hidden; border-radius: 3px;
         text-align: center; white-space: nowrap; font: 600 16px/1.15 "Segoe UI", sans-serif;
+        box-shadow: 0 0 5px 1px var(--bg); opacity: 0; transition: opacity 100ms;
       }
+      .item.on { opacity: 1; }
       .item.left { justify-content: flex-start; text-align: left; }
       .item.many { white-space: normal; text-wrap: balance; }
     </style>

@@ -4,11 +4,11 @@ const { spawn } = require("child_process");
 const path = require("path");
 const readline = require("readline");
 const { matchScreen } = require("./match");
+const { createStabilizer } = require("./stable");
 
 const CONTEXT = 5;
 /** Oyun açıkken çeviriyi gizler / gösterir */
 const TOGGLE = "Control+Shift+F9";
-const KEEP_MS = 350; // bir okumada kaçan yazı hemen silinmez, yoksa çeviri yanıp söner
 
 /**
  * core: translator-core.exe yolu · args: hangi pencere · memory: Memory
@@ -65,25 +65,14 @@ function startSubtitles({ core, args, memory, translate, log = () => {}, onEnd =
     return cache.get(key);
   };
   const missed = new Set();
-  let shown = [];
+  const stable = createStabilizer();
   let sent = "";
-  let sweep = null;
-  const overlaps = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  let last = { lines: [], items: [] };
 
   function onScreen(m) {
-    clearTimeout(sweep);
-    const now = Date.now();
     const t0 = performance.now();
     const { items, missed: rest } = matchScreen(m.lines, find);
-    for (const i of items) {
-      // Okuma bir iki piksel oynar: aynı yazı eski yerinde ve renginde kalsın
-      const old = shown.find((s) => s.tr === i.tr && Math.abs(s.x - i.x) < i.lineH / 2 && Math.abs(s.y - i.y) < i.lineH / 2);
-      if (old) Object.assign(i, old);
-      i.seen = now;
-    }
-    const kept = shown.filter((s) => now - s.seen < KEEP_MS && !items.some((i) => overlaps(i, s)));
-    shown = [...items, ...kept];
-    if (kept.length) sweep = setTimeout(() => onScreen(m), KEEP_MS); // ekran durduysa yeni okuma gelmez
+    last = { lines: m.lines, items };
     draw();
     for (const l of rest) {
       if (l.key.length < 4 || missed.has(l.key) || missed.size > 5000) continue;
@@ -93,8 +82,11 @@ function startSubtitles({ core, args, memory, translate, log = () => {}, onEnd =
     if (items.length) log({ t: "screen", n: items.length, read: m.ms, match: Math.round(performance.now() - t0) });
   }
 
+  /** Ekran değişmediyse çekirdek yalnız "same" gönderir: son okuma bir kez daha sayılır */
   function draw() {
-    const items = shown.map((i) => ({ tr: i.tr, left: i.left, rows: i.rows, bg: i.bg, fg: i.fg, x: i.x / scale, y: i.y / scale, w: i.w / scale, h: i.h / scale, lineH: i.lineH / scale }));
+    const items = stable
+      .update(last.items, last.lines, Date.now())
+      .map((i) => ({ id: i.id, tr: i.tr, left: i.left, rows: i.rows, bg: i.bg, fg: i.fg, x: i.x / scale, y: i.y / scale, w: i.w / scale, h: i.h / scale, lineH: i.lineH / scale }));
     const next = JSON.stringify(items);
     if (next === sent) return;
     sent = next;
@@ -120,7 +112,6 @@ function startSubtitles({ core, args, memory, translate, log = () => {}, onEnd =
   child.stderr.on("data", (d) => log({ t: "core", message: String(d).trim().slice(0, 300) }));
   child.on("error", (e) => log({ t: "error", message: e.message }));
   child.on("exit", () => {
-    clearTimeout(sweep);
     if (toggle) globalShortcut.unregister(TOGGLE);
     onVisible(false);
     if (!win.isDestroyed()) win.destroy();
@@ -149,6 +140,7 @@ function startSubtitles({ core, args, memory, translate, log = () => {}, onEnd =
         send({ t: "hello", text: `Türkçe çeviri açık${toggle ? " · Kapat / aç: Ctrl + Shift + F9" : ""}` });
       }
     } else if (m.t === "screen") onScreen(m);
+    else if (m.t === "same") draw();
     else if (m.t === "line") void onLine(m);
     else if (m.t === "clear") {
       turn++;

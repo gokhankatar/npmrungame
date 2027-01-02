@@ -41,8 +41,11 @@ const BATCH = 200;
 
 const steamKey = (appId: number) => `ttb:steam:v2:${appId}`;
 const factsKey = (igdbId: number) => `ttb:facts:v3:${igdbId}`;
-/** Kayıt biçimi sürümü: değişince eski kayıtlar bir kez yeniden çekilir */
-const FACTS_V = 2;
+/**
+ * Kayıt biçimi sürümü: değişince eski kayıtlar bir kez yeniden çekilir.
+ * v3: ana hikâye süresi boş olup yan içerik süresi olan kayıtlar da saklanır; süresi olan v2 kayıtları geçerlidir.
+ */
+const FACTS_V = 3;
 const steamDoc = (appId: number) => `igdb_steam_map/${appId}`;
 const factsDoc = (igdbId: number) => `igdb_ttb/${igdbId}`;
 
@@ -84,7 +87,7 @@ const uniq = (a: number[]) => [...new Set(a.filter((n) => Number.isInteger(n) &&
 
 /* ---- Tazelik kuralları ---- */
 export function factsFresh(f: StoredFacts, now = Date.now()): boolean {
-  if (f.v !== FACTS_V) return false;
+  if (f.v !== FACTS_V && !(f.v === 2 && f.ttb)) return false;
   if (!f.name) return now - f.fetchedAt < MISS_RECHECK_MS; // IGDB'de yok
   if (f.ttb && f.ttb.count >= STABLE_COUNT) return true; // kalıcı
   return now - f.fetchedAt < RECHECK_MS;
@@ -203,6 +206,7 @@ export function kindOf(g: { game_modes?: number[]; genres?: number[]; name?: str
 const MANUAL_TTB: Record<number, [main: number, extra: number, full: number]> = {
   125642: [35.5, 53, 81.5], // Path of Exile 2 (IGDB: 4 / 48.7 / 8)
   52189: [60, 80, 200], // Grand Theft Auto VI (IGDB: 837 / 3678 / 180; yeni oyun, basın ve ilk oyuncu tahminleri, Aralık 2026)
+  76888: [13, 18.5, 47.5], // Bayonetta 3 (IGDB: kayıt yok)
 };
 /** Finali olmayan oyunlar: HowLongToBeat'in oynama biçimine göre ortalamaları (saat) */
 const MANUAL_MODES: Record<number, [solo: number, coop: number, versus: number]> = {
@@ -258,11 +262,14 @@ export async function gameFacts(igdbIds: number[]): Promise<Map<number, GameFact
     const now = Date.now();
     const writes = part.map((id) => {
       const g = byGame.get(id);
-      // Kendi kaydı ve ana oyun(lar)ı içinden en çok oyuncuya dayanan süre (eşitse kendi kaydı)
-      const cands = [id, g?.parent_game || 0, g?.version_parent || 0]
+      // Kendi kaydı ve ana oyun(lar)ı içinden en çok oyuncuya dayanan süre (eşitse kendi kaydı);
+      // ana hikâye süresi olan kayıt, yalnızca yan içerik süresi olandan önce gelir
+      const known = [id, g?.parent_game || 0, g?.version_parent || 0]
         .filter((x) => x > 0)
         .map((x) => byTime.get(x))
-        .filter((x): x is TtbRow => !!x && (x.hastily || 0) > 0);
+        .filter((x): x is TtbRow => !!x && ((x.hastily || 0) > 0 || (x.normally || 0) > 0));
+      const withMain = known.filter((x) => (x.hastily || 0) > 0);
+      const cands = withMain.length ? withMain : known;
       const t = g ? cands.reduce<TtbRow | undefined>((best, c) => (!best || (Number(c.count) || 0) > (Number(best.count) || 0) ? c : best), undefined) : undefined;
       const ttb: TtbTimes | null =
         g && t

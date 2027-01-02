@@ -82,7 +82,11 @@ const MAX_STORY_HOURS = 150;
  * Ana hikâye tamamından uzunsa hiçbiri kullanılmaz; yalnızca yan/tam çelişiyorsa ana hikâye kalır.
  */
 export function cleanTtb(t: TtbTimes | null): TtbTimes | null {
-  if (!t?.main) return t;
+  if (!t) return t;
+  if (!t.main) {
+    if (t.extra && t.extra > MAX_STORY_HOURS) return null;
+    return t.extra && t.full && t.extra > t.full * 1.1 ? { ...t, full: null } : t;
+  }
   if (t.main > MAX_STORY_HOURS || (t.full && t.main > t.full * 1.1)) return null;
   if (t.extra && t.full && t.extra > t.full * 1.1) return { ...t, extra: null, full: null };
   return t.extra && t.main > t.extra * 1.1 ? { ...t, extra: null } : t;
@@ -90,9 +94,12 @@ export function cleanTtb(t: TtbTimes | null): TtbTimes | null {
 
 export const ttbReliable = (t: TtbTimes | null | undefined): t is TtbTimes =>
   !!t && (t.main || 0) > 0 && t.count >= TTB_MIN_SAMPLES;
-/** Gösterilebilir: en az bir bildirim ve ana hikâye süresi var (az örnekliyse uyarıyla) */
+/**
+ * Gösterilebilir: en az bir bildirim ve ana hikâye ya da yan içerik süresi var (az örnekliyse uyarıyla).
+ * Ana hikâye süresi yoksa yalnızca yan içerik / eksiksiz gösterilir; bitirme tahmini yapılmaz.
+ */
 export const ttbUsable = (t: TtbTimes | null | undefined): t is TtbTimes =>
-  !!t && (t.main || 0) > 0 && t.count >= 1;
+  !!t && ((t.main || 0) > 0 || (t.extra || 0) > 0) && t.count >= 1;
 
 /**
  * Ekranda gösterilecek oranlar. Finali olmayan oyunlarda yalnızca elle girilmiş oynama biçimi süreleri varsa gösterilir.

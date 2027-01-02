@@ -7,7 +7,7 @@ namespace TranslatorCore;
 
 /// <summary>
 /// Masaüstü uygulamasına giden olaylar (satır başına bir JSON):
-/// screen {lines[]} (--screen: bütün ekran) ·
+/// screen {lines[]} (--screen: bütün ekran) · same (ekran son okumayla aynı) ·
 /// window {x,y,w,h,visible} · line {text,key,x,y,w,h} (pencereye göre piksel) · clear · gone
 /// ocr {lang,english} (başlarken) · error {code} ·
 /// Oyun penceresi açılana kadar bekler, oyun kapanınca biter. Üst süreç kapanırsa (stdin biter) kendisi de kapanır.
@@ -67,8 +67,10 @@ public static class EventStream
             {
                 var lines = await reader.ReadAsync(full);
                 string now = string.Join("|", lines.Select(l => $"{l.key}@{l.x / 12},{l.y / 12}"));
-                if (now != last) { last = now; Send(new { t = "screen", ms = (int)Stopwatch.GetElapsedTime(t0).TotalMilliseconds, lines }); }
+                if (now == last) Send(new { t = "same" });
+                else { last = now; Send(new { t = "screen", ms = (int)Stopwatch.GetElapsedTime(t0).TotalMilliseconds, lines }); }
             }
+            else if (last != "") Send(new { t = "same" }); // yeni kare yok: ekran duruyor
             int left = 100 - (int)Stopwatch.GetElapsedTime(t0).TotalMilliseconds;
             if (left > 0) await Task.Delay(left, CancellationToken.None);
         }
