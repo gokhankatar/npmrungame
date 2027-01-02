@@ -4,6 +4,7 @@ import { useRadarPrices } from "~/composables/games/useRadarPrices";
 import type { FitResult } from "~/utils/play-fit/playFit";
 
 const props = defineProps<{ game: FitResult["game"] }>();
+const emit = defineEmits<{ cheapest: [string] }>();
 const { locale } = useAppLocale();
 const en = computed(() => locale.value === "en");
 const L = (tr: string, e: string) => (en.value ? e : tr);
@@ -37,6 +38,8 @@ const rows = computed(() => {
     share: p.amountTry !== null && top > 0 ? Math.max(3, (p.amountTry / top) * 100) : null,
   }));
 });
+/** Üst alandaki fiyat düğmesi */
+watch(rows, ([p]) => emit("cheapest", !p || p.amountTry === null ? "" : p.free ? L("Ücretsiz", "Free") : p.finalText), { immediate: true });
 /** En ucuz ile en pahalı mağaza arasındaki fark */
 const saving = computed(() => {
   const v = rows.value.map((p) => p.amountTry).filter((x): x is number => x !== null);
@@ -94,7 +97,7 @@ const links = computed(() =>
 </template>
 
 <style scoped>
-.ps { padding: 1.5rem 1.6rem; border-top: 1px solid rgb(148 163 184 / 0.14); }
+.ps { padding: 0; }
 .ps ul { margin: 0; padding: 0; list-style: none; }
 .ps h3 { margin: 0; color: color-mix(in oklab, #fff var(--tn), #0f172a); font-size: 1.1rem; font-weight: 800; }
 .ps__devices { display: flex; flex-wrap: wrap; gap: 0.7rem; margin: 0.9rem 0 1.6rem !important; }
@@ -129,5 +132,5 @@ const links = computed(() =>
 .ps__links a { display: inline-flex; align-items: center; gap: 0.4rem; min-height: 2.4rem; padding: 0 0.9rem; border: 1px solid rgb(148 163 184 / 0.35); border-radius: 99px; color: color-mix(in oklab, #f8fafc var(--tn), #0f172a); font-weight: 700; text-decoration: none; }
 .ps__links a:hover { background: rgb(var(--ink) / 0.08); }
 .ps__note { margin: 0.8rem 0 0; color: color-mix(in oklab, #94a3b8 var(--tk), #0b1220); font-size: 0.84rem; }
-@media (max-width: 600px) { .ps__devices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .ps { padding: 1.25rem 1.1rem; } .ps__devices li { flex-basis: 8rem; padding: 0.6rem 0.8rem; } .ps__links > span { width: 100%; } }
+@media (max-width: 600px) { .ps__devices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } .ps__devices li { flex-basis: 8rem; padding: 0.6rem 0.8rem; } .ps__links > span { width: 100%; } }
 </style>

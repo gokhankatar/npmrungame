@@ -222,7 +222,6 @@ import {
 import { usePanelListPagination } from "~/composables/panel/usePanelListPagination";
 import { isAbortError } from "~/utils/common/isAbortError";
 import { getFinishedMs, getGameTimestampMs, isFinishedThisYear } from "~/utils/games/gameYear";
-import { openGameDetail } from "~/utils/games/openGameDetail";
 import {
   DEFAULT_YEARLY_GAME_GOAL,
   MAX_YEARLY_GAME_GOAL,
@@ -368,9 +367,10 @@ const getGames = async () => {
   }
 };
 
+/** Oyuncunun kendi sayfası açılır: süre, platform, başarımlar (oyun detayına oradan gidilir) */
 const handleRowClick = (item: any) => {
   if (bulkDeleteMode.value) return;
-  openGameDetail(item);
+  void navigateTo(`/dashboard/completed/${encodeURIComponent(item.firestoreId)}?liste=yil`);
 };
 
 const handleDeleteGame = async (game: any) => {

@@ -8,6 +8,7 @@ import PlayedCheck from "~/components/play-fit/PlayedCheck.vue";
 import type { GameHit } from "~/composables/games/useGameSearch";
 import { addPlayedBefore } from "~/utils/games/playedBefore";
 import { FIT_RENEW_DAYS, FIT_TIERS, type FitMe, type FitPickItem, type FitResult } from "~/utils/play-fit/playFit";
+import { igdbSize } from "~/utils/social/finishProgress";
 import { fitTone } from "~/utils/play-fit/playFitText";
 import type { Taste } from "~/utils/play-fit/playFitTaste";
 import store from "~/store/store";
@@ -177,6 +178,25 @@ const busy = ref(false);
 const error = ref("");
 const missing = ref<string[]>([]);
 const resultEl = ref<HTMLElement | null>(null);
+
+/** Yakın oyunların geniş görselleri; gelmezse kapak kalır */
+const alsoArt = ref<Record<number, string>>({});
+watch(
+  () => result.value?.pick?.also || [],
+  (list) => {
+    for (const x of list) {
+      if (alsoArt.value[x.id]) continue;
+      $fetch<{ art: string | null }>("/api/games/media", { query: { id: x.id, v: 2 } })
+        .then((m) => m.art && (alsoArt.value = { ...alsoArt.value, [x.id]: igdbSize(m.art, "720p") }))
+        .catch(() => {});
+    }
+  }
+);
+
+/** Son analizler: önce 3 tanesi */
+const RECENT = 3;
+const allRecent = ref(false);
+const recent = computed(() => (allRecent.value ? me.value?.list : me.value?.list.slice(0, RECENT)) || []);
 
 const STAGES = computed(() => [
   bySurvey.value ? L("Cevapların okunuyor", "Reading your answers") : L("Kütüphanen okunuyor", "Reading your library"),
@@ -537,11 +557,11 @@ onMounted(async () => {
       <div ref="resultEl" class="no__result"><PlayFitResult v-if="result" :key="result.game.id" :r="result" /></div>
 
       <section v-if="result?.pick?.also.length" class="no__also">
-        <h2>{{ L("Bunlar da sana yakın", "Also close to your taste") }}</h2>
-        <ul class="no__hits">
+        <h2>{{ L("Bunlara da bakmak isteyebilirsin", "You might also like these") }}</h2>
+        <ul>
           <li v-for="x in result.pick.also" :key="x.id">
-            <button type="button" :disabled="busy" @click="pickAlso(x)">
-              <img v-if="x.cover" :src="x.cover" alt="" width="90" height="120" loading="lazy" />
+            <button type="button" class="k-dark" :disabled="busy" @click="pickAlso(x)">
+              <img v-if="alsoArt[x.id] || x.cover" :key="alsoArt[x.id] || 'cover'" :src="alsoArt[x.id] || x.cover || ''" alt="" loading="lazy" referrerpolicy="no-referrer" />
               <span><strong>{{ x.name }}</strong><small>{{ isSaved(x.id) ? L("Analizin hazır", "Already analysed") : x.year }}</small></span>
             </button>
           </li>
@@ -551,9 +571,14 @@ onMounted(async () => {
       <PlayFitIntro v-if="!survey && !busy && !checking && !picked && !result && !opening && !query.trim()" />
 
       <section v-if="me.list.length" class="no__old">
-        <h2>{{ L("Son analizlerin", "Your recent analyses") }}</h2>
+        <div class="no__oldhead">
+          <h2>{{ L("Son analizlerin", "Your recent analyses") }} ({{ me.list.length }})</h2>
+          <button v-if="me.list.length > RECENT" type="button" class="no__all" :aria-expanded="allRecent" @click="allRecent = !allRecent">
+            {{ allRecent ? L("Daha az göster", "Show less") : L("Tümünü göster", "Show all") }}<v-icon :icon="allRecent ? 'mdi-chevron-up' : 'mdi-chevron-down'" size="20" />
+          </button>
+        </div>
         <ul>
-          <li v-for="g in me.list" :key="g.igdbId">
+          <li v-for="g in recent" :key="g.igdbId">
             <button type="button" :class="{ on: result?.game.id === g.igdbId }" :data-tone="fitTone(g.score)" @click="openSaved(g.igdbId)">
               <img v-if="g.cover" :src="g.cover" alt="" width="60" height="80" loading="lazy" />
               <span>
@@ -571,7 +596,7 @@ onMounted(async () => {
 </template>
 
 <style scoped>
-.no { display: grid; gap: 1.25rem; max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px)); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
+.no { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1.25rem; max-width: max(72rem * var(--wide-k, 1), var(--wide-min, 0px)); margin: 0 auto; padding: 0.35rem 0.25rem 2rem; }
 .no h2, .no p, .no ul { margin: 0; padding: 0; }
 .no ul { list-style: none; }
 .no__top { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 1rem 2rem; }
@@ -624,8 +649,8 @@ onMounted(async () => {
 .no__field input { flex: 1; min-width: 0; min-height: 3.5rem; border: 0; outline: none; background: transparent; color: inherit; font-size: 1.1rem; font-weight: 600; }
 .no__field input::placeholder { color: var(--panel-muted, #94a3b8); opacity: 1; }
 .no__hits { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); gap: 0.6rem; margin-top: 0.8rem !important; }
-.no__hits button, .no__old button { display: flex; align-items: center; gap: 0.85rem; width: 100%; padding: 0.55rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.2)); border-radius: 0.95rem; background: var(--panel-card); color: inherit; text-align: left; transition: border-color 0.15s ease; }
-.no__hits button:hover, .no__old button:hover, .no__old button.on { border-color: color-mix(in srgb, #34d399 var(--gk), var(--gb)); }
+.no__hits button, .no__old li button { display: flex; align-items: center; gap: 0.85rem; width: 100%; padding: 0.55rem; border: 1px solid var(--panel-card-border, rgb(148 163 184 / 0.2)); border-radius: 0.95rem; background: var(--panel-card); color: inherit; text-align: left; transition: border-color 0.15s ease; }
+.no__hits button:hover, .no__old li button:hover, .no__old li button.on { border-color: color-mix(in srgb, #34d399 var(--gk), var(--gb)); }
 .no__hits img { flex: none; width: 3.9rem; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 0.55rem; }
 .no__hits span, .no__old span { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
 .no__hits small, .no__old small { color: var(--panel-muted, #94a3b8); }
@@ -702,17 +727,31 @@ onMounted(async () => {
 .no__meet-art i { display: grid; place-items: center; aspect-ratio: 1; border-radius: 1rem; background: color-mix(in srgb, rgb(52 211 153 / 0.14) var(--gk), rgb(37 99 235 / 0.14)); color: color-mix(in oklab, #10b981 var(--gk), var(--gt)); animation: no-tile 3.6s ease-in-out infinite; animation-delay: calc(var(--i) * 0.6s); }
 @keyframes no-tile { 0%, 30%, 100% { background: rgb(52 211 153 / 0.14); color: #10b981; transform: none; } 12% { background: #34d399; color: #04150e; transform: translateY(-4px); } }
 @media (prefers-reduced-motion: reduce) { .no__meet-art i { animation: none; } }
-@media (min-width: 700px) { .no__also .no__hits { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-.no__also h2 { font-size: 1.1rem; font-weight: 800; }
+.no__also { margin-top: 1rem; }
+.no__also h2 { font-size: 1.3rem; font-weight: 800; }
+.no__also ul { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.9rem; margin-top: 0.9rem; }
+.no__also button { position: relative; display: flex; align-items: flex-end; width: 100%; aspect-ratio: 16 / 10; overflow: hidden; border-radius: 1.1rem; background: #0b1120; color: #fff; text-align: left; }
+.no__also img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: transform 0.35s ease; }
+.no__also button:hover img { transform: scale(1.04); }
+.no__also button::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgb(5 8 15 / 0.92), rgb(5 8 15 / 0.35) 45%, transparent 75%); }
+.no__also span { position: relative; z-index: 1; display: grid; gap: 0.15rem; padding: 1.1rem 1.2rem; }
+.no__also strong { font-size: 1.15rem; line-height: 1.25; }
+.no__also small { color: #cbd5e1; font-size: 0.88rem; font-weight: 600; }
+@media (max-width: 1100px) { .no__also ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .no__also ul { gap: 0.6rem; } .no__also button { aspect-ratio: 4 / 5; } .no__also span { padding: 0.8rem; } .no__also strong { font-size: 0.98rem; } }
+@media (prefers-reduced-motion: reduce) { .no__also img { transition: none; } }
 .no__result { scroll-margin-top: 5.5rem; }
 .no__result:empty { display: none; }
 
-.no__old h2 { margin-bottom: 0.7rem; font-size: 1.1rem; font-weight: 800; }
-.no__old ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 0.6rem; }
+.no__old { margin-top: 1rem; }
+.no__oldhead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 1rem; margin-bottom: 0.7rem; }
+.no__old h2 { font-size: 1.3rem; font-weight: 800; }
+.no__all { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.75rem; color: color-mix(in oklab, #34d399 var(--gk), var(--gt)); font-weight: 700; }
+.no__old ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, max(18rem, 33.33% - 0.6rem)), 1fr)); gap: 0.6rem; }
 /* Satırdaki kartlar eşit yükseklik olsun (uzun başlık diğerlerini kısa bırakmasın) */
 .no__old li { display: flex; }
-.no__old button { height: 100%; }
-.no__old img { flex: none; width: 2.9rem; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 0.45rem; }
+.no__old li button { height: 100%; }
+.no__old img { flex: none; width: 3.9rem; height: auto; aspect-ratio: 3 / 4; object-fit: cover; border-radius: 0.45rem; }
 .no__old b { padding-right: 0.5rem; color: color-mix(in oklab, #10b981 var(--gk), var(--gt)); font-size: 1.3rem; font-weight: 900; font-variant-numeric: tabular-nums; }
 .no__old [data-tone="good"] b { color: color-mix(in oklab, #0ea5e9 var(--ck), #086894); }
 .no__old [data-tone="ok"] b { color: color-mix(in oklab, #d97706 var(--ck), #8f4d04); }

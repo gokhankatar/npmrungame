@@ -5,7 +5,7 @@ import { useAppLocale } from "~/composables/ui/useAppLocale";
  * Açılışta halka dolarak gelir; %100 olunca altın rengine döner.
  */
 const { tx } = useAppLocale();
-const props = withDefaults(defineProps<{ pct: number; done: number; total: number; color?: string; label?: string }>(), {
+const props = withDefaults(defineProps<{ pct: number; done: number; total: number; color?: string; label?: string; large?: boolean }>(), {
   color: "#26bbff",
   label: "",
 });
@@ -23,14 +23,14 @@ const offset = computed(() => C * (1 - Math.max(0, Math.min(100, shown.value)) /
 </script>
 
 <template>
-  <div class="agg" :class="{ 'agg--full': full }" :style="{ '--agg': ring }" role="img" :aria-label="`%${pct} · ${done}/${total}`">
+  <div class="agg" :class="{ 'agg--full': full, 'agg--lg': large }" :style="{ '--agg': ring }" role="img" :aria-label="`%${pct} · ${done}/${total}`">
     <div class="agg__dial">
       <svg viewBox="0 0 100 100" aria-hidden="true">
         <circle class="agg__track" cx="50" cy="50" :r="R" />
         <circle class="agg__arc" cx="50" cy="50" :r="R" :stroke-dasharray="C" :stroke-dashoffset="offset" />
       </svg>
       <div class="agg__center">
-        <v-icon icon="mdi-trophy" size="14" class="agg__cup" />
+        <v-icon icon="mdi-trophy" :size="large ? 22 : 14" class="agg__cup" />
         <strong>{{ pct }}<small>%</small></strong>
       </div>
     </div>
@@ -116,6 +116,32 @@ const offset = computed(() => C * (1 - Math.max(0, Math.min(100, shown.value)) /
   .agg__center strong {
     font-size: 0.9rem;
   }
+}
+.agg--lg {
+  gap: 0.55rem;
+}
+.agg--lg .agg__dial {
+  width: clamp(6.2rem, 4.6rem + 4vw, 8.6rem);
+  height: clamp(6.2rem, 4.6rem + 4vw, 8.6rem);
+}
+.agg--lg .agg__dial::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgb(5 9 18 / 0.68);
+}
+.agg--lg .agg__dial svg {
+  position: relative;
+}
+.agg--lg .agg__center strong {
+  font-size: clamp(1.55rem, 1.2rem + 1vw, 2.1rem);
+}
+.agg--lg .agg__center small {
+  font-size: 0.5em;
+}
+.agg--lg .agg__count {
+  font-size: 0.95rem;
 }
 @media (prefers-reduced-motion: reduce) {
   .agg__arc {

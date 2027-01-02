@@ -19,6 +19,8 @@ export type GameProgress = {
   platform: Platform | null;
   minutes: number | null;
   ach: { got: number; total: number } | null;
+  /** Oyunun bulunduğu bütün platformlar, en çok oynanan önce */
+  sources: readonly ProgressSource[];
   /** Platformların bildirdiği en son oynama zamanı (ms; null: bilinmiyor) */
   lastPlayedAt: number | null;
   result: CompletionResult;
@@ -32,8 +34,8 @@ export type FinaleState = { known: boolean; done: boolean; at: number | null; na
 export type GameCardInfo = { cover: string | null; released: string | null; genres: readonly { name: string; slug?: string }[] };
 
 type Platform = "steam" | "psn" | "xbox" | "epic" | "nintendo" | "ubisoft";
-type Source = { platform: Platform; name?: string; minutes: number | null; appId?: number; ach?: { got: number; total: number } | null; last?: number | null };
-type Row = { key: string; id: number; facts: { ttb: TtbTimes | null; kind: GameKind } | null; sources: Source[]; card?: GameCardInfo };
+export type ProgressSource = { platform: Platform; name?: string; minutes: number | null; appId?: number; ach?: { got: number; total: number } | null; last?: number | null };
+type Row = { key: string; id: number; facts: { ttb: TtbTimes | null; kind: GameKind } | null; sources: ProgressSource[]; card?: GameCardInfo };
 
 /** PSN süre biçimi: PT12H34M56S / P1DT2H */
 function isoMinutes(raw: unknown): number | null {
@@ -301,7 +303,8 @@ export function useGameProgress() {
           return { ...s, ach: a && a.total > 0 ? { got: a.unlocked, total: a.total } : null };
         });
         // En çok oynanan platform esas; süresi bilinmeyenler en sona
-        const main = [...sources].sort((a, b) => (b.minutes ?? -1) - (a.minutes ?? -1))[0] || null;
+        const ranked = [...sources].sort((a, b) => (b.minutes ?? -1) - (a.minutes ?? -1));
+        const main = ranked[0] || null;
         const ttb = r.facts?.ttb || null;
         const kind = r.facts?.kind || "unknown";
         next[r.key] = {
@@ -312,6 +315,7 @@ export function useGameProgress() {
           platform: main?.platform || null,
           minutes: main ? main.minutes : null,
           ach: main?.ach || null,
+          sources: ranked,
           lastPlayedAt: sources.reduce<number | null>((m, s) => (s.last && (!m || s.last > m) ? s.last : m), null),
           result: evaluateCompletion({
             minutes: main ? main.minutes : null,

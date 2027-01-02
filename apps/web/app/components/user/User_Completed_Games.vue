@@ -129,7 +129,6 @@ import PanelListSort, {
 } from "~/components/panel/PanelListSort.vue";
 import PanelPageTitle from "~/components/panel/PanelPageTitle.vue";
 import PanelFinishedSync from "~/components/panel/PanelFinishedSync.vue";
-import { openGameDetail } from "~/utils/games/openGameDetail";
 import { normalizeGameName } from "~/utils/platforms/steamMatch";
 import store from "~/store/store";
 import { useAppLocale } from "~/composables/ui/useAppLocale";
@@ -243,9 +242,10 @@ const getGames = async () => {
   }
 };
 
+/** Oyuncunun kendi sayfası açılır: süre, platform, başarımlar (oyun detayına oradan gidilir) */
 const handleRowClick = (item: any) => {
   if (bulkDeleteMode.value) return;
-  openGameDetail(item);
+  void navigateTo(`/dashboard/completed/${encodeURIComponent(item.firestoreId)}`);
 };
 
 const handleDeleteGame = async (game: any) => {
