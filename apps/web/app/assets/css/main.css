@@ -284,25 +284,6 @@ html.dark .v-application {
   opacity: 0.95;
 }
 
-.metacritic-point {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  z-index: 10;
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  border: none;
-  box-shadow: none;
-  backdrop-filter: none;
-  background: transparent;
-  transition: none;
-}
-
-.game-card:hover .metacritic-point {
-  transform: none;
-}
-
 /* bleed/fg: yatay kapak fit — inset/transform zorlamasın */
 .game-card-img:not(.game-card-img--bleed):not(.game-card-img--fg) {
   position: absolute !important;
@@ -417,16 +398,6 @@ html.dark .v-application {
   box-shadow: 0 6px 20px rgb(0 0 0 / calc(0.6 * var(--sh))),
     0 0 15px color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
   border-color: color-mix(in srgb, rgba(105, 240, 174, 0.3) var(--gk), rgb(37 99 235 / 0.3));
-}
-
-.game-card .metacritic-point {
-  border: none !important;
-  box-shadow: none !important;
-}
-
-.game-card:hover .metacritic-point {
-  border: none !important;
-  box-shadow: none !important;
 }
 
 .category-chip:hover {
